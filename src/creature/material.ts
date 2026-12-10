@@ -33,7 +33,8 @@ export function setLook(palette: Palette, pattern: PatternGene) {
   look.tip.value.copy(palette.tip);
   look.inner.value.copy(palette.inner);
   look.pattern.value.set(PATTERN_INDEX[pattern.kind], pattern.frequency, pattern.contrast, pattern.soft);
-  look.tips.value = pattern.tips;
+  // Accent in small doses: the tip colour never climbs more than a third of an element.
+  look.tips.value = Math.min(pattern.tips, 0.34);
 }
 
 /** The pattern at (u along the body, angle around it): 0 skin, 1 mark. One gene, shared by body and coat. */

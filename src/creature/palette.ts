@@ -45,23 +45,55 @@ export function oklch(l: number, c: number, hueDeg: number): Color {
 }
 
 const HARMONY: Record<PaletteGene['harmony'], [number, number]> = {
-  analogous: [28, -24],
-  complement: [180, 24],
+  analogous: [26, -22],
+  complement: [180, 30],
   triad: [120, 240],
-  mono: [6, -8],
+  mono: [8, -10],
 };
 
+/**
+ * Hues as living things wear them. Pigments are few: carotenoids (yellow, orange, red),
+ * melanins (umber, black), pterins (cream, yellow), haemoglobin and its kin (pinks); green
+ * comes mostly from mixtures, and blue and violet almost only from structure, in small
+ * areas. The gene's hue (0..360, uniform) is warped onto that distribution: wide bands for
+ * cream to orange and rose, a narrower one for olive and mint, a thin one for violet and blue.
+ */
+const NATURAL: [number, number][] = [
+  // [share of the gene's range, hue reached at its end]
+  [0.0, 350], [0.18, 380], [0.46, 445], [0.62, 470], [0.74, 520], [0.84, 600], [0.92, 655], [1.0, 710],
+];
+function naturalHue(gene: number): number {
+  const x = (((gene % 360) + 360) % 360) / 360;
+  for (let i = 1; i < NATURAL.length; i++) {
+    const [x0, h0] = NATURAL[i - 1], [x1, h1] = NATURAL[i];
+    if (x <= x1) return (h0 + ((x - x0) / (x1 - x0)) * (h1 - h0)) % 360;
+  }
+  return 350;
+}
+
+/**
+ * Colours chosen the way a photographer would dress a set, not a colour wheel: the flesh is
+ * pale and quiet (cream, blush, ivory, pale mint), a second colour carries the pattern, a
+ * saturated accent stays in small doses at the tips, and a deep colour lives inside. The
+ * studio is neutral grey, pale or charcoal: a tinted backdrop made every picture look
+ * computer-made.
+ */
 export function buildPalette(gene: PaletteGene): Palette {
   const [markTurn, tipTurn] = HARMONY[gene.harmony];
-  const chroma = 0.05 + gene.chroma * 0.17;
-  const light = 0.5 + gene.light * 0.32;
-  const skin = oklch(light, chroma, gene.hue);
-  const mark = oklch(light - 0.2, chroma * 1.25, gene.hue + markTurn);
-  const tip = oklch(Math.min(0.93, light + 0.1 + gene.glow * 0.08), chroma * (1.1 + gene.glow * 0.6), gene.hue + tipTurn);
-  // Light crossing flesh comes out warmer and more saturated than the skin it entered.
-  const inner = oklch(0.72, Math.min(0.24, chroma * 1.7 + 0.04), gene.hue + (gene.hue > 200 && gene.hue < 320 ? 12 : -14));
-  const backHue = gene.hue + (gene.harmony === 'complement' ? 180 : 150);
-  const backdrop = gene.night ? oklch(0.3, 0.05, backHue) : oklch(0.9, 0.03, backHue);
-  const backdropEdge = gene.night ? oklch(0.1, 0.03, backHue + 20) : oklch(0.66, 0.05, backHue + 20);
+  const hue = naturalHue(gene.hue);
+  // Most flesh is pale; about one in five is a deeper, mid-toned animal.
+  const deep = gene.light < 0.45;
+  const light = deep ? 0.6 + gene.light * 0.25 : 0.8 + (gene.light - 0.45) * 0.28;
+  const chroma = (deep ? 0.06 : 0.022) + gene.chroma * (deep ? 0.08 : 0.07);
+  const skin = oklch(light, chroma, hue);
+  const mark = oklch(light - 0.14, Math.min(0.12, chroma * 1.25 + 0.02), naturalHue(gene.hue + markTurn * 0.6));
+  const tip = oklch(0.78 + gene.glow * 0.1, 0.08 + gene.glow * 0.06, naturalHue(gene.hue + tipTurn));
+  // Light that has crossed tissue comes out warm, towards the reds of blood and carotenoids.
+  const warm = hue > 180 && hue < 330 ? hue + 0.5 * (((390 - hue) % 360) - 0) : hue + 0.5 * (((30 - hue + 540) % 360) - 180);
+  const inner = oklch(0.6, 0.13, warm);
+  // Neutral studio, the faintest cast of the complement so the subject separates.
+  const cast = hue + 180;
+  const backdrop = gene.night ? oklch(0.4 + gene.glow * 0.05, 0.008, cast) : oklch(0.86 + gene.glow * 0.03, 0.006, cast);
+  const backdropEdge = gene.night ? oklch(0.22, 0.007, cast) : oklch(0.68, 0.008, cast);
   return { skin, mark, tip, inner, backdrop, backdropEdge, night: gene.night };
 }
