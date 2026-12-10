@@ -65,7 +65,45 @@ export interface PatternGene {
   soft: number;
   /** How far the tip colour reaches down each element, 0 to 1. */
   tips: number;
+  /**
+   * Fields below were appended on 2026-12-10 for the livery generator (docs/LIVERIES.md);
+   * `kind` and `frequency` above are no longer read but stay drawn, so nothing else moves.
+   */
+  /** Livery family: a unit read against LIVERY_FORMS. */
+  livery: number;
+  /** Scale of the livery on the body, 0 coarse to 1 fine. */
+  grain: number;
+  /** Irregularity: warp, breathing widths, forks and ends. */
+  warp: number;
+  /** Margin band: 0 none to 1 wide. */
+  rim: number;
+  /** Which colour role draws the lines, spots and nets. */
+  roles: number;
+  /** The organs' own treatment: a unit read against TRIM_FORMS. */
+  trim: number;
+  /** Fine speckle, 0 none to 1 dense. */
+  speck: number;
+  /** Lines or canals round a part, 0 few to 1 many. */
+  lines: number;
 }
+
+export type LiveryKind = 'rimmed' | 'lined' | 'ocellate' | 'maze' | 'chromatophore' | 'glass' | 'mottle';
+export type TrimKind = 'tipped' | 'subapical' | 'banded' | 'clear';
+
+/** Upper bounds of each livery family on `pattern.livery`. Frozen, like PLAN_FORMS. */
+export const LIVERY_FORMS: readonly [number, LiveryKind][] = [
+  [0.16, 'rimmed'], [0.33, 'lined'], [0.49, 'ocellate'], [0.62, 'maze'], [0.74, 'chromatophore'], [0.86, 'glass'], [1, 'mottle'],
+];
+
+/** Upper bounds of each organ treatment on `pattern.trim`. Frozen. */
+export const TRIM_FORMS: readonly [number, TrimKind][] = [[0.3, 'tipped'], [0.6, 'subapical'], [0.8, 'banded'], [1, 'clear']];
+
+const readForm = <T>(forms: readonly [number, T][], unit: number): T => {
+  for (const [bound, kind] of forms) if (unit < bound) return kind;
+  return forms[forms.length - 1][1];
+};
+export const liveryKind = (gene: PatternGene): LiveryKind => readForm(LIVERY_FORMS, gene.livery);
+export const trimKind = (gene: PatternGene): TrimKind => readForm(TRIM_FORMS, gene.trim);
 
 export interface PaletteGene {
   /** Base hue in degrees (OKLCH). */
@@ -230,6 +268,14 @@ const patternGene = (d: Draw): PatternGene => ({
   contrast: d.range('contrast', 0.25, 1),
   soft: d.range('soft', 0.05, 0.8),
   tips: d.range('tips', 0.1, 0.7),
+  livery: d.unit('livery'),
+  grain: d.unit('grain'),
+  warp: d.unit('warp'),
+  rim: d.unit('rim'),
+  roles: d.unit('roles'),
+  trim: d.unit('trim'),
+  speck: d.unit('speck'),
+  lines: d.unit('lines'),
 });
 
 const paletteGene = (d: Draw): PaletteGene => ({
@@ -353,11 +399,17 @@ export function cross(a: number, b: number): Genome {
   // proportions may still blend.
   const planParent = d.unit('plan') < 0.5 ? ga.plan : gb.plan;
   const plan = { ...inherit('plan.shape', ga.plan, gb.plan), form: planParent.form };
+  // The livery family and the organs' treatment come whole from one parent: a blended unit
+  // would land on a third family.
+  const pattern = inherit('pattern', ga.pattern, gb.pattern);
+  const liveryParent = d.unit('livery') < 0.5 ? ga.pattern : gb.pattern;
+  pattern.livery = liveryParent.livery;
+  pattern.trim = liveryParent.trim;
   return {
     seeds: [a, b],
     body,
     cover,
-    pattern: inherit('pattern', ga.pattern, gb.pattern),
+    pattern,
     palette,
     habitat: inherit('habitat', ga.habitat, gb.habitat),
     move: inherit('move', ga.move, gb.move),

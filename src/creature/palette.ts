@@ -10,8 +10,10 @@ export interface Palette {
   skin: Color;
   /** Pattern colour. */
   mark: Color;
-  /** Tips of the elements. */
+  /** Tips of the elements, and the saturated livery role (rims, spot centres). */
   tip: Color;
+  /** Opaque pale pigment: the white lines, halos and rings of nudibranchs. */
+  pale: Color;
   /** Colour of light that has crossed the flesh. */
   inner: Color;
   /** Backdrop: brightest point and edge. */
@@ -89,9 +91,12 @@ export function buildPalette(gene: PaletteGene): Palette {
   const light = deep ? 0.6 + gene.light * 0.25 : 0.88 + (gene.light - 0.45) * 0.15;
   const chroma = deep ? 0.06 + gene.chroma * 0.08 : 0.008 + gene.chroma * 0.027;
   const skin = oklch(light, chroma, fleshHue);
-  // The pattern: a role colour carried well towards the flesh, so bands read as tissue, not paint.
+  // The livery's pigment: a role colour clearly darker than the flesh but still of its family,
+  // as the lines and spots of real slugs and medusae are.
   const markHue = naturalHue(gene.hue + markTurn * 0.6);
-  const mark = oklch(light - (deep ? 0.14 : 0.2), Math.min(0.08, chroma * 1.25 + 0.03), markHue);
+  const mark = oklch(light - (deep ? 0.2 : 0.26), Math.min(0.1, chroma * 1.4 + 0.04), markHue);
+  // Opaque white pigment, faintly warmed or tinted by the flesh, as in real white lines.
+  const pale = oklch(0.95, 0.012 + gene.chroma * 0.01, fleshHue);
   const tip = oklch(0.78 + gene.glow * 0.1, 0.07 + gene.glow * 0.07, naturalHue(gene.hue + tipTurn));
   // Light that has crossed tissue comes out warm, towards the reds of blood and carotenoids.
   const warm = hue > 180 && hue < 330 ? hue + 0.5 * (((390 - hue) % 360) - 0) : hue + 0.5 * (((30 - hue + 540) % 360) - 180);
@@ -100,5 +105,5 @@ export function buildPalette(gene: PaletteGene): Palette {
   // When pale, a cool open water, blue-grey rather than studio paper.
   const backdrop = gene.night ? oklch(0.33 + gene.glow * 0.04, 0.07, 238) : oklch(0.74 + gene.glow * 0.03, 0.028, 228);
   const backdropEdge = gene.night ? oklch(0.15, 0.05, 252) : oklch(0.56, 0.035, 234);
-  return { skin, mark, tip, inner, backdrop, backdropEdge, night: gene.night };
+  return { skin, mark, tip, pale, inner, backdrop, backdropEdge, night: gene.night };
 }
