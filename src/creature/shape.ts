@@ -1,5 +1,6 @@
-import { BufferAttribute, BufferGeometry, Vector3 } from 'three/webgpu';
+import { Vector3 } from 'three/webgpu';
 import type { BodyGene } from '../genome/genome';
+import type { Part, SurfaceSample } from './parts';
 
 /**
  * The body: a tube swept along a curved spine, its radius shaped by the body gene. The same
@@ -20,18 +21,7 @@ export interface BodyShape {
   sample(u: number, around: number, out: SurfaceSample): SurfaceSample;
 }
 
-/** A surface point, flat: point, outward normal, spine point, tangent towards the tail, the
- * unit direction of growing `around`, and the local radius. */
-export interface SurfaceSample {
-  px: number; py: number; pz: number;
-  nx: number; ny: number; nz: number;
-  cx: number; cy: number; cz: number;
-  tx: number; ty: number; tz: number;
-  ax: number; ay: number; az: number;
-  r: number;
-}
-
-export const newSample = (): SurfaceSample => ({ px: 0, py: 0, pz: 0, nx: 0, ny: 0, nz: 1, cx: 0, cy: 0, cz: 0, tx: 1, ty: 0, tz: 0, ax: 0, ay: 1, az: 0, r: 0 });
+export { newSample, type SurfaceSample } from './parts';
 
 const SPINE_STEPS = 200;
 
@@ -122,6 +112,8 @@ export function shapeBody(gene: BodyGene): BodyShape {
     out.tx = tx; out.ty = ty; out.tz = tz;
     out.ax = -sx * si + ux * co; out.ay = -sy * si + uy * co; out.az = -sz * si + uz * co;
     out.r = r;
+    out.lu = gene.length; out.la = Math.max(r, 1e-4);
+    out.g = u; out.f = 1; out.k = 0;
     return out;
   };
 
@@ -131,35 +123,25 @@ export function shapeBody(gene: BodyGene): BodyShape {
   return { length: gene.length, frame, radius, surface, sample, reach: Math.max(hold, reach * 0.5) };
 }
 
-/** The body mesh. Attributes: position, normal, `centre` (spine point), `along` (u, around). */
-export function bodyGeometry(shape: BodyShape, rings: number, sides: number): BufferGeometry {
-  const count = (rings + 1) * (sides + 1);
-  const position = new Float32Array(count * 3), normal = new Float32Array(count * 3);
-  const centre = new Float32Array(count * 3), along = new Float32Array(count * 2);
-  let v = 0;
-  for (let i = 0; i <= rings; i++) {
-    // Rings gather at both ends, where the radius changes fastest.
-    const u = 0.5 - 0.5 * Math.cos((i / rings) * Math.PI);
-    for (let j = 0; j <= sides; j++) {
-      const around = (j / sides) * Math.PI * 2;
-      const at = shape.surface(u, around);
-      position.set([at.point.x, at.point.y, at.point.z], v * 3);
-      normal.set([at.normal.x, at.normal.y, at.normal.z], v * 3);
-      centre.set([at.centre.x, at.centre.y, at.centre.z], v * 3);
-      along.set([u, around], v * 2);
-      v++;
-    }
+/** The swimmer's tube as a body part: it keeps its own spine coordinate as `g`. */
+export function swimmerPart(shape: BodyShape): Part {
+  const balls: number[] = [];
+  for (let i = 0; i <= 60; i++) {
+    const f = shape.frame(i / 60);
+    balls.push(f.point.x, f.point.y, f.point.z, Math.max(shape.radius(i / 60, 0), shape.radius(i / 60, Math.PI / 2), shape.radius(i / 60, Math.PI), shape.radius(i / 60, -Math.PI / 2)));
   }
-  const index: number[] = [];
-  for (let i = 0; i < rings; i++) for (let j = 0; j < sides; j++) {
-    const a = i * (sides + 1) + j, b = a + sides + 1;
-    index.push(a, a + 1, b, a + 1, b + 1, b);
-  }
-  const geometry = new BufferGeometry();
-  geometry.setAttribute('position', new BufferAttribute(position, 3));
-  geometry.setAttribute('normal', new BufferAttribute(normal, 3));
-  geometry.setAttribute('centre', new BufferAttribute(centre, 3));
-  geometry.setAttribute('along', new BufferAttribute(along, 2));
-  geometry.setIndex(index);
-  return geometry;
+  return {
+    role: 'body',
+    rows: 150,
+    sides: 48,
+    rowU: (i, rows) => 0.5 - 0.5 * Math.cos((i / rows) * Math.PI),
+    sample: (u: number, around: number, out: SurfaceSample) => shape.sample(u, around, out),
+    sd(x, y, z) {
+      let d = Infinity;
+      for (let i = 0; i < balls.length; i += 4) d = Math.min(d, Math.hypot(x - balls[i], y - balls[i + 1], z - balls[i + 2]) - balls[i + 3]);
+      return d;
+    },
+    bound: { x: 0, y: 0, z: 0, r: shape.reach },
+    ownG: true,
+  };
 }

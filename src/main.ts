@@ -103,7 +103,7 @@ function tap(x: number, y: number) {
   toCentre.copy(creature.group.position).sub(camera.position);
   hit.copy(camera.position).addScaledVector(ray, toCentre.dot(ray));
   if (hit.distanceTo(creature.group.position) > creature.reach * 0.75) return;
-  behaviour.touch(creature.group.worldToLocal(hit.clone()));
+  behaviour.touch(creature.space.worldToLocal(hit.clone()));
 }
 
 function saveStill() {

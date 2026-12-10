@@ -18,7 +18,7 @@ import { BufferAttribute, BufferGeometry } from 'three/webgpu';
 
 export type ElementKind =
   | 'straw' | 'cup' | 'trumpet' | 'finger' | 'spine' | 'knob' | 'bead' | 'drum'
-  | 'paddle' | 'bristle' | 'rod' | 'tentacle' | 'cilia' | 'frond' | 'grain';
+  | 'paddle' | 'bristle' | 'rod' | 'tentacle' | 'cilia' | 'frond' | 'grain' | 'lappet';
 
 export type Detail = 'full' | 'light';
 
@@ -329,16 +329,30 @@ function fromRadius(radius: (t: number) => number, rows: number, sides: number, 
 }
 
 /** A tapering arm: narrows to two fifths of its root and ends round, never in a point. */
-function tentacle(detail: Detail): BufferGeometry {
-  const H = 16, tip = 0.4, top = H - tip;
+function tentacle(aspect: number, detail: Detail): BufferGeometry {
+  const H = 2 * aspect, tip = 0.4, top = H - tip;
   const pts: Point[] = [];
-  const n = pick(detail, 12, 7);
+  // A long hanging arm needs more rings to curve smoothly.
+  const long = aspect > 12;
+  const n = pick(detail, long ? 26 : 12, long ? 14 : 7);
   for (let k = 0; k <= n; k++) {
-    const t = 1 - (1 - k / n) ** 1.3;
-    pts.push({ r: 1 - (1 - tip) * t ** 1.2, h: t * top });
+    const t = long ? k / n : 1 - (1 - k / n) ** 1.3;
+    pts.push({ r: 1 - (1 - tip) * t ** (long ? 0.8 : 1.2), h: t * top });
   }
   pts.push(...arc(0, top, tip, 0, Math.PI / 2, pick(detail, 4, 3)));
   return mesh([lathe(pts, { height: H, sides: pick(detail, 12, 7) })]);
+}
+/** A lappet: a flat rounded flap, widest past its middle, a third as thick as wide. */
+function lappet(aspect: number, detail: Detail): BufferGeometry {
+  const H = 2 * aspect, top = H - 1;
+  const pts: Point[] = [];
+  const n = pick(detail, 7, 4);
+  for (let k = 0; k <= n; k++) {
+    const t = k / n;
+    pts.push({ r: 0.5 + 0.5 * smooth(0, 0.85, t), h: t * top });
+  }
+  pts.push(...arc(0, top, 1, 0, Math.PI / 2, pick(detail, 6, 3)));
+  return mesh([lathe(pts, { height: H, sides: pick(detail, 14, 9), flat: 0.32 })]);
 }
 const cilia = (t: number) => (1 - t) ** 0.8;
 const frond = (t: number) => (Math.sin(Math.min(1, t * 1.08) * Math.PI) ** 0.75 * 2.4 * (1 - 0.4 * t) + 0.25 * (1 - t)) / 2.4;
@@ -378,9 +392,10 @@ export const ELEMENTS: Record<ElementKind, ElementDef> = {
   paddle: { variants: [2.2], stretch: null, stiff: 0.35, spacing: 1.4, fill: 0.95, sink: 0.2, capsule: { from: 0, to: 1, shaft: 0.2, head: 1, headFrom: 0.5, headTo: 0.75 }, shadow: true },
   bristle: { variants: [10], stretch: [6, 13], stiff: 0.3, spacing: 0.55, fill: 0.55, sink: 0.4, capsule: { from: 0, to: 1, shaft: 1, head: 0.85, headFrom: 0, headTo: 1 }, shadow: true },
   rod: { variants: [3.5], stretch: [2.5, 5], stiff: 0.55, spacing: 1, fill: 0.9, sink: 0.3, capsule: { from: 0, to: 1, shaft: 0.75, head: 1, headFrom: 0.35, headTo: 0.95 }, shadow: true },
-  tentacle: { variants: [8], stretch: [5, 9], stiff: 0, spacing: 1.6, fill: 0.75, sink: 0.6, capsule: { from: 0, to: 1, shaft: 1, head: 0.3, headFrom: 0, headTo: 1 }, shadow: true },
+  tentacle: { variants: [8, 22], stretch: [5, 9], stiff: 0, spacing: 1.6, fill: 0.75, sink: 0.6, capsule: { from: 0, to: 1, shaft: 1, head: 0.3, headFrom: 0, headTo: 1 }, shadow: true },
   cilia: { variants: [14], stretch: [10, 18], stiff: 0.1, spacing: 0.5, fill: 0.5, sink: 0.6, capsule: { from: 0, to: 1, shaft: 1, head: 0.2, headFrom: 0, headTo: 1 }, shadow: true },
   frond: { variants: [3.5], stretch: [2.5, 4.5], stiff: 0, spacing: 1.8, fill: 0.85, sink: 0.4, capsule: { from: 0, to: 1, shaft: 0.3, head: 1, headFrom: 0, headTo: 0.5 }, shadow: true },
+  lappet: { variants: [1.6, 2.6], stretch: [1.2, 3], stiff: 0.35, spacing: 1.3, fill: 1, sink: 0.25, capsule: { from: 0, to: 1, shaft: 0.5, head: 0.9, headFrom: 0, headTo: 0.8 }, shadow: true },
   grain: { variants: [1], stretch: null, stiff: 1, spacing: 1, fill: 1, sink: 0, capsule: { from: 0.32, to: 0.32, shaft: 1, head: 1, headFrom: 0, headTo: 1 }, shadow: false },
 };
 
@@ -400,7 +415,8 @@ export function elementGeometry(kind: ElementKind, variant: number, detail: Deta
     case 'paddle': return paddle(detail);
     case 'bristle': return bristle(detail);
     case 'rod': return rod(detail);
-    case 'tentacle': return tentacle(detail);
+    case 'tentacle': return tentacle(aspect, detail);
+    case 'lappet': return lappet(aspect, detail);
     case 'cilia': return fromRadius(cilia, pick(detail, 5, 3), pick(detail, 6, 4));
     case 'frond': return fromRadius(frond, pick(detail, 14, 8), pick(detail, 12, 8), 0.22);
   }

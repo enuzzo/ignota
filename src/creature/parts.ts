@@ -1,0 +1,484 @@
+import { BufferAttribute, BufferGeometry, Vector3 } from 'three/webgpu';
+
+/**
+ * Body parts. A creature's body is a few parts (a tube along a curve, a surface of revolution
+ * that may fold over a lip and run back down inside, a cluster of blended balls), each one a
+ * surface answering "where is the skin at (u, around)?" with the same flat sample. The scatter
+ * sows over all of them at once, the coat asks each sample which zone it is in, and the body
+ * mesh is the parts' grids merged into one draw.
+ *
+ * Every part also answers a signed distance (negative inside its flesh), so a root that falls
+ * inside a neighbouring part is dropped and an element growing into one is shortened.
+ */
+
+/** A surface point, flat (no allocation in the hot loops). */
+export interface SurfaceSample {
+  /** Point and outward normal. */
+  px: number; py: number; pz: number;
+  nx: number; ny: number; nz: number;
+  /** The point the flesh draws towards when it contracts (axis or spine point, ball centre). */
+  cx: number; cy: number; cz: number;
+  /** Unit directions of growing u and of growing around. */
+  tx: number; ty: number; tz: number;
+  ax: number; ay: number; az: number;
+  /** Local thickness of the part: elements are sized against it. */
+  r: number;
+  /** Length on the skin per unit of u, and per radian around. */
+  lu: number; la: number;
+  /** Place along the whole creature, 0 head or top to 1 tail or base (motion and pattern). */
+  g: number;
+  /** Freedom: 0 where the part is anchored (it does not follow the stroke), 1 free. */
+  f: number;
+  /** Part index, and a piece within the part (ball of a cluster, branch). */
+  part: number; k: number;
+}
+
+export const newSample = (): SurfaceSample => ({
+  px: 0, py: 0, pz: 0, nx: 0, ny: 0, nz: 1, cx: 0, cy: 0, cz: 0, tx: 1, ty: 0, tz: 0, ax: 0, ay: 1, az: 0,
+  r: 0, lu: 1, la: 1, g: 0, f: 1, part: 0, k: 0,
+});
+
+export const copySample = (s: SurfaceSample): SurfaceSample => ({ ...s });
+
+export type Role = 'body' | 'foot' | 'column' | 'disc' | 'bell' | 'manubrium' | 'cluster' | 'neck' | 'bulbs' | 'pebble' | 'stalk';
+
+export interface Part {
+  role: Role;
+  /** Mesh grid: rows along u, sides around. */
+  rows: number;
+  sides: number;
+  /** u of mesh row i (default: even). */
+  rowU?(i: number, rows: number): number;
+  /** Fills `out` except `part`; `g` only if `ownG`. */
+  sample(u: number, around: number, out: SurfaceSample): SurfaceSample;
+  /** Signed distance to the part's skin, negative inside (approximate, exact near the skin). */
+  sd(x: number, y: number, z: number): number;
+  /** Bounding sphere. */
+  bound: { x: number; y: number; z: number; r: number };
+  /** The part sets `g` itself (the swimmer's spine coordinate). */
+  ownG?: boolean;
+  /** Elements on this part also measure their room against the part itself (valleys between balls). */
+  selfRoom?: boolean;
+}
+
+const TAU = Math.PI * 2;
+const clamp = (x: number, a: number, b: number) => Math.min(Math.max(x, a), b);
+export const smooth = (a: number, b: number, x: number) => {
+  const t = clamp((x - a) / (b - a), 0, 1);
+  return t * t * (3 - 2 * t);
+};
+
+/** Two unit vectors perpendicular to `axis` and to each other. */
+export function basis(axis: Vector3): [Vector3, Vector3] {
+  const ref = Math.abs(axis.y) < 0.9 ? new Vector3(0, 1, 0) : new Vector3(1, 0, 0);
+  const e1 = new Vector3().crossVectors(axis, ref).normalize();
+  const e2 = new Vector3().crossVectors(axis, e1).normalize();
+  return [e1, e2];
+}
+
+// ---------------------------------------------------------------------------------------
+// Tube along a polyline
+
+export interface TubeOptions {
+  role: Role;
+  points: Vector3[];
+  /** Radius at (u along the arc, around). */
+  radius(u: number, around: number): number;
+  free(u: number): number;
+  rows?: number;
+  sides?: number;
+  /** Piece index reported in samples. */
+  k?: number;
+}
+
+/** A tube swept along a polyline, frames carried by parallel transport, u by arc length. */
+export function tubePart(o: TubeOptions): Part {
+  const n = o.points.length;
+  const P = new Float64Array(n * 3), T = new Float64Array(n * 3), N = new Float64Array(n * 3), B = new Float64Array(n * 3);
+  const arc = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    const p = o.points[i];
+    P.set([p.x, p.y, p.z], i * 3);
+    if (i > 0) arc[i] = arc[i - 1] + p.distanceTo(o.points[i - 1]);
+  }
+  const total = arc[n - 1] || 1;
+  const t = new Vector3(), nrm = new Vector3(), tmp = new Vector3();
+  for (let i = 0; i < n; i++) {
+    const a = o.points[Math.max(i - 1, 0)], b = o.points[Math.min(i + 1, n - 1)];
+    t.subVectors(b, a).normalize();
+    if (i === 0) nrm.copy(basis(t)[0]);
+    else nrm.addScaledVector(t, -nrm.dot(t)).normalize();
+    tmp.crossVectors(t, nrm);
+    T.set([t.x, t.y, t.z], i * 3); N.set([nrm.x, nrm.y, nrm.z], i * 3); B.set([tmp.x, tmp.y, tmp.z], i * 3);
+  }
+  // u (arc share) to polyline index.
+  const at = (u: number): [number, number] => {
+    const s = clamp(u, 0, 1) * total;
+    let lo = 0, hi = n - 1;
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (arc[mid] <= s) lo = mid; else hi = mid; }
+    const f = (s - arc[lo]) / Math.max(arc[hi] - arc[lo], 1e-9);
+    return [lo, clamp(f, 0, 1)];
+  };
+  const k = o.k ?? 0;
+  const sample = (u: number, around: number, out: SurfaceSample) => {
+    const [i, f] = at(u), a = i * 3, b = Math.min(i + 1, n - 1) * 3, g = 1 - f;
+    let tx = T[a] * g + T[b] * f, ty = T[a + 1] * g + T[b + 1] * f, tz = T[a + 2] * g + T[b + 2] * f;
+    let l = Math.hypot(tx, ty, tz) || 1; tx /= l; ty /= l; tz /= l;
+    let nx = N[a] * g + N[b] * f, ny = N[a + 1] * g + N[b + 1] * f, nz = N[a + 2] * g + N[b + 2] * f;
+    l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+    const bx = ty * nz - tz * ny, by = tz * nx - tx * nz, bz = tx * ny - ty * nx;
+    const co = Math.cos(around), si = Math.sin(around);
+    const dx = nx * co + bx * si, dy = ny * co + by * si, dz = nz * co + bz * si;
+    const r = o.radius(u, around);
+    const du = 0.004;
+    const slope = (o.radius(Math.min(u + du, 1), around) - o.radius(Math.max(u - du, 0), around)) / (2 * du * total);
+    out.cx = P[a] * g + P[b] * f; out.cy = P[a + 1] * g + P[b + 1] * f; out.cz = P[a + 2] * g + P[b + 2] * f;
+    out.px = out.cx + dx * r; out.py = out.cy + dy * r; out.pz = out.cz + dz * r;
+    let mx = dx - tx * slope, my = dy - ty * slope, mz = dz - tz * slope;
+    l = Math.hypot(mx, my, mz) || 1;
+    out.nx = mx / l; out.ny = my / l; out.nz = mz / l;
+    out.tx = tx; out.ty = ty; out.tz = tz;
+    out.ax = -nx * si + bx * co; out.ay = -ny * si + by * co; out.az = -nz * si + bz * co;
+    out.r = Math.max(r, 1e-4); out.lu = total; out.la = Math.max(r, 1e-4);
+    out.f = o.free(u); out.k = k;
+    return out;
+  };
+  // Distance: a union of balls down the axis (exact enough near the skin).
+  const balls: number[] = [];
+  const BALLS = 48;
+  let cx = 0, cy = 0, cz = 0;
+  for (let i = 0; i <= BALLS; i++) {
+    const u = i / BALLS, [j, f] = at(u), a = j * 3, b = Math.min(j + 1, n - 1) * 3;
+    const x = P[a] + (P[b] - P[a]) * f, y = P[a + 1] + (P[b + 1] - P[a + 1]) * f, z = P[a + 2] + (P[b + 2] - P[a + 2]) * f;
+    balls.push(x, y, z, Math.max(o.radius(u, 0), o.radius(u, Math.PI / 2), o.radius(u, Math.PI), o.radius(u, 1.5 * Math.PI)));
+    cx += x; cy += y; cz += z;
+  }
+  cx /= BALLS + 1; cy /= BALLS + 1; cz /= BALLS + 1;
+  let br = 0;
+  for (let i = 0; i < balls.length; i += 4) br = Math.max(br, Math.hypot(balls[i] - cx, balls[i + 1] - cy, balls[i + 2] - cz) + balls[i + 3]);
+  const sd = (x: number, y: number, z: number) => {
+    let d = Infinity;
+    for (let i = 0; i < balls.length; i += 4) d = Math.min(d, Math.hypot(x - balls[i], y - balls[i + 1], z - balls[i + 2]) - balls[i + 3]);
+    return d;
+  };
+  const gather = (i: number, rows: number) => 0.5 - 0.5 * Math.cos((i / rows) * Math.PI);
+  return { role: o.role, rows: o.rows ?? 64, sides: o.sides ?? 20, rowU: gather, sample, sd, bound: { x: cx, y: cy, z: cz, r: br } };
+}
+
+// ---------------------------------------------------------------------------------------
+// Surface of revolution
+
+export interface RevolveOptions {
+  role: Role;
+  origin: Vector3;
+  axis: Vector3;
+  /** Profile in (x along the axis, r from it), from the axis back to the axis. Walked so the
+   * outside is on the left: up the outside, over a lip, down an inner wall. */
+  profile: { x: number; r: number }[];
+  /** Radial relief (ribs, ripples) at (u, around), world units. */
+  relief?(u: number, around: number): number;
+  /** Thickness for sizing elements, and freedom, at (u, x along the axis). */
+  thick(u: number, x: number): number;
+  free(u: number, x: number): number;
+  rows?: number;
+  sides?: number;
+}
+
+export interface RevolvePart extends Part {
+  /** u (arc share) of profile point i. */
+  uOf(i: number): number;
+  /** Axial and radial coordinates of a point. */
+  local(x: number, y: number, z: number): [number, number];
+}
+
+export function revolvePart(o: RevolveOptions): RevolvePart {
+  const pts = o.profile, n = pts.length;
+  const arc = new Float64Array(n);
+  for (let i = 1; i < n; i++) arc[i] = arc[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].r - pts[i - 1].r);
+  const total = arc[n - 1] || 1;
+  const A = o.axis.clone().normalize(), [E1, E2] = basis(A), O = o.origin;
+  const at = (u: number): [number, number] => {
+    const s = clamp(u, 0, 1) * total;
+    let lo = 0, hi = n - 1;
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (arc[mid] <= s) lo = mid; else hi = mid; }
+    return [lo, clamp((s - arc[lo]) / Math.max(arc[hi] - arc[lo], 1e-9), 0, 1)];
+  };
+  const relief = o.relief ?? (() => 0);
+  const sample = (u: number, around: number, out: SurfaceSample) => {
+    const [i, f] = at(u), p = pts[i], q = pts[Math.min(i + 1, n - 1)];
+    const x = p.x + (q.x - p.x) * f, r0 = p.r + (q.r - p.r) * f;
+    let dx = q.x - p.x, dr = q.r - p.r;
+    const l = Math.hypot(dx, dr) || 1; dx /= l; dr /= l;
+    const rel = relief(u, around), rho = Math.max(r0 + rel, 0);
+    const co = Math.cos(around), si = Math.sin(around);
+    const Dx = E1.x * co + E2.x * si, Dy = E1.y * co + E2.y * si, Dz = E1.z * co + E2.z * si;
+    const Wx = -E1.x * si + E2.x * co, Wy = -E1.y * si + E2.y * co, Wz = -E1.z * si + E2.z * co;
+    out.cx = O.x + A.x * x; out.cy = O.y + A.y * x; out.cz = O.z + A.z * x;
+    out.px = out.cx + Dx * rho; out.py = out.cy + Dy * rho; out.pz = out.cz + Dz * rho;
+    // Profile tangent and normal (outside on the left), tilted by the relief's slopes.
+    const tx = A.x * dx + Dx * dr, ty = A.y * dx + Dy * dr, tz = A.z * dx + Dz * dr;
+    let nx = -A.x * dr + Dx * dx, ny = -A.y * dr + Dy * dx, nz = -A.z * dr + Dz * dx;
+    if (o.relief) {
+      const da = 0.01, du = 0.002;
+      const sa = (relief(u, around + da) - relief(u, around - da)) / (2 * da * Math.max(rho, 0.02));
+      const su = (relief(Math.min(u + du, 1), around) - relief(Math.max(u - du, 0), around)) / (2 * du * total);
+      nx -= Wx * sa + tx * su; ny -= Wy * sa + ty * su; nz -= Wz * sa + tz * su;
+    }
+    const m = Math.hypot(nx, ny, nz) || 1;
+    out.nx = nx / m; out.ny = ny / m; out.nz = nz / m;
+    out.tx = tx; out.ty = ty; out.tz = tz;
+    out.ax = Wx; out.ay = Wy; out.az = Wz;
+    out.r = o.thick(u, x); out.lu = total; out.la = Math.max(rho, 1e-3);
+    out.f = o.free(u, x); out.k = 0;
+    return out;
+  };
+  const local = (x: number, y: number, z: number): [number, number] => {
+    const qx = x - O.x, qy = y - O.y, qz = z - O.z;
+    const xa = qx * A.x + qy * A.y + qz * A.z;
+    return [xa, Math.hypot(qx - A.x * xa, qy - A.y * xa, qz - A.z * xa)];
+  };
+  let lo = Infinity, hi = -Infinity, rmax = 0;
+  for (const p of pts) { lo = Math.min(lo, p.x); hi = Math.max(hi, p.x); rmax = Math.max(rmax, p.r); }
+  const mid = (lo + hi) / 2;
+  const bound = { x: O.x + A.x * mid, y: O.y + A.y * mid, z: O.z + A.z * mid, r: Math.hypot((hi - lo) / 2, rmax) * 1.05 };
+  const sd = (x: number, y: number, z: number) => {
+    const far = Math.hypot(x - bound.x, y - bound.y, z - bound.z) - bound.r;
+    if (far > 0.05) return far;
+    const [xa, ra] = local(x, y, z);
+    let d = Infinity, inside = false;
+    for (let i = 0; i < n; i++) {
+      const p = pts[i], q = pts[(i + 1) % n];
+      const ex = q.x - p.x, er = q.r - p.r, L = ex * ex + er * er;
+      const t = L > 1e-12 ? clamp(((xa - p.x) * ex + (ra - p.r) * er) / L, 0, 1) : 0;
+      d = Math.min(d, Math.hypot(xa - p.x - ex * t, ra - p.r - er * t));
+      if ((p.r > ra) !== (q.r > ra) && xa < p.x + ((ra - p.r) / (q.r - p.r)) * ex) inside = !inside;
+    }
+    return inside ? -d : d;
+  };
+  return {
+    role: o.role, rows: o.rows ?? 120, sides: o.sides ?? 72, sample, sd, bound, local,
+    uOf: (i) => arc[clamp(i, 0, n - 1)] / total,
+  };
+}
+
+// ---------------------------------------------------------------------------------------
+// Blended balls (metaballs), ray-marched from a centre
+
+export interface Lobe { c: Vector3; r: number; pole: Vector3 }
+
+export interface LobesOptions {
+  role: Role;
+  /** A point inside, from which the whole surface is visible (star-shaped about it). */
+  centre: Vector3;
+  lobes: Lobe[];
+  /** Squash along y (a pebble), 1 round. */
+  flat?: number;
+  /** Small lumps, as a share of the radius. */
+  lumps?: number;
+  lumpSeed?: number;
+  free(k: number): number;
+  rows?: number;
+  sides?: number;
+}
+
+export interface LobesPart extends Part {
+  lobes: Lobe[];
+  /** The field: 1 on the skin, more inside. */
+  field(x: number, y: number, z: number): number;
+}
+
+export function lobesPart(o: LobesOptions): LobesPart {
+  const lobes = o.lobes, L = lobes.length, flat = o.flat ?? 1, iflat2 = 1 / (flat * flat);
+  const C = new Float64Array(L * 4);
+  lobes.forEach((b, i) => C.set([b.c.x, b.c.y, b.c.z, b.r], i * 4));
+  const field = (x: number, y: number, z: number) => {
+    let F = 0;
+    for (let i = 0; i < L * 4; i += 4) {
+      const dx = x - C[i], dy = y - C[i + 1], dz = z - C[i + 2];
+      const q = (C[i + 3] * C[i + 3]) / (dx * dx + dy * dy * iflat2 + dz * dz + 1e-9);
+      F += q * q;
+    }
+    return F;
+  };
+  const rows = o.rows ?? 64, sides = o.sides ?? 96;
+  const NP = rows + 1, NA = sides;
+  const O = o.centre;
+  let far = 0, rmin = Infinity;
+  for (const b of lobes) { far = Math.max(far, b.c.distanceTo(O) + b.r * Math.max(1, flat)); rmin = Math.min(rmin, b.r); }
+  far *= 1.25;
+  const lumps = o.lumps ?? 0, ls = (o.lumpSeed ?? 0) * 0.001;
+  const radius = new Float64Array(NP * NA);
+  const dir = (u: number, a: number, out: number[]) => {
+    const th = u * Math.PI, s = Math.sin(th);
+    out[0] = s * Math.cos(a); out[1] = Math.cos(th); out[2] = s * Math.sin(a);
+    return out;
+  };
+  const d = [0, 0, 0];
+  const step = 0.18 * rmin * Math.min(flat, 1);
+  for (let i = 0; i < NP; i++) for (let j = 0; j < NA; j++) {
+    dir(i / rows, (j / NA) * TAU, d);
+    let t = far, hit = 0;
+    while (t > 0) {
+      if (field(O.x + d[0] * t, O.y + d[1] * t, O.z + d[2] * t) >= 1) { hit = t; break; }
+      t -= step;
+    }
+    let a = Math.max(hit, 0), b = Math.min(hit + step, far);
+    for (let k = 0; k < 10; k++) {
+      const m = (a + b) / 2;
+      if (field(O.x + d[0] * m, O.y + d[1] * m, O.z + d[2] * m) >= 1) a = m; else b = m;
+    }
+    const bump = lumps ? 1 + lumps * (0.6 * Math.sin(5.1 * d[0] + 3.3 * d[1] + ls) * Math.sin(4.3 * d[2] - 2.7 * d[0] + 2 * ls) + 0.4 * Math.sin(9.7 * d[1] + 7.9 * d[2] + 3 * ls)) : 1;
+    radius[i * NA + j] = ((a + b) / 2) * bump;
+  }
+  const radiusAt = (u: number, a: number) => {
+    const x = clamp(u, 0, 1) * rows, i = Math.min(Math.floor(x), rows - 1), fi = x - i;
+    let y = ((a / TAU) % 1) * NA; if (y < 0) y += NA;
+    const j = Math.floor(y) % NA, fj = y - Math.floor(y), j1 = (j + 1) % NA;
+    const r0 = radius[i * NA + j] * (1 - fj) + radius[i * NA + j1] * fj;
+    const r1 = radius[(i + 1) * NA + j] * (1 - fj) + radius[(i + 1) * NA + j1] * fj;
+    return r0 * (1 - fi) + r1 * fi;
+  };
+  const sample = (u: number, around: number, out: SurfaceSample) => {
+    dir(u, around, d);
+    const R = radiusAt(u, around);
+    const x = O.x + d[0] * R, y = O.y + d[1] * R, z = O.z + d[2] * R;
+    out.px = x; out.py = y; out.pz = z;
+    // Normal from the field's gradient; the piece is the ball that dominates here.
+    let gx = 0, gy = 0, gz = 0, best = -1, kb = 0;
+    for (let i = 0; i < L; i++) {
+      const dx = x - C[i * 4], dy = y - C[i * 4 + 1], dz = z - C[i * 4 + 2], r = C[i * 4 + 3];
+      const d2 = dx * dx + dy * dy * iflat2 + dz * dz + 1e-9;
+      const w = (r * r * r * r) / (d2 * d2 * d2);
+      gx += w * dx; gy += w * dy * iflat2; gz += w * dz;
+      const q = (r * r) / d2;
+      if (q > best) { best = q; kb = i; }
+    }
+    const l = Math.hypot(gx, gy, gz) || 1;
+    out.nx = gx / l; out.ny = gy / l; out.nz = gz / l;
+    out.cx = C[kb * 4]; out.cy = C[kb * 4 + 1]; out.cz = C[kb * 4 + 2];
+    const th = u * Math.PI;
+    out.tx = Math.cos(th) * Math.cos(around); out.ty = -Math.sin(th); out.tz = Math.cos(th) * Math.sin(around);
+    out.ax = -Math.sin(around); out.ay = 0; out.az = Math.cos(around);
+    out.r = C[kb * 4 + 3]; out.lu = Math.PI * R; out.la = Math.max(R * Math.sin(th), 1e-3);
+    out.f = o.free(kb); out.k = kb;
+    return out;
+  };
+  const sd = (x: number, y: number, z: number) => {
+    const F = field(x, y, z);
+    if (F < 1e-6) return far;
+    // A lone ball's field is (r / d)^4: its distance to the skin is r (F^-1/4 - 1).
+    let best = 0, rb = rmin;
+    for (let i = 0; i < L; i++) {
+      const dx = x - C[i * 4], dy = y - C[i * 4 + 1], dz = z - C[i * 4 + 2], r = C[i * 4 + 3];
+      const q = (r * r) / (dx * dx + dy * dy * iflat2 + dz * dz + 1e-9);
+      if (q > best) { best = q; rb = r; }
+    }
+    return rb * Math.min(flat, 1) * (F ** -0.25 - 1);
+  };
+  return {
+    role: o.role, rows, sides, sample, sd, lobes, field,
+    bound: { x: O.x, y: O.y, z: O.z, r: far / 1.2 },
+  };
+}
+
+// ---------------------------------------------------------------------------------------
+// The body: parts together
+
+export interface BodyAxis { origin: Vector3; dir: Vector3; length: number }
+
+export class Body {
+  /** Radius of the sphere about the origin that holds every part. */
+  readonly reach: number;
+
+  constructor(readonly parts: Part[], private axis: BodyAxis) {
+    let reach = 0;
+    for (const p of parts) reach = Math.max(reach, Math.hypot(p.bound.x, p.bound.y, p.bound.z) + p.bound.r);
+    this.reach = reach;
+  }
+
+  sample(part: number, u: number, around: number, out: SurfaceSample): SurfaceSample {
+    const p = this.parts[part];
+    p.sample(u, around, out);
+    out.part = part;
+    if (!p.ownG) {
+      const a = this.axis;
+      out.g = clamp(((out.px - a.origin.x) * a.dir.x + (out.py - a.origin.y) * a.dir.y + (out.pz - a.origin.z) * a.dir.z) / a.length, 0, 1);
+    }
+    return out;
+  }
+
+  /** True if the point lies deeper than `margin` inside a part other than `own`. */
+  buried(x: number, y: number, z: number, own: number, margin: number): boolean {
+    for (let i = 0; i < this.parts.length; i++) {
+      if (i === own) continue;
+      const b = this.parts[i].bound;
+      if (Math.hypot(x - b.x, y - b.y, z - b.z) > b.r + margin) continue;
+      if (this.parts[i].sd(x, y, z) < -margin) return true;
+    }
+    return false;
+  }
+
+  /**
+   * How far an element can grow from (p) along unit (d) before it nears another part, or, on
+   * a part with `selfRoom`, before its own skin closes in (a valley between balls): `h` if free.
+   */
+  room(px: number, py: number, pz: number, dx: number, dy: number, dz: number, h: number, own: number, clear: number): number {
+    const STEPS = 4;
+    for (let s = 1; s <= STEPS; s++) {
+      const t = (h * s) / STEPS, x = px + dx * t, y = py + dy * t, z = pz + dz * t;
+      for (let i = 0; i < this.parts.length; i++) {
+        const part = this.parts[i], self = i === own;
+        if (self && !part.selfRoom) continue;
+        const b = part.bound;
+        if (Math.hypot(x - b.x, y - b.y, z - b.z) > b.r + clear + t) continue;
+        const d = part.sd(x, y, z);
+        if (self ? d < 0.55 * t : d < clear) return (h * (s - 1)) / STEPS;
+      }
+    }
+    return h;
+  }
+}
+
+/**
+ * The body mesh: every part's grid, merged. Attributes: position, normal, `centre` (the point
+ * the flesh contracts towards), `along` (place along the creature, angle round the part),
+ * `part` (freedom, thickness).
+ */
+export function bodyMesh(body: Body): BufferGeometry {
+  let count = 0, indices = 0;
+  for (const p of body.parts) { count += (p.rows + 1) * (p.sides + 1); indices += p.rows * p.sides * 6; }
+  const position = new Float32Array(count * 3), normal = new Float32Array(count * 3), centre = new Float32Array(count * 3);
+  const along = new Float32Array(count * 2), part = new Float32Array(count * 2);
+  const index = new Uint32Array(indices);
+  const s = newSample();
+  let v = 0, w = 0;
+  body.parts.forEach((p, pi) => {
+    const base = v;
+    for (let i = 0; i <= p.rows; i++) {
+      const u = p.rowU ? p.rowU(i, p.rows) : i / p.rows;
+      for (let j = 0; j <= p.sides; j++) {
+        const around = (j / p.sides) * TAU;
+        body.sample(pi, u, around, s);
+        position.set([s.px, s.py, s.pz], v * 3);
+        normal.set([s.nx, s.ny, s.nz], v * 3);
+        centre.set([s.cx, s.cy, s.cz], v * 3);
+        along.set([s.g, around], v * 2);
+        part.set([s.f, s.r], v * 2);
+        v++;
+      }
+    }
+    for (let i = 0; i < p.rows; i++) for (let j = 0; j < p.sides; j++) {
+      const a = base + i * (p.sides + 1) + j, b = a + p.sides + 1;
+      index.set([a, a + 1, b, a + 1, b + 1, b], w);
+      w += 6;
+    }
+  });
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new BufferAttribute(position, 3));
+  geometry.setAttribute('normal', new BufferAttribute(normal, 3));
+  geometry.setAttribute('centre', new BufferAttribute(centre, 3));
+  geometry.setAttribute('along', new BufferAttribute(along, 2));
+  geometry.setAttribute('part', new BufferAttribute(part, 2));
+  geometry.setIndex(new BufferAttribute(index, 1));
+  return geometry;
+}

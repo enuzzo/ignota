@@ -1,5 +1,5 @@
 import { unitAt } from '../genome/hash';
-import { newSample, type BodyShape, type SurfaceSample } from './shape';
+import { newSample, type Body, type SurfaceSample } from './parts';
 
 /**
  * Sowing the body: points spread evenly per unit of area (not per unit of u and angle, which
@@ -15,6 +15,8 @@ import { newSample, type BodyShape, type SurfaceSample } from './shape';
 export interface Site {
   /** The candidate this point came from: the stable identity for every later draw about it. */
   id: number;
+  /** Part of the body it sits on, and its place on that part. */
+  part: number;
   u: number;
   around: number;
   /** Surface point, normal, spine point, tangent (flat, see SurfaceSample). */
@@ -45,26 +47,47 @@ export interface ScatterOptions {
 const U_CELLS = 96, A_CELLS = 48;
 const TAU = Math.PI * 2;
 
-/** Cumulative area over a (u, around) grid of the body, for area-weighted draws. */
-export interface AreaTable { cumulative: Float64Array; total: number }
+/**
+ * Cumulative area over a (u, around) grid of every part, parts one after the other, for
+ * area-weighted draws over the whole body. `areas` holds each part's own area.
+ */
+export interface AreaTable { cumulative: Float64Array; total: number; areas: number[] }
 
-export function areaTable(shape: BodyShape): AreaTable {
+const CELLS = U_CELLS * A_CELLS;
+
+export function areaTable(body: Body): AreaTable {
+  const parts = body.parts.length;
   const grid = new Float64Array((U_CELLS + 1) * (A_CELLS + 1) * 3);
   const s = newSample();
-  for (let i = 0; i <= U_CELLS; i++) for (let j = 0; j <= A_CELLS; j++) {
-    shape.sample(i / U_CELLS, (j / A_CELLS) * TAU, s);
-    grid.set([s.px, s.py, s.pz], (i * (A_CELLS + 1) + j) * 3);
-  }
-  const cumulative = new Float64Array(U_CELLS * A_CELLS);
+  const cumulative = new Float64Array(CELLS * parts);
+  const areas: number[] = [];
   let total = 0;
-  for (let i = 0; i < U_CELLS; i++) for (let j = 0; j < A_CELLS; j++) {
-    const o = (i * (A_CELLS + 1) + j) * 3, ou = o + (A_CELLS + 1) * 3, oa = o + 3;
-    const ux = grid[ou] - grid[o], uy = grid[ou + 1] - grid[o + 1], uz = grid[ou + 2] - grid[o + 2];
-    const ax = grid[oa] - grid[o], ay = grid[oa + 1] - grid[o + 1], az = grid[oa + 2] - grid[o + 2];
-    total += Math.hypot(uy * az - uz * ay, uz * ax - ux * az, ux * ay - uy * ax);
-    cumulative[i * A_CELLS + j] = total;
+  for (let p = 0; p < parts; p++) {
+    for (let i = 0; i <= U_CELLS; i++) for (let j = 0; j <= A_CELLS; j++) {
+      body.sample(p, i / U_CELLS, (j / A_CELLS) * TAU, s);
+      grid.set([s.px, s.py, s.pz], (i * (A_CELLS + 1) + j) * 3);
+    }
+    const before = total;
+    for (let i = 0; i < U_CELLS; i++) for (let j = 0; j < A_CELLS; j++) {
+      const o = (i * (A_CELLS + 1) + j) * 3, ou = o + (A_CELLS + 1) * 3, oa = o + 3;
+      const ux = grid[ou] - grid[o], uy = grid[ou + 1] - grid[o + 1], uz = grid[ou + 2] - grid[o + 2];
+      const ax = grid[oa] - grid[o], ay = grid[oa + 1] - grid[o + 1], az = grid[oa + 2] - grid[o + 2];
+      total += Math.hypot(uy * az - uz * ay, uz * ax - ux * az, ux * ay - uy * ax);
+      cumulative[p * CELLS + i * A_CELLS + j] = total;
+    }
+    areas.push(total - before);
   }
-  return { cumulative, total };
+  return { cumulative, total, areas };
+}
+
+/** An area-weighted place on the body for the unit draws (a, b, c): part, u, around. */
+export function placeAt(table: AreaTable, a: number, b: number, c: number): [number, number, number] {
+  const { cumulative, total } = table;
+  const target = a * total;
+  let lo = 0, hi = cumulative.length - 1;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (cumulative[mid] < target) lo = mid + 1; else hi = mid; }
+  const part = Math.floor(lo / CELLS), cell = lo % CELLS;
+  return [part, (Math.floor(cell / A_CELLS) + b) / U_CELLS, (((cell % A_CELLS) + c) / A_CELLS) * TAU];
 }
 
 /**
@@ -140,8 +163,8 @@ class PointGrid {
   }
 }
 
-export function scatter(shape: BodyShape, table: AreaTable, o: ScatterOptions): Site[] {
-  const steps = scatterSteps(shape, table, o);
+export function scatter(body: Body, table: AreaTable, o: ScatterOptions): Site[] {
+  const steps = scatterSteps(body, table, o);
   for (;;) {
     const step = steps.next();
     if (step.done) return step.value;
@@ -149,12 +172,11 @@ export function scatter(shape: BodyShape, table: AreaTable, o: ScatterOptions): 
 }
 
 /** The scatter as a generator: it yields every few hundred candidates, so it can be spread over frames. */
-export function* scatterSteps(shape: BodyShape, table: AreaTable, o: ScatterOptions): Generator<void, Site[], void> {
+export function* scatterSteps(body: Body, table: AreaTable, o: ScatterOptions): Generator<void, Site[], void> {
   const candidates = Math.min(Math.round((table.total / (o.minSpacing * o.minSpacing)) * o.tries), o.maxCount * 12, 90000);
-  const grid = new PointGrid(shape.reach * 1.05, o.minSpacing, Math.min(candidates, o.maxCount));
+  const grid = new PointGrid(body.reach * 1.05, o.minSpacing, Math.min(candidates, o.maxCount));
   const sites: Site[] = [];
   const probe = newSample();
-  const { cumulative, total } = table;
   let window = 0;
   for (let i = 0; i < candidates && sites.length < o.maxCount; i++) {
     if ((i & 511) === 511) yield;
@@ -165,20 +187,16 @@ export function* scatterSteps(shape: BodyShape, table: AreaTable, o: ScatterOpti
       window = sites.length;
     }
     // Area-weighted cell, then a uniform place inside it.
-    const target = unitAt(o.key, i, 0) * total;
-    let lo = 0, hi = cumulative.length - 1;
-    while (lo < hi) { const mid = (lo + hi) >> 1; if (cumulative[mid] < target) lo = mid + 1; else hi = mid; }
-    const u = (Math.floor(lo / A_CELLS) + unitAt(o.key, i, 1)) / U_CELLS;
-    const around = (((lo % A_CELLS) + unitAt(o.key, i, 2)) / A_CELLS) * TAU;
-    shape.sample(u, around, probe);
+    const [part, u, around] = placeAt(table, unitAt(o.key, i, 0), unitAt(o.key, i, 1), unitAt(o.key, i, 2));
+    body.sample(part, u, around, probe);
     if (grid.closer(probe.px, probe.py, probe.pz, o.minSpacing)) continue;
     const s = o.spacing(u, around, probe);
     if (s <= 0) continue;
     if (s > o.minSpacing && grid.closer(probe.px, probe.py, probe.pz, s)) continue;
     grid.add(probe.px, probe.py, probe.pz);
-    sites.push({ id: i, u, around, at: { ...probe }, spacing: s, gap: s, nearest: s });
+    sites.push({ id: i, part, u, around, at: { ...probe }, spacing: s, gap: s, nearest: s });
   }
-  measure(shape, grid, sites, o.relax);
+  measure(body, grid, sites, o.relax);
   return sites;
 }
 
@@ -186,7 +204,7 @@ export function* scatterSteps(shape: BodyShape, table: AreaTable, o: ScatterOpti
  * Relaxation (all moves worked out, then applied, a few rounds), then the neighbour distances.
  * Neighbours are looked up once around the birth positions: points move by less than a cell.
  */
-function measure(shape: BodyShape, grid: PointGrid, sites: Site[], rounds: number) {
+function measure(body: Body, grid: PointGrid, sites: Site[], rounds: number) {
   const n = sites.length;
   const neighbours: number[][] = sites.map((site, i) => {
     const list: number[] = [];
@@ -218,9 +236,9 @@ function measure(shape: BodyShape, grid: PointGrid, sites: Site[], rounds: numbe
       const mx = move[i * 3], my = move[i * 3 + 1], mz = move[i * 3 + 2];
       if (mx === 0 && my === 0 && mz === 0) continue;
       // Back to body coordinates: along the spine, and round it; then exactly onto the skin.
-      site.u = Math.min(Math.max(site.u + (mx * a.tx + my * a.ty + mz * a.tz) / shape.length, 0.002), 0.998);
-      site.around += (mx * a.ax + my * a.ay + mz * a.az) / Math.max(a.r, 1e-3);
-      shape.sample(site.u, site.around, a);
+      site.u = Math.min(Math.max(site.u + (mx * a.tx + my * a.ty + mz * a.tz) / a.lu, 0.002), 0.998);
+      site.around += (mx * a.ax + my * a.ay + mz * a.az) / Math.max(a.la, 1e-3);
+      body.sample(site.part, site.u, site.around, a);
     }
   }
   const d: number[] = [];

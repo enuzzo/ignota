@@ -1,42 +1,18 @@
-import type { CoverKind, Genome } from '../genome/genome';
+import type { Genome } from '../genome/genome';
 import { unitAt } from '../genome/hash';
 import { ELEMENTS, type ElementKind } from './elements';
 import { Room, untangle, type Element } from './fit';
-import { areaTable, scatter, scatterSteps, type AreaTable, type Site } from './scatter';
-import type { BodyShape, SurfaceSample } from './shape';
+import { newSample, type SurfaceSample } from './parts';
+import type { Plan, Ring } from './plans';
+import { areaTable, placeAt, scatter, scatterSteps, type AreaTable, type Site } from './scatter';
 
 /**
- * Dressing the body: several kinds of element, each in its own zones (head crown, back,
- * flanks, belly) with wandering soft borders, three size classes, each element sized to just
- * touch its neighbours, crossings cleaned up, and a carpet of grains in what skin is left.
- *
- * The frozen tables below are part of the format: a creature's organ gene stores units that
- * are read against them. Appending to a pool changes which kind some seeds wear (no gene
- * moves); prefer adding a new table read by a new gene field.
+ * Dressing a body plan: the plan's zones (each with its organ, or bare) shared out with soft
+ * wandering borders, three size classes, each organ sized to just touch its neighbours and
+ * shortened where it would grow into another part, the plan's rows of organs (whorls,
+ * fringes, tips) set in place, crossings cleaned up, and a carpet of grains in what skin is
+ * left.
  */
-
-/** Zones, in this order everywhere: head crown, back, flanks, belly. */
-type Zones = [number, number, number, number];
-
-/** The first slot (the main coat) comes from the cover gene's family. */
-const MAIN: Record<CoverKind, ElementKind[]> = {
-  tentacle: ['finger', 'finger', 'tentacle', 'rod', 'finger'],
-  club: ['knob', 'knob', 'rod', 'paddle'],
-  cilia: ['bristle', 'bristle', 'cilia'],
-  frond: ['frond', 'finger', 'paddle'],
-};
-/** Pools of the other slots: the second leans to hollow mouths, the rest mix round things in. */
-const POOLS: ElementKind[][] = [
-  ['straw', 'straw', 'cup', 'trumpet', 'straw', 'drum', 'cup'],
-  ['bead', 'knob', 'spine', 'cup', 'rod', 'paddle', 'finger', 'straw'],
-  ['straw', 'bead', 'bristle', 'trumpet', 'drum', 'spine', 'cup'],
-];
-/** Which slot each zone wears (crown, back, flanks, belly), by number of kinds. */
-const LAYOUTS: Record<number, Zones[]> = {
-  2: [[1, 1, 0, 0], [0, 1, 0, 0], [1, 0, 0, 1], [1, 0, 0, 0]],
-  3: [[2, 1, 0, 0], [1, 2, 0, 1], [2, 0, 0, 1], [2, 1, 0, 2]],
-  4: [[3, 1, 0, 2], [2, 1, 0, 3], [3, 2, 0, 1]],
-};
 
 const TAU = Math.PI * 2;
 const smooth = (a: number, b: number, x: number) => {
@@ -61,113 +37,112 @@ export function creatureKey(genome: Genome): number {
   return (b === undefined ? Math.imul(a, 0x2c1b3c6d) : Math.imul(a, 0x297a2d39) ^ Math.imul(b + 0x51ed, 0x165667b1)) >>> 0;
 }
 
-export function dressBody(shape: BodyShape, genome: Genome): Coat {
+/** Ids of ring organs: far above any scatter candidate. */
+const RING_ID = 0x100000;
+
+export function dressBody(plan: Plan, genome: Genome, key: number): Coat {
   const timings: Record<string, number> = {};
   let clock = performance.now();
   const lap = (name: string) => { const now = performance.now(); timings[name] = Math.round((now - clock) * 10) / 10; clock = now; };
 
-  const key = creatureKey(genome);
   const { organs, cover } = genome;
-  const count = Math.min(Math.max(Math.round(organs.kinds), 2), 4);
+  const { body, zones } = plan;
+  const Z = zones.length;
+  // Later slots may lean to the pattern colour, so zones read as different tissue.
+  const tone = [0, 1, 2, 3].map((s) => (s === 0 ? 0 : Math.min(Math.max(organs.tone * 1.3 - 0.35 + 0.35 * unitAt(organs.borders, s, 9), 0), 0.85)));
+  const w = new Array<number>(Z).fill(0);
 
-  // The kinds of the slots, never twice the same.
-  const used: ElementKind[] = [];
-  const choose = (pool: ElementKind[], unit: number) => {
-    let i = Math.floor(Math.min(Math.max(unit, 0), 0.9999) * pool.length);
-    for (let n = 0; n < pool.length && used.includes(pool[i]); n++) i = (i + 1) % pool.length;
-    used.push(pool[i]);
-    return pool[i];
-  };
-  const units = [organs.first, organs.second, organs.third, organs.fourth];
-  const slots: ElementKind[] = [choose(MAIN[cover.kind], units[0])];
-  for (let s = 1; s < count; s++) slots.push(choose(POOLS[s - 1], units[s]));
-  const layouts = LAYOUTS[count];
-  const layout = layouts[Math.min(Math.floor(organs.layout * layouts.length), layouts.length - 1)];
-  // Slots after the first may lean to the pattern colour, so zones read as different tissue.
-  const tone = slots.map((_, s) => (s === 0 ? 0 : Math.min(Math.max(organs.tone * 1.3 - 0.35 + 0.35 * unitAt(organs.borders, s, 9), 0), 0.85)));
-
-  // Zone weights at a place, with borders that wander (a few slow sines, seeded).
-  const ph = [0, 1, 2, 3, 4].map((i) => unitAt(organs.borders, i, 3) * TAU);
-  const crownEnd = 0.08 + 0.16 * (cover.crown > 0 ? cover.crown : 0.35);
-  const zones = (u: number, around: number, out: Zones): Zones => {
-    const wander = 0.6 * Math.sin(u * 3 * TAU + ph[0] + 1.7 * Math.sin(2 * around + ph[1])) + 0.4 * Math.sin(u * 7 * TAU + 3 * around + ph[2]);
-    const crown = 1 - smooth(crownEnd - 0.035, crownEnd + 0.035, u + 0.025 * wander);
-    const lift = Math.sin(around) + 0.16 * wander + 0.1 * Math.sin(u * 5 * TAU + ph[3]);
-    const back = smooth(0.12, 0.5, lift), belly = smooth(0.12, 0.5, -lift);
-    const rest = 1 - crown;
-    out[0] = crown; out[1] = back * rest; out[2] = (1 - back - belly) * rest; out[3] = belly * rest;
-    return out;
-  };
-  const slotWeights = (z: Zones, out: number[]) => {
-    out.fill(0);
-    for (let k = 0; k < 4; k++) out[layout[k]] += z[k];
-    return out;
-  };
-
-  // Unit spacing from the body's area and the element budget.
-  const table = areaTable(shape);
-  const budget = 1100 + 1300 * organs.density;
-  const unit = Math.sqrt(table.total / budget);
-  const slotSpacing = slots.map((k) => unit * ELEMENTS[k].spacing);
-  const z: Zones = [0, 0, 0, 0];
-  const w = [0, 0, 0, 0];
-  // Where the body thins (a needle tail, a pointed head) elements shrink with it and sit a
-  // little closer; where it is thinner than a third of the unit spacing it carries none, or
-  // they would hang beyond the tip, attached to nothing.
+  const table = areaTable(body);
+  lap('area');
+  // The covered share of the skin (not bare, not buried), from a few hundred area-weighted
+  // probes: the unit spacing spreads the budget over that.
+  const probe = newSample();
+  let covered = 0;
+  const PROBES = 320;
+  for (let i = 0; i < PROBES; i++) {
+    const [part, u, a] = placeAt(table, unitAt(key ^ 0x3c6ef372, i, 0), unitAt(key ^ 0x3c6ef372, i, 1), unitAt(key ^ 0x3c6ef372, i, 2));
+    body.sample(part, u, a, probe);
+    if (body.buried(probe.px, probe.py, probe.pz, part, 0)) continue;
+    plan.zoneAt(probe, u, a, w);
+    let live = 0;
+    for (let k = 0; k < Z; k++) if (zones[k].kind) live += w[k];
+    covered += live;
+  }
+  const area = Math.max(table.total * (covered / PROBES), table.total * 0.05);
+  const unit = Math.sqrt(area / plan.budget);
+  const zoneSpacing = zones.map((z) => (z.kind ? unit * ELEMENTS[z.kind].spacing * (z.spacing ?? 1) : 0));
+  const live = zoneSpacing.filter((s) => s > 0);
+  const minSpacing = 0.75 * Math.min(...(live.length ? live : [unit]));
   const thinnest = 0.3 * unit;
   const slender = (r: number) => smooth(thinnest, 2.2 * unit, r);
+  const margin = 0.15 * unit;
+
+  // Where organs grow, how far apart; -1 refuses the place (bare, buried, too thin).
   const spacingAt = (u: number, around: number, at: SurfaceSample) => {
     if (at.r < thinnest) return -1;
-    slotWeights(zones(u, around, z), w);
-    let s = 0;
-    for (let k = 0; k < slots.length; k++) s += w[k] * slotSpacing[k];
-    return s * (0.75 + 0.25 * slender(at.r));
+    if (body.parts.length > 1 && body.buried(at.px, at.py, at.pz, at.part, margin)) return -1;
+    plan.zoneAt(at, u, around, w);
+    let s = 0, bare = 0;
+    for (let k = 0; k < Z; k++) { if (zoneSpacing[k] > 0) s += w[k] * zoneSpacing[k]; else bare += w[k]; }
+    if (bare > 0.5) return -1;
+    return (s / (1 - bare)) * (0.75 + 0.25 * slender(at.r));
   };
-  lap('area');
 
-  const sites = scatter(shape, table, {
-    key,
-    spacing: spacingAt,
-    minSpacing: 0.75 * Math.min(...slotSpacing),
-    maxCount: 5200,
-    tries: 4,
-    relax: 5,
-  });
+  const sites = scatter(body, table, { key, spacing: spacingAt, minSpacing, maxCount: 5200, tries: 4, relax: 5 });
   lap('scatter');
 
   // How far each kind reaches within its stretch range: the cover gene's length.
   const reachShare = cover.kind === 'cilia' ? smooth(0.05, 0.11, cover.length) : smooth(0.14, 0.42, cover.length);
   const elements: Element[] = [];
+  const axis: [number, number, number] = [0, 0, 0];
   for (const site of sites) {
-    slotWeights(zones(site.u, site.around, z), w);
-    // Dithered choice by weight: borders interleave instead of cutting a line.
-    let pickAt = unitAt(key, site.id, 3), slot = 0;
-    for (let k = 0; k < slots.length; k++) { if (pickAt < w[k] || k === slots.length - 1) { slot = k; break; } pickAt -= w[k]; }
-    const kind = slots[slot], def = ELEMENTS[kind];
+    plan.zoneAt(site.at, site.u, site.around, w);
+    // Dithered choice by weight among the zones with organs: borders interleave.
+    let livew = 0;
+    for (let k = 0; k < Z; k++) if (zones[k].kind) livew += w[k];
+    let pickAt = unitAt(key, site.id, 3) * livew, zi = -1;
+    for (let k = 0; k < Z; k++) {
+      if (!zones[k].kind) continue;
+      zi = k;
+      if (pickAt < w[k]) break;
+      pickAt -= w[k];
+    }
+    if (zi < 0) continue;
+    const zone = zones[zi], kind = zone.kind!, def = ELEMENTS[kind];
     // Near a border elements shorten, so tall ones of one zone do not reach over the next.
-    const border = 0.6 + 0.4 * smooth(0.45, 0.9, w[slot]);
+    const border = 0.6 + 0.4 * smooth(0.45, 0.9, w[zi] / Math.max(livew, 1e-6));
     // Three size classes: stubs, the bulk, a few tall ones.
     const c = unitAt(key, site.id, 4), j = unitAt(key, site.id, 5);
-    const size = c < organs.stubs ? 0.55 + 0.15 * j : c > 1 - organs.tall ? 1.3 + 0.35 * j : 0.85 + 0.3 * j * (0.5 + cover.ragged);
+    const size = (c < organs.stubs ? 0.55 + 0.15 * j : c > 1 - organs.tall ? 1.3 + 0.35 * j : 0.85 + 0.3 * j * (0.5 + cover.ragged)) * (zone.size ?? 1);
     let width = Math.min(def.fill * site.gap, 0.92 * site.nearest);
-    let length: number, variant = 0;
+    let length: number;
     if (def.stretch) {
       const aspect = (def.stretch[0] + (def.stretch[1] - def.stretch[0]) * (0.25 + 0.6 * reachShare + 0.15 * j)) * size * border;
       length = width * Math.max(aspect, 1.1);
-      // The mesh drawn nearest this proportion, so round tips stay round.
-      let best = Infinity;
-      def.variants.forEach((v, i) => { const d = Math.abs(Math.log(length / width / v)); if (d < best) { best = d; variant = i; } });
     } else {
-      // Round things keep their proportions: tall ones take the longer mesh, small ones shrink.
-      variant = size > 1.25 ? def.variants.length - 1 : 0;
       width *= Math.min(size, 1) * border;
-      length = width * def.variants[variant];
+      length = width * def.variants[size > 1.25 ? def.variants.length - 1 : 0];
     }
     // Never much wider than the body under it.
     const thin = Math.min(0.45 + 0.55 * slender(site.at.r), (1.5 * site.at.r) / width);
-    elements.push(place(site, kind, variant, width * thin, length * thin, slot, tone[slot], key, cover.sweep));
+    width *= thin; length *= thin;
+    lean(site, zone.sweep ?? cover.sweep, zone.lean, zone.leanBy ?? 0, def.stiff, key, axis);
+    if (plan.room) {
+      // Room before another part, or the far side of a valley: shorter, and thinner if cramped.
+      const room = body.room(site.at.px, site.at.py, site.at.pz, axis[0], axis[1], axis[2], length, site.part, 0.35 * width);
+      if (room < length) {
+        if (room < 0.3 * length) continue;
+        const keep = Math.max(room, 0.4 * length);
+        if (!def.stretch) width *= keep / length;
+        length = keep;
+      }
+    }
+    elements.push(element(site, kind, width, length, zone.slot, tone[zone.slot] ?? 0, key, axis));
   }
   lap('place');
+
+  plan.rings.forEach((ring, r) => setRing(ring, r, plan, key, tone, elements));
+  lap('rings');
 
   const lengths = elements.map((e) => e.length).sort((a, b) => a - b);
   const tallLength = lengths[Math.floor(lengths.length * 0.9)] ?? unit;
@@ -175,14 +150,53 @@ export function dressBody(shape: BodyShape, genome: Genome): Coat {
   lap('untangle');
   const alive = elements.filter((e) => e.alive);
 
-  const live = alive.map((e) => e.length);
+  const lens = alive.map((e) => e.length);
+  const carpetOk = (at: SurfaceSample, u: number, around: number) => {
+    plan.zoneAt(at, u, around, w);
+    let no = 0;
+    for (let k = 0; k < Z; k++) if (zones[k].carpet === false) no += w[k];
+    return no < 0.5;
+  };
+  const carpetSpacing = (u: number, around: number, at: SurfaceSample) => {
+    if (at.r < thinnest || !carpetOk(at, u, around)) return -1;
+    if (body.parts.length > 1 && body.buried(at.px, at.py, at.pz, at.part, margin)) return -1;
+    plan.zoneAt(at, u, around, w);
+    let s = 0, wt = 0;
+    for (let k = 0; k < Z; k++) if (zoneSpacing[k] > 0) { s += w[k] * zoneSpacing[k]; wt += w[k]; }
+    // Bare skin gets the carpet at the creature's unit spacing.
+    s += (1 - wt) * unit;
+    return s * (0.75 + 0.25 * slender(at.r));
+  };
   return {
     elements: alive,
-    carpet: growCarpet(shape, table, genome, key, alive, unit, spacingAt, 0.75 * Math.min(...slotSpacing)),
-    meanLength: live.reduce((s, l) => s + l, 0) / Math.max(live.length, 1),
+    carpet: growCarpet(plan, table, genome, key, alive, unit, carpetSpacing, minSpacing),
+    meanLength: lens.reduce((s, l) => s + l, 0) / Math.max(lens.length, 1),
     tallLength,
     timings,
   };
+}
+
+/** Organs set in a row: each sized and pointed by the ring, keyed by ring and place. */
+function setRing(ring: Ring, r: number, plan: Plan, key: number, tone: number[], out: Element[]) {
+  const axis: [number, number, number] = [0, 0, 0];
+  const step = TAU / ring.count;
+  for (let j = 0; j < ring.count; j++) {
+    const id = RING_ID + r * 4096 + j;
+    const around = ring.phase + step * j + (ring.count > 1 ? (unitAt(key, id, 1) - 0.5) * 0.25 * step : 0);
+    const at = plan.body.sample(ring.part, ring.u, around, newSample());
+    const site: Site = { id, part: ring.part, u: ring.u, around, at, spacing: ring.width, gap: ring.width, nearest: ring.width };
+    ring.axis(at, axis);
+    const jit = unitAt(key, id, 4);
+    const length = ring.length * (1 - (ring.ragged ?? 0.15) * jit);
+    // A small tilt of its own.
+    const spin = unitAt(key, id, 8) * TAU, tilt = 0.05 + 0.05 * unitAt(key, id, 9);
+    const ax = Math.cos(spin) * at.ax + Math.sin(spin) * at.tx, ay = Math.cos(spin) * at.ay + Math.sin(spin) * at.ty, az = Math.cos(spin) * at.az + Math.sin(spin) * at.tz;
+    let x = axis[0] + ax * tilt, y = axis[1] + ay * tilt, z = axis[2] + az * tilt;
+    const l = Math.hypot(x, y, z) || 1;
+    x /= l; y /= l; z /= l;
+    axis[0] = x; axis[1] = y; axis[2] = z;
+    out.push(element(site, ring.kind, ring.width, length, ring.slot, tone[ring.slot] ?? 0, key, axis));
+  }
 }
 
 /**
@@ -190,7 +204,7 @@ export function dressBody(shape: BodyShape, genome: Genome): Coat {
  * (0.95 of it), so the body almost never shows between elements. A generator, spread over the
  * first frames after birth.
  */
-function* growCarpet(shape: BodyShape, table: AreaTable, genome: Genome, key: number, coat: Element[], unit: number,
+function* growCarpet(plan: Plan, table: AreaTable, genome: Genome, key: number, coat: Element[], unit: number,
   spacingAt: (u: number, around: number, at: SurfaceSample) => number, minSpacing: number): Generator<void, Element[], void> {
   const room = new Room(coat, unit * 1.5, unit * 3);
   const salt = (key ^ 0x6a09e667) >>> 0;
@@ -201,39 +215,63 @@ function* growCarpet(shape: BodyShape, table: AreaTable, genome: Genome, key: nu
     const lift = 0.12 * g;
     return room.free(at.px + at.nx * lift, at.py + at.ny * lift, at.pz + at.nz * lift, 0.6 * g) >= 0.27 * g ? g : -1;
   };
-  const sites = yield* scatterSteps(shape, table, { key: salt, spacing: carpetAt, minSpacing: fine * minSpacing, maxCount: 3800, tries: 2.5, relax: 0 });
+  const sites = yield* scatterSteps(plan.body, table, { key: salt, spacing: carpetAt, minSpacing: fine * minSpacing, maxCount: 3800, tries: 2.5, relax: 0 });
   const carpet: Element[] = [];
+  const axis: [number, number, number] = [0, 0, 0];
   for (const site of sites) {
     const want = 0.62 * site.gap * (0.85 + 0.35 * unitAt(salt, site.id, 4));
     const a = site.at, lift = 0.2 * want;
     const r = room.free(a.px + a.nx * lift, a.py + a.ny * lift, a.pz + a.nz * lift, want);
     if (r < 0.45 * want) continue;
     const d = Math.min(1.9 * r, want * 1.6);
-    carpet.push(place(site, 'grain', 0, d, d, -1, 0.2, salt, 0));
+    lean(site, 0, undefined, 0, 1, salt, axis);
+    carpet.push(element(site, 'grain', d, d, -1, 0.2, salt, axis));
   }
   return carpet;
 }
 
-/** An element at a site: root sunk below the skin, axis along the normal, swept and jittered. */
-function place(site: Site, kind: ElementKind, variant: number, width: number, length: number, slot: number, tone: number, key: number, sweep: number): Element {
-  const def = ELEMENTS[kind], a = site.at, radius = width / 2;
-  // Supple elements comb towards the tail; every element a small random tilt of its own.
-  const comb = Math.tan(Math.min(Math.max(sweep, -1.2), 1.2)) * (1 - def.stiff) * 0.6;
+/** The axis of an organ at a site: the normal, combed along u, leaning to a direction, tilted a little. */
+function lean(site: Site, sweep: number, to: [number, number, number] | undefined, by: number, stiff: number, key: number, out: [number, number, number]) {
+  const a = site.at;
+  // Supple elements comb towards growing u; every element a small random tilt of its own.
+  const comb = Math.tan(Math.min(Math.max(sweep, -1.2), 1.2)) * (1 - stiff) * 0.6;
   const spin = unitAt(key, site.id, 8) * TAU, tilt = 0.07 + 0.06 * unitAt(key, site.id, 9);
   const ox = a.ax * Math.cos(spin) + a.tx * Math.sin(spin), oy = a.ay * Math.cos(spin) + a.ty * Math.sin(spin), oz = a.az * Math.cos(spin) + a.tz * Math.sin(spin);
-  let x = a.nx + a.tx * comb + ox * tilt, y = a.ny + a.ty * comb + oy * tilt, zz = a.nz + a.tz * comb + oz * tilt;
-  const l = Math.hypot(x, y, zz) || 1;
-  x /= l; y /= l; zz /= l;
+  let x = a.nx + a.tx * comb + ox * tilt, y = a.ny + a.ty * comb + oy * tilt, z = a.nz + a.tz * comb + oz * tilt;
+  if (to && by > 0) { x += to[0] * by; y += to[1] * by; z += to[2] * by; }
+  let l = Math.hypot(x, y, z) || 1;
+  x /= l; y /= l; z /= l;
+  // Never closer than about 70 degrees to the skin.
+  const up = x * a.nx + y * a.ny + z * a.nz;
+  if (up < 0.35) {
+    const k = 0.35 - up;
+    x += a.nx * k; y += a.ny * k; z += a.nz * k;
+    l = Math.hypot(x, y, z) || 1;
+    x /= l; y /= l; z /= l;
+  }
+  out[0] = x; out[1] = y; out[2] = z;
+}
+
+/** An element at a site along `axis`, root sunk below the skin; its mesh variant the nearest in proportion. */
+function element(site: Site, kind: ElementKind, width: number, length: number, slot: number, tone: number, key: number, axis: [number, number, number]): Element {
+  const def = ELEMENTS[kind], a = site.at, radius = width / 2;
+  let variant = 0;
+  if (def.stretch) {
+    let best = Infinity;
+    def.variants.forEach((v, i) => { const d = Math.abs(Math.log(length / width / v)); if (d < best) { best = d; variant = i; } });
+  } else {
+    variant = length / width > def.variants[0] * 1.2 ? def.variants.length - 1 : 0;
+  }
   const sink = def.sink * radius;
   return {
     kind, variant, def, site,
     root: [a.px - a.nx * sink, a.py - a.ny * sink, a.pz - a.nz * sink],
-    axis: [x, y, zz],
+    axis: [axis[0], axis[1], axis[2]],
     normal: [a.nx, a.ny, a.nz],
     length, radius,
     rand: unitAt(key, site.id, 6),
     rank: unitAt(key, site.id, 7),
-    look: [tone, slot < 0 ? 0.3 : 1, def.stiff, 0],
+    look: [tone, slot < 0 ? 0.3 : 1, def.stiff, a.f],
     alive: true,
   };
 }

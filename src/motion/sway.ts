@@ -32,6 +32,9 @@ export const sway = {
   /** Strength of the current, in element lengths, and the mean element length. */
   currentAmp: uniform(0.3),
   meanLength: uniform(0.6),
+  /** How far a sessile animal has drawn in (0 open, 1 withdrawn): the flesh contracts and the
+   * organs shorten. */
+  retract: uniform(0),
 };
 
 /**
@@ -78,15 +81,16 @@ const strokeEnvelope = (u: N): N => float(0.22).add(u.mul(u).mul(0.78));
 
 /**
  * Where a point of the body is now. `p`: rest position, `u`: place along the body,
- * `centre`: the spine point it is built around (for the contraction).
+ * `centre`: the point it contracts towards, `free`: 0 where the body is anchored (a foot, a
+ * pebble: it neither strokes, drifts nor draws in), 1 free.
  */
-export const bodyPoint = Fn(([p, u, centre]: N[]) => {
+export const bodyPoint = Fn(([p, u, centre, free]: N[]) => {
   const drift = fieldNode(p, sway.time).mul(sway.fieldAmp).mul(float(0.45).add(u.mul(0.55)));
   const angle = strokeAngle(u);
   const reach = sway.stroke.y.mul(strokeEnvelope(u));
   const stroke = SIDE.mul(sin(angle)).add(UP.mul(sin(angle.add(1.1)).mul(0.3))).mul(reach);
-  const squeeze = pulseShape(fract(sway.pulse.x.sub(u.mul(sway.pulse.z)))).mul(sway.pulse.y);
-  return p.add(drift).add(stroke).add(p.sub(centre).mul(squeeze.negate()));
+  const squeeze = pulseShape(fract(sway.pulse.x.sub(u.mul(sway.pulse.z)))).mul(sway.pulse.y).add(sway.retract.mul(0.16));
+  return p.add(drift.add(stroke).add(p.sub(centre).mul(squeeze.negate())).mul(free));
 });
 
 /** Rotates `v` by the turn that takes unit vector `a` onto unit vector `b`. */
@@ -107,6 +111,8 @@ export interface ElementInputs {
   params: N;
   /** 0 bends freely, 1 rigid (beads, discs): it follows its root without bending. */
   stiff?: N;
+  /** Freedom of the part it grows on (see bodyPoint). */
+  free?: N;
 }
 
 /**
@@ -118,9 +124,11 @@ export interface ElementInputs {
 export function elementPoint(input: ElementInputs): { position: N; normal: N } {
   const { local, localNormal, root, axis, centre, params } = input;
   const supple = float(1).sub(input.stiff ?? float(0));
-  const length = params.x, radius = max(params.y, sway.pixel.mul(0.65)), u = params.z, rand = params.w;
+  const free = input.free ?? float(1);
+  // Drawn in, supple organs shorten to two fifths; rigid ones stay as they are.
+  const length = params.x.mul(float(1).sub(sway.retract.mul(0.6).mul(supple).mul(free))), radius = max(params.y, sway.pixel.mul(0.65)), u = params.z, rand = params.w;
   const t = local.y;
-  const rootNow = bodyPoint(root, u, centre);
+  const rootNow = bodyPoint(root, u, centre, free);
 
   // The same quantities, seen later the further up the element: the bend climbs from root
   // to tip in about a fifth of a second, longer elements slower.

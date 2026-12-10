@@ -1,7 +1,7 @@
-import { Color, Vector4 } from 'three/webgpu';
+import { Color, DoubleSide, Vector4 } from 'three/webgpu';
 import { FleshMaterial } from './flesh';
-import { Fn, abs, attribute, float, max, min, mix, mx_noise_float, normalLocal, positionGeometry, select, sin, smoothstep, uniform, vec3 } from 'three/tsl';
-import { bodyPoint, elementPoint } from '../motion/sway';
+import { Fn, abs, attribute, cos, cross, float, max, min, mix, mx_noise_float, normalLocal, normalize, positionGeometry, select, sin, smoothstep, uniform, vec3 } from 'three/tsl';
+import { bodyPoint, elementPoint, sway } from '../motion/sway';
 import type { PatternGene } from '../genome/genome';
 import type { Palette } from './palette';
 import type { N } from '../tsl';
@@ -72,18 +72,19 @@ function flesh(): FleshMaterial {
   return material;
 }
 
-/** Material of the body. Geometry attributes: `centre`, `along`. */
+/** Material of the body. Geometry attributes: `centre`, `along`, `part` (freedom, thickness). */
 export function bodyMaterial(): FleshMaterial {
   const material = flesh();
   const along = attribute('along', 'vec2') as N;
-  material.positionNode = bodyPoint(positionGeometry, along.x, attribute('centre', 'vec3'));
+  const part = attribute('part', 'vec2') as N;
+  material.positionNode = bodyPoint(positionGeometry, along.x, attribute('centre', 'vec3'), part.x);
   const mottle = mx_noise_float(positionGeometry.mul(9)).mul(0.5).add(0.5);
   const slow = drift(positionGeometry);
   material.colorNode = skinColour(patternAt(along.x, along.y)).mul(mottle.mul(0.12).add(0.9)).mul(slow.mul(0.16).add(1));
   material.roughnessNode = slow.mul(0.18).add(0.62);
   // The body is thick: little light crosses it, and the coat shades it.
-  // Its local radius: light wraps round thin parts of the body further than round the belly.
-  material.radiusNode = (positionGeometry as N).sub(attribute('centre', 'vec3')).length();
+  // Its local thickness: light wraps round thin parts of the body further than round the belly.
+  material.radiusNode = part.y;
   material.glowNode = (look.translucency as N).mul(0.5);
   // Sky the coat leaves to each point of the skin, worked out at birth.
   const open = attribute('shade', 'float') as N;
@@ -111,6 +112,7 @@ export function coatMaterial(): FleshMaterial {
       centre: attribute('iCentre', 'vec3'),
       params,
       stiff: own.z,
+      free: own.w,
     });
     normalLocal.assign(placed.normal);
     return placed.position;
@@ -139,5 +141,34 @@ export function coatMaterial(): FleshMaterial {
   // Light reaching down a cavity falls off with its depth in inner radii.
   const cavity = float(1).div(form.y.mul(0.9).add(1));
   material.aoNode = open.mul(0.9).add(0.1).mul(cavity);
+  return material;
+}
+
+/**
+ * Material of frills: a flat strip pleated here. Attributes: `fold` (amplitude, phase, slope of
+ * the pleat along, slope of the amplitude across), `ftan` (along the strip), and the body's
+ * `centre`, `along` (place, share across), `part`, `shade`. The pleats breathe slowly.
+ */
+export function frillMaterial(): FleshMaterial {
+  const material = flesh();
+  material.side = DoubleSide;
+  const fold = attribute('fold', 'vec4') as N, T = attribute('ftan', 'vec3') as N, S = attribute('normal', 'vec3') as N;
+  const along = attribute('along', 'vec2') as N, part = attribute('part', 'vec2') as N;
+  material.positionNode = Fn(() => {
+    const phase = fold.y.add(sin(sway.time.mul(0.6).add(fold.y.mul(0.37))).mul(0.25));
+    const folded = (positionGeometry as N).add(S.mul(fold.x.mul(sin(phase))));
+    const O = cross(S, T);
+    normalLocal.assign(normalize(S.sub(T.mul(fold.z.mul(cos(phase)))).sub(O.mul(fold.w.mul(sin(phase))))));
+    return bodyPoint(folded, along.x, attribute('centre', 'vec3'), part.x);
+  })();
+  const slow = drift(positionGeometry);
+  const base = skinColour(patternAt(along.x, float(0)).mul(0.6));
+  // Paler towards the free edge, where the sheet is thinnest.
+  material.colorNode = mix(base, base.mul(1.15).add(0.04), along.y).mul(slow.mul(0.12).add(1));
+  material.roughnessNode = slow.mul(0.15).add(0.55);
+  material.radiusNode = part.y.mul(float(1).sub(along.y.mul(0.7)));
+  material.glowNode = along.y.mul(0.6).add(0.4).mul(look.translucency as N);
+  const open = attribute('shade', 'float') as N;
+  material.aoNode = open;
   return material;
 }

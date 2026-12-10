@@ -1,14 +1,16 @@
-import { BufferAttribute, type BufferGeometry, Group, InstancedBufferAttribute, InstancedInterleavedBuffer, InterleavedBufferAttribute, Mesh, type Material } from 'three/webgpu';
-import type { Genome } from '../genome/genome';
+import { Box3, BufferAttribute, type BufferGeometry, Group, InstancedBufferAttribute, InstancedInterleavedBuffer, InterleavedBufferAttribute, Mesh, type Material, Vector3 } from 'three/webgpu';
+import type { Genome, PlanKind } from '../genome/genome';
 import { drawWaves, setWaves, type Wave } from '../motion/field';
 import { sway } from '../motion/sway';
-import { dressBody } from './coat';
+import { creatureKey, dressBody } from './coat';
 import { ELEMENTS, elementGeometry, type ElementKind } from './elements';
 import type { Element } from './fit';
-import { bodyMaterial, coatMaterial, setLook } from './material';
+import { frillGeometry } from './frill';
+import { bodyMaterial, coatMaterial, frillMaterial, setLook } from './material';
 import { OcclusionField, type Capsule } from './occlusion';
 import { buildPalette, type Palette } from './palette';
-import { bodyGeometry, shapeBody } from './shape';
+import { bodyMesh } from './parts';
+import { buildPlan, type MotionMode } from './plans';
 
 /**
  * A creature: a body mesh and a coat of several kinds of instanced elements, built from a
@@ -17,7 +19,16 @@ import { bodyGeometry, shapeBody } from './shape';
  */
 export interface Creature {
   genome: Genome;
+  /** Moved and turned by the behaviour; holds `space`. */
   group: Group;
+  /** Creature space (what the shaders see): offset inside `group` so the creature turns about its middle. */
+  space: Group;
+  plan: PlanKind;
+  mode: MotionMode;
+  /** Box of body and organs at rest, in `group` space (centred on its origin). */
+  bounds: Box3;
+  /** Longest side of `bounds`. */
+  size: number;
   palette: Palette;
   waves: Wave[];
   /** Total time spent on birth work (carpet, occlusion), ms, once it is done. */
@@ -39,7 +50,7 @@ export interface Creature {
 }
 
 /** One shared material per kind: creatures differ by uniforms and attributes only. */
-let materials: { body: Material; coat: Material } | null = null;
+let materials: { body: Material; coat: Material; frill: Material } | null = null;
 
 /**
  * One instanced mesh per element shape (kind and proportion), with a full and a light
@@ -59,8 +70,8 @@ function coatMesh(kind: ElementKind, variant: number, list: Element[]): Mesh {
     data.set(e.root, o);
     data.set(e.axis, o + 3);
     data.set([e.site.at.cx, e.site.at.cy, e.site.at.cz], o + 6);
-    data.set([e.length, e.radius, e.site.u, e.rand], o + 9);
-    data.set([e.site.u, e.site.around], o + 13);
+    data.set([e.length, e.radius, e.site.at.g, e.rand], o + 9);
+    data.set([e.site.at.g, e.site.around], o + 13);
     data.set(e.look, o + 15);
   });
   const buffer = new InstancedInterleavedBuffer(data, STRIDE, 1);
@@ -98,22 +109,20 @@ function capsuleOf(e: Element): Capsule {
 
 export function buildCreature(genome: Genome): Creature {
   const started = performance.now();
-  materials ??= { body: bodyMaterial(), coat: coatMaterial() };
-  const shape = shapeBody(genome.body);
+  materials ??= { body: bodyMaterial(), coat: coatMaterial(), frill: frillMaterial() };
+  const key = creatureKey(genome);
+  const plan = buildPlan(genome, key);
   const palette = buildPalette(genome.palette);
-  const waves = drawWaves(genome.move.field, genome.body.length);
   setLook(palette, genome.pattern);
-  setWaves(waves);
-  sway.bodyLength.value = genome.body.length;
 
-  const group = new Group();
-  const body = new Mesh(bodyGeometry(shape, 150, 48), materials.body);
+  const space = new Group();
+  const body = new Mesh(bodyMesh(plan.body), materials.body);
   body.frustumCulled = false;
   body.castShadow = true;
   body.receiveShadow = true;
-  group.add(body);
+  space.add(body);
 
-  const coat = dressBody(shape, genome);
+  const coat = dressBody(plan, genome, key);
   const shapes = new Map<string, Element[]>();
   for (const e of coat.elements) {
     const id = `${e.kind}:${e.variant}`;
@@ -122,7 +131,41 @@ export function buildCreature(genome: Genome): Creature {
     list.push(e);
   }
   const meshes: Mesh[] = [...shapes.values()].map((list) => coatMesh(list[0].kind, list[0].variant, list));
-  for (const mesh of meshes) group.add(mesh);
+  for (const mesh of meshes) space.add(mesh);
+  let frill: Mesh | null = null;
+  if (plan.frills.length > 0) {
+    frill = new Mesh(frillGeometry(plan.frills), materials.frill);
+    frill.frustumCulled = false;
+    frill.castShadow = true;
+    frill.receiveShadow = true;
+    space.add(frill);
+  }
+
+  // The real volume at rest: body, organ tips, frills with their swing. The creature turns
+  // about the middle of it.
+  const bounds = new Box3();
+  const point = new Vector3();
+  const position = body.geometry.getAttribute('position');
+  for (let i = 0; i < position.count; i += 3) bounds.expandByPoint(point.fromBufferAttribute(position, i));
+  for (const e of coat.elements) {
+    bounds.expandByPoint(point.set(e.root[0] + e.axis[0] * e.length, e.root[1] + e.axis[1] * e.length, e.root[2] + e.axis[2] * e.length));
+  }
+  for (const f of plan.frills) for (let i = 0; i < f.points.length; i += 4) {
+    bounds.expandByPoint(point.copy(f.points[i]).addScaledVector(f.out[i], f.width[i] * (1 + f.swing * 0.5)));
+  }
+  const middle = bounds.getCenter(new Vector3());
+  space.position.copy(middle).negate();
+  bounds.translate(middle.negate());
+  const extent = bounds.getSize(new Vector3());
+  const size = Math.max(extent.x, extent.y, extent.z);
+  const reach = 0.5 * extent.length();
+
+  const waves = drawWaves(genome.move.field, size * 0.85);
+  setWaves(waves);
+  sway.bodyLength.value = size * 0.85;
+  const group = new Group();
+  group.add(space);
+
   // Fully open until the occlusion is worked out (see bakeOcclusion).
   body.geometry.setAttribute('shade', new BufferAttribute(new Float32Array(body.geometry.getAttribute('position').count).fill(1), 1));
   let share = 1;
@@ -138,7 +181,7 @@ export function buildCreature(genome: Genome): Creature {
       const mesh = coatMesh('grain', 0, grains);
       fit(mesh);
       meshes.push(mesh);
-      group.add(mesh);
+      space.add(mesh);
     }
     yield* bakeOcclusion(body, meshes, coat.tallLength);
   })();
@@ -149,9 +192,14 @@ export function buildCreature(genome: Genome): Creature {
   return {
     genome,
     group,
+    space,
+    plan: plan.kind,
+    mode: plan.mode,
+    bounds,
+    size,
     palette,
     waves,
-    reach: shape.reach + coat.tallLength * 0.45,
+    reach,
     meanLength: coat.meanLength,
     buildMs,
     timings: coat.timings,
@@ -171,6 +219,7 @@ export function buildCreature(genome: Genome): Creature {
     },
     dispose() {
       body.geometry.dispose();
+      frill?.geometry.dispose();
       for (const mesh of meshes) {
         const g = mesh.userData.geometries as { full: BufferGeometry; light: BufferGeometry };
         g.full.dispose();
@@ -206,7 +255,7 @@ function* bakeOcclusion(body: Mesh, coats: Mesh[], cell: number): Generator<void
       for (let k = 0; k < 3; k++) {
         const t = k / 2;
         const x = e.root[0] + e.axis[0] * e.length * t, y = e.root[1] + e.axis[1] * e.length * t, z = e.root[2] + e.axis[2] * e.length * t;
-        const height = Math.max(0, Math.hypot(x - c.cx, y - c.cy, z - c.cz) - bodyRadius);
+        const height = Math.max(0, (x - c.px) * c.nx + (y - c.py) * c.ny + (z - c.pz) * c.nz);
         const fromBody = 0.5 + 0.5 * (height / (height + bodyRadius * 0.4 + 1e-6));
         shade[i * 3 + k] = field.visibility(x, y, z, own ? offset + i : -1) * fromBody;
       }

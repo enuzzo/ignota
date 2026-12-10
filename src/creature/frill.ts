@@ -1,0 +1,104 @@
+import { BufferAttribute, BufferGeometry, Vector3 } from 'three/webgpu';
+
+/**
+ * Frills: ruffled sheets rooted along a line (a collar round a body, a skirt). The mesh is a
+ * flat strip; the vertex shader pleats it (creature/material.ts, frillMaterial). Every point
+ * moves only across the strip's plane, never along it, so however deep the pleats the sheet
+ * cannot pass through itself.
+ *
+ * Per vertex, `fold` = (amplitude A, phase, A times the local phase rate, rate of A across).
+ * The folded point is p + S A sin(phase); its normal follows from the two slopes (see the
+ * shader). Pleats are uneven on purpose: each one's length wanders, long ones deeper, short
+ * ones shallower, as evenly spaced equal folds looked machined.
+ */
+export interface FrillSpec {
+  /** Root line. */
+  points: Vector3[];
+  /** Unit direction across the strip at each root point, away from the body. */
+  out: Vector3[];
+  width: number[];
+  /** A closed loop (a collar) or an open run. */
+  closed: boolean;
+  /** Pleats along the whole length. */
+  folds: number;
+  /** Sideways swing of the free edge, in widths. */
+  swing: number;
+  phase: number;
+  /** Freedom, contraction centre, place along the creature, thickness for the light. */
+  free: number;
+  centre: Vector3;
+  g: number;
+  thick: number;
+}
+
+const ACROSS = 12;
+
+export function frillGeometry(specs: FrillSpec[]): BufferGeometry {
+  const position: number[] = [], normal: number[] = [], ftan: number[] = [], fold: number[] = [];
+  const along: number[] = [], centre: number[] = [], part: number[] = [], shade: number[] = [], index: number[] = [];
+  const T = new Vector3(), O = new Vector3(), S = new Vector3();
+  for (const f of specs) {
+    const n = f.points.length, rows = f.closed ? n + 1 : n;
+    const at = (i: number) => f.points[f.closed ? i % n : Math.min(i, n - 1)];
+    const arc: number[] = [0];
+    for (let i = 1; i < rows; i++) arc.push(arc[i - 1] + at(i).distanceTo(at(i - 1)));
+    const total = arc[rows - 1] || 1;
+    const k = (TAU * f.folds) / total, seed = 7.3 * f.phase;
+    // Phase run with wandering pleat lengths, closed loops scaled to a whole number of pleats.
+    const phase: number[] = [f.phase], rate: number[] = [], deep: number[] = [];
+    for (let i = 0; i < rows; i++) {
+      const q = arc[i] * k;
+      const w = 1 + 0.3 * Math.sin(0.37 * q + seed) + 0.2 * Math.sin(0.83 * q + 1.7 * seed + 2);
+      rate.push(k * w);
+      deep.push(w ** -0.8 * (1 + 0.16 * Math.sin(0.59 * q + 2.3 * seed + 4)));
+      if (i > 0) phase.push(phase[i - 1] + k * w * (arc[i] - arc[i - 1]));
+    }
+    if (f.closed) {
+      const s = (TAU * f.folds) / Math.max(phase[rows - 1] - phase[0], 1e-6);
+      for (let i = 0; i < rows; i++) { phase[i] = f.phase + (phase[i] - f.phase) * s; rate[i] *= s; }
+    }
+    const base = position.length / 3;
+    for (let i = 0; i < rows; i++) {
+      const p = at(i), j = f.closed ? i % n : Math.min(i, n - 1);
+      T.subVectors(at(f.closed ? i + 1 : Math.min(i + 1, n - 1)), at(f.closed ? (i - 1 + n) % n : Math.max(i - 1, 0))).normalize();
+      O.copy(f.out[j]).addScaledVector(T, -f.out[j].dot(T)).normalize();
+      S.crossVectors(T, O).normalize();
+      const t = arc[i] / total;
+      const fade = f.closed ? 1 : smooth(0, 0.08, Math.min(t, 1 - t));
+      const w = f.width[j] * (0.35 + 0.65 * fade);
+      for (let a = 0; a <= ACROSS; a++) {
+        const v = a / ACROSS, e = Math.max(v ** 1.5, 1e-4);
+        const amp = f.swing * w * e * deep[i] * fade;
+        position.push(p.x + O.x * w * v, p.y + O.y * w * v, p.z + O.z * w * v);
+        normal.push(S.x, S.y, S.z);
+        ftan.push(T.x, T.y, T.z);
+        fold.push(amp, phase[i], amp * rate[i], f.swing * 1.5 * Math.sqrt(v) * deep[i] * fade);
+        along.push(f.g, v);
+        centre.push(f.centre.x, f.centre.y, f.centre.z);
+        part.push(f.free, f.thick);
+        shade.push(0.5 + 0.5 * v);
+      }
+    }
+    for (let i = 0; i < rows - 1; i++) for (let a = 0; a < ACROSS; a++) {
+      const p = base + i * (ACROSS + 1) + a, q = p + ACROSS + 1;
+      index.push(p, q, p + 1, p + 1, q, q + 1);
+    }
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new BufferAttribute(new Float32Array(position), 3));
+  geometry.setAttribute('normal', new BufferAttribute(new Float32Array(normal), 3));
+  geometry.setAttribute('ftan', new BufferAttribute(new Float32Array(ftan), 3));
+  geometry.setAttribute('fold', new BufferAttribute(new Float32Array(fold), 4));
+  geometry.setAttribute('along', new BufferAttribute(new Float32Array(along), 2));
+  geometry.setAttribute('centre', new BufferAttribute(new Float32Array(centre), 3));
+  geometry.setAttribute('part', new BufferAttribute(new Float32Array(part), 2));
+  geometry.setAttribute('shade', new BufferAttribute(new Float32Array(shade), 1));
+  geometry.setIndex(index);
+  return geometry;
+}
+
+const TAU = Math.PI * 2;
+const smooth = (a: number, b: number, x: number) => {
+  const t = Math.min(Math.max((x - a) / (b - a), 0), 1);
+  return t * t * (3 - 2 * t);
+};
