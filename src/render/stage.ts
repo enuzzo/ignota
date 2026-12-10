@@ -1,5 +1,5 @@
 import { BackSide, Color, DirectionalLight, HemisphereLight, Mesh, MeshBasicNodeMaterial, NeutralToneMapping, PCFShadowMap, PMREMGenerator, PerspectiveCamera, PlaneGeometry, Scene, SphereGeometry, WebGPURenderer } from 'three/webgpu';
-import { mix, mx_noise_float, normalWorld, screenUV, smoothstep, time, uniform, vec2, vec3 } from 'three/tsl';
+import { mix, normalWorld, screenUV, smoothstep, uniform, vec2 } from 'three/tsl';
 import type { Palette } from '../creature/palette';
 import { softShadow, softShadowFilter } from './softShadow';
 import type { N } from '../tsl';
@@ -56,17 +56,10 @@ export async function initStage(container: HTMLElement) {
   scene.environmentIntensity = 0.4;
   pmrem.dispose();
 
-  // The backdrop: lit from the key's side and from above, falling off across the frame, and
-  // never perfectly smooth: far out of focus, distant shapes leave broad, faint patches of
-  // light and shade that drift very slowly.
-  const at = screenUV as N;
-  const from = at.sub(vec2(0.22, 0.12)).length();
-  const base = mix(backdrop.centre, backdrop.edge, smoothstep(0.05, 1.05, from));
-  const drift = (time as N).mul(0.012);
-  const patches = mx_noise_float(vec3(at.x.mul(1.3), at.y.mul(0.9), drift)).mul(0.6)
-    .add(mx_noise_float(vec3(at.x.mul(2.9).add(7), at.y.mul(2.1), drift.mul(1.7))).mul(0.4));
-  const above = smoothstep(0.55, 0, at.y).mul(0.1);
-  scene.backgroundNode = base.mul(patches.mul(0.32).add(1).add(above));
+  // The backdrop: a seamless paper lit from above, brightest just over the top of the frame
+  // under the soft box and falling off smoothly; nothing on it moves.
+  const at = (screenUV as N).sub(vec2(0.42, -0.06)).mul(vec2(1.25, 1));
+  scene.backgroundNode = mix(backdrop.centre, backdrop.edge, smoothstep(0.05, 1.15, at.length()));
 }
 
 function studioScene(): Scene {

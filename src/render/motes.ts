@@ -1,21 +1,23 @@
-import { AdditiveBlending, Color, InstancedBufferAttribute, Mesh, MeshBasicNodeMaterial, PlaneGeometry, Scene, Vector3 } from 'three/webgpu';
+import { Color, CustomBlending, InstancedBufferAttribute, Mesh, MeshBasicNodeMaterial, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, Scene, Vector3, ZeroFactor } from 'three/webgpu';
 import {
-  Fn, abs, atan, attribute, cameraProjectionMatrix, cameraViewMatrix, clamp, cos, float, length, max, mix, mod, positionGeometry,
-  screenSize, screenUV, sin, smoothstep, uniform, varying, vec3, vec4,
+  Fn, abs, attribute, cameraProjectionMatrix, cameraViewMatrix, clamp, cos, exp, float, length, max, min, mix, mod, positionGeometry,
+  pow, screenSize, screenUV, sin, smoothstep, sqrt, step, uniform, varying, vec2, vec3, vec4,
 } from 'three/tsl';
-import { lensUniforms } from './lens';
 import type { N } from '../tsl';
 
 /**
- * Suspended matter, as marine snow really is: most specks are tiny, a few are flocs many
- * times larger (sizes follow a steep power law), they gather in loose layers rather than
- * filling the water evenly, and they shine by forward scattering, brightest with the light
- * behind them. Each is a speck drifting in the water, each drawn as the disc the lens would make
- * of it. In focus a speck is a point; out of focus it opens into a wide, faint disc with the
- * shape of the diaphragm. They are drawn over the picture rather than blurred by the depth
- * of field, because a gather cannot spread a point smaller than a pixel.
+ * Marine snow, as a macro lens sees it: a fine haze of dust, some flecks, now and then a
+ * flake, all faint. A speck in focus is a tiny oblong fleck that turns as it sinks and catches
+ * the light; out of focus it opens into a soft round glow, its light spread over the disc but
+ * not all of it lost, so the far ones still give the water depth. None float among the coat or
+ * between the lens and the animal, where they would read as dirt on it. On a dark backdrop
+ * they add light; on a pale one they are a shade of the backdrop laid over it, a few lighter,
+ * one in four darker.
+ *
+ * Drawn over the finished picture, each working out its own circle of confusion: a gather
+ * cannot spread a point smaller than a pixel.
  */
-const MAX_MOTES = 520;
+const MAX_MOTES = 1200;
 
 interface MoteInputs {
   sceneDepth: N;
@@ -25,90 +27,125 @@ interface MoteInputs {
 
 export function buildMotes(inputs: MoteInputs) {
   const uniforms = {
-    /** Size of the box the motes live in, and how far the water has carried them. */
+    /** Size of the box of water (full extents), and how far the water has carried it. */
     box: uniform(new Vector3(20, 14, 24)),
     drift: uniform(new Vector3()),
     time: uniform(0),
-    tint: uniform(new Color(1, 0.96, 0.9)),
-    /** Overall brightness. */
+    /** Radius of the animal: none float inside it. */
+    reach: uniform(2),
+    /** Largest disc, pixels. */
+    maxBlur: uniform(30),
+    /** Backdrop colour, and 1 when it is pale. */
+    backdrop: uniform(new Color(0.05, 0.05, 0.05)),
+    pale: uniform(0),
+    /** Overall strength. */
     level: uniform(1),
-    /** Direction towards the key light, world space. */
-    light: uniform(new Vector3(-0.4, 0.6, 0.45)),
   };
 
-  const seeds = new Float32Array(MAX_MOTES * 4);
-  const sizes = new Float32Array(MAX_MOTES);
+  // A fixed scatter with its own small generator: same motes every visit.
+  let state = 7;
+  const next = () => ((state = (state * 16807) % 2147483647) - 1) / 2147483646;
+  const home = new Float32Array(MAX_MOTES * 3), rand = new Float32Array(MAX_MOTES * 4);
   for (let i = 0; i < MAX_MOTES; i++) {
-    // A fixed scatter: Halton-like, so any first part of the list fills the box evenly.
-    seeds[i * 4] = (i * 0.7548776662 + 0.13) % 1;
-    seeds[i * 4 + 1] = (i * 0.5698402909 + 0.57) % 1;
-    seeds[i * 4 + 2] = (i * 0.4301597090 + 0.31) % 1;
-    seeds[i * 4 + 3] = (i * 0.6180339887 + 0.71) % 1;
-    // The last field picks the size: a steep power law, tiny specks by the hundred, a floc now and then.
-    sizes[i] = 0.004 + 0.06 * ((i * 0.2955977425 + 0.19) % 1) ** 7;
+    home.set([next(), next(), next()], i * 3);
+    rand.set([next(), next(), next(), next()], i * 4);
   }
   const geometry = new PlaneGeometry(2, 2);
-  geometry.setAttribute('seed', new InstancedBufferAttribute(seeds, 4));
-  geometry.setAttribute('size', new InstancedBufferAttribute(sizes, 1));
+  geometry.setAttribute('home', new InstancedBufferAttribute(home, 3));
+  geometry.setAttribute('rand', new InstancedBufferAttribute(rand, 4));
 
-  const seed = attribute('seed', 'vec4') as N;
-  const size = attribute('size', 'float') as N;
+  const homeA = attribute('home', 'vec3') as N;
+  const r = attribute('rand', 'vec4') as N;
   const corner = (positionGeometry as N).xy;
-  const vRadius = varying(float(0), 'vRadius') as N;
-  const vDistance = varying(float(0), 'vDistance') as N;
-  const vGlow = varying(float(0), 'vGlow') as N;
+  const vPx = varying(vec2(0), 'vPx') as N;
+  const vShape = varying(vec4(0), 'vShape') as N; // disc radius, feather, aspect, rotation (px)
+  const vLook = varying(vec3(0), 'vLook') as N; // strength, tone, darker one
+  const vZ = varying(float(0), 'vZ') as N;
 
   const material = new MeshBasicNodeMaterial();
   material.transparent = true;
-  material.blending = AdditiveBlending;
   material.depthTest = false;
   material.depthWrite = false;
+  // Premultiplied: dark water adds light, a pale one is covered.
+  material.blending = CustomBlending;
+  material.blendSrc = OneFactor;
+  material.blendDst = OneMinusSrcAlphaFactor;
+  material.blendSrcAlpha = ZeroFactor;
+  material.blendDstAlpha = OneFactor;
 
   material.vertexNode = Fn(() => {
     const box = uniforms.box as N;
-    // Each mote wanders a little on its own, and all are carried by the water.
-    const wander = (vec3 as N)(sin(uniforms.time.mul(0.23).add(seed.w.mul(40))), cos(uniforms.time.mul(0.17).add(seed.w.mul(23))), sin(uniforms.time.mul(0.19).add(seed.w.mul(57)))).mul(0.35);
-    const place = (mod as N)(seed.xyz.mul(box).add(uniforms.drift).add(wander), box).sub(box.mul(0.5));
-    const view = (cameraViewMatrix as N).mul(vec4(place, 1));
-    const distance = view.z.negate();
+    const scale = (uniforms.reach as N).div(2.2);
+    // Sizes: dust by the hundred, flecks, and one flake in twenty.
+    const flake = step(0.955, r.w);
+    const size = mix(pow(r.x, 4).mul(0.034).add(0.008), r.x.mul(0.045).add(0.035), flake).mul(scale);
+    // Slow eddies, each mote on its own loop, the small ones livelier.
+    const t = uniforms.time as N;
+    const ph = r.y.mul(6.2831853), sp = r.z.mul(0.32).add(0.18);
+    const eddy = (vec3 as N)(
+      sin(t.mul(sp).add(ph)).add(sin(t.mul(sp).mul(2.3).add(ph.mul(3.1))).mul(0.5)),
+      sin(t.mul(sp).mul(0.8).add(ph.mul(1.7))).add(cos(t.mul(sp).mul(1.9).add(ph)).mul(0.5)),
+      cos(t.mul(sp).mul(1.1).add(ph.mul(2.3))).add(sin(t.mul(sp).mul(2.7).add(ph.mul(0.7))).mul(0.5)),
+    ).mul(r.w.mul(0.07).add(0.05)).mul(scale);
+    const p = (mod as N)(homeA.mul(box).add(uniforms.drift).add(eddy), box).sub(box.mul(0.5));
+    // Fade at the faces of the box instead of popping when they wrap, and none inside the animal.
+    const edge = box.mul(0.5).sub(abs(p)).div(scale.mul(0.8));
+    let keep = clamp(min(edge.x, min(edge.y, edge.z)), 0, 1) as N;
+    keep = keep.mul(smoothstep(uniforms.reach.mul(1.3), uniforms.reach.mul(1.75), length(p)));
+    const view = (cameraViewMatrix as N).mul(vec4(p, 1));
+    const z = view.z.negate();
+    // None in the cone between the lens and the animal: they would sit on it like dust.
+    const range = length((cameraViewMatrix as N).mul(vec4(0, 0, 0, 1)).xyz);
+    const lateral = length(view.xy);
+    const inFront = smoothstep(0, scale.mul(0.7), lateral.sub(uniforms.reach.mul(1.2).mul(max(z, 0)).div(range)));
+    keep = keep.mul(mix(float(1), inFront, step(z, range))).mul(smoothstep(scale.mul(0.3), scale.mul(1.2), z));
+
+    const pxPerUnit = (cameraProjectionMatrix as N)[1][1].mul((screenSize as N).y.mul(0.5)).div(max(z, 0.001));
+    const own = size.mul(pxPerUnit);
+    const drawn = max(own, 0.7);
+    const coc = clamp(abs(inputs.cocRadius(max(z, 0.05))), 0, uniforms.maxBlur);
+    const disc = sqrt(drawn.mul(drawn).add(coc.mul(coc)));
+    const sharp = drawn.mul(drawn).div(disc.mul(disc));
+    // Light shared over the disc, but not strictly, or every defocused one would vanish.
+    let strength = own.mul(own).div(drawn.mul(drawn)).mul(pow(sharp, 0.75)) as N;
+    // A flake tumbles as it sinks and catches the light now and then.
+    const turn = t.mul(r.y.mul(0.9).add(0.25)).add(r.x.mul(6.2831853));
+    const glint = pow(abs(sin(turn)), 3).mul(0.38).add(0.62);
+    strength = strength.mul(glint).mul(r.z.mul(0.6).add(0.4)).mul(mix(float(1), float(0.6), flake));
+
+    const feather = max(float(1.1), drawn.mul(0.6).add(coc.mul(0.22)));
+    const pad = disc.add(feather).add(1);
+    // Sharp: an oblong fleck; defocused: round as the lens's disc.
+    const aspect = mix(mix(float(0.4), float(1), r.w.mul(r.w)), float(1), float(1).sub(sharp));
+    vShape.assign((vec4 as N)(disc, feather, aspect, turn.mul(0.35).add(ph)));
+    vLook.assign(vec3(strength.mul(keep).mul(uniforms.level), r.y, step(0.74, r.x.mul(7.31).add(r.z).fract())));
+    vPx.assign(corner.mul(pad));
+    vZ.assign(z);
     const clip = (cameraProjectionMatrix as N).mul(view);
-    // Its own size on the picture (world size over distance), then the lens's circle of
-    // confusion round it; never under a pixel.
-    const speck = max(size.mul((cameraProjectionMatrix as N)[1][1]).mul((screenSize as N).y.mul(0.5)).div(max(distance, 0.5)), 0.9);
-    const limit = (screenSize as N).y.mul(0.075);
-    const radius = clamp(abs(inputs.cocRadius(max(distance, 0.5))).add(speck), speck, limit);
-    vRadius.assign(radius);
-    vDistance.assign(distance);
-    // The same light over a wider disc is fainter. Loose layers: a slow wave through the
-    // water thins whole sheets of specks.
-    const layer = smoothstep(-0.7, 0.8, sin(place.y.mul(0.9).add(place.x.mul(0.25)).add(seed.w.mul(1.5))));
-    // Forward scattering: specks between the camera and the light shine, the rest barely.
-    const toLight = (cameraViewMatrix as N).mul(vec4(uniforms.light, 0)).xyz.normalize();
-    const scatter = float(0.45).add(smoothstep(-0.4, 0.9, toLight.z.negate()).mul(0.55));
-    vGlow.assign(speck.mul(speck).div(radius.mul(radius)).mul(seed.w.mul(0.7).add(0.3)).mul(layer).mul(scatter));
-    const shift = corner.mul(radius).mul(2).div(screenSize as N).mul(clip.w);
-    return vec4(clip.xy.add(shift), clip.zw);
+    const shift = corner.mul(pad).mul(2).div(screenSize as N).mul(clip.w);
+    // Hidden ones are pushed out of the frame.
+    return mix(vec4(2, 2, 2, 1), vec4(clip.xy.add(shift), clip.zw), step(0.002, keep));
   })();
 
-  const disc = Fn(() => {
-    // The opening of the diaphragm: a polygon, rounder when the lens is wide open.
-    const sector = float(Math.PI * 2).div(lensUniforms.blades);
-    const angle = mod(atan(corner.y, corner.x).add(0.4), sector);
-    const edge = cos(sector.mul(0.5)).div(cos(angle.sub(sector.mul(0.5))));
-    const rim = mix(edge, float(1), lensUniforms.roundness);
-    const r = length(corner).div(rim);
-    const feather = float(1.5).div(vRadius);
-    const inside = float(1).sub(smoothstep(float(1).sub(feather), 1, r));
-    // A real lens leaves the rim of the disc a little brighter than its centre.
-    const profile = r.mul(r).mul(0.35).add(0.75);
-    // Hidden where the subject stands in front of it.
+  const alpha = Fn(() => {
+    const c = cos(vShape.w), s = sin(vShape.w);
+    const q = (vec2 as N)(c.mul(vPx.x).add(s.mul(vPx.y)), c.mul(vPx.y).sub(s.mul(vPx.x)).div(vShape.z));
+    const d = length(q);
+    let a = float(1).sub(smoothstep(vShape.x.sub(vShape.y), vShape.x.add(vShape.y), d)) as N;
+    // Denser at the heart: a soft glow, not a cut-out.
+    a = a.mul(exp(d.mul(d).mul(-2.5).div(vShape.x.mul(vShape.x))).mul(0.28).add(0.72));
     const surface = inputs.distanceFromDepth(inputs.sceneDepth.sample(screenUV).r);
-    const clear = smoothstep(-0.4, 0.1, surface.sub(vDistance));
-    return inside.mul(profile).mul(clear).mul(vGlow);
+    return min(a.mul(smoothstep(0, 0.25, surface.sub(vZ))).mul(vLook.x), 1);
   })();
 
-  material.colorNode = (uniforms.tint as N).mul(uniforms.level);
-  material.opacityNode = disc;
+  // Slightly warm to slightly cool, never coloured.
+  const tone = mix(vec3(1, 0.95, 0.86), vec3(0.9, 0.96, 1), vLook.y);
+  const bg = uniforms.backdrop as N, pale = uniforms.pale as N;
+  const lit = (mix as N)(tone.mul(0.62), mix(bg, vec3(1.3), 0.8).mul(tone), pale);
+  const colour = (mix as N)(lit, bg.mul(0.84), pale.mul(vLook.z));
+  const a = alpha.mul(mix(float(1), float(0.9), pale));
+  material.colorNode = colour.mul(a);
+  material.opacityNode = a.mul(pale);
 
   const mesh = new Mesh(geometry, material);
   mesh.count = MAX_MOTES;
@@ -123,6 +160,11 @@ export function buildMotes(inputs: MoteInputs) {
     setCount(count: number) {
       mesh.count = Math.max(0, Math.min(MAX_MOTES, Math.round(count)));
       mesh.visible = mesh.count > 0;
+    },
+    /** Motes read against the backdrop: light on a dark one, a shade of it on a pale one. */
+    tint(backdrop: Color) {
+      uniforms.backdrop.value.copy(backdrop);
+      uniforms.pale.value = backdrop.r + backdrop.g + backdrop.b < 0.6 ? 0 : 1;
     },
   };
 }

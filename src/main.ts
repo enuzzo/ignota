@@ -17,9 +17,9 @@ const debug = query.has('debug');
 
 /** What each quality tier draws. Lower tiers thin out, shrink or shorten; none drops frames. */
 const QUALITY: Record<Tier, { taps: number; blur: number; shadow: number; density: number; motes: number; ratio: number }> = {
-  high: { taps: 48, blur: 44, shadow: 2048, density: 1, motes: 240, ratio: 1.5 },
-  medium: { taps: 32, blur: 32, shadow: 1024, density: 0.7, motes: 160, ratio: 1.5 },
-  low: { taps: 20, blur: 20, shadow: 512, density: 0.42, motes: 90, ratio: 1.15 },
+  high: { taps: 48, blur: 44, shadow: 2048, density: 1, motes: 1100, ratio: 1.5 },
+  medium: { taps: 32, blur: 32, shadow: 1024, density: 0.7, motes: 750, ratio: 1.5 },
+  low: { taps: 20, blur: 20, shadow: 512, density: 0.42, motes: 420, ratio: 1.15 },
 };
 
 let creature: Creature | null = null;
@@ -63,9 +63,10 @@ function show(genome: Genome, record = true) {
   creature.setDensity(q.density);
   fitShadow(creature.reach, q.shadow);
   const reach = creature.reach;
-  moteField.uniforms.box.value.set(reach * 9, reach * 6, reach * 12);
-  // Against charcoal the specks glow; in a pale studio they are barely there.
-  moteField.uniforms.level.value = creature.palette.night ? 3.2 : 0.8;
+  moteField.uniforms.box.value.set(reach * 7.3, reach * 4.5, reach * 7.3);
+  moteField.uniforms.reach.value = reach;
+  moteField.uniforms.level.value = 0.7;
+  moteField.tint(creature.palette.backdrop);
   moteField.setCount(q.motes * (0.4 + genome.habitat.murk * 0.6));
   post.focusPoint.value.set(0.5, 0.5);
   placeCamera();
@@ -145,6 +146,7 @@ function step(dt: number) {
     sway.pixel.value = (2 * distance * Math.tan((camera.fov * Math.PI) / 360)) / frameHeight();
     // Full-resolution pixels. A macro look, not a smear: the widest disc is 3% of the frame.
     post.maxRadius.value = Math.min(QUALITY[tier].blur, Math.max(8, frameHeight() * 0.03));
+    moteField.uniforms.maxBlur.value = post.maxRadius.value;
   }
   moteField.uniforms.time.value = time;
   renderFrame(dt);
