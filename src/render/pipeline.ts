@@ -1,6 +1,6 @@
 import { HalfFloatType, NearestFilter, NodeMaterial, QuadMesh, RenderPipeline, RenderTarget, Vector2 } from 'three/webgpu';
 import {
-  Fn, Loop, abs, mix, clamp, dot, pow, step, float, fract, int, length, max, min, pass, renderOutput, rtt, screenCoordinate, select, sin,
+  cos, Fn, Loop, abs, mix, clamp, dot, pow, step, float, fract, int, length, max, min, pass, renderOutput, rtt, screenCoordinate, select, sin,
   smoothstep, texture, uniform, uniformArray, uv, vec2, vec3, vec4,
 } from 'three/tsl';
 import { smaa } from 'three/addons/tsl/display/SMAANode.js';
@@ -216,8 +216,15 @@ const focused = Fn(() => {
   const total = float(weightHere).toVar();
   // Under a pixel and a half of blur nobody sees it: the pixel stays exactly as drawn.
   const active = around.greaterThan(1.5).and(here.greaterThan(0.6).or(around.greaterThan(here.add(1))));
+  // The kernel turns by a different angle at every pixel (interleaved gradient noise): a
+  // fixed kernel lays a wide blur down as that many distinct copies of each edge, which read
+  // as a doubled image. Turned, the copies become a fine grain that the pass after smooths.
+  const pixel = at.div(post.texel);
+  const turn = fract(fract(pixel.x.mul(0.06711056).add(pixel.y.mul(0.00583715))).mul(52.9829189)).mul(Math.PI * 2);
+  const ct = cos(turn), st = sin(turn);
   Loop({ start: int(0), end: select(active, post.taps, int(0)), type: 'int', condition: '<' }, ({ i }: { i: N }) => {
-    const offset = (kernel.element(i) as N).mul(radius);
+    const k = kernel.element(i) as N;
+    const offset = vec2(k.x.mul(ct).sub(k.y.mul(st)), k.x.mul(st).add(k.y.mul(ct))).mul(radius);
     const tap = prepared.sample(at.add(offset.mul(post.texel)));
     const far = length(offset);
     const behind = tap.a.greaterThan(centre.a);
@@ -229,6 +236,23 @@ const focused = Fn(() => {
     sum.addAssign(tap.rgb.mul(weight));
     total.addAssign(weight);
   });
+  return vec4(sum.div(total), 1);
+})();
+
+// Smooths the grain of the turned kernel, only where the picture is already soft: each of a
+// 3x3 neighbourhood counts as much as both it and this pixel are blurred, so a sharp pixel
+// keeps exactly its own value and a sharp edge never bleeds into a blurred one.
+const gathered = rtt(focused) as N;
+const smoothed = Fn(() => {
+  const at = uv();
+  const own = smoothstep(2, 6, abs(prepared.sample(at).a));
+  const sum = vec3(0).toVar(), total = float(0).toVar();
+  for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) {
+    const p = at.add(vec2(x, y).mul(post.texel).mul(1.5));
+    const w = x === 0 && y === 0 ? float(1) : own.mul(smoothstep(2, 6, abs(prepared.sample(p).a))).mul(x === 0 || y === 0 ? 0.8 : 0.55);
+    sum.addAssign(gathered.sample(p).rgb.mul(w));
+    total.addAssign(w);
+  }
   return sum.div(total);
 })();
 
@@ -240,7 +264,7 @@ const motesColour = motesPass.getTextureNode('output') as N;
 
 const graded = Fn(() => {
   const at = uv();
-  const lit = (focused as N).add(motesColour.sample(at).rgb);
+  const lit = (smoothed as N).add(motesColour.sample(at).rgb);
   const fromCentre = length(at.sub(0.5).mul(vec2(post.aspect, 1)).div(max(post.aspect, 1)));
   return vec4(lit.mul(float(1).sub(post.vignette.mul(smoothstep(0.25, 0.95, fromCentre)))), 1);
 })();
