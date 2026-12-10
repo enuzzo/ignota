@@ -132,7 +132,8 @@ function step(dt: number) {
     behaviour.update(dt, time);
     creature.group.quaternion.copy(behaviour.quaternion);
     creature.group.position.copy(behaviour.position);
-    moteField.uniforms.drift.value.copy(behaviour.waterDrift);
+    // The animal's travel only nudges the water: each mote keeps its own drift.
+    moteField.uniforms.drift.value.copy(behaviour.waterDrift).multiplyScalar(0.25);
     const distance = camera.position.distanceTo(controls.target);
     zoom = distance / framingDistance(creature.reach);
     post.subjectDistance.value = distance;

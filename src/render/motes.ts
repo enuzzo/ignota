@@ -87,7 +87,17 @@ export function buildMotes(inputs: MoteInputs) {
       sin(t.mul(sp).mul(0.8).add(ph.mul(1.7))).add(cos(t.mul(sp).mul(1.9).add(ph)).mul(0.5)),
       cos(t.mul(sp).mul(1.1).add(ph.mul(2.3))).add(sin(t.mul(sp).mul(2.7).add(ph.mul(0.7))).mul(0.5)),
     ).mul(r.w.mul(0.07).add(0.05)).mul(scale);
-    const p = (mod as N)(homeA.mul(box).add(uniforms.drift).add(eddy), box).sub(box.mul(0.5));
+    // Each mote goes its own way: it sinks at its own pace, wanders along its own heading,
+    // and rides a slow flow that differs from place to place, so neighbours part and cross.
+    const start = homeA.mul(box);
+    const wander = (vec3 as N)(r.z.sub(0.5), r.x.sub(0.5).mul(0.5), r.y.sub(0.5)).mul(0.05).mul(scale).mul(t);
+    const sink = (vec3 as N)(0, r.w.mul(0.035).add(0.008).mul(scale).mul(t).negate(), 0);
+    const flow = (vec3 as N)(
+      sin(start.y.div(scale).mul(0.7).add(t.mul(0.07)).add(ph)),
+      sin(start.z.div(scale).mul(0.6).add(t.mul(0.05))).mul(0.5),
+      sin(start.x.div(scale).mul(0.8).add(t.mul(0.06)).add(ph.mul(0.5))),
+    ).mul(scale.mul(0.5));
+    const p = (mod as N)(start.add(uniforms.drift).add(wander).add(sink).add(flow).add(eddy), box).sub(box.mul(0.5));
     // Fade at the faces of the box instead of popping when they wrap, and none inside the animal.
     const edge = box.mul(0.5).sub(abs(p)).div(scale.mul(0.8));
     let keep = clamp(min(edge.x, min(edge.y, edge.z)), 0, 1) as N;
@@ -103,7 +113,8 @@ export function buildMotes(inputs: MoteInputs) {
     const pxPerUnit = (cameraProjectionMatrix as N)[1][1].mul((screenSize as N).y.mul(0.5)).div(max(z, 0.001));
     const own = size.mul(pxPerUnit);
     const drawn = max(own, 0.7);
-    const coc = clamp(abs(inputs.cocRadius(max(z, 0.05))), 0, uniforms.maxBlur);
+    // Each has its own widest disc, so out of focus they still differ in size.
+    const coc = clamp(abs(inputs.cocRadius(max(z, 0.05))), 0, uniforms.maxBlur.mul(r.z.mul(0.4).add(0.12)));
     const disc = sqrt(drawn.mul(drawn).add(coc.mul(coc)));
     const sharp = drawn.mul(drawn).div(disc.mul(disc));
     // Light shared over the disc, but not strictly, or every defocused one would vanish.
