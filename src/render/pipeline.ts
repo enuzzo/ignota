@@ -7,6 +7,7 @@ import { smaa } from 'three/addons/tsl/display/SMAANode.js';
 import { UNIT_MM, lensUniforms } from './lens';
 import { camera, renderer, scene, studioDark } from './stage';
 import { buildMotes } from './motes';
+import { lamps } from './softShadow';
 import type { N } from '../tsl';
 
 /**
@@ -176,7 +177,9 @@ export function shapeAperture(taps: number, blades: number, roundness: number) {
 // derivatives), the deeper the point sits in a fold. Range-checked, so a far background
 // shape never darkens a near surface. Applied to the HDR colour before the depth of field.
 
-const OCCLUSION_TAPS = 10;
+/** Taps by tier (high, medium, low): the low tier goes without. */
+const OCCLUSION_TAPS = [10, 6, 0];
+const occlusionTaps = uniform(10, 'int');
 const viewPosition = (at: N, z: N): N =>
   vec3(at.mul(2).sub(1).mul(vec2(post.tanHalf.mul(post.aspect), post.tanHalf)).mul(z), z.negate());
 
@@ -190,9 +193,9 @@ const openness = (at: N, raw: N): N => {
   const pixel = at.div(post.texel);
   const turn = fract(fract(pixel.x.mul(0.06711056).add(pixel.y.mul(0.00583715))).mul(52.9829189)).mul(Math.PI * 2);
   const hidden = float(0).toVar();
-  for (let i = 0; i < OCCLUSION_TAPS; i++) {
-    const r = Math.sqrt((i + 0.5) / OCCLUSION_TAPS);
-    const a = turn.add(i * 2.39996323);
+  Loop({ start: int(0), end: occlusionTaps, type: 'int', condition: '<' }, ({ i }: { i: N }) => {
+    const r = float(i).add(0.5).div(float(occlusionTaps)).sqrt();
+    const a = turn.add(float(i).mul(2.39996323));
     const q = at.add(vec2(cos(a), sin(a)).mul(reachUv.mul(r)).mul(vec2(1, post.aspect)).div(post.aspect));
     const pq = viewPosition(q, distanceFromDepth(depth.sample(q).r));
     const v = pq.sub(p);
@@ -202,8 +205,8 @@ const openness = (at: N, raw: N): N => {
     const rise = max(dot(n, v.div(max(far, 1e-4))).sub(0.3), 0);
     const kept = smoothstep(reach.mul(0.05), reach.mul(0.2), far).mul(float(1).sub(smoothstep(reach, reach.mul(2), far)));
     hidden.addAssign(rise.mul(kept));
-  }
-  const shut = clamp(hidden.div(OCCLUSION_TAPS).mul(post.occlusion), 0, 0.92);
+  });
+  const shut = clamp(hidden.div(max(float(occlusionTaps), 1)).mul(post.occlusion), 0, 0.92);
   return select(raw.lessThan(0.9999), float(1).sub(shut), float(1));
 };
 
@@ -421,6 +424,8 @@ export function renderFrame(dt: number) {
   post.near.value = camera.near;
   post.far.value = camera.far;
   post.tanHalf.value = Math.tan((camera.fov * Math.PI) / 360);
+  const map = lamps.key.size.value as number;
+  occlusionTaps.value = OCCLUSION_TAPS[map >= 2048 ? 0 : map >= 1024 ? 1 : 2];
   post.dt.value = Math.min(dt, 1 / 20);
   post.frame.value = (post.frame.value + 1) % 1024;
 

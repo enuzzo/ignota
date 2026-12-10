@@ -1,4 +1,4 @@
-import { Fn, dot, mix, float, interleavedGradientNoise, length, max, normalWorld, normalize, screenCoordinate, select, texture, uniform, vec2, vec3, vec4, vogelDiskSample } from 'three/tsl';
+import { Fn, Loop, int, dot, mix, float, interleavedGradientNoise, length, max, normalWorld, normalize, screenCoordinate, select, texture, uniform, vec2, vec3, vec4, vogelDiskSample } from 'three/tsl';
 import type { N } from '../tsl';
 
 /**
@@ -34,16 +34,20 @@ interface Lamp {
   widest: N;
   least: N;
   tolerance: N;
+  /** Blocker lookups and comparisons per fragment: set by the quality tier. */
+  searchTaps: N;
+  taps: N;
 }
 
 const lampUniforms = (): Lamp => ({
   near: uniform(1), far: uniform(10), half: uniform(0.5), size: uniform(2048), lamp: uniform(1),
   search: uniform(0.22), widest: uniform(0.3), least: uniform(0), tolerance: uniform(0.002),
+  searchTaps: uniform(8, 'int'), taps: uniform(32, 'int'),
 });
 
 export const lamps = { key: lampUniforms(), back: lampUniforms() };
 
-function makeFilter(lamp: Lamp, perspective: boolean, searchTaps: number, levels: number, taps: number) {
+function makeFilter(lamp: Lamp, perspective: boolean, levels: number) {
   const { near: n, far: f, half, size, lamp: L } = lamp;
   // Distance along the lamp's axis from a stored depth, and back.
   const toDistance = (d: N): N => (perspective ? n.mul(f).div(f.sub(d.mul(f.sub(n)))) : n.add(d.mul(f.sub(n))));
@@ -96,8 +100,8 @@ function makeFilter(lamp: Lamp, perspective: boolean, searchTaps: number, levels
 
     const found = float(0).toVar();
     const gaps = float(0).toVar();
-    for (let i = 0; i < searchTaps; i++) {
-      const o = (vogelDiskSample as N)(i, searchTaps, phi).mul(searchUv);
+    Loop({ start: int(0), end: lamp.searchTaps, type: 'int', condition: '<' }, ({ i }: { i: N }) => {
+      const o = (vogelDiskSample as N)(i, lamp.searchTaps, phi).mul(searchUv);
       const at = uv0.add(o);
       const plane = planeAt(o);
       // Inside the cone from the point to the lamp's rim only.
@@ -115,7 +119,7 @@ function makeFilter(lamp: Lamp, perspective: boolean, searchTaps: number, levels
         previous = share;
       }
       gaps.addAssign(gap);
-    }
+    });
     const gap = gaps.div(max(found, 1));
     const width = perspective ? L.mul(gap).div(max(z0.sub(gap), 0.05)) : L.mul(gap);
     const radius = max(width.clamp(lamp.least, lamp.widest).div(span), float(1).div(size));
@@ -126,17 +130,17 @@ function makeFilter(lamp: Lamp, perspective: boolean, searchTaps: number, levels
     const near = mix(least, radius, found.mul(0.5).clamp(0, 1));
 
     const sum = float(0).toVar();
-    for (let i = 0; i < taps; i++) {
-      const o = (vogelDiskSample as N)(i, taps, phi.add(1.9)).mul(near);
+    Loop({ start: int(0), end: lamp.taps, type: 'int', condition: '<' }, ({ i }: { i: N }) => {
+      const o = (vogelDiskSample as N)(i, lamp.taps, phi.add(1.9)).mul(near);
       sum.addAssign(lit(uv0.add(o), planeAt(o)));
-    }
-    return sum.div(taps);
+    });
+    return sum.div(float(lamp.taps));
   });
 }
 
 export const softShadowFilter = {
-  key: makeFilter(lamps.key, true, 8, 3, 32),
-  back: makeFilter(lamps.back, false, 6, 2, 16),
+  key: makeFilter(lamps.key, true, 3),
+  back: makeFilter(lamps.back, false, 2),
   /** Sizes of the lamps: the key's half-size (world) and the back light's angular tangent. `s`:
    * scale of the subject against the size the rig was set for. */
   setLamps(keyHalf: number, backTangent: number, s: number, keySoft = 1, backSoft = 1) {
@@ -161,5 +165,12 @@ export const softShadowFilter = {
   setSizes(key: number, back: number) {
     lamps.key.size.value = key;
     lamps.back.size.value = back;
+    // Cost follows the tier (map 2048 high, 1024 medium, 512 low): fewer comparisons give a
+    // coarser grain in wide penumbrae, never specks (the least penumbra holds).
+    const tier = key >= 2048 ? 0 : key >= 1024 ? 1 : 2;
+    lamps.key.searchTaps.value = [8, 6, 4][tier];
+    lamps.key.taps.value = [32, 16, 8][tier];
+    lamps.back.searchTaps.value = [6, 4, 3][tier];
+    lamps.back.taps.value = [16, 8, 4][tier];
   },
 };
