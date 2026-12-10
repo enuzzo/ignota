@@ -4,7 +4,7 @@ import {
   smoothstep, texture, uniform, uniformArray, uv, vec2, vec3, vec4,
 } from 'three/tsl';
 import { smaa } from 'three/addons/tsl/display/SMAANode.js';
-import { UNIT_MM, lensUniforms } from './lens';
+import { lensUniforms } from './lens';
 import { camera, renderer, scene, studioDark } from './stage';
 import { buildMotes } from './motes';
 import { lamps } from './softShadow';
@@ -79,7 +79,7 @@ focusMaterial.fragmentNode = Fn(() => {
   // nearest surface sets a band, and the focus sits on the mean of the samples inside that
   // band. The front of the animal is always sharp, the far side may fall soft; averaging a
   // band rather than taking the single nearest sample keeps one waving tip from pulling it.
-  const at = (x: number, y: number): N => (post.focusPoint as N).add(vec2(x, y).mul(vec2(0.03).div(vec2(post.aspect, 1))));
+  const at = (x: number, y: number): N => (post.focusPoint as N).add(vec2(x, y).mul(vec2(0.05).div(vec2(post.aspect, 1))));
   const depthAt = (x: number, y: number): N => {
     const p = at(x, y);
     return sceneDepthRaw.sample(vec2(p.x, float(1).sub(p.y))).r;
@@ -135,14 +135,10 @@ const focusDistance = (): N => post.subjectDistance.add(focusState.sample(vec2(0
 
 /**
  * Signed radius of the circle of confusion, in full-resolution pixels, for a surface at view
- * distance `d` (world units): negative in front of the focus, positive behind.
- * Thin lens: diameter on the sensor c = f^2 (d - s) / (N d (s - f)), all in mm.
+ * distance `d` (world units): negative in front of the focus, positive behind. The thin
+ * lens's shape, blur (d - s) / d, with the amplitude the lens sets (see lens.ts).
  */
-export const cocRadius = (d: N): N => {
-  const s = focusDistance();
-  const diameter = lensUniforms.f2n.mul(d.sub(s)).div(d.mul(s.mul(UNIT_MM).sub(lensUniforms.focal)));
-  return diameter.mul(lensUniforms.pixelsPerMm).mul(0.5);
-};
+export const cocRadius = (d: N): N => lensUniforms.blur.mul(d.sub(focusDistance())).div(d);
 
 // ----- depth of field ---------------------------------------------------------------------
 

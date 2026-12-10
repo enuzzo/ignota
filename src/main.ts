@@ -157,7 +157,11 @@ function saveStill() {
 /** The camera drifts slowly round the animal; a hand on it stops the drift, which comes back softly. */
 const orbit = { idle: 99, speed: 0 };
 
-function step(dt: number) {
+/** Captures hold the scene still (time, animal, orbit) while focus and post keep running. */
+let held = false;
+
+function step(frameDt: number) {
+  const dt = held ? 0 : frameDt;
   time += dt;
   orbit.idle += dt;
   const want = orbit.idle > 3 ? 0.55 : 0;
@@ -181,17 +185,17 @@ function step(dt: number) {
     camera.near = Math.max(0.5, distance - creature.reach * 5);
     camera.far = distance + creature.reach * 14;
     const stack = stackFactor(zoom);
-    applyLens(camera, distance, frameHeight(), stack);
+    applyLens(camera, distance, frameHeight(), stack, { depth: creature.reach, framing: framingDistance(frameReach) });
     // The autofocus ignores changes smaller than a fifth of the depth of field: never a
     // fixed distance, which close up was wider than the sharp zone itself.
-    post.focusBand.value = (0.2 * depthOfField(distance, stack)) / FOCUS_RANGE;
+    post.focusBand.value = (0.2 * depthOfField(distance)) / FOCUS_RANGE;
     sway.pixel.value = (2 * distance * Math.tan((camera.fov * Math.PI) / 360)) / frameHeight();
     // Full-resolution pixels. A macro look, not a smear: the widest disc is 3% of the frame.
     post.maxRadius.value = Math.min(QUALITY[tier].blur, Math.max(8, frameHeight() * 0.03));
     moteField.uniforms.maxBlur.value = post.maxRadius.value;
   }
   moteField.uniforms.time.value = time;
-  renderFrame(dt);
+  renderFrame(frameDt);
 }
 
 function frame(now: number) {
@@ -291,6 +295,7 @@ async function start() {
     build: () => creature && { ms: creature.buildMs, stages: creature.timings, instances: creature.instances },
     plan: () => creature?.plan,
     retract: () => sway.retract.value,
+    hold: (on: boolean) => { held = on; },
   };
 }
 

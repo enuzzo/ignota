@@ -32,12 +32,12 @@ export const lens = {
 
 /** What the shaders need to compute a circle of confusion. */
 export const lensUniforms = {
-  /** f squared over N, mm. */
-  f2n: uniform(1250),
-  /** Focal length, mm. */
-  focal: uniform(100),
-  /** Pixels of the full-resolution frame per mm of sensor. */
-  pixelsPerMm: uniform(40),
+  /**
+   * Radius of the circle of confusion, in full-resolution pixels, that a point at infinity
+   * would get: a surface at distance d is blurred by `blur * (d - s) / d` with s the focus
+   * distance (the thin lens's own shape, with its amplitude set by `applyLens`).
+   */
+  blur: uniform(40),
   blades: uniform(9),
   /** 0 a clean polygon (stopped down), 1 a circle (wide open). */
   roundness: uniform(0.3),
@@ -57,28 +57,57 @@ export function framingDistance(reach: number): number {
 }
 
 /**
+ * How the aperture ring reads, in the photographer's terms rather than the literal optics of
+ * a 1:2 macro (where even f/22 keeps only a few millimetres sharp and the ring barely shows).
+ * The amplitude is set by one number: the blur of a surface one subject radius behind the
+ * focus, in pixels per 1000 pixels of frame height, with the animal framed. At f/8 the front half of the animal is
+ * crisp and its far side gently soft; every stop changes that blur by 2^0.75 (about 1.7x, a
+ * literal lens gives 1.41x), so f/22 is sharp nearly throughout (0.35) and f/2.8 keeps a thin
+ * slice with the rest melting (7.7). The shape in depth stays the thin lens's, so the far
+ * backdrop still goes to discs, more with a longer lens (the camera stands farther back).
+ */
+const BLUR_AT_F8 = 1.6;
+const STOP_POWER = 2;
+
+export function blurOneRadiusBehind(stop: number): number {
+  return BLUR_AT_F8 * (8 / stop) ** STOP_POWER;
+}
+
+/** Last amplitude and frame height, for `depthOfField`. */
+const state = { blur: 40, pixels: 1000 };
+
+/** What the blur is scaled to: the subject's radius and the distance that frames it (world units). */
+export interface Subject {
+  depth: number;
+  framing: number;
+}
+
+/**
  * Sets the camera's field of view for a lens focused at `focus` world units, and the lens
  * uniforms. Focused closer, the lens extends and the view narrows (focus breathing), as on
- * a real macro lens.
+ * a real macro lens. `stack` below 1 deepens the sharp zone as a focus stack would.
  */
-export function applyLens(camera: PerspectiveCamera, focus: number, framePixelsHigh: number, stack = 1) {
+export function applyLens(camera: PerspectiveCamera, focus: number, framePixelsHigh: number, stack = 1, subject: Subject = { depth: 2.5, framing: focus }) {
   const s = Math.max(focus * UNIT_MM, lens.focal * 1.05);
   const image = (lens.focal * s) / (s - lens.focal);
   const height = sensorHeight(camera.aspect);
   camera.fov = (2 * Math.atan(height / 2 / image) * 180) / Math.PI;
   camera.updateProjectionMatrix();
-  // `stack` below 1 deepens the sharp zone as a focus stack would (see depthOfField).
-  lensUniforms.f2n.value = ((lens.focal * lens.focal) / lens.stop) * stack;
-  lensUniforms.focal.value = lens.focal;
-  lensUniforms.pixelsPerMm.value = framePixelsHigh / height;
+  // At the framing distance sf: blur R / (sf + R) = the wanted blur one radius R behind the
+  // focus. Nearer than that the amplitude grows as the thin lens's does, 1 / (s - f), so
+  // a close look magnifies the blur with the subject (and the stack tames it).
+  const r = Math.max(subject.depth, 0.1);
+  const sf = Math.max(subject.framing * UNIT_MM, lens.focal * 1.05);
+  state.pixels = framePixelsHigh;
+  state.blur = blurOneRadiusBehind(lens.stop) * (framePixelsHigh / 1000)
+    * ((subject.framing + r) / r) * ((sf - lens.focal) / (s - lens.focal)) * stack;
+  lensUniforms.blur.value = state.blur;
   lensUniforms.blades.value = lens.blades;
   const preset = LENSES.find((l) => l.focal === lens.focal) ?? LENSES[1];
-  // Wide open the blades are fully retracted: the opening is round.
-  lensUniforms.roundness.value = Math.max(0, 1 - Math.log2(lens.stop / preset.widest) / 1.6);
+  // Wide open the blades are fully retracted: the opening is round. Two stops down they
+  // stand straight and the highlights turn into polygons.
+  lensUniforms.roundness.value = Math.min(1, Math.max(0, 1 - Math.log2(lens.stop / preset.widest) / 2));
 }
-
-/** Acceptable circle of confusion on the sensor, mm (full frame). */
-const COC_MM = 0.03;
 
 /**
  * Close up, a real macro lens keeps only a sliver sharp: at 2:1 and f/8 less than a
@@ -92,9 +121,11 @@ export function stackFactor(zoom: number): number {
   return Math.min(1, zoom) ** 1.6;
 }
 
-/** Total depth of field at `focus` world units, in world units, with the stack factor. */
-export function depthOfField(focus: number, stack: number): number {
-  const s = Math.max(focus * UNIT_MM, lens.focal * 1.05);
-  const m = lens.focal / (s - lens.focal);
-  return (2 * lens.stop * COC_MM * (m + 1)) / (m * m) / stack / UNIT_MM;
+/**
+ * Total depth of field at `focus` world units, in world units: the depth over which the
+ * circle of confusion stays under one pixel per 1000 of frame height. Uses the amplitude
+ * the last `applyLens` set.
+ */
+export function depthOfField(focus: number): number {
+  return (2 * focus * (state.pixels / 1000)) / state.blur;
 }
