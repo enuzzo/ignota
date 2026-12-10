@@ -1,6 +1,6 @@
 import { HalfFloatType, NearestFilter, NodeMaterial, QuadMesh, RenderPipeline, RenderTarget, Vector2, Vector3 } from 'three/webgpu';
 import {
-  cos, Fn, Loop, abs, mix, clamp, dot, pow, step, float, fract, int, length, max, min, pass, renderOutput, rtt, screenCoordinate, select, sin,
+  cos, cross, dFdx, dFdy, normalize, Fn, Loop, abs, mix, clamp, dot, pow, step, float, fract, int, length, max, min, pass, renderOutput, rtt, screenCoordinate, select, sin,
   smoothstep, texture, uniform, uniformArray, uv, vec2, vec3, vec4,
 } from 'three/tsl';
 import { smaa } from 'three/addons/tsl/display/SMAANode.js';
@@ -40,6 +40,11 @@ export const post = {
   grain: uniform(0.041),
   vignette: uniform(0.22),
   frame: uniform(0),
+  /** Tangent of half the vertical field of view. */
+  tanHalf: uniform(0.4),
+  /** Crevice darkening: strength, and its reach as a share of the subject distance. */
+  occlusion: uniform(1.5),
+  occlusionReach: uniform(0.025),
 };
 
 /** View distance from a depth-buffer value. Same expression on WebGPU and WebGL2 (depth 0..1). */
@@ -162,11 +167,52 @@ export function shapeAperture(taps: number, blades: number, roundness: number) {
 // gathered once from the full-resolution picture, so an edge is either sharp or blurred,
 // never both.
 
+// ----- crevices ---------------------------------------------------------------------------
+// Light that reaches the floor of a gap between organs has bounced off its walls and lost
+// most of itself on the way: in a macro photograph the gaps go nearly black. The creature's
+// baked occlusion knows only its own coat at birth; this looks at what the frame actually
+// holds. Around each point, a few points of the depth buffer within a reach in world units:
+// the more of them stand above the point's own tangent plane (normal from the depth's screen
+// derivatives), the deeper the point sits in a fold. Range-checked, so a far background
+// shape never darkens a near surface. Applied to the HDR colour before the depth of field.
+
+const OCCLUSION_TAPS = 10;
+const viewPosition = (at: N, z: N): N =>
+  vec3(at.mul(2).sub(1).mul(vec2(post.tanHalf.mul(post.aspect), post.tanHalf)).mul(z), z.negate());
+
+const openness = (at: N, raw: N): N => {
+  const z = distanceFromDepth(raw);
+  const p = viewPosition(at, z);
+  const n = (normalize as N)((cross as N)(dFdx(p), dFdy(p)));
+  const reach = post.subjectDistance.mul(post.occlusionReach);
+  // Reach on screen: world reach over the visible height at this distance.
+  const reachUv = reach.div(z.mul(post.tanHalf).mul(2));
+  const pixel = at.div(post.texel);
+  const turn = fract(fract(pixel.x.mul(0.06711056).add(pixel.y.mul(0.00583715))).mul(52.9829189)).mul(Math.PI * 2);
+  const hidden = float(0).toVar();
+  for (let i = 0; i < OCCLUSION_TAPS; i++) {
+    const r = Math.sqrt((i + 0.5) / OCCLUSION_TAPS);
+    const a = turn.add(i * 2.39996323);
+    const q = at.add(vec2(cos(a), sin(a)).mul(reachUv.mul(r)).mul(vec2(1, post.aspect)).div(post.aspect));
+    const pq = viewPosition(q, distanceFromDepth(depth.sample(q).r));
+    const v = pq.sub(p);
+    const far = length(v);
+    // Flat facets of the mesh tilt against the true surface: only a clear rise counts, and
+    // only beyond the facet's own neighbourhood.
+    const rise = max(dot(n, v.div(max(far, 1e-4))).sub(0.3), 0);
+    const kept = smoothstep(reach.mul(0.05), reach.mul(0.2), far).mul(float(1).sub(smoothstep(reach, reach.mul(2), far)));
+    hidden.addAssign(rise.mul(kept));
+  }
+  const shut = clamp(hidden.div(OCCLUSION_TAPS).mul(post.occlusion), 0, 0.92);
+  return select(raw.lessThan(0.9999), float(1).sub(shut), float(1));
+};
+
 // Colour and signed circle of confusion (full-resolution pixels) in one texture.
 const prepared = rtt(Fn(() => {
   const at = uv();
-  const d = distanceFromDepth(depth.sample(at).r);
-  return vec4(colour.sample(at).rgb, clamp(cocRadius(d), post.maxRadius.negate(), post.maxRadius));
+  const raw = depth.sample(at).r;
+  const d = distanceFromDepth(raw);
+  return vec4(colour.sample(at).rgb.mul(openness(at, raw)), clamp(cocRadius(d), post.maxRadius.negate(), post.maxRadius));
 })()) as N;
 
 // Tiles: the largest circle of confusion of the subject in each block of 8x8 pixels, then
@@ -367,6 +413,7 @@ export function renderFrame(dt: number) {
   post.aspect.value = size.x / size.y;
   post.near.value = camera.near;
   post.far.value = camera.far;
+  post.tanHalf.value = Math.tan((camera.fov * Math.PI) / 360);
   post.dt.value = Math.min(dt, 1 / 20);
   post.frame.value = (post.frame.value + 1) % 1024;
 

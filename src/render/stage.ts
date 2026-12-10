@@ -79,11 +79,11 @@ export async function initStage(container: HTMLElement) {
 
   key.castShadow = true;
   key.shadow.bias = -0.0002;
-  key.shadow.normalBias = 0.02;
+  key.shadow.normalBias = 0.04;
   (key.shadow as unknown as { filterNode: unknown }).filterNode = softShadowFilter.key;
   rim.castShadow = true;
   rim.shadow.bias = -0.0004;
-  rim.shadow.normalBias = 0.02;
+  rim.shadow.normalBias = 0.04;
   (rim.shadow as unknown as { filterNode: unknown }).filterNode = softShadowFilter.back;
   scene.add(key, key.target, rim, rim.target, fill);
 
