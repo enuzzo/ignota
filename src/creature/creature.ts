@@ -1,10 +1,11 @@
-import { BufferGeometry, Group, InstancedBufferAttribute, Mesh, type Material } from 'three/webgpu';
+import { BufferAttribute, BufferGeometry, Group, InstancedBufferAttribute, Mesh, type Material } from 'three/webgpu';
 import type { Genome } from '../genome/genome';
 import { drawFor } from '../genome/hash';
 import { drawWaves, setWaves, type Wave } from '../motion/field';
 import { sway } from '../motion/sway';
 import { elementGeometry } from './elements';
 import { bodyMaterial, coatMaterial, setLook } from './material';
+import { OcclusionField, type Capsule } from './occlusion';
 import { buildPalette, type Palette } from './palette';
 import { bodyGeometry, shapeBody, type BodyShape } from './shape';
 
@@ -18,6 +19,10 @@ export interface Creature {
   group: Group;
   palette: Palette;
   waves: Wave[];
+  /** Total time spent working out occlusion, ms, once it is done. */
+  readonly bakedMs: number | undefined;
+  /** Advances the birth work (occlusion) for about `budgetMs` of this frame. */
+  work(budgetMs: number): void;
   /** Radius of the sphere that holds it, world units. */
   reach: number;
   /** Shows a share (0..1) of the coat: the quality tiers thin it out evenly. */
@@ -75,6 +80,14 @@ function coat(shape: BodyShape, genome: Genome, spec: CoatSpec): Mesh {
   geometry.setAttribute('iParams', new InstancedBufferAttribute(params, 4));
   geometry.setAttribute('iAlong', new InstancedBufferAttribute(along, 2));
   const mesh = new Mesh(geometry, materials!.coat);
+  mesh.userData.capsules = Array.from({ length: n }, (_, i): Capsule => {
+    const l = params[i * 4], r = params[i * 4 + 1];
+    return {
+      ax: root[i * 3], ay: root[i * 3 + 1], az: root[i * 3 + 2],
+      bx: root[i * 3] + axis[i * 3] * l, by: root[i * 3 + 1] + axis[i * 3 + 1] * l, bz: root[i * 3 + 2] + axis[i * 3 + 2] * l,
+      r,
+    };
+  });
   mesh.count = n;
   mesh.userData.full = n;
   mesh.frustumCulled = false;
@@ -137,6 +150,12 @@ export function buildCreature(genome: Genome): Creature {
     }));
   }
   for (const mesh of meshes) group.add(mesh);
+  // Fully open until the occlusion is worked out (see bakeOcclusion).
+  body.geometry.setAttribute('shade', new BufferAttribute(new Float32Array(body.geometry.getAttribute('position').count).fill(1), 1));
+  for (const mesh of meshes) mesh.geometry.setAttribute('iShade', new InstancedBufferAttribute(new Float32Array(mesh.count * 3).fill(1), 3));
+  const baking = bakeOcclusion(body, meshes, elementLength);
+  let bakedMs = 0;
+  let done = false;
 
   return {
     genome,
@@ -144,6 +163,15 @@ export function buildCreature(genome: Genome): Creature {
     palette,
     waves,
     reach: shape.reach + elementLength * 0.45,
+    get bakedMs() { return done ? bakedMs : undefined; },
+    work(budgetMs) {
+      if (done) return;
+      const start = performance.now();
+      while (performance.now() - start < budgetMs) {
+        if (baking.next().done) { done = true; break; }
+      }
+      bakedMs += performance.now() - start;
+    },
     setDensity(share) {
       for (const mesh of meshes) mesh.count = Math.max(1, Math.round((mesh.userData.full as number) * share));
     },
@@ -152,4 +180,56 @@ export function buildCreature(genome: Genome): Creature {
       for (const mesh of meshes) mesh.geometry.dispose();
     },
   };
+}
+
+/**
+ * Sky visibility for every coat element (at root, middle and tip) and every body vertex,
+ * from the capsules of all coats. Elements also lose the half of the sky the body hides
+ * from their roots, less as they rise above it.
+ *
+ * A generator: it yields every few hundred points so the work spreads over frames within a
+ * time budget. Until it ends, everything reads as fully open (the attributes start at 1),
+ * and the shade arrives in one step a few frames after birth.
+ */
+function* bakeOcclusion(body: Mesh, coats: Mesh[], cell: number): Generator<void, void, void> {
+  const all: Capsule[] = coats.flatMap((m) => m.userData.capsules as Capsule[]);
+  const field = new OcclusionField(all, Math.max(cell * 0.5, 0.05));
+  let offset = 0;
+  for (const mesh of coats) {
+    const caps = mesh.userData.capsules as Capsule[];
+    const centre = mesh.geometry.getAttribute('iCentre').array as Float32Array;
+    const attribute = mesh.geometry.getAttribute('iShade') as InstancedBufferAttribute;
+    const shade = new Float32Array(caps.length * 3);
+    for (let i = 0; i < caps.length; i++) {
+      const c = caps[i];
+      const cx = centre[i * 3], cy = centre[i * 3 + 1], cz = centre[i * 3 + 2];
+      const bodyRadius = Math.hypot(c.ax - cx, c.ay - cy, c.az - cz);
+      for (let k = 0; k < 3; k++) {
+        const t = k / 2;
+        const x = c.ax + (c.bx - c.ax) * t, y = c.ay + (c.by - c.ay) * t, z = c.az + (c.bz - c.az) * t;
+        const height = Math.max(0, Math.hypot(x - cx, y - cy, z - cz) - bodyRadius);
+        const fromBody = 0.5 + 0.5 * (height / (height + bodyRadius * 0.4 + 1e-6));
+        shade[i * 3 + k] = field.visibility(x, y, z, offset + i) * fromBody;
+      }
+      if (i % 200 === 199) yield;
+    }
+    (attribute.array as Float32Array).set(shade);
+    attribute.needsUpdate = true;
+    offset += caps.length;
+  }
+  const position = body.geometry.getAttribute('position');
+  const normal = body.geometry.getAttribute('normal');
+  const attribute = body.geometry.getAttribute('shade') as BufferAttribute;
+  const shade = new Float32Array(position.count);
+  const lift = cell * 0.04;
+  for (let v = 0; v < position.count; v++) {
+    shade[v] = field.visibility(
+      position.getX(v) + normal.getX(v) * lift,
+      position.getY(v) + normal.getY(v) * lift,
+      position.getZ(v) + normal.getZ(v) * lift,
+    );
+    if (v % 600 === 599) yield;
+  }
+  (attribute.array as Float32Array).set(shade);
+  attribute.needsUpdate = true;
 }

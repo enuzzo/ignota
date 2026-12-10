@@ -61,17 +61,40 @@ export function framingDistance(reach: number): number {
  * uniforms. Focused closer, the lens extends and the view narrows (focus breathing), as on
  * a real macro lens.
  */
-export function applyLens(camera: PerspectiveCamera, focus: number, framePixelsHigh: number) {
+export function applyLens(camera: PerspectiveCamera, focus: number, framePixelsHigh: number, stack = 1) {
   const s = Math.max(focus * UNIT_MM, lens.focal * 1.05);
   const image = (lens.focal * s) / (s - lens.focal);
   const height = sensorHeight(camera.aspect);
   camera.fov = (2 * Math.atan(height / 2 / image) * 180) / Math.PI;
   camera.updateProjectionMatrix();
-  lensUniforms.f2n.value = (lens.focal * lens.focal) / lens.stop;
+  // `stack` below 1 deepens the sharp zone as a focus stack would (see depthOfField).
+  lensUniforms.f2n.value = ((lens.focal * lens.focal) / lens.stop) * stack;
   lensUniforms.focal.value = lens.focal;
   lensUniforms.pixelsPerMm.value = framePixelsHigh / height;
   lensUniforms.blades.value = lens.blades;
   const preset = LENSES.find((l) => l.focal === lens.focal) ?? LENSES[1];
   // Wide open the blades are fully retracted: the opening is round.
   lensUniforms.roundness.value = Math.max(0, 1 - Math.log2(lens.stop / preset.widest) / 1.6);
+}
+
+/** Acceptable circle of confusion on the sensor, mm (full frame). */
+const COC_MM = 0.03;
+
+/**
+ * Close up, a real macro lens keeps only a sliver sharp: at 2:1 and f/8 less than a
+ * millimetre. Macro photographers answer with focus stacking, several frames at stepped
+ * focus merged into one deep sharp picture. Closer than the framing distance, the picture
+ * behaves like such a stack: the blur shrinks with `zoom` (camera distance over framing
+ * distance), so a close look shows detail instead of fog. Returns the factor on the circle
+ * of confusion (1 at or beyond framing).
+ */
+export function stackFactor(zoom: number): number {
+  return Math.min(1, zoom) ** 1.6;
+}
+
+/** Total depth of field at `focus` world units, in world units, with the stack factor. */
+export function depthOfField(focus: number, stack: number): number {
+  const s = Math.max(focus * UNIT_MM, lens.focal * 1.05);
+  const m = lens.focal / (s - lens.focal);
+  return (2 * lens.stop * COC_MM * (m + 1)) / (m * m) / stack / UNIT_MM;
 }

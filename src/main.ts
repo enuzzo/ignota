@@ -4,9 +4,9 @@ import { buildCreature, type Creature } from './creature/creature';
 import { cross, fromHash, fromSeed, label, newSeed, toHash, type Genome } from './genome/genome';
 import { Behaviour } from './motion/behaviour';
 import { sway } from './motion/sway';
-import { applyLens, framingDistance, lens, lensUniforms } from './render/lens';
+import { applyLens, depthOfField, framingDistance, lens, lensUniforms, stackFactor } from './render/lens';
 import { Pacer, TIERS, type Tier } from './render/pacer';
-import { frameHeight, moteField, post, renderFrame, shapeAperture } from './render/pipeline';
+import { FOCUS_RANGE, frameHeight, moteField, post, renderFrame, shapeAperture } from './render/pipeline';
 import { camera, fitShadow, initStage, isWebGPU, renderer, scene, setStudio } from './render/stage';
 import { initUi, setLabel, showReticle } from './ui/ui';
 
@@ -116,6 +116,7 @@ function step(dt: number) {
   time += dt;
   controls.update();
   if (creature && behaviour) {
+    creature.work(4);
     behaviour.update(dt, time);
     creature.group.quaternion.copy(behaviour.quaternion);
     creature.group.position.copy(behaviour.position);
@@ -125,7 +126,11 @@ function step(dt: number) {
     post.subjectDistance.value = distance;
     camera.near = Math.max(0.5, distance - creature.reach * 5);
     camera.far = distance + creature.reach * 14;
-    applyLens(camera, distance, frameHeight());
+    const stack = stackFactor(zoom);
+    applyLens(camera, distance, frameHeight(), stack);
+    // The autofocus ignores changes smaller than a fifth of the depth of field: never a
+    // fixed distance, which close up was wider than the sharp zone itself.
+    post.focusBand.value = (0.2 * depthOfField(distance, stack)) / FOCUS_RANGE;
     sway.pixel.value = (2 * distance * Math.tan((camera.fov * Math.PI) / 360)) / frameHeight();
     // Full-resolution pixels. A macro look, not a smear: the widest disc is 3% of the frame.
     post.maxRadius.value = Math.min(QUALITY[tier].blur, Math.max(8, frameHeight() * 0.03));
@@ -224,6 +229,7 @@ async function start() {
     pacer,
     backend: () => (isWebGPU() ? 'webgpu' : 'webgl2'),
     size: () => { const s = renderer.getDrawingBufferSize(new Vector2()); return `${s.x}x${s.y}`; },
+    bakedMs: () => creature?.bakedMs,
   };
 }
 

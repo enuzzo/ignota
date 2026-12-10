@@ -20,7 +20,7 @@ import type { N } from '../tsl';
 /** Most taps the depth of field can take (the tiers use fewer). */
 const MAX_TAPS = 64;
 /** Focus is stored as an offset from the camera's distance to the subject, over this range (world units). */
-const FOCUS_RANGE = 12;
+export const FOCUS_RANGE = 12;
 
 export const post = {
   /** Taps of the depth-of-field gather, and its largest radius in half-resolution pixels. */

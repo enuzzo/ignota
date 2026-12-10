@@ -84,7 +84,10 @@ export function bodyMaterial(): FleshMaterial {
   // Its local radius: light wraps round thin parts of the body further than round the belly.
   material.radiusNode = (positionGeometry as N).sub(attribute('centre', 'vec3')).length();
   material.glowNode = (look.translucency as N).mul(0.5);
-  material.aoNode = float(0.55);
+  // Sky the coat leaves to each point of the skin, worked out at birth.
+  const open = attribute('shade', 'float') as N;
+  material.aoNode = open.mul(0.85).add(0.15);
+  material.colorNode = (material.colorNode as N).mul(open.mul(0.15).add(0.85));
   return material;
 }
 
@@ -109,14 +112,16 @@ export function coatMaterial(): FleshMaterial {
   const reach = smoothstep(float(1).sub(look.tips), 1, t.add(params.w.mul(0.15)));
   // Each element a little different, darker where it leaves the body, as in a real coat.
   const own = params.w.sub(0.5);
-  const rootShade = smoothstep(-0.05, 0.45, t).mul(0.25).add(0.75);
+  // Sky left at this height, worked out at birth at root, middle and tip.
+  const baked = attribute('iShade', 'vec3') as N;
+  const open = mix(mix(baked.x, baked.y, smoothstep(0, 0.5, t)), baked.z, smoothstep(0.5, 1, t));
+  const rootShade = open.mul(0.15).add(0.85);
   material.colorNode = mix(base, look.tip, reach).mul(own.mul(0.16).add(1)).mul(drift(attribute('iRoot', 'vec3')).mul(0.14).add(1)).mul(rootShade);
   material.roughnessNode = own.mul(0.2).add(0.6);
   // Thin parts glow: the tips most, where an element is only skin.
   // Each element's own radius at this height: thin parts let the most light round and through.
   material.radiusNode = (positionGeometry as N).xz.length().mul(params.y);
   material.glowNode = (look.translucency as N).mul(t.mul(0.8).add(0.4));
-  // Roots stand in each other's shade.
-  material.aoNode = smoothstep(-0.15, 0.55, t).mul(0.75).add(0.25);
+  material.aoNode = open.mul(0.9).add(0.1);
   return material;
 }
