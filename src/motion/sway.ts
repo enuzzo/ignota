@@ -1,5 +1,5 @@
 import { Vector3, Vector4 } from 'three/webgpu';
-import { Fn, abs, atan, pow, cos, cross, dot, exp, float, fract, max, normalize, select, sin, smoothstep, sqrt, uniform, uniformArray, vec3 } from 'three/tsl';
+import { Fn, abs, atan, pow, cos, cross, dot, exp, float, fract, max, min, normalize, select, sin, smoothstep, sqrt, uniform, uniformArray, vec3 } from 'three/tsl';
 import { fieldNode } from './field';
 import type { N } from '../tsl';
 
@@ -47,9 +47,10 @@ export function setCurrent(seed: number, size: number, strength: number, meanLen
   for (const v of sway.current.array as Vector4[]) {
     const yaw = next() * Math.PI * 2, pitch = (next() - 0.5) * 1.2;
     const k = (Math.PI * 2) / (size * (0.5 + next() * 0.4));
-    v.set(Math.cos(yaw) * Math.cos(pitch) * k, Math.sin(pitch) * k, Math.sin(yaw) * Math.cos(pitch) * k, 1.6 + next() * 1.3);
+    // Slow swell, five to eight seconds a wave: an anemone in a current, not a flag.
+    v.set(Math.cos(yaw) * Math.cos(pitch) * k, Math.sin(pitch) * k, Math.sin(yaw) * Math.cos(pitch) * k, 0.75 + next() * 0.55);
   }
-  sway.currentAmp.value = (0.3 + 0.15 * next()) * strength;
+  sway.currentAmp.value = (0.55 + 0.2 * next()) * strength;
   sway.meanLength.value = meanLength;
 }
 
@@ -132,7 +133,7 @@ export function elementPoint(input: ElementInputs): { position: N; normal: N } {
 
   // The same quantities, seen later the further up the element: the bend climbs from root
   // to tip in about a fifth of a second, longer elements slower.
-  const late = t.mul(float(0.22).mul(length.div(sway.meanLength))).add(t.mul(rand.mul(0.15)));
+  const late = t.mul(float(0.5).mul(length.div(sway.meanLength))).add(t.mul(rand.mul(0.2)));
   const now = sway.time.sub(late);
   const w0 = float(Math.PI * 2 * 0.46).mul(sqrt(sway.meanLength.div(max(length, 0.01))));
   // The current: long waves through the water, felt at the root, so neighbours move together
@@ -146,13 +147,14 @@ export function elementPoint(input: ElementInputs): { position: N; normal: N } {
   // Each element's own voice: two slow sines at its own rates, longer ones slower and wider.
   const rand2 = fract(rand.mul(91.7).add(0.31));
   const slow = sqrt(length.div(sway.meanLength));
-  const r1 = float(1.9).add(rand.mul(1.7)).div(slow), r2 = float(2.9).add(rand2.mul(2.1)).div(slow);
+  const r1 = float(0.7).add(rand.mul(0.6)).div(slow), r2 = float(1.1).add(rand2.mul(0.8)).div(slow);
   const own1 = rod(r1, w0), own2 = rod(r2, w0);
   const ownDir = normalize(vec3(sin(rand.mul(17.0)), cos(rand2.mul(23.0)), sin(rand.add(rand2).mul(11.0))));
   const voice = ownDir.mul(sin(now.mul(r1).add(rand.mul(6.28)).sub(own1.lag)).mul(own1.gain)
     .add(sin(now.mul(r2).add(rand2.mul(6.28)).sub(own2.lag)).mul(own2.gain).mul(0.6)))
-    .mul(0.6).mul(pow(length.div(sway.meanLength), 1.2));
-  const eddy = current.mul(0.5).add(voice).mul(sway.currentAmp);
+    .mul(0.22).mul(pow(length.div(sway.meanLength), 1.2));
+  // Mostly the shared current, so neighbours sway together; a little voice of their own.
+  const eddy = current.mul(0.75).add(voice).mul(sway.currentAmp);
   // The body's stroke whips the coat: elements swing against the motion of their root.
   const whip = SIDE.mul(cos(strokeAngle(u, late.mul(2.2)))).mul(sway.stroke.y.mul(strokeEnvelope(u)).mul(-4 / 3).div(sway.bodyLength));
   const drag = sway.flow.mul(-0.55);
@@ -166,9 +168,10 @@ export function elementPoint(input: ElementInputs): { position: N; normal: N } {
 
   const push: N = eddy.add(whip).add(drag).add(touch);
   // Only the part of the push across the element bends it; the rest would stretch it.
-  const across = push.sub(axis.mul(dot(push, axis))).mul(sway.flex);
+  // Supple organs give to the water far more than stiff ones.
+  const across = push.sub(axis.mul(dot(push, axis))).mul(sway.flex).mul(supple.mul(1.4).add(0.4));
   // Soft limit: a strong push lays an element over, never through its neighbours.
-  const lean = across.div(across.length().div(0.45).add(1)).mul(length).mul(supple);
+  const lean = across.div(across.length().div(0.85).add(1)).mul(length).mul(supple);
   const tangent = normalize(axis.mul(length).add(lean.mul(t.mul(float(2).sub(t)).mul(1.5))));
 
   // A frame around the rest axis to lay the cross-section in.
@@ -178,11 +181,18 @@ export function elementPoint(input: ElementInputs): { position: N; normal: N } {
   // No two elements alike: each swells and thins a little along its length (two slow waves)
   // and bows to one side, zero at root and tip, like grown things rather than turned ones.
   const phase = rand.mul(Math.PI * 2);
-  const swell = float(1).add(sin(t.mul(5.3).add(phase)).mul(0.085)).add(sin(t.mul(13.1).add(phase.mul(3))).mul(0.035));
+  // Grown, not stuck in: a fillet flares the root into the skin over about one radius.
+  const fillet = exp(t.mul(length).div(radius.mul(0.8)).negate()).mul(0.6).mul(min(supple.mul(2.5), 1));
+  const swell = float(1).add(sin(t.mul(5.3).add(phase)).mul(0.085)).add(sin(t.mul(13.1).add(phase.mul(3))).mul(0.035)).add(fillet);
   const bow = b1.mul(cos(phase.mul(2))).add(b2.mul(sin(phase.mul(2)))).mul(length.mul(0.07).mul(sin(t.mul(Math.PI)))).mul(supple);
   const section = b1.mul(local.x).add(b2.mul(local.z)).mul(radius.mul(swell));
   // A rod held at its root: the bend grows as t^2 (3 - t) / 2, curving rather than tilting.
-  const spine = rootNow.add(axis.mul(length.mul(t))).add(lean.mul(t.mul(t).mul(float(3).sub(t)).mul(0.5))).add(bow);
+  // Long supple organs also undulate: a slow wave runs from root to tip, growing towards the
+  // tip, so a tentacle snakes in the current instead of tilting like a stick.
+  const longness = smoothstep(1.5, 5, length.div(sway.meanLength)).mul(supple);
+  const snake = b1.mul(cos(rand.mul(9.1))).add(b2.mul(sin(rand.mul(9.1))))
+    .mul(sin(t.mul(4.2).sub(sway.time.mul(0.9)).add(rand.mul(6.28))).mul(t).mul(length.mul(0.09)).mul(longness));
+  const spine = rootNow.add(axis.mul(length.mul(t))).add(lean.mul(t.mul(t).mul(float(3).sub(t)).mul(0.5))).add(bow).add(snake);
   const normalRest = normalize(b1.mul(localNormal.x).add(b2.mul(localNormal.z)).add(axis.mul(localNormal.y.mul(radius).div(length))));
   return {
     position: spine.add(turn(section, axis, tangent)),

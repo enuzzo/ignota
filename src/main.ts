@@ -1,4 +1,4 @@
-import { Vector2, Vector3 } from 'three/webgpu';
+import { Quaternion, Vector2, Vector3 } from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { buildCreature, type Creature } from './creature/creature';
 import { cross, fromHash, fromSeed, label, newSeed, toHash, type Genome } from './genome/genome';
@@ -30,6 +30,8 @@ let tier: Tier = 'high';
 let time = 0;
 /** Camera distance as a multiple of the distance that frames the subject. */
 let zoom = 1;
+/** The pose the animal was born in: close up it stays near it. */
+const restPose = new Quaternion();
 let wantStill = false;
 /** Species seen, most recent last: the cross button pairs the current one with the one before. */
 const seen: number[] = [];
@@ -55,6 +57,7 @@ function show(genome: Genome, record = true) {
   }
   creature = buildCreature(genome);
   behaviour = new Behaviour(genome, creature.waves, { mode: creature.mode, size: creature.size });
+  restPose.copy(behaviour.quaternion);
   scene.add(creature.group);
   setStudio(creature.palette);
   setFlesh(creature.palette.skin, creature.palette.inner, creature.reach);
@@ -159,13 +162,17 @@ function step(dt: number) {
   orbit.idle += dt;
   const want = orbit.idle > 3 ? 0.55 : 0;
   orbit.speed += (want - orbit.speed) * Math.min(1, dt * 0.6);
-  controls.autoRotateSpeed = orbit.speed;
+  // Close up every motion is magnified on screen: the orbit, the swell and the turns calm down
+  // with the zoom, so the animal stays gentle at macro framing.
+  const calm = Math.min(Math.max(zoom, 0.2), 1);
+  controls.autoRotateSpeed = orbit.speed * calm;
   controls.update(dt);
   if (creature && behaviour) {
     creature.work(4);
     behaviour.update(dt, time);
-    creature.group.quaternion.copy(behaviour.quaternion);
-    creature.group.position.copy(behaviour.position);
+    creature.group.quaternion.slerpQuaternions(restPose, behaviour.quaternion, calm);
+    creature.group.position.copy(behaviour.position).multiplyScalar(calm);
+    sway.fieldAmp.value *= 0.4 + 0.6 * calm;
     // The animal's travel only nudges the water: each mote keeps its own drift.
     moteField.uniforms.drift.value.copy(behaviour.waterDrift).multiplyScalar(0.25);
     const distance = camera.position.distanceTo(controls.target);

@@ -39,7 +39,8 @@ export function drawWaves(fieldSeed: number, size: number): Wave[] {
     // Wavelengths from 1.4 to 3 body lengths; slower waves are larger.
     const wavelength = size * d.range(`len${i}`, 1.4, 3);
     const k = (Math.PI * 2) / wavelength;
-    const rate = d.range(`rate${i}`, 0.5, 1.5) * (i < 2 ? 1 : 1.6);
+    // Calm: the body drifts over seconds, not in quivers (same draw, scaled down 2026-12-10).
+    const rate = d.range(`rate${i}`, 0.5, 1.5) * (i < 2 ? 1 : 1.6) * 0.55;
     const amp = (i < 2 ? 1 : 0.4) / WAVE_COUNT;
     waves.push({
       kx: dir[0] * k, ky: dir[1] * k, kz: dir[2] * k, rate,

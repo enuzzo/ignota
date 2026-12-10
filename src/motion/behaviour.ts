@@ -109,11 +109,11 @@ export class Behaviour {
 
     const jet = this.body.mode === 'jet' || (this.body.mode === 'swim' && move.gait === 'jet');
     const drifter = sessile || (this.body.mode === 'swim' && move.gait === 'drift');
-    this.strokePhase += dt * this.rate * Math.PI * 2 * (jet ? 0.5 : 1);
+    this.strokePhase += dt * this.rate * Math.PI * 2 * (jet ? 0.5 : 0.7);
     this.pulseClock += dt * this.rate * (jet ? 1 : 0.5);
 
     // Reach of the stroke (world units) and depth of the contraction, by gait.
-    const strokeReach = sessile ? 0 : this.reach * move.vigor * size * (jet ? 0.018 : drifter ? 0.03 : 0.075);
+    const strokeReach = sessile ? 0 : this.reach * move.vigor * size * (jet ? 0.015 : drifter ? 0.025 : 0.05);
     // Sessile animals only breathe.
     const squeezeTarget = sessile ? 0.035 * wake : this.reach * move.vigor * (jet ? 0.2 : drifter ? 0.07 : 0.03);
     this.squeeze += (squeezeTarget - this.squeeze) * (1 - Math.exp(-dt / 0.5));
@@ -134,13 +134,13 @@ export class Behaviour {
     this.speed += ((cruise * cruise * this.thrust - this.speed * Math.abs(this.speed)) / (cruise * tau)) * dt;
 
     // Heading: it wanders, banks into its turns, and is drawn back to face the lens's side.
-    const wander = Math.sin(time * 0.21 + move.field) * 0.5 + Math.sin(time * 0.083 + move.field * 1.7) * 0.5;
+    const wander = Math.sin(time * 0.12 + move.field) * 0.5 + Math.sin(time * 0.05 + move.field * 1.7) * 0.5;
     const pull = (this.baseYaw - this.yaw) * 0.25;
     const want = wander * move.restless * (rooted ? 0.04 : sessile ? 0.1 : 0.22) + pull + this.yawKick;
     this.yawKick *= Math.exp(-dt / 0.5);
     this.yawRate += (want - this.yawRate) * (1 - Math.exp(-dt / 0.8));
     this.yaw += this.yawRate * dt;
-    this.pitch = Math.sin(time * 0.17 + move.field * 0.3) * (rooted ? 0.03 : 0.16) * move.restless;
+    this.pitch = Math.sin(time * 0.1 + move.field * 0.3) * (rooted ? 0.03 : 0.16) * move.restless;
     // A rooted animal is shot from a little above: it leans its crown towards the lens.
     this.euler.set(rooted ? 0.32 : this.yawRate * -0.9, this.yaw, this.pitch);
     this.quaternion.setFromEuler(this.euler);
@@ -156,7 +156,7 @@ export class Behaviour {
     // What the shaders see.
     this.tapAge += dt;
     sway.time.value = time;
-    sway.fieldAmp.value = size * 0.03 * this.genome.habitat.current * (0.5 + 0.5 * wake);
+    sway.fieldAmp.value = size * 0.018 * this.genome.habitat.current * (0.5 + 0.5 * wake);
     sway.stroke.value.set(this.strokePhase, strokeReach, move.waves, 0);
     sway.pulse.value.set(this.pulseClock, this.squeeze, jet ? 0.55 : 0.3, 0);
     sway.flow.value.set(-this.speed / Math.max(cruise, 1e-3) * 0.35, 0, this.yawRate * 0.5);
