@@ -65,21 +65,47 @@ const sceneDepthRaw = texture(scenePass.renderTarget.depthTexture!) as N;
 const focusMaterial = new NodeMaterial();
 focusMaterial.fragmentNode = Fn(() => {
   const state = focusRead.sample(vec2(0.5));
-  const nearest = float(1e6).toVar(), sum = float(0).toVar(), count = float(0).toVar();
-  // A patch of samples round the point. The mean leads and the nearest surface pulls a
-  // little forward, so the front of the coat is sharp without the focus chasing every tip
-  // that waves through the point (that chase was a flicker of focus on the tips).
-  for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) {
-    const at = (post.focusPoint as N).add(vec2(x, y).mul(vec2(0.022).div(vec2(post.aspect, 1))));
-    const raw = sceneDepthRaw.sample(vec2(at.x, float(1).sub(at.y))).r;
+  // A wide patch of samples round the point, focused on the FRONT of what is there: the
+  // nearest surface sets a band, and the focus sits on the mean of the samples inside that
+  // band. The front of the animal is always sharp, the far side may fall soft; averaging a
+  // band rather than taking the single nearest sample keeps one waving tip from pulling it.
+  const at = (x: number, y: number): N => (post.focusPoint as N).add(vec2(x, y).mul(vec2(0.03).div(vec2(post.aspect, 1))));
+  const depthAt = (x: number, y: number): N => {
+    const p = at(x, y);
+    return sceneDepthRaw.sample(vec2(p.x, float(1).sub(p.y))).r;
+  };
+  const nearest = float(1e6).toVar(), farthest = float(0).toVar(), hits = float(0).toVar();
+  for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) {
+    const raw = depthAt(x, y);
     const hit = raw.lessThan(0.9999);
     const d = distanceFromDepth(raw);
     nearest.assign(select(hit, min(nearest, d), nearest));
-    sum.addAssign(select(hit, d, 0));
-    count.addAssign(select(hit, 1, 0));
+    farthest.assign(select(hit, max(farthest, d), farthest));
+    hits.addAssign(select(hit, 1, 0));
+  }
+  // The front of the mass, not of a lone tip: the shallowest depth band that holds a fifth
+  // of what the patch sees (a tail pointing at the lens is too thin to count).
+  const minBand = max(post.focusBand.mul(FOCUS_RANGE * 4), 0.05);
+  const limit = nearest.add(max(farthest.sub(nearest), minBand)).toVar();
+  for (let i = 4; i >= 1; i--) {
+    const t = nearest.add(max(farthest.sub(nearest).mul(i / 5), minBand));
+    const inside = float(0).toVar();
+    for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) {
+      const raw = depthAt(x, y);
+      inside.addAssign(select(raw.lessThan(0.9999).and(distanceFromDepth(raw).lessThan(t)), 1, 0));
+    }
+    limit.assign(select(inside.greaterThanEqual(hits.mul(0.2)), t, limit));
+  }
+  const sum = float(0).toVar(), count = float(0).toVar();
+  for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) {
+    const raw = depthAt(x, y);
+    const d = distanceFromDepth(raw);
+    const front = raw.lessThan(0.9999).and(d.lessThan(limit));
+    sum.addAssign(select(front, d, 0));
+    count.addAssign(select(front, 1, 0));
   }
   const found = count.greaterThan(0.5);
-  const seen = nearest.mul(0.35).add(sum.div(max(count, 1)).mul(0.65));
+  const seen = sum.div(max(count, 1));
   // Nothing but backdrop under the point: hold the focus where it is.
   const wanted = clamp(seen.sub(post.subjectDistance).div(FOCUS_RANGE), -1, 1);
   // Within a quarter of the depth of field the picture would not change: stay put.

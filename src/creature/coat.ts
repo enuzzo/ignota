@@ -111,20 +111,26 @@ export function dressBody(shape: BodyShape, genome: Genome): Coat {
   const slotSpacing = slots.map((k) => unit * ELEMENTS[k].spacing);
   const z: Zones = [0, 0, 0, 0];
   const w = [0, 0, 0, 0];
-  const spacingAt = (u: number, around: number) => {
+  // Where the body thins (a needle tail, a pointed head) elements shrink with it and sit a
+  // little closer; where it is thinner than a third of the unit spacing it carries none, or
+  // they would hang beyond the tip, attached to nothing.
+  const thinnest = 0.3 * unit;
+  const slender = (r: number) => smooth(thinnest, 2.2 * unit, r);
+  const spacingAt = (u: number, around: number, at: SurfaceSample) => {
+    if (at.r < thinnest) return -1;
     slotWeights(zones(u, around, z), w);
     let s = 0;
     for (let k = 0; k < slots.length; k++) s += w[k] * slotSpacing[k];
-    return s;
+    return s * (0.75 + 0.25 * slender(at.r));
   };
   lap('area');
 
   const sites = scatter(shape, table, {
     key,
     spacing: spacingAt,
-    minSpacing: Math.min(...slotSpacing),
+    minSpacing: 0.75 * Math.min(...slotSpacing),
     maxCount: 5200,
-    tries: 7,
+    tries: 4,
     relax: 5,
   });
   lap('scatter');
@@ -157,7 +163,9 @@ export function dressBody(shape: BodyShape, genome: Genome): Coat {
       width *= Math.min(size, 1) * border;
       length = width * def.variants[variant];
     }
-    elements.push(place(site, kind, variant, width, length, slot, tone[slot], key, cover.sweep));
+    // Never much wider than the body under it.
+    const thin = Math.min(0.45 + 0.55 * slender(site.at.r), (1.5 * site.at.r) / width);
+    elements.push(place(site, kind, variant, width * thin, length * thin, slot, tone[slot], key, cover.sweep));
   }
   lap('place');
 
@@ -170,7 +178,7 @@ export function dressBody(shape: BodyShape, genome: Genome): Coat {
   const live = alive.map((e) => e.length);
   return {
     elements: alive,
-    carpet: growCarpet(shape, table, genome, key, alive, unit, spacingAt, Math.min(...slotSpacing)),
+    carpet: growCarpet(shape, table, genome, key, alive, unit, spacingAt, 0.75 * Math.min(...slotSpacing)),
     meanLength: live.reduce((s, l) => s + l, 0) / Math.max(live.length, 1),
     tallLength,
     timings,
@@ -183,12 +191,13 @@ export function dressBody(shape: BodyShape, genome: Genome): Coat {
  * first frames after birth.
  */
 function* growCarpet(shape: BodyShape, table: AreaTable, genome: Genome, key: number, coat: Element[], unit: number,
-  spacingAt: (u: number, around: number) => number, minSpacing: number): Generator<void, Element[], void> {
+  spacingAt: (u: number, around: number, at: SurfaceSample) => number, minSpacing: number): Generator<void, Element[], void> {
   const room = new Room(coat, unit * 1.5, unit * 3);
   const salt = (key ^ 0x6a09e667) >>> 0;
   const fine = 0.5 * (1.15 - 0.3 * genome.organs.carpet);
   const carpetAt = (u: number, around: number, at: SurfaceSample) => {
-    const g = fine * spacingAt(u, around);
+    const g = fine * spacingAt(u, around, at);
+    if (g <= 0) return -1;
     const lift = 0.12 * g;
     return room.free(at.px + at.nx * lift, at.py + at.ny * lift, at.pz + at.nz * lift, 0.6 * g) >= 0.27 * g ? g : -1;
   };

@@ -125,9 +125,16 @@ function saveStill() {
   });
 }
 
+/** The camera drifts slowly round the animal; a hand on it stops the drift, which comes back softly. */
+const orbit = { idle: 99, speed: 0 };
+
 function step(dt: number) {
   time += dt;
-  controls.update();
+  orbit.idle += dt;
+  const want = orbit.idle > 3 ? 0.55 : 0;
+  orbit.speed += (want - orbit.speed) * Math.min(1, dt * 0.6);
+  controls.autoRotateSpeed = orbit.speed;
+  controls.update(dt);
   if (creature && behaviour) {
     creature.work(4);
     behaviour.update(dt, time);
@@ -190,6 +197,9 @@ async function start() {
   controls.enablePan = false;
   controls.rotateSpeed = 0.6;
   controls.zoomSpeed = 0.7;
+  controls.autoRotate = true;
+  controls.addEventListener('start', () => ((orbit.idle = -1e9), (orbit.speed = 0)));
+  controls.addEventListener('end', () => (orbit.idle = 0));
 
   // First guess of the tier: phones start in the middle. The pacer corrects it from there.
   const forced = query.get('tier') as Tier | null;

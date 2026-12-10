@@ -71,7 +71,8 @@ body.bare .chrome, body.sheet .chrome { opacity: 0; pointer-events: none; }
 #acts button:hover .g { border-color: var(--ink); }
 #acts button:active .g { background: var(--faint); }
 #acts .nov { color: var(--ink); }
-#acts .nov .g { width: auto; padding: 0 16px; border-color: var(--ink); background: var(--ink); color: #0b0d10; font: 700 12px/1 var(--mono); letter-spacing: 0.14em; text-transform: uppercase; }
+#acts .nov .g { border-color: var(--ink); background: var(--ink); color: #0b0d10; }
+#acts .nov .g svg { stroke-width: 2; }
 :root.day #acts .nov .g { color: #f4f2ec; }
 #acts .nov:hover .g { background: var(--sig); border-color: var(--sig); }
 #acts .x .g { font: 400 30px/1 var(--serif); }
@@ -153,7 +154,6 @@ body.sheet #sheet > * { opacity: 1; transition-delay: 0.25s; }
   #acts { top: auto; bottom: calc(var(--m) + 4px); right: calc(var(--m) + 6px); transform: none; flex-direction: row; gap: 8px; }
   #acts button { padding: 0; height: 48px; }
   #acts kbd { display: none; }
-  #acts .nov .g { padding: 0 14px; }
   #lens { left: calc(var(--m) + 10px); bottom: calc(var(--m) + 2px); }
   #lens span { display: none; }
   #lens i { margin-left: 8px; }

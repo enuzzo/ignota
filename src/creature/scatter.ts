@@ -120,14 +120,26 @@ class PointGrid {
     return false;
   }
 
-  /** True if a point lies closer than `d`. */
+  /** True if a point lies closer than `d` (the hot test: no closure, early exit). */
   closer(x: number, y: number, z: number, d: number): boolean {
-    const d2 = d * d;
-    return this.near(x, y, z, d, (_, e2) => e2 < d2);
+    const r = Math.ceil(d / this.cell), d2 = d * d;
+    const cx = this.index(x), cy = this.index(y), cz = this.index(z);
+    const n = this.n, xyz = this.xyz, head = this.head, next = this.next;
+    const a1 = Math.min(cx + r, n - 1), b1 = Math.min(cy + r, n - 1), c1 = Math.min(cz + r, n - 1);
+    for (let a = Math.max(cx - r, 0); a <= a1; a++)
+      for (let b = Math.max(cy - r, 0); b <= b1; b++) {
+        const row = (a * n + b) * n;
+        for (let c = Math.max(cz - r, 0); c <= c1; c++) {
+          for (let i = head[row + c]; i >= 0; i = next[i]) {
+            const dx = xyz[i * 3] - x, dy = xyz[i * 3 + 1] - y, dz = xyz[i * 3 + 2] - z;
+            if (dx * dx + dy * dy + dz * dz < d2) return true;
+          }
+        }
+      }
+    return false;
   }
 }
 
-/** The scatter in one go. */
 export function scatter(shape: BodyShape, table: AreaTable, o: ScatterOptions): Site[] {
   const steps = scatterSteps(shape, table, o);
   for (;;) {
@@ -138,13 +150,20 @@ export function scatter(shape: BodyShape, table: AreaTable, o: ScatterOptions): 
 
 /** The scatter as a generator: it yields every few hundred candidates, so it can be spread over frames. */
 export function* scatterSteps(shape: BodyShape, table: AreaTable, o: ScatterOptions): Generator<void, Site[], void> {
-  const candidates = Math.min(Math.round((table.total / (o.minSpacing * o.minSpacing)) * o.tries), o.maxCount * 16, 120000);
+  const candidates = Math.min(Math.round((table.total / (o.minSpacing * o.minSpacing)) * o.tries), o.maxCount * 12, 90000);
   const grid = new PointGrid(shape.reach * 1.05, o.minSpacing, Math.min(candidates, o.maxCount));
   const sites: Site[] = [];
   const probe = newSample();
   const { cumulative, total } = table;
+  let window = 0;
   for (let i = 0; i < candidates && sites.length < o.maxCount; i++) {
     if ((i & 511) === 511) yield;
+    // Saturated: fewer than one candidate in a hundred still lands. The relaxation evens out
+    // the last few holes.
+    if ((i & 1023) === 1023) {
+      if (sites.length - window < 10) break;
+      window = sites.length;
+    }
     // Area-weighted cell, then a uniform place inside it.
     const target = unitAt(o.key, i, 0) * total;
     let lo = 0, hi = cumulative.length - 1;

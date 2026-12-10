@@ -68,7 +68,9 @@ function clash(a: Element, b: Element): number {
   const ra = radiusAt(a, s), rb = radiusAt(b, t);
   const gap = Math.hypot(dx, dy, dz) - ra - rb;
   const high = Math.max(s, t);
-  const margin = (ra + rb) * (high > 0.6 ? 0.3 : 0.06);
+  // High up, room for the sway too: a share of the shorter length, less for stiff elements.
+  const sway = high > 0.6 ? 0.06 * Math.min(a.length, b.length) * (1 - Math.min(a.def.stiff, b.def.stiff)) * (high - 0.6) / 0.4 : 0;
+  const margin = (ra + rb) * (high > 0.6 ? 0.3 : 0.06) + sway;
   return gap < margin ? s : -1;
 }
 
