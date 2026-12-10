@@ -46,7 +46,11 @@ export const post = {
   /** Crevice darkening: strength, and its reach as a share of the subject distance. */
   occlusion: uniform(1.5),
   occlusionReach: uniform(0.025),
+  /** Share of the bilateral denoise applied (1 always; 0 only to compare behind ?debug). */
+  denoise: uniform(1),
 };
+
+if (new URLSearchParams(location.search).has('debug')) Object.assign(window, { __post: post });
 
 /** View distance from a depth-buffer value. Same expression on WebGPU and WebGL2 (depth 0..1). */
 const distanceFromDepth = (depth: N): N => post.near.mul(post.far).div(post.far.sub(post.far.sub(post.near).mul(depth)));
@@ -211,11 +215,44 @@ const openness = (at: N, raw: N): N => {
 };
 
 // Colour and signed circle of confusion (full-resolution pixels) in one texture.
-const prepared = rtt(Fn(() => {
+// ----- denoise -----------------------------------------------------------------------------
+// The soft shadows and the crevice occlusion each turn their few taps by a different angle at
+// every pixel: left as it is, that grain reads as a woven fabric over every surface (owner).
+// The reference hides it under a screen-space subsurface blur; here a small bilateral filter
+// does the same job: a Gaussian of a couple of pixels, in two passes, that only mixes pixels
+// at nearly the same depth, so silhouettes and gaps stay sharp and only the grain goes.
+
+const occluded = rtt(Fn(() => {
   const at = uv();
   const raw = depth.sample(at).r;
-  const d = distanceFromDepth(raw);
-  return vec4(colour.sample(at).rgb.mul(openness(at, raw)), clamp(cocRadius(d), post.maxRadius.negate(), post.maxRadius));
+  return vec4(colour.sample(at).rgb.mul(openness(at, raw)), distanceFromDepth(raw));
+})()) as N;
+
+const DENOISE_REACH = 3;
+const denoiseAlong = (source: N, direction: [number, number]) => rtt(Fn(() => {
+  const at = uv();
+  const centre = source.sample(at);
+  const sum = vec3(centre.rgb).toVar(), total = float(1).toVar();
+  // A neighbour on the same surface lies within a couple of pixel footprints in depth (more
+  // only at a grazing angle); anything further belongs to another surface.
+  const band = centre.a.mul(post.tanHalf).mul(2).mul(post.texel.y).mul(2.5);
+  for (let i = -DENOISE_REACH; i <= DENOISE_REACH; i++) {
+    if (i === 0) continue;
+    const tap = source.sample(at.add(vec2(direction[0] * i, direction[1] * i).mul(post.texel)));
+    const near = float(1).sub(smoothstep(band, band.mul(3), abs(tap.a.sub(centre.a))));
+    const w = near.mul(Math.exp(-(i * i) / (2 * 1.6 * 1.6)));
+    sum.addAssign(tap.rgb.mul(w));
+    total.addAssign(w);
+  }
+  return vec4(mix(centre.rgb, sum.div(total), post.denoise), centre.a);
+})()) as N;
+
+const denoised = denoiseAlong(denoiseAlong(occluded, [1, 0]), [0, 1]);
+
+const prepared = rtt(Fn(() => {
+  const at = uv();
+  const d = distanceFromDepth(depth.sample(at).r);
+  return vec4(denoised.sample(at).rgb, clamp(cocRadius(d), post.maxRadius.negate(), post.maxRadius));
 })()) as N;
 
 // Tiles: the largest circle of confusion of the subject in each block of 8x8 pixels, then
