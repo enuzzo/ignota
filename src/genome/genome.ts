@@ -134,7 +134,7 @@ export interface OrganGene {
 }
 
 /** Body plans. The plan gene stores a unit read against PLAN_FORMS, never an index. */
-export type PlanKind = 'swimmer' | 'tube' | 'bell' | 'trumpet' | 'urchin' | 'frond';
+export type PlanKind = 'swimmer' | 'tube' | 'bell' | 'trumpet' | 'urchin' | 'frond' | 'spiral';
 
 /**
  * Upper bounds of each plan on the plan gene's `form` unit. Frozen: a new plan must take its
@@ -142,7 +142,11 @@ export type PlanKind = 'swimmer' | 'tube' | 'bell' | 'trumpet' | 'urchin' | 'fro
  * shifting the bounds.
  */
 export const PLAN_FORMS: readonly [number, PlanKind][] = [
-  [0.2, 'swimmer'], [0.36, 'tube'], [0.52, 'bell'], [0.68, 'trumpet'], [0.84, 'urchin'], [1, 'frond'],
+  // 2026-12-10: the spiral (the reference's signature) took the first half of the swimmer's
+  // slice and the last eighth of every other slice: a fifth of all seeds.
+  [0.1, 'spiral'], [0.2, 'swimmer'],
+  [0.34, 'tube'], [0.36, 'spiral'], [0.5, 'bell'], [0.52, 'spiral'], [0.66, 'trumpet'], [0.68, 'spiral'],
+  [0.82, 'urchin'], [0.84, 'spiral'], [0.98, 'frond'], [1, 'spiral'],
 ];
 
 /**
