@@ -8,3 +8,6 @@ dist/
 bench-out/
 .claude/settings.local.json
 review/
+
+# Owner reference images (private, not in the public repo)
+refs/
