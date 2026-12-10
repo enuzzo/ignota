@@ -1,0 +1,70 @@
+# Vita Ignota (ignota)
+
+A real-time generator of impossible creatures, shot like macro photography: sharp subject,
+background melting into bokeh, living translucent matter. Open source (MIT), by Netmilk Studio.
+Every creature comes from a deterministic genome and has a shareable link.
+
+## Commands
+
+- `npm run dev`: dev server, also on the local network (`--host`), for phones.
+- `npm run typecheck`: TypeScript strict, no emit.
+- `npm run build`: typecheck, then production build to `dist/`.
+- `npm run bench`: headless frame-time measurement per quality tier (needs
+  `npx playwright-core install chromium` once). Writes `bench-out/`.
+
+## Map
+
+- `src/genome/`: genes, seed hashing, crossing, link encoding. No three.js imports here.
+- `src/creature/`: turns a genome into geometry, instances and materials.
+- `src/motion/`: wave field (one definition, compiled to TSL and CPU), gaits, behaviour.
+- `src/render/`: lens (physical camera), pipeline (passes), depth of field, grade, pacer.
+- `src/ui/`: hand-written HTML and CSS controls. lil-gui only behind `?debug`.
+- `tools/`: bench and other scripts. `docs/`: REFERENCE-NOTES.md, DECISIONS.md.
+
+## Constraints (not negotiable)
+
+1. 60 fps: 16.6 ms per frame on integrated graphics and mid-range phones. If an effect does
+   not fit, the effect degrades (quality tier, resolution), never the frame rate. Measure
+   with `npm run bench` before and after any render change.
+2. Code is always written from scratch. The reference (drschizzo/creatures, no licence) is
+   studied and improved on, never copied or translated line by line. Keep it outside the repo.
+3. Dependencies stay minimal: three, lil-gui (debug only). Each new package needs a one-line
+   justification in its commit message.
+4. Writing: English for code, comments, commits and docs. Never use em-dashes or en-dashes
+   anywhere: hyphens, commas, colons, parentheses only. UI vocabulary comes from naturalists'
+   labels: "Ignota sp. <seed>", "sp. nov.", "Ignota <seed> × <seed>".
+5. No explanatory text on the page. If a control needs explaining, redesign it.
+6. Touch and mouse are equals: every action must work with both.
+7. Same seed, same creature, forever. A gene value is `hash(seed, gene, field)`: never draw
+   from a shared sequential stream, never reorder or rename existing gene fields.
+
+## Renderer notes an agent cannot guess
+
+- WebGPURenderer with TSL. It falls back to WebGL2 by itself: test every render change with
+  `?webgl` (forces the fallback) as well as the default.
+- On the fallback: no MSAA on off-screen targets, no compute shaders, no depth readback.
+  Autofocus therefore lives on the GPU (1x1 ping-pong target), never read back.
+- Quality tiers are `high`, `medium`, `low` (`?tier=` forces one). The pacer moves resolution
+  first, then the tier.
+- `?debug` shows the frame counter and lil-gui. `?bench` exposes `window.__ignota.bench()`.
+
+## Before calling a change finished
+
+1. `npm run typecheck` and `npm run build` pass.
+2. You saw it run in a browser, on both backends (`?webgl`), with no console errors.
+3. Render or motion change: `npm run bench` numbers are in the commit message or the PR.
+4. A choice that someone could later ask "why?" about has a dated line in `docs/DECISIONS.md`.
+
+## Commits
+
+Small and descriptive, imperative mood, English: `lens: derive field of view from extension`.
+Prefix with the area (`genome`, `creature`, `motion`, `lens`, `render`, `ui`, `tools`, `docs`).
+
+## Do not
+
+- Do not copy or translate reference code, and do not vendor it into the repo.
+- Do not add a UI framework, a physics engine or a post-processing library.
+- Do not lower the frame rate cap or add frame skipping to hide a slow effect.
+- Do not clamp highlights before the depth of field: bright points must open into discs.
+- Do not read pixels back from the GPU in the frame loop.
+- Do not add text that explains the interface.

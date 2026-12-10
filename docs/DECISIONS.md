@@ -1,0 +1,27 @@
+# Decisions
+
+One dated line per technical choice, with its reason. Newest last.
+
+- 2026-12-10: three.js r187 WebGPURenderer + TSL, not the classic WebGLRenderer. Checked on the
+  r187 sources that the WebGL2 fallback holds MRT, half-float targets, depth sampling in post
+  passes and instancing; one code path for both backends.
+- 2026-12-10: no MSAA on off-screen targets (unsupported with shared depth on the fallback);
+  FXAA on the tone-mapped image instead.
+- 2026-12-10: autofocus on the GPU (1x1 ping-pong target read by the DOF), no readback: depth
+  readback is not reliable on the fallback and a sync read stalls the pipeline.
+- 2026-12-10: custom depth of field, not three's `dof()` node: it has no aperture shape and
+  no highlight weighting.
+- 2026-12-10: coat sway in the vertex shader only (no CPU spring per element), to keep phones
+  at 60 fps. The reference spends 1 to 6.5 ms per frame on CPU coat physics.
+- 2026-12-10: gene values are `hash(seed, gene, field)`, never a sequential stream, so new
+  fields never change existing creatures.
+- 2026-12-10: pacing by missed display slots (lesson from the reference: GPU times mislead),
+  lowering resolution, then quality tier. Frame cadence is never raised.
+- 2026-12-10: world unit = 10 mm. A creature is about 40 mm across, a plausible macro subject,
+  so real lens formulas give real macro blur.
+- 2026-12-10: tap moves the AF point on the frame (as on a camera) instead of locking a world
+  point: it needs no readback and stays valid while the animal swims.
+- 2026-12-10: playwright-core as a dev dependency for `npm run bench` (headless Chrome with a
+  real GPU, clean profile handling).
+- 2026-12-10: GitHub Pages workflow active from day one at the owner's request (the first
+  brief asked to prepare it without enabling it; the owner then asked for a live address).
