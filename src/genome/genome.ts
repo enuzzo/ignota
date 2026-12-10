@@ -9,7 +9,7 @@ import { drawFor, mixSeeds, type Draw } from './hash';
 export type CoverKind = 'tentacle' | 'club' | 'cilia' | 'frond';
 export type PatternKind = 'bands' | 'spots' | 'veins' | 'dip';
 export type Harmony = 'analogous' | 'complement' | 'triad' | 'mono';
-export type HabitatKind = 'aquatic';
+export type HabitatKind = 'aquatic' | 'terrestrial';
 export type GaitKind = 'undulate' | 'jet' | 'drift';
 
 export interface BodyGene {
@@ -123,9 +123,26 @@ export interface HabitatGene {
   kind: HabitatKind;
   /** Suspended matter, 0 clear to 1 thick. */
   murk: number;
-  /** Strength of the ambient current. */
+  /** Strength of the ambient current (water), or of the breeze (land). */
   current: number;
+  /**
+   * Appended 2026-12-10, the land axis. A unit read against LAND_SHARE, and only for seeds above
+   * AQUATIC_SEEDS: every seed that existed before land creatures stays aquatic forever.
+   */
+  land: number;
+  /** What a land creature stands on: a unit read against the ground's frozen list of surfaces. */
+  surface: number;
+  /** Dust, pollen and droplets in the air on land, 0 clear to 1 hazy. */
+  air: number;
 }
+
+/**
+ * Seeds up to this one were shared while every creature lived in water: they stay aquatic.
+ * New seeds are drawn up to SEED_MAX (seven digits), and a share LAND_SHARE of those above this
+ * bound live on land. Both numbers are frozen.
+ */
+export const AQUATIC_SEEDS = 999999;
+export const LAND_SHARE = 0.4;
 
 export interface MoveGene {
   gait: GaitKind;
@@ -315,11 +332,17 @@ const paletteGene = (d: Draw): PaletteGene => ({
   glow: d.range('glow', 0, 1),
 });
 
-const habitatGene = (d: Draw): HabitatGene => ({
-  kind: 'aquatic',
-  murk: d.range('murk', 0.25, 1),
-  current: d.range('current', 0.4, 1),
-});
+const habitatGene = (d: Draw, seed: number): HabitatGene => {
+  const land = d.unit('land');
+  return {
+    kind: seed > AQUATIC_SEEDS && land < LAND_SHARE ? 'terrestrial' : 'aquatic',
+    murk: d.range('murk', 0.25, 1),
+    current: d.range('current', 0.4, 1),
+    land,
+    surface: d.unit('surface'),
+    air: d.unit('air'),
+  };
+};
 
 const moveGene = (d: Draw): MoveGene => ({
   gait: d.pick<GaitKind>('gait', ['undulate', 'undulate', 'jet', 'drift']),
@@ -365,8 +388,11 @@ const planGene = (d: Draw): PlanGene => ({
   oddity: d.unit('oddity'),
 });
 
-/** Seeds are shown and shared as plain numbers of at most six digits. */
-export const SEED_MAX = 999999;
+/**
+ * Seeds are shown and shared as plain numbers. Six digits until land creatures (2026-12-10),
+ * seven since: the new range is where land seeds live (see AQUATIC_SEEDS).
+ */
+export const SEED_MAX = 9999999;
 
 export function newSeed(): number {
   return 1 + Math.floor(Math.random() * SEED_MAX);
@@ -380,7 +406,7 @@ export function fromSeed(seed: number): Genome {
     cover: coverGene(drawFor(seed, 'cover')),
     pattern: patternGene(drawFor(seed, 'pattern')),
     palette: paletteGene(drawFor(seed, 'palette')),
-    habitat: habitatGene(drawFor(seed, 'habitat')),
+    habitat: habitatGene(drawFor(seed, 'habitat'), seed),
     move: moveGene(drawFor(seed, 'move')),
     organs: organGene(drawFor(seed, 'organs')),
     plan: planGene(drawFor(seed, 'plan')),

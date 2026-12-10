@@ -1,4 +1,4 @@
-import { lensLine, plateNumber, type Specimen } from './ui';
+import { habitatWord, lensLine, plateNumber, type Specimen } from './ui';
 
 /**
  * A still, saved as a printed plate: the picture mounted on paper, with the plate number,
@@ -52,7 +52,7 @@ export async function composePlate(picture: CanvasImageSource & { width: number;
   g.font = mono(11);
   g.fillStyle = SOFT;
   const kind = s.seeds.length === 1 ? `sp. ${s.seeds[0]}` : `hybr. ${s.seeds[0]} × ${s.seeds[1]}`;
-  spaced(`${kind} · hab. aquatica · ${lensLine()}`, side, top + h + 98 * unit, 'left', 1.1 * unit);
+  spaced(`${kind} · hab. ${habitatWord(s.habitat)} · ${lensLine()}`, side, top + h + 98 * unit, 'left', 1.1 * unit);
 
   return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.94));
 }

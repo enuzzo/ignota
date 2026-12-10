@@ -22,11 +22,14 @@ export interface Specimen {
   name: string;
   seeds: readonly number[];
   night: boolean;
+  habitat: 'aquatic' | 'terrestrial';
 }
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 export const plateNumber = (seeds: readonly number[]) => String(seeds[0]).padStart(6, '0');
+/** The habitat as a naturalist's label writes it. */
+export const habitatWord = (h: Specimen['habitat']) => (h === 'terrestrial' ? 'terrestris' : 'aquatica');
 export const lensLine = () => `${lens.focal} mm · f/${lens.stop}`;
 const kindOf = (seeds: readonly number[]) => (seeds.length === 1 ? `sp. ${seeds[0]}` : `hybr. ${seeds[0]} × ${seeds[1]}`);
 
@@ -38,7 +41,9 @@ export function setSpecimen(s: Specimen) {
   $('plateno').textContent = `N° ${number}`;
   $('kind').textContent = kindOf(s.seeds);
   $('caption').textContent = s.name;
-  $('captionsub').textContent = `${kindOf(s.seeds)} · hab. aquatica`;
+  $('captionsub').textContent = `${kindOf(s.seeds)} · hab. ${habitatWord(s.habitat)}`;
+  $('hab').textContent = habitatWord(s.habitat).toUpperCase();
+  $('habitat').textContent = habitatWord(s.habitat);
   const name = $('name');
   if (name.textContent === s.name) return;
   name.textContent = s.name;

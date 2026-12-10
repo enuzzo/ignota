@@ -8,12 +8,17 @@ import { applyLens, depthOfField, framingDistance, lens, lensUniforms, stackFact
 import { Pacer, TIERS, type Tier } from './render/pacer';
 import { FOCUS_RANGE, frameHeight, moteField, post, renderFrame, shapeAperture } from './render/pipeline';
 import { camera, fitShadow, initStage, isWebGPU, renderer, scene, setStudio } from './render/stage';
+import { SURFACES, type Surface } from './render/ground';
+import { enterLand, land, LAND_VIEW, leaveLand, refreshLand, updateLand } from './render/landStage';
 import { initUi, setSpecimen, showReticle } from './ui/ui';
 import { composePlate } from './ui/plate';
 import { setFlesh } from './creature/flesh';
 
 const query = new URLSearchParams(location.search);
 const debug = query.has('debug');
+/** ?terra=A|B|C puts any creature on land under that rig (to compare rigs on known seeds). */
+const forceLand = query.has('terra');
+const onLand = (genome: Genome) => forceLand || genome.habitat.kind === 'terrestrial';
 
 /** What each quality tier draws. Lower tiers thin out, shrink or shorten; none drops frames. */
 const QUALITY: Record<Tier, { taps: number; blur: number; shadow: number; density: number; motes: number; ratio: number }> = {
@@ -42,10 +47,11 @@ function applyTier(next: Tier) {
   tier = next;
   const q = QUALITY[tier];
   shapeAperture(q.taps, lens.blades, lensUniforms.roundness.value);
-  moteField.setCount(q.motes * (creature ? 0.4 + creature.genome.habitat.murk * 0.6 : 1));
+  if (!land.active) moteField.setCount(q.motes * (creature ? 0.4 + creature.genome.habitat.murk * 0.6 : 1));
   if (creature) {
     creature.setDensity(q.density);
     fitShadow(creature.reach, q.shadow);
+    refreshLand();
   }
   renderer.setPixelRatio(baseRatio() * (pacer?.state.scale ?? 1));
 }
@@ -74,12 +80,39 @@ function show(genome: Genome, record = true) {
   moteField.setCount(q.motes * (0.4 + genome.habitat.murk * 0.6));
   post.focusPoint.value.set(0.5, 0.5);
   placeCamera();
-  setSpecimen({ name: label(genome), seeds: genome.seeds, night: creature.palette.night });
+  stageHabitat(genome);
+  setSpecimen({ name: label(genome), seeds: genome.seeds, night: creature.palette.night, habitat: genome.habitat.kind });
   if (record) {
     history.replaceState(null, '', toHash(genome));
     if (genome.seeds.length === 1 && seen[seen.length - 1] !== genome.seeds[0]) seen.push(genome.seeds[0]);
   }
   pacer?.grace();
+}
+
+/** Water or land for this creature: on land it stands upright on the ground, a little turned to the lens. */
+function stageHabitat(genome: Genome) {
+  if (!creature || !behaviour) return;
+  const shadow = QUALITY[tier].shadow;
+  if (!onLand(genome)) {
+    if (land.active) {
+      leaveLand(creature.palette, creature.reach, shadow);
+      controls.maxPolarAngle = Math.PI;
+    }
+    return;
+  }
+  behaviour.quaternion.setFromAxisAngle(new Vector3(0, 1, 0), 0.5);
+  restPose.copy(behaviour.quaternion);
+  let lowest = Infinity;
+  for (const p of creature.outline) lowest = Math.min(lowest, p.y);
+  const named = SURFACES.indexOf(query.get('suolo') as Surface);
+  const surfaceUnit = named >= 0 ? (named + 0.5) / SURFACES.length : genome.habitat.surface;
+  enterLand(creature.palette, creature.reach, lowest, surfaceUnit, genome.seeds[0], shadow);
+  // Air, not water: a few specks of dust and pollen, hardly moving.
+  moteField.setCount(6 + 30 * genome.habitat.air);
+  moteField.uniforms.level.value = 0.25;
+  controls.maxPolarAngle = Math.PI / 2 - 0.08;
+  camera.position.copy(controls.target).add(LAND_VIEW);
+  placeCamera();
 }
 
 /**
@@ -144,7 +177,7 @@ function saveStill() {
   frame.width = renderer.domElement.width;
   frame.height = renderer.domElement.height;
   frame.getContext('2d')?.drawImage(renderer.domElement, 0, 0);
-  void composePlate(frame, { name: label(genome), seeds: genome.seeds, night: creature.palette.night }).then((blob) => {
+  void composePlate(frame, { name: label(genome), seeds: genome.seeds, night: creature.palette.night, habitat: genome.habitat.kind }).then((blob) => {
     if (!blob) return;
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -174,14 +207,20 @@ function step(frameDt: number) {
   if (creature && behaviour) {
     creature.work(4);
     behaviour.update(dt, time);
-    creature.group.quaternion.slerpQuaternions(restPose, behaviour.quaternion, calm);
-    creature.group.position.copy(behaviour.position).multiplyScalar(calm);
+    if (land.active) {
+      creature.group.quaternion.copy(restPose);
+      creature.group.position.set(0, 0, 0);
+    } else {
+      creature.group.quaternion.slerpQuaternions(restPose, behaviour.quaternion, calm);
+      creature.group.position.copy(behaviour.position).multiplyScalar(calm);
+    }
     sway.fieldAmp.value *= 0.4 + 0.6 * calm;
     // The animal's travel only nudges the water: each mote keeps its own drift.
     moteField.uniforms.drift.value.copy(behaviour.waterDrift).multiplyScalar(0.25);
     const distance = camera.position.distanceTo(controls.target);
     zoom = distance / framingDistance(frameReach);
     post.subjectDistance.value = distance;
+    updateLand(distance);
     camera.near = Math.max(0.5, distance - creature.reach * 5);
     camera.far = distance + creature.reach * 14;
     const stack = stackFactor(zoom);
