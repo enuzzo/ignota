@@ -381,21 +381,21 @@ export interface ElementDef {
 }
 
 export const ELEMENTS: Record<ElementKind, ElementDef> = {
-  straw: { variants: [2.2], stretch: [1.5, 3.4], stiff: 0.55, spacing: 1, fill: 0.95, sink: 0.25, capsule: { from: 0, to: 1, shaft: 1, head: 1, headFrom: 0, headTo: 1 }, shadow: true },
-  cup: { variants: [1.6], stretch: [1.3, 2.4], stiff: 0.45, spacing: 1.1, fill: 1.05, sink: 0.2, capsule: { from: 0, to: 1, shaft: 0.4, head: 1, headFrom: 0.5, headTo: 1 }, shadow: true },
-  trumpet: { variants: [2.8], stretch: [2.4, 3.4], stiff: 0.3, spacing: 1.35, fill: 1, sink: 0.25, capsule: { from: 0, to: 1, shaft: 0.42, head: 1.05, headFrom: 0.6, headTo: 1 }, shadow: true },
+  straw: { variants: [2.2], stretch: [1.5, 3.4], stiff: 0.22, spacing: 1, fill: 0.95, sink: 0.25, capsule: { from: 0, to: 1, shaft: 1, head: 1, headFrom: 0, headTo: 1 }, shadow: true },
+  cup: { variants: [1.6], stretch: [1.3, 2.4], stiff: 0.3, spacing: 1.1, fill: 1.05, sink: 0.2, capsule: { from: 0, to: 1, shaft: 0.4, head: 1, headFrom: 0.5, headTo: 1 }, shadow: true },
+  trumpet: { variants: [2.8], stretch: [2.4, 3.4], stiff: 0.15, spacing: 1.35, fill: 1, sink: 0.25, capsule: { from: 0, to: 1, shaft: 0.42, head: 1.05, headFrom: 0.6, headTo: 1 }, shadow: true },
   finger: { variants: [2.3, 3.3, 4.6], stretch: [2, 5.2], stiff: 0.15, spacing: 1.1, fill: 0.9, sink: 0.3, capsule: { from: 0, to: 1, shaft: 0.6, head: 1, headFrom: 0, headTo: 0.75 }, shadow: true },
-  spine: { variants: [5], stretch: [3, 7], stiff: 0.8, spacing: 1, fill: 0.85, sink: 0.3, capsule: { from: 0, to: 1, shaft: 1, head: 0.5, headFrom: 0.4, headTo: 1 }, shadow: true },
+  spine: { variants: [5], stretch: [3, 7], stiff: 0.65, spacing: 1, fill: 0.85, sink: 0.3, capsule: { from: 0, to: 1, shaft: 1, head: 0.5, headFrom: 0.4, headTo: 1 }, shadow: true },
   knob: { variants: [2.6, 6.5], stretch: null, stiff: 0.25, spacing: 1.2, fill: 0.95, sink: 0.25, capsule: { from: 0, to: 1, shaft: 0.3, head: 1, headFrom: 0.7, headTo: 0.9 }, shadow: true },
   bead: { variants: [1], stretch: null, stiff: 1, spacing: 0.75, fill: 1.12, sink: 0, capsule: { from: 0.32, to: 0.32, shaft: 1, head: 1, headFrom: 0, headTo: 1 }, shadow: true },
   drum: { variants: [0.6], stretch: null, stiff: 1, spacing: 1.25, fill: 1.08, sink: 0.1, capsule: { from: 0.2, to: 0.8, shaft: 0.92, head: 0.92, headFrom: 0, headTo: 1 }, shadow: true },
-  paddle: { variants: [2.2], stretch: null, stiff: 0.35, spacing: 1.4, fill: 0.95, sink: 0.2, capsule: { from: 0, to: 1, shaft: 0.2, head: 1, headFrom: 0.5, headTo: 0.75 }, shadow: true },
+  paddle: { variants: [2.2], stretch: null, stiff: 0.25, spacing: 1.4, fill: 0.95, sink: 0.2, capsule: { from: 0, to: 1, shaft: 0.2, head: 1, headFrom: 0.5, headTo: 0.75 }, shadow: true },
   bristle: { variants: [10], stretch: [6, 13], stiff: 0.3, spacing: 0.55, fill: 0.55, sink: 0.4, capsule: { from: 0, to: 1, shaft: 1, head: 0.85, headFrom: 0, headTo: 1 }, shadow: true },
-  rod: { variants: [3.5], stretch: [2.5, 5], stiff: 0.55, spacing: 1, fill: 0.9, sink: 0.3, capsule: { from: 0, to: 1, shaft: 0.75, head: 1, headFrom: 0.35, headTo: 0.95 }, shadow: true },
+  rod: { variants: [3.5], stretch: [2.5, 5], stiff: 0.3, spacing: 1, fill: 0.9, sink: 0.3, capsule: { from: 0, to: 1, shaft: 0.75, head: 1, headFrom: 0.35, headTo: 0.95 }, shadow: true },
   tentacle: { variants: [8, 22], stretch: [5, 9], stiff: 0, spacing: 1.6, fill: 0.75, sink: 0.6, capsule: { from: 0, to: 1, shaft: 1, head: 0.3, headFrom: 0, headTo: 1 }, shadow: true },
   cilia: { variants: [14], stretch: [10, 18], stiff: 0.1, spacing: 0.5, fill: 0.5, sink: 0.6, capsule: { from: 0, to: 1, shaft: 1, head: 0.2, headFrom: 0, headTo: 1 }, shadow: true },
   frond: { variants: [3.5], stretch: [2.5, 4.5], stiff: 0, spacing: 1.8, fill: 0.85, sink: 0.4, capsule: { from: 0, to: 1, shaft: 0.3, head: 1, headFrom: 0, headTo: 0.5 }, shadow: true },
-  lappet: { variants: [1.6, 2.6], stretch: [1.2, 3], stiff: 0.35, spacing: 1.3, fill: 1, sink: 0.25, capsule: { from: 0, to: 1, shaft: 0.5, head: 0.9, headFrom: 0, headTo: 0.8 }, shadow: true },
+  lappet: { variants: [1.6, 2.6], stretch: [1.2, 3], stiff: 0.2, spacing: 1.3, fill: 1, sink: 0.25, capsule: { from: 0, to: 1, shaft: 0.5, head: 0.9, headFrom: 0, headTo: 0.8 }, shadow: true },
   grain: { variants: [1], stretch: null, stiff: 1, spacing: 1, fill: 1, sink: 0, capsule: { from: 0.32, to: 0.32, shaft: 1, head: 1, headFrom: 0, headTo: 1 }, shadow: false },
 };
 

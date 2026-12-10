@@ -92,6 +92,10 @@ export function dressBody(plan: Plan, genome: Genome, key: number): Coat {
   lap('scatter');
 
   // How far each kind reaches within its stretch range: the cover gene's length.
+  // Sizes vary in patches a few organs across, and the coat is combed by one smooth flow.
+  const sizePatch = makePatch(key, 0x51ed270b, unit * 9);
+  const flowAt = makeFlow(key, body.reach * 1.1);
+  const flow: [number, number, number] = [0, 0, 0];
   const reachShare = cover.kind === 'cilia' ? smooth(0.05, 0.11, cover.length) : smooth(0.14, 0.42, cover.length);
   const elements: Element[] = [];
   const axis: [number, number, number] = [0, 0, 0];
@@ -113,7 +117,11 @@ export function dressBody(plan: Plan, genome: Genome, key: number): Coat {
     const border = 0.6 + 0.4 * smooth(0.45, 0.9, w[zi] / Math.max(livew, 1e-6));
     // Three size classes: stubs, the bulk, a few tall ones.
     const c = unitAt(key, site.id, 4), j = unitAt(key, site.id, 5);
-    const size = (c < organs.stubs ? 0.55 + 0.15 * j : c > 1 - organs.tall ? 1.3 + 0.35 * j : 0.85 + 0.3 * j * (0.5 + cover.ragged)) * (zone.size ?? 1);
+    const patch = sizePatch(site.at.px, site.at.py, site.at.pz);
+    // The size class follows the patch: tall ones gather where the patch swells, stubs where it thins.
+    const cp = Math.min(Math.max(c + 0.18 * patch, 0), 1);
+    const size = (cp < organs.stubs ? 0.55 + 0.15 * j : cp > 1 - organs.tall ? 1.3 + 0.35 * j : 0.9 + 0.15 * j * (0.5 + cover.ragged))
+      * (1 + 0.28 * patch) * (zone.size ?? 1);
     let width = Math.min(def.fill * site.gap, 0.92 * site.nearest);
     let length: number;
     if (def.stretch) {
@@ -126,7 +134,8 @@ export function dressBody(plan: Plan, genome: Genome, key: number): Coat {
     // Never much wider than the body under it.
     const thin = Math.min(0.45 + 0.55 * slender(site.at.r), (1.5 * site.at.r) / width);
     width *= thin; length *= thin;
-    lean(site, zone.sweep ?? cover.sweep, zone.lean, zone.leanBy ?? 0, def.stiff, key, axis);
+    flowAt(site.at.px, site.at.py, site.at.pz, flow);
+    lean(site, zone.sweep ?? cover.sweep, zone.lean, zone.leanBy ?? 0, def.stiff, key, axis, flow);
     if (plan.room) {
       // Room before another part, or the far side of a valley: shorter, and thinner if cramped.
       const room = body.room(site.at.px, site.at.py, site.at.pz, axis[0], axis[1], axis[2], length, site.part, 0.35 * width);
@@ -208,9 +217,16 @@ function* growCarpet(plan: Plan, table: AreaTable, genome: Genome, key: number, 
   spacingAt: (u: number, around: number, at: SurfaceSample) => number, minSpacing: number): Generator<void, Element[], void> {
   const room = new Room(coat, unit * 1.5, unit * 3);
   const salt = (key ^ 0x6a09e667) >>> 0;
-  const fine = 0.5 * (1.15 - 0.3 * genome.organs.carpet);
+  const fine = 0.6 * (1.15 - 0.3 * genome.organs.carpet);
+  // Grains gather in patches with smooth bare skin between: dense and fine at a patch's heart,
+  // sparser and larger towards its edge, none outside.
+  const patch = makePatch(key, 0x2545f491, unit * 6);
+  const bareBelow = 0.25 - 0.45 * genome.organs.carpet;
+  const heart = (at: SurfaceSample) => smooth(bareBelow, bareBelow + 0.9, patch(at.px, at.py, at.pz));
   const carpetAt = (u: number, around: number, at: SurfaceSample) => {
-    const g = fine * spacingAt(u, around, at);
+    const h = heart(at);
+    if (h <= 0) return -1;
+    const g = fine * spacingAt(u, around, at) * (1.6 - 0.6 * h);
     if (g <= 0) return -1;
     const lift = 0.12 * g;
     return room.free(at.px + at.nx * lift, at.py + at.ny * lift, at.pz + at.nz * lift, 0.6 * g) >= 0.27 * g ? g : -1;
@@ -219,7 +235,7 @@ function* growCarpet(plan: Plan, table: AreaTable, genome: Genome, key: number, 
   const carpet: Element[] = [];
   const axis: [number, number, number] = [0, 0, 0];
   for (const site of sites) {
-    const want = 0.62 * site.gap * (0.85 + 0.35 * unitAt(salt, site.id, 4));
+    const want = 0.62 * site.gap * (0.9 + 0.2 * unitAt(salt, site.id, 4)) * (0.7 + 0.4 * heart(site.at));
     const a = site.at, lift = 0.2 * want;
     const r = room.free(a.px + a.nx * lift, a.py + a.ny * lift, a.pz + a.nz * lift, want);
     if (r < 0.45 * want) continue;
@@ -230,14 +246,49 @@ function* growCarpet(plan: Plan, table: AreaTable, genome: Genome, key: number, 
   return carpet;
 }
 
-/** The axis of an organ at a site: the normal, combed along u, leaning to a direction, tilted a little. */
-function lean(site: Site, sweep: number, to: [number, number, number] | undefined, by: number, stiff: number, key: number, out: [number, number, number]) {
+/**
+ * A smooth field over creature space, about -1..1, in patches about `scale` across: four plane
+ * waves in directions and phases keyed by the creature. Used so neighbours agree (sizes, comb,
+ * carpet) instead of each element drawing its own noise.
+ */
+function makePatch(key: number, salt: number, scale: number): (x: number, y: number, z: number) => number {
+  const k = TAU / scale, w: number[] = [];
+  for (let i = 0; i < 4; i++) {
+    const zc = 2 * unitAt(key ^ salt, i, 0) - 1, a = unitAt(key ^ salt, i, 1) * TAU, r = Math.sqrt(1 - zc * zc);
+    const f = k * (0.7 + 0.6 * unitAt(key ^ salt, i, 3));
+    w.push(r * Math.cos(a) * f, zc * f, r * Math.sin(a) * f, unitAt(key ^ salt, i, 2) * TAU);
+  }
+  return (x, y, z) => {
+    let v = 0;
+    for (let i = 0; i < 16; i += 4) v += Math.sin(w[i] * x + w[i + 1] * y + w[i + 2] * z + w[i + 3]);
+    return v * 0.5;
+  };
+}
+
+/** The direction the coat is combed at a point: a smooth vector field over the body, keyed by the creature. */
+function makeFlow(key: number, scale: number): (x: number, y: number, z: number, out: [number, number, number]) => void {
+  const fx = makePatch(key, 0x1b873593, scale), fy = makePatch(key, 0xcc9e2d51, scale), fz = makePatch(key, 0x85ebca6b, scale);
+  const gz = 2 * unitAt(key, 0x7f4a, 0) - 1, ga = unitAt(key, 0x7f4a, 1) * TAU, gr = Math.sqrt(1 - gz * gz);
+  const bias = [gr * Math.cos(ga) * 0.8, gz * 0.8, gr * Math.sin(ga) * 0.8];
+  return (x, y, z, out) => { out[0] = fx(x, y, z) + bias[0]; out[1] = fy(x, y, z) + bias[1]; out[2] = fz(x, y, z) + bias[2]; };
+}
+
+/** The axis of an organ at a site: the normal, combed along the body's flow, leaning to a direction, tilted a little. */
+function lean(site: Site, sweep: number, to: [number, number, number] | undefined, by: number, stiff: number, key: number, out: [number, number, number],
+  flow?: [number, number, number]) {
   const a = site.at;
-  // Supple elements comb towards growing u; every element a small random tilt of its own.
-  const comb = Math.tan(Math.min(Math.max(sweep, -1.2), 1.2)) * (1 - stiff) * 0.6;
-  const spin = unitAt(key, site.id, 8) * TAU, tilt = 0.07 + 0.06 * unitAt(key, site.id, 9);
+  // Combed along the local flow of the body (a smooth field: neighbours lean together), or
+  // along growing u without one; every element a small tilt of its own.
+  let cx = a.tx, cy = a.ty, cz = a.tz, combBy = sweep;
+  if (flow) {
+    const d = flow[0] * a.nx + flow[1] * a.ny + flow[2] * a.nz;
+    const px = flow[0] - a.nx * d, py = flow[1] - a.ny * d, pz = flow[2] - a.nz * d, pl = Math.hypot(px, py, pz);
+    if (pl > 1e-3) { cx = px / pl; cy = py / pl; cz = pz / pl; combBy = Math.max(Math.abs(sweep), 0.45) * Math.min(pl, 1); }
+  }
+  const comb = Math.tan(Math.min(Math.max(combBy, -1.2), 1.2)) * (1 - stiff) * 0.6;
+  const spin = unitAt(key, site.id, 8) * TAU, tilt = 0.05 + 0.04 * unitAt(key, site.id, 9);
   const ox = a.ax * Math.cos(spin) + a.tx * Math.sin(spin), oy = a.ay * Math.cos(spin) + a.ty * Math.sin(spin), oz = a.az * Math.cos(spin) + a.tz * Math.sin(spin);
-  let x = a.nx + a.tx * comb + ox * tilt, y = a.ny + a.ty * comb + oy * tilt, z = a.nz + a.tz * comb + oz * tilt;
+  let x = a.nx + cx * comb + ox * tilt, y = a.ny + cy * comb + oy * tilt, z = a.nz + cz * comb + oz * tilt;
   if (to && by > 0) { x += to[0] * by; y += to[1] * by; z += to[2] * by; }
   let l = Math.hypot(x, y, z) || 1;
   x /= l; y /= l; z /= l;
