@@ -65,8 +65,11 @@ body.bare .chrome, body.sheet .chrome { opacity: 0; pointer-events: none; }
 #acts { right: var(--m); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: flex-end; }
 #acts button { height: 54px; display: flex; align-items: center; justify-content: flex-end; gap: 14px; padding-left: 16px; color: var(--soft); transition: color 0.2s; }
 #acts button:hover { color: var(--ink); }
-#acts kbd { font: 10px var(--mono); letter-spacing: 0.1em; opacity: 0; transition: opacity 0.2s; }
-#acts button:hover kbd { opacity: 0.7; }
+#acts kbd { font: 10px var(--mono); letter-spacing: 0.1em; text-transform: uppercase; opacity: 0; transition: opacity 0.2s; }
+#acts button:hover kbd, #acts button:focus-visible kbd { opacity: 0.85; }
+#acts kbd i, #lens .tip i { font-style: normal; margin-left: 6px; padding: 1px 4px; border: 1px solid var(--faint); }
+#lens .tip { position: absolute; left: 0; bottom: 100%; white-space: nowrap; font: 10px var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--soft); opacity: 0; transition: opacity 0.2s; pointer-events: none; }
+#lens:hover .tip, #lens:focus-visible .tip { opacity: 0.85; }
 #acts .g { width: 44px; height: 44px; display: grid; place-items: center; border: 1px solid var(--faint); transition: border-color 0.2s, background 0.2s; }
 #acts button:hover .g { border-color: var(--ink); }
 #acts button:active .g { background: var(--faint); }
