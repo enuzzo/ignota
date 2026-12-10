@@ -1,6 +1,6 @@
 import { HalfFloatType, NearestFilter, NodeMaterial, QuadMesh, RenderPipeline, RenderTarget, Vector2 } from 'three/webgpu';
 import {
-  Fn, Loop, abs, mix, clamp, dot, float, fract, int, length, max, min, pass, renderOutput, rtt, screenCoordinate, select, sin,
+  Fn, Loop, abs, mix, clamp, dot, pow, step, float, fract, int, length, max, min, pass, renderOutput, rtt, screenCoordinate, select, sin,
   smoothstep, texture, uniform, uniformArray, uv, vec2, vec3, vec4,
 } from 'three/tsl';
 import { smaa } from 'three/addons/tsl/display/SMAANode.js';
@@ -225,15 +225,24 @@ const display = rtt(smaa(renderOutput(graded))) as N;
 const finished = Fn(() => {
   const at = uv();
   // A lens never lands red, green and blue on exactly the same point at the edge of the frame.
-  const off = at.sub(0.5).mul(0.0024);
+  // Grows with the square of the distance from the centre, as a real lens's does.
+  const from = at.sub(0.5);
+  const off = from.mul(from.length().mul(0.0048));
   const c0 = vec3(display.sample(at.add(off)).r, display.sample(at).g, display.sample(at.sub(off)).b);
-  // Film: a soft S round the mid-grey, blacks pressed a little, then colour that thins in the
-  // shadows and fills in the light, with a cool cast in the darks.
-  const s = c0.sub(0.5).mul(1.12).add(0.5);
-  const curved = clamp(mix(c0, s.mul(s).mul(s.mul(-2).add(3)), 0.35).sub(0.012).div(0.988), 0, 1);
+  // Film: contrast about a pivot, a shoulder that lands white near 0.9 so nothing clips, a toe
+  // that lets gaps go to black; colour thin in the shadows and full in the light; a faint teal
+  // in the darks and a breath of warmth in the highlights.
+  const pivot = float(0.57);
+  const lo = pow(c0.div(pivot).max(0), vec3(1.4)).mul(pivot);
+  const hi = float(1).sub(pow(float(1).sub(c0).div(float(1).sub(pivot)).max(0), vec3(1.4)).mul(float(1).sub(pivot)));
+  const s = mix(lo, hi, step(pivot, c0)) as N;
+  const shoulder = s.sub(s.sub(0.6).max(0).pow(2).mul(0.25));
+  const curved = clamp(shoulder.sub(0.045).div(0.955), 0, 1) as N;
   const luma = dot(curved, vec3(0.2126, 0.7152, 0.0722));
-  const sat = mix(float(0.88), float(1.1), smoothstep(0.05, 0.7, luma));
-  const toned = mix(vec3(luma), curved, sat).add(vec3(-0.006, 0.002, 0.01).mul(float(1).sub(smoothstep(0, 0.35, luma))));
+  const sat = mix(float(0.6), float(1.15), smoothstep(0.03, 0.6, luma));
+  const toned = mix(vec3(luma), curved, sat)
+    .add(vec3(-0.012, 0.008, 0.01).mul(float(1).sub(smoothstep(0, 0.35, luma))))
+    .add(vec3(0.006, 0.002, -0.006).mul(smoothstep(0.55, 0.9, luma)));
   // Grain: two hashes make a triangular distribution; strongest in the mid-tones, as on film.
   const p = (screenCoordinate as N).xy.add(post.frame.mul(vec2(17.13, 31.71)));
   const n1 = fract(sin(dot(p, vec2(12.9898, 78.233))).mul(43758.5453));

@@ -15,19 +15,21 @@ export const scene = new Scene();
 export const camera = new PerspectiveCamera(10, 1, 1, 400);
 
 /** The key: the light of the picture. High, to one side, a little in front. */
-export const key = new DirectionalLight(0xfff1e2, 2.3);
+export const key = new DirectionalLight(0xfff1e2, 5.2);
 /** The rim: behind the subject, it outlines it and glows through thin flesh. It casts its
  * own shadow: an unshadowed back light turns into a flat grey fill. */
-export const rim = new DirectionalLight(0xe8f0ff, 2.6);
-/** What the room gives back: a little from above, less from below. */
-export const fill = new HemisphereLight(0xffffff, 0x8a8078, 0.35);
+export const rim = new DirectionalLight(0xfffaf2, 2.3);
+/** What the floor gives back in the dark studio: nothing from above, a warm grey from below.
+ * The pale studio has none: its soft box and walls (the environment) are the only fill, so the
+ * shadow side falls to about a tenth of the lit side and forms model. */
+export const fill = new HemisphereLight(0x000000, 0x8a8078, 0);
 
 const backdrop = { centre: uniform(new Color()), edge: uniform(new Color()) };
 
 export async function initStage(container: HTMLElement) {
   await renderer.init();
   renderer.toneMapping = NeutralToneMapping;
-  renderer.toneMappingExposure = 1.35;
+  renderer.toneMappingExposure = 1;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
   container.appendChild(renderer.domElement);
@@ -120,9 +122,10 @@ export function fitShadow(reach: number, size: number) {
 export function setStudio(palette: Palette) {
   backdrop.centre.value.copy(palette.backdrop);
   backdrop.edge.value.copy(palette.backdropEdge);
-  // Against black the key works almost alone; a pale room gives more light back.
-  fill.intensity = palette.night ? 0.16 : 0.5;
-  fill.color.copy(palette.backdrop).lerp(new Color(1, 1, 1), 0.5);
-  scene.environmentIntensity = palette.night ? 0.32 : 0.45;
-  rim.intensity = palette.night ? 2.2 : 1.5;
+  // Light ratios as a studio photographer sets them: the key carries the picture. On black
+  // the key is pushed and the rim kept thin, so fronts read lit instead of edges glowing.
+  key.intensity = palette.night ? 7.2 : 5.2;
+  rim.intensity = palette.night ? 1.3 : 2.3;
+  fill.intensity = palette.night ? 0.9 : 0;
+  scene.environmentIntensity = palette.night ? 0.25 : 0.45;
 }

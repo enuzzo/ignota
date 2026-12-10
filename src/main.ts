@@ -10,6 +10,7 @@ import { FOCUS_RANGE, frameHeight, moteField, post, renderFrame, shapeAperture }
 import { camera, fitShadow, initStage, isWebGPU, renderer, scene, setStudio } from './render/stage';
 import { initUi, setSpecimen, showReticle } from './ui/ui';
 import { composePlate } from './ui/plate';
+import { setFlesh } from './creature/flesh';
 
 const query = new URLSearchParams(location.search);
 const debug = query.has('debug');
@@ -56,6 +57,7 @@ function show(genome: Genome, record = true) {
   behaviour = new Behaviour(genome, creature.waves);
   scene.add(creature.group);
   setStudio(creature.palette);
+  setFlesh(creature.palette.skin, creature.palette.inner, creature.reach);
   sway.flex.value = 0.35 + genome.move.vigor * 0.35;
   const q = QUALITY[tier];
   creature.setDensity(q.density);

@@ -81,19 +81,24 @@ function naturalHue(gene: number): number {
 export function buildPalette(gene: PaletteGene): Palette {
   const [markTurn, tipTurn] = HARMONY[gene.harmony];
   const hue = naturalHue(gene.hue);
-  // Most flesh is pale; about one in five is a deeper, mid-toned animal.
+  // Most flesh is cream: living tissue under a studio light is nearly white, its hue pulled
+  // half way to ivory; about one in five is a deeper, mid-toned animal. Identity comes from
+  // the pattern and the small accent, not from a coloured body.
   const deep = gene.light < 0.45;
-  const light = deep ? 0.6 + gene.light * 0.25 : 0.8 + (gene.light - 0.45) * 0.28;
-  const chroma = (deep ? 0.06 : 0.022) + gene.chroma * (deep ? 0.08 : 0.07);
-  const skin = oklch(light, chroma, hue);
-  const mark = oklch(light - 0.14, Math.min(0.12, chroma * 1.25 + 0.02), naturalHue(gene.hue + markTurn * 0.6));
-  const tip = oklch(0.78 + gene.glow * 0.1, 0.08 + gene.glow * 0.06, naturalHue(gene.hue + tipTurn));
+  const fleshHue = deep ? hue : hue + 0.5 * ((((80 - hue) % 360) + 540) % 360 - 180);
+  const light = deep ? 0.6 + gene.light * 0.25 : 0.88 + (gene.light - 0.45) * 0.15;
+  const chroma = deep ? 0.06 + gene.chroma * 0.08 : 0.008 + gene.chroma * 0.027;
+  const skin = oklch(light, chroma, fleshHue);
+  // The pattern: a role colour carried well towards the flesh, so bands read as tissue, not paint.
+  const markHue = naturalHue(gene.hue + markTurn * 0.6);
+  const mark = oklch(light - (deep ? 0.14 : 0.2), Math.min(0.08, chroma * 1.25 + 0.03), markHue);
+  const tip = oklch(0.78 + gene.glow * 0.1, 0.07 + gene.glow * 0.07, naturalHue(gene.hue + tipTurn));
   // Light that has crossed tissue comes out warm, towards the reds of blood and carotenoids.
   const warm = hue > 180 && hue < 330 ? hue + 0.5 * (((390 - hue) % 360) - 0) : hue + 0.5 * (((30 - hue + 540) % 360) - 180);
   const inner = oklch(0.6, 0.13, warm);
-  // Neutral studio, the faintest cast of the complement so the subject separates.
-  const cast = hue + 180;
-  const backdrop = gene.night ? oklch(0.4 + gene.glow * 0.05, 0.008, cast) : oklch(0.86 + gene.glow * 0.03, 0.006, cast);
-  const backdropEdge = gene.night ? oklch(0.22, 0.007, cast) : oklch(0.68, 0.008, cast);
+  // Neutral studio with a faint cool cast whatever the animal: warm tissue on cool grey.
+  const cast = 235;
+  const backdrop = gene.night ? oklch(0.5 + gene.glow * 0.05, 0.008, cast) : oklch(0.86 + gene.glow * 0.03, 0.006, cast);
+  const backdropEdge = gene.night ? oklch(0.3, 0.007, cast) : oklch(0.68, 0.008, cast);
   return { skin, mark, tip, inner, backdrop, backdropEdge, night: gene.night };
 }

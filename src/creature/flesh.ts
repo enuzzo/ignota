@@ -17,13 +17,28 @@ import type { N } from '../tsl';
  * Thin parts also let light through from behind, attenuated by their real thickness.
  */
 export const scatter = {
-  /** Mean free path per channel, in world units (10 mm): red goes furthest. */
-  path: uniform(new Vector3(0.11, 0.05, 0.03)),
+  /** Mean free path per channel, in world units (10 mm): set per creature from its flesh. */
+  path: uniform(new Vector3(0.04, 0.03, 0.025)),
   /** Colour of light that has crossed the flesh. */
-  through: uniform(new Vector3(1, 0.6, 0.45)),
+  through: uniform(new Vector3(1, 0.8, 0.7)),
   /** Strength of light crossing thin parts from behind. */
-  transmit: uniform(1.2),
+  transmit: uniform(0.5),
 };
+
+/**
+ * Light travels furthest in the colours the flesh does not absorb, which are the colours it
+ * shows: a green animal scatters green. A fixed red-heavy path put orange halos on every
+ * creature. The base path is about one percent of the animal's size.
+ */
+export function setFlesh(skin: { r: number; g: number; b: number }, inner: { r: number; g: number; b: number }, reach: number) {
+  const top = Math.max(skin.r, skin.g, skin.b, 1e-4);
+  const base = reach * 0.02;
+  const share = (c: number) => Math.max(0.3, (c / top) ** 1.5);
+  scatter.path.value.set(base * share(skin.r), base * share(skin.g), base * share(skin.b));
+  const deep = Math.max(inner.r, inner.g, inner.b, 1e-4);
+  const glow = (c: number, d: number) => 0.7 * share(c) + 0.3 * (d / deep);
+  scatter.through.value.set(glow(skin.r, inner.r), glow(skin.g, inner.g), glow(skin.b, inner.b));
+}
 
 class FleshLightingModel extends PhysicalLightingModel {
   direct(input: N, builder: N) {
@@ -37,7 +52,9 @@ class FleshLightingModel extends PhysicalLightingModel {
     const x = dot(normalView, lightDirection);
     // How far round the shape each colour reaches: the share of the radius it can cross.
     const w = saturate((scatter.path as N).div(radius).mul(1.6)).mul(1.4);
-    const wrapped = pow(saturate(vec3(x).add(w).div(w.add(1))), w.add(1));
+    // Normalised so the wrapped light carries no more energy than Lambert's: the plain form
+    // added about a third to the shadow side.
+    const wrapped = pow(saturate(vec3(x).add(w).div(w.add(1))), w.add(1)).mul(w.add(2).div(w.add(1).mul(2)));
     const albedo = (diffuseContribution as N).mul(1 / Math.PI);
     (reflectedLight.directDiffuse as N).addAssign(wrapped.mul(lightColor).mul(albedo));
 

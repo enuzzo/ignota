@@ -1,6 +1,6 @@
 import { Color, Vector4 } from 'three/webgpu';
 import { FleshMaterial } from './flesh';
-import { Fn, abs, attribute, float, mix, mx_noise_float, normalLocal, positionGeometry, select, sin, smoothstep, uniform, vec3 } from 'three/tsl';
+import { Fn, abs, attribute, float, min, mix, mx_noise_float, normalLocal, positionGeometry, select, sin, smoothstep, uniform, vec3 } from 'three/tsl';
 import { bodyPoint, elementPoint } from '../motion/sway';
 import type { PatternGene } from '../genome/genome';
 import type { Palette } from './palette';
@@ -122,7 +122,7 @@ export function coatMaterial(): FleshMaterial {
   // Thin parts glow: the tips most, where an element is only skin.
   // Each element's own radius at this height: thin parts let the most light round and through.
   material.radiusNode = (positionGeometry as N).xz.length().mul(params.y);
-  material.glowNode = (look.translucency as N).mul(t.mul(0.8).add(0.4));
+  material.glowNode = min((look.translucency as N).mul(t.mul(0.8).add(0.4)), 1);
   material.aoNode = open.mul(0.9).add(0.1);
   return material;
 }
