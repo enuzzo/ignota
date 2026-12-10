@@ -1,6 +1,7 @@
 import { BackSide, Color, DirectionalLight, HemisphereLight, Mesh, MeshBasicNodeMaterial, NeutralToneMapping, PCFShadowMap, PMREMGenerator, PerspectiveCamera, PlaneGeometry, Scene, SphereGeometry, WebGPURenderer } from 'three/webgpu';
 import { mix, normalWorld, screenUV, smoothstep, uniform, vec2 } from 'three/tsl';
 import type { Palette } from '../creature/palette';
+import { softShadow, softShadowFilter } from './softShadow';
 import type { N } from '../tsl';
 
 /**
@@ -36,6 +37,7 @@ export async function initStage(container: HTMLElement) {
   key.shadow.bias = -0.0015;
   key.shadow.normalBias = 0.03;
   key.shadow.radius = 5;
+  (key.shadow as unknown as { filterNode: unknown }).filterNode = softShadowFilter;
   rim.position.set(4, 3.5, -8);
   rim.castShadow = true;
   rim.shadow.bias = -0.0015;
@@ -90,6 +92,15 @@ export function fitShadow(reach: number, size: number) {
     cam.near = 0.5;
     cam.far = light.position.length() + reach * 2;
     cam.updateProjectionMatrix();
+    if (light === key) {
+      // A blocker-search step is an eighth of the subject's radius; the soft box's penumbra
+      // grows about a third as fast as the gap that casts it.
+      softShadow.step.value = (reach * 0.125) / (cam.far - cam.near);
+      const texelsPerUnit = texels / (2 * reach);
+      softShadow.spread.value = reach * 0.125 * 0.33 * texelsPerUnit;
+      softShadow.most.value = Math.max(4, texels / 128);
+      softShadow.least.value = Math.max(1, texels / 1536);
+    }
     if (light.shadow.mapSize.x !== texels) {
       light.shadow.mapSize.set(texels, texels);
       light.shadow.map?.dispose();
