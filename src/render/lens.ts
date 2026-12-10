@@ -60,14 +60,15 @@ export function framingDistance(reach: number): number {
  * How the aperture ring reads, in the photographer's terms rather than the literal optics of
  * a 1:2 macro (where even f/22 keeps only a few millimetres sharp and the ring barely shows).
  * The amplitude is set by one number: the blur of a surface one subject radius behind the
- * focus, in pixels per 1000 pixels of frame height, with the animal framed. At f/8 the front half of the animal is
- * crisp and its far side gently soft; every stop changes that blur by 2^0.75 (about 1.7x, a
- * literal lens gives 1.41x), so f/22 is sharp nearly throughout (0.35) and f/2.8 keeps a thin
- * slice with the rest melting (7.7). The shape in depth stays the thin lens's, so the far
- * backdrop still goes to discs, more with a longer lens (the camera stands farther back).
+ * focus, in pixels per 1000 pixels of frame height, with the animal framed. At f/8 nearly
+ * all of the animal is crisp and only its far edge softens (1.0); every stop changes that
+ * blur by 2^1.125 (about 2.2x, a literal lens gives 1.41x), so f/22 is sharp throughout
+ * (0.1) and f/2.8 keeps a thin slice with the rest melting (10.6). The shape in depth stays
+ * the thin lens's, so the far backdrop still goes to discs, more with a longer lens (the
+ * camera stands farther back).
  */
-const BLUR_AT_F8 = 1.6;
-const STOP_POWER = 2;
+const BLUR_AT_F8 = 1.0;
+const STOP_POWER = 2.25;
 
 export function blurOneRadiusBehind(stop: number): number {
   return BLUR_AT_F8 * (8 / stop) ** STOP_POWER;
