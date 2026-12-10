@@ -1,6 +1,6 @@
 import { Color, Vector4 } from 'three/webgpu';
 import { FleshMaterial } from './flesh';
-import { Fn, abs, attribute, float, min, mix, mx_noise_float, normalLocal, positionGeometry, select, sin, smoothstep, uniform, vec3 } from 'three/tsl';
+import { Fn, abs, attribute, float, max, min, mix, mx_noise_float, normalLocal, positionGeometry, select, sin, smoothstep, uniform, vec3 } from 'three/tsl';
 import { bodyPoint, elementPoint } from '../motion/sway';
 import type { PatternGene } from '../genome/genome';
 import type { Palette } from './palette';
@@ -92,10 +92,16 @@ export function bodyMaterial(): FleshMaterial {
   return material;
 }
 
-/** Material of the coat. Instanced attributes: `iRoot`, `iAxis`, `iCentre`, `iParams`, `iAlong`. */
+/**
+ * Material of the coat. Instanced attributes: `iRoot`, `iAxis`, `iCentre`, `iParams`, `iAlong`,
+ * `iShade`, `iLook` (pattern colour share, tip reach, stiffness, unused). Vertex attribute
+ * `form`: (painted shade, cavity depth in inner radii, lip, gradient root to tip).
+ */
 export function coatMaterial(): FleshMaterial {
   const material = flesh();
   const params = attribute('iParams', 'vec4') as N, along = attribute('iAlong', 'vec2') as N;
+  const own = attribute('iLook', 'vec4') as N;
+  const form = attribute('form', 'vec4') as N;
   material.positionNode = Fn(() => {
     const placed = elementPoint({
       local: positionGeometry,
@@ -104,25 +110,34 @@ export function coatMaterial(): FleshMaterial {
       axis: attribute('iAxis', 'vec3'),
       centre: attribute('iCentre', 'vec3'),
       params,
+      stiff: own.z,
     });
     normalLocal.assign(placed.normal);
     return placed.position;
   })();
   const t = (positionGeometry as N).y;
-  const base = skinColour(patternAt(along.x, along.y));
-  const reach = smoothstep(float(1).sub(look.tips), 1, t.add(params.w.mul(0.15)));
+  const grad = form.w;
+  // Each kind of element may lean towards the pattern colour: zones read as different tissue.
+  const base = skinColour(max(patternAt(along.x, along.y), own.x));
+  const reach = smoothstep(float(1).sub(look.tips.mul(own.y)), 1, grad.add(params.w.mul(0.15)));
   // Each element a little different, darker where it leaves the body, as in a real coat.
-  const own = params.w.sub(0.5);
+  const vary = params.w.sub(0.5);
   // Sky left at this height, worked out at birth at root, middle and tip.
   const baked = attribute('iShade', 'vec3') as N;
   const open = mix(mix(baked.x, baked.y, smoothstep(0, 0.5, t)), baked.z, smoothstep(0.5, 1, t));
   const rootShade = open.mul(0.15).add(0.85);
-  material.colorNode = mix(base, look.tip, reach).mul(own.mul(0.16).add(1)).mul(drift(attribute('iRoot', 'vec3')).mul(0.14).add(1)).mul(rootShade);
-  material.roughnessNode = own.mul(0.2).add(0.6);
-  // Thin parts glow: the tips most, where an element is only skin.
+  const outside = mix(base, look.tip, reach).mul(vary.mul(0.16).add(1)).mul(drift(attribute('iRoot', 'vec3')).mul(0.14).add(1)).mul(rootShade);
+  // Down a bore the flesh turns to its deep colour and darkens (painted shade); the rounded
+  // lip of a mouth catches a paler satin edge.
+  const deep = (look.inner as N).mul(0.35).add(outside.mul(0.25));
+  const inside = mix(deep, outside, form.x);
+  material.colorNode = mix(inside, inside.mul(1.12).add(0.025), form.z.mul(0.6));
+  material.roughnessNode = vary.mul(0.2).add(0.6).sub(form.z.mul(0.12));
   // Each element's own radius at this height: thin parts let the most light round and through.
   material.radiusNode = (positionGeometry as N).xz.length().mul(params.y);
-  material.glowNode = min((look.translucency as N).mul(t.mul(0.8).add(0.4)), 1);
-  material.aoNode = open.mul(0.9).add(0.1);
+  material.glowNode = min((look.translucency as N).mul(grad.mul(0.8).add(0.4)), 1);
+  // Light reaching down a cavity falls off with its depth in inner radii.
+  const cavity = float(1).div(form.y.mul(0.9).add(1));
+  material.aoNode = open.mul(0.9).add(0.1).mul(cavity);
   return material;
 }

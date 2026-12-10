@@ -105,6 +105,8 @@ export interface ElementInputs {
   centre: N;
   /** (length, radius, u along the body, random 0..1). */
   params: N;
+  /** 0 bends freely, 1 rigid (beads, discs): it follows its root without bending. */
+  stiff?: N;
 }
 
 /**
@@ -115,6 +117,7 @@ export interface ElementInputs {
  */
 export function elementPoint(input: ElementInputs): { position: N; normal: N } {
   const { local, localNormal, root, axis, centre, params } = input;
+  const supple = float(1).sub(input.stiff ?? float(0));
   const length = params.x, radius = max(params.y, sway.pixel.mul(0.65)), u = params.z, rand = params.w;
   const t = local.y;
   const rootNow = bodyPoint(root, u, centre);
@@ -157,7 +160,7 @@ export function elementPoint(input: ElementInputs): { position: N; normal: N } {
   // Only the part of the push across the element bends it; the rest would stretch it.
   const across = push.sub(axis.mul(dot(push, axis))).mul(sway.flex);
   // Soft limit: a strong push lays an element over, never through its neighbours.
-  const lean = across.div(across.length().div(0.45).add(1)).mul(length);
+  const lean = across.div(across.length().div(0.45).add(1)).mul(length).mul(supple);
   const tangent = normalize(axis.mul(length).add(lean.mul(t.mul(float(2).sub(t)).mul(1.5))));
 
   // A frame around the rest axis to lay the cross-section in.
@@ -168,7 +171,7 @@ export function elementPoint(input: ElementInputs): { position: N; normal: N } {
   // and bows to one side, zero at root and tip, like grown things rather than turned ones.
   const phase = rand.mul(Math.PI * 2);
   const swell = float(1).add(sin(t.mul(5.3).add(phase)).mul(0.085)).add(sin(t.mul(13.1).add(phase.mul(3))).mul(0.035));
-  const bow = b1.mul(cos(phase.mul(2))).add(b2.mul(sin(phase.mul(2)))).mul(length.mul(0.07).mul(sin(t.mul(Math.PI))));
+  const bow = b1.mul(cos(phase.mul(2))).add(b2.mul(sin(phase.mul(2)))).mul(length.mul(0.07).mul(sin(t.mul(Math.PI)))).mul(supple);
   const section = b1.mul(local.x).add(b2.mul(local.z)).mul(radius.mul(swell));
   // A rod held at its root: the bend grows as t^2 (3 - t) / 2, curving rather than tilting.
   const spine = rootNow.add(axis.mul(length.mul(t))).add(lean.mul(t.mul(t).mul(float(3).sub(t)).mul(0.5))).add(bow);

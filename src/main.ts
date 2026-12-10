@@ -59,7 +59,7 @@ function show(genome: Genome, record = true) {
   setStudio(creature.palette);
   setFlesh(creature.palette.skin, creature.palette.inner, creature.reach);
   sway.flex.value = 0.35 + genome.move.vigor * 0.35;
-  setCurrent(genome.seeds[0], creature.reach * 2, 0.6 + genome.habitat.current * 0.8, genome.cover.length * genome.body.length);
+  setCurrent(genome.seeds[0], creature.reach * 2, 0.6 + genome.habitat.current * 0.8, creature.meanLength);
   const q = QUALITY[tier];
   creature.setDensity(q.density);
   fitShadow(creature.reach, q.shadow);
@@ -245,6 +245,7 @@ async function start() {
     backend: () => (isWebGPU() ? 'webgpu' : 'webgl2'),
     size: () => { const s = renderer.getDrawingBufferSize(new Vector2()); return `${s.x}x${s.y}`; },
     bakedMs: () => creature?.bakedMs,
+    build: () => creature && { ms: creature.buildMs, stages: creature.timings, instances: creature.instances },
   };
 }
 

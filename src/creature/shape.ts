@@ -16,7 +16,22 @@ export interface BodyShape {
   surface(u: number, around: number): { point: Vector3; normal: Vector3; centre: Vector3; tangent: Vector3 };
   /** Radius of the sphere around the origin that holds the body. */
   reach: number;
+  /** The same as `surface`, written into `out` without allocating: for the scatter's hot loops. */
+  sample(u: number, around: number, out: SurfaceSample): SurfaceSample;
 }
+
+/** A surface point, flat: point, outward normal, spine point, tangent towards the tail, the
+ * unit direction of growing `around`, and the local radius. */
+export interface SurfaceSample {
+  px: number; py: number; pz: number;
+  nx: number; ny: number; nz: number;
+  cx: number; cy: number; cz: number;
+  tx: number; ty: number; tz: number;
+  ax: number; ay: number; az: number;
+  r: number;
+}
+
+export const newSample = (): SurfaceSample => ({ px: 0, py: 0, pz: 0, nx: 0, ny: 0, nz: 1, cx: 0, cy: 0, cz: 0, tx: 1, ty: 0, tz: 0, ax: 0, ay: 1, az: 0, r: 0 });
 
 const SPINE_STEPS = 200;
 
@@ -82,10 +97,38 @@ export function shapeBody(gene: BodyGene): BodyShape {
     };
   };
 
+  // Flat copies of the spine for the sampler: no allocation per call.
+  const flat = (list: Vector3[]) => Float64Array.from(list.flatMap((v) => [v.x, v.y, v.z]));
+  const P = flat(points), T = flat(tangents), S = flat(sides), U = flat(ups);
+  const sample = (u: number, around: number, out: SurfaceSample) => {
+    const x = Math.min(Math.max(u, 0), 1) * SPINE_STEPS, i = Math.min(Math.floor(x), SPINE_STEPS - 1), f = x - i;
+    const o = i * 3, g = 1 - f;
+    let tx = T[o] * g + T[o + 3] * f, ty = T[o + 1] * g + T[o + 4] * f, tz = T[o + 2] * g + T[o + 5] * f;
+    let l = Math.hypot(tx, ty, tz) || 1; tx /= l; ty /= l; tz /= l;
+    let sx = S[o] * g + S[o + 3] * f, sy = S[o + 1] * g + S[o + 4] * f, sz = S[o + 2] * g + S[o + 5] * f;
+    l = Math.hypot(sx, sy, sz) || 1; sx /= l; sy /= l; sz /= l;
+    let ux = U[o] * g + U[o + 3] * f, uy = U[o + 1] * g + U[o + 4] * f, uz = U[o + 2] * g + U[o + 5] * f;
+    l = Math.hypot(ux, uy, uz) || 1; ux /= l; uy /= l; uz /= l;
+    const co = Math.cos(around), si = Math.sin(around);
+    const dx = sx * co + ux * si, dy = sy * co + uy * si, dz = sz * co + uz * si;
+    const r = radius(u, around);
+    const du = 0.004;
+    const slope = (radius(Math.min(u + du, 1), around) - radius(Math.max(u - du, 0), around)) / (2 * du * gene.length);
+    let nx = dx - tx * slope, ny = dy - ty * slope, nz = dz - tz * slope;
+    l = Math.hypot(nx, ny, nz) || 1;
+    out.cx = P[o] * g + P[o + 3] * f; out.cy = P[o + 1] * g + P[o + 4] * f; out.cz = P[o + 2] * g + P[o + 5] * f;
+    out.px = out.cx + dx * r; out.py = out.cy + dy * r; out.pz = out.cz + dz * r;
+    out.nx = nx / l; out.ny = ny / l; out.nz = nz / l;
+    out.tx = tx; out.ty = ty; out.tz = tz;
+    out.ax = -sx * si + ux * co; out.ay = -sy * si + uy * co; out.az = -sz * si + uz * co;
+    out.r = r;
+    return out;
+  };
+
   // The sphere that holds the surface, not just the spine.
   let hold = 0;
   for (let i = 0; i <= 40; i++) hold = Math.max(hold, lerpAt(points, i / 40, new Vector3()).length() + radius(i / 40, 0) * 1.15);
-  return { length: gene.length, frame, radius, surface, reach: Math.max(hold, reach * 0.5) };
+  return { length: gene.length, frame, radius, surface, sample, reach: Math.max(hold, reach * 0.5) };
 }
 
 /** The body mesh. Attributes: position, normal, `centre` (spine point), `along` (u, around). */
