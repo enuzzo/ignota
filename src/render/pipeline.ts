@@ -3,7 +3,7 @@ import {
   Fn, Loop, abs, mix, clamp, dot, float, fract, int, length, max, min, pass, renderOutput, rtt, screenCoordinate, select, sin,
   smoothstep, texture, uniform, uniformArray, uv, vec2, vec3, vec4,
 } from 'three/tsl';
-import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
+import { smaa } from 'three/addons/tsl/display/SMAANode.js';
 import { UNIT_MM, lensUniforms } from './lens';
 import { camera, renderer, scene } from './stage';
 import { buildMotes } from './motes';
@@ -219,7 +219,8 @@ const graded = Fn(() => {
   return vec4(lit.mul(float(1).sub(post.vignette.mul(smoothstep(0.25, 0.95, fromCentre)))), 1);
 })();
 
-const display = rtt(fxaa(renderOutput(graded))) as N;
+// SMAA: follows thin edges far better than FXAA, which smeared fine hairs.
+const display = rtt(smaa(renderOutput(graded))) as N;
 
 const finished = Fn(() => {
   const at = uv();
