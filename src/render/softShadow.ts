@@ -117,12 +117,12 @@ export const softShadowFilter = {
   back: makeFilter(lamps.back, false, 6, 3, 12),
   /** Sizes of the lamps: the key's half-size (world) and the back light's angular tangent. `s`:
    * scale of the subject against the size the rig was set for. */
-  setLamps(keyHalf: number, backTangent: number, s: number) {
+  setLamps(keyHalf: number, backTangent: number, s: number, keySoft = 1, backSoft = 1) {
     lamps.key.lamp.value = keyHalf;
     lamps.back.lamp.value = backTangent;
-    for (const l of [lamps.key, lamps.back]) {
-      l.search.value = 0.22 * s;
-      l.widest.value = 0.3 * s;
+    for (const [l, soft] of [[lamps.key, keySoft], [lamps.back, backSoft]] as const) {
+      l.search.value = 0.22 * s * soft;
+      l.widest.value = 0.3 * s * soft;
       l.tolerance.value = 0.0015 * s;
     }
   },

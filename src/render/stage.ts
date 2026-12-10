@@ -51,7 +51,41 @@ export const studio = {
   /** Dark studio: gains of the key, of its side component, of the back light and of the
    * environment, and the floor bounce. */
   dark: { key: 1.4, side: 0.8, back: 0.5, environment: 0.55, floor: 1 },
+  /** Widening of the penumbrae beyond the lamps' own size (search and widest), key and back. */
+  keySoft: 1,
+  backSoft: 1,
 };
+
+/** Light variants for the owner to compare live, behind ?luce (temporary: one will stay). */
+const LIGHTS = {
+  A: { environment: 0.4, keySize: 2.31, keySoft: 1, backSoft: 1, keyDistance: 6, keyLight: 5.5 },
+  B: { environment: 0.22, keySize: 4.6, keySoft: 2.1, backSoft: 1.6, keyDistance: 6, keyLight: 5.5 },
+  C: { environment: 0.22, keySize: 4.6, keySoft: 2.1, backSoft: 1.6, keyDistance: 3.6, keyLight: 6.2 },
+} as const;
+type LightName = keyof typeof LIGHTS;
+
+function lightSwitch() {
+  const names = Object.keys(LIGHTS) as LightName[];
+  let current: LightName = names.includes(query.get('luce') as LightName) ? (query.get('luce') as LightName) : 'A';
+  const button = document.createElement('button');
+  button.style.cssText = 'position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:50;width:56px;height:56px;border-radius:50%;border:1px solid rgba(255,255,255,.5);background:rgba(0,0,0,.45);color:#fff;font:600 24px system-ui;cursor:pointer;touch-action:manipulation';
+  const apply = () => {
+    Object.assign(studio, LIGHTS[current]);
+    placeRig();
+    button.textContent = current;
+    const url = new URL(location.href);
+    url.searchParams.set('luce', current);
+    history.replaceState(null, '', url);
+  };
+  button.addEventListener('click', (e) => {
+    e.stopPropagation();
+    current = names[(names.indexOf(current) + 1) % names.length];
+    apply();
+  });
+  button.addEventListener('pointerdown', (e) => e.stopPropagation());
+  document.body.appendChild(button);
+  apply();
+}
 
 /** The key: the light of the picture. Its cone fades from the axis to its edge (a full
  * penumbra; exactly 1 leaves three's spot dark on this version, 0.98 is the same falloff). */
@@ -93,6 +127,7 @@ export async function initStage(container: HTMLElement) {
 
   scene.backgroundNode = paperNode();
   placeRig();
+  if (query.has('luce')) lightSwitch();
   // Tuning by hand behind ?debug.
   if (query.has('debug')) Object.assign(window, { __studio: { key, rim, fill, scene, studio, placeRig, lamps } });
 }
@@ -168,7 +203,7 @@ function placeRig() {
   rim.intensity = studio.backLight * (dark ? dark.back : 1);
   fill.intensity = dark ? dark.floor : 0;
   scene.environmentIntensity = studio.environment * (dark ? dark.environment : 1);
-  softShadowFilter.setLamps(studio.keySize * 1.2 * s, studio.backAngle, s);
+  softShadowFilter.setLamps(studio.keySize * 1.2 * s, studio.backAngle, s, studio.keySoft, studio.backSoft);
   fitFrusta();
 }
 
