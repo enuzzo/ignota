@@ -120,7 +120,9 @@ export function coatMaterial(): FleshMaterial {
   const t = (positionGeometry as N).y;
   const grad = form.w;
   // Each kind of element may lean towards the pattern colour: zones read as different tissue.
-  const base = skinColour(max(patternAt(along.x, along.y), own.x));
+  // A tone above 1 is the third colour role: from the mark towards the accent (tip) colour.
+  const accent = mix(look.mark as N, look.tip as N, min(own.x.sub(1), 1).max(0));
+  const base = select(own.x.greaterThan(1.001), accent, skinColour(max(patternAt(along.x, along.y), own.x)));
   const reach = smoothstep(float(1).sub(look.tips.mul(own.y)), 1, grad.add(params.w.mul(0.15)));
   // Each element a little different, darker where it leaves the body, as in a real coat.
   const vary = params.w.sub(0.5);

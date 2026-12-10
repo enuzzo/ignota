@@ -132,8 +132,8 @@ export function swimmerPart(shape: BodyShape): Part {
   }
   return {
     role: 'body',
-    rows: 150,
-    sides: 48,
+    rows: 220,
+    sides: 72,
     rowU: (i, rows) => 0.5 - 0.5 * Math.cos((i / rows) * Math.PI),
     sample: (u: number, around: number, out: SurfaceSample) => shape.sample(u, around, out),
     sd(x, y, z) {

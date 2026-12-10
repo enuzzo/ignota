@@ -126,7 +126,10 @@ function arc(cr: number, ch: number, radius: number, a0: number, a1: number, ste
   return out;
 }
 
-const pick = (detail: Detail, full: number, light: number) => (detail === 'full' ? full : light);
+/** Full detail is what the high tier draws, also in macro close-ups: rounder profiles there. */
+const pick = (detail: Detail, full: number, light: number) => (detail === 'full' ? Math.round(full * 1.4) : light);
+/** Sides round an element: at full detail never fewer than 22, so a macro shot shows no facets. */
+const sidesFor = (detail: Detail, full: number, light: number) => (detail === 'full' ? Math.max(full, 22) : light);
 
 /**
  * Open tube: a wall, a rounded lip as thick as a fifth of the radius, a bore down to 55
@@ -145,7 +148,7 @@ function straw(detail: Detail): BufferGeometry {
   }
   pts.push({ ...pts[pts.length - 1] });
   pts.push({ r: 0, h: top - depth, shade: floor * 0.6, cav: depth / inner, grad: 1 });
-  return mesh([lathe(pts, { height: H, sides: pick(detail, 14, 9) })]);
+  return mesh([lathe(pts, { height: H, sides: sidesFor(detail, 14, 9) })]);
 }
 
 /** A short cup flaring to its mouth from a root a third as wide, with a shallow light bore. */
@@ -163,7 +166,7 @@ function cup(detail: Detail): BufferGeometry {
   }
   pts.push({ ...pts[pts.length - 1] });
   pts.push({ r: 0, h: top - depth, shade: floor * 0.85, cav: depth / (1 - wall), grad: 1 });
-  return mesh([lathe(pts, { height: H, sides: pick(detail, 14, 10) })]);
+  return mesh([lathe(pts, { height: H, sides: sidesFor(detail, 14, 10) })]);
 }
 
 /**
@@ -194,7 +197,7 @@ function trumpet(detail: Detail): BufferGeometry {
     const w = 5 * a + 1.1 * Math.sin(2 * a + 1.3);
     return { r: pt.r * (1 + f * (0.12 * Math.sin(w) + 0.025 * Math.sin(11 * a + 0.6))), h: pt.h + f * (0.16 * Math.cos(w) - 0.07 * Math.sin(w)) };
   };
-  return mesh([lathe(pts, { height: H, sides: pick(detail, 24, 14), warp })]);
+  return mesh([lathe(pts, { height: H, sides: sidesFor(detail, 24, 14), warp })]);
 }
 
 /** Fat finger: narrow root, full width three quarters up, a round tip. `aspect`: length over width. */
@@ -207,7 +210,7 @@ function finger(aspect: number, detail: Detail): BufferGeometry {
     pts.push({ r: 0.55 + 0.45 * smooth(0, 0.9, t), h: t * top });
   }
   pts.push(...arc(0, top, 1, 0, Math.PI / 2, pick(detail, 7, 4)));
-  return mesh([lathe(pts, { height: H, sides: pick(detail, 14, 9) })]);
+  return mesh([lathe(pts, { height: H, sides: sidesFor(detail, 14, 9) })]);
 }
 
 /** Spine: full width for half its length, then thinning to half and ending round. */
@@ -220,7 +223,7 @@ function spine(detail: Detail): BufferGeometry {
     pts.push({ r: 1 - 0.5 * smooth(0.4, 1, t), h: t * top });
   }
   pts.push(...arc(0, top, 0.5, 0, Math.PI / 2, pick(detail, 5, 3)));
-  return mesh([lathe(pts, { height: H, sides: pick(detail, 10, 7) })]);
+  return mesh([lathe(pts, { height: H, sides: sidesFor(detail, 10, 7) })]);
 }
 
 /** A ball on a thin stalk. `aspect`: length in ball diameters. */
@@ -239,7 +242,7 @@ function knob(aspect: number, detail: Detail): BufferGeometry {
     const a = a0 + ((Math.PI / 2 - a0) * k) / m;
     pts.push({ r: Math.cos(a), h: centre + Math.sin(a), grad: 0.85 + 0.15 * (k / m) });
   }
-  return mesh([lathe(pts, { height: H, sides: pick(detail, 12, 8) })]);
+  return mesh([lathe(pts, { height: H, sides: sidesFor(detail, 12, 8) })]);
 }
 
 /** A ball sunk a third into the skin. Grains are the same shape with fewer sides. */
@@ -267,7 +270,7 @@ function drum(detail: Detail): BufferGeometry {
     }
   }
   pts.push({ r: 0.78, h: H - 0.02, shade: 0.7, grad: 0.95 }, { r: 0.35, h: H - 0.05, grad: 1 }, { r: 0, h: H - 0.06, grad: 1 });
-  return mesh([lathe(pts, { height: H, sides: pick(detail, 20, 12) })]);
+  return mesh([lathe(pts, { height: H, sides: sidesFor(detail, 20, 12) })]);
 }
 
 /** A disc on a short stalk, facing sideways. */
@@ -280,7 +283,7 @@ function paddle(detail: Detail): BufferGeometry {
   }
   // The disc: a coin profile turned round its own axis, then laid so the axis runs along z.
   const coin: Point[] = [{ r: 0, h: -0.15 }, { r: 0.84, h: -0.15 }, ...arc(0.84, 0, 0.15, -Math.PI / 2, Math.PI / 2, pick(detail, 6, 3)), { r: 0.4, h: 0.12 }, { r: 0, h: 0.11 }];
-  const sides = pick(detail, 22, 12);
+  const sides = sidesFor(detail, 24, 12);
   const disc: Surface = {
     rows: coin.length,
     sides,
@@ -293,7 +296,7 @@ function paddle(detail: Detail): BufferGeometry {
     },
     form: () => [1, 0, 0, 0.92],
   };
-  return mesh([lathe(stem, { height: H, sides: pick(detail, 8, 6) }), disc]);
+  return mesh([lathe(stem, { height: H, sides: sidesFor(detail, 8, 6) }), disc]);
 }
 
 /** A hair with a blunt end. */
@@ -302,7 +305,7 @@ function bristle(detail: Detail): BufferGeometry {
   const pts: Point[] = [];
   for (let k = 0; k <= n; k++) pts.push({ r: 1 - 0.15 * (k / n), h: 0.96 * H * (k / n) });
   pts.push(...arc(0, 0.96 * H, 0.85, 0, Math.PI / 2, 3, {}, (0.04 * H) / 0.85));
-  return mesh([lathe(pts, { height: H, sides: pick(detail, 7, 5) })]);
+  return mesh([lathe(pts, { height: H, sides: sidesFor(detail, 7, 5) })]);
 }
 
 /** A cut length of soft cord: thickening a little to a flat end with a rounded edge. */
@@ -315,7 +318,7 @@ function rod(detail: Detail): BufferGeometry {
   }
   pts.push(...arc(0.76, end, 0.24, 0, Math.PI / 2, pick(detail, 4, 2), { lip: 0.5 }));
   pts.push({ r: 0.4, h: H - 0.02, grad: 1 }, { r: 0, h: H - 0.05, grad: 1 });
-  return mesh([lathe(pts, { height: H, sides: pick(detail, 12, 8) })]);
+  return mesh([lathe(pts, { height: H, sides: sidesFor(detail, 12, 8) })]);
 }
 
 /** The earlier kinds, as radius functions of height (0..1, radius 1 at the widest). */
@@ -340,7 +343,7 @@ function tentacle(aspect: number, detail: Detail): BufferGeometry {
     pts.push({ r: 1 - (1 - tip) * t ** (long ? 0.8 : 1.2), h: t * top });
   }
   pts.push(...arc(0, top, tip, 0, Math.PI / 2, pick(detail, 4, 3)));
-  return mesh([lathe(pts, { height: H, sides: pick(detail, 12, 7) })]);
+  return mesh([lathe(pts, { height: H, sides: sidesFor(detail, 12, 7) })]);
 }
 /** A lappet: a flat rounded flap, widest past its middle, a third as thick as wide. */
 function lappet(aspect: number, detail: Detail): BufferGeometry {
@@ -352,7 +355,7 @@ function lappet(aspect: number, detail: Detail): BufferGeometry {
     pts.push({ r: 0.5 + 0.5 * smooth(0, 0.85, t), h: t * top });
   }
   pts.push(...arc(0, top, 1, 0, Math.PI / 2, pick(detail, 6, 3)));
-  return mesh([lathe(pts, { height: H, sides: pick(detail, 14, 9), flat: 0.32 })]);
+  return mesh([lathe(pts, { height: H, sides: sidesFor(detail, 14, 9), flat: 0.32 })]);
 }
 const cilia = (t: number) => (1 - t) ** 0.8;
 const frond = (t: number) => (Math.sin(Math.min(1, t * 1.08) * Math.PI) ** 0.75 * 2.4 * (1 - 0.4 * t) + 0.25 * (1 - t)) / 2.4;
@@ -409,16 +412,16 @@ export function elementGeometry(kind: ElementKind, variant: number, detail: Deta
     case 'finger': return finger(aspect, detail);
     case 'spine': return spine(detail);
     case 'knob': return knob(aspect, detail);
-    case 'bead': return detail === 'full' ? bead(12, 8) : bead(9, 6);
-    case 'grain': return detail === 'full' ? bead(9, 5) : bead(7, 4);
+    case 'bead': return detail === 'full' ? bead(24, 14) : bead(9, 6);
+    case 'grain': return detail === 'full' ? bead(14, 8) : bead(7, 4);
     case 'drum': return drum(detail);
     case 'paddle': return paddle(detail);
     case 'bristle': return bristle(detail);
     case 'rod': return rod(detail);
     case 'tentacle': return tentacle(aspect, detail);
     case 'lappet': return lappet(aspect, detail);
-    case 'cilia': return fromRadius(cilia, pick(detail, 5, 3), pick(detail, 6, 4));
-    case 'frond': return fromRadius(frond, pick(detail, 14, 8), pick(detail, 12, 8), 0.22);
+    case 'cilia': return fromRadius(cilia, pick(detail, 5, 3), sidesFor(detail, 8, 4));
+    case 'frond': return fromRadius(frond, pick(detail, 14, 8), sidesFor(detail, 16, 8), 0.22);
   }
 }
 

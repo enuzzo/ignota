@@ -33,6 +33,11 @@ export interface Zone {
   leanBy?: number;
   /** Grains of the carpet in the gaps (also on bare skin). Default true. */
   carpet?: boolean;
+  /**
+   * Colour roles of the organs here, one drawn per organ: 0 main (skin), 1 second (mark), up to
+   * 2 the accent (the tip colour). Overrides the slot's tone.
+   */
+  tones?: number[];
 }
 
 /** Organs set in a row round a part at one u (or a single one, count 1). */
@@ -65,6 +70,8 @@ export interface Plan {
   budget: number;
   /** Shorten sown organs that would grow into another part (or a valley of their own). */
   room: boolean;
+  /** Relaxation rounds of the scatter (default 5): dense coats settle with fewer. */
+  relax?: number;
 }
 
 /** The kind at `unit` in a pool, skipping ones already used. */
@@ -595,7 +602,7 @@ function frond(genome: Genome, pk: number): Plan {
     }
     const index = parts.length;
     parts.push(tubePart({
-      role: 'stalk', points: pts, rows: 40, sides: 14, k: id,
+      role: 'stalk', points: pts, rows: 48, sides: 24, k: id,
       radius: (u) => rStart * (1 - 0.4 * u) * roundEnd(u, L, rStart * 0.6),
       free: (u) => f0 + (1 - f0) * u ** 0.8,
     }));
@@ -653,6 +660,90 @@ function frond(genome: Genome, pk: number): Plan {
   return { kind: 'frond', mode: 'rooted', body, zones, zoneAt, rings, frills: [], budget: 520 + 520 * o.density, room: true };
 }
 
+// ---------------------------------------------------------------------------------------
+// Spiral: a tapering tube coiled round a rising axis like a shell, one to three turns, coated by
+// up to three organs in zones (bands along it, sides, or patches), each zone in its own colour
+// role and size, packed dense. The reference's signature creature.
+
+function spiral(genome: Genome, pk: number): Plan {
+  const P = genome.plan, o = genome.organs;
+  const turns = 1 + Math.floor(P.count * 2.999);
+  const r0 = 0.42 + 0.18 * P.size;
+  const taper = 0.45 + 0.25 * P.flare;
+  const rt = (s: number) => r0 * (1 - taper * s);
+  const rho0 = r0 * (1.7 + 0.9 * P.tall), shrink = 0.25 + 0.2 * P.reach;
+  const pitch = 2.35 * r0 * (0.85 + 0.35 * P.lean);
+  const start = unitAt(pk, 40, 1) * TAU;
+  const pts: Vector3[] = [];
+  const N = 160;
+  for (let i = 0; i <= N; i++) {
+    const s = i / N, th = start + TAU * turns * s, rho = rho0 * (1 - shrink * s);
+    pts.push(V(rho * Math.cos(th), pitch * turns * s, rho * Math.sin(th)));
+  }
+  let L = 0;
+  for (let i = 1; i <= N; i++) L += pts[i].distanceTo(pts[i - 1]);
+  const tube = tubePart({
+    role: 'body', points: pts, rows: 60 + 90 * turns, sides: 56,
+    radius: (u) => rt(u) * roundEnd(u, L, rt(1) * 1.1) * roundEnd(1 - u, L, r0 * 0.9),
+    free: () => 1,
+  });
+  // Place along the tube is the creature's own axis (pattern, waves): 0 at the wide end.
+  const own = tube.sample;
+  tube.sample = (u, a, out) => { own(u, a, out); out.g = u; return out; };
+  tube.ownG = true;
+  const top = pitch * turns + r0;
+  const body = new Body([tube], { origin: V(0, top, 0), dir: V(0, -1, 0), length: top + r0 });
+
+  const used: ElementKind[] = [];
+  const fur = choose(['bristle', 'cilia', 'finger', 'bristle', 'spine'], o.first, used);
+  const tubes = choose(['straw', 'cup', 'trumpet', 'straw', 'rod'], o.second, used);
+  const discs = choose(['drum', 'bead', 'drum', 'knob', 'bead'], o.third, used);
+  const coats = 2 + (o.fourth < 0.75 ? 1 : 0);
+  // Tall coats first where the eye goes; each zone its own colour role, sizes in contrast.
+  const zones: Zone[] = [
+    { kind: fur, slot: 0, size: 1.25, spacing: 1.05, tones: [0, 0, 0.12], sweep: 0.5 },
+    { kind: tubes, slot: 1, size: 1, spacing: 0.95, tones: [1, 1, 1.75, 0.35] },
+    { kind: discs, slot: 2, size: 0.95, spacing: 0.9, tones: [1.9, 1.6, 0], sweep: 0 },
+  ].slice(0, coats);
+  const layout = (['bands', 'sides', 'patches', 'bands'] as const)[Math.floor(unitAt(pk, 41, 0) * 3.999)];
+  const bands = turns * (1.4 + 1.6 * unitAt(pk, 41, 1));
+  const cut = -0.15 + 0.4 * unitAt(pk, 41, 2);
+  const wave: number[] = [];
+  for (let i = 0; i < 3; i++) {
+    const d = sphereDir(unitAt(pk, 42 + i, 0), unitAt(pk, 42 + i, 1)).multiplyScalar((TAU / (r0 * 4)) * (0.7 + 0.6 * unitAt(pk, 42 + i, 2)));
+    wave.push(d.x, d.y, d.z, unitAt(pk, 42 + i, 3) * TAU);
+  }
+  const noise = (x: number, y: number, z: number) => {
+    let v = 0;
+    for (let i = 0; i < 12; i += 4) v += Math.sin(wave[i] * x + wave[i + 1] * y + wave[i + 2] * z + wave[i + 3]);
+    return v / 3;
+  };
+  const EDGE = 0.07;
+  const zoneAt = (at: SurfaceSample, u: number, _a: number, out: number[]) => {
+    out.fill(0);
+    const wob = 0.12 * noise(at.px, at.py, at.pz);
+    if (layout === 'bands') {
+      const b = u * bands + 0.35 * noise(at.px * 0.6, at.py * 0.6, at.pz * 0.6) + 10;
+      const i = Math.floor(b) % coats, f = b - Math.floor(b), e = smooth(1 - EDGE, 1, f);
+      out[i] = 1 - e; out[(i + 1) % coats] += e;
+      return;
+    }
+    let field: number;
+    if (layout === 'sides') {
+      const l = Math.hypot(at.cx, at.cz) || 1;
+      field = 0.55 * at.ny + 0.75 * (at.nx * at.cx + at.nz * at.cz) / l + wob;
+    } else field = noise(at.px * 0.5, at.py * 0.5, at.pz * 0.5) + wob;
+    const cuts = coats === 3 ? [cut + 0.25, cut - 0.35] : [cut];
+    let left = 1;
+    for (let k = 0; k < cuts.length; k++) {
+      const w = smooth(cuts[k] - EDGE, cuts[k] + EDGE, field) * left;
+      out[k] += w; left -= w;
+    }
+    out[cuts.length] += left;
+  };
+  return { kind: 'spiral', mode: 'drift', body, zones, zoneAt, rings: [], frills: [], budget: 1700 + 1100 * o.density, room: true, relax: 2 };
+}
+
 export function buildPlan(genome: Genome, key: number): Plan {
   const pk = (key ^ 0x9e3779b9) >>> 0;
   switch (planKind(genome.plan)) {
@@ -661,6 +752,7 @@ export function buildPlan(genome: Genome, key: number): Plan {
     case 'trumpet': return trumpet(genome, pk);
     case 'urchin': return urchin(genome, pk);
     case 'frond': return frond(genome, pk);
+    case 'spiral': return spiral(genome, pk);
     default: return swimmer(genome);
   }
 }

@@ -88,7 +88,7 @@ export function dressBody(plan: Plan, genome: Genome, key: number): Coat {
     return (s / (1 - bare)) * (0.75 + 0.25 * slender(at.r));
   };
 
-  const sites = scatter(body, table, { key, spacing: spacingAt, minSpacing, maxCount: 5200, tries: 4, relax: 5 });
+  const sites = scatter(body, table, { key, spacing: spacingAt, minSpacing, maxCount: 5200, tries: 4, relax: plan.relax ?? 5 });
   lap('scatter');
 
   // How far each kind reaches within its stretch range: the cover gene's length.
@@ -146,7 +146,8 @@ export function dressBody(plan: Plan, genome: Genome, key: number): Coat {
         length = keep;
       }
     }
-    elements.push(element(site, kind, width, length, zone.slot, tone[zone.slot] ?? 0, key, axis));
+    const role = zone.tones ? zone.tones[Math.floor(unitAt(key, site.id, 10) * zone.tones.length)] : tone[zone.slot] ?? 0;
+    elements.push(element(site, kind, width, length, zone.slot, role, key, axis));
   }
   lap('place');
 
