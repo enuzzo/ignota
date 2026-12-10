@@ -7,34 +7,44 @@
   <meta name="description" content="Vita Ignota: impossible creatures, shot like macro photography. Every seed is a species.">
   <title>Vita Ignota</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%230b0d10'/%3E%3Ccircle cx='16' cy='16' r='6' fill='none' stroke='%23e9e4d8' stroke-width='1.5'/%3E%3Ccircle cx='16' cy='16' r='1.6' fill='%23e9e4d8'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Newsreader:ital,opsz,wght@1,6..72,400&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
 </head>
 <body>
   <div id="stage"></div>
   <div id="reticle" aria-hidden="true"></div>
 
-  <header id="label" class="chrome"><span id="name">Ignota</span></header>
+  <i class="chrome mark tl"></i><i class="chrome mark tr"></i><i class="chrome mark bl"></i><i class="chrome mark br"></i>
 
-  <nav id="dock" class="chrome" aria-label="Controls">
-    <button id="new" class="word" title="Space"><i>sp. nov.</i></button>
-    <button id="cross" class="icon" aria-label="Cross" title="X">
-      <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
-    </button>
-    <span class="rule"></span>
-    <div id="lens" role="group" aria-label="Lens">
-      <button id="focal" class="word" aria-label="Focal length"><b>100</b><small>mm</small></button>
-      <div id="ring" tabindex="0" role="slider" aria-label="Aperture" aria-valuemin="0" aria-valuemax="6">
-        <div id="stops"></div>
-        <span id="index"></span>
+  <div id="readout" class="chrome">
+    <div><span class="rec"></span><b>N° <span id="number">000000</span></b><span class="wide"> · HAB. AQUATICA</span></div>
+    <div id="lensline">100 mm · f/8</div>
+  </div>
+
+  <header id="label" class="chrome"><small id="kind">sp. nov.</small><h1 id="name">Ignota</h1></header>
+
+  <nav id="acts" class="chrome" aria-label="Controls">
+    <button id="new" class="nov" title="Space"><kbd>SPACE</kbd><span class="g">sp. nov.</span></button>
+    <button id="cross" class="x" aria-label="Cross" title="X"><kbd>X</kbd><span class="g">×</span></button>
+    <button id="still" aria-label="Save plate" title="S"><kbd>S</kbd><span class="g"><svg viewBox="0 0 24 24"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"/><circle cx="12" cy="12" r="3.2"/></svg></span></button>
+    <button id="link" aria-label="Copy link" title="L"><kbd>L</kbd><span class="g"><svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></span></button>
+  </nav>
+
+  <button id="lens" class="chrome" aria-label="Lens" title="F, [ ]"><b id="focalnow">100</b><span>mm</span><i>f/</i><b id="stopnow">8</b></button>
+
+  <div id="sheet" aria-hidden="true">
+    <div class="head"><span id="plate">TAB. 000000</span><span class="title">VITA IGNOTA</span><span id="plateno">N° 000000</span></div>
+    <span class="fig">Fig. 1</span>
+    <div class="foot">
+      <div class="caption"><em id="caption">Ignota</em><small id="captionsub"></small></div>
+      <div class="controls">
+        <div class="row" role="group" aria-label="Focal length"><span class="k">obj.</span><span id="focals"></span><span class="u">mm</span></div>
+        <div class="row" role="group" aria-label="Aperture"><span class="k">f/</span><span id="stops"></span></div>
+        <div class="row" role="group" aria-label="Habitat"><span class="k">hab.</span><button class="on">aquatica</button></div>
       </div>
     </div>
-    <span class="rule"></span>
-    <button id="still" class="icon" aria-label="Save still" title="S">
-      <svg viewBox="0 0 24 24"><rect x="3.5" y="6.5" width="17" height="12" rx="2"/><circle cx="12" cy="12.5" r="3.4"/><path d="M8.5 6.5l1.2-2h4.6l1.2 2"/></svg>
-    </button>
-    <button id="link" class="icon" aria-label="Copy link" title="L">
-      <svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>
-    </button>
-  </nav>
+  </div>
 
   <pre id="debug" hidden></pre>
   <script type="module" src="/src/main.ts"></script>

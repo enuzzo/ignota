@@ -1,82 +1,131 @@
+/*
+ * The viewfinder: the creature fills the screen, the interface is what a scientific camera
+ * engraves on its finder (corner marks, a readout, the name). Settings live on a paper sheet,
+ * a printed plate, that rises around the picture only while they are being changed.
+ */
 :root {
-  --ink: #f1ede3;
-  --ink-soft: rgba(241, 237, 227, 0.62);
-  --glass: rgba(14, 16, 20, 0.46);
-  --line: rgba(241, 237, 227, 0.16);
-  --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
-  --sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --ink: #eef0ea;
+  --soft: rgba(238, 240, 234, 0.58);
+  --faint: rgba(238, 240, 234, 0.24);
+  --sig: #ff5a36;
+  --paper: #ebe5d6;
+  --paper-ink: #1d1b17;
+  --paper-soft: rgba(29, 27, 23, 0.55);
+  --vermilion: #c8361d;
+  --serif: 'Instrument Serif', 'Iowan Old Style', Palatino, Georgia, serif;
+  --caption: 'Newsreader', 'Iowan Old Style', Palatino, Georgia, serif;
+  --mono: 'Space Mono', ui-monospace, Menlo, monospace;
+  --m: max(28px, env(safe-area-inset-top));
+  --sheet-top: 60px;
+  --sheet-side: 30px;
+  --sheet-foot: 150px;
   color-scheme: dark;
 }
 :root.day {
-  --ink: #16181c;
-  --ink-soft: rgba(22, 24, 28, 0.62);
-  --glass: rgba(250, 248, 243, 0.5);
-  --line: rgba(22, 24, 28, 0.16);
+  --ink: #17191c;
+  --soft: rgba(23, 25, 28, 0.6);
+  --faint: rgba(23, 25, 28, 0.24);
 }
 
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; overflow: hidden; background: #0b0d10; }
-body { font-family: var(--sans); color: var(--ink); -webkit-font-smoothing: antialiased; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+body { font-family: var(--mono); color: var(--ink); -webkit-font-smoothing: antialiased; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+button { appearance: none; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; padding: 0; margin: 0; }
+button:focus-visible { outline: 1px solid var(--sig); outline-offset: 2px; }
 
 #stage, #stage canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 #stage { opacity: 0; transition: opacity 0.9s ease; }
 #stage.live { opacity: 1; }
 
-.chrome { transition: opacity 0.45s ease, transform 0.45s ease; }
-body.bare .chrome { opacity: 0; pointer-events: none; }
-body.bare #dock { transform: translate(-50%, 12px); }
+.chrome { position: fixed; transition: opacity 0.45s ease; }
+body.bare .chrome, body.sheet .chrome { opacity: 0; pointer-events: none; }
 
-#label {
-  position: fixed; left: max(20px, env(safe-area-inset-left)); top: max(18px, env(safe-area-inset-top));
-  font-family: var(--serif); font-style: italic; font-size: clamp(17px, 2.1vw, 22px); letter-spacing: 0.01em;
-  color: var(--ink); text-shadow: 0 1px 14px rgba(0, 0, 0, 0.25); pointer-events: none;
-}
-:root.day #label { text-shadow: 0 1px 14px rgba(255, 255, 255, 0.4); }
-#name { display: inline-block; transition: opacity 0.35s ease, transform 0.35s ease; }
-#name.out { opacity: 0; transform: translateY(4px); }
+/* Corner marks of the finder. */
+.mark { width: 22px; height: 22px; border: 0 solid var(--ink); opacity: 0.65; pointer-events: none; }
+.mark.tl { left: var(--m); top: var(--m); border-width: 1px 0 0 1px; }
+.mark.tr { right: var(--m); top: var(--m); border-width: 1px 1px 0 0; }
+.mark.bl { left: var(--m); bottom: var(--m); border-width: 0 0 1px 1px; }
+.mark.br { right: var(--m); bottom: var(--m); border-width: 0 1px 1px 0; }
 
-#dock {
-  position: fixed; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); transform: translateX(-50%);
-  display: flex; align-items: center; gap: 2px; padding: 5px;
-  background: var(--glass); border: 1px solid var(--line); border-radius: 999px;
-  -webkit-backdrop-filter: blur(18px) saturate(1.3); backdrop-filter: blur(18px) saturate(1.3);
-  max-width: calc(100vw - 16px);
-}
-#dock button {
-  appearance: none; border: 0; background: none; color: var(--ink); font: inherit; cursor: pointer;
-  height: 44px; min-width: 44px; padding: 0 12px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
-  transition: background 0.18s ease, transform 0.12s ease, color 0.18s ease;
-}
-#dock button:hover { background: var(--line); }
-#dock button:active { transform: scale(0.94); }
-#dock button:focus-visible, #ring:focus-visible { outline: 1.5px solid var(--ink); outline-offset: 1px; }
-#dock .word i { font-family: var(--serif); font-size: 17px; padding: 0 4px; }
-#dock .word b { font-weight: 600; font-size: 14px; font-variant-numeric: tabular-nums; }
-#dock .word small { font-size: 11px; color: var(--ink-soft); letter-spacing: 0.04em; }
-#dock svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-#dock .done { color: #8fe0a8; }
-:root.day #dock .done { color: #1f8a46; }
-.rule { width: 1px; height: 22px; background: var(--line); margin: 0 3px; }
+/* Readout, top left. */
+#readout { left: calc(var(--m) + 34px); top: calc(var(--m) + 1px); font-size: 11px; line-height: 20px; letter-spacing: 0.05em; color: var(--soft); pointer-events: none; }
+#readout b { color: var(--ink); font-weight: 400; }
+.rec { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--sig); margin-right: 8px; animation: rec 2s steps(1) infinite; }
+@keyframes rec { 50% { opacity: 0.25; } }
 
-#lens { display: flex; align-items: center; }
-#ring {
-  position: relative; width: 132px; height: 44px; overflow: hidden; cursor: ew-resize; border-radius: 999px; touch-action: none;
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 28%, #000 72%, transparent); mask-image: linear-gradient(90deg, transparent, #000 28%, #000 72%, transparent);
+/* The name, top right. */
+#label { right: calc(var(--m) + 34px); top: calc(var(--m) - 4px); text-align: right; pointer-events: none; max-width: 60vw; }
+#kind { display: block; font-size: 11px; letter-spacing: 0.18em; color: var(--soft); text-transform: uppercase; margin-bottom: 4px; }
+#name { margin: 0; font: 400 clamp(34px, 4vw, 52px)/1 var(--serif); letter-spacing: -0.01em; }
+#label.fresh #name { animation: scan 0.7s steps(7) both; }
+@keyframes scan { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+
+/* Actions, down the right edge. */
+#acts { right: var(--m); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: flex-end; }
+#acts button { height: 54px; display: flex; align-items: center; justify-content: flex-end; gap: 14px; padding-left: 16px; color: var(--soft); transition: color 0.2s; }
+#acts button:hover { color: var(--ink); }
+#acts kbd { font: 10px var(--mono); letter-spacing: 0.1em; opacity: 0; transition: opacity 0.2s; }
+#acts button:hover kbd { opacity: 0.7; }
+#acts .g { width: 44px; height: 44px; display: grid; place-items: center; border: 1px solid var(--faint); transition: border-color 0.2s, background 0.2s; }
+#acts button:hover .g { border-color: var(--ink); }
+#acts button:active .g { background: var(--faint); }
+#acts .nov { color: var(--ink); }
+#acts .nov .g { width: auto; padding: 0 16px; border-color: var(--ink); font: italic 400 24px/1 var(--serif); }
+#acts .x .g { font: 400 30px/1 var(--serif); }
+#acts svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: square; }
+#acts .done { color: var(--sig); }
+#acts .done .g { border-color: var(--sig); }
+
+/* The lens: one engraved line, bottom left; a tap raises the sheet. */
+#lens { left: calc(var(--m) + 34px); bottom: calc(var(--m) - 12px); height: 48px; display: flex; align-items: baseline; gap: 6px; padding-top: 14px; color: var(--soft); font-size: 11px; letter-spacing: 0.05em; }
+#lens b { font: 400 24px/1 var(--serif); color: var(--ink); letter-spacing: 0; }
+#lens i { font: italic 18px/1 var(--serif); margin-left: 12px; }
+#lens:hover b { color: var(--sig); }
+
+/* The sheet: a paper mount that closes in around the picture. */
+#sheet {
+  position: fixed; inset: 0; z-index: 5; pointer-events: none;
+  border: 0 solid var(--paper); border-width: 0;
+  box-shadow: inset 0 0 0 0 rgba(0, 0, 0, 0);
+  transition: border-width 0.55s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.55s ease;
+  color: var(--paper-ink);
 }
-#stops { position: absolute; left: 50%; top: 0; height: 100%; display: flex; will-change: transform; transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
-#ring.held #stops { transition: none; }
-#stops span {
-  flex: 0 0 44px; margin-left: 0; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
-  font-size: 12px; font-variant-numeric: tabular-nums; color: var(--ink-soft); transition: color 0.2s ease;
+body.sheet #sheet {
+  pointer-events: auto; cursor: zoom-in;
+  border-width: var(--sheet-top) var(--sheet-side) var(--sheet-foot);
+  box-shadow: inset 0 0 0 1px rgba(29, 27, 23, 0.5), inset 0 2px 10px rgba(0, 0, 0, 0.25);
 }
-#stops span::after { content: ''; width: 1px; height: 6px; background: currentColor; opacity: 0.7; }
-#stops span.on { color: var(--ink); font-weight: 600; }
-#index { position: absolute; left: 50%; bottom: 3px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--ink); }
+#sheet > * { position: absolute; opacity: 0; transition: opacity 0.3s ease; cursor: default; }
+body.sheet #sheet > * { opacity: 1; transition-delay: 0.25s; }
+#sheet .head {
+  left: calc(-1 * var(--sheet-side)); right: calc(-1 * var(--sheet-side)); top: calc(-1 * var(--sheet-top)); height: var(--sheet-top);
+  padding: 0 var(--sheet-side); display: flex; align-items: center; justify-content: space-between;
+  font-size: 10px; letter-spacing: 0.16em; color: var(--paper-soft);
+}
+#sheet .head .title { color: var(--paper-ink); letter-spacing: 0.4em; }
+#sheet .fig { left: 18px; bottom: 14px; font: italic 17px/1 var(--caption); color: #f3efe4; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.4); }
+#sheet .foot {
+  left: calc(-1 * var(--sheet-side)); right: calc(-1 * var(--sheet-side)); bottom: calc(-1 * var(--sheet-foot)); height: var(--sheet-foot);
+  padding: 22px var(--sheet-side) 18px; display: flex; justify-content: space-between; gap: 28px;
+}
+#sheet .caption em { display: block; font: italic 400 clamp(28px, 3vw, 40px)/1.05 var(--caption); }
+#sheet .caption small { display: block; margin-top: 10px; font-size: 10px; letter-spacing: 0.1em; color: var(--paper-soft); }
+#sheet .controls { display: flex; flex-direction: column; gap: 2px; align-items: flex-end; }
+#sheet .row { display: flex; align-items: center; gap: 2px; font-size: 11px; }
+#sheet .row .k { font: italic 15px var(--caption); color: var(--paper-soft); min-width: 42px; text-align: right; padding-right: 10px; }
+#sheet .row .u { color: var(--paper-soft); padding-left: 6px; }
+#sheet .row button { min-width: 40px; height: 34px; padding: 0 8px; color: var(--paper-ink); transition: background 0.15s, color 0.15s; }
+#sheet .row button:hover { background: rgba(29, 27, 23, 0.08); }
+#sheet .row button.on { background: var(--paper-ink); color: var(--paper); }
+#sheet .row button:disabled { opacity: 0.25; cursor: default; background: none; }
 
 #reticle {
-  position: fixed; width: 54px; height: 54px; margin: -27px 0 0 -27px; border: 1px solid var(--ink); border-radius: 3px;
+  position: fixed; width: 54px; height: 54px; margin: -27px 0 0 -27px; border: 1px solid var(--ink);
   opacity: 0; pointer-events: none; transform: scale(1.5);
 }
+#reticle::before, #reticle::after { content: ''; position: absolute; left: 50%; top: 50%; background: var(--sig); }
+#reticle::before { width: 9px; height: 1px; margin: 0 0 0 -4.5px; }
+#reticle::after { width: 1px; height: 9px; margin: -4.5px 0 0 0; }
 #reticle.show { animation: reticle 0.9s ease forwards; }
 @keyframes reticle {
   0% { opacity: 0; transform: scale(1.5); }
@@ -86,15 +135,31 @@ body.bare #dock { transform: translate(-50%, 12px); }
 }
 
 #debug {
-  position: fixed; right: 10px; top: 10px; margin: 0; padding: 8px 10px; font: 11px/1.45 ui-monospace, Menlo, monospace;
-  color: #d6ffd6; background: rgba(0, 0, 0, 0.55); border-radius: 6px; pointer-events: none; white-space: pre;
+  position: fixed; left: 10px; bottom: 70px; margin: 0; padding: 8px 10px; font: 11px/1.45 ui-monospace, Menlo, monospace;
+  color: #d6ffd6; background: rgba(0, 0, 0, 0.55); pointer-events: none; white-space: pre; z-index: 9;
 }
 
-@media (max-width: 480px) {
-  #dock button { padding: 0 9px; }
-  #ring { width: 104px; }
-  .rule { margin: 0 1px; }
+@media (max-width: 640px) {
+  :root { --m: max(14px, env(safe-area-inset-top)); --sheet-top: 46px; --sheet-side: 12px; --sheet-foot: 232px; }
+  .mark { width: 16px; height: 16px; }
+  #readout { left: calc(var(--m) + 10px); top: calc(var(--m) + 10px); font-size: 10px; line-height: 17px; }
+  #readout .wide { display: none; }
+  #label { left: calc(var(--m) + 10px); right: auto; top: calc(var(--m) + 52px); text-align: left; max-width: none; }
+  #kind { display: none; }
+  #name { font-size: 36px; }
+  #acts { top: auto; bottom: calc(var(--m) + 4px); right: calc(var(--m) + 6px); transform: none; flex-direction: row; gap: 8px; }
+  #acts button { padding: 0; height: 48px; }
+  #acts kbd { display: none; }
+  #acts .nov .g { padding: 0 14px; }
+  #lens { left: calc(var(--m) + 10px); bottom: calc(var(--m) + 2px); }
+  #lens span { display: none; }
+  #lens i { margin-left: 8px; }
+  #sheet .head .title { display: none; }
+  #sheet .foot { flex-direction: column; gap: 12px; padding-top: 16px; }
+  #sheet .controls { align-items: flex-start; }
+  #sheet .row .k { text-align: left; min-width: 34px; }
+  #sheet .row button { min-width: 36px; height: 40px; padding: 0 5px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .chrome, #name, #stops, #stage { transition: none; }
+  .chrome, #stage, #sheet, #sheet > * { transition: none; }
 }

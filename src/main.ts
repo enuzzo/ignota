@@ -8,7 +8,8 @@ import { applyLens, depthOfField, framingDistance, lens, lensUniforms, stackFact
 import { Pacer, TIERS, type Tier } from './render/pacer';
 import { FOCUS_RANGE, frameHeight, moteField, post, renderFrame, shapeAperture } from './render/pipeline';
 import { camera, fitShadow, initStage, isWebGPU, renderer, scene, setStudio } from './render/stage';
-import { initUi, setLabel, showReticle } from './ui/ui';
+import { initUi, setSpecimen, showReticle } from './ui/ui';
+import { composePlate } from './ui/plate';
 
 const query = new URLSearchParams(location.search);
 const debug = query.has('debug');
@@ -66,7 +67,7 @@ function show(genome: Genome, record = true) {
   moteField.setCount(q.motes * (0.4 + genome.habitat.murk * 0.6));
   post.focusPoint.value.set(0.5, 0.5);
   placeCamera();
-  setLabel(label(genome), creature.palette.night);
+  setSpecimen({ name: label(genome), seeds: genome.seeds, night: creature.palette.night });
   if (record) {
     history.replaceState(null, '', toHash(genome));
     if (genome.seeds.length === 1 && seen[seen.length - 1] !== genome.seeds[0]) seen.push(genome.seeds[0]);
@@ -102,15 +103,22 @@ function tap(x: number, y: number) {
 }
 
 function saveStill() {
-  const name = creature ? label(creature.genome).toLowerCase().replace(/[^a-z0-9]+/g, '-') : 'ignota';
-  renderer.domElement.toBlob((blob) => {
+  if (!creature) return;
+  const genome = creature.genome;
+  const name = label(genome).toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  // Copied in the frame that drew it: the drawing buffer is not kept after it.
+  const frame = document.createElement('canvas');
+  frame.width = renderer.domElement.width;
+  frame.height = renderer.domElement.height;
+  frame.getContext('2d')?.drawImage(renderer.domElement, 0, 0);
+  void composePlate(frame, { name: label(genome), seeds: genome.seeds, night: creature.palette.night }).then((blob) => {
     if (!blob) return;
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `${name}.png`;
+    a.download = `${name}.jpg`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-  }, 'image/png');
+  });
 }
 
 function step(dt: number) {
