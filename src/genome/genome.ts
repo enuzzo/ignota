@@ -1,7 +1,7 @@
 import { drawFor, mixSeeds, type Draw } from './hash';
 
 /**
- * The genome: six independent genes. A creature is fully described by it, and it is fully
+ * The genome: seven independent genes. A creature is fully described by it, and it is fully
  * derived from a seed (or from two seeds, for a cross). Field names are part of the format:
  * renaming one changes every existing creature.
  */
@@ -105,6 +105,34 @@ export interface MoveGene {
   field: number;
 }
 
+/**
+ * How the coat is shared out over the body: several kinds of element, each in its own zones
+ * (head crown, back, flanks, belly). Choices are stored as units and read through frozen
+ * tables in the builder (creature/coat.ts), so the gene never indexes a list that may grow.
+ */
+export interface OrganGene {
+  /** Kinds of element on the body, 2 to 4. */
+  kinds: number;
+  /** Which zones share a kind: a unit read against the table for that many kinds. */
+  layout: number;
+  /** One unit per slot, choosing that slot's kind from the slot's pool. */
+  first: number;
+  second: number;
+  third: number;
+  fourth: number;
+  /** Shares of short stubs and of tall elements within every coat. */
+  stubs: number;
+  tall: number;
+  /** Element budget, 0 sparse to 1 dense. */
+  density: number;
+  /** How far the slots after the first lean to the pattern colour, 0 to 1. */
+  tone: number;
+  /** Seed of the wandering borders between zones. */
+  borders: number;
+  /** Carpet of grains in the gaps, 0 sparse to 1 full. */
+  carpet: number;
+}
+
 export interface Genome {
   /** The label: one seed for a species, two for a cross. */
   seeds: [number] | [number, number];
@@ -114,6 +142,7 @@ export interface Genome {
   palette: PaletteGene;
   habitat: HabitatGene;
   move: MoveGene;
+  organs: OrganGene;
 }
 
 const bodyGene = (d: Draw): BodyGene => ({
@@ -179,6 +208,21 @@ const moveGene = (d: Draw): MoveGene => ({
   field: d.int('field', 0, 0x7fffffff),
 });
 
+const organGene = (d: Draw): OrganGene => ({
+  kinds: d.int('kinds', 2, 4),
+  layout: d.unit('layout'),
+  first: d.unit('first'),
+  second: d.unit('second'),
+  third: d.unit('third'),
+  fourth: d.unit('fourth'),
+  stubs: d.range('stubs', 0.1, 0.3),
+  tall: d.range('tall', 0.05, 0.18),
+  density: d.unit('density'),
+  tone: d.unit('tone'),
+  borders: d.int('borders', 0, 0x7fffffff),
+  carpet: d.range('carpet', 0.5, 1),
+});
+
 /** Seeds are shown and shared as plain numbers of at most six digits. */
 export const SEED_MAX = 999999;
 
@@ -196,6 +240,7 @@ export function fromSeed(seed: number): Genome {
     palette: paletteGene(drawFor(seed, 'palette')),
     habitat: habitatGene(drawFor(seed, 'habitat')),
     move: moveGene(drawFor(seed, 'move')),
+    organs: organGene(drawFor(seed, 'organs')),
   };
 }
 
@@ -228,6 +273,9 @@ export function cross(a: number, b: number): Genome {
   cover.count = Math.round(cover.count);
   cover.down = Math.round(cover.down);
   cover.whorls = Math.round(cover.whorls);
+  const organs = inherit('organs', ga.organs, gb.organs);
+  organs.kinds = Math.round(organs.kinds);
+  organs.borders = Math.round(organs.borders);
   const body = inherit('body', ga.body, gb.body);
   body.ribs = Math.round(body.ribs);
   body.lobes = Math.round(body.lobes);
@@ -246,6 +294,7 @@ export function cross(a: number, b: number): Genome {
     palette,
     habitat: inherit('habitat', ga.habitat, gb.habitat),
     move: inherit('move', ga.move, gb.move),
+    organs,
   };
 }
 
