@@ -147,7 +147,9 @@ export function dressBody(plan: Plan, genome: Genome, key: number): Coat {
       }
     }
     const role = zone.tones ? zone.tones[Math.floor(unitAt(key, site.id, 10) * zone.tones.length)] : tone[zone.slot] ?? 0;
-    elements.push(element(site, kind, width, length, zone.slot, role, key, axis));
+    const placed = element(site, kind, width, length, zone.slot, role, key, axis);
+    placed.motion = zone.motion ?? 0;
+    elements.push(placed);
   }
   lap('place');
 
@@ -205,7 +207,9 @@ function setRing(ring: Ring, r: number, plan: Plan, key: number, tone: number[],
     const l = Math.hypot(x, y, z) || 1;
     x /= l; y /= l; z /= l;
     axis[0] = x; axis[1] = y; axis[2] = z;
-    out.push(element(site, ring.kind, ring.width, length, ring.slot, tone[ring.slot] ?? 0, key, axis));
+    const placed = element(site, ring.kind, ring.width, length, ring.slot, ring.tone ?? tone[ring.slot] ?? 0, key, axis);
+    placed.motion = ring.motion ?? 0;
+    out.push(placed);
   }
 }
 
@@ -324,6 +328,7 @@ function element(site: Site, kind: ElementKind, width: number, length: number, s
     rand: unitAt(key, site.id, 6),
     rank: unitAt(key, site.id, 7),
     look: [tone, slot < 0 ? 0.3 : 1, def.stiff, a.f],
+    motion: 0,
     alive: true,
   };
 }

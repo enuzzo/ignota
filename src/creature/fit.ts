@@ -23,6 +23,8 @@ export interface Element {
   rank: number;
   /** (pattern colour share, tip reach, stiffness, unused). */
   look: [number, number, number, number];
+  /** How it moves of its own accord (motion/sway.ts ORGAN_MOTION): 0 only with the water. */
+  motion: number;
   alive: boolean;
 }
 

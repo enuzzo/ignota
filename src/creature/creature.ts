@@ -2,7 +2,7 @@ import { Box3, BufferAttribute, type BufferGeometry, Group, InstancedBufferAttri
 import { planKind, planPlace, type Genome, type PlanKind } from '../genome/genome';
 import { buildGarden, FLORA_FAMILIES } from '../flora/garden';
 import { drawWaves, setWaves, type Wave } from '../motion/field';
-import { sway } from '../motion/sway';
+import { setMotion, sway } from '../motion/sway';
 import { creatureKey, dressBody } from './coat';
 import { ELEMENTS, elementGeometry, type ElementKind } from './elements';
 import type { Element } from './fit';
@@ -76,6 +76,7 @@ function coatMesh(kind: ElementKind, variant: number, list: Element[]): Mesh {
     data.set([e.length, e.radius, e.site.at.g, e.rand], o + 9);
     data.set([e.site.at.g, e.site.around], o + 13);
     data.set(e.look, o + 15);
+    data[o + 19] = e.motion;
   });
   const buffer = new InstancedInterleavedBuffer(data, STRIDE, 1);
   const instanced: Record<string, InterleavedBufferAttribute | InstancedBufferAttribute> = {
@@ -85,6 +86,7 @@ function coatMesh(kind: ElementKind, variant: number, list: Element[]): Mesh {
     iParams: new InterleavedBufferAttribute(buffer, 4, 9),
     iAlong: new InterleavedBufferAttribute(buffer, 2, 13),
     iLook: new InterleavedBufferAttribute(buffer, 4, 15),
+    iMotion: new InterleavedBufferAttribute(buffer, 1, 19),
     // Written later, when the occlusion is worked out.
     iShade: new InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3),
   };
@@ -113,6 +115,8 @@ function capsuleOf(e: Element): Capsule {
 export function buildCreature(genome: Genome): Creature {
   // Alien flora is a garden of plants, not a body with a coat (flora/garden.ts).
   if (planKind(genome.plan) === 'flora') {
+    // No bell, coil or organ beat of a marine plan may linger on the plants.
+    setMotion();
     return buildGarden(genome, FLORA_FAMILIES[Math.min(Math.floor(planPlace(genome.plan) * FLORA_FAMILIES.length), FLORA_FAMILIES.length - 1)]);
   }
   const started = performance.now();
@@ -177,6 +181,7 @@ export function buildCreature(genome: Genome): Creature {
   const size = Math.max(extent.x, extent.y, extent.z);
   const reach = 0.5 * extent.length();
 
+  setMotion(plan.motion);
   const waves = drawWaves(genome.move.field, size * 0.85);
   setWaves(waves);
   sway.bodyLength.value = size * 0.85;

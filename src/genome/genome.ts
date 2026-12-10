@@ -172,7 +172,7 @@ export interface OrganGene {
 }
 
 /** Body plans. The plan gene stores a unit read against PLAN_FORMS, never an index. */
-export type PlanKind = 'swimmer' | 'tube' | 'bell' | 'trumpet' | 'urchin' | 'frond' | 'spiral' | 'flora';
+export type PlanKind = 'swimmer' | 'tube' | 'bell' | 'trumpet' | 'urchin' | 'frond' | 'spiral' | 'flora' | 'nudibranch';
 
 /**
  * Upper bounds of each plan on the plan gene's `form` unit. Frozen: a new plan must take its
@@ -182,9 +182,11 @@ export type PlanKind = 'swimmer' | 'tube' | 'bell' | 'trumpet' | 'urchin' | 'fro
 export const PLAN_FORMS: readonly [number, PlanKind][] = [
   // 2026-12-10: the spiral (the reference's signature) took the first half of the swimmer's
   // slice and the last eighth of every other slice: a fifth of all seeds.
-  [0.1, 'spiral'], [0.2, 'swimmer'],
+  // 2026-12-10: the nudibranch (sea slug, docs/FAUNA-NOTES.md) took the last two fifths of the
+  // swimmer's slice and the last third of the urchin's.
+  [0.1, 'spiral'], [0.16, 'swimmer'], [0.2, 'nudibranch'],
   [0.34, 'tube'], [0.36, 'spiral'], [0.5, 'bell'], [0.52, 'spiral'], [0.66, 'trumpet'], [0.68, 'spiral'],
-  [0.82, 'urchin'], [0.84, 'spiral'], [0.98, 'frond'], [1, 'spiral'],
+  [0.7733, 'urchin'], [0.82, 'nudibranch'], [0.84, 'spiral'], [0.98, 'frond'], [1, 'spiral'],
 ];
 
 /**
@@ -212,6 +214,22 @@ export interface PlanGene {
   skirt: number;
   /** Reach of hanging or trailing parts. */
   reach: number;
+  /**
+   * Fields below were appended on 2026-12-10 for the real families (docs/FAUNA-NOTES.md);
+   * nothing above moved.
+   */
+  /** Which real family a plan draws on: a unit read against that plan's own frozen table. */
+  family: number;
+  /** Raup's whorl expansion rate W, as a unit each spiral family maps to its own range. */
+  whorl: number;
+  /** Raup's distance D of the generating curve from the axis (0 involute, 1 an open coil). */
+  gap: number;
+  /** Raup's translation T along the axis (0 flat like an ammonite, 1 a tall turret). */
+  rise: number;
+  /** Shape of the generating curve (round, oval, keeled, lobed). */
+  curve: number;
+  /** Below a fixed threshold the animal stays true to its family; above, it is altered. */
+  oddity: number;
 }
 
 export function planKind(gene: PlanGene): PlanKind {
@@ -339,6 +357,12 @@ const planGene = (d: Draw): PlanGene => ({
   lean: d.unit('lean'),
   skirt: d.unit('skirt'),
   reach: d.unit('reach'),
+  family: d.unit('family'),
+  whorl: d.unit('whorl'),
+  gap: d.unit('gap'),
+  rise: d.unit('rise'),
+  curve: d.unit('curve'),
+  oddity: d.unit('oddity'),
 });
 
 /** Seeds are shown and shared as plain numbers of at most six digits. */
@@ -408,7 +432,8 @@ export function cross(a: number, b: number): Genome {
   // The plan is inherited whole: a blended form unit would land on a third plan. Its
   // proportions may still blend.
   const planParent = d.unit('plan') < 0.5 ? ga.plan : gb.plan;
-  const plan = { ...inherit('plan.shape', ga.plan, gb.plan), form: planParent.form };
+  // The family and its alteration come with the form, for the same reason.
+  const plan = { ...inherit('plan.shape', ga.plan, gb.plan), form: planParent.form, family: planParent.family, oddity: planParent.oddity };
   // The livery family and the organs' treatment come whole from one parent: a blended unit
   // would land on a third family.
   const pattern = inherit('pattern', ga.pattern, gb.pattern);

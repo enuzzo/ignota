@@ -163,7 +163,9 @@ export class Behaviour {
     sway.tap.value.set(this.tapAge, Math.max(0, 1 - this.tapAge / 3), 0, 0);
     // Touched, a sessile animal draws in fast, holds a moment, then opens again over seconds.
     const withdrawn = sessile && this.tapAge < 1.4;
-    this.retract += ((withdrawn ? 1 : 0) - this.retract) * (1 - Math.exp(-dt / (withdrawn ? 0.18 : 1.1)));
+    // Out fast (a fifth of a second), back slowly (about three seconds to open; real anemones
+    // take tens of seconds, MOTION-MATH.md, shortened so the viewer sees it reopen).
+    this.retract += ((withdrawn ? 1 : 0) - this.retract) * (1 - Math.exp(-dt / (withdrawn ? 0.18 : 1.6)));
     sway.retract.value = this.retract;
   }
 }

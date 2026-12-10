@@ -1,5 +1,5 @@
 import { Vector3, Vector4 } from 'three/webgpu';
-import { Fn, abs, atan, pow, cos, cross, dot, exp, float, fract, max, min, normalize, select, sin, smoothstep, sqrt, uniform, uniformArray, vec3 } from 'three/tsl';
+import { Fn, abs, atan, attribute, pow, cos, cross, dot, exp, float, fract, max, min, normalize, select, sign, sin, smoothstep, sqrt, step, uniform, uniformArray, vec3 } from 'three/tsl';
 import { fieldNode } from './field';
 import type { N } from '../tsl';
 
@@ -35,7 +35,66 @@ export const sway = {
   /** How far a sessile animal has drawn in (0 open, 1 withdrawn): the flesh contracts and the
    * organs shorten. */
   retract: uniform(0),
+  /** Plan motions (setMotion), all from published models (docs/MOTION-MATH.md). */
+  /** Organ beat: (rate Hz, waves round a ring, waves along the body, amplitude). */
+  beat: uniform(new Vector4(0, 0, 0, 0)),
+  /** Axis the rings and rows turn about (through the origin), and the power stroke's share of a beat. */
+  beatAxis: uniform(new Vector4(0, 1, 0, 0.33)),
+  /** Oscillating surge felt by rooted organs: (direction x, direction z, amplitude, rad/s). */
+  surge: uniform(new Vector4(0, 0, 0, 0)),
+  /** Feeding: (period s, depth, unused, unused). */
+  feed: uniform(new Vector4(30, 0, 0, 0)),
+  /** Bell: (on, rim radius, waves round the margin, margin amplitude). */
+  bell: uniform(new Vector4(0, 1, 8, 0)),
+  /** Coil breathing: (axis xyz, amplitude rad) and (point on the axis xyz, rad/s). */
+  coil: uniform(new Vector4(0, 1, 0, 0)),
+  coilAt: uniform(new Vector4(0, 0, 0, 0)),
+  /** Margin undulation of a flat body lying along x: (amplitude, rad per unit along x, rad/s, half width). */
+  margin: uniform(new Vector4(0, 0, 0, 1)),
 };
+
+/**
+ * What an organ does of its own accord, stored per organ (iMotion). Frozen codes.
+ * 1: metachronal beat across a row (comb plates, cilia): power stroke along the row.
+ * 2: flick in its own plane (radioles, pinnules, crinoid arms).
+ * 3: a cantilever in oscillating flow, curling in to feed now and then (anemone tentacles).
+ * 4: sways along the body with a wave running down it (cerata).
+ */
+export const ORGAN_MOTION = { beat: 1, flick: 2, surge: 3, sway: 4 } as const;
+
+/** Plan motions, in creature space. Absent parts are off. */
+export interface MotionSpec {
+  /** Axis rings and rows turn about, through the origin. */
+  axis?: [number, number, number];
+  /** Organ beat: rate Hz, waves round a ring, waves along the body, amplitude, power share. */
+  beat?: { rate: number; around: number; along: number; amp: number; power: number };
+  /** Surge: horizontal direction (radians), amplitude, wave period s; feeding period s and depth. */
+  surge?: { angle: number; amp: number; period: number; feed: number; depth: number };
+  /** Bell pulse with a margin wave: rim radius, waves round the margin, margin amplitude. */
+  bell?: { rim: number; waves: number; amp: number };
+  /** Coil breathing: axis, a point on it, amplitude rad at the far end, period s. */
+  coil?: { axis: [number, number, number]; at: [number, number, number]; amp: number; period: number };
+  /** Margin undulation along x: amplitude, waves over `length`, frequency Hz, half width. */
+  margin?: { amp: number; waves: number; length: number; rate: number; half: number };
+}
+
+/** Sets the plan motions of the creature on stage (all off when `spec` is absent). */
+export function setMotion(spec: MotionSpec = {}) {
+  const a = spec.axis ?? [0, 1, 0];
+  const b = spec.beat;
+  sway.beat.value.set(b?.rate ?? 0, b?.around ?? 0, b?.along ?? 0, b?.amp ?? 0);
+  sway.beatAxis.value.set(a[0], a[1], a[2], b?.power ?? 0.33);
+  const s = spec.surge;
+  sway.surge.value.set(Math.cos(s?.angle ?? 0), Math.sin(s?.angle ?? 0), s?.amp ?? 0, (Math.PI * 2) / (s?.period ?? 8));
+  sway.feed.value.set(s?.feed ?? 30, s?.feed ? s.depth : 0, 0, 0);
+  const bl = spec.bell;
+  sway.bell.value.set(bl ? 1 : 0, bl?.rim ?? 1, bl?.waves ?? 8, bl?.amp ?? 0);
+  const c = spec.coil;
+  sway.coil.value.set(c?.axis[0] ?? 0, c?.axis[1] ?? 1, c?.axis[2] ?? 0, c?.amp ?? 0);
+  sway.coilAt.value.set(c?.at[0] ?? 0, c?.at[1] ?? 0, c?.at[2] ?? 0, (Math.PI * 2) / (c?.period ?? 10));
+  const m = spec.margin;
+  sway.margin.value.set(m?.amp ?? 0, m ? (Math.PI * 2 * m.waves) / m.length : 0, (Math.PI * 2) * (m?.rate ?? 0), m?.half ?? 1);
+}
 
 /**
  * Draws the current for a creature from its seed: four long waves, half to nine tenths of the
@@ -72,7 +131,22 @@ const UP = vec3(0, 0, 1);
  * One contraction cycle, `x` in 0..1: a quick squeeze, a slower release, then a rest.
  * Smooth at both ends so that nothing kicks when a stroke starts.
  */
-const pulseShape = (x: N): N => smoothstep(0, 0.28, x).mul(float(1).sub(smoothstep(0.28, 0.8, x)));
+const pulseShape = (x: N): N => smoothstep(0, 0.3, x).mul(float(1).sub(smoothstep(0.3, 0.78, x)));
+
+/**
+ * One beat of a cilium or comb plate, `x` in cycles: a fast power stroke from +1 to -1 over the
+ * first `p` of the cycle, then a slow recovery back (MOTION-MATH.md, metachronal waves).
+ */
+const beatShape = (x: N, p: N): N => {
+  const f = fract(x);
+  return select(f.lessThan(p), cos(f.div(p).mul(Math.PI)), cos(f.sub(p).div(float(1).sub(p)).mul(Math.PI)).negate());
+};
+
+/** `v` without its component along unit `a`, normalised (zero stays near zero). */
+const perpTo = (v: N, a: N): N => {
+  const w = v.sub(a.mul(dot(v, a)));
+  return w.div(max(w.length(), 1e-4));
+};
 
 /** Stroke angle at `u` along the body (0 head, 1 tail), optionally seen `delay` radians late. */
 const strokeAngle = (u: N, delay: N = float(0)): N => u.mul(sway.stroke.z).mul(Math.PI * 2).sub(sway.stroke.x).add(delay);
@@ -85,13 +159,32 @@ const strokeEnvelope = (u: N): N => float(0.22).add(u.mul(u).mul(0.78));
  * `centre`: the point it contracts towards, `free`: 0 where the body is anchored (a foot, a
  * pebble: it neither strokes, drifts nor draws in), 1 free.
  */
-export const bodyPoint = Fn(([p, u, centre, free]: N[]) => {
+export const bodyPoint = Fn(([rest, u, centre, free]: N[]) => {
+  // Coil breathing: the coil winds and unwinds about its axis, more towards its far end, like
+  // a spring that tightens (a logarithmic spiral whose turn grows with arc length).
+  const k = sway.coil.xyz, c = sway.coilAt.xyz;
+  const turnBy = sway.coil.w.mul(sin(sway.time.mul(sway.coilAt.w))).mul(u).mul(free);
+  const v = rest.sub(c);
+  const p = c.add(v.mul(cos(turnBy)).add(cross(k, v).mul(sin(turnBy))).add(k.mul(dot(k, v)).mul(float(1).sub(cos(turnBy)))));
   const drift = fieldNode(p, sway.time).mul(sway.fieldAmp).mul(float(0.45).add(u.mul(0.55)));
   const angle = strokeAngle(u);
   const reach = sway.stroke.y.mul(strokeEnvelope(u));
   const stroke = SIDE.mul(sin(angle)).add(UP.mul(sin(angle.add(1.1)).mul(0.3))).mul(reach);
-  const squeeze = pulseShape(fract(sway.pulse.x.sub(u.mul(sway.pulse.z)))).mul(sway.pulse.y).add(sway.retract.mul(0.16));
-  return p.add(drift.add(stroke).add(p.sub(centre).mul(squeeze.negate())).mul(free));
+  const beat = pulseShape(fract(sway.pulse.x.sub(u.mul(sway.pulse.z)))).mul(sway.pulse.y);
+  const squeeze = beat.add(sway.retract.mul(0.16));
+  // A bell rows: its margin swings in hard and the bell lengthens, the apex hardly moves; a
+  // slow wave runs round the margin (bell flexion with a phase lag, Dabiri and Costello).
+  const flip = sign(sway.bell.y), rim = abs(sway.bell.y), rho = sqrt(p.x.mul(p.x).add(p.z.mul(p.z)));
+  const marginW = smoothstep(rim.mul(0.2), rim, rho);
+  const radialIn = vec3(p.x, 0, p.z).mul(beat.mul(float(0.25).add(marginW.mul(1.1))).add(sway.retract.mul(0.12)).negate());
+  const theta = atan(p.z, p.x);
+  const marginWave = sin(theta.mul(sway.bell.z).sub(sway.time.mul(1.1))).mul(sway.bell.w).mul(marginW.mul(marginW));
+  const bellMove = radialIn.add(vec3(0, beat.mul(marginW).mul(rim).mul(-0.12).add(marginWave).mul(flip), 0));
+  const contract = select(sway.bell.x.greaterThan(0.5), bellMove, p.sub(centre).mul(squeeze.negate()));
+  // A flat body's margin ripples: a travelling wave along it, growing to the edge (Pseudoceros).
+  const edge = smoothstep(sway.margin.w.mul(0.35), sway.margin.w, abs(p.z));
+  const ripple = vec3(0, sin(p.x.mul(sway.margin.y).sub(sway.time.mul(sway.margin.z)).add(select(p.z.greaterThan(0), float(0), float(1.3)))).mul(sway.margin.x).mul(edge), 0);
+  return rest.add(p.sub(rest).add(drift.add(stroke).add(contract).add(ripple).mul(free)));
 });
 
 /** Rotates `v` by the turn that takes unit vector `a` onto unit vector `b`. */
@@ -166,7 +259,31 @@ export function elementPoint(input: ElementInputs): { position: N; normal: N } {
   const ripple = exp(ring.mul(ring).negate()).mul(exp(age.div(0.7).negate())).mul(sway.tap.y);
   const touch = away.div(max(distance, 0.001)).mul(ripple).mul(1.6);
 
-  const push: N = eddy.add(whip).add(drag).add(touch);
+  // What the organ does of its own accord (ORGAN_MOTION), seen as late as the rest.
+  const motion = attribute('iMotion', 'float') as N;
+  const along = attribute('iAlong', 'vec2') as N;
+  const B = sway.beatAxis.xyz;
+  const radialOut = root.sub(B.mul(dot(root, B)));
+  const cycles = now.mul(sway.beat.x).sub(along.y.mul(sway.beat.y).div(Math.PI * 2)).sub(along.x.mul(sway.beat.z)).add(rand.mul(0.06));
+  const stroke1 = beatShape(cycles, sway.beatAxis.w).mul(sway.beat.w);
+  const isBeat = step(0.5, motion).mul(step(motion, 1.5));
+  const isFlick = step(1.5, motion).mul(step(motion, 2.5));
+  const isSurge = step(2.5, motion).mul(step(motion, 3.5));
+  const isSway = step(3.5, motion);
+  const rowDir = perpTo(cross(B, radialOut), axis);
+  const flickDir = perpTo(perpTo(B, axis).add(perpTo(radialOut, axis)), axis);
+  // A cantilever in waves: the water goes to and fro, the tip lags the root (MOTION-MATH.md,
+  // Keulegan-Carpenter and reconfiguration); now and then a sector curls in to feed and opens
+  // again slowly, the curl running round the disc.
+  const sea = vec3(sway.surge.x, 0, sway.surge.y).mul(sin(now.mul(sway.surge.w).add(rand.mul(0.4))).mul(sway.surge.z));
+  const feedX = fract(now.div(sway.feed.x).sub(along.y.div(Math.PI * 2).mul(0.3)));
+  const curl = smoothstep(0, 0.07, feedX).mul(float(1).sub(smoothstep(0.14, 0.6, feedX))).mul(sway.feed.y);
+  const inward = perpTo(B.mul(0.6).sub(radialOut.div(max(radialOut.length(), 1e-4))), axis).mul(curl);
+  const own = rowDir.mul(stroke1).mul(isBeat)
+    .add(flickDir.mul(stroke1).mul(isFlick))
+    .add(sea.add(inward).mul(isSurge))
+    .add(perpTo(B, axis).mul(sin(cycles.mul(Math.PI * 2))).mul(sway.beat.w).mul(isSway));
+  const push: N = eddy.add(whip).add(drag).add(touch).add(own);
   // Only the part of the push across the element bends it; the rest would stretch it.
   // Supple organs give to the water far more than stiff ones.
   const across = push.sub(axis.mul(dot(push, axis))).mul(sway.flex).mul(supple.mul(1.4).add(0.4));
