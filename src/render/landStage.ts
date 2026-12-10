@@ -1,9 +1,9 @@
-import { Vector3, type Node } from 'three/webgpu';
+import { Vector3 } from 'three/webgpu';
 import { fog, rangeFogFactor, uniform } from 'three/tsl';
 import type { Palette } from '../creature/palette';
 import { buildGround, SURFACES, type Ground, type Surface } from './ground';
 import { LAND_RIGS, landBackdrop, landBackdropNode, setLandBackdrop, type LandRig } from './land';
-import { fill, fitShadow, key, scene, setStudio, studio } from './stage';
+import { fill, fitShadow, key, scene, setHabitat, setStudio } from './stage';
 import type { N } from '../tsl';
 
 /**
@@ -12,7 +12,8 @@ import type { N } from '../tsl';
  * and a haze fades the ground's far edge into it. Leaving land puts every number back as the
  * studio left it, so the aquatic picture is exactly what it was.
  *
- * Kept out of stage.ts (the studio session's file): it only sets what stage.ts exports.
+ * The studio's own switch (stage.ts setHabitat) swaps rig numbers, backdrop and shadow cover;
+ * this file adds the ground, the haze, the key's colour and the ground bounce.
  */
 
 const query = new URLSearchParams(location.search);
@@ -20,8 +21,7 @@ const forced = (['A', 'B', 'C'] as const).find((k) => k === query.get('terra'));
 /** The land rig in use. 'A' until the owner's choice lands; ?terra= forces one to compare. */
 let rigName: keyof typeof LAND_RIGS = forced ?? 'A';
 
-type StudioNumbers = Pick<typeof studio, 'keyFrom' | 'keyDistance' | 'keySize' | 'keyLight' | 'backFrom' | 'backLight' | 'environment' | 'keySoft' | 'backSoft'>;
-let saved: { studio: StudioNumbers; keyColour: number; background: Node | null } | null = null;
+let savedKeyColour: number | null = null;
 let ground: Ground | null = null;
 const fogRange = { near: uniform(10), far: uniform(40) };
 let reach = 2.2;
@@ -47,21 +47,19 @@ export function refreshLand() {
  * `lowest` (group space, upright). `surfaceUnit` picks the ground; `key` seeds its relief.
  */
 export function enterLand(palette: Palette, radius: number, lowest: number, surfaceUnit: number, seed: number, shadowSize: number): Surface {
-  if (!saved) {
-    saved = {
-      studio: { keyFrom: studio.keyFrom.clone(), keyDistance: studio.keyDistance, keySize: studio.keySize, keyLight: studio.keyLight, backFrom: studio.backFrom.clone(), backLight: studio.backLight, environment: studio.environment, keySoft: studio.keySoft, backSoft: studio.backSoft },
-      keyColour: key.color.getHex(),
-      background: scene.backgroundNode ?? null,
-    };
-  }
+  if (savedKeyColour === null) savedKeyColour = key.color.getHex();
   reach = radius;
   const r = rig();
   setStudio({ ...palette, night: false });
-  Object.assign(studio, { keyFrom: r.keyFrom.clone(), keyDistance: r.keyDistance, keySize: r.keySize, keyLight: r.keyLight, backFrom: r.backFrom.clone(), backLight: r.backLight, environment: r.environment, keySoft: 1.4, backSoft: 1.2 });
+  setHabitat('terrestrial', {
+    rig: { keyFrom: r.keyFrom, keyDistance: r.keyDistance, keySize: r.keySize, keyLight: r.keyLight, backFrom: r.backFrom, backLight: r.backLight, environment: r.environment, keySoft: 1.4, backSoft: 1.2 },
+    backdrop: landBackdropNode(),
+    // The contact shadow only has to reach the ground just round the foot: a tight cover keeps it crisp.
+    cover: 1.6,
+  });
   key.color.set(r.keyColour);
   fitShadow(radius, shadowSize);
   setLandBackdrop(r);
-  scene.backgroundNode = landBackdropNode();
   scene.fogNode = (fog as N)(landBackdrop.low, (rangeFogFactor as N)(fogRange.near, fogRange.far));
 
   if (ground) { scene.remove(ground.mesh); ground.dispose(); }
@@ -74,13 +72,11 @@ export function enterLand(palette: Palette, radius: number, lowest: number, surf
   return surface;
 }
 
-/** Back to water: every studio number as it was. */
+/** Back to water: the studio puts its own rig and backdrop back. */
 export function leaveLand(palette: Palette, radius: number, shadowSize: number) {
   if (ground) { scene.remove(ground.mesh); ground.dispose(); ground = null; }
-  if (!saved) return;
-  Object.assign(studio, { ...saved.studio, keyFrom: saved.studio.keyFrom.clone(), backFrom: saved.studio.backFrom.clone() });
-  key.color.setHex(saved.keyColour);
-  scene.backgroundNode = saved.background;
+  setHabitat('aquatic');
+  if (savedKeyColour !== null) key.color.setHex(savedKeyColour);
   scene.fogNode = null;
   setStudio(palette);
   fitShadow(radius, shadowSize);
