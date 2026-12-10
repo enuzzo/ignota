@@ -138,8 +138,15 @@ function groundMesh(rand: Rand, reach: number, mound: number): Mesh {
   return mesh;
 }
 
+/**
+ * On land the stage brings its own ground (render/landStage.ts), level at the garden's foot:
+ * the garden then draws no ground of its own and roots everything at y = 0.
+ */
+let onLand = false;
+
 /** Height of the ground under (x, z), matching groundMesh near the middle (for rooting). */
 function groundAt(rand: Rand, mound: number, x: number, z: number): number {
+  if (onLand) return 0;
   const p0 = rand(0, 7) * 6, p1 = rand(1, 7) * 6;
   return mound * 0.14 * Math.exp(-(x * x + z * z) / 0.3) + 0.02 * Math.sin(x * 3.1 + p0) * Math.sin(z * 2.7 + p1) + 0.008 * Math.sin(x * 11 + z * 7 + p1);
 }
@@ -617,6 +624,7 @@ export function buildGarden(genome: Genome, family: FloraFamily): Creature {
   const started = performance.now();
   const key = (creatureKey(genome) ^ 0x6a09e667) >>> 0;
   const rand: Rand = (i, slot = 0) => unitAt(key, i, slot);
+  onLand = genome.habitat.kind === 'terrestrial';
   const built = BUILDERS[family](rand, genome);
 
   const space = new Group();
@@ -625,7 +633,7 @@ export function buildGarden(genome: Genome, family: FloraFamily): Creature {
   flora.groundReach.value = groundReach;
   const mound = family === 'tuft' ? 1 : family === 'maw' ? 0.3 : 0.6;
   const groundParts: Part[] = [pebbles(rand, family === 'maw' ? 90 : 40, 0.6, mound)];
-  const meshes: Mesh[] = [groundMesh(rand, groundReach, mound), ...built.still];
+  const meshes: Mesh[] = [...(onLand ? [] : [groundMesh(rand, groundReach, mound)]), ...built.still];
   const parts = [...built.parts, ...groundParts];
   for (const mesh of meshes) space.add(mesh);
   for (const p of parts) space.add(p.mesh);
