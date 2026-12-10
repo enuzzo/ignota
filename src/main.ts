@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { buildCreature, type Creature } from './creature/creature';
 import { cross, fromHash, fromSeed, label, newSeed, toHash, type Genome } from './genome/genome';
 import { Behaviour } from './motion/behaviour';
-import { sway } from './motion/sway';
+import { setCurrent, sway } from './motion/sway';
 import { applyLens, depthOfField, framingDistance, lens, lensUniforms, stackFactor } from './render/lens';
 import { Pacer, TIERS, type Tier } from './render/pacer';
 import { FOCUS_RANGE, frameHeight, moteField, post, renderFrame, shapeAperture } from './render/pipeline';
@@ -17,9 +17,9 @@ const debug = query.has('debug');
 
 /** What each quality tier draws. Lower tiers thin out, shrink or shorten; none drops frames. */
 const QUALITY: Record<Tier, { taps: number; blur: number; shadow: number; density: number; motes: number; ratio: number }> = {
-  high: { taps: 48, blur: 44, shadow: 2048, density: 1, motes: 1100, ratio: 1.5 },
-  medium: { taps: 32, blur: 32, shadow: 1024, density: 0.7, motes: 750, ratio: 1.5 },
-  low: { taps: 20, blur: 20, shadow: 512, density: 0.42, motes: 420, ratio: 1.15 },
+  high: { taps: 48, blur: 44, shadow: 2048, density: 1, motes: 520, ratio: 1.5 },
+  medium: { taps: 32, blur: 32, shadow: 1024, density: 0.7, motes: 380, ratio: 1.5 },
+  low: { taps: 20, blur: 20, shadow: 512, density: 0.42, motes: 220, ratio: 1.15 },
 };
 
 let creature: Creature | null = null;
@@ -59,13 +59,14 @@ function show(genome: Genome, record = true) {
   setStudio(creature.palette);
   setFlesh(creature.palette.skin, creature.palette.inner, creature.reach);
   sway.flex.value = 0.35 + genome.move.vigor * 0.35;
+  setCurrent(genome.seeds[0], creature.reach * 2, 0.6 + genome.habitat.current * 0.8, genome.cover.length * genome.body.length);
   const q = QUALITY[tier];
   creature.setDensity(q.density);
   fitShadow(creature.reach, q.shadow);
   const reach = creature.reach;
   moteField.uniforms.box.value.set(reach * 7.3, reach * 4.5, reach * 7.3);
   moteField.uniforms.reach.value = reach;
-  moteField.uniforms.level.value = 0.7;
+  moteField.uniforms.level.value = 0.55;
   moteField.tint(creature.palette.backdrop);
   moteField.setCount(q.motes * (0.4 + genome.habitat.murk * 0.6));
   post.focusPoint.value.set(0.5, 0.5);

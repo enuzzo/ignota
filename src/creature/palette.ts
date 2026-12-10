@@ -96,9 +96,9 @@ export function buildPalette(gene: PaletteGene): Palette {
   // Light that has crossed tissue comes out warm, towards the reds of blood and carotenoids.
   const warm = hue > 180 && hue < 330 ? hue + 0.5 * (((390 - hue) % 360) - 0) : hue + 0.5 * (((30 - hue + 540) % 360) - 180);
   const inner = oklch(0.6, 0.13, warm);
-  // Neutral studio with a faint cool cast whatever the animal: warm tissue on cool grey.
-  const cast = 235;
-  const backdrop = gene.night ? oklch(0.5 + gene.glow * 0.05, 0.008, cast) : oklch(0.86 + gene.glow * 0.03, 0.006, cast);
-  const backdropEdge = gene.night ? oklch(0.3, 0.007, cast) : oklch(0.68, 0.008, cast);
+  // Deep ocean water when dark: blue, lit from above and sinking to near black at the edges.
+  // When pale, a cool open water, blue-grey rather than studio paper.
+  const backdrop = gene.night ? oklch(0.33 + gene.glow * 0.04, 0.07, 238) : oklch(0.74 + gene.glow * 0.03, 0.028, 228);
+  const backdropEdge = gene.night ? oklch(0.15, 0.05, 252) : oklch(0.56, 0.035, 234);
   return { skin, mark, tip, inner, backdrop, backdropEdge, night: gene.night };
 }

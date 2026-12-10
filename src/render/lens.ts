@@ -27,7 +27,7 @@ export const lens = {
   stop: 8,
   blades: 9,
   /** Share of the short side of the frame that the subject fills when framed. */
-  fill: 0.86,
+  fill: 1.2,
 };
 
 /** What the shaders need to compute a circle of confusion. */
