@@ -1,4 +1,4 @@
-import { Fn, abs, dFdx, dFdy, float, interleavedGradientNoise, length, max, min, screenCoordinate, select, texture, uniform, vec2, vec3, vogelDiskSample } from 'three/tsl';
+import { Fn, dot, mix, float, interleavedGradientNoise, length, max, normalWorld, normalize, screenCoordinate, select, texture, uniform, vec2, vec3, vec4, vogelDiskSample } from 'three/tsl';
 import type { N } from '../tsl';
 
 /**
@@ -49,7 +49,7 @@ function makeFilter(lamp: Lamp, perspective: boolean, searchTaps: number, levels
   const toDistance = (d: N): N => (perspective ? n.mul(f).div(f.sub(d.mul(f.sub(n)))) : n.add(d.mul(f.sub(n))));
   const toDepth = (z: N): N => (perspective ? f.mul(z.sub(n)).div(z.mul(f.sub(n))) : z.sub(n).div(f.sub(n)));
 
-  return Fn(({ depthTexture, shadowCoord }: N) => {
+  return Fn(({ depthTexture, shadowCoord, shadow }: N) => {
     const lit = (at: N, z: N): N => texture(depthTexture, at).compare(toDepth(z));
     const uv0 = shadowCoord.xy;
     const z0 = toDistance(shadowCoord.z);
@@ -57,19 +57,37 @@ function makeFilter(lamp: Lamp, perspective: boolean, searchTaps: number, levels
     const span = perspective ? z0.mul(half).mul(2) : half.mul(2);
     const texelWorld = span.div(size);
 
-    // Receiver plane: how the distance changes across the map here. Bounded: at a grazing
-    // angle the plane would run away over the width of a penumbra.
-    const dx = (vec3 as N)(dFdx(uv0), dFdx(z0)), dy = (vec3 as N)(dFdy(uv0), dFdy(z0));
-    const det = dx.x.mul(dy.y).sub(dx.y.mul(dy.x));
-    const safe = select(abs(det).greaterThan(1e-12), det, 1e12);
-    const slope = vec2(dx.z.mul(dy.y).sub(dy.z.mul(dx.y)), dy.z.mul(dx.x).sub(dx.z.mul(dy.x))).div(safe);
-    const most = span.mul(4);
-    const grad = slope.mul(min(float(1), most.div(max(length(slope), 1e-6))));
-    // The mesh is flat between its vertices and the plane is not: at a grazing angle they part
-    // by a texel's worth times the slope.
-    const steep = min(length(grad).div(span), 10);
-    const tol = lamp.tolerance.add(texelWorld.mul(steep.mul(2.5).add(2)));
-    const planeAt = (o: N): N => z0.add(grad.dot(o)).sub(tol);
+    // Receiver plane from the surface's own normal, in the lamp's frame: where the lamp's ray
+    // through a texel meets the tangent plane. (Screen derivatives gave it per 2x2 block of
+    // pixels: on facets and at every edge it jumped, and each jump showed as a dark speck.)
+    // Shadow uv has y flipped from the lamp's view (three follows the WebGPU convention).
+    const view = uniform(shadow.camera.matrixWorldInverse) as N;
+    const ndc = (at: N): N => vec2(at.x.mul(2).sub(1), float(1).sub(at.y.mul(2)));
+    const toLamp = perspective ? (normalize as N)(vec3(ndc(uv0).mul(half), -1)).negate() : vec3(0, 0, 1);
+    const raw = (normalize as N)(view.mul(vec4(normalWorld, 0)).xyz);
+    // Not followed past 81 degrees from the lamp: the plane would run away over a penumbra
+    // (and a face turned from the lamp has no use for it).
+    const facing = (dot as N)(raw, toLamp);
+    const side = raw.sub(toLamp.mul(facing));
+    const tilted = (normalize as N)(side).mul(0.9887).add(toLamp.mul(0.15));
+    const nl: N = select(facing.lessThan(0.15), select(length(side).greaterThan(1e-4), tilted, toLamp), raw);
+    const planeAt0 = perspective
+      ? (o: N): N => {
+          const dir0 = vec3(ndc(uv0).mul(half), -1);
+          const dir = vec3(ndc(uv0.add(o)).mul(half), -1);
+          return z0.mul(dot(dir0, nl)).div(dot(dir, nl));
+        }
+      : (o: N): N => z0.add(dot(nl.xy, ndc(uv0.add(o)).sub(ndc(uv0)).mul(half)).div(nl.z));
+    // The mesh is flat between its vertices and the normal is not: at a grazing angle the two
+    // part by about a texel's worth times the slope.
+    const slope = float(1).div(max((dot as N)(nl, toLamp), 0.15)).sub(1);
+    const tol = lamp.tolerance.add(texelWorld.mul(slope.mul(1.5).add(1.5)));
+    // Bounded: far out on a wide disc the ray can run nearly along the plane and its depth
+    // would leap (black specks in concave mouths). At most four times the offset (76 degrees).
+    const planeAt = (o: N): N => {
+      const reach = length(o).mul(span).mul(4);
+      return z0.add(planeAt0(o).sub(z0).clamp(reach.negate(), reach)).sub(tol);
+    };
 
     const phi = interleavedGradientNoise((screenCoordinate as N).xy).mul(6.28318530718);
     // A blocker this far in front of the point already hides the lamp's whole width.
@@ -101,7 +119,11 @@ function makeFilter(lamp: Lamp, perspective: boolean, searchTaps: number, levels
     const gap = gaps.div(max(found, 1));
     const width = perspective ? L.mul(gap).div(max(z0.sub(gap), 0.05)) : L.mul(gap);
     const radius = max(width.clamp(lamp.least, lamp.widest).div(span), float(1).div(size));
-    const near = select(found.greaterThan(0.5), radius, float(1).div(size));
+    // Where the search finds nothing the disc keeps the least penumbra, and it widens with the
+    // share of blockers found: a pixel that found none next to one that found a few must not
+    // drop to a single texel (black or white) beside a soft grey, which read as specks.
+    const least = max(lamp.least.div(span), float(1).div(size));
+    const near = mix(least, radius, found.mul(0.5).clamp(0, 1));
 
     const sum = float(0).toVar();
     for (let i = 0; i < taps; i++) {
@@ -113,8 +135,8 @@ function makeFilter(lamp: Lamp, perspective: boolean, searchTaps: number, levels
 }
 
 export const softShadowFilter = {
-  key: makeFilter(lamps.key, true, 10, 4, 16),
-  back: makeFilter(lamps.back, false, 6, 3, 12),
+  key: makeFilter(lamps.key, true, 8, 3, 32),
+  back: makeFilter(lamps.back, false, 6, 2, 16),
   /** Sizes of the lamps: the key's half-size (world) and the back light's angular tangent. `s`:
    * scale of the subject against the size the rig was set for. */
   setLamps(keyHalf: number, backTangent: number, s: number, keySoft = 1, backSoft = 1) {
@@ -124,6 +146,7 @@ export const softShadowFilter = {
       l.search.value = 0.22 * s * soft;
       l.widest.value = 0.3 * s * soft;
       l.tolerance.value = 0.0015 * s;
+      l.least.value = 0.12 * s;
     }
   },
   /** Shadow cameras: key near, far, tangent of its half field; back near, far, half-width. */

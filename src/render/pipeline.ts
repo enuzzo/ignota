@@ -37,7 +37,7 @@ export const post = {
   /** Changes of focus smaller than this (share of the focus range) are ignored. */
   focusBand: uniform(0.01),
   aspect: uniform(1.6),
-  grain: uniform(0.041),
+  grain: uniform(0.014),
   vignette: uniform(0.22),
   frame: uniform(0),
   /** Tangent of half the vertical field of view. */
@@ -387,14 +387,21 @@ const finished = Fn(() => {
   const col = clamp(mix(vec3(flat), toned, film.saturation), 0, 1);
   const vc = from.mul(vec2(post.aspect, 1));
   const lit = col.mul(float(1).sub(post.vignette.mul(smoothstep(0.25, 1.05, length(vc).mul(1.15)))));
-  // Grain: two hashes make a triangular distribution; strongest in the mid-tones, as on film.
-  const p = (screenCoordinate as N).xy.add(post.frame.mul(vec2(17.13, 31.71)));
-  const n1 = fract(sin(dot(p, vec2(12.9898, 78.233))).mul(43758.5453));
-  const n2 = fract(sin(dot(p, vec2(39.3468, 11.135))).mul(24634.6345));
+  // Grain: two hashes make a triangular distribution, faint, in the mid-tones only (owner: a
+  // grain on the dark water reads as a woven texture). Hash without sine on small coordinates:
+  // the classic sin(dot()) hash loses precision on large pixel and frame numbers and its noise
+  // lines up into diagonal stripes.
+  const p = (screenCoordinate as N).xy.add(post.frame.mul(vec2(97, 61))).mod(4096);
+  const hash = (q: N, salt: number): N => {
+    const h = fract(vec3(q.x, q.y, q.x).mul(vec3(0.1031, 0.103, 0.0973)).add(salt)).toVar();
+    h.addAssign(dot(h, h.yzx.add(33.33)));
+    return fract(h.x.add(h.y).mul(h.z));
+  };
+  const n1 = hash(p, 0), n2 = hash(p, 0.5);
   const lum = dot(lit, vec3(0.299, 0.587, 0.114));
-  const amount = post.grain.mul(float(0.4).add(float(0.6).mul(float(1).sub(abs(lum.mul(2).sub(1))))));
-  // Dither: at least a step and a half of 8 bits everywhere, or dark gradients band into stripes.
-  return vec4(lit.add(n1.sub(n2).mul(max(amount, 1.5 / 255))), 1);
+  const amount = post.grain.mul(smoothstep(0.08, 0.35, lum).mul(float(1).sub(smoothstep(0.7, 1, lum))));
+  // Dither: a step of 8 bits everywhere, or dark gradients band into stripes.
+  return vec4(lit.add(n1.sub(n2).mul(max(amount, 1 / 255))), 1);
 })();
 
 const pipeline = new RenderPipeline(renderer);
