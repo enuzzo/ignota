@@ -257,7 +257,7 @@ export interface PlanGene {
  * flora session splits it by `planPlace`).
  */
 export const LAND_FORMS: readonly [number, PlanKind][] = [
-  [0.25, 'tube'], [0.5, 'trumpet'], [1, 'flora'],
+  [0.25, 'tube'], [0.5, 'frond'], [1, 'flora'],
 ];
 
 /** The plan of a creature: water and land read the form unit against their own tables. */
