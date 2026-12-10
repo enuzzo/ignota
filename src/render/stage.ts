@@ -101,7 +101,7 @@ export const fill = new HemisphereLight(0x000000, 0xd8d0c4, 0);
 export const studioDark = uniform(0);
 
 const backdrop = { centre: uniform(new Color()), edge: uniform(new Color()), x: uniform(0.1) };
-const subject = { reach: 2.2, night: false };
+const subject = { reach: 2.2, night: false, cover: 1.12 };
 
 export async function initStage(container: HTMLElement) {
   await renderer.init();
@@ -126,11 +126,12 @@ export async function initStage(container: HTMLElement) {
   scene.environment = pmrem.fromScene(studioScene(), 0.02).texture;
   pmrem.dispose();
 
-  scene.backgroundNode = paperNode();
+  aquaticBackdrop = paperNode();
+  scene.backgroundNode = habitat === 'terrestrial' && landBackdrop ? landBackdrop : aquaticBackdrop;
   placeRig();
   if (query.has('luce')) lightSwitch();
   // Tuning by hand behind ?debug.
-  if (query.has('debug')) Object.assign(window, { __studio: { key, rim, fill, scene, studio, placeRig, lamps } });
+  if (query.has('debug')) Object.assign(window, { __studio: { key, rim, fill, scene, studio, placeRig, lamps, setHabitat, paperNode } });
 }
 
 /**
@@ -211,7 +212,7 @@ function placeRig() {
 /** Each lamp's shadow camera just holds the subject (a sphere round it, room left for the bob
  * and the sway): no texel is spent outside it. */
 function fitFrusta() {
-  const r = subject.reach * 1.12;
+  const r = subject.reach * subject.cover;
   const d = key.position.length();
   const half = r / Math.sqrt(Math.max(d * d - r * r, 1e-3));
   const fov = Math.min(2 * Math.atan(half), (2 * 72 * Math.PI) / 180);
@@ -242,6 +243,41 @@ export function fitShadow(reach: number, size: number) {
     }
   }
   softShadowFilter.setSizes(size, Math.max(512, size / 2));
+  placeRig();
+}
+
+// ----- habitat ----------------------------------------------------------------------------
+// Water is the paper studio above. Land brings its own rig numbers and backdrop (render/land.ts,
+// passed in so this file never imports it) and a ground under the subject that must catch the
+// contact shadow: the shadow frusta then hold a sphere `cover` times the subject's reach.
+
+export type Habitat = 'aquatic' | 'terrestrial';
+type Rig = typeof studio;
+const AQUATIC_RIG: Rig = { ...studio, keyFrom: studio.keyFrom.clone(), backFrom: studio.backFrom.clone(), dark: { ...studio.dark } };
+let habitat: Habitat = 'aquatic';
+let aquaticBackdrop: N | null = null;
+let landBackdrop: N | null = null;
+
+const applyRig = (rig: Partial<Rig>) => {
+  const { keyFrom, backFrom, dark, ...plain } = rig;
+  Object.assign(studio, plain);
+  if (keyFrom) studio.keyFrom.copy(keyFrom);
+  if (backFrom) studio.backFrom.copy(backFrom);
+  if (dark) Object.assign(studio.dark, dark);
+};
+
+/** Switches the studio between water and land. Call it before or after initStage. `land.rig`
+ * holds only the values that differ from water; `cover` (default 2.5) is the radius, in
+ * subject reaches, the shadows must hold so the ground under the subject is covered. */
+export function setHabitat(kind: Habitat, land?: { rig: Partial<Rig>; backdrop: N; cover?: number }) {
+  habitat = kind;
+  applyRig(AQUATIC_RIG);
+  if (kind === 'terrestrial' && land) {
+    applyRig(land.rig);
+    landBackdrop = land.backdrop;
+    subject.cover = land.cover ?? 2.5;
+  } else subject.cover = 1.12;
+  if (aquaticBackdrop) scene.backgroundNode = kind === 'terrestrial' && landBackdrop ? landBackdrop : aquaticBackdrop;
   placeRig();
 }
 
