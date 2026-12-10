@@ -1,4 +1,5 @@
-import { Color, MeshSSSNodeMaterial, Vector4 } from 'three/webgpu';
+import { Color, Vector4 } from 'three/webgpu';
+import { FleshMaterial } from './flesh';
 import { Fn, abs, attribute, float, mix, mx_noise_float, normalLocal, positionGeometry, select, sin, smoothstep, uniform, vec3 } from 'three/tsl';
 import { bodyPoint, elementPoint } from '../motion/sway';
 import type { PatternGene } from '../genome/genome';
@@ -59,23 +60,19 @@ const skinColour = (mask: N): N => {
   return mix(a, b, mask).pow(vec3(2.2));
 };
 
-function flesh(): MeshSSSNodeMaterial {
-  const material = new MeshSSSNodeMaterial();
+function flesh(): FleshMaterial {
+  const material = new FleshMaterial();
   // Matte, like silicone or living tissue out of the water: a gloss reads as plastic.
   // The wet gene only adds a thin, soft coat.
   material.clearcoatNode = (look.wet as N).mul(0.2);
   material.clearcoatRoughnessNode = float(0.45);
   material.sheen = 0.08;
   material.sheenRoughness = 0.7;
-  // Light crossing the flesh towards the eye (per light, three's translucency lobe).
-  material.thicknessDistortionNode = float(0.42);
-  material.thicknessAmbientNode = float(0.02);
-  material.thicknessPowerNode = float(2.6);
   return material;
 }
 
 /** Material of the body. Geometry attributes: `centre`, `along`. */
-export function bodyMaterial(): MeshSSSNodeMaterial {
+export function bodyMaterial(): FleshMaterial {
   const material = flesh();
   const along = attribute('along', 'vec2') as N;
   material.positionNode = bodyPoint(positionGeometry, along.x, attribute('centre', 'vec3'));
@@ -84,15 +81,15 @@ export function bodyMaterial(): MeshSSSNodeMaterial {
   material.colorNode = skinColour(patternAt(along.x, along.y)).mul(mottle.mul(0.12).add(0.9)).mul(slow.mul(0.16).add(1));
   material.roughnessNode = slow.mul(0.18).add(0.62);
   // The body is thick: little light crosses it, and the coat shades it.
-  material.thicknessColorNode = (look.inner as N).mul(look.translucency).mul(0.25);
-  material.thicknessAttenuationNode = float(0.4);
-  material.thicknessScaleNode = float(1);
+  // Its local radius: light wraps round thin parts of the body further than round the belly.
+  material.radiusNode = (positionGeometry as N).sub(attribute('centre', 'vec3')).length();
+  material.glowNode = (look.translucency as N).mul(0.5);
   material.aoNode = float(0.55);
   return material;
 }
 
 /** Material of the coat. Instanced attributes: `iRoot`, `iAxis`, `iCentre`, `iParams`, `iAlong`. */
-export function coatMaterial(): MeshSSSNodeMaterial {
+export function coatMaterial(): FleshMaterial {
   const material = flesh();
   const params = attribute('iParams', 'vec4') as N, along = attribute('iAlong', 'vec2') as N;
   material.positionNode = Fn(() => {
@@ -116,9 +113,9 @@ export function coatMaterial(): MeshSSSNodeMaterial {
   material.colorNode = mix(base, look.tip, reach).mul(own.mul(0.16).add(1)).mul(drift(attribute('iRoot', 'vec3')).mul(0.14).add(1)).mul(rootShade);
   material.roughnessNode = own.mul(0.2).add(0.6);
   // Thin parts glow: the tips most, where an element is only skin.
-  material.thicknessColorNode = mix(look.inner as N, look.tip as N, reach.mul(0.6)).mul(look.translucency).mul(t.mul(0.6).add(0.5));
-  material.thicknessAttenuationNode = float(0.5);
-  material.thicknessScaleNode = float(1.1);
+  // Each element's own radius at this height: thin parts let the most light round and through.
+  material.radiusNode = (positionGeometry as N).xz.length().mul(params.y);
+  material.glowNode = (look.translucency as N).mul(t.mul(0.8).add(0.4));
   // Roots stand in each other's shade.
   material.aoNode = smoothstep(-0.15, 0.55, t).mul(0.75).add(0.25);
   return material;
