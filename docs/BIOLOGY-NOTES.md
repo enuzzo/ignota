@@ -132,7 +132,7 @@ leafy sea dragon; glass frog; sea angel; glowing Mycena gills.
 
 ## Priority for Ignota (most real and beautiful per unit of effort)
 
-1. Diploid chromosomes, meiosis, dominance, epistasis (M): Mendel and hidden traits.
+1. (Owner, 2026-12-10: first.) Diploid chromosomes, meiosis, dominance, epistasis (M): Mendel and hidden traits.
 2. Habitat light and pigment layers, countershading, bioluminescence (S).
 3. Structural colour and metachronal comb-row rainbows (S).
 4. Phyllotaxis placement for every repeated organ (S).

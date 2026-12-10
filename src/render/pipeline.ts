@@ -1,6 +1,6 @@
 import { HalfFloatType, NearestFilter, NodeMaterial, QuadMesh, RenderPipeline, RenderTarget, Vector2 } from 'three/webgpu';
 import {
-  Fn, Loop, abs, clamp, dot, float, fract, int, length, max, min, mix, pass, renderOutput, rtt, screenCoordinate, select, sin,
+  Fn, Loop, abs, clamp, dot, float, fract, int, length, max, min, pass, renderOutput, rtt, screenCoordinate, select, sin,
   smoothstep, texture, uniform, uniformArray, uv, vec2, vec3, vec4,
 } from 'three/tsl';
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
@@ -33,7 +33,9 @@ export const post = {
   dt: uniform(1 / 60),
   near: uniform(1),
   far: uniform(400),
-  halfTexel: uniform(new Vector2(1 / 640, 1 / 360)),
+  texel: uniform(new Vector2(1 / 1280, 1 / 720)),
+  /** Changes of focus smaller than this (share of the focus range) are ignored. */
+  focusBand: uniform(0.01),
   aspect: uniform(1.6),
   grain: uniform(0.035),
   vignette: uniform(0.28),
@@ -64,10 +66,11 @@ const focusMaterial = new NodeMaterial();
 focusMaterial.fragmentNode = Fn(() => {
   const state = focusRead.sample(vec2(0.5));
   const nearest = float(1e6).toVar(), sum = float(0).toVar(), count = float(0).toVar();
-  // A small cross of samples round the point: the nearest surface counts most, so the front
-  // of a hairy subject is sharp rather than its average.
+  // A patch of samples round the point. The mean leads and the nearest surface pulls a
+  // little forward, so the front of the coat is sharp without the focus chasing every tip
+  // that waves through the point (that chase was a flicker of focus on the tips).
   for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) {
-    const at = (post.focusPoint as N).add(vec2(x, y).mul(vec2(0.012).div(vec2(post.aspect, 1))));
+    const at = (post.focusPoint as N).add(vec2(x, y).mul(vec2(0.022).div(vec2(post.aspect, 1))));
     const raw = sceneDepthRaw.sample(vec2(at.x, float(1).sub(at.y))).r;
     const hit = raw.lessThan(0.9999);
     const d = distanceFromDepth(raw);
@@ -76,10 +79,12 @@ focusMaterial.fragmentNode = Fn(() => {
     count.addAssign(select(hit, 1, 0));
   }
   const found = count.greaterThan(0.5);
-  const seen = nearest.mul(0.7).add(sum.div(max(count, 1)).mul(0.3));
+  const seen = nearest.mul(0.35).add(sum.div(max(count, 1)).mul(0.65));
   // Nothing but backdrop under the point: hold the focus where it is.
-  const target = select(found, clamp(seen.sub(post.subjectDistance).div(FOCUS_RANGE), -1, 1), state.x);
-  const stiffness = float(11);
+  const wanted = clamp(seen.sub(post.subjectDistance).div(FOCUS_RANGE), -1, 1);
+  // Within a quarter of the depth of field the picture would not change: stay put.
+  const target = select(found.and(abs(wanted.sub(state.x)).greaterThan(post.focusBand)), wanted, state.x);
+  const stiffness = float(4.5);
   const accel = target.sub(state.x).mul(stiffness.mul(stiffness)).sub(state.y.mul(stiffness.mul(2)));
   const speed = state.y.add(accel.mul(post.dt));
   return vec4(state.x.add(speed.mul(post.dt)), speed, 0, 1);
@@ -125,33 +130,36 @@ export function shapeAperture(taps: number, blades: number, roundness: number) {
   post.taps.value = Math.min(taps, MAX_TAPS);
 }
 
-// Half resolution: colour averaged over 2x2 pixels by the sampler, and the signed radius of
-// confusion in half-resolution pixels.
-const half = rtt(Fn(() => {
+// Everything at full resolution. A half-resolution blur mixed back over the sharp picture
+// shows, wherever the blur is slight, as two copies of the same edge (a sharp one and a soft
+// one beside it): the "astigmatic" doubling of the first version. Here every pixel is
+// gathered once from the full-resolution picture, so an edge is either sharp or blurred,
+// never both.
+
+// Colour and signed circle of confusion (full-resolution pixels) in one texture.
+const prepared = rtt(Fn(() => {
   const at = uv();
   const d = distanceFromDepth(depth.sample(at).r);
-  const radius = clamp(cocRadius(d).mul(0.5), post.maxRadius.negate(), post.maxRadius);
-  return vec4(colour.sample(at).rgb, radius);
-})()).setResolutionScale(0.5) as N;
+  return vec4(colour.sample(at).rgb, clamp(cocRadius(d), post.maxRadius.negate(), post.maxRadius));
+})()) as N;
 
-// Tiles: the largest circle of confusion of the subject in each block of 4x4 half-resolution
-// pixels, then spread to the blocks it can reach. The gather below sizes its kernel to this,
-// so all its taps land where there is something to gather: a slightly soft edge gets as many
-// useful taps as a wide blur, and empty backdrop gets none.
-const TILE = 4;
-const TILE_REACH = 8;
+// Tiles: the largest circle of confusion of the subject in each block of 8x8 pixels, then
+// spread to the blocks it can reach. The gather sizes its kernel to this, so all its taps
+// land where there is something to gather, and a sharp neighbourhood costs one tap.
+const TILE = 8;
+const TILE_REACH = 6;
 const tileTexel = uniform(new Vector2(1 / 160, 1 / 90));
 
 const tiles = rtt(Fn(() => {
   const at = uv();
   const most = float(0).toVar();
-  for (let y = 0; y < TILE; y++) for (let x = 0; x < TILE; x++) {
-    const p = at.add(vec2(x - 1.5, y - 1.5).mul(post.halfTexel));
+  for (let y = 0; y < TILE; y += 2) for (let x = 0; x < TILE; x += 2) {
+    const p = at.add(vec2(x - TILE / 2 + 1, y - TILE / 2 + 1).mul(post.texel));
     const solid = depth.sample(p).r.lessThan(0.9999);
-    most.assign(max(most, select(solid, abs(half.sample(p).a), 0)));
+    most.assign(max(most, select(solid, abs(prepared.sample(p).a), 0)));
   }
   return vec4(most, 0, 0, 1);
-})()).setResolutionScale(0.5 / TILE) as N;
+})()).setResolutionScale(1 / TILE) as N;
 
 const spreadTiles = (source: N, direction: [number, number]) => rtt(Fn(() => {
   const at = uv();
@@ -162,53 +170,40 @@ const spreadTiles = (source: N, direction: [number, number]) => rtt(Fn(() => {
     most.assign(max(most, select(far.greaterThan((Math.abs(i) - 1) * TILE), far, 0)));
   }
   return vec4(most, 0, 0, 1);
-})()).setResolutionScale(0.5 / TILE) as N;
+})()).setResolutionScale(1 / TILE) as N;
 
 const reach = spreadTiles(spreadTiles(tiles, [1, 0]), [0, 1]);
 
 // The gather, written as a scatter: a tap only counts if its own disc reaches this pixel,
-// and weighs the area it stands for over the area of its disc. A bright point therefore
-// spreads its light over its disc, whole and unclipped, and sharp edges take nothing from
-// the blur behind them.
-const gathered = rtt(Fn(() => {
+// and weighs the area it stands for over the area of its disc. A bright point spreads its
+// light over its disc, whole and unclipped; what lies behind a sharp pixel cannot bleed
+// into it, so silhouettes in focus stay clean.
+const focused = Fn(() => {
   const at = uv();
-  const centre = half.sample(at);
+  const centre = prepared.sample(at);
   const here = abs(centre.a);
-  // The widest disc of the subject that can reach this pixel bounds the kernel.
-  const around = reach.sample(at).r.mul(1.15);
+  const around = reach.sample(at).r;
   const radius = max(around, 1);
   const cell = radius.mul(radius).div(float(post.taps));
   const weightHere = cell.div(max(here.mul(here), cell));
   const sum = vec3(centre.rgb.mul(weightHere)).toVar();
   const total = float(weightHere).toVar();
-  const front = float(0).toVar();
-  Loop({ start: int(0), end: select(around.lessThan(0.4), int(0), post.taps), type: 'int', condition: '<' }, ({ i }: { i: N }) => {
+  // Under a pixel and a half of blur nobody sees it: the pixel stays exactly as drawn.
+  const active = around.greaterThan(1.5).and(here.greaterThan(0.6).or(around.greaterThan(here.add(1))));
+  Loop({ start: int(0), end: select(active, post.taps, int(0)), type: 'int', condition: '<' }, ({ i }: { i: N }) => {
     const offset = (kernel.element(i) as N).mul(radius);
-    const tap = half.sample(at.add(offset.mul(post.halfTexel)));
+    const tap = prepared.sample(at.add(offset.mul(post.texel)));
     const far = length(offset);
     const behind = tap.a.greaterThan(centre.a);
     const own = abs(tap.a);
-    // What lies behind this pixel is hidden by it as far as this pixel is sharp.
+    // Behind this pixel and less sharp than it: hidden by it.
     const spread = select(behind, min(own, here), own);
-    const edge = max(radius.mul(0.12), 0.7);
+    const edge = max(radius.mul(0.1), 0.75);
     const weight = smoothstep(far.sub(edge), far.add(edge), spread).mul(cell.div(max(spread.mul(spread), cell)));
     sum.addAssign(tap.rgb.mul(weight));
     total.addAssign(weight);
-    front.addAssign(select(behind, 0, weight.mul(smoothstep(here.add(0.5), here.add(2), own))));
   });
-  // How much of the blurred picture replaces the sharp one: all of it where this pixel is
-  // itself out of focus, and as much as the soft foreground covers elsewhere.
-  const cover = max(smoothstep(0.35, 1.1, here), clamp(front.div(total).mul(2.5), 0, 1));
-  return vec4(sum.div(total), cover);
-})()).setResolutionScale(0.5) as N;
-
-const focused = Fn(() => {
-  const at = uv();
-  // Four taps round the point soften what the sparse gather leaves between its taps.
-  const o = (post.halfTexel as N).mul(0.5);
-  const blurred = gathered.sample(at.add(o)).add(gathered.sample(at.sub(o)))
-    .add(gathered.sample(at.add(vec2(o.x, o.y.negate())))).add(gathered.sample(at.add(vec2(o.x.negate(), o.y)))).mul(0.25);
-  return mix(colour.sample(at).rgb, blurred.rgb, blurred.a);
+  return sum.div(total);
 })();
 
 // ----- motes, grade -----------------------------------------------------------------------
@@ -248,8 +243,8 @@ const size = new Vector2();
 /** Draws one frame. `dt` in seconds. */
 export function renderFrame(dt: number) {
   renderer.getDrawingBufferSize(size);
-  post.halfTexel.value.set(1 / Math.floor(size.x * 0.5), 1 / Math.floor(size.y * 0.5));
-  tileTexel.value.set(1 / Math.floor((size.x * 0.5) / TILE), 1 / Math.floor((size.y * 0.5) / TILE));
+  post.texel.value.set(1 / size.x, 1 / size.y);
+  tileTexel.value.set(1 / Math.floor(size.x / TILE), 1 / Math.floor(size.y / TILE));
   post.aspect.value = size.x / size.y;
   post.near.value = camera.near;
   post.far.value = camera.far;

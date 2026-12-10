@@ -15,9 +15,9 @@ const debug = query.has('debug');
 
 /** What each quality tier draws. Lower tiers thin out, shrink or shorten; none drops frames. */
 const QUALITY: Record<Tier, { taps: number; blur: number; shadow: number; density: number; motes: number; ratio: number }> = {
-  high: { taps: 56, blur: 26, shadow: 2048, density: 1, motes: 420, ratio: 1.5 },
-  medium: { taps: 36, blur: 20, shadow: 1024, density: 0.7, motes: 260, ratio: 1.5 },
-  low: { taps: 20, blur: 13, shadow: 512, density: 0.42, motes: 120, ratio: 1.15 },
+  high: { taps: 48, blur: 44, shadow: 2048, density: 1, motes: 420, ratio: 1.5 },
+  medium: { taps: 32, blur: 32, shadow: 1024, density: 0.7, motes: 260, ratio: 1.5 },
+  low: { taps: 20, blur: 20, shadow: 512, density: 0.42, motes: 120, ratio: 1.15 },
 };
 
 let creature: Creature | null = null;
@@ -127,7 +127,8 @@ function step(dt: number) {
     camera.far = distance + creature.reach * 14;
     applyLens(camera, distance, frameHeight());
     sway.pixel.value = (2 * distance * Math.tan((camera.fov * Math.PI) / 360)) / frameHeight();
-    post.maxRadius.value = Math.min(QUALITY[tier].blur, Math.max(6, frameHeight() * 0.5 * 0.05));
+    // Full-resolution pixels. A macro look, not a smear: the widest disc is 3% of the frame.
+    post.maxRadius.value = Math.min(QUALITY[tier].blur, Math.max(8, frameHeight() * 0.03));
   }
   moteField.uniforms.time.value = time;
   renderFrame(dt);

@@ -26,3 +26,7 @@ One dated line per technical choice, with its reason. Newest last.
 - 2026-12-10: GitHub Pages workflow active from day one at the owner's request (the first
   brief asked to prepare it without enabling it; the owner then asked for a live address).
 - 2026-12-10: next genome design follows docs/BIOLOGY-NOTES.md (diploid chromosomes, meiosis, Hox axis, Turing patterns): the owner asked for mechanisms that are biologically real, not only good-looking.
+- 2026-12-10: depth of field moved to full resolution with no sharp/blur mix: the half-resolution blur mixed over the sharp picture showed slightly blurred edges twice (owner: "astigmatism"). Costs about 1 ms more on WebGL2, still far inside the budget.
+- 2026-12-10: autofocus follows the mean of a wider patch, with a dead band and a softer spring: following the nearest tip made the focus pump as tips waved through the point.
+- 2026-12-10: widest bokeh disc capped at 3% of the frame height (owner: macro bokeh, "not exaggerated"). Default stop stays f/8 (owner's choice).
+- 2026-12-10: owner's order for phase 2: real genetics first (diploid, meiosis, Hox), names as a Latin binomial over the seed ("Ignota lucens, sp. 4821"); body plans to cover ground-rooted plants, jellyfish and anemones as well as swimmers.
