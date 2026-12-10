@@ -49,6 +49,10 @@ const patternAt = Fn(([u, around]: N[]) => {
   return value.mul(look.pattern.z);
 });
 
+/** Slow variation over the creature (about 40 cycles across it): colour and roughness drift a
+ * little, so a highlight breaks up instead of running along a perfect surface. */
+const drift = (p: N): N => mx_noise_float(p.mul(1.6)).mul(0.65).add(mx_noise_float(p.mul(3.7)).mul(0.35));
+
 /** Skin colour: mixed in a gamma-like space so patterns keep their edge under the lights. */
 const skinColour = (mask: N): N => {
   const a = (look.skin as N).pow(vec3(0.45)), b = (look.mark as N).pow(vec3(0.45));
@@ -57,10 +61,12 @@ const skinColour = (mask: N): N => {
 
 function flesh(): MeshSSSNodeMaterial {
   const material = new MeshSSSNodeMaterial();
-  material.clearcoatNode = look.wet;
-  material.clearcoatRoughnessNode = float(0.22);
-  material.sheen = 0.4;
-  material.sheenRoughness = 0.6;
+  // Matte, like silicone or living tissue out of the water: a gloss reads as plastic.
+  // The wet gene only adds a thin, soft coat.
+  material.clearcoatNode = (look.wet as N).mul(0.2);
+  material.clearcoatRoughnessNode = float(0.45);
+  material.sheen = 0.08;
+  material.sheenRoughness = 0.7;
   // Light crossing the flesh towards the eye (per light, three's translucency lobe).
   material.thicknessDistortionNode = float(0.42);
   material.thicknessAmbientNode = float(0.02);
@@ -74,8 +80,9 @@ export function bodyMaterial(): MeshSSSNodeMaterial {
   const along = attribute('along', 'vec2') as N;
   material.positionNode = bodyPoint(positionGeometry, along.x, attribute('centre', 'vec3'));
   const mottle = mx_noise_float(positionGeometry.mul(9)).mul(0.5).add(0.5);
-  material.colorNode = skinColour(patternAt(along.x, along.y)).mul(mottle.mul(0.25).add(0.8));
-  material.roughnessNode = mottle.mul(0.2).add(0.34);
+  const slow = drift(positionGeometry);
+  material.colorNode = skinColour(patternAt(along.x, along.y)).mul(mottle.mul(0.12).add(0.9)).mul(slow.mul(0.16).add(1));
+  material.roughnessNode = slow.mul(0.18).add(0.62);
   // The body is thick: little light crosses it, and the coat shades it.
   material.thicknessColorNode = (look.inner as N).mul(look.translucency).mul(0.25);
   material.thicknessAttenuationNode = float(0.4);
@@ -103,8 +110,11 @@ export function coatMaterial(): MeshSSSNodeMaterial {
   const t = (positionGeometry as N).y;
   const base = skinColour(patternAt(along.x, along.y));
   const reach = smoothstep(float(1).sub(look.tips), 1, t.add(params.w.mul(0.15)));
-  material.colorNode = mix(base, look.tip, reach);
-  material.roughnessNode = float(0.4);
+  // Each element a little different, darker where it leaves the body, as in a real coat.
+  const own = params.w.sub(0.5);
+  const rootShade = smoothstep(-0.05, 0.45, t).mul(0.25).add(0.75);
+  material.colorNode = mix(base, look.tip, reach).mul(own.mul(0.16).add(1)).mul(drift(attribute('iRoot', 'vec3')).mul(0.14).add(1)).mul(rootShade);
+  material.roughnessNode = own.mul(0.2).add(0.6);
   // Thin parts glow: the tips most, where an element is only skin.
   material.thicknessColorNode = mix(look.inner as N, look.tip as N, reach.mul(0.6)).mul(look.translucency).mul(t.mul(0.6).add(0.5));
   material.thicknessAttenuationNode = float(0.5);

@@ -1,6 +1,6 @@
 import { HalfFloatType, NearestFilter, NodeMaterial, QuadMesh, RenderPipeline, RenderTarget, Vector2 } from 'three/webgpu';
 import {
-  Fn, Loop, abs, clamp, dot, float, fract, int, length, max, min, pass, renderOutput, rtt, screenCoordinate, select, sin,
+  Fn, Loop, abs, mix, clamp, dot, float, fract, int, length, max, min, pass, renderOutput, rtt, screenCoordinate, select, sin,
   smoothstep, texture, uniform, uniformArray, uv, vec2, vec3, vec4,
 } from 'three/tsl';
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
@@ -219,17 +219,26 @@ const graded = Fn(() => {
   return vec4(lit.mul(float(1).sub(post.vignette.mul(smoothstep(0.25, 0.95, fromCentre)))), 1);
 })();
 
-const display = fxaa(renderOutput(graded)) as N;
+const display = rtt(fxaa(renderOutput(graded))) as N;
 
 const finished = Fn(() => {
-  const c = display.rgb;
+  const at = uv();
+  // A lens never lands red, green and blue on exactly the same point at the edge of the frame.
+  const off = at.sub(0.5).mul(0.0024);
+  const c0 = vec3(display.sample(at.add(off)).r, display.sample(at).g, display.sample(at.sub(off)).b);
+  // Film: a soft S round the mid-grey, blacks pressed a little, then colour that thins in the
+  // shadows and fills in the light, with a cool cast in the darks.
+  const s = c0.sub(0.5).mul(1.12).add(0.5);
+  const curved = clamp(mix(c0, s.mul(s).mul(s.mul(-2).add(3)), 0.35).sub(0.012).div(0.988), 0, 1);
+  const luma = dot(curved, vec3(0.2126, 0.7152, 0.0722));
+  const sat = mix(float(0.88), float(1.1), smoothstep(0.05, 0.7, luma));
+  const toned = mix(vec3(luma), curved, sat).add(vec3(-0.006, 0.002, 0.01).mul(float(1).sub(smoothstep(0, 0.35, luma))));
   // Grain: two hashes make a triangular distribution; strongest in the mid-tones, as on film.
   const p = (screenCoordinate as N).xy.add(post.frame.mul(vec2(17.13, 31.71)));
   const n1 = fract(sin(dot(p, vec2(12.9898, 78.233))).mul(43758.5453));
   const n2 = fract(sin(dot(p, vec2(39.3468, 11.135))).mul(24634.6345));
-  const luma = dot(c, vec3(0.2126, 0.7152, 0.0722));
   const amount = post.grain.mul(luma.mul(float(1).sub(luma)).mul(2.6).add(0.35));
-  return vec4(c.add(n1.sub(n2).mul(amount)), 1);
+  return vec4(toned.add(n1.sub(n2).mul(amount)), 1);
 })();
 
 const pipeline = new RenderPipeline(renderer);

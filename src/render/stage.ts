@@ -1,6 +1,5 @@
-import { ACESFilmicToneMapping, Color, DirectionalLight, HemisphereLight, PCFShadowMap, PMREMGenerator, PerspectiveCamera, Scene, WebGPURenderer } from 'three/webgpu';
-import { mix, screenUV, smoothstep, uniform, vec2 } from 'three/tsl';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { BackSide, Color, DirectionalLight, HemisphereLight, Mesh, MeshBasicNodeMaterial, NeutralToneMapping, PCFShadowMap, PMREMGenerator, PerspectiveCamera, PlaneGeometry, Scene, SphereGeometry, WebGPURenderer } from 'three/webgpu';
+import { mix, normalWorld, screenUV, smoothstep, uniform, vec2 } from 'three/tsl';
 import type { Palette } from '../creature/palette';
 import type { N } from '../tsl';
 
@@ -16,7 +15,8 @@ export const camera = new PerspectiveCamera(10, 1, 1, 400);
 
 /** The key: the light of the picture. High, to one side, a little in front. */
 export const key = new DirectionalLight(0xfff1e2, 2.3);
-/** The rim: behind the subject, it outlines it and glows through thin flesh. No shadow. */
+/** The rim: behind the subject, it outlines it and glows through thin flesh. It casts its
+ * own shadow: an unshadowed back light turns into a flat grey fill. */
 export const rim = new DirectionalLight(0xe8f0ff, 2.6);
 /** What the room gives back: a little from above, less from below. */
 export const fill = new HemisphereLight(0xffffff, 0x8a8078, 0.35);
@@ -25,8 +25,8 @@ const backdrop = { centre: uniform(new Color()), edge: uniform(new Color()) };
 
 export async function initStage(container: HTMLElement) {
   await renderer.init();
-  renderer.toneMapping = ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1;
+  renderer.toneMapping = NeutralToneMapping;
+  renderer.toneMappingExposure = 1.35;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
   container.appendChild(renderer.domElement);
@@ -37,12 +37,19 @@ export async function initStage(container: HTMLElement) {
   key.shadow.normalBias = 0.03;
   key.shadow.radius = 5;
   rim.position.set(4, 3.5, -8);
+  rim.castShadow = true;
+  rim.shadow.bias = -0.0015;
+  rim.shadow.normalBias = 0.03;
+  rim.shadow.radius = 4;
+  rim.shadow.mapSize.set(1024, 1024);
   scene.add(key, key.target, rim, rim.target, fill);
 
-  // Soft reflections for the wet film on the flesh.
+  // Reflections come from a studio built to match the lights: a large soft box on the key's
+  // side, two thin strips behind, a dome graded from dark below to grey above. A room with
+  // small bright windows put plastic glints on the flesh.
   const pmrem = new PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.environmentIntensity = 0.28;
+  scene.environment = pmrem.fromScene(studioScene(), 0.03).texture;
+  scene.environmentIntensity = 0.4;
   pmrem.dispose();
 
   // The backdrop: lit from the key's side, falling off across the frame.
@@ -50,21 +57,44 @@ export async function initStage(container: HTMLElement) {
   scene.backgroundNode = mix(backdrop.centre, backdrop.edge, smoothstep(0.05, 1.05, from));
 }
 
+function studioScene(): Scene {
+  const studio = new Scene();
+  const dome = new MeshBasicNodeMaterial({ side: BackSide });
+  dome.colorNode = mix(new Color(0.015, 0.015, 0.018), new Color(0.22, 0.22, 0.23), smoothstep(-0.6, 0.9, (normalWorld as N).y));
+  studio.add(new Mesh(new SphereGeometry(30, 32, 16), dome));
+  const panel = (w: number, h: number, level: number, at: [number, number, number]) => {
+    const m = new MeshBasicNodeMaterial();
+    m.color = new Color(level, level * 0.97, level * 0.93);
+    const mesh = new Mesh(new PlaneGeometry(w, h), m);
+    mesh.position.set(...at);
+    mesh.lookAt(0, 0, 0);
+    studio.add(mesh);
+  };
+  panel(14, 10, 3.2, [-12, 15, 13]); // soft box, on the key's side
+  panel(26, 7, 0.35, [16, -2, 10]); // fill card, opposite
+  panel(1.6, 18, 2.2, [11, 4, -17]); // rim strips, behind
+  panel(1.6, 18, 1.4, [-13, 4, -15]);
+  return studio;
+}
+
 /** True when the renderer runs on WebGPU, false on the WebGL2 fallback. */
 export const isWebGPU = () => (renderer.backend as unknown as { isWebGPUBackend?: boolean }).isWebGPUBackend === true;
 
-/** Fits the key's shadow to a subject of radius `reach`, at `size` texels a side. */
+/** Fits the key's and the rim's shadows to a subject of radius `reach`; the key gets `size`
+ * texels a side, the rim half (its shadow is seen only through thin parts and at the edge). */
 export function fitShadow(reach: number, size: number) {
-  const cam = key.shadow.camera;
-  cam.left = cam.bottom = -reach;
-  cam.right = cam.top = reach;
-  cam.near = 0.5;
-  cam.far = key.position.length() + reach * 2;
-  cam.updateProjectionMatrix();
-  if (key.shadow.mapSize.x !== size) {
-    key.shadow.mapSize.set(size, size);
-    key.shadow.map?.dispose();
-    key.shadow.map = null;
+  for (const [light, texels] of [[key, size], [rim, Math.max(512, size / 2)]] as const) {
+    const cam = light.shadow.camera;
+    cam.left = cam.bottom = -reach;
+    cam.right = cam.top = reach;
+    cam.near = 0.5;
+    cam.far = light.position.length() + reach * 2;
+    cam.updateProjectionMatrix();
+    if (light.shadow.mapSize.x !== texels) {
+      light.shadow.mapSize.set(texels, texels);
+      light.shadow.map?.dispose();
+      light.shadow.map = null;
+    }
   }
 }
 
@@ -74,6 +104,6 @@ export function setStudio(palette: Palette) {
   // Against black the key works almost alone; a pale room gives more light back.
   fill.intensity = palette.night ? 0.16 : 0.5;
   fill.color.copy(palette.backdrop).lerp(new Color(1, 1, 1), 0.5);
-  scene.environmentIntensity = palette.night ? 0.2 : 0.34;
+  scene.environmentIntensity = palette.night ? 0.32 : 0.45;
   rim.intensity = palette.night ? 2.2 : 1.5;
 }

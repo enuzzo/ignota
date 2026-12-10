@@ -48,12 +48,10 @@ export function elementGeometry(kind: CoverKind | 'down', sides: number, rows: n
       const a = (j / sides) * Math.PI * 2;
       const cx = Math.cos(a), cz = Math.sin(a);
       position.set([cx * r, t, cz * r * profile.flat], v * 3);
-      // Normal of a surface of revolution; the slope is in radii per length, so it is damped
-      // by a typical slenderness to stay sensible once the element is stretched.
-      const ny = -slope * 0.08;
-      const nx = cx * profile.flat, nz = cz;
-      const len = Math.hypot(nx, ny, nz) || 1;
-      normal.set([nx / len, ny / len, nz / len], v * 3);
+      // Normal of a surface of revolution, left unnormalised: y holds the profile's slope in
+      // unit radii per unit length. The vertex shader scales it by radius / length, the real
+      // proportions of each instance, and only then normalises.
+      normal.set([cx * profile.flat, -slope, cz], v * 3);
       v++;
     }
   }

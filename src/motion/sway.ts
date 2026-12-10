@@ -112,9 +112,14 @@ export function elementPoint(input: ElementInputs): { position: N; normal: N } {
   const ref = select(abs(axis.y).lessThan(0.95), vec3(0, 1, 0), vec3(1, 0, 0));
   const b1 = normalize(cross(axis, ref));
   const b2 = cross(axis, b1);
-  const section = b1.mul(local.x).add(b2.mul(local.z)).mul(radius);
-  const spine = rootNow.add(axis.mul(length.mul(t))).add(lean.mul(t.mul(t)));
-  const normalRest = normalize(b1.mul(localNormal.x).add(b2.mul(localNormal.z)).add(axis.mul(localNormal.y)));
+  // No two elements alike: each swells and thins a little along its length (two slow waves)
+  // and bows to one side, zero at root and tip, like grown things rather than turned ones.
+  const phase = rand.mul(Math.PI * 2);
+  const swell = float(1).add(sin(t.mul(5.3).add(phase)).mul(0.085)).add(sin(t.mul(13.1).add(phase.mul(3))).mul(0.035));
+  const bow = b1.mul(cos(phase.mul(2))).add(b2.mul(sin(phase.mul(2)))).mul(length.mul(0.07).mul(sin(t.mul(Math.PI))));
+  const section = b1.mul(local.x).add(b2.mul(local.z)).mul(radius.mul(swell));
+  const spine = rootNow.add(axis.mul(length.mul(t))).add(lean.mul(t.mul(t))).add(bow);
+  const normalRest = normalize(b1.mul(localNormal.x).add(b2.mul(localNormal.z)).add(axis.mul(localNormal.y.mul(radius).div(length))));
   return {
     position: spine.add(turn(section, axis, tangent)),
     normal: normalize(turn(normalRest, axis, tangent)),

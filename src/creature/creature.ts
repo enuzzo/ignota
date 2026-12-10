@@ -107,11 +107,14 @@ export function buildCreature(genome: Genome): Creature {
   const meshes: Mesh[] = [
     coat(shape, genome, {
       count: cover.count,
-      geometry: elementGeometry(cover.kind, fine ? 5 : 8, fine ? 5 : 10),
+      geometry: elementGeometry(cover.kind, fine ? 6 : 14, fine ? 6 : 16),
       size: (i, u) => {
         const vary = 1 - cover.ragged * ((i * 0.3819660113) % 1);
         const length = elementLength * vary * swell(u);
-        return { length, radius: Math.max(length * cover.slender, 0.006) };
+        // Arms, clubs and fronds read best close-packed and full: thin sticks looked turned
+        // on a lathe. Hairs stay hairs.
+        const body = fine ? 1 : 1.7;
+        return { length, radius: Math.max(length * cover.slender * body, 0.006) };
       },
       sweep: cover.sweep,
       crown: cover.crown,
@@ -122,7 +125,7 @@ export function buildCreature(genome: Genome): Creature {
   if (cover.down > 0) {
     meshes.push(coat(shape, genome, {
       count: cover.down,
-      geometry: elementGeometry('down', 6, 3),
+      geometry: elementGeometry('down', 10, 5),
       size: (i, u) => {
         const length = genome.body.length * 0.022 * swell(u) * (0.7 + 0.6 * ((i * 0.5698402909) % 1));
         return { length, radius: length * 0.55 };
