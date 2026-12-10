@@ -1,20 +1,20 @@
-import { HalfFloatType, NearestFilter, NodeMaterial, QuadMesh, RenderPipeline, RenderTarget, Vector2 } from 'three/webgpu';
+import { HalfFloatType, NearestFilter, NodeMaterial, QuadMesh, RenderPipeline, RenderTarget, Vector2, Vector3 } from 'three/webgpu';
 import {
   cos, Fn, Loop, abs, mix, clamp, dot, pow, step, float, fract, int, length, max, min, pass, renderOutput, rtt, screenCoordinate, select, sin,
   smoothstep, texture, uniform, uniformArray, uv, vec2, vec3, vec4,
 } from 'three/tsl';
 import { smaa } from 'three/addons/tsl/display/SMAANode.js';
 import { UNIT_MM, lensUniforms } from './lens';
-import { camera, renderer, scene } from './stage';
+import { camera, renderer, scene, studioDark } from './stage';
 import { buildMotes } from './motes';
 import type { N } from '../tsl';
 
 /**
  * The frame, pass by pass:
- *   key shadow -> scene (HDR colour, depth) -> autofocus (1x1, on the GPU)
- *   -> depth of field at half resolution (circle of confusion from the physical lens,
- *      polygonal aperture, highlights unclamped) -> composite
- *   -> motes (each draws its own defocus disc) -> vignette -> tone map -> FXAA -> grain.
+ *   lamps' shadows -> scene (HDR colour, depth) -> autofocus (1x1, on the GPU)
+ *   -> depth of field at full resolution (circle of confusion from the physical lens,
+ *      polygonal aperture, highlights unclamped) -> motes (each draws its own defocus disc)
+ *   -> tone map -> SMAA -> print (fringe, grade, film curve, toning, vignette, grain).
  */
 
 /** Most taps the depth of field can take (the tiers use fewer). */
@@ -37,8 +37,8 @@ export const post = {
   /** Changes of focus smaller than this (share of the focus range) are ignored. */
   focusBand: uniform(0.01),
   aspect: uniform(1.6),
-  grain: uniform(0.035),
-  vignette: uniform(0.28),
+  grain: uniform(0.041),
+  vignette: uniform(0.22),
   frame: uniform(0),
 };
 
@@ -264,42 +264,91 @@ const motesColour = motesPass.getTextureNode('output') as N;
 
 const graded = Fn(() => {
   const at = uv();
-  const lit = (smoothed as N).add(motesColour.sample(at).rgb);
-  const fromCentre = length(at.sub(0.5).mul(vec2(post.aspect, 1)).div(max(post.aspect, 1)));
-  return vec4(lit.mul(float(1).sub(post.vignette.mul(smoothstep(0.25, 0.95, fromCentre)))), 1);
+  return vec4((smoothed as N).add(motesColour.sample(at).rgb), 1);
 })();
 
 // SMAA: follows thin edges far better than FXAA, which smeared fine hairs.
 const display = rtt(smaa(renderOutput(graded))) as N;
 
+/**
+ * The print, in display values, after tone mapping, in a photographer's order:
+ *   lateral colour fringe -> grade (slope, offset, power per channel) -> film curve (density,
+ *   S about a pivot, a shoulder that keeps whites cream, black level) -> saturation by
+ *   lightness and split toning -> overall saturation -> vignette -> grain.
+ * Numbers fitted by the reference's author on film frames (docs/reference-notes/rendering.md 15);
+ * no softening pass: the owner wants crisp silhouettes.
+ */
+const LUMA = vec3(0.2126, 0.7152, 0.0722);
+const film = {
+  slope: uniform(new Vector3(0.976, 0.965, 0.998)),
+  offset: uniform(new Vector3(-0.013, -0.002, 0.007)),
+  power: uniform(new Vector3(0.931, 0.935, 1.039)),
+  density: uniform(1),
+  contrast: uniform(1.4),
+  pivot: uniform(0.57),
+  knee: uniform(0.6),
+  rolloff: uniform(0.45),
+  black: uniform(-0.045),
+  shadowSat: uniform(0.6),
+  highlightSat: uniform(1.2),
+  saturation: uniform(0.97),
+  aberration: uniform(0.002),
+};
+export const print = film;
+
+/** Unit chroma direction (no lightness) of a hue in degrees. */
+const hueDirection = (degrees: number): N => {
+  const h = degrees / 360;
+  const c = [0, 2 / 3, 1 / 3].map((o) => Math.min(Math.max(Math.abs((((h + o) % 1) * 6) - 3) - 1, 0), 1));
+  const l = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  const d = c.map((v) => v - l);
+  const n = Math.hypot(...d) || 1;
+  return vec3(d[0] / n, d[1] / n, d[2] / n);
+};
+const SHADOW_TINT = hueDirection(155).mul(0.035);
+const HIGHLIGHT_TINT = hueDirection(0).mul(0.013);
+
+const curve = (x0: N): N => {
+  const x = x0.mul(film.density).max(0);
+  const p = film.pivot;
+  const lo = p.mul(pow(clamp(x.div(p), 0, 1), vec3(film.contrast)));
+  const hi = float(1).sub(float(1).sub(p).mul(pow(clamp(float(1).sub(x).div(float(1).sub(p)), 0, 1), vec3(film.contrast))));
+  const y = mix(lo, hi, step(p, x)) as N;
+  // Shoulder: slope 1 at the knee, bending over so that 1 lands well under paper white.
+  const t = clamp(y.sub(film.knee).div(float(1).sub(film.knee)), 0, 1);
+  const shoulder = film.knee.add(float(1).sub(film.knee).mul(t).mul(float(1).sub(film.rolloff.mul(0.5).mul(t))));
+  const bent = mix(y, shoulder, step(film.knee, y));
+  return film.black.add(float(1).sub(film.black).mul(bent));
+};
+
 const finished = Fn(() => {
   const at = uv();
-  // A lens never lands red, green and blue on exactly the same point at the edge of the frame.
-  // Grows with the square of the distance from the centre, as a real lens's does.
+  // A lens never lands red, green and blue on exactly the same point at the edge of the frame;
+  // grows with the square of the distance from the centre. A third as much on dark water,
+  // where every bright edge would show it.
   const from = at.sub(0.5);
-  const off = from.mul(from.length().mul(0.0048));
+  const off = from.mul(from.length().mul(film.aberration.mul(4)).mul(mix(float(1), float(0.35), studioDark)));
   const c0 = vec3(display.sample(at.add(off)).r, display.sample(at).g, display.sample(at.sub(off)).b);
-  // Film: contrast about a pivot, a shoulder that lands white near 0.9 so nothing clips, a toe
-  // that lets gaps go to black; colour thin in the shadows and full in the light; a faint teal
-  // in the darks and a breath of warmth in the highlights.
-  const pivot = float(0.57);
-  const lo = pow(c0.div(pivot).max(0), vec3(1.4)).mul(pivot);
-  const hi = float(1).sub(pow(float(1).sub(c0).div(float(1).sub(pivot)).max(0), vec3(1.4)).mul(float(1).sub(pivot)));
-  const s = mix(lo, hi, step(pivot, c0)) as N;
-  const shoulder = s.sub(s.sub(0.6).max(0).pow(2).mul(0.25));
-  const curved = clamp(shoulder.sub(0.045).div(0.955), 0, 1) as N;
-  const luma = dot(curved, vec3(0.2126, 0.7152, 0.0722));
-  const sat = mix(float(0.6), float(1.15), smoothstep(0.03, 0.6, luma));
-  const toned = mix(vec3(luma), curved, sat)
-    .add(vec3(-0.012, 0.008, 0.01).mul(float(1).sub(smoothstep(0, 0.35, luma))))
-    .add(vec3(0.006, 0.002, -0.006).mul(smoothstep(0.55, 0.9, luma)));
+  const graded0 = pow(clamp(c0.mul(film.slope).add(film.offset), 0, 1), film.power);
+  const y = curve(graded0);
+  const l = dot(y, LUMA);
+  // Colour thin in the shadows, fuller in the light: the deep gaps go nearly neutral, whites cream.
+  const sat = mix(film.shadowSat, float(1), smoothstep(0, 0.35, l)).mul(mix(float(1), film.highlightSat, smoothstep(0.5, 1, l)));
+  const toned0 = vec3(l).add(y.sub(l).mul(sat));
+  const wh = smoothstep(0, 1, clamp(l, 0, 1));
+  const toned = clamp(toned0.add(SHADOW_TINT.mul(float(1).sub(wh)).mul(float(1).sub(l))).add(HIGHLIGHT_TINT.mul(wh).mul(l)), 0, 1);
+  const flat = dot(toned, LUMA);
+  const col = clamp(mix(vec3(flat), toned, film.saturation), 0, 1);
+  const vc = from.mul(vec2(post.aspect, 1));
+  const lit = col.mul(float(1).sub(post.vignette.mul(smoothstep(0.25, 1.05, length(vc).mul(1.15)))));
   // Grain: two hashes make a triangular distribution; strongest in the mid-tones, as on film.
   const p = (screenCoordinate as N).xy.add(post.frame.mul(vec2(17.13, 31.71)));
   const n1 = fract(sin(dot(p, vec2(12.9898, 78.233))).mul(43758.5453));
   const n2 = fract(sin(dot(p, vec2(39.3468, 11.135))).mul(24634.6345));
-  const amount = post.grain.mul(luma.mul(float(1).sub(luma)).mul(2.6).add(0.35));
+  const lum = dot(lit, vec3(0.299, 0.587, 0.114));
+  const amount = post.grain.mul(float(0.4).add(float(0.6).mul(float(1).sub(abs(lum.mul(2).sub(1))))));
   // Dither: at least a step and a half of 8 bits everywhere, or dark gradients band into stripes.
-  return vec4(toned.add(n1.sub(n2).mul(max(amount, 1.5 / 255))), 1);
+  return vec4(lit.add(n1.sub(n2).mul(max(amount, 1.5 / 255))), 1);
 })();
 
 const pipeline = new RenderPipeline(renderer);

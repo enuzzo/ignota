@@ -1,12 +1,30 @@
-import { BackSide, Color, DirectionalLight, HemisphereLight, Mesh, MeshBasicNodeMaterial, NeutralToneMapping, PCFShadowMap, PMREMGenerator, PerspectiveCamera, PlaneGeometry, Scene, SphereGeometry, WebGPURenderer } from 'three/webgpu';
-import { mix, normalWorld, screenUV, smoothstep, uniform, vec2 } from 'three/tsl';
+import {
+  BackSide, Color, DirectionalLight, DoubleSide, HemisphereLight, Mesh, MeshBasicNodeMaterial, NeutralToneMapping, PCFShadowMap, PMREMGenerator,
+  PerspectiveCamera, PlaneGeometry, Scene, SphereGeometry, SpotLight, Vector3, WebGPURenderer,
+} from 'three/webgpu';
+import { clamp, float, max, mix, positionWorld, screenUV, smoothstep, sqrt, uniform, vec2, vec3 } from 'three/tsl';
+import { sRGBTransferEOTF, sRGBTransferOETF } from 'three/tsl';
 import type { Palette } from '../creature/palette';
-import { softShadow, softShadowFilter } from './softShadow';
+import { lamps, softShadowFilter } from './softShadow';
 import type { N } from '../tsl';
 
 /**
- * The stage: renderer, scene, camera and the studio's lights. The studio is fixed in the
- * world: walking round the subject changes how it is lit, and shadows stay where they are.
+ * The stage: renderer, scene, camera and the studio.
+ *
+ * The studio is a photographer's macro set laid out for a camera on +Z, fixed in the world:
+ * walking round the subject changes how it is lit and shadows stay where they are.
+ *  - key: a soft box close above and to the left, a little in front. Close enough that its
+ *    light falls off with the square of the distance across the subject: crowns glow, the
+ *    lower parts sink into shade. Drawn as one spot light with a physical falloff; the box's
+ *    size lives in its soft shadow (softShadow.ts) and in the environment, whose own copy of
+ *    the box gives the broad satin highlights.
+ *  - back light: behind, above, to the right; it rims the silhouettes and glows through thin
+ *    flesh, and casts its own soft shadow (unshadowed it turns into a flat front fill).
+ *  - environment: a graded grey cyclorama with the soft box, a cool front card and two rim
+ *    strips, rendered once into a PMREM: the only fill in the pale studio.
+ *  - dark studio: the key up and swung a little to the side, less environment, a thinner back
+ *    light and a warm floor bounce from below.
+ * All distances are in units of the subject: s = reach / 2.2 (the size the rig was set for).
  */
 const query = new URLSearchParams(location.search);
 
@@ -14,17 +32,42 @@ export const renderer = new WebGPURenderer({ antialias: false, forceWebGL: query
 export const scene = new Scene();
 export const camera = new PerspectiveCamera(10, 1, 1, 400);
 
-/** The key: the light of the picture. High, to one side, a little in front. */
-export const key = new DirectionalLight(0xfff1e2, 5.2);
-/** The rim: behind the subject, it outlines it and glows through thin flesh. It casts its
- * own shadow: an unshadowed back light turns into a flat grey fill. */
-export const rim = new DirectionalLight(0xfffaf2, 2.3);
-/** What the floor gives back in the dark studio: nothing from above, a warm grey from below.
- * The pale studio has none: its soft box and walls (the environment) are the only fill, so the
- * shadow side falls to about a tenth of the lit side and forms model. */
-export const fill = new HemisphereLight(0x000000, 0x8a8078, 0);
+/** Rig numbers, in the studio's frame (camera on +Z) and for a subject of radius 2.2. */
+export const studio = {
+  /** Illuminance of the key at the subject's centre. */
+  keyLight: 5.5,
+  /** Direction of the soft box from the subject, and its distance. */
+  keyFrom: new Vector3(-4.5, 6.2, 3.2),
+  keyDistance: 6,
+  /** Half-size of the soft box: the width of its penumbrae. */
+  keySize: 2.31,
+  /** Cone half-angle of the key, radians, with a full penumbra. */
+  keyAngle: 0.75,
+  backLight: 2.5,
+  backFrom: new Vector3(2.5, 3, -6),
+  /** Tangent of the back light's angular radius: a large lamp far away. */
+  backAngle: 0.3,
+  environment: 0.4,
+  /** Dark studio: gains of the key, of its side component, of the back light and of the
+   * environment, and the floor bounce. */
+  dark: { key: 1.4, side: 0.8, back: 0.5, environment: 0.55, floor: 1 },
+};
 
-const backdrop = { centre: uniform(new Color()), edge: uniform(new Color()) };
+/** The key: the light of the picture. Its cone fades from the axis to its edge (a full
+ * penumbra; exactly 1 leaves three's spot dark on this version, 0.98 is the same falloff). */
+export const key = new SpotLight(0xfff4ea, 1, 0, studio.keyAngle, 0.98, 2);
+/** The back light. */
+export const rim = new DirectionalLight(0xffffff, studio.backLight);
+/** What the floor gives back in the dark studio: nothing from above, a warm grey from below.
+ * One term of the ambient light, not a turn of the light loop: it stays in the scene at 0 in
+ * the pale studio. */
+export const fill = new HemisphereLight(0x000000, 0xd8d0c4, 0);
+
+/** 1 in the dark studio (the print uses it). */
+export const studioDark = uniform(0);
+
+const backdrop = { centre: uniform(new Color()), edge: uniform(new Color()), x: uniform(0.1) };
+const subject = { reach: 2.2, night: false };
 
 export async function initStage(container: HTMLElement) {
   await renderer.init();
@@ -34,91 +77,142 @@ export async function initStage(container: HTMLElement) {
   renderer.shadowMap.type = PCFShadowMap;
   container.appendChild(renderer.domElement);
 
-  key.position.set(-5, 8, 5.5);
   key.castShadow = true;
-  key.shadow.bias = -0.0015;
-  key.shadow.normalBias = 0.03;
-  key.shadow.radius = 5;
-  (key.shadow as unknown as { filterNode: unknown }).filterNode = softShadowFilter;
-  rim.position.set(4, 3.5, -8);
+  key.shadow.bias = -0.0002;
+  key.shadow.normalBias = 0.02;
+  (key.shadow as unknown as { filterNode: unknown }).filterNode = softShadowFilter.key;
   rim.castShadow = true;
-  rim.shadow.bias = -0.0015;
-  rim.shadow.normalBias = 0.03;
-  rim.shadow.radius = 4;
-  rim.shadow.mapSize.set(1024, 1024);
+  rim.shadow.bias = -0.0004;
+  rim.shadow.normalBias = 0.02;
+  (rim.shadow as unknown as { filterNode: unknown }).filterNode = softShadowFilter.back;
   scene.add(key, key.target, rim, rim.target, fill);
 
-  // Reflections come from a studio built to match the lights: a large soft box on the key's
-  // side, two thin strips behind, a dome graded from dark below to grey above. A room with
-  // small bright windows put plastic glints on the flesh.
   const pmrem = new PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(studioScene(), 0.03).texture;
-  scene.environmentIntensity = 0.4;
+  scene.environment = pmrem.fromScene(studioScene(), 0.02).texture;
   pmrem.dispose();
 
-  // The backdrop: a seamless paper lit from above, brightest just over the top of the frame
-  // under the soft box and falling off smoothly; nothing on it moves.
-  const at = (screenUV as N).sub(vec2(0.42, -0.06)).mul(vec2(1.25, 1));
-  scene.backgroundNode = mix(backdrop.centre, backdrop.edge, smoothstep(0.05, 1.15, at.length()));
+  scene.backgroundNode = paperNode();
+  placeRig();
+  // Tuning by hand behind ?debug.
+  if (query.has('debug')) Object.assign(window, { __studio: { key, rim, fill, scene, studio, placeRig, lamps } });
 }
 
+/**
+ * The backdrop: a paper lit from above by the soft box, brightest near the top on the key's
+ * side and falling off in a wide, slightly egg-shaped cone. It is the gradient between two
+ * circles that a painter would draw: a small bright one just under the top edge and a large
+ * one centred lower, whose rim is the edge colour, laid over a square stretched to the frame.
+ * Colours are mixed in display values (as on paper), then turned back to linear light.
+ */
+function paperNode(): N {
+  // In units of the square (512 a side), y down from the top.
+  const p = (screenUV as N).mul(512);
+  // Small circle (centre, radius) and how both grow out to the large one: (0, 90) and 550.
+  const c0 = vec2(backdrop.x.mul(512), 30), r0 = 10, rise = 90, dr = 550;
+  const q = p.sub(c0);
+  // |q - t (0, rise)| = r0 + t dr: the largest t solves a quadratic.
+  const a = float(rise * rise - dr * dr);
+  const b = q.y.mul(rise).add(r0 * dr).mul(-2);
+  const c = q.dot(q).sub(r0 * r0);
+  const disc = max(b.mul(b).sub(a.mul(c).mul(4)), 0);
+  const t = clamp(b.negate().sub(sqrt(disc)).div(a.mul(2)), 0, 1);
+  const centre = (sRGBTransferOETF as N)((vec3 as N)(backdrop.centre)), edge = (sRGBTransferOETF as N)((vec3 as N)(backdrop.edge));
+  return (sRGBTransferEOTF as N)(mix(centre, edge, t));
+}
+
+/**
+ * The studio as reflections and fill see it: a cyclorama graded from a dark floor to a light
+ * grey top, the key's soft box (large and near: one broad, soft highlight that turns with the
+ * form), a dim cool card in front and two strips behind for the rims.
+ */
 function studioScene(): Scene {
-  const studio = new Scene();
+  const room = new Scene();
+  const walls = new Color(0.85, 0.86, 0.88);
   const dome = new MeshBasicNodeMaterial({ side: BackSide });
-  dome.colorNode = mix(new Color(0.015, 0.015, 0.018), new Color(0.22, 0.22, 0.23), smoothstep(-0.6, 0.9, (normalWorld as N).y));
-  studio.add(new Mesh(new SphereGeometry(30, 32, 16), dome));
-  const panel = (w: number, h: number, level: number, at: [number, number, number]) => {
-    const m = new MeshBasicNodeMaterial();
-    m.color = new Color(level, level * 0.97, level * 0.93);
+  dome.colorNode = vec3(walls.r, walls.g, walls.b).mul(smoothstep(-0.6, 0.8, (positionWorld as N).y.div(20)).mul(0.55).add(0.12));
+  room.add(new Mesh(new SphereGeometry(20, 48, 24), dome));
+  const panel = (w: number, h: number, level: number, at: [number, number, number], tint: number) => {
+    const m = new MeshBasicNodeMaterial({ side: DoubleSide });
+    m.color = new Color(tint).multiplyScalar(level);
     const mesh = new Mesh(new PlaneGeometry(w, h), m);
     mesh.position.set(...at);
     mesh.lookAt(0, 0, 0);
-    studio.add(mesh);
+    room.add(mesh);
   };
-  panel(14, 10, 3.2, [-12, 15, 13]); // soft box, on the key's side
-  panel(26, 7, 0.35, [16, -2, 10]); // fill card, opposite
-  panel(1.6, 18, 2.2, [11, 4, -17]); // rim strips, behind
-  panel(1.6, 18, 1.4, [-13, 4, -15]);
-  return studio;
+  panel(14, 10, 5, [-4, 11, 6], 0xfff3e6);
+  panel(16, 6, 0.9, [2, 1, 14], 0xf4f6ff);
+  panel(3, 14, 2, [7, 4, -10], 0xffffff);
+  panel(3, 14, 1.2, [-8, 3, -9], 0xffffff);
+  return room;
 }
 
 /** True when the renderer runs on WebGPU, false on the WebGL2 fallback. */
 export const isWebGPU = () => (renderer.backend as unknown as { isWebGPUBackend?: boolean }).isWebGPUBackend === true;
 
-/** Fits the key's and the rim's shadows to a subject of radius `reach`; the key gets `size`
- * texels a side, the rim half (its shadow is seen only through thin parts and at the edge). */
+const AIM = new Vector3();
+
+/** Puts the lights round a subject of the current size, and fits their shadows to it. */
+function placeRig() {
+  const s = subject.reach / 2.2;
+  const dark = subject.night ? studio.dark : null;
+  const from = AIM.copy(studio.keyFrom);
+  if (dark) from.x *= dark.side;
+  const distance = studio.keyDistance * s;
+  key.position.copy(from).setLength(distance);
+  key.target.position.set(0, 0, 0);
+  // Same illuminance at the centre whatever the distance: the falloff is what changes.
+  key.intensity = studio.keyLight * (dark ? dark.key : 1) * distance * distance;
+  key.angle = studio.keyAngle;
+  rim.position.copy(studio.backFrom).setLength(8 * s + subject.reach);
+  rim.target.position.set(0, 0, 0);
+  rim.intensity = studio.backLight * (dark ? dark.back : 1);
+  fill.intensity = dark ? dark.floor : 0;
+  scene.environmentIntensity = studio.environment * (dark ? dark.environment : 1);
+  softShadowFilter.setLamps(studio.keySize * 1.2 * s, studio.backAngle, s);
+  fitFrusta();
+}
+
+/** Each lamp's shadow camera just holds the subject (a sphere round it, room left for the bob
+ * and the sway): no texel is spent outside it. */
+function fitFrusta() {
+  const r = subject.reach * 1.12;
+  const d = key.position.length();
+  const half = r / Math.sqrt(Math.max(d * d - r * r, 1e-3));
+  const fov = Math.min(2 * Math.atan(half), (2 * 72 * Math.PI) / 180);
+  key.shadow.focus = fov / (2 * key.angle);
+  const kc = key.shadow.camera as PerspectiveCamera;
+  kc.near = Math.max(0.05, d - r);
+  kc.far = d + r;
+  kc.updateProjectionMatrix();
+  const rc = rim.shadow.camera;
+  const dr = rim.position.length();
+  rc.left = rc.bottom = -r;
+  rc.right = rc.top = r;
+  rc.near = Math.max(0.05, dr - r);
+  rc.far = dr + r;
+  rc.updateProjectionMatrix();
+  softShadowFilter.setFrusta(kc.near, kc.far, Math.tan(fov / 2), rc.near, rc.far, r);
+}
+
+/** Fits the rig to a subject of radius `reach`; the key's shadow gets `size` texels a side, the
+ * back light's half (it is seen only at the rims and through thin parts). */
 export function fitShadow(reach: number, size: number) {
+  subject.reach = reach;
   for (const [light, texels] of [[key, size], [rim, Math.max(512, size / 2)]] as const) {
-    const cam = light.shadow.camera;
-    cam.left = cam.bottom = -reach;
-    cam.right = cam.top = reach;
-    cam.near = 0.5;
-    cam.far = light.position.length() + reach * 2;
-    cam.updateProjectionMatrix();
-    if (light === key) {
-      // A blocker-search step is an eighth of the subject's radius; the soft box's penumbra
-      // grows about a third as fast as the gap that casts it.
-      softShadow.step.value = (reach * 0.125) / (cam.far - cam.near);
-      const texelsPerUnit = texels / (2 * reach);
-      softShadow.spread.value = reach * 0.125 * 0.33 * texelsPerUnit;
-      softShadow.most.value = Math.max(4, texels / 128);
-      softShadow.least.value = Math.max(1, texels / 1536);
-    }
     if (light.shadow.mapSize.x !== texels) {
       light.shadow.mapSize.set(texels, texels);
       light.shadow.map?.dispose();
       light.shadow.map = null;
     }
   }
+  softShadowFilter.setSizes(size, Math.max(512, size / 2));
+  placeRig();
 }
 
 export function setStudio(palette: Palette) {
   backdrop.centre.value.copy(palette.backdrop);
   backdrop.edge.value.copy(palette.backdropEdge);
-  // Light ratios as a studio photographer sets them: the key carries the picture. On black
-  // the key is pushed and the rim kept thin, so fronts read lit instead of edges glowing.
-  key.intensity = palette.night ? 7.2 : 5.2;
-  rim.intensity = palette.night ? 1.3 : 2.3;
-  fill.intensity = palette.night ? 0.9 : 0;
-  scene.environmentIntensity = palette.night ? 0.25 : 0.45;
+  subject.night = palette.night;
+  studioDark.value = palette.night ? 1 : 0;
+  placeRig();
 }
