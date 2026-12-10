@@ -65,8 +65,8 @@ function flesh(): FleshMaterial {
   const material = new FleshMaterial();
   // Matte, like silicone or living tissue out of the water: a gloss reads as plastic.
   // The wet gene only adds a thin, soft coat.
-  material.clearcoatNode = (look.wet as N).mul(0.2);
-  material.clearcoatRoughnessNode = float(0.45);
+  material.clearcoatNode = (look.wet as N).mul(0.12);
+  material.clearcoatRoughnessNode = float(0.62);
   material.sheen = 0.08;
   material.sheenRoughness = 0.7;
   return material;

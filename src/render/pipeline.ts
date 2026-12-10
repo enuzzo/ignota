@@ -248,7 +248,8 @@ const finished = Fn(() => {
   const n1 = fract(sin(dot(p, vec2(12.9898, 78.233))).mul(43758.5453));
   const n2 = fract(sin(dot(p, vec2(39.3468, 11.135))).mul(24634.6345));
   const amount = post.grain.mul(luma.mul(float(1).sub(luma)).mul(2.6).add(0.35));
-  return vec4(toned.add(n1.sub(n2).mul(amount)), 1);
+  // Dither: at least a step and a half of 8 bits everywhere, or dark gradients band into stripes.
+  return vec4(toned.add(n1.sub(n2).mul(max(amount, 1.5 / 255))), 1);
 })();
 
 const pipeline = new RenderPipeline(renderer);
