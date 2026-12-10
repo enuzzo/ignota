@@ -113,7 +113,8 @@ export async function initStage(container: HTMLElement) {
 
   key.castShadow = true;
   key.shadow.bias = -0.0002;
-  key.shadow.normalBias = 0.04;
+  // Below 0.1 the key light shades its own surface in fine diagonal bands at macro range.
+  key.shadow.normalBias = 0.1;
   (key.shadow as unknown as { filterNode: unknown }).filterNode = softShadowFilter.key;
   rim.castShadow = true;
   rim.shadow.bias = -0.0004;

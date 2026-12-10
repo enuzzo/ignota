@@ -1,6 +1,6 @@
 import { HalfFloatType, NearestFilter, NodeMaterial, QuadMesh, RenderPipeline, RenderTarget, Vector2, Vector3 } from 'three/webgpu';
 import {
-  cos, cross, dFdx, dFdy, normalize, Fn, Loop, abs, mix, clamp, dot, pow, step, float, fract, int, length, max, min, pass, renderOutput, rtt, screenCoordinate, select, sin,
+  cos, cross, normalize, Fn, Loop, abs, mix, clamp, dot, pow, step, float, fract, int, length, max, min, pass, renderOutput, rtt, screenCoordinate, select, sin,
   smoothstep, texture, uniform, uniformArray, uv, vec2, vec3, vec4,
 } from 'three/tsl';
 import { smaa } from 'three/addons/tsl/display/SMAANode.js';
@@ -190,7 +190,14 @@ const viewPosition = (at: N, z: N): N =>
 const openness = (at: N, raw: N): N => {
   const z = distanceFromDepth(raw);
   const p = viewPosition(at, z);
-  const n = (normalize as N)((cross as N)(dFdx(p), dFdy(p)));
+  // Normal from the neighbours on each axis, taking the side whose depth is closer: screen
+  // derivatives come per 2x2 block of pixels and drew a square grid fixed to the screen.
+  const side = (o: N): N => {
+    const plus = viewPosition(at.add(o), distanceFromDepth(depth.sample(at.add(o)).r)).sub(p);
+    const minus = p.sub(viewPosition(at.sub(o), distanceFromDepth(depth.sample(at.sub(o)).r)));
+    return select(abs(plus.z).lessThan(abs(minus.z)), plus, minus);
+  };
+  const n = (normalize as N)((cross as N)(side(vec2(post.texel.x, 0)), side(vec2(0, post.texel.y))));
   const reach = post.subjectDistance.mul(post.occlusionReach);
   // Reach on screen: world reach over the visible height at this distance.
   const reachUv = reach.div(z.mul(post.tanHalf).mul(2));
@@ -222,37 +229,44 @@ const openness = (at: N, raw: N): N => {
 // does the same job: a Gaussian of a couple of pixels, in two passes, that only mixes pixels
 // at nearly the same depth, so silhouettes and gaps stay sharp and only the grain goes.
 
-const occluded = rtt(Fn(() => {
+// The crevice occlusion gets its own, wider pass: its few taps leave a coarser grain than the
+// shadows, and it carries no detail of its own worth keeping.
+const occlusionMap = rtt(Fn(() => {
   const at = uv();
   const raw = depth.sample(at).r;
-  return vec4(colour.sample(at).rgb.mul(openness(at, raw)), distanceFromDepth(raw));
+  return vec4(vec3(openness(at, raw)), distanceFromDepth(raw));
 })()) as N;
 
-const DENOISE_REACH = 3;
-const denoiseAlong = (source: N, direction: [number, number]) => rtt(Fn(() => {
+const withDistance = rtt(Fn(() => {
+  const at = uv();
+  return vec4(colour.sample(at).rgb, distanceFromDepth(depth.sample(at).r));
+})()) as N;
+
+const denoiseAlong = (source: N, direction: [number, number], reach: number, sigma: number) => rtt(Fn(() => {
   const at = uv();
   const centre = source.sample(at);
   const sum = vec3(centre.rgb).toVar(), total = float(1).toVar();
   // A neighbour on the same surface lies within a couple of pixel footprints in depth (more
   // only at a grazing angle); anything further belongs to another surface.
   const band = centre.a.mul(post.tanHalf).mul(2).mul(post.texel.y).mul(2.5);
-  for (let i = -DENOISE_REACH; i <= DENOISE_REACH; i++) {
+  for (let i = -reach; i <= reach; i++) {
     if (i === 0) continue;
     const tap = source.sample(at.add(vec2(direction[0] * i, direction[1] * i).mul(post.texel)));
     const near = float(1).sub(smoothstep(band, band.mul(3), abs(tap.a.sub(centre.a))));
-    const w = near.mul(Math.exp(-(i * i) / (2 * 1.6 * 1.6)));
+    const w = near.mul(Math.exp(-(i * i) / (2 * sigma * sigma)));
     sum.addAssign(tap.rgb.mul(w));
     total.addAssign(w);
   }
   return vec4(mix(centre.rgb, sum.div(total), post.denoise), centre.a);
 })()) as N;
 
-const denoised = denoiseAlong(denoiseAlong(occluded, [1, 0]), [0, 1]);
+const denoised = denoiseAlong(denoiseAlong(withDistance, [1, 0], 3, 1.6), [0, 1], 3, 1.6);
+const occlusionSoft = denoiseAlong(denoiseAlong(occlusionMap, [1, 0], 6, 3.2), [0, 1], 6, 3.2);
 
 const prepared = rtt(Fn(() => {
   const at = uv();
   const d = distanceFromDepth(depth.sample(at).r);
-  return vec4(denoised.sample(at).rgb, clamp(cocRadius(d), post.maxRadius.negate(), post.maxRadius));
+  return vec4(denoised.sample(at).rgb.mul(occlusionSoft.sample(at).r), clamp(cocRadius(d), post.maxRadius.negate(), post.maxRadius));
 })()) as N;
 
 // Tiles: the largest circle of confusion of the subject in each block of 8x8 pixels, then
@@ -322,20 +336,23 @@ const focused = Fn(() => {
     sum.addAssign(tap.rgb.mul(weight));
     total.addAssign(weight);
   });
-  return vec4(sum.div(total), 1);
+  // Alpha: the share of the result that came from other pixels (0 = drawn as it was).
+  return vec4(sum.div(total), float(1).sub(weightHere.div(total)));
 })();
 
-// Smooths the grain of the turned kernel, only where the picture is already soft: each of a
-// 3x3 neighbourhood counts as much as both it and this pixel are blurred, so a sharp pixel
-// keeps exactly its own value and a sharp edge never bleeds into a blurred one.
+// Smooths the grain of the turned kernel, only where the gather brought light in from
+// elsewhere: each of a 3x3 neighbourhood counts as much as both it and this pixel were
+// gathered, so an untouched pixel keeps exactly its own value. Judged on the result, not on
+// the pixel's own blur: a sharp pixel under a blurred foreground edge is gathered too, and
+// left unsmoothed it showed a checkerboard along every soft silhouette.
 const gathered = rtt(focused) as N;
 const smoothed = Fn(() => {
   const at = uv();
-  const own = smoothstep(2, 6, abs(prepared.sample(at).a));
+  const own = smoothstep(0.1, 0.4, gathered.sample(at).a);
   const sum = vec3(0).toVar(), total = float(0).toVar();
   for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) {
     const p = at.add(vec2(x, y).mul(post.texel).mul(1.5));
-    const w = x === 0 && y === 0 ? float(1) : own.mul(smoothstep(2, 6, abs(prepared.sample(p).a))).mul(x === 0 || y === 0 ? 0.8 : 0.55);
+    const w = x === 0 && y === 0 ? float(1) : own.mul(smoothstep(0.1, 0.4, gathered.sample(p).a)).mul(x === 0 || y === 0 ? 0.8 : 0.55);
     sum.addAssign(gathered.sample(p).rgb.mul(w));
     total.addAssign(w);
   }
