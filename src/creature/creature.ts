@@ -29,6 +29,8 @@ export interface Creature {
   bounds: Box3;
   /** Longest side of `bounds`. */
   size: number;
+  /** A few hundred points of the creature at rest (skin and organ tips), in `group` space: what framing measures. */
+  outline: Vector3[];
   palette: Palette;
   waves: Wave[];
   /** Total time spent on birth work (carpet, occlusion), ms, once it is done. */
@@ -155,7 +157,17 @@ export function buildCreature(genome: Genome): Creature {
   }
   const middle = bounds.getCenter(new Vector3());
   space.position.copy(middle).negate();
-  bounds.translate(middle.negate());
+  bounds.translate(middle.clone().negate());
+  const outline: Vector3[] = [];
+  const skinStep = Math.max(1, Math.floor(position.count / 400)), tipStep = Math.max(1, Math.floor(coat.elements.length / 300));
+  for (let i = 0; i < position.count; i += skinStep) outline.push(new Vector3().fromBufferAttribute(position, i).sub(middle));
+  for (let i = 0; i < coat.elements.length; i += tipStep) {
+    const e = coat.elements[i];
+    outline.push(new Vector3(e.root[0] + e.axis[0] * e.length, e.root[1] + e.axis[1] * e.length, e.root[2] + e.axis[2] * e.length).sub(middle));
+  }
+  for (const f of plan.frills) for (let i = 0; i < f.points.length; i += 8) {
+    outline.push(f.points[i].clone().addScaledVector(f.out[i], f.width[i]).sub(middle));
+  }
   const extent = bounds.getSize(new Vector3());
   const size = Math.max(extent.x, extent.y, extent.z);
   const reach = 0.5 * extent.length();
@@ -197,6 +209,7 @@ export function buildCreature(genome: Genome): Creature {
     mode: plan.mode,
     bounds,
     size,
+    outline,
     palette,
     waves,
     reach,

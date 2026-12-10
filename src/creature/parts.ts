@@ -1,5 +1,10 @@
 import { BufferAttribute, BufferGeometry, Vector3 } from 'three/webgpu';
 
+/** Length of (x, y, z): Math.hypot is several times slower in V8, and this is a hot path. */
+export function hyp(x: number, y: number, z = 0): number {
+  return Math.sqrt(x * x + y * y + z * z);
+}
+
 /**
  * Body parts. A creature's body is a few parts (a tube along a curve, a surface of revolution
  * that may fold over a lip and run back down inside, a cluster of blended balls), each one a
@@ -123,9 +128,9 @@ export function tubePart(o: TubeOptions): Part {
   const sample = (u: number, around: number, out: SurfaceSample) => {
     const [i, f] = at(u), a = i * 3, b = Math.min(i + 1, n - 1) * 3, g = 1 - f;
     let tx = T[a] * g + T[b] * f, ty = T[a + 1] * g + T[b + 1] * f, tz = T[a + 2] * g + T[b + 2] * f;
-    let l = Math.hypot(tx, ty, tz) || 1; tx /= l; ty /= l; tz /= l;
+    let l = hyp(tx, ty, tz) || 1; tx /= l; ty /= l; tz /= l;
     let nx = N[a] * g + N[b] * f, ny = N[a + 1] * g + N[b + 1] * f, nz = N[a + 2] * g + N[b + 2] * f;
-    l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+    l = hyp(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
     const bx = ty * nz - tz * ny, by = tz * nx - tx * nz, bz = tx * ny - ty * nx;
     const co = Math.cos(around), si = Math.sin(around);
     const dx = nx * co + bx * si, dy = ny * co + by * si, dz = nz * co + bz * si;
@@ -135,7 +140,7 @@ export function tubePart(o: TubeOptions): Part {
     out.cx = P[a] * g + P[b] * f; out.cy = P[a + 1] * g + P[b + 1] * f; out.cz = P[a + 2] * g + P[b + 2] * f;
     out.px = out.cx + dx * r; out.py = out.cy + dy * r; out.pz = out.cz + dz * r;
     let mx = dx - tx * slope, my = dy - ty * slope, mz = dz - tz * slope;
-    l = Math.hypot(mx, my, mz) || 1;
+    l = hyp(mx, my, mz) || 1;
     out.nx = mx / l; out.ny = my / l; out.nz = mz / l;
     out.tx = tx; out.ty = ty; out.tz = tz;
     out.ax = -nx * si + bx * co; out.ay = -ny * si + by * co; out.az = -nz * si + bz * co;
@@ -155,10 +160,24 @@ export function tubePart(o: TubeOptions): Part {
   }
   cx /= BALLS + 1; cy /= BALLS + 1; cz /= BALLS + 1;
   let br = 0;
-  for (let i = 0; i < balls.length; i += 4) br = Math.max(br, Math.hypot(balls[i] - cx, balls[i + 1] - cy, balls[i + 2] - cz) + balls[i + 3]);
+  for (let i = 0; i < balls.length; i += 4) br = Math.max(br, hyp(balls[i] - cx, balls[i + 1] - cy, balls[i + 2] - cz) + balls[i + 3]);
+  // Runs of eight balls with a bounding sphere each: a query skips a run that cannot be nearer.
+  const RUN = 8, runs: number[] = [];
+  for (let s = 0; s < balls.length; s += RUN * 4) {
+    const e = Math.min(s + RUN * 4, balls.length);
+    let mx = 0, my = 0, mz = 0, k = 0;
+    for (let i = s; i < e; i += 4, k++) { mx += balls[i]; my += balls[i + 1]; mz += balls[i + 2]; }
+    mx /= k; my /= k; mz /= k;
+    let r = 0;
+    for (let i = s; i < e; i += 4) r = Math.max(r, hyp(balls[i] - mx, balls[i + 1] - my, balls[i + 2] - mz) + balls[i + 3]);
+    runs.push(mx, my, mz, r, s, e);
+  }
   const sd = (x: number, y: number, z: number) => {
     let d = Infinity;
-    for (let i = 0; i < balls.length; i += 4) d = Math.min(d, Math.hypot(x - balls[i], y - balls[i + 1], z - balls[i + 2]) - balls[i + 3]);
+    for (let g = 0; g < runs.length; g += 6) {
+      if (hyp(x - runs[g], y - runs[g + 1], z - runs[g + 2]) - runs[g + 3] >= d) continue;
+      for (let i = runs[g + 4]; i < runs[g + 5]; i += 4) d = Math.min(d, hyp(x - balls[i], y - balls[i + 1], z - balls[i + 2]) - balls[i + 3]);
+    }
     return d;
   };
   const gather = (i: number, rows: number) => 0.5 - 0.5 * Math.cos((i / rows) * Math.PI);
@@ -176,7 +195,7 @@ export interface RevolveOptions {
    * outside is on the left: up the outside, over a lip, down an inner wall. */
   profile: { x: number; r: number }[];
   /** Radial relief (ribs, ripples) at (u, around), world units. */
-  relief?(u: number, around: number): number;
+  relief?(u: number, around: number, x: number): number;
   /** Thickness for sizing elements, and freedom, at (u, x along the axis). */
   thick(u: number, x: number): number;
   free(u: number, x: number): number;
@@ -194,7 +213,7 @@ export interface RevolvePart extends Part {
 export function revolvePart(o: RevolveOptions): RevolvePart {
   const pts = o.profile, n = pts.length;
   const arc = new Float64Array(n);
-  for (let i = 1; i < n; i++) arc[i] = arc[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].r - pts[i - 1].r);
+  for (let i = 1; i < n; i++) arc[i] = arc[i - 1] + hyp(pts[i].x - pts[i - 1].x, pts[i].r - pts[i - 1].r);
   const total = arc[n - 1] || 1;
   const A = o.axis.clone().normalize(), [E1, E2] = basis(A), O = o.origin;
   const at = (u: number): [number, number] => {
@@ -208,8 +227,8 @@ export function revolvePart(o: RevolveOptions): RevolvePart {
     const [i, f] = at(u), p = pts[i], q = pts[Math.min(i + 1, n - 1)];
     const x = p.x + (q.x - p.x) * f, r0 = p.r + (q.r - p.r) * f;
     let dx = q.x - p.x, dr = q.r - p.r;
-    const l = Math.hypot(dx, dr) || 1; dx /= l; dr /= l;
-    const rel = relief(u, around), rho = Math.max(r0 + rel, 0);
+    const l = hyp(dx, dr) || 1; dx /= l; dr /= l;
+    const rel = relief(u, around, x), rho = Math.max(r0 + rel, 0);
     const co = Math.cos(around), si = Math.sin(around);
     const Dx = E1.x * co + E2.x * si, Dy = E1.y * co + E2.y * si, Dz = E1.z * co + E2.z * si;
     const Wx = -E1.x * si + E2.x * co, Wy = -E1.y * si + E2.y * co, Wz = -E1.z * si + E2.z * co;
@@ -220,11 +239,11 @@ export function revolvePart(o: RevolveOptions): RevolvePart {
     let nx = -A.x * dr + Dx * dx, ny = -A.y * dr + Dy * dx, nz = -A.z * dr + Dz * dx;
     if (o.relief) {
       const da = 0.01, du = 0.002;
-      const sa = (relief(u, around + da) - relief(u, around - da)) / (2 * da * Math.max(rho, 0.02));
-      const su = (relief(Math.min(u + du, 1), around) - relief(Math.max(u - du, 0), around)) / (2 * du * total);
+      const sa = (relief(u, around + da, x) - relief(u, around - da, x)) / (2 * da * Math.max(rho, 0.02));
+      const su = (relief(Math.min(u + du, 1), around, x + dx * du * total) - relief(Math.max(u - du, 0), around, x - dx * du * total)) / (2 * du * total);
       nx -= Wx * sa + tx * su; ny -= Wy * sa + ty * su; nz -= Wz * sa + tz * su;
     }
-    const m = Math.hypot(nx, ny, nz) || 1;
+    const m = hyp(nx, ny, nz) || 1;
     out.nx = nx / m; out.ny = ny / m; out.nz = nz / m;
     out.tx = tx; out.ty = ty; out.tz = tz;
     out.ax = Wx; out.ay = Wy; out.az = Wz;
@@ -235,14 +254,14 @@ export function revolvePart(o: RevolveOptions): RevolvePart {
   const local = (x: number, y: number, z: number): [number, number] => {
     const qx = x - O.x, qy = y - O.y, qz = z - O.z;
     const xa = qx * A.x + qy * A.y + qz * A.z;
-    return [xa, Math.hypot(qx - A.x * xa, qy - A.y * xa, qz - A.z * xa)];
+    return [xa, hyp(qx - A.x * xa, qy - A.y * xa, qz - A.z * xa)];
   };
   let lo = Infinity, hi = -Infinity, rmax = 0;
   for (const p of pts) { lo = Math.min(lo, p.x); hi = Math.max(hi, p.x); rmax = Math.max(rmax, p.r); }
   const mid = (lo + hi) / 2;
-  const bound = { x: O.x + A.x * mid, y: O.y + A.y * mid, z: O.z + A.z * mid, r: Math.hypot((hi - lo) / 2, rmax) * 1.05 };
+  const bound = { x: O.x + A.x * mid, y: O.y + A.y * mid, z: O.z + A.z * mid, r: hyp((hi - lo) / 2, rmax) * 1.05 };
   const sd = (x: number, y: number, z: number) => {
-    const far = Math.hypot(x - bound.x, y - bound.y, z - bound.z) - bound.r;
+    const far = hyp(x - bound.x, y - bound.y, z - bound.z) - bound.r;
     if (far > 0.05) return far;
     const [xa, ra] = local(x, y, z);
     let d = Infinity, inside = false;
@@ -250,7 +269,7 @@ export function revolvePart(o: RevolveOptions): RevolvePart {
       const p = pts[i], q = pts[(i + 1) % n];
       const ex = q.x - p.x, er = q.r - p.r, L = ex * ex + er * er;
       const t = L > 1e-12 ? clamp(((xa - p.x) * ex + (ra - p.r) * er) / L, 0, 1) : 0;
-      d = Math.min(d, Math.hypot(xa - p.x - ex * t, ra - p.r - er * t));
+      d = Math.min(d, hyp(xa - p.x - ex * t, ra - p.r - er * t));
       if ((p.r > ra) !== (q.r > ra) && xa < p.x + ((ra - p.r) / (q.r - p.r)) * ex) inside = !inside;
     }
     return inside ? -d : d;
@@ -353,7 +372,7 @@ export function lobesPart(o: LobesOptions): LobesPart {
       const q = (r * r) / d2;
       if (q > best) { best = q; kb = i; }
     }
-    const l = Math.hypot(gx, gy, gz) || 1;
+    const l = hyp(gx, gy, gz) || 1;
     out.nx = gx / l; out.ny = gy / l; out.nz = gz / l;
     out.cx = C[kb * 4]; out.cy = C[kb * 4 + 1]; out.cz = C[kb * 4 + 2];
     const th = u * Math.PI;
@@ -392,7 +411,7 @@ export class Body {
 
   constructor(readonly parts: Part[], private axis: BodyAxis) {
     let reach = 0;
-    for (const p of parts) reach = Math.max(reach, Math.hypot(p.bound.x, p.bound.y, p.bound.z) + p.bound.r);
+    for (const p of parts) reach = Math.max(reach, hyp(p.bound.x, p.bound.y, p.bound.z) + p.bound.r);
     this.reach = reach;
   }
 
@@ -412,7 +431,7 @@ export class Body {
     for (let i = 0; i < this.parts.length; i++) {
       if (i === own) continue;
       const b = this.parts[i].bound;
-      if (Math.hypot(x - b.x, y - b.y, z - b.z) > b.r + margin) continue;
+      if (hyp(x - b.x, y - b.y, z - b.z) > b.r + margin) continue;
       if (this.parts[i].sd(x, y, z) < -margin) return true;
     }
     return false;
@@ -430,7 +449,7 @@ export class Body {
         const part = this.parts[i], self = i === own;
         if (self && !part.selfRoom) continue;
         const b = part.bound;
-        if (Math.hypot(x - b.x, y - b.y, z - b.z) > b.r + clear + t) continue;
+        if (hyp(x - b.x, y - b.y, z - b.z) > b.r + clear + t) continue;
         const d = part.sd(x, y, z);
         if (self ? d < 0.55 * t : d < clear) return (h * (s - 1)) / STEPS;
       }

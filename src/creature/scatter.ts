@@ -1,5 +1,5 @@
 import { unitAt } from '../genome/hash';
-import { newSample, type Body, type SurfaceSample } from './parts';
+import { hyp, newSample, type Body, type SurfaceSample } from './parts';
 
 /**
  * Sowing the body: points spread evenly per unit of area (not per unit of u and angle, which
@@ -72,7 +72,7 @@ export function areaTable(body: Body): AreaTable {
       const o = (i * (A_CELLS + 1) + j) * 3, ou = o + (A_CELLS + 1) * 3, oa = o + 3;
       const ux = grid[ou] - grid[o], uy = grid[ou + 1] - grid[o + 1], uz = grid[ou + 2] - grid[o + 2];
       const ax = grid[oa] - grid[o], ay = grid[oa + 1] - grid[o + 1], az = grid[oa + 2] - grid[o + 2];
-      total += Math.hypot(uy * az - uz * ay, uz * ax - ux * az, ux * ay - uy * ax);
+      total += hyp(uy * az - uz * ay, uz * ax - ux * az, ux * ay - uy * ax);
       cumulative[p * CELLS + i * A_CELLS + j] = total;
     }
     areas.push(total - before);
@@ -222,12 +222,12 @@ function measure(body: Body, grid: PointGrid, sites: Site[], rounds: number) {
         const b = sites[k].at;
         const want = 0.75 * (sites[i].spacing + sites[k].spacing);
         const dx = a.px - b.px, dy = a.py - b.py, dz = a.pz - b.pz;
-        const d = Math.hypot(dx, dy, dz) || 1e-6;
+        const d = hyp(dx, dy, dz) || 1e-6;
         if (d < want) { const f = (0.22 * (want - d)) / d; mx += dx * f; my += dy * f; mz += dz * f; }
       }
       const along = mx * a.nx + my * a.ny + mz * a.nz;
       mx -= a.nx * along; my -= a.ny * along; mz -= a.nz * along;
-      const len = Math.hypot(mx, my, mz), cap = 0.3 * sites[i].spacing;
+      const len = hyp(mx, my, mz), cap = 0.3 * sites[i].spacing;
       if (len > cap) { mx *= cap / len; my *= cap / len; mz *= cap / len; }
       move[i * 3] = mx; move[i * 3 + 1] = my; move[i * 3 + 2] = mz;
     }
@@ -247,7 +247,7 @@ function measure(body: Body, grid: PointGrid, sites: Site[], rounds: number) {
     d.length = 0;
     for (const k of neighbours[i]) {
       const b = sites[k].at;
-      d.push(Math.hypot(a.px - b.px, a.py - b.py, a.pz - b.pz));
+      d.push(hyp(a.px - b.px, a.py - b.py, a.pz - b.pz));
     }
     if (d.length === 0) continue;
     d.sort((x, y) => x - y);
