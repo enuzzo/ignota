@@ -25,3 +25,4 @@ One dated line per technical choice, with its reason. Newest last.
   real GPU, clean profile handling).
 - 2026-12-10: GitHub Pages workflow active from day one at the owner's request (the first
   brief asked to prepare it without enabling it; the owner then asked for a live address).
+- 2026-12-10: next genome design follows docs/BIOLOGY-NOTES.md (diploid chromosomes, meiosis, Hox axis, Turing patterns): the owner asked for mechanisms that are biologically real, not only good-looking.

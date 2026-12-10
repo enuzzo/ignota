@@ -7,3 +7,4 @@ dist/
 *.log
 bench-out/
 .claude/settings.local.json
+review/
