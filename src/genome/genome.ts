@@ -172,7 +172,7 @@ export interface OrganGene {
 }
 
 /** Body plans. The plan gene stores a unit read against PLAN_FORMS, never an index. */
-export type PlanKind = 'swimmer' | 'tube' | 'bell' | 'trumpet' | 'urchin' | 'frond' | 'spiral';
+export type PlanKind = 'swimmer' | 'tube' | 'bell' | 'trumpet' | 'urchin' | 'frond' | 'spiral' | 'flora';
 
 /**
  * Upper bounds of each plan on the plan gene's `form` unit. Frozen: a new plan must take its
@@ -217,6 +217,16 @@ export interface PlanGene {
 export function planKind(gene: PlanGene): PlanKind {
   for (const [bound, kind] of PLAN_FORMS) if (gene.form < bound) return kind;
   return PLAN_FORMS[PLAN_FORMS.length - 1][1];
+}
+
+/** Where the form unit falls inside its own slice of PLAN_FORMS, 0..1: a plan may split it further. */
+export function planPlace(gene: PlanGene): number {
+  let low = 0;
+  for (const [bound] of PLAN_FORMS) {
+    if (gene.form < bound) return (gene.form - low) / (bound - low);
+    low = bound;
+  }
+  return 0.999;
 }
 
 export interface Genome {
