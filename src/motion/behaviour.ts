@@ -49,17 +49,32 @@ export class Behaviour {
   private readonly heading = new Vector3();
   private readonly euler = new Euler(0, 0, 0, 'YZX');
   private readonly bob = { x: 0, y: 0, z: 0 };
+  private retract = 0;
 
-  constructor(private readonly genome: Genome, private readonly waves: Wave[], private readonly random: () => number = Math.random) {
+  /**
+   * `body.mode`: 'swim' follows the genome's gait; 'jet' always pulses; 'drift' floats with
+   * no stroke; 'rooted' is held to the ground and only sways. `body.size`: longest side.
+   */
+  constructor(
+    private readonly genome: Genome,
+    private readonly waves: Wave[],
+    private readonly body: { mode: 'swim' | 'jet' | 'drift' | 'rooted'; size: number } = { mode: 'swim', size: genome.body.length },
+    private readonly random: () => number = Math.random,
+  ) {
     // Seen three-quarters on, head towards the key light.
     this.baseYaw = 0.5;
     this.yaw = this.baseYaw;
+    // The pose it is born in, so the camera can frame it before the first frame.
+    this.euler.set(body.mode === 'rooted' ? 0.32 : 0, this.yaw, 0);
+    this.quaternion.setFromEuler(this.euler);
   }
 
   /** A touch at `point` (creature space): the coat parts, and a shy animal bolts. */
   touch(point: Vector3) {
     sway.tapPoint.value.copy(point);
     this.tapAge = 0;
+    // An animal that cannot swim away draws in instead.
+    if (this.body.mode === 'rooted' || this.body.mode === 'drift') return;
     const shy = this.genome.move.shy;
     if (shy > 0.25) {
       this.mood = 'startle';
@@ -81,7 +96,8 @@ export class Behaviour {
   }
 
   update(dt: number, time: number) {
-    const move = this.genome.move, size = this.genome.body.length;
+    const move = this.genome.move, size = this.body.size * 0.85;
+    const sessile = this.body.mode === 'rooted' || this.body.mode === 'drift', rooted = this.body.mode === 'rooted';
     this.born += dt;
     if ((this.moodLeft -= dt) <= 0) this.nextMood();
     const mood = MOODS[this.mood];
@@ -91,13 +107,15 @@ export class Behaviour {
     this.rate += (mood.rate * move.rate - this.rate) * follow;
     this.reach += (mood.reach * wake - this.reach) * follow;
 
-    const jet = move.gait === 'jet', drifter = move.gait === 'drift';
+    const jet = this.body.mode === 'jet' || (this.body.mode === 'swim' && move.gait === 'jet');
+    const drifter = sessile || (this.body.mode === 'swim' && move.gait === 'drift');
     this.strokePhase += dt * this.rate * Math.PI * 2 * (jet ? 0.5 : 1);
     this.pulseClock += dt * this.rate * (jet ? 1 : 0.5);
 
     // Reach of the stroke (world units) and depth of the contraction, by gait.
-    const strokeReach = this.reach * move.vigor * size * (jet ? 0.018 : drifter ? 0.03 : 0.075);
-    const squeezeTarget = this.reach * move.vigor * (jet ? 0.2 : drifter ? 0.07 : 0.03);
+    const strokeReach = sessile ? 0 : this.reach * move.vigor * size * (jet ? 0.018 : drifter ? 0.03 : 0.075);
+    // Sessile animals only breathe.
+    const squeezeTarget = sessile ? 0.035 * wake : this.reach * move.vigor * (jet ? 0.2 : drifter ? 0.07 : 0.03);
     this.squeeze += (squeezeTarget - this.squeeze) * (1 - Math.exp(-dt / 0.5));
 
     // Thrust, 1 at cruise. A jet pushes while it closes; an undulation pushes all the time,
@@ -112,17 +130,19 @@ export class Behaviour {
     // Travel: thrust against the water's drag, which grows with the square of the speed.
     const cruise = size * (drifter ? 0.05 : 0.14) * (0.6 + move.vigor * 0.6);
     const tau = 1.6;
+    if (sessile) this.thrust = rooted ? 0 : 0.3;
     this.speed += ((cruise * cruise * this.thrust - this.speed * Math.abs(this.speed)) / (cruise * tau)) * dt;
 
     // Heading: it wanders, banks into its turns, and is drawn back to face the lens's side.
     const wander = Math.sin(time * 0.21 + move.field) * 0.5 + Math.sin(time * 0.083 + move.field * 1.7) * 0.5;
     const pull = (this.baseYaw - this.yaw) * 0.25;
-    const want = wander * move.restless * 0.22 + pull + this.yawKick;
+    const want = wander * move.restless * (rooted ? 0.04 : sessile ? 0.1 : 0.22) + pull + this.yawKick;
     this.yawKick *= Math.exp(-dt / 0.5);
     this.yawRate += (want - this.yawRate) * (1 - Math.exp(-dt / 0.8));
     this.yaw += this.yawRate * dt;
-    this.pitch = Math.sin(time * 0.17 + move.field * 0.3) * 0.16 * move.restless;
-    this.euler.set(this.yawRate * -0.9, this.yaw, this.pitch);
+    this.pitch = Math.sin(time * 0.17 + move.field * 0.3) * (rooted ? 0.03 : 0.16) * move.restless;
+    // A rooted animal is shot from a little above: it leans its crown towards the lens.
+    this.euler.set(rooted ? 0.32 : this.yawRate * -0.9, this.yaw, this.pitch);
     this.quaternion.setFromEuler(this.euler);
 
     // The animal stays before the lens (the operator follows it); what shows its travel is
@@ -130,7 +150,7 @@ export class Behaviour {
     this.heading.set(1, 0, 0).applyQuaternion(this.quaternion);
     this.waterDrift.addScaledVector(this.heading, -this.speed * dt);
     fieldAt(this.waves, 0, 0, 0, time * 0.6, this.bob);
-    const swell = sway.fieldAmp.value * 1.4;
+    const swell = sway.fieldAmp.value * (rooted ? 0 : 1.4);
     this.position.set(this.bob.x * swell, this.bob.y * swell, this.bob.z * swell).addScaledVector(this.heading, (this.thrust - 1) * cruise * 0.12);
 
     // What the shaders see.
@@ -141,5 +161,9 @@ export class Behaviour {
     sway.pulse.value.set(this.pulseClock, this.squeeze, jet ? 0.55 : 0.3, 0);
     sway.flow.value.set(-this.speed / Math.max(cruise, 1e-3) * 0.35, 0, this.yawRate * 0.5);
     sway.tap.value.set(this.tapAge, Math.max(0, 1 - this.tapAge / 3), 0, 0);
+    // Touched, a sessile animal draws in fast, holds a moment, then opens again over seconds.
+    const withdrawn = sessile && this.tapAge < 1.4;
+    this.retract += ((withdrawn ? 1 : 0) - this.retract) * (1 - Math.exp(-dt / (withdrawn ? 0.18 : 1.1)));
+    sway.retract.value = this.retract;
   }
 }
