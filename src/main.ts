@@ -54,7 +54,7 @@ function show(genome: Genome, record = true) {
     creature.dispose();
   }
   creature = buildCreature(genome);
-  behaviour = new Behaviour(genome, creature.waves);
+  behaviour = new Behaviour(genome, creature.waves, { mode: creature.mode, size: creature.size });
   scene.add(creature.group);
   setStudio(creature.palette);
   setFlesh(creature.palette.skin, creature.palette.inner, creature.reach);
@@ -79,12 +79,38 @@ function show(genome: Genome, record = true) {
   pacer?.grace();
 }
 
+/**
+ * Radius that framingDistance should frame so the creature's longest side as seen from the
+ * camera, body and organs together, spans about 1.05 of the frame's short side. Measured on
+ * points of the creature, not its box: a box seen at an angle is much wider than the animal.
+ */
+let frameReach = 1;
+const corner = new Vector3(), right = new Vector3(), up = new Vector3();
+function measureFraming(direction: Vector3) {
+  if (!creature || !behaviour) return;
+  right.crossVectors(camera.up, direction).normalize();
+  up.crossVectors(direction, right).normalize();
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const p of creature.outline) {
+    corner.copy(p).applyQuaternion(behaviour.quaternion);
+    const x = corner.dot(right), y = corner.dot(up);
+    x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+  }
+  // In units of the frame's short side: the long side of the animal spans about 1.05 of it,
+  // but never past 92% of the frame's own width or 88% of its height.
+  const aspect = window.innerWidth / window.innerHeight;
+  const roomX = Math.min(1.05, 0.92 * Math.max(aspect, 1)), roomY = Math.min(1.05, 0.88 * Math.max(1 / aspect, 1));
+  const need = Math.max((x1 - x0) / roomX, (y1 - y0) / roomY, creature.size * 0.5);
+  frameReach = (need * lens.fill) / 2;
+}
+
 /** Puts the camera where the current lens frames the subject, keeping the viewing direction and zoom. */
 function placeCamera() {
   if (!creature) return;
-  const framing = framingDistance(creature.reach);
   const direction = camera.position.clone().sub(controls.target);
   if (direction.lengthSq() < 1e-6) direction.set(0.25, 0.12, 1);
+  measureFraming(direction.clone().normalize());
+  const framing = framingDistance(frameReach);
   camera.position.copy(controls.target).addScaledVector(direction.normalize(), framing * zoom);
   controls.minDistance = Math.max(framing * 0.4, (lens.focal * 1.3) / 10 + creature.reach * 0.5);
   controls.maxDistance = framing * 2.4;
@@ -143,7 +169,7 @@ function step(dt: number) {
     // The animal's travel only nudges the water: each mote keeps its own drift.
     moteField.uniforms.drift.value.copy(behaviour.waterDrift).multiplyScalar(0.25);
     const distance = camera.position.distanceTo(controls.target);
-    zoom = distance / framingDistance(creature.reach);
+    zoom = distance / framingDistance(frameReach);
     post.subjectDistance.value = distance;
     camera.near = Math.max(0.5, distance - creature.reach * 5);
     camera.far = distance + creature.reach * 14;
@@ -256,6 +282,8 @@ async function start() {
     size: () => { const s = renderer.getDrawingBufferSize(new Vector2()); return `${s.x}x${s.y}`; },
     bakedMs: () => creature?.bakedMs,
     build: () => creature && { ms: creature.buildMs, stages: creature.timings, instances: creature.instances },
+    plan: () => creature?.plan,
+    retract: () => sway.retract.value,
   };
 }
 
