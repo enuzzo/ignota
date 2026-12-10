@@ -15,9 +15,9 @@ const debug = query.has('debug');
 
 /** What each quality tier draws. Lower tiers thin out, shrink or shorten; none drops frames. */
 const QUALITY: Record<Tier, { taps: number; blur: number; shadow: number; density: number; motes: number; ratio: number }> = {
-  high: { taps: 48, blur: 44, shadow: 2048, density: 1, motes: 420, ratio: 1.5 },
-  medium: { taps: 32, blur: 32, shadow: 1024, density: 0.7, motes: 260, ratio: 1.5 },
-  low: { taps: 20, blur: 20, shadow: 512, density: 0.42, motes: 120, ratio: 1.15 },
+  high: { taps: 48, blur: 44, shadow: 2048, density: 1, motes: 240, ratio: 1.5 },
+  medium: { taps: 32, blur: 32, shadow: 1024, density: 0.7, motes: 160, ratio: 1.5 },
+  low: { taps: 20, blur: 20, shadow: 512, density: 0.42, motes: 90, ratio: 1.15 },
 };
 
 let creature: Creature | null = null;
@@ -61,7 +61,8 @@ function show(genome: Genome, record = true) {
   fitShadow(creature.reach, q.shadow);
   const reach = creature.reach;
   moteField.uniforms.box.value.set(reach * 9, reach * 6, reach * 12);
-  moteField.uniforms.level.value = creature.palette.night ? 2.2 : 0.9;
+  // Against charcoal the specks glow; in a pale studio they are barely there.
+  moteField.uniforms.level.value = creature.palette.night ? 3.2 : 0.8;
   moteField.setCount(q.motes * (0.4 + genome.habitat.murk * 0.6));
   post.focusPoint.value.set(0.5, 0.5);
   placeCamera();
