@@ -133,6 +133,50 @@ export interface OrganGene {
   carpet: number;
 }
 
+/** Body plans. The plan gene stores a unit read against PLAN_FORMS, never an index. */
+export type PlanKind = 'swimmer' | 'tube' | 'bell' | 'trumpet' | 'urchin' | 'frond';
+
+/**
+ * Upper bounds of each plan on the plan gene's `form` unit. Frozen: a new plan must take its
+ * range by splitting an existing one (so only seeds in that slice change plan), never by
+ * shifting the bounds.
+ */
+export const PLAN_FORMS: readonly [number, PlanKind][] = [
+  [0.2, 'swimmer'], [0.36, 'tube'], [0.52, 'bell'], [0.68, 'trumpet'], [0.84, 'urchin'], [1, 'frond'],
+];
+
+/**
+ * The body plan: which kind of animal (swimmer, tube anemone, bell, trumpet, urchin, rooted
+ * frond) and a few proportions every plan reads in its own way. All units in 0..1.
+ */
+export interface PlanGene {
+  /** Read against PLAN_FORMS. */
+  form: number;
+  /** Overall size. */
+  size: number;
+  /** Height or length against width. */
+  tall: number;
+  /** How wide a disc, bell or rim opens. */
+  flare: number;
+  /** Ribs on columns and bells: count and depth. */
+  ribs: number;
+  /** Repeated parts: buds, bulbs, branches. */
+  count: number;
+  /** Rows, length and density of the fringes on margins and rims. */
+  fringe: number;
+  /** Tilt and curve of the parts. */
+  lean: number;
+  /** Frills and lappets. */
+  skirt: number;
+  /** Reach of hanging or trailing parts. */
+  reach: number;
+}
+
+export function planKind(gene: PlanGene): PlanKind {
+  for (const [bound, kind] of PLAN_FORMS) if (gene.form < bound) return kind;
+  return PLAN_FORMS[PLAN_FORMS.length - 1][1];
+}
+
 export interface Genome {
   /** The label: one seed for a species, two for a cross. */
   seeds: [number] | [number, number];
@@ -143,6 +187,7 @@ export interface Genome {
   habitat: HabitatGene;
   move: MoveGene;
   organs: OrganGene;
+  plan: PlanGene;
 }
 
 const bodyGene = (d: Draw): BodyGene => ({
@@ -223,6 +268,19 @@ const organGene = (d: Draw): OrganGene => ({
   carpet: d.range('carpet', 0.5, 1),
 });
 
+const planGene = (d: Draw): PlanGene => ({
+  form: d.unit('form'),
+  size: d.unit('size'),
+  tall: d.unit('tall'),
+  flare: d.unit('flare'),
+  ribs: d.unit('ribs'),
+  count: d.unit('count'),
+  fringe: d.unit('fringe'),
+  lean: d.unit('lean'),
+  skirt: d.unit('skirt'),
+  reach: d.unit('reach'),
+});
+
 /** Seeds are shown and shared as plain numbers of at most six digits. */
 export const SEED_MAX = 999999;
 
@@ -241,6 +299,7 @@ export function fromSeed(seed: number): Genome {
     habitat: habitatGene(drawFor(seed, 'habitat')),
     move: moveGene(drawFor(seed, 'move')),
     organs: organGene(drawFor(seed, 'organs')),
+    plan: planGene(drawFor(seed, 'plan')),
   };
 }
 
@@ -286,6 +345,10 @@ export function cross(a: number, b: number): Genome {
     const delta = ((gb.palette.hue - ga.palette.hue + 540) % 360) - 180;
     palette.hue = (ga.palette.hue + delta * t + 360) % 360;
   }
+  // The plan is inherited whole: a blended form unit would land on a third plan. Its
+  // proportions may still blend.
+  const planParent = d.unit('plan') < 0.5 ? ga.plan : gb.plan;
+  const plan = { ...inherit('plan.shape', ga.plan, gb.plan), form: planParent.form };
   return {
     seeds: [a, b],
     body,
@@ -295,6 +358,7 @@ export function cross(a: number, b: number): Genome {
     habitat: inherit('habitat', ga.habitat, gb.habitat),
     move: inherit('move', ga.move, gb.move),
     organs,
+    plan,
   };
 }
 
