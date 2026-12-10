@@ -1,5 +1,5 @@
 import { Vector3 } from 'three/webgpu';
-import { planKind, type Genome, type PlanKind } from '../genome/genome';
+import { planOf, type Genome, type PlanKind } from '../genome/genome';
 import { unitAt } from '../genome/hash';
 import { ELEMENTS, type ElementKind } from './elements';
 import { Body, basis, lobesPart, newSample, revolvePart, smooth, tubePart, type Lobe, type Part, type SurfaceSample } from './parts';
@@ -1395,7 +1395,7 @@ function nudibranch(genome: Genome, pk: number): Plan {
 
 export function buildPlan(genome: Genome, key: number): Plan {
   const pk = (key ^ 0x9e3779b9) >>> 0;
-  switch (planKind(genome.plan)) {
+  switch (planOf(genome)) {
     case 'tube': return tubeAnemone(genome, pk);
     case 'bell': return bell(genome, pk);
     case 'trumpet': return trumpet(genome, pk);

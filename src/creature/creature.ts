@@ -1,5 +1,5 @@
 import { Box3, BufferAttribute, type BufferGeometry, Group, InstancedBufferAttribute, InstancedInterleavedBuffer, InterleavedBufferAttribute, Mesh, type Material, Vector3 } from 'three/webgpu';
-import { planKind, planPlace, type Genome, type PlanKind } from '../genome/genome';
+import { planOf, planPlace, type Genome, type PlanKind } from '../genome/genome';
 import { buildGarden, FLORA_FAMILIES } from '../flora/garden';
 import { drawWaves, setWaves, type Wave } from '../motion/field';
 import { setMotion, sway } from '../motion/sway';
@@ -114,10 +114,10 @@ function capsuleOf(e: Element): Capsule {
 
 export function buildCreature(genome: Genome): Creature {
   // Alien flora is a garden of plants, not a body with a coat (flora/garden.ts).
-  if (planKind(genome.plan) === 'flora') {
+  if (planOf(genome) === 'flora') {
     // No bell, coil or organ beat of a marine plan may linger on the plants.
     setMotion();
-    return buildGarden(genome, FLORA_FAMILIES[Math.min(Math.floor(planPlace(genome.plan) * FLORA_FAMILIES.length), FLORA_FAMILIES.length - 1)]);
+    return buildGarden(genome, FLORA_FAMILIES[Math.min(Math.floor(planPlace(genome.plan, genome.habitat) * FLORA_FAMILIES.length), FLORA_FAMILIES.length - 1)]);
   }
   const started = performance.now();
   materials ??= { body: bodyMaterial(), coat: coatMaterial(), frill: frillMaterial() };

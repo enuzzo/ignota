@@ -249,15 +249,36 @@ export interface PlanGene {
   oddity: number;
 }
 
+/**
+ * Plans of land creatures: the same `form` unit, read against this table instead of PLAN_FORMS
+ * when the habitat is terrestrial. Land seeds went live on 2026-12-10, so each family takes its
+ * range by splitting a slice, as PLAN_FORMS does. [0, 0.5) is the first land plan's (the rooted
+ * aquatic forms stand on the ground until it lands); [0.5, 1) is the flora's gardens (the
+ * flora session splits it by `planPlace`).
+ */
+export const LAND_FORMS: readonly [number, PlanKind][] = [
+  [0.25, 'tube'], [0.5, 'trumpet'], [1, 'flora'],
+];
+
+/** The plan of a creature: water and land read the form unit against their own tables. */
+export function planOf(genome: Pick<Genome, 'plan' | 'habitat'>): PlanKind {
+  if (genome.habitat.kind !== 'terrestrial') return planKind(genome.plan);
+  for (const [bound, kind] of LAND_FORMS) if (genome.plan.form < bound) return kind;
+  return LAND_FORMS[LAND_FORMS.length - 1][1];
+}
+
 export function planKind(gene: PlanGene): PlanKind {
   for (const [bound, kind] of PLAN_FORMS) if (gene.form < bound) return kind;
   return PLAN_FORMS[PLAN_FORMS.length - 1][1];
 }
 
-/** Where the form unit falls inside its own slice of PLAN_FORMS, 0..1: a plan may split it further. */
-export function planPlace(gene: PlanGene): number {
+/**
+ * Where the form unit falls inside its own slice, 0..1: a plan may split it further. Pass the
+ * habitat so land seeds are placed in LAND_FORMS.
+ */
+export function planPlace(gene: PlanGene, habitat?: Pick<HabitatGene, 'kind'>): number {
   let low = 0;
-  for (const [bound] of PLAN_FORMS) {
+  for (const [bound] of habitat?.kind === 'terrestrial' ? LAND_FORMS : PLAN_FORMS) {
     if (gene.form < bound) return (gene.form - low) / (bound - low);
     low = bound;
   }
