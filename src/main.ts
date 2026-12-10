@@ -1,0 +1,232 @@
+import { Vector2, Vector3 } from 'three/webgpu';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { buildCreature, type Creature } from './creature/creature';
+import { cross, fromHash, fromSeed, label, newSeed, toHash, type Genome } from './genome/genome';
+import { Behaviour } from './motion/behaviour';
+import { sway } from './motion/sway';
+import { applyLens, framingDistance, lens, lensUniforms } from './render/lens';
+import { Pacer, TIERS, type Tier } from './render/pacer';
+import { frameHeight, moteField, post, renderFrame, shapeAperture } from './render/pipeline';
+import { camera, fitShadow, initStage, isWebGPU, renderer, scene, setStudio } from './render/stage';
+import { initUi, setLabel, showReticle } from './ui/ui';
+
+const query = new URLSearchParams(location.search);
+const debug = query.has('debug');
+
+/** What each quality tier draws. Lower tiers thin out, shrink or shorten; none drops frames. */
+const QUALITY: Record<Tier, { taps: number; blur: number; shadow: number; density: number; motes: number; ratio: number }> = {
+  high: { taps: 56, blur: 26, shadow: 2048, density: 1, motes: 420, ratio: 1.5 },
+  medium: { taps: 36, blur: 20, shadow: 1024, density: 0.7, motes: 260, ratio: 1.5 },
+  low: { taps: 20, blur: 13, shadow: 512, density: 0.42, motes: 120, ratio: 1.15 },
+};
+
+let creature: Creature | null = null;
+let behaviour: Behaviour | null = null;
+let controls: OrbitControls;
+let pacer: Pacer;
+let tier: Tier = 'high';
+let time = 0;
+/** Camera distance as a multiple of the distance that frames the subject. */
+let zoom = 1;
+let wantStill = false;
+/** Species seen, most recent last: the cross button pairs the current one with the one before. */
+const seen: number[] = [];
+
+const baseRatio = () => Math.min(window.devicePixelRatio || 1, QUALITY[tier].ratio);
+
+function applyTier(next: Tier) {
+  tier = next;
+  const q = QUALITY[tier];
+  shapeAperture(q.taps, lens.blades, lensUniforms.roundness.value);
+  moteField.setCount(q.motes * (creature ? 0.4 + creature.genome.habitat.murk * 0.6 : 1));
+  if (creature) {
+    creature.setDensity(q.density);
+    fitShadow(creature.reach, q.shadow);
+  }
+  renderer.setPixelRatio(baseRatio() * (pacer?.state.scale ?? 1));
+}
+
+function show(genome: Genome, record = true) {
+  if (creature) {
+    scene.remove(creature.group);
+    creature.dispose();
+  }
+  creature = buildCreature(genome);
+  behaviour = new Behaviour(genome, creature.waves);
+  scene.add(creature.group);
+  setStudio(creature.palette);
+  sway.flex.value = 0.35 + genome.move.vigor * 0.35;
+  const q = QUALITY[tier];
+  creature.setDensity(q.density);
+  fitShadow(creature.reach, q.shadow);
+  const reach = creature.reach;
+  moteField.uniforms.box.value.set(reach * 9, reach * 6, reach * 12);
+  moteField.uniforms.level.value = creature.palette.night ? 2.2 : 0.9;
+  moteField.setCount(q.motes * (0.4 + genome.habitat.murk * 0.6));
+  post.focusPoint.value.set(0.5, 0.5);
+  placeCamera();
+  setLabel(label(genome), creature.palette.night);
+  if (record) {
+    history.replaceState(null, '', toHash(genome));
+    if (genome.seeds.length === 1 && seen[seen.length - 1] !== genome.seeds[0]) seen.push(genome.seeds[0]);
+  }
+  pacer?.grace();
+}
+
+/** Puts the camera where the current lens frames the subject, keeping the viewing direction and zoom. */
+function placeCamera() {
+  if (!creature) return;
+  const framing = framingDistance(creature.reach);
+  const direction = camera.position.clone().sub(controls.target);
+  if (direction.lengthSq() < 1e-6) direction.set(0.25, 0.12, 1);
+  camera.position.copy(controls.target).addScaledVector(direction.normalize(), framing * zoom);
+  controls.minDistance = Math.max(framing * 0.4, (lens.focal * 1.3) / 10 + creature.reach * 0.5);
+  controls.maxDistance = framing * 2.4;
+}
+
+const ray = new Vector3(), toCentre = new Vector3(), hit = new Vector3();
+
+/** A tap on the picture: the focus point moves there, and the animal feels it if it was touched. */
+function tap(x: number, y: number) {
+  const w = window.innerWidth, h = window.innerHeight;
+  post.focusPoint.value.set(x / w, y / h);
+  showReticle(x, y);
+  if (!creature || !behaviour) return;
+  // Where the tap's ray passes closest to the animal's centre.
+  ray.set((x / w) * 2 - 1, 1 - (y / h) * 2, 0.5).unproject(camera).sub(camera.position).normalize();
+  toCentre.copy(creature.group.position).sub(camera.position);
+  hit.copy(camera.position).addScaledVector(ray, toCentre.dot(ray));
+  if (hit.distanceTo(creature.group.position) > creature.reach * 0.75) return;
+  behaviour.touch(creature.group.worldToLocal(hit.clone()));
+}
+
+function saveStill() {
+  const name = creature ? label(creature.genome).toLowerCase().replace(/[^a-z0-9]+/g, '-') : 'ignota';
+  renderer.domElement.toBlob((blob) => {
+    if (!blob) return;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${name}.png`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }, 'image/png');
+}
+
+function step(dt: number) {
+  time += dt;
+  controls.update();
+  if (creature && behaviour) {
+    behaviour.update(dt, time);
+    creature.group.quaternion.copy(behaviour.quaternion);
+    creature.group.position.copy(behaviour.position);
+    moteField.uniforms.drift.value.copy(behaviour.waterDrift);
+    const distance = camera.position.distanceTo(controls.target);
+    zoom = distance / framingDistance(creature.reach);
+    post.subjectDistance.value = distance;
+    camera.near = Math.max(0.5, distance - creature.reach * 5);
+    camera.far = distance + creature.reach * 14;
+    applyLens(camera, distance, frameHeight());
+    sway.pixel.value = (2 * distance * Math.tan((camera.fov * Math.PI) / 360)) / frameHeight();
+    post.maxRadius.value = Math.min(QUALITY[tier].blur, Math.max(6, frameHeight() * 0.5 * 0.05));
+  }
+  moteField.uniforms.time.value = time;
+  renderFrame(dt);
+}
+
+function frame(now: number) {
+  requestAnimationFrame(frame);
+  const dt = pacer.tick(now);
+  step(dt);
+  if (wantStill) { wantStill = false; saveStill(); }
+  if (debug) showDebug();
+}
+
+const debugBox = document.getElementById('debug')!;
+let debugTick = 0;
+function showDebug() {
+  if (debugTick++ % 10) return;
+  const s = pacer.state;
+  const size = renderer.getDrawingBufferSize(new Vector2());
+  debugBox.textContent = [
+    `${s.fps.toFixed(0)} fps  ${s.frameMs.toFixed(1)} ms`,
+    `${isWebGPU() ? 'webgpu' : 'webgl2'}  ${s.tier}  x${s.scale.toFixed(2)}`,
+    `${size.x}x${size.y}  miss ${(s.missRate * 100).toFixed(0)}%`,
+    `${lens.focal} mm  f/${lens.stop}  ${behaviour?.mood ?? ''}`,
+  ].join('\n');
+}
+
+function resize() {
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+}
+
+async function start() {
+  await initStage(document.getElementById('stage')!);
+  controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.07;
+  controls.enablePan = false;
+  controls.rotateSpeed = 0.6;
+  controls.zoomSpeed = 0.7;
+
+  // First guess of the tier: phones start in the middle. The pacer corrects it from there.
+  const forced = query.get('tier') as Tier | null;
+  const phone = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 820;
+  const first: Tier = forced && TIERS.includes(forced) ? forced : phone ? 'medium' : 'high';
+  pacer = new Pacer({
+    setScale: (scale) => renderer.setPixelRatio(baseRatio() * scale),
+    setTier: applyTier,
+  }, first, 0.6);
+  pacer.locked = forced !== null;
+  tier = first;
+  resize();
+  applyLens(camera, 30, frameHeight());
+  applyTier(first);
+  window.addEventListener('resize', resize);
+
+  initUi({
+    newSpecies: () => show(fromSeed(newSeed())),
+    cross: () => {
+      if (!creature) return;
+      const a = creature.genome.seeds[0];
+      // With the species seen before this one; a stranger if there is none.
+      const before = [...seen].reverse().find((s) => s !== a);
+      show(cross(a, before ?? newSeed()));
+    },
+    lensChanged: () => {
+      applyLens(camera, post.subjectDistance.value, frameHeight());
+      shapeAperture(QUALITY[tier].taps, lens.blades, lensUniforms.roundness.value);
+      placeCamera();
+    },
+    still: () => { wantStill = true; },
+    copyLink: async () => {
+      try { await navigator.clipboard.writeText(location.href); return true; } catch { return false; }
+    },
+    tap,
+  });
+  window.addEventListener('hashchange', () => {
+    const genome = fromHash(location.hash);
+    if (genome && creature && toHash(genome) !== toHash(creature.genome)) show(genome);
+  });
+
+  show(fromHash(location.hash) ?? fromSeed(newSeed()));
+  if (debug) {
+    debugBox.hidden = false;
+    void import('./ui/debug').then((m) => m.initDebug());
+  }
+  document.getElementById('stage')!.classList.add('live');
+  requestAnimationFrame(frame);
+
+  // What `npm run bench` reads.
+  (window as unknown as { __ignota: unknown }).__ignota = {
+    pacer,
+    backend: () => (isWebGPU() ? 'webgpu' : 'webgl2'),
+    size: () => { const s = renderer.getDrawingBufferSize(new Vector2()); return `${s.x}x${s.y}`; },
+  };
+}
+
+start().catch((error) => {
+  console.error(error);
+  document.body.dataset.error = String(error);
+});
