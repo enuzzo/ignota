@@ -1,7 +1,10 @@
 import { Quaternion, Vector2, Vector3 } from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { buildCreature, type Creature } from './creature/creature';
-import { cross, fromHash, fromSeed, label, newSeed, toHash, type Genome } from './genome/genome';
+import { setFaunaRefs } from './creature/photophores';
+import { buildPalette } from './creature/palette';
+import { setLook } from './creature/material';
+import { abyssal, cross, fromHash, fromSeed, label, newSeed, toHash, type Genome } from './genome/genome';
 import { Behaviour } from './motion/behaviour';
 import { setCurrent, sway } from './motion/sway';
 import { applyLens, depthOfField, framingDistance, lens, lensUniforms } from './render/lens';
@@ -353,6 +356,16 @@ async function start() {
     hold: (on: boolean) => { held = on; },
     /** Camera distance as a multiple of the framing distance (stills and A/B tools). */
     zoomTo: (z: number) => { zoom = z; placeCamera(); },
+    /** Review switch on a frozen pose: the deep-sea round of 2026-12-11 off (false) or on. */
+    fauna: (on: boolean) => {
+      if (!creature || onLand(creature.genome)) return;
+      setFaunaRefs(on);
+      const palette = buildPalette(creature.genome.palette, on && abyssal(creature.genome));
+      setLook(palette, creature.genome.pattern);
+      setStudio(palette);
+      setFlesh(palette.skin, palette.inner, creature.reach);
+      moteField.tint(palette.backdrop);
+    },
   };
 }
 

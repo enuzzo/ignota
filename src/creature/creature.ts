@@ -1,5 +1,6 @@
 import { Box3, BufferAttribute, type BufferGeometry, Group, InstancedBufferAttribute, InstancedInterleavedBuffer, InterleavedBufferAttribute, Mesh, type Material, Vector3 } from 'three/webgpu';
-import { planOf, planPlace, type Genome, type PlanKind } from '../genome/genome';
+import { abyssal, planOf, planPlace, type Genome, type PlanKind } from '../genome/genome';
+import { abyssOn } from './photophores';
 import { buildGarden, FLORA_FAMILIES } from '../flora/garden';
 import { drawWaves, setWaves, type Wave } from '../motion/field';
 import { setMotion, sway } from '../motion/sway';
@@ -128,7 +129,7 @@ export function buildCreature(genome: Genome): Creature {
   materials ??= { body: bodyMaterial(), coat: coatMaterial(), frill: frillMaterial() };
   const key = creatureKey(genome);
   const plan = buildPlan(genome, key);
-  const palette = buildPalette(genome.palette);
+  const palette = buildPalette(genome.palette, abyssOn() && abyssal(genome));
   // A plan may dress every animal of it in a livery of its own (clear pelagic animals in glass).
   planLivery(plan.livery);
   setLook(palette, genome.pattern);

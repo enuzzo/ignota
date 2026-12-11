@@ -20,6 +20,8 @@ export interface Palette {
   backdrop: Color;
   backdropEdge: Color;
   night: boolean;
+  /** The abyssal look (deep-sea references): frosted, glassy flesh. */
+  abyss?: boolean;
 }
 
 /** OKLCH (lightness 0..1, chroma about 0..0.37, hue in degrees) to linear sRGB, gamut-clipped by chroma. */
@@ -89,7 +91,8 @@ const SEA = { night: [0.4, 0.095, 232], day: [0.8, 0.05, 224] } as const;
  * studio is neutral grey, pale or charcoal: a tinted backdrop made every picture look
  * computer-made.
  */
-export function buildPalette(gene: PaletteGene): Palette {
+export function buildPalette(gene: PaletteGene, abyss = false): Palette {
+  if (abyss) return abyssPalette(gene);
   const [markTurn, tipTurn] = HARMONY[gene.harmony];
   const hue = naturalHue(gene.hue);
   // Most flesh is cream: living tissue under a studio light is nearly white, its hue pulled
@@ -125,4 +128,26 @@ export function buildPalette(gene: PaletteGene): Palette {
   const backdrop = gene.night ? oklch(sea.night[0] + gene.glow * 0.04, sea.night[1], sea.night[2]) : oklch(sea.day[0] + gene.glow * 0.03, sea.day[1], sea.day[2]);
   const backdropEdge = gene.night ? oklch(0.15, 0.05, 252) : oklch(0.56, 0.035, 234);
   return { skin, mark: neonMark, tip, pale, inner, backdrop, backdropEdge, night: gene.night };
+}
+
+/**
+ * The abyssal look (owner's deep-sea references, 2026-12-11): flesh of cobalt to ultramarine,
+ * a deep navy pigment, a coral flush where light has crossed the tissue (the warm belly and
+ * inner veils of the references), icy white pigment, and water of the same blue family, deep
+ * ultramarine sinking to black when dark, a saturated clear blue when pale. Lightness, chroma
+ * and a few degrees of hue still come from the gene, so no two are the same blue.
+ */
+function abyssPalette(gene: PaletteGene): Palette {
+  const turn = ((gene.hue / 360) - 0.5) * 24;
+  const hue = 262 + turn;
+  const light = 0.5 + gene.light * 0.16;
+  const skin = oklch(light, 0.13 + gene.chroma * 0.05, hue);
+  const mark = oklch(light - 0.2, 0.14, hue + 6);
+  const pale = oklch(0.94, 0.03, 245);
+  // The accent: coral for most, an icy blue-white for the palest-glowing third.
+  const tip = gene.glow > 0.33 ? oklch(0.74 + gene.glow * 0.06, 0.15, 22 + turn * 0.5) : oklch(0.82, 0.09, 228);
+  const inner = oklch(0.66, 0.17, 18 + turn * 0.4);
+  const backdrop = gene.night ? oklch(0.3 + gene.glow * 0.04, 0.12, 263) : oklch(0.62 + gene.glow * 0.04, 0.12, 252);
+  const backdropEdge = gene.night ? oklch(0.09, 0.05, 268) : oklch(0.42, 0.11, 260);
+  return { skin, mark, tip, pale, inner, backdrop, backdropEdge, night: gene.night, abyss: true };
 }

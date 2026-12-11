@@ -3,6 +3,7 @@ import { diffuseContribution, dot, exp, float, max, normalView, positionViewDire
 import { Vector3 } from 'three';
 import type { N } from '../tsl';
 import { setMicroReach } from './micro';
+import { setPhotoReach } from './photophores';
 
 /**
  * Light inside flesh.
@@ -40,6 +41,7 @@ export function setFlesh(skin: { r: number; g: number; b: number }, inner: { r: 
   const glow = (c: number, d: number) => 0.7 * share(c) + 0.3 * (d / deep);
   scatter.through.value.set(glow(skin.r, inner.r), glow(skin.g, inner.g), glow(skin.b, inner.b));
   setMicroReach(reach);
+  setPhotoReach(reach);
 }
 
 class FleshLightingModel extends PhysicalLightingModel {

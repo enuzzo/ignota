@@ -1,8 +1,9 @@
 import { Color, DoubleSide } from 'three/webgpu';
 import { FleshMaterial } from './flesh';
-import { Fn, abs, atan, attribute, cos, cross, float, fwidth, length, max, min, mix, mx_noise_float, normalLocal, normalize, positionGeometry, select, sin, smoothstep, uniform, vec3, vec4, vertexStage } from 'three/tsl';
+import { Fn, abs, atan, attribute, cos, cross, dot, float, normalView, positionViewDirection, fwidth, length, max, min, mix, mx_noise_float, normalLocal, normalize, positionGeometry, select, sin, smoothstep, uniform, vec3, vec4, vertexStage } from 'three/tsl';
 import { livery, liveryAt, pigment, setLivery, wear } from './livery';
 import { bend, crest, hollow, micro, pool, relief, setMicroPattern, slopeToView } from './micro';
+import { photophoreLight, setPhotophores } from './photophores';
 import { bodyPoint, curlPoint, elementPoint, sway } from '../motion/sway';
 import { underwater, water } from '../render/water';
 import type { PatternGene } from '../genome/genome';
@@ -26,6 +27,11 @@ export const look = {
   wet: uniform(0.4),
   /** Light the body gives off where its `aux` glow is set (a gut through clear flesh), linear. */
   lit: uniform(new Color(0, 0, 0)),
+  /**
+   * Frosted tissue (the abyssal look): thin margins and grazing edges of clear flesh glow pale,
+   * lit from within, as in the deep-sea references. 0 for every other animal.
+   */
+  frost: uniform(0),
 };
 
 /** Light of a plan's own (plans.ts Plan.glow): reset for every creature. */
@@ -43,7 +49,21 @@ export function setLook(palette: Palette, pattern: PatternGene) {
   // Accent in small doses: the tip colour never climbs more than a third of an element.
   look.tips.value = Math.min(pattern.tips, 0.34);
   setMicroPattern(pattern.grain, pattern.speck, pattern.warp, livery.trim.value.w > 0);
+  setPhotophores(pattern.stars, palette.night, palette.tip);
+  look.frost.value = palette.abyss ? (palette.night ? 0.55 : 0.3) : 0;
 }
+
+/**
+ * Light of frosted tissue at a grazing view: pale, a little of the pigment's colour, strongest
+ * where the surface turns away from the eye and on thin margins (`thin` 0..1). Unclamped but
+ * soft: under a tenth of a photophore at its brightest.
+ */
+const frosted = (base: N, thin: N): N => {
+  const facing = abs(dot(normalView, positionViewDirection)) as N;
+  const graze = float(1).sub(facing).pow(2.5);
+  const tone = mix(base, livery.pale as N, 0.55);
+  return tone.mul(graze.mul(0.8).add(thin.mul(0.6))).mul(look.frost as N).mul(underwater(float(0.7)));
+};
 
 /** Pattern-space size of a pixel, so far edges stay clean instead of shimmering. */
 const pixel = (p: N): N => length(fwidth(p)).mul(livery.shape.x).mul(1.2);
@@ -100,6 +120,12 @@ function skin(material: FleshMaterial, r: N, toRest: (slope: N) => N, film: N) {
 
 /** Where the wet film lies thickest (0..1): a slow field over the animal, drying in patches. */
 const filmAt = (slow: N): N => smoothstep(-0.35, 0.45, slow);
+
+/** A point of an element in its own unrolled space (world units), offset per element. */
+const organPoint = (params: N): N => {
+  const local = positionGeometry as N;
+  return vec3(local.x.mul(params.y), local.y.mul(params.x), local.z.mul(params.y)).add(params.w.mul(53.7));
+};
 
 /**
  * The fine surface of a coat element: relief in the element's own unrolled space (world units,
@@ -159,12 +185,16 @@ export function bodyMaterial(): FleshMaterial {
   const open = attribute('shade', 'float') as N;
   material.aoNode = open.mul(0.85).add(0.15);
   material.colorNode = (material.colorNode as N).mul(open.mul(0.15).add(0.85));
+  // Abyssal look: a coral flush on the underside, where the references glow warm through the flesh.
+  const belly = smoothstep(0.25, -0.65, up).mul(float(1).sub(edge.mul(0.6))).mul(look.frost as N).mul(1.6);
+  material.colorNode = mix(material.colorNode as N, look.inner as N, belly.mul(0.55).min(0.7));
   // The body's rest space is the model's own: its slope needs no turning. Under a dense patch
   // of pigment the relief lies lower: the pigment and the skin it sits in are one surface.
   const flat = float(1).sub(pigment(masks).mul(0.45));
   skin(material, relief(positionGeometry, length(fwidth(positionGeometry)), float(1)).mul(vec4(flat, flat, flat, flat)), (g) => g, filmAt(slow));
   // A gut or a lantern seen through the flesh: unclamped, so out of focus it opens into a disc.
-  material.emissiveNode = (look.lit as N).mul(aux.x);
+  material.emissiveNode = (look.lit as N).mul(aux.x).add(photophoreLight(positionGeometry, length(fwidth(positionGeometry))))
+    .add(frosted(worn, edge)).add((look.inner as N).mul(belly.mul(0.18)));
   return material;
 }
 
@@ -233,6 +263,10 @@ export function coatMaterial(): FleshMaterial {
   const deep = (look.inner as N).mul(0.35).add(outside.mul(0.25));
   const inside = mix(deep, outside, form.x);
   material.colorNode = mix(inside, inside.mul(1.12).add(0.025), form.z.mul(0.6));
+  // Abyssal look: organs leave the body coral and turn to the animal's blue within a fifth of
+  // their length, as the veils and filaments of the references do.
+  const flush = float(1).sub(smoothstep(0.04, 0.24, grad)).mul(look.frost as N).mul(1.1).min(0.6);
+  material.colorNode = mix(material.colorNode as N, look.inner as N, flush);
   material.roughnessNode = vary.mul(0.2).add(0.6).sub(form.z.mul(0.12));
   // Each element's own radius at this height: thin parts let the most light round and through.
   material.radiusNode = (positionGeometry as N).xz.length().mul(params.y);
@@ -243,7 +277,9 @@ export function coatMaterial(): FleshMaterial {
   coatSkin(material, params, own, grad, root);
   // Light of their own: organs of tone 3 are lanterns in the accent colour, unclamped, so out
   // of focus they open into discs.
-  material.emissiveNode = (look.tip as N).mul(smoothstep(2.5, 3, own.x)).mul(smoothstep(0.55, 1, grad)).mul(2.4);
+  material.emissiveNode = (look.tip as N).mul(smoothstep(2.5, 3, own.x)).mul(smoothstep(0.55, 1, grad)).mul(2.4)
+    .add(photophoreLight(organPoint(params), length(fwidth(organPoint(params)))))
+    .add(frosted(outside, smoothstep(0.4, 1, grad)));
   return material;
 }
 
@@ -277,5 +313,6 @@ export function frillMaterial(): FleshMaterial {
   const open = attribute('shade', 'float') as N;
   material.aoNode = open;
   skin(material, relief(p, length(fwidth(p)), float(1)), (g) => g, filmAt(slow));
+  material.emissiveNode = photophoreLight(p, length(fwidth(p))).add(frosted(base, along.y));
   return material;
 }

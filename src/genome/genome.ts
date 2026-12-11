@@ -85,6 +85,11 @@ export interface PatternGene {
   speck: number;
   /** Lines or canals round a part, 0 few to 1 many. */
   lines: number;
+  /**
+   * Appended 2026-12-11 (deep-sea references): photophores, fine points of light over skin and
+   * veils. Below 0.4 none; above, from sparse to dense (creature/photophores.ts).
+   */
+  stars: number;
 }
 
 /** `glass` is no longer drawn by the gene: only a plan of clear drifters wears it (Plan.livery). */
@@ -124,6 +129,21 @@ export interface PaletteGene {
   night: boolean;
   /** Tip glow: how much brighter the accent is. */
   glow: number;
+  /**
+   * Appended 2026-12-11 (deep-sea references): below ABYSS_SHARE (dark water) or ABYSS_DAY (pale
+   * water) an aquatic animal wears the cobalt flesh and coral flush of deep-water animals.
+   */
+  abyss: number;
+}
+
+/** Shares of aquatic animals in the abyssal look, in dark and in pale water. Frozen. */
+export const ABYSS_SHARE = 0.5;
+export const ABYSS_DAY = 0.22;
+
+/** Whether an animal wears the abyssal look (palette.ts): aquatic only. */
+export function abyssal(genome: Pick<Genome, 'palette' | 'habitat'>): boolean {
+  if (genome.habitat.kind === 'terrestrial') return false;
+  return genome.palette.abyss < (genome.palette.night ? ABYSS_SHARE : ABYSS_DAY);
 }
 
 export interface HabitatGene {
@@ -354,6 +374,7 @@ const patternGene = (d: Draw): PatternGene => ({
   trim: d.unit('trim'),
   speck: d.unit('speck'),
   lines: d.unit('lines'),
+  stars: d.unit('stars'),
 });
 
 const paletteGene = (d: Draw): PaletteGene => ({
@@ -363,6 +384,7 @@ const paletteGene = (d: Draw): PaletteGene => ({
   light: d.range('light', 0.35, 0.9),
   night: d.chance('night', 0.6),
   glow: d.range('glow', 0, 1),
+  abyss: d.unit('abyss'),
 });
 
 const habitatGene = (d: Draw, seed: number): HabitatGene => {
