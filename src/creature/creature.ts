@@ -8,6 +8,7 @@ import { ELEMENTS, elementGeometry, type ElementKind } from './elements';
 import type { Element } from './fit';
 import { frillGeometry } from './frill';
 import { bodyMaterial, coatMaterial, frillMaterial, setGlow, setLook } from './material';
+import { setDetail } from './micro';
 import { OcclusionField, type Capsule } from './occlusion';
 import { buildPalette, type Palette } from './palette';
 import { bodyMesh } from './parts';
@@ -243,6 +244,7 @@ export function buildCreature(genome: Genome): Creature {
     },
     setDensity(value) {
       share = value;
+      setDetail(value);
       for (const mesh of meshes) fit(mesh);
     },
     dispose() {

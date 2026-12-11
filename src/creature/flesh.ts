@@ -2,6 +2,7 @@ import { MeshPhysicalNodeMaterial, PhysicalLightingModel } from 'three/webgpu';
 import { diffuseContribution, dot, exp, float, max, normalView, positionViewDirection, pow, saturate, uniform, vec3 } from 'three/tsl';
 import { Vector3 } from 'three';
 import type { N } from '../tsl';
+import { setMicroReach } from './micro';
 
 /**
  * Light inside flesh.
@@ -38,6 +39,7 @@ export function setFlesh(skin: { r: number; g: number; b: number }, inner: { r: 
   const deep = Math.max(inner.r, inner.g, inner.b, 1e-4);
   const glow = (c: number, d: number) => 0.7 * share(c) + 0.3 * (d / deep);
   scatter.through.value.set(glow(skin.r, inner.r), glow(skin.g, inner.g), glow(skin.b, inner.b));
+  setMicroReach(reach);
 }
 
 class FleshLightingModel extends PhysicalLightingModel {

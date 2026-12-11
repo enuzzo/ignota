@@ -2,6 +2,7 @@ import { Color, DoubleSide } from 'three/webgpu';
 import { FleshMaterial } from './flesh';
 import { Fn, abs, atan, attribute, clamp, cos, cross, dot, float, fract, fwidth, length, max, min, mix, mx_noise_float, normalLocal, normalView, normalize, positionGeometry, positionViewDirection, pow, select, sin, smoothstep, step, uniform, vec3, vec4, vertexStage } from 'three/tsl';
 import { livery, liveryAt, setLivery, wear } from './livery';
+import { bend, crest, hollow, micro, pool, relief, setMicroPattern, slopeToView } from './micro';
 import { beatCycles, bodyPoint, curlPoint, elementPoint, sway } from '../motion/sway';
 import type { PatternGene } from '../genome/genome';
 import type { Palette } from './palette';
@@ -46,6 +47,7 @@ export function setLook(palette: Palette, pattern: PatternGene) {
   setLivery(pattern, palette.mark, palette.pale);
   // Accent in small doses: the tip colour never climbs more than a third of an element.
   look.tips.value = Math.min(pattern.tips, 0.34);
+  setMicroPattern(pattern.grain, pattern.speck, pattern.warp, livery.trim.value.w > 0);
 }
 
 /** Pattern-space size of a pixel, so far edges stay clean instead of shimmering. */
@@ -64,6 +66,69 @@ function flesh(): FleshMaterial {
   material.sheen = 0.08;
   material.sheenRoughness = 0.7;
   return material;
+}
+
+/**
+ * The fine surface (micro.ts) laid over a material whose colour, roughness, radius, glow and
+ * occlusion are already set. `r` is the relief (height, slope in rest space), `toRest` maps
+ * that slope into the model's rest frame, `film` (0..1) where the wet film lies thickest.
+ *
+ * The tissue's normal follows the relief; the wet film over it follows only a third of it (it
+ * fills the pits), so its highlight runs smooth and breaks into sparkle on the tops. Pigment
+ * pools in the hollows, which also lose sky; tops are paler, thinner and let more light round.
+ * A film of 0.08 to 0.2 at roughness 0.3 to 0.5 stays at the top of the reference's range: wet,
+ * not glossy.
+ */
+function skin(material: FleshMaterial, r: N, toRest: (slope: N) => N, film: N) {
+  const on = micro.on as N;
+  const slope = slopeToView(toRest(r.yzw));
+  material.normalNode = bend(slope);
+  material.clearcoatNormalNode = bend(slope, 0.33);
+  const cav = hollow(r.x), top = crest(r.x);
+  material.colorNode = pool(material.colorNode as N, cav);
+  material.colorNode = mix(material.colorNode as N, (material.colorNode as N).mul(1.07).add(0.012), top.mul(0.6));
+  material.roughnessNode = (material.roughnessNode as N).add(cav.mul(0.09)).sub(top.mul(0.07));
+  material.radiusNode = (material.radiusNode as N).mul(float(1).sub(top.mul(0.3)));
+  material.glowNode = (material.glowNode as N).mul(float(1).add(top.mul(0.3)).sub(cav.mul(0.2)));
+  material.aoNode = (material.aoNode as N).mul(float(1).sub(cav.mul(0.25)));
+  const wet = (look.wet as N);
+  const coat = wet.mul(0.12).add(0.08).mul(film.mul(0.4).add(0.6));
+  material.clearcoatNode = mix(wet.mul(0.12), coat, on);
+  material.clearcoatRoughnessNode = mix(float(0.62), float(0.3).add(float(1).sub(film).mul(0.1)).add(cav.mul(0.1)), on);
+}
+
+/** Where the wet film lies thickest (0..1): a slow field over the animal, drying in patches. */
+const filmAt = (slow: N): N => smoothstep(-0.35, 0.45, slow);
+
+/**
+ * The fine surface of a coat element: relief in the element's own unrolled space (world units,
+ * across by its radius, along by its length), offset per element so no two match, plus fine
+ * transverse wrinkles on supple organs (the contraction rings of a tentacle), spaced by the
+ * element's thickness and breathing in depth along it. `params` (length, radius, u, random),
+ * `own` (tone, tip reach, stiffness, freedom), `grad` root to tip, `root` its rest root.
+ */
+function coatSkin(material: FleshMaterial, params: N, own: N, grad: N, root: N) {
+  const local = positionGeometry as N;
+  const radius = params.y, long = params.x, t = local.y;
+  const pe = vec3(local.x.mul(radius), t.mul(long), local.z.mul(radius));
+  const px = length(fwidth(pe));
+  const r0 = relief(pe.add(vec3(params.w.mul(97.3), params.w.mul(41.9), params.w.mul(13.1))), px, float(0.3));
+  const spacing = radius.mul(1.25);
+  const along = t.mul(long).div(spacing);
+  const phase = along.mul(Math.PI * 2).add(params.w.mul(19.7));
+  const breathe = sin(along.div(5.3).add(params.w.mul(6.28))).mul(0.4).add(0.6);
+  const supple = float(1).sub(own.z).mul(smoothstep(0.05, 0.25, grad)).mul(breathe);
+  const keepRings = float(1).sub(smoothstep(0.3, 0.6, px.div(spacing)));
+  const ring = supple.mul(keepRings).mul(min((micro.detail as N).mul(2), 1)).mul(micro.on);
+  // Organs are smoother than the skin they grow from: their relief at half the slope.
+  const r = vec4(r0.x.mul(0.7).add(sin(phase).mul(0.45).mul(ring)), r0.y.mul(0.5), r0.z.mul(0.5).add(cos(phase).mul(radius.mul(0.03)).mul(Math.PI * 2).div(spacing).mul(ring)), r0.w.mul(0.5));
+  // The cross-section frame elementPoint lays the element in (unbent: the bend is small over a
+  // feature, and only the slope's part along the surface is kept).
+  const axis = attribute('iAxis', 'vec3') as N;
+  const ref = select(abs(axis.y).lessThan(0.95), vec3(0, 1, 0), vec3(1, 0, 0));
+  const b1 = normalize(cross(axis, ref));
+  const b2 = cross(axis, b1);
+  skin(material, r, (g) => b1.mul(g.x).add(axis.mul(g.y)).add(b2.mul(g.z)), filmAt(drift(root)));
 }
 
 /** Material of the body. Geometry attributes: `centre`, `along`, `part` (freedom, thickness). */
@@ -93,6 +158,8 @@ export function bodyMaterial(): FleshMaterial {
   const open = attribute('shade', 'float') as N;
   material.aoNode = open.mul(0.85).add(0.15);
   material.colorNode = (material.colorNode as N).mul(open.mul(0.15).add(0.85));
+  // The body's rest space is the model's own: its slope needs no turning.
+  skin(material, relief(positionGeometry, length(fwidth(positionGeometry)), float(1)), (g) => g, filmAt(slow));
   // A gut or a lantern seen through the flesh: unclamped, so out of focus it opens into a disc.
   material.emissiveNode = (look.lit as N).mul(aux.x);
   return material;
@@ -165,6 +232,7 @@ export function coatMaterial(): FleshMaterial {
   // Light reaching down a cavity falls off with its depth in inner radii.
   const cavity = float(1).div(form.y.mul(0.9).add(1));
   material.aoNode = open.mul(0.9).add(0.1).mul(cavity);
+  coatSkin(material, params, own, grad, root);
   // Light of their own. Comb plates (organ motion 5) diffract: a saturated hue that slides with
   // the angle of view and down the row with the beat, brightest on the power stroke. Organs of
   // tone 3 are lanterns in the accent colour. Both unclamped, so they open into discs.
@@ -209,5 +277,6 @@ export function frillMaterial(): FleshMaterial {
   material.glowNode = along.y.mul(0.6).add(0.4).mul(look.translucency as N);
   const open = attribute('shade', 'float') as N;
   material.aoNode = open;
+  skin(material, relief(p, length(fwidth(p)), float(1)), (g) => g, filmAt(slow));
   return material;
 }
