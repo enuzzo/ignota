@@ -1,6 +1,6 @@
 import { Color, Mesh, MeshStandardNodeMaterial, PlaneGeometry, Vector2 } from 'three/webgpu';
 import {
-  abs, cameraViewMatrix, clamp, exp, float, fract, mix, mx_fractal_noise_float, mx_worley_noise_float, normalize, positionWorld,
+  abs, cameraViewMatrix, clamp, exp, float, fract, mix, mx_fractal_noise_float, mx_worley_noise_float, mx_worley_noise_vec2, normalize, positionWorld,
   sin, smoothstep, uniform, vec2, vec3, vec4,
 } from 'three/tsl';
 import type { N } from '../tsl';
@@ -21,7 +21,11 @@ import type { N } from '../tsl';
  */
 
 export const SURFACES = ['moss', 'bark', 'leaf', 'stone', 'soil', 'sand'] as const;
-export type Surface = (typeof SURFACES)[number];
+/**
+ * `crust` (dried, cracked mud) is not in the genome's list: only a garden asks for it by name
+ * (flora desert maw), so no animal's surface moves.
+ */
+export type Surface = (typeof SURFACES)[number] | 'crust';
 
 interface SurfaceLook {
   /** Deep, middle and high colours (display values). */
@@ -42,6 +46,7 @@ const LOOKS: Record<Surface, SurfaceLook> = {
   stone: { colours: ['#4e4b46', '#85827a', '#b8b4aa'], roughness: 0.7, relief: 0.12, scale: 2.4, detail: 0.012, grain: 0.05 },
   soil: { colours: ['#2a1d13', '#56402d', '#8a735a'], roughness: 0.95, relief: 0.2, scale: 1, detail: 0.05, grain: 0.09 },
   sand: { colours: ['#8d7a5c', '#c2ad86', '#e2d6b8'], roughness: 0.9, relief: 0.1, scale: 2.8, detail: 0.012, grain: 0.035 },
+  crust: { colours: ['#2e2422', '#a8683f', '#d9a06a'], roughness: 0.95, relief: 0.012, scale: 0.5, detail: 0.03, grain: 0.12 },
 };
 
 /** Small deterministic value noise for the geometry (CPU), smooth and tileless enough at this scale. */
@@ -145,6 +150,12 @@ export function buildGround(surface: Surface, radius: number, key: number, relie
         return float(1).sub((mx_worley_noise_float as N)(vec3(q.mul(g), 5.5))).add((mx_fractal_noise_float as N)(vec3(q.mul(g * 0.3), 5.1), 2).mul(0.6));
       case 'sand':
         return float(1).sub((mx_worley_noise_float as N)(vec3(q.mul(g), 6.6))).mul(0.6).add(sin(q.x.mul(0.9).add(q.y.mul(0.4))).mul(0.4));
+      case 'crust': {
+        // Plates of dried mud: flat cells, dark cracks where two cells meet, a fine grain on top.
+        const w = (mx_worley_noise_vec2 as N)(q.mul(g));
+        const plate = smoothstep(0.03, 0.12, w.y.sub(w.x));
+        return plate.mul(0.8).add((mx_fractal_noise_float as N)(vec3(q.mul(g * 5), 8.8), 2).mul(0.25));
+      }
     }
   };
   const e = L.grain * 0.25;
@@ -163,6 +174,15 @@ export function buildGround(surface: Surface, radius: number, key: number, relie
   const d2 = p.sub(contact.at).dot(p.sub(contact.at));
   const shade = float(1).sub(exp(d2.div(contact.radius.mul(contact.radius)).negate()).mul(0.55));
   colour = colour.mul(shade);
+  // Dried mud: cold charcoal patches over part of it (about a sixth), as burnt or wet ground.
+  if (surface === 'crust') {
+    // Plate tops take the warm mid and high tones by patch, the cracks between them go deep.
+    const w = (mx_worley_noise_vec2 as N)(p.mul(1 / L.grain));
+    const plate = smoothstep(0.02, 0.09, w.y.sub(w.x));
+    const top = mix(lin(mid), lin(high), patch.mul(0.8).add(h0.mul(0.2)));
+    colour = mix(lin(deep), top, plate).mul(shade);
+  }
+  if (surface === 'crust') colour = mix(colour, vec3(0.044, 0.046, 0.056), smoothstep(0.66, 0.74, (mx_fractal_noise_float as N)(vec3(p.mul(0.6), 2.2), 3).mul(0.5).add(0.5)).mul(0.7));
   material.colorNode = colour;
   material.roughnessNode = float(L.roughness).sub(crest.mul(0.1));
   material.aoNode = shade;

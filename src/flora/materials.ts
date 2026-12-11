@@ -75,6 +75,16 @@ export const flora = {
   glass: uniform(0),
   /** Light gathered at the far end of a gel blade (a tuft's strap tips), in the rim colour. */
   tipGlow: uniform(0),
+  /** Night foliage catching the blooms' glow: margins and veins lit in the rim colour. */
+  leafGlow: uniform(0),
+  /** Tuft calyces: the colour of young heads (warm) and of mature ones (pale blue), and how many calyces a head has. */
+  young: uniform(new Color()),
+  mature: uniform(new Color()),
+  calyxPer: uniform(1),
+  /** The glowing bead band at the top of a stalk (1), or a plain stalk under a head (0). */
+  stalkTip: uniform(1),
+  /** Heads before this index are mature (blue); the rest young (warm), the garden sorts them so. */
+  matureHeads: uniform(1),
 };
 
 /** Upper face of a slab (shapes.ts): 1 on the side the cup opens to, 0 underneath. */
@@ -114,8 +124,10 @@ function gelMaterial(): FleshMaterial {
   // One spore per cell at most, thrown anywhere inside it and sized by its own draw.
   const h2 = hash(id.x.mul(17.3).add(id.y.mul(5.1)).add(float(instanceIndex).mul(29)));
   const jitter = vec2(h.sub(0.5), h2.sub(0.5)).mul(0.55);
-  const size = h2.mul(0.13).add(0.06);
-  const dotShape = smoothstep(size, size.mul(0.3), length(fract(spCell).sub(0.5).sub(jitter)));
+  const size = h2.mul(0.15).add(0.07);
+  const r = length(fract(spCell).sub(0.5).sub(jitter));
+  // A spore is a bead: a crisp disc, a bright core, a darker ring just inside its edge (sharp at f/8).
+  const dotShape = smoothstep(size, size.mul(0.82), r).mul(smoothstep(size.mul(0.45), size.mul(0.1), r).mul(0.9).add(0.45));
   // Spores crowd towards the heart and thin out towards the margin.
   const share = (flora.speckShare as N).mul(float(1.35).sub(v.mul(0.8)));
   const spores = dotShape.mul(select(h.lessThan(share), float(1), float(0))).mul(h2.mul(0.7).add(0.3));
@@ -212,6 +224,7 @@ function leafMaterial(): FleshMaterial {
   m.sheenRoughness = 0.6;
   m.radiusNode = float(0.01);
   m.glowNode = float(1);
+  m.emissiveNode = (vec3 as N)(flora.rim).mul(smoothstep(0.7, 1, abs(x)).mul(0.6).add(side.mul(0.35)).add(midrib.mul(0.2)).add(0.1)).mul(flora.leafGlow);
   return m;
 }
 
@@ -219,7 +232,7 @@ function leafMaterial(): FleshMaterial {
 function stalkMaterial(): FleshMaterial {
   const m = new FleshMaterial();
   const v = (uv() as N).y;
-  const bead = smoothstep(0.84, 0.9, v);
+  const bead = smoothstep(0.84, 0.9, v).mul(flora.stalkTip);
   const pick = hash(float(instanceIndex).mul(7.31));
   const tipColour = mix(flora.beadA as N, flora.beadB as N, select(pick.lessThan(0.7), float(0), float(1)));
   m.colorNode = mix((flora.wax as N).mul(float(1).sub((flora.glass as N).mul(0.75))), tipColour, bead);
@@ -302,7 +315,9 @@ function mossMaterial(): FleshMaterial {
 function stoneMaterial(): FleshMaterial {
   const m = new FleshMaterial();
   const grain = mx_noise_float((positionGeometry as N).mul(9)).mul(0.5).add(0.5);
-  m.colorNode = (flora.stone as N).mul(grain.mul(0.35).add(0.75)).mul(float(1).add(tone(4.7).mul(0.5)));
+  // Each its own tone; about one in seven a cold charcoal (burnt or wet crust, flint).
+  const charcoal = smoothstep(0.84, 0.86, hash(float(instanceIndex).mul(9.1).add(0.3)));
+  m.colorNode = mix((flora.stone as N).mul(float(1).add(tone(4.7).mul(0.5))), vec3(0.045, 0.047, 0.056), charcoal).mul(grain.mul(0.35).add(0.75));
   m.roughness = 0.85;
   m.radiusNode = float(0.01);
   m.glowNode = float(0.3);
@@ -337,8 +352,37 @@ function setaMaterial(): FleshMaterial {
 
 export type FloraMaterials = ReturnType<typeof makeMaterials>;
 
+/**
+ * A tuft's calyx (owner's reference, 2026-12-11): a small elongated flask of clear gel, open at
+ * its truncated top. Lit from inside at the foot (the head's hot centre), clear and dim along the
+ * body, a ring of light where it widens and opens. Young heads are warm orange-pink, mature ones
+ * pale and blue: heads are sorted, the first `matureHeads` mature.
+ */
+function calyxMaterial(): FleshMaterial {
+  const m = new FleshMaterial();
+  m.side = DoubleSide;
+  const v = (uv() as N).y;
+  const head = floor(float(instanceIndex).div(flora.calyxPer));
+  const age = select(head.lessThan(flora.matureHeads), float(1), hash(head.mul(7.13).add(0.5)).mul(0.35));
+  const tint = mix(flora.young as N, flora.mature as N, smoothstep(0.25, 0.75, age));
+  const body = mix((flora.heart as N).mul(0.5), tint, smoothstep(0.05, 0.6, v));
+  m.colorNode = body.mul(0.35);
+  m.roughnessNode = float(0.2);
+  m.clearcoat = 1;
+  m.clearcoatRoughness = 0.15;
+  m.radiusNode = float(0.004);
+  m.glowNode = float(2.2);
+  const foot = exp(v.mul(-6)).mul(flora.heartPower).mul((flora.breath as N).mul(0.3).add(0.8));
+  const lip = smoothstep(0.72, 0.9, v).mul(0.6).add(smoothstep(0.93, 1, v)).mul(flora.tipGlow);
+  const skin = edgeOn().mul(0.8).mul(flora.rimPower);
+  m.emissiveNode = (vec3 as N)(flora.heart).mul(foot)
+    .add(tint.mul(lip.add(skin).add((flora.gelGlow as N).mul(0.3))));
+  return m;
+}
+
 function makeMaterials() {
   return {
+    calyx: calyxMaterial(),
     gel: gelMaterial(),
     wax: waxMaterial(),
     meat: meatMaterial(),

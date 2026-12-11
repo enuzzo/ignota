@@ -8,7 +8,7 @@ import { applyLens, depthOfField, framingDistance, lens, lensUniforms } from './
 import { Pacer, TIERS, type Tier } from './render/pacer';
 import { FOCUS_RANGE, frameHeight, moteField, post, renderFrame, shapeAperture } from './render/pipeline';
 import { camera, fitShadow, initStage, isWebGPU, renderer, scene, setStudio } from './render/stage';
-import { SURFACES, type Surface } from './render/ground';
+import { SURFACES } from './render/ground';
 import { enterLand, land, LAND_VIEW, leaveLand, refreshLand, updateLand } from './render/landStage';
 import { gardenStage } from './flora/garden';
 import { initUi, setSpecimen, showLens, showReticle } from './ui/ui';
@@ -105,17 +105,18 @@ function stageHabitat(genome: Genome) {
   restPose.copy(behaviour.quaternion);
   let lowest = Infinity;
   for (const p of creature.outline) lowest = Math.min(lowest, p.y);
-  const named = SURFACES.indexOf(query.get('suolo') as Surface);
+  const named = (SURFACES as readonly string[]).indexOf(query.get('suolo') ?? '');
   // A garden chooses its ground and light by family (flora/garden.ts gardenStage).
   const garden = creature.plan === 'flora' ? gardenStage : null;
-  const own = garden ? SURFACES.indexOf(garden.surface) : -1;
+  const own = garden ? (SURFACES as readonly string[]).indexOf(garden.surface) : -1;
   const surfaceUnit = named >= 0 ? (named + 0.5) / SURFACES.length : own >= 0 ? (own + 0.5) / SURFACES.length : genome.habitat.surface;
-  enterLand(creature.palette, creature.reach, lowest, surfaceUnit, genome.seeds[0], shadow, garden?.rig, garden ? { backdrop: garden.backdrop, relief: garden.relief, detail: garden.detail, sink: garden.sink } : undefined);
+  enterLand(creature.palette, creature.reach, lowest, surfaceUnit, genome.seeds[0], shadow, garden?.rig, garden ? { backdrop: garden.backdrop, relief: garden.relief, detail: garden.detail, sink: garden.sink, surface: named >= 0 ? undefined : garden.surface } : undefined);
   // Air, not water: a few specks of dust and pollen, hardly moving.
   moteField.setCount(6 + 30 * genome.habitat.air);
   moteField.uniforms.level.value = 0.25;
   controls.maxPolarAngle = Math.PI / 2 - 0.08;
-  camera.position.copy(controls.target).add(LAND_VIEW);
+  // A garden may ask for its own camera height (the desert maw is shot from the ground).
+  camera.position.copy(controls.target).add(garden?.view ?? LAND_VIEW);
   placeCamera();
 }
 

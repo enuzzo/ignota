@@ -34,9 +34,12 @@ export interface LandRig {
   /** Their size (1 as rig N), and a second, warm colour a share of them take. */
   discSize?: number;
   warm?: string;
+  /** Far rock masses melted into the backdrop, 0 none to 1 (the left mass `rock`, the right `blot`). */
+  rocks?: number;
+  rock?: string;
 }
 
-export const LAND_RIGS: Record<'A' | 'B' | 'C' | 'N', LandRig> = {
+export const LAND_RIGS: Record<'A' | 'B' | 'C' | 'N' | 'D', LandRig> = {
   // Overcast forest floor: a big soft light from above, a green bounce, leaves behind.
   A: {
     keyFrom: new Vector3(-2.5, 8, 2.5), keyDistance: 6, keySize: 5, keyLight: 4.6, keyColour: '#f3f5fb',
@@ -66,6 +69,14 @@ export const LAND_RIGS: Record<'A' | 'B' | 'C' | 'N', LandRig> = {
     sky: '#22365a', bounce: '#0c1418', fill: 0.3,
     low: '#04080c', high: '#0c1f2a', blot: '#1f6470', discs: 1,
   },
+  // Dusk in the desert (2026-12-11, for the maw): the sun gone, a big soft pink sky behind and
+  // above, a cool blue fill, no hard shadows, only the cracks dark.
+  D: {
+    keyFrom: new Vector3(-3, 4, -4), keyDistance: 6, keySize: 5, keyLight: 3.2, keyColour: '#ffc9b0',
+    backFrom: new Vector3(2, 3, -6), backLight: 1.6, environment: 0.5,
+    sky: '#a9b4d0', bounce: '#7a4a30', fill: 0.6,
+    low: '#8a6f6c', high: '#f2a596', blot: '#7f8aa3',
+  },
 };
 
 export const landBackdrop = {
@@ -75,6 +86,8 @@ export const landBackdrop = {
   discs: uniform(0),
   discSize: uniform(1),
   warm: uniform(new Color()),
+  rocks: uniform(0),
+  rock: uniform(new Color()),
 };
 
 export function setLandBackdrop(rig: LandRig) {
@@ -84,6 +97,8 @@ export function setLandBackdrop(rig: LandRig) {
   landBackdrop.discs.value = rig.discs ?? 0;
   landBackdrop.discSize.value = rig.discSize ?? 1;
   landBackdrop.warm.value.set(rig.warm ?? rig.blot);
+  landBackdrop.rocks.value = rig.rocks ?? 0;
+  landBackdrop.rock.value.set(rig.rock ?? rig.low);
 }
 
 /**
@@ -99,7 +114,12 @@ export function landBackdropNode(): N {
   const up = smoothstep(0.75, 0.0, uv.y);
   const n = (mx_fractal_noise_float as N)(vec3(uv.x.mul(2.2), uv.y.mul(1.6), 7.7), 2).mul(0.5).add(0.5);
   const blots = smoothstep(0.55, 0.85, n).mul(up).mul(0.6);
-  const base = mix(low, high, up.mul(float(0.85)));
+  let base = mix(low, high, up.mul(float(0.85)));
+  // Far rocks: two soft masses rising from the horizon, a gap between them where the sky shows.
+  const rockTone = mix((sRGBTransferOETF as N)((vec3 as N)(landBackdrop.rock)), blot, smoothstep(0.4, 0.62, uv.x));
+  const ridge = float(0.22).add((mx_fractal_noise_float as N)(vec3(uv.x.mul(1.3), 0.5, 3.3), 2).mul(0.3))
+    .add(smoothstep(0.38, 0.52, uv.x).mul(smoothstep(0.75, 0.6, uv.x)).mul(0.3));
+  base = mix(base, rockTone, smoothstep(ridge.sub(0.08), ridge.add(0.08), uv.y).mul(landBackdrop.rocks));
   // Discs: one at most per cell of a loose grid, each a soft-edged circle a little brighter at its
   // rim (the way a lens draws a far point of light), dimmer and larger towards the top.
   const aspect = (screenSize as N).x.div((screenSize as N).y);
@@ -112,7 +132,7 @@ export function landBackdropNode(): N {
   const disc = smoothstep(r, r.mul(0.86), d).mul(smoothstep(r.mul(0.5), r, d).mul(0.25).add(0.75));
   // Only whole discs: a cell whose middle sits low enough for the ground's far edge to cut it stays dark.
   const middle = id.y.add(0.5).div(float(7).div(landBackdrop.discSize));
-  const lit = disc.mul(smoothstep(0.4, 0.8, h)).mul(landBackdrop.discs).mul(h2.mul(0.5).add(0.5)).mul(smoothstep(0.24, 0.16, middle));
+  const lit = disc.mul(smoothstep(0.4, 0.8, h)).mul(landBackdrop.discs).mul(h2.mul(0.5).add(0.5)).mul(smoothstep(0.15, 0.09, middle));
   const h3 = hash(id.x.mul(3.7).add(id.y.mul(41.3)).add(7.7));
   const tint = mix((vec3 as N)(landBackdrop.blot), (vec3 as N)(landBackdrop.warm), smoothstep(0.82, 0.86, h3));
   return (sRGBTransferEOTF as N)(mix(base, blot, blots)).add(tint.mul(lit.mul(2.4)));

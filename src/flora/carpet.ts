@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, Quaternion, Vector3 } from 'three/webgpu';
+import { BufferAttribute, BufferGeometry, Euler, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, Quaternion, Vector3 } from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { floraMaterials } from './materials';
 import { filament, smoothTube } from './shapes';
@@ -43,6 +43,10 @@ export interface CarpetOptions {
   stoneSize?: number;
   /** A hummock of moss raised round the middle, world units high (0: flat). */
   hummock?: number;
+  /** Young sprouts pushing out of the moss: a pale stalk and a glossy round cap. */
+  sprouts?: number;
+  /** Plates of dried, cracked mud round the plant (desert), lifted and tilted a little. */
+  plates?: number;
 }
 
 /** One moss shoot, unit height: a thread of a stem and a spiral of lance leaves, smaller towards the top. */
@@ -115,7 +119,9 @@ export function buildCarpet(rand: Rand, o: CarpetOptions, roots: Root[]): { part
   const m = new Matrix4(), q = new Quaternion(), s = new Vector3(), at = new Vector3(), tilt = new Vector3(), up = new Vector3(0, 1, 0);
   const k = rand(0, 200) * 20;
   // The hummock: moss heaped round the clump's feet, falling away into the flat carpet.
-  const rise = (x: number, z: number) => (o.hummock ?? 0) * Math.exp(-(x * x + z * z) / 0.05);
+  // A cushion, lumpy as moss grows: a broad dome with a few softer bulges on it.
+  const rise = (x: number, z: number) => (o.hummock ?? 0) * Math.exp(-(x * x + z * z) / 0.06)
+    * (1 + 0.22 * Math.sin(x * 23 + k) * Math.sin(z * 19 - k) + 0.12 * Math.sin(x * 47 - z * 41 + k * 2));
 
   // Moss: shoots in cushions, packed round each stem's foot and leaning on it.
   const shots: { at: Vector3; h: number; lean: Vector3; yaw: number }[] = [];
@@ -189,6 +195,50 @@ export function buildCarpet(rand: Rand, o: CarpetOptions, roots: Root[]): { part
     parts.push({ mesh: setae, thin: true }, { mesh: caps, thin: true });
   }
 
+  // Crust plates: broken flat pieces with chipped, undercut edges, shingled round the plant,
+  // denser near the feet, a few leaning against the stem.
+  if (o.plates) {
+    const geos = [plateGeometry(1.3), plateGeometry(3.1), plateGeometry(5.7)];
+    const meshes = [0, 1, 2].map((v) => instanced3(geos[v], mats.stone, Math.ceil((o.plates! - v) / 3)));
+    const e = new Euler();
+    for (let i = 0; i < o.plates; i++) {
+      const lean = roots.length > 0 && i < roots.length * 10;
+      const root = roots[i % Math.max(roots.length, 1)];
+      const a = rand(i, 260) * TAU;
+      const r = lean ? root.radius * (1.3 + 1.2 * rand(i, 261)) : 0.06 + 0.75 * rand(i, 261) ** 1.3;
+      const c = lean ? root.at : at.set(0, 0, 0);
+      const size = lean ? 0.025 + 0.02 * rand(i, 262) : 0.04 + 0.09 * rand(i, 262) ** 1.5;
+      const x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r;
+      // Lying plates tilt up to a quarter radian; those at a stem's foot lean on it.
+      const t = lean ? 0.5 + 0.4 * rand(i, 263) : 0.25 * rand(i, 263) ** 2;
+      e.set(lean ? -t : (rand(i, 264) - 0.5) * 2 * t, lean ? Math.PI / 2 - a : rand(i, 265) * TAU, lean ? 0 : (rand(i, 266) - 0.5) * 2 * t, 'YXZ');
+      q.setFromEuler(e);
+      const thick = size * (0.07 + 0.05 * rand(i, 267));
+      meshes[i % 3].setMatrixAt(Math.floor(i / 3), m.compose(new Vector3(x, thick * 0.35 + (lean ? size * 0.3 : 0), z), q, s.set(size, thick, size)));
+    }
+    for (const mesh of meshes) parts.push({ mesh, thin: true });
+  }
+
+  // Sprouts: mostly on the cushion and round it, leaning a little, of every height.
+  if (o.sprouts) {
+    const stalks = instanced3(filament(1, 0.03, 0.12, 6), mats.stalk, o.sprouts);
+    const caps = instanced3(new IcosahedronGeometry(1, 3), mats.anther, o.sprouts);
+    for (let i = 0; i < o.sprouts; i++) {
+      const a = rand(i, 250) * TAU, r = 0.04 + 0.42 * rand(i, 251) ** 1.4;
+      at.set(Math.cos(a) * r, 0, Math.sin(a) * r);
+      at.y = rise(at.x, at.z) - 0.006;
+      const h = 0.03 + 0.12 * rand(i, 252) ** 1.6;
+      tilt.set((rand(i, 253) - 0.5) * 0.5, 1, (rand(i, 254) - 0.5) * 0.5).normalize();
+      q.setFromUnitVectors(up, tilt);
+      m.compose(at, q, s.setScalar(h));
+      stalks.setMatrixAt(i, m);
+      const tip = new Vector3(0, 1, 0.12).applyMatrix4(m);
+      const size = 0.007 + 0.009 * rand(i, 255);
+      caps.setMatrixAt(i, new Matrix4().compose(tip, q, new Vector3(size, size * 1.1, size)));
+    }
+    parts.push({ mesh: stalks, thin: false }, { mesh: caps, thin: false });
+  }
+
   // Disturbed soil round each foot: a low broken ring of crumbs pushed up as the stem grew.
   let soil: Mesh | null = null;
   if (roots.length > 0) {
@@ -257,6 +307,35 @@ function dome(rise: (x: number, z: number) => number): BufferGeometry {
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(pos, 3));
   g.setIndex(index);
+  g.computeVertexNormals();
+  return g;
+}
+
+/**
+ * A plate of crust, unit across and unit thick: an irregular 7 to 9 sided outline, the top a
+ * little dished, the underside inset (the edge undercut where it broke), flat-shaded facets.
+ */
+function plateGeometry(salt: number): BufferGeometry {
+  const n = 7 + Math.floor(Math.abs(Math.sin(salt * 12.9)) * 3);
+  const top: number[][] = [], bottom: number[][] = [];
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * TAU + 0.35 * Math.sin(salt * 3.1 + i * 1.7);
+    const r = 0.5 * (0.72 + 0.28 * Math.abs(Math.sin(salt * 7.3 + i * 2.9)));
+    top.push([Math.cos(a) * r, 0.5, Math.sin(a) * r]);
+    bottom.push([Math.cos(a) * r * 0.86, -0.5, Math.sin(a) * r * 0.86]);
+  }
+  const pos: number[] = [];
+  const tri = (a: number[], b: number[], c: number[]) => pos.push(...a, ...b, ...c);
+  const dish = [0, 0.38, 0];
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    tri(dish, top[j], top[i]);
+    tri(top[i], top[j], bottom[j]);
+    tri(top[i], bottom[j], bottom[i]);
+    tri([0, -0.5, 0], bottom[i], bottom[j]);
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
   g.computeVertexNormals();
   return g;
 }
