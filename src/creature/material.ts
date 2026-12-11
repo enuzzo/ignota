@@ -4,6 +4,7 @@ import { Fn, abs, atan, attribute, cos, cross, float, fwidth, length, max, min, 
 import { livery, liveryAt, setLivery, wear } from './livery';
 import { bend, crest, hollow, micro, pool, relief, setMicroPattern, slopeToView } from './micro';
 import { bodyPoint, curlPoint, elementPoint, sway } from '../motion/sway';
+import { underwater, water } from '../render/water';
 import type { PatternGene } from '../genome/genome';
 import type { Palette } from './palette';
 import type { N } from '../tsl';
@@ -89,6 +90,12 @@ function skin(material: FleshMaterial, r: N, toRest: (slope: N) => N, film: N) {
   const coat = wet.mul(0.12).add(0.08).mul(film.mul(0.4).add(0.6));
   material.clearcoatNode = mix(wet.mul(0.12), coat, on);
   material.clearcoatRoughnessNode = mix(float(0.62), float(0.3).add(float(1).sub(film).mul(0.1)).add(cav.mul(0.1)), on);
+  // In pale, shallow water (render/water.ts) tissue against water hardly reflects: the surface
+  // keeps a faint broad sheen and the light that shows is what crossed the flesh.
+  material.specularIntensityNode = underwater(water.specular);
+  material.clearcoatNode = (material.clearcoatNode as N).mul(underwater(water.film));
+  material.sheenNode = vec3(0.08).mul(underwater(water.sheen));
+  material.glowNode = (material.glowNode as N).mul(underwater(water.glow));
 }
 
 /** Where the wet film lies thickest (0..1): a slow field over the animal, drying in patches. */

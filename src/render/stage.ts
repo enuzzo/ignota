@@ -2,10 +2,11 @@ import {
   BackSide, Color, DirectionalLight, DoubleSide, HemisphereLight, Mesh, MeshBasicNodeMaterial, NeutralToneMapping, PCFShadowMap, PMREMGenerator,
   PerspectiveCamera, PlaneGeometry, Scene, SphereGeometry, SpotLight, Vector3, WebGPURenderer,
 } from 'three/webgpu';
-import { clamp, float, max, mix, positionWorld, screenUV, smoothstep, sqrt, uniform, vec2, vec3 } from 'three/tsl';
+import { Fn, clamp, float, max, mix, positionWorld, screenUV, smoothstep, sqrt, uniform, vec2, vec3 } from 'three/tsl';
 import { sRGBTransferEOTF, sRGBTransferOETF } from 'three/tsl';
 import type { Palette } from '../creature/palette';
 import { lamps, softShadowFilter } from './softShadow';
+import { caustics, water } from './water';
 import type { N } from '../tsl';
 
 /**
@@ -24,6 +25,10 @@ import type { N } from '../tsl';
  *    strips, rendered once into a PMREM: the only fill in the pale studio.
  *  - dark studio: the key up and swung a little to the side, less environment, a thinner back
  *    light and a warm floor bounce from below.
+ *  - pale studio in water: shallow, sunlit water (water.ts). The environment becomes the sea seen
+ *    from two metres down: the bright window of sky overhead, a blue-cyan water column round
+ *    it, dim blue below; the key carries slow caustic dapples. Land and the dark studio keep the
+ *    cyclorama.
  * All distances are in units of the subject: s = reach / 2.2 (the size the rig was set for).
  */
 const query = new URLSearchParams(location.search);
@@ -122,14 +127,21 @@ export async function initStage(container: HTMLElement) {
   (rim.shadow as unknown as { filterNode: unknown }).filterNode = softShadowFilter.back;
   scene.add(key, key.target, rim, rim.target, fill);
 
-  const pmrem = new PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(studioScene(), 0.02).texture;
-  pmrem.dispose();
+  // One target, re-rendered when the studio turns between cyclorama and water: the texture the
+  // materials sample never changes, so the switch compiles nothing.
+  pmrem = new PMREMGenerator(renderer);
+  envTarget = pmrem.fromScene(studioScene(), 0.02);
+  envKind = 'studio';
+  scene.environment = envTarget.texture;
+  // The sun's light through a moving surface (a gain of 1 out of pale water).
+  (key as unknown as { colorNode: N }).colorNode = Fn(() => caustics());
 
   aquaticBackdrop = paperNode();
   scene.backgroundNode = habitat === 'terrestrial' && landBackdrop ? landBackdrop : aquaticBackdrop;
   placeRig();
   if (query.has('luce')) lightSwitch();
+  // Review pages compare the pale water before and after on a frozen pose (`?acqua=prima`).
+  if (query.has('acqua')) Object.assign(window, { __acqua: (on: number) => { shallowLook = on > 0; placeRig(); }, __water: water });
   // Tuning by hand behind ?debug.
   if (query.has('debug')) Object.assign(window, { __studio: { key, rim, fill, scene, studio, placeRig, lamps, setHabitat, paperNode } });
 }
@@ -183,6 +195,41 @@ function studioScene(): Scene {
   return room;
 }
 
+/**
+ * The sea as reflections and fill see it from about two metres down in clear, sunlit water.
+ * Overhead, Snell's window: the whole sky squeezed into a cone of 48.6 degrees half-angle, warm
+ * white, with a soft halo of forward-scattered light round its edge. Outside it the water
+ * column: blue-cyan at the horizon (the colour of the backdrop), darker and bluer downward (red
+ * is lost on the longer, scattered paths), a dim blue-grey floor glow below. No panels, no rim
+ * strips: in water nothing else is bright enough to mirror. Linear radiances, chosen so the
+ * fill carries about what the cyclorama did, but from above and tinted by the water.
+ */
+function waterScene(): Scene {
+  const room = new Scene();
+  const dome = new MeshBasicNodeMaterial({ side: BackSide });
+  const y = (positionWorld as N).normalize().y;
+  // Sea from deep below to the horizon, linear: oklch(0.56, 0.035, 234) and (0.8, 0.05, 224).
+  const deep = vec3(0.022, 0.05, 0.075), horizon = vec3(0.2, 0.33, 0.4);
+  const sea = mix(deep, horizon, smoothstep(-0.9, 0.1, y));
+  const halo = vec3(0.55, 0.68, 0.72).mul(smoothstep(0.25, 0.64, y));
+  const sky = vec3(1.9, 1.85, 1.75).mul(smoothstep(0.6, 0.7, y));
+  dome.colorNode = max(max(sea, halo), sky);
+  room.add(new Mesh(new SphereGeometry(20, 64, 32), dome));
+  return room;
+}
+
+let pmrem: PMREMGenerator | null = null;
+let envTarget: ReturnType<PMREMGenerator['fromScene']> | null = null;
+let envKind: 'studio' | 'water' = 'studio';
+let shallowLook = query.get('acqua') !== 'prima';
+
+/** Renders the environment the studio needs into the same target, when it changes. */
+function setEnvironment(kind: 'studio' | 'water') {
+  if (!pmrem || !envTarget || kind === envKind) return;
+  envKind = kind;
+  pmrem.fromScene(kind === 'water' ? waterScene() : studioScene(), 0.02, 0.1, 100, { renderTarget: envTarget });
+}
+
 /** True when the renderer runs on WebGPU, false on the WebGL2 fallback. */
 export const isWebGPU = () => (renderer.backend as unknown as { isWebGPUBackend?: boolean }).isWebGPUBackend === true;
 
@@ -198,13 +245,17 @@ function placeRig() {
   key.position.copy(from).setLength(distance);
   key.target.position.set(0, 0, 0);
   // Same illuminance at the centre whatever the distance: the falloff is what changes.
-  key.intensity = studio.keyLight * (dark ? dark.key : 1) * distance * distance;
+  const shallow = shallowLook && !dark && habitat === 'aquatic';
+  key.intensity = studio.keyLight * (dark ? dark.key : 1) * (shallow ? water.key : 1) * distance * distance;
   key.angle = studio.keyAngle;
   rim.position.copy(studio.backFrom).setLength(8 * s + subject.reach);
   rim.target.position.set(0, 0, 0);
   rim.intensity = studio.backLight * (dark ? dark.back : 1);
   fill.intensity = dark ? dark.floor : 0;
   scene.environmentIntensity = studio.environment * (dark ? dark.environment : 1);
+  water.shallow.value = shallow ? 1 : 0;
+  water.cell.value = subject.reach * 1.6;
+  setEnvironment(shallow ? 'water' : 'studio');
   softShadowFilter.setLamps(studio.keySize * 1.2 * s, studio.backAngle, s, studio.keySoft, studio.backSoft);
   fitFrusta();
 }
