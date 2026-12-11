@@ -23,9 +23,12 @@ Update 2026-12-11: some real bodies described below are no longer built as speci
 spiral plan's crown slot is now a **knot** (a beaded tube along a torus knot, organs on its
 outer side), the frond plan's sea pen slot is a **basket** (a basket star's dichotomous arms
 ending in curled tendrils, 3.6), and the nudibranch plan (3.1, 3.2) is now the **drifter** plan
-of three pelagic families: **ctenophore** (3.4, eight comb rows that run rainbow light),
-**salp** (chained, wheeled or helical barrels with a lantern nucleus) and **sea angel** (a
-gymnosome with two flapping wings). Sections 3.1, 3.2 and 3.7 stay as references only.
+of three pelagic families: **radiolarian** (after Haeckel: a Goldberg cage of glass bars with
+hexagonal pores round a glowing capsule, twenty spines by Muller's law, five rings of four),
+**siphonophore** (3.3: a float, two rows of swimming bells beating in turn, a stem of groups
+with bracts, feeding polyps and fishing tentacles ending in lures) and **sea angel** (a
+gymnosome with two flapping wings). The ctenophore and salp were tried the same day and
+dropped by the owner. Sections 3.1, 3.2 and 3.7 stay as references only.
 
 ---
 
