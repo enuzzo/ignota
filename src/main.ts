@@ -41,6 +41,8 @@ let time = 0;
 let zoom = 1;
 /** The pose the animal was born in: close up it stays near it. */
 const restPose = new Quaternion();
+const moteVelocity = new Vector3();
+const motePrevious = new Vector3();
 let wantStill = false;
 /** Species seen, most recent last: the cross button pairs the current one with the one before. */
 const seen: number[] = [];
@@ -80,6 +82,9 @@ function show(genome: Genome, record = true) {
   const reach = creature.reach;
   moteField.uniforms.box.value.set(reach * 7.3, reach * 4.5, reach * 7.3);
   moteField.uniforms.reach.value = reach;
+  moteField.uniforms.surge.value.set(0, 0, 0);
+  moteField.uniforms.centre.value.set(0, 0, 0);
+  motePrevious.copy(behaviour.position);
   moteField.uniforms.level.value = 0.55;
   moteField.tint(creature.palette.backdrop);
   moteField.setCount(q.motes * (0.4 + genome.habitat.murk * 0.6));
@@ -234,8 +239,16 @@ function step(frameDt: number) {
       creature.group.position.copy(behaviour.position).multiplyScalar(calm);
     }
     sway.fieldAmp.value *= 0.4 + 0.6 * calm;
-    // The animal's travel only nudges the water: each mote keeps its own drift.
+    // The animal's travel only nudges the water: each mote keeps its own drift. The water parts
+    // round the animal where it is, and its surges push the nearest motes (velocity eased).
     moteField.uniforms.drift.value.copy(behaviour.waterDrift).multiplyScalar(0.25);
+    // The surge is the animal's own motion (before the zoom calms it on screen), capped.
+    if (dt > 0 && !land.active) {
+      moteVelocity.subVectors(behaviour.position, motePrevious).divideScalar(dt).clampLength(0, creature.reach * 0.5);
+      moteField.uniforms.surge.value.lerp(moteVelocity, Math.min(1, dt * 2));
+    }
+    motePrevious.copy(behaviour.position);
+    moteField.uniforms.centre.value.copy(creature.group.position);
     const distance = camera.position.distanceTo(controls.target);
     zoom = distance / framingDistance(frameReach);
     post.subjectDistance.value = distance;

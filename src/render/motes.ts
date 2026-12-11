@@ -1,6 +1,6 @@
 import { Color, CustomBlending, InstancedBufferAttribute, Mesh, MeshBasicNodeMaterial, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, Scene, Vector3, ZeroFactor } from 'three/webgpu';
 import {
-  Fn, abs, attribute, cameraProjectionMatrix, cameraViewMatrix, clamp, cos, exp, float, length, max, min, mix, mod, positionGeometry,
+  Fn, abs, attribute, cameraProjectionMatrix, cameraViewMatrix, clamp, cos, dot, exp, float, length, max, min, mix, mod, positionGeometry,
   pow, screenSize, screenUV, sin, smoothstep, sqrt, step, uniform, varying, vec2, vec3, vec4,
 } from 'three/tsl';
 import type { N } from '../tsl';
@@ -19,6 +19,34 @@ import type { N } from '../tsl';
  */
 const MAX_MOTES = 1200;
 
+/**
+ * The water's own slow stir: five plane shear waves, each moving the water across its own
+ * direction of travel (c . k = 0), so the field is divergence-free: neighbours drift together
+ * and part slowly, and the motes never bunch up or thin out (Bridson et al. 2007 reach the same
+ * property with curl noise; a sum of transverse sines gets it exactly and needs no texture).
+ * Wavelengths 1.5 to 4 and speeds 0.02 to 0.055 per second in units of the animal's scale, so
+ * each wave stays gentle (A k about 0.1) and the speed, not the cap, sets its size.
+ */
+const STIR = (() => {
+  let state = 9173;
+  const next = () => ((state = (state * 16807) % 2147483647) - 1) / 2147483646;
+  const waves: { k: Vector3; c: Vector3; w: number; phase: number }[] = [];
+  for (let i = 0; i < 5; i++) {
+    // Directions on a golden spiral with a little jitter: no two waves alike.
+    const y = 1 - (2 * (i + 0.5)) / 5 + (next() - 0.5) * 0.2;
+    const ring = Math.sqrt(Math.max(0, 1 - y * y)), turn = i * 2.39996 + next() * 0.4;
+    const dir = new Vector3(Math.cos(turn) * ring, y, Math.sin(turn) * ring).normalize();
+    const side = new Vector3(next() - 0.5, next() - 0.5, next() - 0.5).cross(dir).normalize();
+    const wavelength = 1.5 + next() * 2.5;
+    const k = 6.2831853 / wavelength;
+    const w = 6.2831853 / (5 + next() * 15);
+    // Amplitude from a speed of 0.02 to 0.055 per second, kept gentle: A k < 0.3.
+    const amplitude = Math.min((0.02 + next() * 0.035) / w, 0.3 / k);
+    waves.push({ k: dir.multiplyScalar(k), c: side.multiplyScalar(amplitude), w, phase: next() * 6.2831853 });
+  }
+  return waves;
+})();
+
 interface MoteInputs {
   sceneDepth: N;
   distanceFromDepth: (depth: N) => N;
@@ -31,8 +59,11 @@ export function buildMotes(inputs: MoteInputs) {
     box: uniform(new Vector3(20, 14, 24)),
     drift: uniform(new Vector3()),
     time: uniform(0),
-    /** Radius of the animal: none float inside it. */
+    /** Radius of the animal: the water parts around it. */
     reach: uniform(2),
+    /** Where the animal is, and how fast it moves (world units per second). */
+    centre: uniform(new Vector3()),
+    surge: uniform(new Vector3()),
     /** Largest disc, pixels. */
     maxBlur: uniform(30),
     /** Backdrop colour, and 1 when it is pale. */
@@ -66,12 +97,14 @@ export function buildMotes(inputs: MoteInputs) {
   material.transparent = true;
   material.depthTest = false;
   material.depthWrite = false;
-  // Premultiplied: dark water adds light, a pale one is covered.
+  // Premultiplied over: colour adds, and alpha keeps what the motes leave of the picture
+  // behind them (cleared to 1, times 1 - a for each). On dark water a is 0 and they only add
+  // light; on a pale one a darker fleck really covers it (pipeline: scene * alpha + colour).
   material.blending = CustomBlending;
   material.blendSrc = OneFactor;
   material.blendDst = OneMinusSrcAlphaFactor;
   material.blendSrcAlpha = ZeroFactor;
-  material.blendDstAlpha = OneFactor;
+  material.blendDstAlpha = OneMinusSrcAlphaFactor;
 
   material.vertexNode = Fn(() => {
     const box = uniforms.box as N;
@@ -79,34 +112,50 @@ export function buildMotes(inputs: MoteInputs) {
     // Sizes: dust by the hundred, flecks, and one flake in twenty.
     const flake = step(0.955, r.w);
     const size = mix(pow(r.x, 4).mul(0.034).add(0.008), r.x.mul(0.045).add(0.035), flake).mul(scale);
-    // Slow eddies, each mote on its own loop, the small ones livelier.
     const t = uniforms.time as N;
-    const ph = r.y.mul(6.2831853), sp = r.z.mul(0.32).add(0.18);
-    const eddy = (vec3 as N)(
-      sin(t.mul(sp).add(ph)).add(sin(t.mul(sp).mul(2.3).add(ph.mul(3.1))).mul(0.5)),
-      sin(t.mul(sp).mul(0.8).add(ph.mul(1.7))).add(cos(t.mul(sp).mul(1.9).add(ph)).mul(0.5)),
-      cos(t.mul(sp).mul(1.1).add(ph.mul(2.3))).add(sin(t.mul(sp).mul(2.7).add(ph.mul(0.7))).mul(0.5)),
-    ).mul(r.w.mul(0.07).add(0.05)).mul(scale);
-    // Each mote goes its own way: it sinks at its own pace, wanders along its own heading,
-    // and rides a slow flow that differs from place to place, so neighbours part and cross.
+    const ph = r.y.mul(6.2831853);
+    // Carried by the stream, sinking by size (a flake falls, dust hangs: about the square root
+    // of its size, between Stokes and the aggregate laws), then stirred by the water's slow waves.
     const start = homeA.mul(box);
-    const wander = (vec3 as N)(r.z.sub(0.5), r.x.sub(0.5).mul(0.5), r.y.sub(0.5)).mul(0.05).mul(scale).mul(t);
-    const sink = (vec3 as N)(0, r.w.mul(0.035).add(0.008).mul(scale).mul(t).negate(), 0);
-    const flow = (vec3 as N)(
-      sin(start.y.div(scale).mul(0.7).add(t.mul(0.07)).add(ph)),
-      sin(start.z.div(scale).mul(0.6).add(t.mul(0.05))).mul(0.5),
-      sin(start.x.div(scale).mul(0.8).add(t.mul(0.06)).add(ph.mul(0.5))),
-    ).mul(scale.mul(0.5));
-    const p = (mod as N)(start.add(uniforms.drift).add(wander).add(sink).add(flow).add(eddy), box).sub(box.mul(0.5));
-    // Fade at the faces of the box instead of popping when they wrap, and none inside the animal.
-    const edge = box.mul(0.5).sub(abs(p)).div(scale.mul(0.8));
+    const fall = sqrt(size.div(scale.mul(0.06))).mul(0.045).mul(scale);
+    const carried = (mod as N)(start.add(uniforms.drift as N).add((vec3 as N)(0, fall.mul(t).negate(), 0)), box).sub(box.mul(0.5));
+    // Each wave is a shear (c . k = 0, unit Jacobian); applied one after another on the
+    // position the last left, the whole stir keeps volume exactly, not only to first order.
+    let stirred = carried;
+    for (const wave of STIR) {
+      const k = vec3(wave.k.x, wave.k.y, wave.k.z).div(scale);
+      stirred = stirred.add(vec3(wave.c.x, wave.c.y, wave.c.z).mul(scale).mul(sin(dot(k, stirred).sub(t.mul(wave.w)).add(wave.phase))));
+    }
+    // A flake rocks like a falling leaf, a small circle of its own.
+    const rock = t.mul(r.z.mul(1.6).add(1.5)).add(ph);
+    const flutter = (vec3 as N)(cos(rock), 0, sin(rock)).mul(size.mul(1.2)).mul(flake);
+    const p0 = stirred.add(flutter);
+    // Fade at the faces of the box instead of popping when they wrap (measured where the wrap is).
+    const edge = box.mul(0.5).sub(abs(carried)).div(scale.mul(0.8));
     let keep = clamp(min(edge.x, min(edge.y, edge.z)), 0, 1) as N;
-    keep = keep.mul(smoothstep(uniforms.reach.mul(1.3), uniforms.reach.mul(1.75), length(p)));
+    // The animal displaces the water: every mote moves out so the volume it fills is kept
+    // (r' cubed = r cubed + R cubed), and a surge pushes the near ones ahead of it as a
+    // sphere pushes a still fluid (the dipole of potential flow, over about 0.7 s), fading as
+    // 1 / r cubed. None is ever let back inside.
+    const centre = uniforms.centre as N;
+    const R = uniforms.reach.mul(1.2);
+    const q = p0.sub(centre);
+    const r0 = max(length(q), 0.0001);
+    const n = q.div(r0);
+    const r1 = pow(r0.mul(r0).mul(r0).add(R.mul(R).mul(R)), 1 / 3);
+    const surge = uniforms.surge as N;
+    const dipole = n.mul(dot(surge, n).mul(3)).sub(surge).mul(R.mul(R).mul(R).div(r1.mul(r1).mul(r1).mul(2))).mul(0.7);
+    const q2 = n.mul(r1).add(dipole);
+    const r2 = max(length(q2), 0.0001);
+    const p = centre.add(q2.mul(max(r2, R).div(r2)));
+    // A thin fade at the wall hides its rim.
+    keep = keep.mul(smoothstep(R, R.mul(1.1), r2));
     const view = (cameraViewMatrix as N).mul(vec4(p, 1));
     const z = view.z.negate();
     // None in the cone between the lens and the animal: they would sit on it like dust.
-    const range = length((cameraViewMatrix as N).mul(vec4(0, 0, 0, 1)).xyz);
-    const lateral = length(view.xy);
+    const towards = (cameraViewMatrix as N).mul(vec4(centre, 1)).xyz;
+    const range = max(towards.z.negate(), 0.001);
+    const lateral = length(view.xy.sub(towards.xy.mul(max(z, 0).div(range))));
     const inFront = smoothstep(0, scale.mul(0.7), lateral.sub(uniforms.reach.mul(1.2).mul(max(z, 0)).div(range)));
     keep = keep.mul(mix(float(1), inFront, step(z, range))).mul(smoothstep(scale.mul(0.3), scale.mul(1.2), z));
 
@@ -156,12 +205,17 @@ export function buildMotes(inputs: MoteInputs) {
   const colour = (mix as N)(lit, bg.mul(0.84), pale.mul(vLook.z));
   const a = alpha.mul(mix(float(1), float(0.9), pale));
   material.colorNode = colour.mul(a);
-  material.opacityNode = a.mul(pale);
+  // Lit motes scatter light towards the lens: they only add. Dark detritus on pale water hides
+  // what is behind it: it covers.
+  material.opacityNode = a.mul(pale).mul(vLook.z);
 
   const mesh = new Mesh(geometry, material);
   mesh.count = MAX_MOTES;
   mesh.frustumCulled = false;
   const scene = new Scene();
+  // Cleared to opaque black whatever the renderer's own clear alpha: alpha starts at 1 (all of
+  // the picture shows) and each mote takes its share.
+  scene.background = new Color(0, 0, 0);
   scene.add(mesh);
 
   return {

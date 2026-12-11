@@ -380,12 +380,15 @@ const smoothed = Fn(() => {
 // ----- motes, grade -----------------------------------------------------------------------
 
 const motes = buildMotes({ sceneDepth: depth, distanceFromDepth, cocRadius });
-const motesPass = pass(motes.scene, camera);
+// No depth buffer: motes never depth-test, they read the scene's depth themselves.
+const motesPass = pass(motes.scene, camera, { depthBuffer: false });
 const motesColour = motesPass.getTextureNode('output') as N;
 
 const graded = Fn(() => {
   const at = uv();
-  return vec4((smoothed as N).add(motesColour.sample(at).rgb), 1);
+  // Motes over the picture: alpha is what they leave of it (1 on dark water, where they only add).
+  const m = motesColour.sample(at);
+  return vec4((smoothed as N).mul(m.a).add(m.rgb), 1);
 })();
 
 // SMAA: follows thin edges far better than FXAA, which smeared fine hairs.
