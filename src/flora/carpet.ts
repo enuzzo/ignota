@@ -1,6 +1,7 @@
 import { BufferAttribute, BufferGeometry, Euler, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, PlaneGeometry, Quaternion, Vector3 } from 'three/webgpu';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { soilMaterials } from '../render/soil';
+import { crustRelief } from '../render/terrain';
 import { floraMaterials } from './materials';
 import { filament, smoothTube } from './shapes';
 
@@ -28,6 +29,11 @@ export interface Root {
   at: Vector3;
   /** Radius of the stem at its foot. */
   radius: number;
+  /**
+   * Radius of the leaves lying round this foot (0 or absent: none). Under them the moss is pressed
+   * into a low mat that stays below the leaves: leaves rest on the floor, the floor never swallows them.
+   */
+  bed?: number;
 }
 
 export interface CarpetOptions {
@@ -40,13 +46,23 @@ export interface CarpetOptions {
   grit: number;
   /** Spore stalks standing above the moss. */
   setae: number;
-  /** Size of the stones, 1 as on moss; larger for desert crust. */
+  /** Size of the stones, 1 as on moss. */
   stoneSize?: number;
+  /**
+   * The floor's kind of stone: `pebble` (moss: rounded, few) or `desert` (weathered pebbles and
+   * worn rock, three times as many, fragments and grit patches). A carpet with clods (`plates`)
+   * is a desert. (It was once read from `stoneSize` above 1, which gave desert rock to the moss
+   * round any large animal and to the forest's foreground bank.)
+   */
+  rock?: 'pebble' | 'desert';
   /** A hummock of moss raised round the middle, world units high (0: flat). */
   hummock?: number;
   /** Young sprouts pushing out of the moss: a pale stalk and a glossy round cap. */
   sprouts?: number;
-  /** Plates of dried, cracked mud round the plant (desert), lifted and tilted a little. */
+  /**
+   * Clods of crusted silt round the plant (desert): heaped at its foot, scattered over the floor.
+   * A carpet with clods lies on the desert floor's relief (terrain.ts).
+   */
   plates?: number;
 }
 
@@ -179,23 +195,38 @@ export function buildCarpet(rand: Rand, o: CarpetOptions, roots: Root[]): { part
   const k = rand(0, 200) * 20;
   // The hummock: moss heaped round the clump's feet, falling away into the flat carpet.
   // A cushion, lumpy as moss grows: a broad dome with a few softer bulges on it.
-  const rise = (x: number, z: number) => (o.hummock ?? 0) * Math.exp(-(x * x + z * z) / 0.06)
+  // On the desert (a carpet with clods) everything lies on the floor's relief.
+  const floor = o.plates ? crustRelief : () => 0;
+  const rise = (x: number, z: number) => floor(x, z) + (o.hummock ?? 0) * Math.exp(-(x * x + z * z) / 0.06)
     * (1 + 0.22 * Math.sin(x * 23 + k) * Math.sin(z * 19 - k) + 0.12 * Math.sin(x * 47 - z * 41 + k * 2));
 
   // Moss: shoots in cushions, packed round each stem's foot and leaning on it.
+  // Moss pressed under lying leaves: a mat of about a sixth of the height inside each bed,
+  // rising back to full height over its last fifth.
+  const pressed = (x: number, z: number) => {
+    let k = 1;
+    for (const root of roots) {
+      if (!root.bed) continue;
+      const d = Math.hypot(x - root.at.x, z - root.at.z) / root.bed;
+      k = Math.min(k, 0.15 + 0.85 * Math.min(1, Math.max(0, (d - 0.8) / 0.25)));
+    }
+    return k;
+  };
   const shots: { at: Vector3; h: number; lean: Vector3; yaw: number }[] = [];
   for (let i = 0; i < o.shoots; i++) {
     const a = rand(i, 201) * TAU, r = o.reach * rand(i, 202) ** 0.85;
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
     const c = cushion(x, z, k);
     // Bare humus between the cushions, with a few stray shoots in it.
-    if (c < 0.22 && rand(i, 203) > 0.12) continue;
+    if (c < 0.28 && rand(i, 203) > 0.12) continue;
     // Shoots shorten towards the patch's rim, so it melts into the bed instead of ending in a cut edge.
-    const rim = Math.min(1, Math.max(0.15, (1 - r / o.reach) / 0.25));
+    const rim = Math.min(1, Math.max(0.15, (1 - r / o.reach) / 0.25)) * pressed(x, z);
     shots.push({ at: new Vector3(x, rise(x, z) - 0.004, z), h: o.height * rim * (0.45 + 0.75 * Math.max(c, rise(x, z) / Math.max(o.hummock ?? 1, 1e-6))) * (0.8 + 0.4 * rand(i, 204)), lean: new Vector3(rand(i, 205) - 0.5, 0, rand(i, 206) - 0.5).multiplyScalar(0.5), yaw: rand(i, 207) * TAU });
   }
   if (o.shoots > 0) {
     roots.forEach((root, j) => {
+      // Under a bed of leaves the foot shows only the pressed mat.
+      if (root.bed) return;
       // Many round the foot, thinning out to where a rosette's leaves lie: the moss rises between them.
       for (let i = 0; i < 160; i++) {
         const a = rand(i + j * 1000, 208) * TAU, r = root.radius * (1.1 + 12 * rand(i + j * 1000, 209) ** 1.7);
@@ -218,46 +249,53 @@ export function buildCarpet(rand: Rand, o: CarpetOptions, roots: Root[]): { part
   // Stones and grit. Stones half sunk, of every size (many small, few large), more of them round
   // the feet; on a dry floor (stoneSize above 1) they are angular, broken rock, many more of
   // them, a desert pavement. Each throws a soft contact shade on the floor round its foot.
-  const desert = (o.stoneSize ?? 1) > 1;
-  const stoneGeos = desert ? [rockGeometry(1), rockGeometry(2.7), rockGeometry(4.1)] : [stoneGeometry(1), stoneGeometry(2.7), stoneGeometry(4.1)];
+  const desert = o.rock === 'desert' || (o.plates ?? 0) > 0;
+  // Desert stones: weathered pebbles and worn broken rock, smooth shaded, every one its own shape
+  // (ruler-cut facets read as CG). The larger ones get a finer mesh than the fragments and grit.
+  const stoneGeos = desert ? [pebbleGeometry(1, 3, 0), pebbleGeometry(2.7, 3, 0.7), pebbleGeometry(4.1, 3, 1)] : [stoneGeometry(1), stoneGeometry(2.7), stoneGeometry(4.1)];
+  const chipGeos = desert ? [pebbleGeometry(5.3, 1, 0.5), pebbleGeometry(6.9, 1, 1), pebbleGeometry(8.2, 1, 0)] : stoneGeos;
   const stones: { at: Vector3; size: number; yaw: number; tilt: number; shape?: Vector3 }[] = [];
   const stoneCount = desert ? o.stones * 3 : o.stones * 2;
+  // Gravel lag: six patches where the wind left the heavy grains, bare silt between them.
+  const patches = [0, 1, 2, 3, 4, 5].map((k) => ({ a: rand(k, 238) * TAU, r: o.reach * (0.15 + 0.7 * rand(k, 239)), w: o.reach * (0.06 + 0.1 * rand(k, 240)) }));
   for (let i = 0; i < stoneCount; i++) {
     const near = roots.length > 0 && i % 4 === 0;
     const root = roots[i % Math.max(roots.length, 1)];
     const a = rand(i, 220) * TAU;
-    const r = near ? root.radius * (2 + 5 * rand(i, 221)) : o.reach * (0.08 + 0.92 * Math.sqrt(rand(i, 221)));
-    const c = near ? root.at : at.set(0, 0, 0);
-    const size = (desert ? 0.01 + 0.075 * rand(i, 222) ** 2.5 : 0.006 + 0.04 * rand(i, 222) ** 3) * (o.stoneSize ?? 1);
+    // On the desert half the stones lie in the gravel patches.
+    const lag = desert && !near && i % 2 === 0 ? patches[(i >> 1) % 6] : null;
+    const r = near ? root.radius * (2 + 5 * rand(i, 221)) : lag ? lag.w * 1.3 * Math.sqrt(rand(i, 221)) : o.reach * (0.08 + 0.92 * Math.sqrt(rand(i, 221)));
+    const c = near ? root.at : lag ? at.set(Math.cos(lag.a) * lag.r, 0, Math.sin(lag.a) * lag.r) : at.set(0, 0, 0);
+    const size = (desert ? 0.005 + 0.03 * rand(i, 222) ** 2.5 + (i % 29 === 0 ? 0.03 : 0) : 0.006 + 0.04 * rand(i, 222) ** 3) * (o.stoneSize ?? 1);
     const x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r;
     // Sunk by a third to a half of its height: stones lie in the floor, never on it. Desert rock
     // comes in chips, flat flakes and elongated pieces (axes from 1:1 to 4:1), sunk deeper.
-    const flat = desert ? 0.6 + 0.5 * rand(i, 230) : 1, long = desert ? 1 + 1.4 * rand(i, 231) ** 2 : 1;
+    const flat = desert ? 0.5 + 0.4 * rand(i, 230) : 1, long = desert ? 1 + 1.4 * rand(i, 231) ** 2 : 1;
     const shape = new Vector3(Math.sqrt(long), flat, 1 / Math.sqrt(long));
     const sink = desert ? 0.25 + 0.3 * rand(i, 228) : 0.1 + 0.25 * rand(i, 228);
-    stones.push({ at: new Vector3(x, rise(x, z) - size * flat * sink, z), size, yaw: rand(i, 223) * TAU, tilt: (rand(i, 229) - 0.5) * 0.5, shape });
+    stones.push({ at: new Vector3(x, rise(x, z) - size * flat * sink, z), size, yaw: rand(i, 223) * TAU, tilt: (rand(i, 229) - 0.5) * (desert ? 0.25 : 0.5), shape });
   }
+  const leading = stones.length;
   // On the desert, broken fragments lie round each larger stone, and grit gathers in patches
   // with bare silt between (a floor of single stones scattered one by one reads as set dressing).
   if (desert) {
     const lead = stones.length;
     for (let i = 0; i < lead; i++) {
       const st = stones[i];
-      if (st.size < 0.03 * (o.stoneSize ?? 1)) continue;
-      for (let j = 0; j < 9; j++) {
+      if (st.size < 0.02 * (o.stoneSize ?? 1)) continue;
+      for (let j = 0; j < 6; j++) {
         const a = rand(i * 31 + j, 232) * TAU, r = st.size * (1.1 + 2.5 * rand(i * 31 + j, 233));
         const x = st.at.x + Math.cos(a) * r, z = st.at.z + Math.sin(a) * r;
         const size = st.size * (0.08 + 0.22 * rand(i * 31 + j, 234) ** 1.5);
         const flat = 0.6 + 0.5 * rand(i * 31 + j, 235);
-        stones.push({ at: new Vector3(x, rise(x, z) - size * flat * 0.3, z), size, yaw: rand(i * 31 + j, 236) * TAU, tilt: (rand(i * 31 + j, 237) - 0.5) * 0.6, shape: new Vector3(1, flat, 1) });
+        stones.push({ at: new Vector3(x, rise(x, z) - size * flat * 0.3, z), size, yaw: rand(i * 31 + j, 236) * TAU, tilt: (rand(i * 31 + j, 237) - 0.5) * 0.3, shape: new Vector3(1, flat, 1) });
       }
     }
   }
   const big = stones.length;
   const gritCount = desert ? o.grit * 3 : o.grit;
-  const patches = [0, 1, 2, 3, 4, 5].map((k) => ({ a: rand(k, 238) * TAU, r: o.reach * (0.15 + 0.7 * rand(k, 239)), w: o.reach * (0.06 + 0.1 * rand(k, 240)) }));
   for (let i = 0; i < gritCount; i++) {
-    if (desert && i % 5 < 3) {
+    if (desert && i % 20 < 17) {
       // In a patch: a tight scatter round one of six centres.
       const pc = patches[i % 6], a = rand(i, 241) * TAU, r = pc.w * Math.sqrt(rand(i, 242));
       const x = Math.cos(pc.a) * pc.r + Math.cos(a) * r, z = Math.sin(pc.a) * pc.r + Math.sin(a) * r;
@@ -274,12 +312,19 @@ export function buildCarpet(rand: Rand, o: CarpetOptions, roots: Root[]): { part
     const x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r;
     stones.push({ at: new Vector3(x, rise(x, z) + size * 0.1, z), size, yaw: rand(i, 227) * TAU, tilt: 0 });
   }
-  const stoneMeshes = [0, 1, 2].map((v) => instanced3(stoneGeos[v], mats.stone, Math.ceil((stones.length - v) / 3)));
+  // The leading stones on the fine meshes, fragments and grit on the light ones.
+  const chips = stones.length - leading;
+  const stoneMeshes = [0, 1, 2].map((v) => instanced3(stoneGeos[v], mats.stone, Math.ceil(((desert ? leading : stones.length) - v) / 3)));
+  const chipMeshes = desert ? [0, 1, 2].map((v) => instanced3(chipGeos[v], mats.stone, Math.ceil((chips - v) / 3))) : stoneMeshes;
   const e = new Euler();
   stones.forEach((st, i) => {
     q.setFromEuler(e.set(st.tilt, st.yaw, st.tilt * 0.6, 'YXZ'));
-    stoneMeshes[i % 3].setMatrixAt(Math.floor(i / 3), m.compose(st.at, q, st.shape ? s.copy(st.shape).multiplyScalar(st.size) : s.setScalar(st.size)));
+    m.compose(st.at, q, st.shape ? s.copy(st.shape).multiplyScalar(st.size) : s.setScalar(st.size));
+    if (!desert) stoneMeshes[i % 3].setMatrixAt(Math.floor(i / 3), m);
+    else if (i < leading) stoneMeshes[i % 3].setMatrixAt(Math.floor(i / 3), m);
+    else chipMeshes[(i - leading) % 3].setMatrixAt(Math.floor((i - leading) / 3), m);
   });
+  if (desert) for (const mesh of chipMeshes) parts.push({ mesh, thin: true });
   for (const mesh of stoneMeshes) parts.push({ mesh, thin: true });
   // Contact shades: a flat soft dark disc under each of the larger stones, just above the floor.
   const shadeGeo = new PlaneGeometry(1, 1);
@@ -337,28 +382,35 @@ export function buildCarpet(rand: Rand, o: CarpetOptions, roots: Root[]): { part
     parts.push({ mesh: setae, thin: true }, { mesh: caps, thin: true });
   }
 
-  // Crust plates: broken flat pieces with chipped, undercut edges, shingled round the plant,
-  // denser near the feet, a few leaning against the stem.
+  // Clods of crusted silt (desert): lumpy, crumbling, the floor's own colour. A heap of them
+  // round each foot (the plant pushed up through the crust, as in the owner's references), the
+  // rest in a few loose clusters over the floor. (Flat polygon plates read as cut cardboard.)
   if (o.plates) {
-    const geos = [plateGeometry(1.3), plateGeometry(3.1), plateGeometry(5.7)];
-    // Crust only in places (a floor plated all over read as tiles): a third of the plates, in two patches.
-    const plates = Math.round(o.plates * 0.35);
-    const meshes = [0, 1, 2].map((v) => instanced3(geos[v], mats.crust, Math.ceil((plates - v) / 3)));
-    for (let i = 0; i < plates; i++) {
-      const lean = roots.length > 0 && i < roots.length * 3;
+    const geos = [pebbleGeometry(1.3, 2, 0.9, 4), pebbleGeometry(3.1, 2, 1, 4.5), pebbleGeometry(5.7, 2, 0.7, 4)];
+    // Twice the garden's count: the references heap them thick at the foot.
+    const count = o.plates * 2;
+    const meshes = [0, 1, 2].map((v) => instanced3(geos[v], mats.crust, Math.ceil((count - v) / 3)));
+    const clusters = [0, 1, 2, 3, 4].map((c) => ({ a: rand(c, 270) * TAU, r: 0.25 + 0.6 * rand(c, 271) }));
+    for (let i = 0; i < count; i++) {
+      const foot = roots.length > 0 && i % 5 < 2;
       const root = roots[i % Math.max(roots.length, 1)];
       const a = rand(i, 260) * TAU;
-      const r = lean ? root.radius * (1.3 + 1.2 * rand(i, 261)) : 0.2 * Math.sqrt(rand(i, 261));
-      const patch = rand(i % 2, 268) * TAU;
-      const c = lean ? root.at : at.set(Math.cos(patch) * (0.35 + 0.25 * (i % 2)), 0, Math.sin(patch) * (0.35 + 0.25 * (i % 2)));
-      const size = lean ? 0.025 + 0.02 * rand(i, 262) : 0.04 + 0.09 * rand(i, 262) ** 1.5;
-      const x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r;
-      // Lying plates tilt up to a quarter radian; those at a stem's foot lean on it.
-      const t = lean ? 0.5 + 0.4 * rand(i, 263) : 0.25 * rand(i, 263) ** 2;
-      e.set(lean ? -t : (rand(i, 264) - 0.5) * 2 * t, lean ? Math.PI / 2 - a : rand(i, 265) * TAU, lean ? 0 : (rand(i, 266) - 0.5) * 2 * t, 'YXZ');
+      let x: number, z: number, size: number;
+      if (foot) {
+        const r = root.radius * (1.1 + 3.2 * rand(i, 261) ** 1.5);
+        x = root.at.x + Math.cos(a) * r; z = root.at.z + Math.sin(a) * r;
+        // Biggest next to the stem, crumbs further out.
+        size = (0.016 + 0.03 * rand(i, 262)) * (1.2 - 0.5 * Math.min(1, (r / root.radius - 1.1) / 3.2));
+      } else {
+        const c = clusters[i % 5], r = 0.09 * Math.sqrt(rand(i, 261));
+        x = Math.cos(c.a) * c.r + Math.cos(a) * r; z = Math.sin(c.a) * c.r + Math.sin(a) * r;
+        size = 0.005 + 0.02 * rand(i, 262) ** 2;
+      }
+      e.set((rand(i, 264) - 0.5) * 0.6, rand(i, 265) * TAU, (rand(i, 266) - 0.5) * 0.6, 'YXZ');
       q.setFromEuler(e);
-      const thick = size * (0.07 + 0.05 * rand(i, 267));
-      meshes[i % 3].setMatrixAt(Math.floor(i / 3), m.compose(new Vector3(x, thick * 0.35 + (lean ? size * 0.3 : 0), z), q, s.set(size, thick, size)));
+      const flat = 0.55 + 0.35 * rand(i, 267);
+      // Sunk by a third: clods sit in the floor they broke from.
+      meshes[i % 3].setMatrixAt(Math.floor(i / 3), m.compose(new Vector3(x, rise(x, z) - size * flat * 0.3, z), q, s.set(size * (0.9 + 0.3 * rand(i, 268)), size * flat, size)));
     }
     for (const mesh of meshes) parts.push({ mesh, thin: true });
   }
@@ -455,58 +507,59 @@ function dome(rise: (x: number, z: number) => number): BufferGeometry {
   return g;
 }
 
-/**
- * A plate of crust, unit across and unit thick: an irregular 7 to 9 sided outline, the top a
- * little dished, the underside inset (the edge undercut where it broke), flat-shaded facets.
- */
-function plateGeometry(salt: number): BufferGeometry {
-  const n = 7 + Math.floor(Math.abs(Math.sin(salt * 12.9)) * 3);
-  const top: number[][] = [], bottom: number[][] = [];
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * TAU + 0.35 * Math.sin(salt * 3.1 + i * 1.7);
-    const r = 0.5 * (0.72 + 0.28 * Math.abs(Math.sin(salt * 7.3 + i * 2.9)));
-    top.push([Math.cos(a) * r, 0.5, Math.sin(a) * r]);
-    bottom.push([Math.cos(a) * r * 0.86, -0.5, Math.sin(a) * r * 0.86]);
-  }
-  const pos: number[] = [];
-  const tri = (a: number[], b: number[], c: number[]) => pos.push(...a, ...b, ...c);
-  const dish = [0, 0.38, 0];
-  for (let i = 0; i < n; i++) {
-    const j = (i + 1) % n;
-    tri(dish, top[j], top[i]);
-    tri(top[i], top[j], bottom[j]);
-    tri(top[i], bottom[j], bottom[i]);
-    tri([0, -0.5, 0], bottom[i], bottom[j]);
-  }
-  const g = new BufferGeometry();
-  g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
-  g.computeVertexNormals();
-  return g;
+/** Smooth 3D value noise, 0..1 (CPU), for the stones' shapes. */
+function vnoise3(x: number, y: number, z: number, k: number): number {
+  const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
+  const fx = x - xi, fy = y - yi, fz = z - zi;
+  const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy), sz = fz * fz * (3 - 2 * fz);
+  const h = (i: number, j: number, l: number) => hash2(xi + i + (zi + l) * 157, yi + j, k);
+  const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+  const plane = (l: number) => lerp(lerp(h(0, 0, l), h(1, 0, l), sx), lerp(h(0, 1, l), h(1, 1, l), sx), sy);
+  return lerp(plane(0), plane(1), sz);
 }
 
 /**
- * A broken rock, unit size: a low-detail sphere pushed into flat facets (a few planes cut it),
- * so its edges are sharp and its faces catch the light at different angles.
+ * A desert stone, unit size, smooth shaded. `worn` 0 is a water-worn pebble (a lumpy ellipsoid);
+ * toward 1 it is a broken rock whose fracture faces were rounded by wind and sand: the planes
+ * that cut it meet in soft edges, never in a ruled line. Lumps at three scales on every face, a
+ * flatter foot to lie on. (Ruler-cut facets on a coarse sphere read at once as fake 3D.)
  */
-function rockGeometry(salt: number): BufferGeometry {
-  const g = new IcosahedronGeometry(1, 1).toNonIndexed();
+function pebbleGeometry(salt: number, detail: number, worn: number, rough = 1): BufferGeometry {
+  const base = new IcosahedronGeometry(1, detail);
+  base.deleteAttribute('uv');
+  base.deleteAttribute('normal');
+  const g = mergeVertices(base);
   const p = g.getAttribute('position') as BufferAttribute;
   const planes: Vector3[] = [];
-  for (let i = 0; i < 7; i++) {
-    const a = salt * 3.7 + i * 2.39996, b = Math.sin(salt * 1.3 + i * 4.1);
+  const cuts = Math.round(3 + 4 * worn);
+  for (let i = 0; i < cuts; i++) {
+    const a = salt * 3.7 + i * 2.39996, b = Math.sin(salt * 1.3 + i * 4.1) * 0.8;
     planes.push(new Vector3(Math.cos(a) * Math.sqrt(1 - b * b), b, Math.sin(a) * Math.sqrt(1 - b * b)));
   }
+  // Soft minimum: how round the fracture edges are (wider is rounder).
+  const soft = 0.035 + 0.1 * (1 - worn);
   const v = new Vector3();
   for (let i = 0; i < p.count; i++) {
-    v.set(p.getX(i), p.getY(i), p.getZ(i));
-    // Clip against each plane at 0.7 to 0.85 of the radius.
-    for (let j = 0; j < planes.length; j++) {
-      const d = v.dot(planes[j]), cut = 0.7 + 0.15 * Math.abs(Math.sin(salt * 5 + j));
-      if (d > cut) v.addScaledVector(planes[j], cut - d);
+    v.set(p.getX(i), p.getY(i), p.getZ(i)).normalize();
+    if (worn > 0) {
+      for (let j = 0; j < planes.length; j++) {
+        const d = v.dot(planes[j]), cut = 0.62 + 0.2 * Math.abs(Math.sin(salt * 5 + j * 1.9));
+        // smin(d, cut): the vertex is pulled onto the plane, with a rounded shoulder.
+        const sm = -soft * Math.log(Math.exp(-d / soft) + Math.exp(-cut / soft));
+        v.addScaledVector(planes[j], (sm - d) * worn);
+      }
     }
-    p.setXYZ(i, v.x * (1.1 + 0.25 * Math.sin(salt)), v.y * 0.78, v.z * (0.95 + 0.2 * Math.cos(salt * 2)));
+    const r = v.length();
+    const n = v.clone().divideScalar(r);
+    // Lumps: broad swellings, smaller knobs, a fine pitting.
+    const lump = (vnoise3(n.x * 1.6 + salt, n.y * 1.6, n.z * 1.6, 31) - 0.5) * 0.34
+      + (vnoise3(n.x * 4.1, n.y * 4.1 + salt, n.z * 4.1, 37) - 0.5) * 0.1 * rough
+      + (vnoise3(n.x * 11, n.y * 11, n.z * 11 + salt, 41) - 0.5) * 0.035 * rough;
+    v.multiplyScalar(1 + lump);
+    // A flatter foot: the lower half squashed toward its bed.
+    if (v.y < 0) v.y *= 0.72;
+    p.setXYZ(i, v.x * (1.08 + 0.2 * Math.sin(salt)), v.y * 0.8, v.z * (0.96 + 0.16 * Math.cos(salt * 2)));
   }
-  g.deleteAttribute('uv');
   g.computeVertexNormals();
   return g;
 }

@@ -1,10 +1,11 @@
 import { Color, Mesh, MeshPhysicalNodeMaterial, PlaneGeometry, Vector2 } from 'three/webgpu';
 import {
   abs, cameraViewMatrix, clamp, exp, float, fract, mix, mx_fractal_noise_float, mx_worley_noise_float, mx_worley_noise_vec2, normalize, positionWorld,
-  sin, smoothstep, step, uniform, vec2, vec3, vec4,
+  normalWorldGeometry, positionLocal, sin, smoothstep, step, uniform, vec2, vec3, vec4,
 } from 'three/tsl';
 import type { N } from '../tsl';
-import { emerald, soil } from './soil';
+import { soil, zoned } from './soil';
+import { crustRelief } from './terrain';
 import { flora } from '../flora/materials';
 
 /**
@@ -88,6 +89,9 @@ function reliefAt(surface: Surface, x: number, z: number, key: number): number {
       const n = fbm(x * s, z * s, key);
       return L.relief * (n + 0.3 * Math.cos(z * 0.5));
     }
+    case 'crust':
+      // The desert floor's own shape, shared with what lies on it (terrain.ts).
+      return crustRelief(x, z);
     default:
       return L.relief * fbm(x * s, z * s, key);
   }
@@ -110,14 +114,16 @@ const contact = { at: uniform(new Vector2()), radius: uniform(1) };
  */
 export function buildGround(surface: Surface, radius: number, key: number, reliefScale = 1, detailScale = 1): Ground {
   const L = { ...LOOKS[surface], detail: LOOKS[surface].detail * detailScale };
-  const rows = 220;
+  // The desert floor carries clods a few hundredths across: a finer grid, packed harder to the middle.
+  const rows = surface === 'crust' ? 360 : 220;
+  const warp = surface === 'crust' ? 2 : 1.6;
   const geometry = new PlaneGeometry(2 * radius, 2 * radius, rows, rows);
   geometry.rotateX(-Math.PI / 2);
   const pos = geometry.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     // Pull the grid towards the middle (x |x|^0.6 style warp keeps the edge where it was).
     const u = pos.getX(i) / radius, v = pos.getZ(i) / radius;
-    const wu = Math.sign(u) * Math.pow(Math.abs(u), 1.6), wv = Math.sign(v) * Math.pow(Math.abs(v), 1.6);
+    const wu = Math.sign(u) * Math.pow(Math.abs(u), warp), wv = Math.sign(v) * Math.pow(Math.abs(v), warp);
     const x = wu * radius, z = wv * radius;
     // A subject that brings its own ground cover (flora's moss carpet) asks for a flatter bed.
     pos.setXYZ(i, x, reliefAt(surface, x, z, key) * reliefScale, z);
@@ -167,29 +173,38 @@ export function buildGround(surface: Surface, radius: number, key: number, relie
         // Dry desert floor: silt and coarse grains everywhere, sand drifted in low waves, and
         // only in patches a thin crust broken into plates (a floor cracked all over read as tiles).
         // (The slow drift is added once, after the slope: at this spacing it tilts nothing.)
-        const grains = float(1).sub((mx_worley_noise_float as N)(vec3(q.mul(g * 4), 8.1))).mul(0.6);
+        // Grains at two sizes: coarse (cells of about 0.03) and fine grit (about 0.005).
+        const grains = float(1).sub((mx_worley_noise_float as N)(vec3(q.mul(g * 4), 8.1))).mul(0.6)
+          .add(float(1).sub((mx_worley_noise_float as N)(vec3(q.mul(g * 22), 2.7))).mul(0.35));
         const w = (mx_worley_noise_vec2 as N)(q.mul(g));
         const plate = smoothstep(0.02, 0.1, w.y.sub(w.x));
         return grains.add(plate.sub(1).mul(0.6).mul(crustMask));
       }
     }
   };
-  const e = L.grain * 0.25;
+  // The desert floor carries fine grit (cells of about 0.005): its slope is read over 0.004.
+  const e = surface === 'crust' ? 0.004 : L.grain * 0.25;
   const f0 = fine(p), hx = fine(p.add(vec2(e, 0))), hz = fine(p.add(vec2(0, e)));
   const depth = float(L.detail / e);
-  const worldNormal = normalize(vec3(f0.sub(hx).mul(depth), 1, f0.sub(hz).mul(depth)));
+  // The fine slope tilts the geometry's own normal (clods and hollows keep their light).
+  const worldNormal: N = normalize((normalWorldGeometry as N).add(vec3(f0.sub(hx).mul(depth), 0, f0.sub(hz).mul(depth))));
   const h0 = surface === 'crust' ? f0.add((mx_fractal_noise_float as N)(vec3(p.mul(0.35 / L.grain), 8.8), 3).mul(0.5)) : f0;
   material.normalNode = normalize((cameraViewMatrix as N).mul(vec4(worldNormal, 0)).xyz);
 
   // Colour: high places and fine crests lighter, hollows deep; a slow patchiness on top.
   const patch = (mx_fractal_noise_float as N)(vec3(p.mul(0.15), 9.1), 3).mul(0.5).add(0.5);
-  const crest = clamp(h0.mul(0.8).add((positionWorld as N).y.mul(1 / Math.max(L.relief, 0.01)).mul(0.5)), 0, 1);
-  const tone = clamp(crest.mul(0.75).add(patch.mul(0.35)).sub(0.1), 0, 1);
+  // The desert's relief is absolute (terrain.ts, about +-0.02): its crests read against 0.02.
+  const reliefSpan = surface === 'crust' ? 0.02 : Math.max(L.relief, 0.01);
+  const crest = clamp(h0.mul(0.8).add((positionLocal as N).y.mul(1 / reliefSpan).mul(0.5)), 0, 1);
+  let tone: N = clamp(crest.mul(0.75).add(patch.mul(0.35)).sub(0.1), 0, 1);
+  // Far moss settles to an even middle tone: seen at a grazing angle its cushions foreshorten into
+  // thin horizontal blotches, and the blur drew them out into stripes across the frame.
+  if (surface === 'moss') tone = mix(float(0.45), tone, smoothstep(2.4, 0.9, p.length()));
   const lin = (c: Color) => vec3(c.r, c.g, c.b);
   // Moss and the desert follow the ground cover's look (soil.ts), so the carpet and the bed it
   // fades into are one floor.
   const own = surface === 'moss'
-    ? [(soil.peat as N).mul(1.6), emerald(flora.moss as N).mul(0.6), emerald(flora.moss as N).mul(0.95)]
+    ? [(soil.peat as N).mul(1.6), zoned(flora.moss as N).mul(0.6), zoned(flora.moss as N).mul(0.95)]
     : surface === 'crust'
       ? [(soil.peat as N).mul(0.8), (soil.dry as N), (soil.tip as N)]
       : [lin(deep), lin(mid), lin(high)];
@@ -198,7 +213,7 @@ export function buildGround(surface: Surface, radius: number, key: number, relie
   const d2 = p.sub(contact.at).dot(p.sub(contact.at));
   const shade = float(1).sub(exp(d2.div(contact.radius.mul(contact.radius)).negate()).mul(0.55));
   colour = colour.mul(shade);
-  // Dried mud: cold charcoal patches over part of it (about a sixth), as burnt or wet ground.
+  // The dry desert floor.
   if (surface === 'crust') {
     // Plate tops take the warm mid and high tones by patch, the cracks between them go deep.
     // Cracks dark only where the crust is; elsewhere grains, paler where the sand drifted.
@@ -206,24 +221,32 @@ export function buildGround(surface: Surface, radius: number, key: number, relie
     const crusted = crustMask;
     const crack = float(1).sub(smoothstep(0.01, 0.035, w.y.sub(w.x))).mul(crusted);
     const grain = (mx_worley_noise_float as N)(vec3(p.mul(4 / L.grain), 8.1));
-    const sand = mix(own[1], own[2], patch.mul(0.7).add(h0.mul(0.3)));
-    // Sparse pale quartz grains and dark mineral specks among the silt.
+    // The silt's tone follows the floor's shape: crowns of the clods and swells bleached paler,
+    // hollows and the gaps between clods in their own shade (colour with no relief under it read
+    // as paint scattered on a plane).
+    const y = (positionLocal as N).y;
+    const crown = smoothstep(-0.004, 0.018, y);
+    const hollow = smoothstep(0.002, -0.014, y);
+    const sand = mix(own[1], own[2], crown.mul(0.75).add(patch.mul(0.25)));
+    // Sparse pale quartz grains and dark mineral specks among the silt, few and small.
     // One cell noise for both: each speck pale or dark by a number drawn from its cell.
     const fw = (mx_worley_noise_vec2 as N)(p.mul(10 / L.grain));
-    const speck = smoothstep(0.12, 0.04, fw.x);
+    const speck = smoothstep(0.08, 0.03, fw.x);
     const pale = step(0.55, fract(fw.y.sub(fw.x).mul(53.1)));
-    const quartz = speck.mul(pale).mul(0.35);
-    const dark = speck.mul(float(1).sub(pale)).mul(0.2);
-    // Gravel in patches: small grains of the three minerals, each its own tone, a dark rim below.
+    const quartz = speck.mul(pale).mul(0.25);
+    const dark = speck.mul(float(1).sub(pale)).mul(0.12);
+    // Gravel in patches, lying in the hollows (where the wind leaves the heavy grains).
     const gw = (mx_worley_noise_vec2 as N)(p.mul(2.2 / L.grain));
-    const pebble = smoothstep(0.3, 0.18, gw.x).mul(gravelPatch);
+    const lie = gravelPatch.mul(hollow.mul(0.7).add(0.3));
+    const pebble = smoothstep(0.3, 0.18, gw.x).mul(lie);
     const pick = fract(gw.x.mul(91.7).add(gw.y.mul(37.3)));
     const stoneTone = mix(mix(soil.stoneA as N, soil.stoneB as N, smoothstep(0.4, 0.45, pick)), soil.stoneC as N, smoothstep(0.75, 0.8, pick));
-    const pebbleRim = smoothstep(0.24, 0.32, gw.x).mul(smoothstep(0.4, 0.3, gw.x)).mul(gravelPatch).mul(0.35);
-    let floor: N = sand.mul(grain.mul(0.35).add(0.8)).mul(float(1).sub(dark)).add(quartz.mul(0.12));
-    floor = mix(floor, stoneTone.mul(grain.mul(0.3).add(0.8)), pebble.mul(0.85)).mul(float(1).sub(pebbleRim));
-    // Cracks thin and only half dark; the silt itself a fifth less saturated than its tone.
-    floor = mix(vec3(floor.dot(vec3(0.3, 0.55, 0.15))), floor, 0.8);
+    const pebbleRim = smoothstep(0.24, 0.32, gw.x).mul(smoothstep(0.4, 0.3, gw.x)).mul(lie).mul(0.3);
+    let floor: N = sand.mul(grain.mul(0.35).add(0.8)).mul(float(1).sub(dark)).add(quartz.mul(0.1));
+    floor = mix(floor, mix(stoneTone, sand, 0.35).mul(grain.mul(0.3).add(0.8)), pebble.mul(0.6)).mul(float(1).sub(pebbleRim));
+    // Cracks thin and only half dark; the silt itself a fifth less saturated than its tone; the
+    // hollows a third darker.
+    floor = mix(vec3(floor.dot(vec3(0.3, 0.55, 0.15))), floor, 0.8).mul(float(1).sub(hollow.mul(0.32)));
     colour = mix(floor, own[0].mul(0.6), crack.mul(0.45)).mul(shade);
   }
   material.colorNode = colour;
@@ -232,7 +255,8 @@ export function buildGround(surface: Surface, radius: number, key: number, relie
 
   const mesh = new Mesh(geometry, material);
   mesh.receiveShadow = true;
-  mesh.castShadow = false;
+  // The desert floor's swells and clods shade each other under the low sun.
+  mesh.castShadow = surface === 'crust';
   mesh.name = 'ground';
   return {
     mesh,

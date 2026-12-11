@@ -51,7 +51,7 @@ export function buildFringe(seed: number, desert: boolean, inner: number): Fring
 
   const carpet = buildCarpet(rand, {
     shoots: desert ? 0 : 3000, reach: 1, height: 0.15, stones: desert ? 40 : 8, grit: desert ? 700 : 120, setae: 0,
-    stoneSize: desert ? 3.5 : 3,
+    stoneSize: desert ? 2.2 : 3, rock: desert ? 'desert' : 'pebble',
   }, []);
   const m = new Matrix4(), p = new Vector3(), q = new Quaternion(), s = new Vector3();
   const tiles: InstancedMesh[] = [];
