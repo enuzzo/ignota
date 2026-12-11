@@ -19,6 +19,14 @@ Conventions: lengths in mm or cm; "x" means times; angles in degrees unless said
 `h(seed, gene, field)` is the project's deterministic hash (AGENTS.md rule 7), and every random
 choice below is meant to be drawn from it, never from a sequential stream.
 
+Update 2026-12-11: some real bodies described below are no longer built as species. The
+spiral plan's crown slot is now a **knot** (a beaded tube along a torus knot, organs on its
+outer side), the frond plan's sea pen slot is a **basket** (a basket star's dichotomous arms
+ending in curled tendrils, 3.6), and the nudibranch plan (3.1, 3.2) is now the **drifter** plan
+of three pelagic families: **ctenophore** (3.4, eight comb rows that run rainbow light),
+**salp** (chained, wheeled or helical barrels with a lantern nucleus) and **sea angel** (a
+gymnosome with two flapping wings). Sections 3.1, 3.2 and 3.7 stay as references only.
+
 ---
 
 ## Part 1. Sea anemones (Actiniaria and allies)
