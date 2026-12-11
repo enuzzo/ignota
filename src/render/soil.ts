@@ -1,7 +1,7 @@
 import { Color, DoubleSide, MeshBasicNodeMaterial } from 'three/webgpu';
 import {
   abs, max, exp, float, hash, instanceIndex, length, mix, modelWorldMatrixInverse, mx_fractal_noise_float, mx_noise_float, mx_worley_noise_float,
-  mx_noise_vec3, normalGeometry, normalLocal, normalize, positionGeometry, transformNormalToView, positionWorld, saturate, smoothstep, uniform, uv, vec3, vec4,
+  mx_noise_vec3, normalGeometry, normalLocal, vertexStage, normalize, positionGeometry, transformNormalToView, positionWorld, saturate, smoothstep, uniform, uv, vec3, vec4,
 } from 'three/tsl';
 import { FleshMaterial } from '../creature/flesh';
 import { flora } from '../flora/materials';
@@ -94,14 +94,17 @@ const amber = (c: N): N => {
  * between them, a third of the floor warm (owner, 2026-12-11, round 2: "mix the two, in zones
  * and gradients"). Read in world space, so carpet and bed agree.
  */
-export const mossZone = (dither: N = float(0)): N => {
+export const mossZone = (dither: N = float(0), perVertex = false): N => {
   const xz = (positionWorld as N).xz;
   const zone = smoothstep(0.32, 0.62, (mx_fractal_noise_float as N)(vec3(xz.mul(1.6), 7.7), 3).mul(0.5).add(0.5).add(dither));
   // Far off the zones settle to one mostly-emerald tone (foreshortened, they drew stripes).
-  return mix(float(0.7), zone, smoothstep(2.4, 0.9, xz.length()));
+  const z = mix(float(0.7), zone, smoothstep(2.4, 0.9, xz.length()));
+  // Shoots are a few pixels wide: their zone is read once per vertex, not per pixel (the fractal
+  // noise on every moss fragment halved the WebGL fallback's frame rate).
+  return perVertex ? (vertexStage as N)(z) : z;
 };
 /** A moss colour in its zone: emerald, gold-olive, or between. */
-export const zoned = (c: N, dither?: N): N => mix(amber(c), emerald(c), mossZone(dither));
+export const zoned = (c: N, dither?: N, perVertex = false, zone?: N): N => mix(amber(c), emerald(c), zone ?? mossZone(dither, perVertex));
 
 /**
  * Light a glowing plant pours on the floor: mostly its heart's colour (owner, 2026-12-11: the
@@ -126,7 +129,8 @@ function shootMaterial(): FleshMaterial {
   // The garden (or the animals' moss) names its two mosses in flora.moss and flora.moss2; tips are paler.
   // Each shoot draws its own threshold: where zones meet, gold and emerald shoots mix one by one.
   const dither = pick(5.3).sub(0.5).mul(0.3);
-  const moss = zoned(flora.moss as N, dither), moss2 = zoned(flora.moss2 as N, dither);
+  const zone = mossZone(dither, true);
+  const moss = zoned(flora.moss as N, dither, true, zone), moss2 = zoned(flora.moss2 as N, dither, true, zone);
   const body = mix(moss, moss2, dry.mul(0.6)).mul(pick(1.9).mul(0.35).add(0.7));
   // Tips paler and a touch yellower than the body, as new growth is.
   const tip = mix(moss.mul(1.3), moss2.mul(1.15), dry.mul(0.4)).add(vec3(0.008, 0.01, 0.002));
@@ -151,7 +155,8 @@ function shootMaterial(): FleshMaterial {
   return m;
 }
 
-function stoneMaterial(): FleshMaterial {
+/** Stones; `desert` adds the mineral skins, silt and the pitted normal (the moss floor's stones go without). */
+function stoneMaterial(desert: boolean): FleshMaterial {
   const m = new FleshMaterial();
   const g = positionGeometry as N;
   const k = pick(4.7);
@@ -166,16 +171,18 @@ function stoneMaterial(): FleshMaterial {
   // basalt, pocked with round holes; the pale is granular quartzite, a salt of light and dark
   // crystals; the rust is a blotched sandstone.
   const dark = smoothstep(0.8, 0.84, k), pale = smoothstep(0.62, 0.66, k).mul(float(1).sub(dark));
-  const holes = smoothstep(0.16, 0.08, (mx_worley_noise_float as N)(g.mul(7).add(k.mul(21)))).mul(dark);
-  const crystals = (mx_noise_float as N)(g.mul(40).add(k.mul(3))).mul(pale);
-  const blotch = smoothstep(0.1, 0.6, (mx_fractal_noise_float as N)(g.mul(4.5).add(k.mul(29)), 2)).mul(float(1).sub(dark).sub(pale));
-  colour = colour.mul(float(1).sub(holes.mul(0.65))).mul(crystals.mul(0.35).add(1)).mul(float(1).sub(blotch.mul(0.3)));
+  const holes: N = desert ? smoothstep(0.16, 0.08, (mx_worley_noise_float as N)(g.mul(7).add(k.mul(21)))).mul(dark) : float(0);
+  if (desert) {
+    const crystals = (mx_noise_float as N)(g.mul(40).add(k.mul(3))).mul(pale);
+    const blotch = smoothstep(0.1, 0.6, (mx_fractal_noise_float as N)(g.mul(4.5).add(k.mul(29)), 2)).mul(float(1).sub(dark).sub(pale));
+    colour = colour.mul(float(1).sub(holes.mul(0.65))).mul(crystals.mul(0.35).add(1)).mul(float(1).sub(blotch.mul(0.3)));
+  }
   // Lichen on the upper face of forest stones: pale grey-green crusts in rosettes.
   const top = saturate((normalGeometry as N).y);
   const lichen = smoothstep(0.55, 0.7, (mx_fractal_noise_float as N)(g.mul(5).add(k.mul(11)), 2).mul(0.5).add(0.5)).mul(top).mul(soil.lichen).mul(smoothstep(0.35, 0.4, k));
   colour = mix(colour, vec3(0.42, 0.47, 0.36), lichen.mul(0.75));
   // Desert: silt settled on the upper faces and in the pits, so each stone belongs to its floor.
-  const dusted = smoothstep(0.2, 0.75, top.add((mx_fractal_noise_float as N)(g.mul(6).add(k.mul(13)), 2).mul(0.6))).mul(soil.dust);
+  const dusted: N = desert ? smoothstep(0.2, 0.75, top.add((mx_fractal_noise_float as N)(g.mul(6).add(k.mul(13)), 2).mul(0.6))).mul(soil.dust) : float(0);
   colour = mix(colour, (soil.dry as N).mul(1.05), dusted.mul(0.55));
   // The buried foot of the stone is dark and damp: the soil's contact, seen on the stone.
   const buried = smoothstep(-0.15, -0.55, g.y);
@@ -183,11 +190,14 @@ function stoneMaterial(): FleshMaterial {
   m.colorNode = colour.mul(float(1).sub(buried.mul(0.6))).mul(float(1).sub(wet.mul(0.35)));
   // Dull rock; the pale stones are quartz, glassier.
   const quartz = smoothstep(0.62, 0.66, k).mul(smoothstep(0.84, 0.8, k));
-  m.roughnessNode = mix(mix(float(0.86), float(0.6), quartz), float(0.22), wet).add(lichen.mul(0.1)).add(dusted.mul(0.1));
+  // Dry rock has almost no sheen (F0 near 0.02): a bright lobe read as glazed ceramic.
+  m.specularIntensity = 0.5;
+  m.roughnessNode = mix(mix(float(0.9), float(0.65), quartz), float(0.22), wet).add(lichen.mul(0.1)).add(dusted.mul(0.1));
   // A pitted, grained skin: the normal stirred by a fine noise (a smooth stone read as plastic).
-  const pits = (mx_noise_vec3 as N)(g.mul(22).add(k.mul(17))).mul(0.22).add((mx_noise_vec3 as N)(g.mul(7).add(k.mul(5))).mul(0.12))
-    .add((normalLocal as N).mul(holes.mul(-0.6)));
-  m.normalNode = (transformNormalToView as N)(normalize((normalLocal as N).add(pits)));
+  if (desert) {
+    const pits = (mx_noise_vec3 as N)(g.mul(16).add(k.mul(17))).mul(0.28).add((normalLocal as N).mul(holes.mul(-0.6)));
+    m.normalNode = (transformNormalToView as N)(normalize((normalLocal as N).add(pits)));
+  }
   m.clearcoatNode = wet.mul(0.6);
   m.clearcoatRoughness = 0.18;
   // Rock is opaque: only quartz lets a little light in (more read as wax).
@@ -268,7 +278,7 @@ function contactMaterial(): MeshBasicNodeMaterial {
 }
 
 function make() {
-  return { shoot: shootMaterial(), stone: stoneMaterial(), litter: litterMaterial(), crumb: crumbMaterial(), crust: crustMaterial(), contact: contactMaterial() };
+  return { shoot: shootMaterial(), stone: stoneMaterial(false), stoneDesert: stoneMaterial(true), litter: litterMaterial(), crumb: crumbMaterial(), crust: crustMaterial(), contact: contactMaterial() };
 }
 let shared: ReturnType<typeof make> | null = null;
 export const soilMaterials = () => (shared ??= make());

@@ -63,11 +63,11 @@ function raw(x: number, z: number): number {
   const swell = (fbm(x * 1.4, z * 1.4, 3) - 0.5) * 0.08;
   // Clods of crusted silt, 0.03 to 0.08 across, heaped in patches (where a slow mask allows).
   const heap = smooth(0.38, 0.62, fbm(x * 2.2 + 7.1, z * 2.2 - 3.3, 5, 3));
-  const clods = lumps(x * 14, z * 14, 11) * 0.022 * (0.25 + 0.75 * heap);
+  const clods = lumps(x * 11, z * 11, 11) * 0.03 * (0.15 + 0.85 * heap);
   // Smaller crumbs everywhere, under 0.01.
   const crumbs = lumps(x * 45, z * 45, 23) * 0.004;
   // Scoured hollows: soft dips where the wind took the silt.
-  const hollow = -0.03 * smooth(0.58, 0.78, fbm(x * 2.6 - 4.4, z * 2.6 + 8.2, 7, 3));
+  const hollow = -0.04 * smooth(0.55, 0.78, fbm(x * 2.6 - 4.4, z * 2.6 + 8.2, 7, 3));
   return swell + clods + crumbs + hollow;
 }
 

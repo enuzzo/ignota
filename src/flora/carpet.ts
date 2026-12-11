@@ -270,7 +270,7 @@ export function buildCarpet(rand: Rand, o: CarpetOptions, roots: Root[]): { part
     const x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r;
     // Sunk by a third to a half of its height: stones lie in the floor, never on it. Desert rock
     // comes in chips, flat flakes and elongated pieces (axes from 1:1 to 4:1), sunk deeper.
-    const flat = desert ? 0.5 + 0.4 * rand(i, 230) : 1, long = desert ? 1 + 1.4 * rand(i, 231) ** 2 : 1;
+    const flat = desert ? 0.3 + 0.45 * rand(i, 230) : 1, long = desert ? 1 + 1.4 * rand(i, 231) ** 2 : 1;
     const shape = new Vector3(Math.sqrt(long), flat, 1 / Math.sqrt(long));
     const sink = desert ? 0.25 + 0.3 * rand(i, 228) : 0.1 + 0.25 * rand(i, 228);
     stones.push({ at: new Vector3(x, rise(x, z) - size * flat * sink, z), size, yaw: rand(i, 223) * TAU, tilt: (rand(i, 229) - 0.5) * (desert ? 0.25 : 0.5), shape });
@@ -314,8 +314,9 @@ export function buildCarpet(rand: Rand, o: CarpetOptions, roots: Root[]): { part
   }
   // The leading stones on the fine meshes, fragments and grit on the light ones.
   const chips = stones.length - leading;
-  const stoneMeshes = [0, 1, 2].map((v) => instanced3(stoneGeos[v], mats.stone, Math.ceil(((desert ? leading : stones.length) - v) / 3)));
-  const chipMeshes = desert ? [0, 1, 2].map((v) => instanced3(chipGeos[v], mats.stone, Math.ceil((chips - v) / 3))) : stoneMeshes;
+  const stoneMat = desert ? mats.stoneDesert : mats.stone;
+  const stoneMeshes = [0, 1, 2].map((v) => instanced3(stoneGeos[v], stoneMat, Math.ceil(((desert ? leading : stones.length) - v) / 3)));
+  const chipMeshes = desert ? [0, 1, 2].map((v) => instanced3(chipGeos[v], stoneMat, Math.ceil((chips - v) / 3))) : stoneMeshes;
   const e = new Euler();
   stones.forEach((st, i) => {
     q.setFromEuler(e.set(st.tilt, st.yaw, st.tilt * 0.6, 'YXZ'));
@@ -537,7 +538,8 @@ function pebbleGeometry(salt: number, detail: number, worn: number, rough = 1): 
     planes.push(new Vector3(Math.cos(a) * Math.sqrt(1 - b * b), b, Math.sin(a) * Math.sqrt(1 - b * b)));
   }
   // Soft minimum: how round the fracture edges are (wider is rounder).
-  const soft = 0.035 + 0.1 * (1 - worn);
+  // Broken rock keeps hard fracture edges (a few hundredths of round), pebbles soft ones.
+  const soft = worn > 0.6 ? 0.012 : 0.035 + 0.1 * (1 - worn);
   const v = new Vector3();
   for (let i = 0; i < p.count; i++) {
     v.set(p.getX(i), p.getY(i), p.getZ(i)).normalize();
@@ -554,7 +556,9 @@ function pebbleGeometry(salt: number, detail: number, worn: number, rough = 1): 
     // Lumps: broad swellings, smaller knobs, a fine pitting.
     const lump = (vnoise3(n.x * 1.6 + salt, n.y * 1.6, n.z * 1.6, 31) - 0.5) * 0.34
       + (vnoise3(n.x * 4.1, n.y * 4.1 + salt, n.z * 4.1, 37) - 0.5) * 0.1 * rough
-      + (vnoise3(n.x * 11, n.y * 11, n.z * 11 + salt, 41) - 0.5) * 0.035 * rough;
+      + (vnoise3(n.x * 11, n.y * 11, n.z * 11 + salt, 41) - 0.5) * 0.035 * rough
+      // A ridged octave: creases and knuckles, so no face is a smooth bean.
+      - Math.abs(vnoise3(n.x * 2.6 - salt, n.y * 2.6, n.z * 2.6, 43) - 0.5) * 0.22;
     v.multiplyScalar(1 + lump);
     // A flatter foot: the lower half squashed toward its bed.
     if (v.y < 0) v.y *= 0.72;
