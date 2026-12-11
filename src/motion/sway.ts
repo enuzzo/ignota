@@ -49,8 +49,8 @@ export const sway = {
   /** Coil breathing: (axis xyz, amplitude rad) and (point on the axis xyz, rad/s). */
   coil: uniform(new Vector4(0, 1, 0, 0)),
   coilAt: uniform(new Vector4(0, 0, 0, 0)),
-  /** Margin undulation of a flat body lying along x: (amplitude, rad per unit along x, rad/s, half width). */
-  margin: uniform(new Vector4(0, 0, 0, 1)),
+  /** Tendril curl (basket star): (amplitude rad at the tip, rad/s, phase per radian round the y axis, phase per unit out). */
+  curl: uniform(new Vector4(0, 0, 0, 0)),
 };
 
 /**
@@ -58,9 +58,13 @@ export const sway = {
  * 1: metachronal beat across a row (comb plates, cilia): power stroke along the row.
  * 2: flick in its own plane (radioles, pinnules, crinoid arms).
  * 3: a cantilever in oscillating flow, curling in to feed now and then (anemone tentacles).
- * 4: sways along the body with a wave running down it (cerata).
+ * 4: sways along the body with a wave running down it (polyps along a knotted tube).
+ * 5: comb plate: a metachronal beat along the body's axis (down a ctenophore's comb row), and
+ *    the plate shimmers in diffraction colours (material.ts).
+ * 6: wing: up and down about the beat axis with a fore and aft sweep along +x at twice the
+ *    rate, a figure of eight (sea angel).
  */
-export const ORGAN_MOTION = { beat: 1, flick: 2, surge: 3, sway: 4 } as const;
+export const ORGAN_MOTION = { beat: 1, flick: 2, surge: 3, sway: 4, comb: 5, wing: 6 } as const;
 
 /** Plan motions, in creature space. Absent parts are off. */
 export interface MotionSpec {
@@ -74,8 +78,8 @@ export interface MotionSpec {
   bell?: { rim: number; waves: number; amp: number };
   /** Coil breathing: axis, a point on it, amplitude rad at the far end, period s. */
   coil?: { axis: [number, number, number]; at: [number, number, number]; amp: number; period: number };
-  /** Margin undulation along x: amplitude, waves over `length`, frequency Hz, half width. */
-  margin?: { amp: number; waves: number; length: number; rate: number; half: number };
+  /** Tendril curl: amplitude rad at the tip, period s, waves round the y axis, waves per unit out. */
+  curl?: { amp: number; period: number; around: number; out: number };
 }
 
 /** Sets the plan motions of the creature on stage (all off when `spec` is absent). */
@@ -92,8 +96,8 @@ export function setMotion(spec: MotionSpec = {}) {
   const c = spec.coil;
   sway.coil.value.set(c?.axis[0] ?? 0, c?.axis[1] ?? 1, c?.axis[2] ?? 0, c?.amp ?? 0);
   sway.coilAt.value.set(c?.at[0] ?? 0, c?.at[1] ?? 0, c?.at[2] ?? 0, (Math.PI * 2) / (c?.period ?? 10));
-  const m = spec.margin;
-  sway.margin.value.set(m?.amp ?? 0, m ? (Math.PI * 2 * m.waves) / m.length : 0, (Math.PI * 2) * (m?.rate ?? 0), m?.half ?? 1);
+  const cl = spec.curl;
+  sway.curl.value.set(cl?.amp ?? 0, (Math.PI * 2) / (cl?.period ?? 8), cl?.around ?? 0, (Math.PI * 2) * (cl?.out ?? 0));
 }
 
 /**
@@ -181,11 +185,29 @@ export const bodyPoint = Fn(([rest, u, centre, free]: N[]) => {
   const marginWave = sin(theta.mul(sway.bell.z).sub(sway.time.mul(1.1))).mul(sway.bell.w).mul(marginW.mul(marginW));
   const bellMove = radialIn.add(vec3(0, beat.mul(marginW).mul(rim).mul(-0.12).add(marginWave).mul(flip), 0));
   const contract = select(sway.bell.x.greaterThan(0.5), bellMove, p.sub(centre).mul(squeeze.negate()));
-  // A flat body's margin ripples: a travelling wave along it, growing to the edge (Pseudoceros).
-  const edge = smoothstep(sway.margin.w.mul(0.35), sway.margin.w, abs(p.z));
-  const ripple = vec3(0, sin(p.x.mul(sway.margin.y).sub(sway.time.mul(sway.margin.z)).add(select(p.z.greaterThan(0), float(0), float(1.3)))).mul(sway.margin.x).mul(edge), 0);
-  return rest.add(p.sub(rest).add(drift.add(stroke).add(contract).add(ripple).mul(free)));
+  return rest.add(p.sub(rest).add(drift.add(stroke).add(contract).mul(free)));
 });
+
+/**
+ * A tendril curling tighter and opening again (basket star arm tips, MOTION-MATH.md section 9):
+ * each point turns about a horizontal axis through the tendril's base, in the vertical plane
+ * through the y axis that holds the tendril, by an angle growing towards the tip. `aux`: (glow,
+ * weight along the tendril, distance of the base from the y axis, height of the base). A wave
+ * runs round the animal and outwards. Applied to the rest position, before bodyPoint.
+ */
+export const curlPoint = Fn(([rest, centre, aux]: N[]) => {
+  const az: N = atan(centre.z, centre.x);
+  const ca: N = cos(az), sa: N = sin(az);
+  const pivot = vec3(ca.mul(aux.z), aux.w, sa.mul(aux.z));
+  const k = vec3(sa.negate(), 0, ca);
+  const turnBy = sway.curl.x.mul(aux.y).mul(sin(sway.time.mul(sway.curl.y).sub(az.mul(sway.curl.z)).sub(aux.z.mul(sway.curl.w))));
+  const v = rest.sub(pivot);
+  return pivot.add(v.mul(cos(turnBy)).add(cross(k, v).mul(sin(turnBy))).add(k.mul(dot(k, v)).mul(float(1).sub(cos(turnBy)))));
+});
+
+/** Cycles of the organ beat for an organ at `along` (place, angle round) seen at time `now`. */
+export const beatCycles = (now: N, along: N, rand: N): N =>
+  now.mul(sway.beat.x).sub(along.y.mul(sway.beat.y).div(Math.PI * 2)).sub(along.x.mul(sway.beat.z)).add(rand.mul(0.06));
 
 /** Rotates `v` by the turn that takes unit vector `a` onto unit vector `b`. */
 const turn = (v: N, a: N, b: N): N => {
@@ -264,12 +286,14 @@ export function elementPoint(input: ElementInputs): { position: N; normal: N } {
   const along = attribute('iAlong', 'vec2') as N;
   const B = sway.beatAxis.xyz;
   const radialOut = root.sub(B.mul(dot(root, B)));
-  const cycles = now.mul(sway.beat.x).sub(along.y.mul(sway.beat.y).div(Math.PI * 2)).sub(along.x.mul(sway.beat.z)).add(rand.mul(0.06));
+  const cycles = beatCycles(now, along, rand);
   const stroke1 = beatShape(cycles, sway.beatAxis.w).mul(sway.beat.w);
   const isBeat = step(0.5, motion).mul(step(motion, 1.5));
   const isFlick = step(1.5, motion).mul(step(motion, 2.5));
   const isSurge = step(2.5, motion).mul(step(motion, 3.5));
-  const isSway = step(3.5, motion);
+  const isSway = step(3.5, motion).mul(step(motion, 4.5));
+  const isComb = step(4.5, motion).mul(step(motion, 5.5));
+  const isWing = step(5.5, motion);
   const rowDir = perpTo(cross(B, radialOut), axis);
   const flickDir = perpTo(perpTo(B, axis).add(perpTo(radialOut, axis)), axis);
   // A cantilever in waves: the water goes to and fro, the tip lags the root (MOTION-MATH.md,
@@ -282,7 +306,11 @@ export function elementPoint(input: ElementInputs): { position: N; normal: N } {
   const own = rowDir.mul(stroke1).mul(isBeat)
     .add(flickDir.mul(stroke1).mul(isFlick))
     .add(sea.add(inward).mul(isSurge))
-    .add(perpTo(B, axis).mul(sin(cycles.mul(Math.PI * 2))).mul(sway.beat.w).mul(isSway));
+    .add(perpTo(B, axis).mul(sin(cycles.mul(Math.PI * 2))).mul(sway.beat.w).mul(isSway))
+    // A comb plate strokes down its row (the body's axis), fast, and recovers slowly.
+    .add(perpTo(B, axis).mul(stroke1).mul(isComb))
+    // A wing rows up and down and sweeps fore and aft at twice the rate (Clione's figure of eight).
+    .add(B.mul(sin(cycles.mul(Math.PI * 2))).add(vec3(1, 0, 0).mul(sin(cycles.mul(Math.PI * 4)).mul(0.45))).mul(sway.beat.w).mul(isWing));
   const push: N = eddy.add(whip).add(drag).add(touch).add(own);
   // Only the part of the push across the element bends it; the rest would stretch it.
   // Supple organs give to the water far more than stiff ones.

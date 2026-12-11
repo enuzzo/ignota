@@ -1,5 +1,5 @@
 import { Box3, BufferAttribute, type BufferGeometry, Group, InstancedBufferAttribute, InstancedInterleavedBuffer, InterleavedBufferAttribute, Mesh, type Material, Vector3 } from 'three/webgpu';
-import { planOf, planPlace, type Genome, type PlanKind } from '../genome/genome';
+import { LIVERY_FORMS, planOf, planPlace, type Genome, type PlanKind } from '../genome/genome';
 import { buildGarden, FLORA_FAMILIES } from '../flora/garden';
 import { drawWaves, setWaves, type Wave } from '../motion/field';
 import { setMotion, sway } from '../motion/sway';
@@ -7,7 +7,7 @@ import { creatureKey, dressBody } from './coat';
 import { ELEMENTS, elementGeometry, type ElementKind } from './elements';
 import type { Element } from './fit';
 import { frillGeometry } from './frill';
-import { bodyMaterial, coatMaterial, frillMaterial, setLook } from './material';
+import { bodyMaterial, coatMaterial, frillMaterial, setGlow, setLook } from './material';
 import { OcclusionField, type Capsule } from './occlusion';
 import { buildPalette, type Palette } from './palette';
 import { bodyMesh } from './parts';
@@ -117,6 +117,7 @@ export function buildCreature(genome: Genome): Creature {
   if (planOf(genome) === 'flora') {
     // No bell, coil or organ beat of a marine plan may linger on the plants.
     setMotion();
+    setGlow();
     return buildGarden(genome, FLORA_FAMILIES[Math.min(Math.floor(planPlace(genome.plan, genome.habitat) * FLORA_FAMILIES.length), FLORA_FAMILIES.length - 1)]);
   }
   const started = performance.now();
@@ -124,7 +125,11 @@ export function buildCreature(genome: Genome): Creature {
   const key = creatureKey(genome);
   const plan = buildPlan(genome, key);
   const palette = buildPalette(genome.palette);
-  setLook(palette, genome.pattern);
+  // A plan may dress every animal of it in one livery family (clear pelagic animals in glass).
+  const at = LIVERY_FORMS.findIndex(([, kind]) => kind === plan.livery);
+  const low = at > 0 ? LIVERY_FORMS[at - 1][0] : 0;
+  setLook(palette, at < 0 ? genome.pattern : { ...genome.pattern, livery: (low + LIVERY_FORMS[at][0]) / 2 });
+  setGlow(plan.glow);
 
   const space = new Group();
   const body = new Mesh(bodyMesh(plan.body), materials.body);

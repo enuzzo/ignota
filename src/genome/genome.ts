@@ -189,7 +189,7 @@ export interface OrganGene {
 }
 
 /** Body plans. The plan gene stores a unit read against PLAN_FORMS, never an index. */
-export type PlanKind = 'swimmer' | 'tube' | 'bell' | 'trumpet' | 'urchin' | 'frond' | 'spiral' | 'flora' | 'nudibranch';
+export type PlanKind = 'swimmer' | 'tube' | 'bell' | 'trumpet' | 'urchin' | 'frond' | 'spiral' | 'flora' | 'drifter';
 
 /**
  * Upper bounds of each plan on the plan gene's `form` unit. Frozen: a new plan must take its
@@ -201,9 +201,11 @@ export const PLAN_FORMS: readonly [number, PlanKind][] = [
   // slice and the last eighth of every other slice: a fifth of all seeds.
   // 2026-12-10: the nudibranch (sea slug, docs/FAUNA-NOTES.md) took the last two fifths of the
   // swimmer's slice and the last third of the urchin's.
-  [0.1, 'spiral'], [0.16, 'swimmer'], [0.2, 'nudibranch'],
+  // 2026-12-11: the sea slugs were dropped; the same two slices became the pelagic drifters
+  // (comb jelly, salp chain, sea angel). Only the label changed: the bounds did not move.
+  [0.1, 'spiral'], [0.16, 'swimmer'], [0.2, 'drifter'],
   [0.34, 'tube'], [0.36, 'spiral'], [0.5, 'bell'], [0.52, 'spiral'], [0.66, 'trumpet'], [0.68, 'spiral'],
-  [0.7733, 'urchin'], [0.82, 'nudibranch'], [0.84, 'spiral'], [0.98, 'frond'], [1, 'spiral'],
+  [0.7733, 'urchin'], [0.82, 'drifter'], [0.84, 'spiral'], [0.98, 'frond'], [1, 'spiral'],
 ];
 
 /**

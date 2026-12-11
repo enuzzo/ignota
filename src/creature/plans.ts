@@ -1,8 +1,9 @@
 import { Vector3 } from 'three/webgpu';
-import { planOf, type Genome, type PlanKind } from '../genome/genome';
+import { planOf, type Genome, type LiveryKind, type PlanKind } from '../genome/genome';
 import { unitAt } from '../genome/hash';
 import { ELEMENTS, type ElementKind } from './elements';
 import { Body, basis, lobesPart, newSample, revolvePart, smooth, tubePart, type Lobe, type Part, type SurfaceSample } from './parts';
+import { oklch } from './palette';
 import { shapeBody, swimmerPart } from './shape';
 import type { FrillSpec } from './frill';
 import { ORGAN_MOTION, type MotionSpec } from '../motion/sway';
@@ -81,6 +82,10 @@ export interface Plan {
   relax?: number;
   /** Plan motions (bell pulse, coil breathing, margin ripple, organ beats). */
   motion?: MotionSpec;
+  /** Light of its own: the colour of the body's `aux` glow (linear RGB, may pass 1) and the comb plates' diffraction strength. */
+  glow?: { lit?: [number, number, number]; neon?: number };
+  /** A livery family every animal of the plan wears, whatever its pattern gene says. */
+  livery?: LiveryKind;
   /** The real family drawn on, and how it is altered ('true' when it is not), for the review. */
   family?: string;
   oddity?: string;
@@ -729,9 +734,12 @@ function urchin(genome: Genome, pk: number): Plan {
 // ---------------------------------------------------------------------------------------
 // Rooted frond: a pebble holding branching stalks, leaves or paddles up them, a knob on each tip.
 
-type FrondFamily = 'frond' | 'seapen' | 'crinoid';
-/** Upper bounds on `plan.family` for the rooted frond. Frozen; 'frond' is the plan as first built. */
-const FROND_FAMILIES: readonly [number, FrondFamily][] = [[0.5, 'frond'], [0.75, 'seapen'], [1, 'crinoid']];
+type FrondFamily = 'frond' | 'basket' | 'crinoid';
+/**
+ * Upper bounds on `plan.family` for the rooted frond. Frozen; 'frond' is the plan as first built.
+ * 2026-12-11: the sea pen's slot went to the basket star (same bounds).
+ */
+const FROND_FAMILIES: readonly [number, FrondFamily][] = [[0.5, 'frond'], [0.75, 'basket'], [1, 'crinoid']];
 const STALK_ODDITIES: readonly [number, Oddity][] = [[0.5, 'true'], [0.66, 'doubled'], [0.82, 'mixed'], [1, 'branching']];
 
 /** A tube along points from a start, curving by `turn(i, d)` each step; returns its points. */
@@ -748,67 +756,131 @@ function walk(start: Vector3, dir: Vector3, L: number, steps: number, turn: (i: 
 }
 
 /**
- * Sea pen (Pennatulacea, FAUNA-NOTES part 3): a bulb in the sediment, a rachis rising from it,
- * opposite leaves of polyps up its upper part, longest at the middle. The leaves beat slowly in
- * a wave climbing the rachis.
+ * Basket star (Gorgonocephalus, FAUNA-NOTES 3.6; 2026-12-11, in the sea pen's slot): a five-lobed
+ * disc clinging to a pebble or a coral stub, five arms forking again and again into a bowl of
+ * branches, every last branch rolled into a tight logarithmic spiral. The tendrils curl and
+ * open slowly in a wave round the animal (sway.ts curlPoint).
  */
-function seaPen(genome: Genome, pk: number, oddity: Oddity): Plan {
+function basket(genome: Genome, pk: number, oddity: Oddity): Plan {
   const P = genome.plan, o = genome.organs;
-  const rb = 0.42 + 0.12 * P.size;
-  const pebble = lobesPart({ role: 'pebble', centre: V(0, 0, 0), lobes: [{ c: V(0, 0, 0), r: rb, pole: V(0, 1, 0) }], flat: 0.7, lumps: 0.04, lumpSeed: pk & 1023, free: () => 0, rows: 40, sides: 56 });
-  const parts: Part[] = [pebble];
-  const pens = oddity === 'doubled' ? 2 : 1;
-  const rings: Ring[] = [];
-  const flick = ORGAN_MOTION.flick;
-  const used: ElementKind[] = [];
-  const leafKind: ElementKind = 'lappet';
-  const alt = choose(['flask', 'knob', 'cup'], o.second, used);
-  const polyp = choose(['cup', 'straw', 'bead', 'cup'], o.third, used);
-  let maxY = rb;
-  for (let k = 0; k < pens; k++) {
-    const L = (2.8 + 1.2 * P.tall) * (k === 0 ? 1 : 0.8);
-    const az = (k === 0 ? 0 : Math.PI) + unitAt(pk, 60, k) * 0.6, tilt = pens > 1 ? 0.35 : 0.08 + 0.12 * P.lean;
-    const h1 = unitAt(pk, 61, k) * TAU;
-    const pts = walk(V(Math.cos(az) * rb * 0.2, rb * 0.5, Math.sin(az) * rb * 0.2), V(Math.sin(tilt) * Math.cos(az), Math.cos(tilt), Math.sin(tilt) * Math.sin(az)), L, 32,
-      (i, d) => { d.x += 0.012 * Math.sin(i * 0.3 + h1); d.z += 0.012 * Math.cos(i * 0.27 + h1); });
-    for (const p of pts) maxY = Math.max(maxY, p.y);
-    const r0 = 0.09 + 0.04 * P.size;
-    const index = parts.length;
-    parts.push(tubePart({ role: 'stalk', points: pts, rows: 60, sides: 24, k: index, radius: (u) => r0 * (1 - 0.55 * u) * roundEnd(u, L, r0 * 0.5), free: (u) => 0.15 + 0.85 * u }));
-    // Leaves: pairs on opposite sides from 35% of the rachis to its tip, alternating up it.
-    const rows = 9 + Math.floor(P.count * 8.999), span = (0.6 * L) / rows;
-    for (let r = 0; r < rows; r++) {
-      const u = 0.35 + 0.6 * (r / (rows - 1));
-      const env = Math.sin(Math.PI * Math.min(1, (u - 0.3) / 0.68)) ** 0.7;
-      const kind = oddity === 'mixed' && r % 3 === 2 ? alt : leafKind;
-      const w = Math.min(L * 0.075 * (0.5 + 0.5 * env), 0.85 * span);
-      for (const side of [0, Math.PI]) {
-        rings.push({
-          part: index, u, count: 1, phase: side + (r % 2) * 0.25, kind, slot: 0, motion: flick, width: w,
-          length: ringLength(kind, w, L * (0.09 + 0.12 * env) * (0.8 + 0.4 * P.reach)), ragged: 0.1,
-          axis: (at, out) => {
-            const l = Math.hypot(at.px - at.cx, at.py - at.cy, at.pz - at.cz) || 1;
-            out[0] = ((at.px - at.cx) / l) * 0.75 + at.tx * 0.65; out[1] = ((at.py - at.cy) / l) * 0.75 + at.ty * 0.65; out[2] = ((at.pz - at.cz) / l) * 0.75 + at.tz * 0.65;
-            unitVec(out);
-          },
-        });
+  const parts: Part[] = [];
+  const role: ('base' | 'disc' | 'arm' | 'tendril')[] = [];
+  // The ground it holds: a pebble, or a stub of dead coral standing out of the sand.
+  const stub = P.skirt > 0.55;
+  const rb = 0.32 + 0.1 * P.size;
+  parts.push(lobesPart({ role: 'pebble', centre: V(0, 0, 0), lobes: [{ c: V(0, 0, 0), r: rb, pole: V(0, 1, 0) }], flat: 0.6, lumps: 0.06, lumpSeed: pk & 1023, free: () => 0, rows: 36, sides: 48 }));
+  role.push('base');
+  let seat = rb * 0.55;
+  if (stub) {
+    const hs = unitAt(pk, 100, 0) * TAU, Ls = 0.7 + 0.6 * P.tall, rs = 0.13 + 0.03 * P.size;
+    const pts = walk(V(0, rb * 0.3, 0), V(0.15 * Math.cos(hs), 1, 0.15 * Math.sin(hs)), Ls, 16, (i, d) => { d.x += 0.02 * Math.sin(i * 0.7 + hs); d.z += 0.02 * Math.cos(i * 0.6 + hs); });
+    parts.push(tubePart({ role: 'stalk', points: pts, rows: 24, sides: 20, k: 1, radius: (u) => rs * (1.15 - 0.3 * u) * roundEnd(u, Ls, rs * 0.8), free: () => 0 }));
+    role.push('base');
+    seat = pts[pts.length - 1].y;
+  }
+  // The disc: a central dome and five radial shields, flattened.
+  const rd = 0.3 + 0.08 * P.size, dph = unitAt(pk, 100, 1) * TAU;
+  const narms = oddity === 'doubled' ? 10 : 5;
+  const dc = V(0, seat + rd * 0.25, 0);
+  const lobes: Lobe[] = [{ c: dc.clone(), r: rd, pole: V(0, 1, 0) }];
+  for (let k = 0; k < 5; k++) {
+    const az = dph + (k / 5) * TAU;
+    lobes.push({ c: dc.clone().add(V(Math.cos(az) * rd * 0.62, 0, Math.sin(az) * rd * 0.62)), r: rd * 0.5, pole: V(0, 1, 0) });
+  }
+  parts.push(lobesPart({ role: 'disc', centre: dc, lobes, flat: 0.42, lumps: 0.04, lumpSeed: (pk >> 10) & 1023, free: () => 0.4, rows: 40, sides: 64 }));
+  role.push('disc');
+
+  // Arms: each fork splits into two that spread round the bowl and rise; after the last fork the
+  // branch is a tendril rolled down and in, in the vertical plane through the axis.
+  const gens = Math.min(3 + Math.floor(P.count * 1.999) + (oddity === 'branching' ? 1 : 0) - (oddity === 'doubled' ? 1 : 0), 4);
+  const L0 = (0.9 + 0.5 * P.reach) * (0.9 + 0.2 * P.size) * (oddity === 'doubled' ? 0.8 : 1);
+  const r0 = 0.065 + 0.02 * P.size;
+  const turns = 1.7 + 0.9 * P.lean, steep = 3.4;
+  const tips: number[] = [];
+  let maxY = dc.y + rd;
+  const branch = (start: Vector3, dir: Vector3, L: number, r: number, depth: number, id: number, level: number) => {
+    // Freedom grows steadily out from the disc, so joints never part as the water moves them.
+    const f0 = Math.min(0.4 + 0.15 * level, 1);
+    if (depth < gens) {
+      const lift = 0.012 + 0.02 * P.flare;
+      const pts = walk(start, dir, L, 10, (i, d) => { d.y += lift; d.x += 0.03 * Math.sin(i + id); d.z += 0.03 * Math.cos(i * 0.8 + id); });
+      for (const pt of pts) maxY = Math.max(maxY, pt.y);
+      const end = pts[pts.length - 1], d = end.clone().sub(pts[pts.length - 2]).normalize();
+      parts.push(tubePart({ role: 'stalk', points: pts, rows: 12, sides: 10, k: parts.length, radius: (u) => r * (1 - 0.22 * u), free: (u) => Math.min(0.4 + 0.15 * (level + u), 1) }));
+      role.push('arm');
+      // Scorpioid when branching: only the outer branch forks on (the inner one ends in a tendril).
+      const side = V(0, 1, 0).cross(d).normalize();
+      const spread = 0.6 + 0.25 * P.flare - 0.05 * depth;
+      for (const sgn of [-1, 1]) {
+        const child = d.clone().addScaledVector(side, spread * sgn).add(V(0, 0.18, 0)).normalize();
+        const scorpioid = oddity === 'branching' && sgn < 0 && depth > 0;
+        branch(end, child, L * 0.74, r * 0.72, scorpioid ? gens : depth + 1, id * 2 + (sgn > 0 ? 1 : 0), level + 1);
       }
+      return;
     }
+    // The tendril: straight out, then rolling down at a rate growing towards the tip.
+    const e = V(start.x, 0, start.z).normalize(), up = V(0, 1, 0);
+    let psi = Math.atan2(dir.y, Math.max(dir.x * e.x + dir.z * e.z, 0.05));
+    const Lt = L * (1.25 + 0.35 * P.reach), NT = 56, theta = turns * TAU;
+    const pts: Vector3[] = [start.clone()];
+    const at = start.clone();
+    for (let i = 1; i <= NT; i++) {
+      const s = i / NT;
+      psi = Math.atan2(dir.y, Math.max(dir.x * e.x + dir.z * e.z, 0.05)) - (theta * (Math.exp(steep * s) - 1)) / (Math.exp(steep) - 1);
+      at.addScaledVector(e.clone().multiplyScalar(Math.cos(psi)).addScaledVector(up, Math.sin(psi)), Lt / NT);
+      pts.push(at.clone());
+      maxY = Math.max(maxY, at.y);
+    }
+    const rho = Math.hypot(start.x, start.z), y0 = start.y;
+    const tendril = tubePart({ role: 'stalk', points: pts, rows: 48, sides: 8, k: parts.length, radius: (u) => Math.max(r * (1 - 0.8 * u ** 0.8), 0.006), free: (u) => f0 + (1 - f0) * u });
+    tendril.aux = (u, _a, out) => { out[0] = 0; out[1] = u ** 1.4; out[2] = rho; out[3] = y0; };
+    tips.push(parts.length);
+    parts.push(tendril);
+    role.push('tendril');
+  };
+  for (let k = 0; k < narms; k++) {
+    const az = dph + ((k + (narms > 5 ? 0.5 * (k % 2) : 0)) / narms) * TAU;
+    const out = V(Math.cos(az), 0, Math.sin(az));
+    const start = dc.clone().addScaledVector(out, rd * 0.75);
+    branch(start, out.clone().multiplyScalar(0.9).add(V(0, 0.25 + 0.2 * P.tall, 0)).normalize(), L0 * (k % 2 && narms > 5 ? 0.75 : 1), r0, 0, k + 1, 0);
   }
   const body = new Body(parts, { origin: V(0, maxY, 0), dir: V(0, -1, 0), length: maxY + rb });
+
+  const used: ElementKind[] = [];
+  const spine = choose(['spine', 'bristle', 'knob', 'spine', 'rod'], o.first, used);
+  const gran = choose(['bead', 'drum', 'bead', 'cup'], o.second, used);
   const zones: Zone[] = [
-    { kind: polyp, slot: 1, size: 0.5, spacing: 1.1, sweep: 0.3 },
+    // Rows of short spines and hooks down the flanks of the arms.
+    { kind: spine, slot: 0, size: 0.35 + 0.2 * P.fringe, spacing: 1.5, sweep: 0.5, carpet: false },
+    { kind: gran, slot: 1, size: 0.55, spacing: 0.9, sweep: 0, tones: [1, 1.6] },
     { kind: null, slot: 0 },
     { kind: null, slot: 0, carpet: false },
   ];
-  const zoneAt = (s: SurfaceSample, u: number, _a: number, out: number[]) => {
+  const zoneAt = (s: SurfaceSample, u: number, around: number, out: number[]) => {
     out.fill(0);
-    if (s.part === 0) { out[s.ny < -0.3 ? 2 : 1] = 1; return; }
-    const w = smooth(0.08, 0.15, u) * (1 - smooth(0.3, 0.36, u));
-    out[0] = w; out[1] = 1 - w;
+    const r = role[s.part];
+    if (r === 'tendril') { out[3] = 1; return; }
+    if (r === 'base') { out[s.ny < -0.3 ? 3 : 2] = 1; return; }
+    if (r === 'disc') { out[s.ny < -0.2 ? 3 : 1] = 1; return; }
+    const flank = smooth(0.4, 0.8, Math.abs(Math.sin(around))) * smooth(0.05, 0.2, u);
+    out[0] = flank; out[3] = 1 - flank;
   };
-  const motion: MotionSpec = { axis: [0, 1, 0], beat: { rate: 0.12 + 0.1 * P.lean, around: 0, along: 1.2, amp: 0.35, power: 0.45 } };
-  return { kind: 'frond', mode: 'rooted', body, zones, zoneAt, rings, frills: [], budget: 260 + 200 * o.density, room: true, motion, family: 'seapen', oddity };
+  const rings: Ring[] = [];
+  if (oddity === 'mixed') {
+    // Every tendril ends in a bead of light.
+    for (const t of tips) {
+      const end = parts[t].sample(1, 0, newSample()), w = Math.max(end.r * 4, 0.04);
+      rings.push({
+        part: t, u: 1, count: 1, phase: 0, kind: 'knob', slot: 3, tone: 3, width: w, length: ringLength('knob', w, w * 2.2), ragged: 0,
+        axis: (at, o3) => { o3[0] = at.tx; o3[1] = at.ty; o3[2] = at.tz; },
+      });
+    }
+  }
+  const motion: MotionSpec = {
+    axis: [0, 1, 0],
+    curl: { amp: 0.35 + 0.25 * P.lean, period: 7 + 5 * unitAt(pk, 100, 2), around: 2, out: 0.4 },
+  };
+  return { kind: 'frond', mode: 'rooted', body, zones, zoneAt, rings, frills: [], budget: 220 + 200 * o.density, room: true, motion, family: 'basket', oddity };
 }
 
 /**
@@ -898,7 +970,7 @@ function crinoid(genome: Genome, pk: number, oddity: Oddity): Plan {
 function frond(genome: Genome, pk: number): Plan {
   const P = genome.plan, o = genome.organs;
   const family = readTable(FROND_FAMILIES, P.family);
-  if (family === 'seapen') return seaPen(genome, pk, readTable(STALK_ODDITIES, P.oddity));
+  if (family === 'basket') return basket(genome, pk, readTable(STALK_ODDITIES, P.oddity));
   if (family === 'crinoid') return crinoid(genome, pk, readTable(STALK_ODDITIES, P.oddity));
   const rc = 0.62 + 0.15 * P.size, flat = 0.55;
   const lobes: Lobe[] = [{ c: V(0, 0, 0), r: rc, pole: V(0, 1, 0) }];
@@ -994,12 +1066,15 @@ function frond(genome: Genome, pk: number): Plan {
 // Spiral: a tube coiled by Raup's model (docs/FAUNA-NOTES.md, part 2): the generating curve
 // sweeps round an axis, its distance from the axis and its own size growing by W every turn,
 // its inner edge at D of its outer edge, sliding T radii along the axis. One generator gives
-// a turreted shell, an ammonite, a fan worm's spiral crown and a serpulid tube. Coated by up to
+// a turreted shell, an ammonite and a serpulid tube. Coated by up to
 // three organs in zones (bands along it, sides, or patches), each in its own colour role.
 
-type SpiralFamily = 'shell' | 'ammonite' | 'crown' | 'serpulid';
-/** Upper bounds on `plan.family` for the spiral plan. Frozen. */
-const SPIRAL_FAMILIES: readonly [number, SpiralFamily][] = [[0.3, 'shell'], [0.55, 'ammonite'], [0.8, 'crown'], [1, 'serpulid']];
+type SpiralFamily = 'shell' | 'ammonite' | 'knot' | 'serpulid';
+/**
+ * Upper bounds on `plan.family` for the spiral plan. Frozen. 2026-12-11: the fan worm crown's
+ * slot went to the knot (a tube along a torus knot, same bounds), built by knot() below.
+ */
+const SPIRAL_FAMILIES: readonly [number, SpiralFamily][] = [[0.3, 'shell'], [0.55, 'ammonite'], [0.8, 'knot'], [1, 'serpulid']];
 const SPIRAL_ODDITIES: readonly [number, Oddity][] = [[0.5, 'true'], [0.66, 'branching'], [0.8, 'twin'], [0.9, 'reversed'], [1, 'mixed']];
 
 interface Raup {
@@ -1033,6 +1108,7 @@ function spiral(genome: Genome, pk: number): Plan {
   const P = genome.plan, o = genome.organs;
   const family = readTable(SPIRAL_FAMILIES, P.family);
   const oddity = readTable(SPIRAL_ODDITIES, P.oddity);
+  if (family === 'knot') return knot(genome, pk, oddity);
   // Each family maps W, D, T to its own measured range (FAUNA-NOTES: Nautilus W 3.4 D 0.04,
   // ammonoids W 1.7 to 3, gastropods T 1 to 4, open coils D above 0.5).
   const hand = unitAt(pk, 40, 0) < (family === 'shell' ? 0.85 : 0.5) ? 1 : -1;
@@ -1044,8 +1120,6 @@ function spiral(genome: Genome, pk: number): Plan {
   } else if (family === 'ammonite') {
     const W = 1.75 + 1.25 * P.whorl;
     c = { W, D: Math.max(0.8 / W, 0.1 + 0.45 * P.gap), T: 0.04 * P.rise, turns: 2.6 + 2 * P.count, hand, start };
-  } else if (family === 'crown') {
-    c = { W: 1.06 + 0.22 * P.whorl, D: 0.72 + 0.16 * P.gap, T: -(0.35 + 0.5 * P.rise), turns: 1.6 + 2.2 * P.count, hand, start };
   } else {
     c = { W: 1.2 + 0.45 * P.whorl, D: 0.5 + 0.35 * P.gap, T: 0.3 + 1.1 * P.rise, turns: 1.2 + 1.6 * P.count, hand, start };
   }
@@ -1060,13 +1134,12 @@ function spiral(genome: Genome, pk: number): Plan {
   const box = { lo: V(Infinity, Infinity, Infinity), hi: V(-Infinity, -Infinity, -Infinity) };
   coil.pts.forEach((p, i) => { const a = coil.radius[i]; box.lo.min(V(p.x - a, p.y - a, p.z - a)); box.hi.max(V(p.x + a, p.y + a, p.z + a)); });
   const span = Math.max(box.hi.x - box.lo.x, box.hi.y - box.lo.y, box.hi.z - box.lo.z);
-  const scale = (family === 'crown' ? 2.2 : family === 'serpulid' ? 2.4 : 3) * (0.85 + 0.3 * P.size) / span;
-  // Lie the coil the way the animal sits: a shell leans, an ammonite stands like a wheel, a
-  // crown opens upwards from its stalk.
+  const scale = (family === 'serpulid' ? 2.4 : 3) * (0.85 + 0.3 * P.size) / span;
+  // Lie the coil the way the animal sits: a shell leans, an ammonite stands like a wheel.
   const axis = family === 'ammonite' ? V(0.25, 0.2, 1).normalize() : family === 'shell' ? V(0.45, 1, 0.2).normalize() : V(0, 1, 0);
   const [E1, E2] = basis(axis);
   const place = (p: Vector3) => E1.clone().multiplyScalar(p.x).addScaledVector(axis, p.y).addScaledVector(E2, p.z);
-  const minR = family === 'crown' ? 0.045 : 0.035;
+  const minR = 0.035;
   const tubeOf = (src: { pts: Vector3[]; radius: number[] }, k: number, scaleBy: number, offset: Vector3, reversed: boolean): Part => {
     const pts = src.pts.map((p) => place(p.clone().multiplyScalar(scale * scaleBy)).add(offset));
     const rad = src.radius.map((a) => Math.max(a * scale * scaleBy, minR * scaleBy));
@@ -1094,8 +1167,7 @@ function spiral(genome: Genome, pk: number): Plan {
   if (oddity === 'twin') {
     // A mirror coil beside the first, turning the other way (Spirobranchus wears two crowns).
     const mirror = raupCoil({ ...c, hand: -c.hand, start: Math.PI - c.start }, 1, N);
-    const side = family === 'crown' ? 0.55 : 1.05;
-    parts.push(tubeOf(mirror, 1, family === 'crown' ? 1 : 0.8, E1.clone().multiplyScalar(span * scale * side * 0.55), false));
+    parts.push(tubeOf(mirror, 1, 0.8, E1.clone().multiplyScalar(span * scale * 1.05 * 0.55), false));
   } else if (oddity === 'branching') {
     // A smaller coil buds from the middle of the first and winds the other way.
     const at = parts[0].sample(0.4, 0, newSample());
@@ -1103,21 +1175,8 @@ function spiral(genome: Genome, pk: number): Plan {
     const first = bud.pts[0].clone().multiplyScalar(scale * 0.5);
     parts.push(tubeOf(bud, 1, 0.5, V(at.cx, at.cy, at.cz).sub(place(first)).addScaledVector(V(at.nx, at.ny, at.nz), 0.1), false));
   }
-  // A fan worm's crown stands on its tube, rising from the sediment.
   let base = 0;
   for (const part of parts) for (let u = 0; u <= 1; u += 0.02) base = Math.min(base, part.sample(u, 0, newSample()).py);
-  if (family === 'crown') {
-    const apex = parts[0].sample(1, 0, newSample());
-    const foot = V(apex.cx * 0.3, base - 1.6 - 0.8 * P.reach, apex.cz * 0.3);
-    const pts: Vector3[] = [];
-    for (let i = 0; i <= 24; i++) {
-      const t = i / 24;
-      pts.push(V(foot.x + (apex.cx - foot.x) * t + 0.08 * Math.sin(3 * t + start), foot.y + (apex.cy - foot.y) * t, foot.z + (apex.cz - foot.z) * t));
-    }
-    const rs = 0.11 + 0.04 * P.size;
-    parts.push(tubePart({ role: 'stalk', points: pts, rows: 40, sides: 24, k: 2, radius: (u) => rs * (1 + 0.15 * u), free: (u) => u ** 1.5 }));
-    base = foot.y;
-  }
   let top = -Infinity;
   for (const part of parts) for (let u = 0; u <= 1; u += 0.02) top = Math.max(top, part.sample(u, Math.PI / 2, newSample()).py);
   const body = new Body(parts, { origin: V(0, top, 0), dir: V(0, -1, 0), length: Math.max(top - base, 0.5) });
@@ -1132,47 +1191,7 @@ function spiral(genome: Genome, pk: number): Plan {
   let zoneAt: Plan['zoneAt'];
   let mode: MotionMode = 'drift';
   const beat = { rate: 0, around: 0, along: 0, amp: 0, power: 0.33 };
-  if (family === 'crown') {
-    // Radioles stand on the upper, outer side of the spiral, feathered, beating in a wave
-    // that runs along the coil (metachronal, MOTION-MATH.md); the underside and stalk bare.
-    mode = 'rooted';
-    const radiole: ElementKind = 'plume';
-    zones = [
-      { kind: null, slot: 1 },
-      { kind: discs, slot: 2, size: 0.6, spacing: 1.2, sweep: 0 },
-    ];
-    zoneAt = (at, _u, _a, out) => {
-      out.fill(0);
-      if (at.part === parts.length - 1) { out[1] = smooth(0.6, 0.9, at.g) * 0.4; out[0] = 1 - out[1]; return; }
-      out[0] = 1;
-    };
-    // Radioles in one row along the top of each coil, regularly spaced like a real crown.
-    const tmp = newSample();
-    for (let p = 0; p < parts.length - 1; p++) {
-      let Lc = 0, prev = parts[p].sample(0, 0, newSample());
-      for (let i = 1; i <= 60; i++) { parts[p].sample(i / 60, 0, tmp); Lc += Math.hypot(tmp.cx - prev.cx, tmp.cy - prev.cy, tmp.cz - prev.cz); prev = { ...tmp }; }
-      const count = Math.round((40 + 36 * P.fringe) * (p > 0 ? 0.8 : 1));
-      const w = Math.min(0.16, (Lc / count) * 1.05);
-      for (let j = 0; j < count; j++) {
-        const u = 0.02 + 0.93 * (j / (count - 1));
-        let best = 0, score = -Infinity;
-        for (let k = 0; k < 16; k++) {
-          const a = (k / 16) * TAU;
-          parts[p].sample(u, a, tmp);
-          const l = Math.hypot(tmp.cx, tmp.cz) || 1;
-          const sc = 0.8 * tmp.ny + 0.45 * (tmp.nx * tmp.cx + tmp.nz * tmp.cz) / l;
-          if (sc > score) { score = sc; best = a; }
-        }
-        const kind: ElementKind = oddity === 'mixed' && j % 3 === 1 ? 'flask' : radiole;
-        rings.push({
-          part: p, u, count: 1, phase: best, kind, slot: 0, motion: flick, width: w,
-          length: ringLength(kind, w, (0.75 + 0.55 * P.reach) * (1 - 0.35 * u) * (p > 0 ? 0.85 : 1)), ragged: 0.12,
-          axis: (at, out) => { out[0] = at.nx * 0.8; out[1] = at.ny * 0.8 + 0.7; out[2] = at.nz * 0.8; unitVec(out); },
-        });
-      }
-    }
-    Object.assign(beat, { rate: 0.35 + 0.3 * P.lean, along: 2 + 2 * P.fringe, amp: 0.55, power: 0.3 });
-  } else if (family === 'serpulid') {
+  if (family === 'serpulid') {
     // A bare calcareous tube, ringed with growth lines, and at its mouth a funnel of feathered
     // radioles round a stoppered operculum.
     mode = 'rooted';
@@ -1253,144 +1272,447 @@ function spiral(genome: Genome, pk: number): Plan {
       out[cuts.length] += left;
     };
   }
-  // The coil winds and unwinds about its own axis: barely for a shell, freely for a crown.
+  // The coil winds and unwinds about its own axis, barely.
   const centre = place(V(0, 0, 0));
   const motion: MotionSpec = {
     axis: [axis.x, axis.y, axis.z],
     beat,
-    coil: { axis: [axis.x, axis.y, axis.z], at: [centre.x, centre.y, centre.z], amp: { shell: 0.05, ammonite: 0.09, crown: 0.22, serpulid: 0.06 }[family], period: 9 + 6 * unitAt(pk, 41, 4) },
+    coil: { axis: [axis.x, axis.y, axis.z], at: [centre.x, centre.y, centre.z], amp: { shell: 0.05, ammonite: 0.09, serpulid: 0.06 }[family], period: 9 + 6 * unitAt(pk, 41, 4) },
   };
-  return { kind: 'spiral', mode, body, zones, zoneAt, rings, frills: [], budget: family === 'crown' ? 140 + 100 * o.density : family === 'serpulid' ? 260 : 1000 + 700 * o.density, room: true, relax: 2, motion, family, oddity };
+  return { kind: 'spiral', mode, body, zones, zoneAt, rings, frills: [], budget: family === 'serpulid' ? 260 : 1000 + 700 * o.density, room: true, relax: 2, motion, family, oddity };
 }
 
 // ---------------------------------------------------------------------------------------
-// Nudibranch: a sea slug on its foot (docs/FAUNA-NOTES.md, part 3). An aeolid with rows of
-// cerata, a dorid with a warty mantle and a rosette of gills, or a polyclad flatworm whose
-// wide margin ripples. Lies along x, head at +x, back up.
+// Knot (2026-12-11, in the fan worm crown's slot): a soft tube following a torus knot, as if a
+// tube worm had grown round and round a ring that is no longer there. Real parts, altered
+// order: the tube swells and pinches in beads like a serpulid's growth, polyps or bristles stand
+// on its outer side only, and it drifts, writhing slowly about its own axis.
 
-type NudiFamily = 'aeolid' | 'dorid' | 'flatworm';
-/** Upper bounds on `plan.family` for the nudibranch plan. Frozen. */
-const NUDI_FAMILIES: readonly [number, NudiFamily][] = [[0.45, 'aeolid'], [0.8, 'dorid'], [1, 'flatworm']];
-const NUDI_ODDITIES: readonly [number, Oddity][] = [[0.5, 'true'], [0.66, 'doubled'], [0.8, 'mixed'], [0.9, 'branching'], [1, 'coiled']];
+/** Torus knots (p turns round the axis, q round the ring) a knot may follow. Frozen, read by `plan.curve`. */
+const KNOTS: readonly [number, number][] = [[2, 3], [2, 5], [3, 4], [3, 5], [2, 7], [3, 7]];
 
-function nudibranch(genome: Genome, pk: number): Plan {
-  const P = genome.plan, o = genome.organs;
-  const family = readTable(NUDI_FAMILIES, P.family);
-  const oddity = readTable(NUDI_ODDITIES, P.oddity);
-  const L = 3 + 0.9 * P.size;
-  const half = L * { aeolid: 0.075 + 0.03 * P.flare, dorid: 0.17 + 0.06 * P.flare, flatworm: 0.26 + 0.08 * P.flare }[family];
-  const high = L * { aeolid: 0.075, dorid: 0.11 + 0.03 * P.tall, flatworm: 0.03 }[family];
-  // Centreline: head at +x; a gentle arch, or (coiled) bent round most of a circle.
+/** Centreline of a (p, q) torus knot round the z axis, ring radius 1, tube offset `a`, closed. */
+function torusKnot(p: number, q: number, a: number, N: number): Vector3[] {
   const pts: Vector3[] = [];
-  const N = 64, bend = oddity === 'coiled' ? 4.2 : 0.5 * (P.lean - 0.5);
   for (let i = 0; i <= N; i++) {
-    const t = i / N, a = bend * (t - 0.5);
-    const x = Math.abs(bend) > 1e-3 ? -(L / bend) * Math.sin(a) : L * (0.5 - t);
-    const z = Math.abs(bend) > 1e-3 ? (L / bend) * (1 - Math.cos(a)) : 0;
-    pts.push(V(x, high * 0.15 * Math.sin(Math.PI * t), z));
+    const t = (i / N) * TAU, r = 1 + a * Math.cos(q * t);
+    pts.push(V(r * Math.cos(p * t), r * Math.sin(p * t), -a * Math.sin(q * t)));
   }
-  const [N0] = basis(pts[N].clone().sub(pts[0]).normalize());
-  const T0 = pts[1].clone().sub(pts[0]).normalize(), B0 = T0.clone().cross(N0);
-  const up = Math.atan2(B0.y, N0.y);
-  const env = (u: number) => family === 'aeolid'
-    ? Math.sqrt(smooth(0, 0.14, u)) * (1 - 0.82 * smooth(0.5, 1, u))
-    : Math.sin(Math.PI * Math.min(Math.max(u * 0.96 + 0.02, 0), 1)) ** (family === 'dorid' ? 0.55 : 0.45);
-  const ruffles = family === 'flatworm' ? 9 + Math.floor(P.skirt * 10) : family === 'dorid' ? 6 + Math.floor(P.skirt * 6) : 0;
-  const rph = unitAt(pk, 50, 0) * TAU;
-  const radius = (u: number, a: number) => {
-    const f = a - up, c = Math.cos(f), sn = Math.sin(f);
-    const w = half * env(u), h = (c >= 0 ? high : high * 0.45) * (0.4 + 0.6 * env(u));
-    const n = family === 'aeolid' ? 2.2 : 3.2;
-    let r = 1 / ((Math.abs(c) / Math.max(h, 1e-3)) ** n + (Math.abs(sn) / Math.max(w, 1e-3)) ** n) ** (1 / n);
-    // The mantle margin is frilled into slow folds (static; the shader adds the travelling wave).
-    if (ruffles > 0) r *= 1 + 0.06 * Math.sin(ruffles * TAU * u + rph + (sn > 0 ? 0 : 1.7)) * Math.abs(sn) ** 4;
-    return Math.max(r, 0.01);
+  return pts;
+}
+
+function knot(genome: Genome, pk: number, oddity: Oddity): Plan {
+  const P = genome.plan, o = genome.organs;
+  const [p, q] = KNOTS[Math.min(Math.floor(P.curve * KNOTS.length), KNOTS.length - 1)];
+  const a = 0.34 + 0.14 * P.gap;
+  // Strands of the knot pass within 2 a sin(pi / p) of each other: the tube stays well inside.
+  const clear = a * Math.sin(Math.PI / p);
+  const rt = Math.min(0.09 + 0.06 * P.size, 0.5 * clear);
+  const beads = 3 + Math.floor(P.whorl * 6.999), swell = 0.18 + 0.27 * P.rise, bph = unitAt(pk, 90, 0) * TAU;
+  const S = 1.05 * (0.85 + 0.3 * P.size);
+  // The knot's own axis leans towards the lens, so the star of its lobes shows.
+  const A = V(0.25, 0.5, 0.85).normalize();
+  const [E1, E2] = basis(A);
+  const place = (v: Vector3) => E1.clone().multiplyScalar(v.x).addScaledVector(E2, v.y).addScaledVector(A, v.z);
+  const N = 120 * p + 60;
+  const strand = (k: number, turn: (v: Vector3) => Vector3, scaleBy: number): Part => {
+    const pts = torusKnot(p, q, a, N).map((v) => place(turn(v)).multiplyScalar(S * scaleBy));
+    let L = 0;
+    for (let i = 1; i < pts.length; i++) L += pts[i].distanceTo(pts[i - 1]);
+    const tube = tubePart({
+      role: 'body', points: pts, rows: Math.min(140 * p, 480), sides: 32, k, balls: Math.ceil(L / (rt * S * scaleBy * 0.9)),
+      radius: (u) => rt * S * scaleBy * (1 + swell * Math.sin(TAU * beads * u + bph)),
+      free: () => 1,
+    });
+    // Closed: the place along it runs out and back, so the writhe has no seam.
+    const own = tube.sample;
+    tube.sample = (u, aa, out) => { own(u, aa, out); out.g = 0.5 - 0.5 * Math.cos(TAU * u); return out; };
+    tube.ownG = true;
+    tube.selfRoom = true;
+    return tube;
   };
-  const slug = tubePart({ role: 'body', points: pts, rows: 150, sides: 72, radius, free: () => 1 });
-  const body = new Body([slug], { origin: pts[0].clone(), dir: pts[N].clone().sub(pts[0]).normalize(), length: pts[0].distanceTo(pts[N]) });
+  const parts: Part[] = [strand(0, (v) => v, 1)];
+  if (oddity === 'twin') {
+    // A second knot through the first's hole, at right angles to it (a Hopf link of knots).
+    parts.push(strand(1, (v) => V(v.x + 1, v.z, -v.y), 0.86));
+  }
+  let top = -Infinity, bottom = Infinity;
+  const tmp = newSample();
+  for (const part of parts) for (let u = 0; u <= 1; u += 0.01) { part.sample(u, Math.PI / 2, tmp); top = Math.max(top, tmp.py); bottom = Math.min(bottom, tmp.py); }
+  const body = new Body(parts, { origin: V(0, top, 0), dir: V(0, -1, 0), length: Math.max(top - bottom, 0.5) });
 
   const used: ElementKind[] = [];
-  const knobby = choose(['bead', 'knob', 'bead', 'drum'], o.third, used);
-  const sway4 = ORGAN_MOTION.sway, flick = ORGAN_MOTION.flick;
-  const rowsN = 6 + Math.floor(P.count * 8.999);
-  const cerasKind: ElementKind = oddity === 'branching' ? 'plume' : 'ceras';
+  const polyp = choose(['cup', 'bristle', 'straw', 'trumpet', 'finger', 'cup', 'cilia'], o.first, used);
+  const second = choose(['flask', 'knob', 'plume', 'trumpet'], o.second, used);
+  const bead = choose(['bead', 'drum', 'bead', 'knob'], o.third, used);
+  const sway4 = ORGAN_MOTION.sway;
   const zones: Zone[] = [
-    { kind: family === 'aeolid' ? cerasKind : family === 'dorid' ? knobby : null, slot: 0, size: family === 'aeolid' ? 1.5 + 0.9 * P.reach : 0.7, spacing: family === 'aeolid' ? 1.6 : 1.3,
-      lean: [-0.4, 1, 0], leanBy: 0.35, sweep: 0.4, motion: family === 'aeolid' ? sway4 : 0, carpet: family === 'dorid' },
-    { kind: oddity === 'mixed' ? 'flask' : null, slot: 2, size: 1.4, spacing: 1.2, lean: UP, leanBy: 0.3, motion: sway4, carpet: false },
-    { kind: null, slot: 0, carpet: false },
+    { kind: polyp, slot: 0, size: 0.8, spacing: 1.2, sweep: 0.2, motion: sway4 },
+    { kind: oddity === 'mixed' ? second : null, slot: 1, size: 1.2, spacing: 1.15, sweep: 0.2, motion: sway4, tones: [2, 1.6] },
+    { kind: bead, slot: 2, size: 0.55, spacing: 0.9, sweep: 0, tones: [1, 1.5] },
+    { kind: null, slot: 0 },
   ];
-  const zoneAt = (_at: SurfaceSample, u: number, around: number, out: number[]) => {
+  // The outer side faces away from the ring the knot winds round (the torus it lies on), so the
+  // weave inside stays bare; reversed, the organs crowd the inside instead.
+  const outerSign = oddity === 'reversed' ? -1 : 1;
+  const rings0 = [{ o: V(0, 0, 0), ax: A, R: S }, { o: E1.clone().multiplyScalar(S * 0.86), ax: E2, R: S * 0.86 }];
+  const zoneAt = (at: SurfaceSample, u: number, _a: number, out: number[]) => {
     out.fill(0);
-    const c = Math.cos(around - up);
-    const back = smooth(-0.1, 0.35, c);
-    if (family === 'aeolid') {
-      // Cerata in transverse rows down the back, none on the head or the tail tip.
-      const row = smooth(0.1, 0.55, Math.cos(TAU * rowsN * u)) * smooth(0.16, 0.22, u) * (1 - smooth(0.88, 0.94, u)) * smooth(0.1, 0.4, c) * (1 - smooth(0.92, 0.99, c) * 0.6);
-      const alt = oddity === 'mixed' ? smooth(-0.2, 0.2, Math.sin(TAU * rowsN * u * 0.5)) : 0;
-      out[0] = row * (1 - alt); out[1] = row * alt; out[2] = 1 - row;
-      return;
-    }
-    if (family === 'dorid') {
-      const gills = 1 - smooth(0.05, 0.12, Math.hypot((u - 0.8) * 2.2, (around - up) * 0.25));
-      const w = back * (1 - gills) * (1 - smooth(0.92, 0.98, Math.abs(Math.sin(around - up))));
-      out[0] = w; out[2] = 1 - w;
-      return;
-    }
-    out[2] = 1;
+    const f = rings0[at.part] ?? rings0[0];
+    const cx = at.cx - f.o.x, cy = at.cy - f.o.y, cz = at.cz - f.o.z;
+    const ax = cx * f.ax.x + cy * f.ax.y + cz * f.ax.z;
+    let rx = cx - f.ax.x * ax, ry = cy - f.ax.y * ax, rz = cz - f.ax.z * ax;
+    const rl = Math.hypot(rx, ry, rz) || 1;
+    // From the nearest point of the ring to the strand: the torus's own outward normal.
+    rx = cx - (rx / rl) * f.R; ry = cy - (ry / rl) * f.R; rz = cz - (rz / rl) * f.R;
+    const tl = Math.hypot(rx, ry, rz) || 1;
+    const outer = (outerSign * (at.nx * rx + at.ny * ry + at.nz * rz)) / tl;
+    const live = smooth(0.1, 0.5, outer);
+    // Swellings carry beads on their crest, the waists stay bare.
+    const crest = Math.sin(TAU * beads * u + bph);
+    const b = smooth(0.55, 0.85, crest) * live * 0.7;
+    const alt = oddity === 'mixed' ? smooth(-0.25, 0.25, Math.sin(TAU * beads * 2 * u + bph)) : 0;
+    const main = live - b;
+    out[0] = main * (1 - alt); out[1] = main * alt; out[2] = b; out[3] = 1 - live;
   };
-
   const rings: Ring[] = [];
-  const at0 = slug.sample(0.5, up, newSample());
-  const side = Math.sign(slug.sample(0.5, up + 0.6, newSample()).pz - at0.pz) || 1;
-  const head = (uh: number, sign: number) => {
-    const fwd = sign;
-    // Rhinophores: the paired chemosensory horns on the head.
-    const rk: ElementKind = family === 'dorid' ? 'rod' : family === 'flatworm' ? 'lappet' : 'finger';
-    const wr = high * (family === 'flatworm' ? 1.4 : 0.42), lr = family === 'flatworm' ? high * 2.6 : high * (2.4 + 1.2 * P.reach);
-    for (const s2 of [-1, 1]) {
+  if (oddity === 'branching') {
+    // A whorl of fingers round every swelling, as if each bead were a small polyp head.
+    const wf = rt * S * 0.45;
+    for (let j = 0; j < beads; j++) {
+      const u = ((((0.25 - bph / TAU + j) / beads) % 1) + 1) % 1;
       rings.push({
-        part: 0, u: uh + 0.05 * (sign > 0 ? 1 : -1) * (family === 'flatworm' ? 0.2 : 1), count: 1, phase: up + s2 * (family === 'flatworm' ? 1.1 : 0.42), kind: rk, slot: 1, tone: 2, width: wr,
-        length: ringLength(rk, wr, lr), ragged: 0, motion: sway4,
-        axis: (_at, out) => { out[0] = 0.45 * fwd; out[1] = 1; out[2] = s2 * side * 0.25; unitVec(out); },
+        part: 0, u, count: 9, phase: unitAt(pk, 91, j) * TAU, kind: 'finger', slot: 1, tone: 2, motion: sway4, width: wf,
+        length: ringLength('finger', wf, rt * S * (3 + 2 * P.reach)), ragged: 0.2,
+        axis: (s, out3) => { out3[0] = s.nx; out3[1] = s.ny; out3[2] = s.nz; },
       });
-      if (family === 'aeolid') {
-        // Oral tentacles, longer, reaching forwards and out.
-        const wo = high * 0.32;
+    }
+  }
+  const motion: MotionSpec = {
+    axis: [A.x, A.y, A.z],
+    beat: { rate: 0.18 + 0.14 * P.lean, around: 0, along: 2 + 2 * P.fringe, amp: 0.4, power: 0.5 },
+    coil: { axis: [A.x, A.y, A.z], at: [0, 0, 0], amp: 0.18 + 0.12 * P.lean, period: 11 + 7 * unitAt(pk, 90, 1) },
+  };
+  return { kind: 'spiral', mode: 'drift', body, zones, zoneAt, rings, frills: [], budget: 260 + 260 * o.density, room: true, relax: 2, motion, family: 'knot', oddity };
+}
+
+// ---------------------------------------------------------------------------------------
+// Drifters (2026-12-11, in the sea slugs' slices): pelagic animals of open water. A comb jelly
+// with eight shimmering comb rows, a chain of salps pulsing one after the other, or a sea angel
+// rowing with two wings. See docs/FAUNA-NOTES.md, part 3.
+
+type DrifterFamily = 'ctenophore' | 'salp' | 'angel';
+/** Upper bounds on `plan.family` for the drifter plan. Frozen (the sea slugs' bounds, renamed). */
+const DRIFTER_FAMILIES: readonly [number, DrifterFamily][] = [[0.45, 'ctenophore'], [0.8, 'salp'], [1, 'angel']];
+const DRIFTER_ODDITIES: readonly [number, Oddity][] = [[0.5, 'true'], [0.66, 'doubled'], [0.8, 'mixed'], [0.9, 'branching'], [1, 'coiled']];
+
+/** A light colour in linear RGB, from perceptual lightness, chroma and hue, times `gain`. */
+const light = (l: number, c: number, hue: number, gain: number): [number, number, number] => {
+  const col = oklch(l, c, hue);
+  return [col.r * gain, col.g * gain, col.b * gain];
+};
+
+/** The angle round a part, at `u`, whose outward normal leans most along `want`. */
+function aroundToward(part: Part, u: number, want: Vector3): number {
+  const s = newSample();
+  let best = 0, score = -Infinity;
+  for (let k = 0; k < 96; k++) {
+    const a = (k / 96) * TAU;
+    part.sample(u, a, s);
+    const sc = s.nx * want.x + s.ny * want.y + s.nz * want.z;
+    if (sc > score) { score = sc; best = a; }
+  }
+  return best;
+}
+
+/**
+ * Comb jelly (Pleurobrachia, Beroe): a clear ovoid, eight comb rows from the aboral pole most of
+ * the way to the mouth, their plates beating in a wave down each row and throwing diffraction
+ * colours; Pleurobrachia trails two long tentacles fringed with side filaments (tentilla).
+ * Altered: sixteen rows, tentilla ending in beads of light, four tentacles, rows wound into a helix.
+ */
+function ctenophore(genome: Genome, pk: number, oddity: Oddity): Plan {
+  const P = genome.plan;
+  const beroe = P.skirt > 0.62 && oddity !== 'mixed' && oddity !== 'branching';
+  const H = 2.1 + 0.9 * P.tall * (beroe ? 1.3 : 1), Rm = H * (beroe ? 0.3 + 0.05 * P.flare : 0.36 + 0.1 * P.flare);
+  // Profile, mouth (x = 0) to the aboral pole (x = H): an egg, or Beroe's thimble open at the mouth.
+  const prof: { x: number; r: number }[] = [];
+  // An egg, a little fuller towards the mouth (n 2 is an ellipse, more squares the shoulders).
+  const n = 2.1 + 0.5 * P.ribs, shape = (t: number) => Rm * (1 - Math.abs(2 * t - 1) ** n) ** (1 / n) * (1 + 0.12 * (0.5 - t));
+  if (beroe) {
+    const lip = 0.9 * Rm, floor = 0.35 * H;
+    for (let k = 0; k <= 6; k++) { const t = k / 6; prof.push({ x: floor * (1 - t * t), r: lip * 0.92 * t }); }
+    for (let k = 1; k <= 4; k++) { const t = (k / 4) * Math.PI; prof.push({ x: -0.04 * Rm * Math.sin(t), r: lip * 0.92 + lip * 0.08 * (1 - Math.cos(t)) }); }
+    for (let k = 1; k <= 40; k++) { const t = k / 40; prof.push({ x: H * t, r: Math.max(lip + (shape(0.5 + 0.5 * t) - lip) * smooth(0, 0.4, t), 0) }); }
+    prof[prof.length - 1].r = 0;
+  } else {
+    for (let k = 0; k <= 48; k++) prof.push({ x: H * (k / 48), r: k === 0 || k === 48 ? 0 : shape(k / 48) });
+  }
+  const iTop = prof.length - 1;
+  const xAt = (i: number) => prof[i].x;
+  const ovoid = revolvePart({ role: 'bell', origin: V(0, 0, 0), axis: V(0, 1, 0), profile: prof, rows: 96, sides: 96, thick: () => Rm, free: () => 1 });
+  const rows = oddity === 'doubled' ? 16 : 8, ph0 = unitAt(pk, 80, 1) * TAU;
+  const twist = oddity === 'coiled' ? (1.2 + 0.8 * P.lean) * (unitAt(pk, 80, 2) < 0.5 ? 1 : -1) : 0;
+  // The profile index nearest a height, for ring placement.
+  const indexAt = (x: number) => {
+    let best = 0, d = Infinity;
+    for (let i = beroe ? 11 : 0; i <= iTop; i++) { const e = Math.abs(xAt(i) - x); if (e < d) { d = e; best = i; } }
+    return best;
+  };
+  // Canals under the comb rows glow faintly (the neon ones brightly), and the pharynx inside.
+  const neonSeed = unitAt(pk, 80, 0) < 0.4 || oddity !== 'true';
+  ovoid.aux = (u, around, out) => {
+    const x = H * Math.min(Math.max(u, 0), 1);
+    const meridian = 0.5 + 0.5 * Math.cos(rows * (around - ph0 - twist * (x / H) * TAU / rows));
+    out[0] = (neonSeed ? 0.5 : 0.18) * meridian ** 12 * smooth(0.1, 0.25, u) * (1 - smooth(0.85, 0.95, u));
+    out[1] = 0; out[2] = 0; out[3] = 0;
+  };
+  const parts: Part[] = [ovoid];
+  const rings: Ring[] = [];
+  // Comb plates: rows down from near the aboral pole, a plate every few hundredths of the height.
+  const plates = 22 + Math.floor(P.count * 14.999);
+  const comb = ORGAN_MOTION.comb;
+  for (let j = 0; j < plates; j++) {
+    const t = 0.9 - 0.68 * (j / (plates - 1));
+    const i = indexAt(H * t), r = prof[i].r;
+    const w = Math.min(((TAU * r) / rows) * 0.3, H * 0.042);
+    rings.push({
+      part: 0, u: ovoid.uOf(i), count: rows, phase: ph0 + twist * t * (TAU / rows), kind: 'lappet', slot: 0, tone: 0, motion: comb,
+      width: w, length: ringLength('lappet', w, w * 1.25), ragged: 0.05,
+      axis: (at, out) => { out[0] = at.nx; out[1] = at.ny + 0.45; out[2] = at.nz; unitVec(out); },
+    });
+  }
+  // Tentacles: from sheaths on opposite sides of the aboral half, trailing down in slow loops.
+  if (!beroe) {
+    const count = oddity === 'branching' ? 4 : 2;
+    const xs = H * 0.62, is = indexAt(xs), rs = prof[is].r;
+    const Lt = H * (1 + 0.9 * P.reach), rt = 0.026 + 0.008 * P.size;
+    for (let k = 0; k < count; k++) {
+      const az = ph0 + TAU / (2 * rows) + (k / count) * TAU;
+      const out = V(Math.cos(az), 0, Math.sin(az));
+      const start = V(out.x * rs * 0.92, xs, out.z * rs * 0.92);
+      const hk = unitAt(pk, 81, k) * TAU;
+      const pts = walk(start, out.clone().multiplyScalar(0.9).add(V(0, -0.25, 0)), Lt, 48, (i, d) => {
+        d.y -= 0.022;
+        d.addScaledVector(out, 0.012);
+        d.x += 0.09 * Math.sin(i * 0.3 + hk); d.z += 0.09 * Math.cos(i * 0.27 + hk);
+      });
+      const index = parts.length;
+      parts.push(tubePart({ role: 'stalk', points: pts, rows: 72, sides: 10, k: index, radius: (u) => rt * (1 - 0.55 * u) * roundEnd(u, Lt, rt), free: () => 1, balls: 96 }));
+      const kind: ElementKind = oddity === 'mixed' ? 'knob' : 'tentacle';
+      const nT = 26 + Math.floor(P.fringe * 14);
+      for (let j = 0; j < nT; j++) {
+        const u = 0.1 + 0.86 * (j / (nT - 1));
+        const w = oddity === 'mixed' ? rt * 1.3 : rt * 0.45;
         rings.push({
-          part: 0, u: uh, count: 1, phase: up + s2 * 1.25, kind: 'tentacle', slot: 1, width: wo,
-          length: ringLength('tentacle', wo, high * (3.4 + 2 * P.reach)), ragged: 0, motion: sway4,
-          axis: (_at, out) => { out[0] = fwd; out[1] = 0.15; out[2] = s2 * side * 0.7; unitVec(out); },
+          part: index, u, count: 2, phase: hk + j * 0.4, kind, slot: 2, tone: oddity === 'mixed' ? 3 : 1, width: w,
+          length: oddity === 'mixed' ? ringLength('knob', w, w * 3.4) : ringLength('tentacle', w, Lt * (0.06 + 0.05 * P.fringe) * (1 - 0.4 * u)), ragged: 0.2,
+          axis: (at, o3) => { o3[0] = at.nx; o3[1] = at.ny - 0.9; o3[2] = at.nz; unitVec(o3); },
         });
       }
     }
+  }
+  let bottom = 0;
+  for (const part of parts) for (let u = 0; u <= 1; u += 0.02) bottom = Math.min(bottom, part.sample(u, 0, newSample()).py);
+  const body = new Body(parts, { origin: V(0, H, 0), dir: V(0, -1, 0), length: H - bottom });
+  const zones: Zone[] = [{ kind: null, slot: 0, carpet: false }];
+  const zoneAt = (_s: SurfaceSample, _u: number, _a: number, out: number[]) => { out[0] = 1; };
+  // Plates beat a few times a second (slowed from the real 2 to 20 Hz), a wave of three to six
+  // plates' length running down each row from the aboral pole (MOTION-MATH.md section 2).
+  const motion: MotionSpec = { axis: [0, 1, 0], beat: { rate: 1.1 + 1.1 * P.lean, around: 0, along: 3 + 3 * P.fringe, amp: 0.55, power: 0.3 } };
+  const neonHue = unitAt(pk, 80, 3) * 360;
+  return {
+    kind: 'drifter', mode: 'drift', body, zones, zoneAt, rings, frills: [], budget: 200, room: false, motion, livery: 'glass', family: beroe ? 'ctenophore (Beroe)' : 'ctenophore', oddity,
+    glow: { lit: light(0.78, 0.2, neonHue, neonSeed ? 2.2 : 1), neon: neonSeed ? 1.8 + 1.2 * unitAt(pk, 80, 4) : 0.7 },
   };
-  head(0.035, 1);
-  if (oddity === 'doubled') head(0.965, -1);
-  if (family === 'dorid') {
-    // The gill rosette round the anus, near the back of the mantle: feathered plumes.
-    const n = 6 + Math.floor(P.fringe * 4.999), wg = high * 0.5;
-    const hub = slug.sample(0.8, up, newSample());
-    for (let k = 0; k < n; k++) {
-      const psi = (k / n) * TAU + rph;
+}
+
+/**
+ * Salps (Salpa, Cyclosalpa, Thalia): clear barrel zooids ringed by muscle bands, each with a
+ * bright gut nucleus, budded in a chain that swims by jetting, each barrel a beat after the
+ * one before. Real chains are straight or wound into wheels; altered: a double chain, barrels
+ * of two sizes with crowns, a helix, a closed ring of barrels end to end.
+ */
+function salp(genome: Genome, pk: number, oddity: Oddity): Plan {
+  const P = genome.plan;
+  const layout = oddity === 'true' ? (P.reach < 0.5 ? 'chain' : 'wheel') : oddity === 'doubled' ? 'double' : oddity === 'branching' ? 'helix' : oddity === 'coiled' ? 'ring' : 'chain';
+  const count = layout === 'wheel' ? 7 + Math.floor(P.count * 5.999) : layout === 'ring' ? 10 + Math.floor(P.count * 6.999) : 6 + Math.floor(P.count * 7.999);
+  const Lz = (0.85 + 0.35 * P.size) * (layout === 'wheel' || layout === 'ring' ? 0.8 : 1), Rz = Lz * (0.26 + 0.08 * P.flare);
+  const bands = 5 + Math.floor(P.ribs * 4.999), bandDepth = Rz * 0.05;
+  const prof: { x: number; r: number }[] = [];
+  const NB = 36;
+  // A barrel with siphons: blunt ends dimpled in at each pole.
+  for (let k = 0; k <= NB; k++) {
+    const t = k / NB, e = Math.abs(2 * t - 1);
+    const r = k === 0 || k === NB ? 0 : Rz * (1 - e ** 3.4) ** (1 / 3.4);
+    prof.push({ x: Lz * t - (k === 0 ? -0.06 * Lz : k === NB ? 0.06 * Lz : 0), r });
+  }
+  const gutAt = 0.22, gutAround = 0;
+  const zooid = (centre: Vector3, axis: Vector3, k: number, scaleBy: number): Part => {
+    const A = axis.clone().normalize();
+    const origin = centre.clone().addScaledVector(A, (-Lz * scaleBy) / 2);
+    const part = revolvePart({
+      role: 'body', origin, axis: A, profile: prof.map((pt) => ({ x: pt.x * scaleBy, r: pt.r * scaleBy })), rows: 48, sides: 36,
+      relief: (_u, _a, x) => {
+        const t = x / (Lz * scaleBy);
+        const f = (t * (bands + 1)) % 1;
+        return bandDepth * scaleBy * Math.exp(-(((f - 0.5) / 0.09) ** 2)) * smooth(0.08, 0.2, t) * (1 - smooth(0.8, 0.92, t));
+      },
+      thick: () => Rz * scaleBy, free: () => 1,
+    });
+    const own = part.sample;
+    // The chain's order is the place along the creature: the jet pulse runs down it.
+    part.sample = (u, a, out) => { own(u, a, out); out.g = (k + 0.5) / count; return out; };
+    part.ownG = true;
+    part.aux = (u, a, out) => {
+      const da = Math.atan2(Math.sin(a - gutAround), Math.cos(a - gutAround));
+      out[0] = 1.3 * Math.exp(-(((u - gutAt) / 0.08) ** 2) - (da / 0.55) ** 2) + 0.08 * Math.exp(-(((u - 0.5) / 0.3) ** 2));
+      out[1] = 0; out[2] = 0; out[3] = 0;
+    };
+    return part;
+  };
+  const parts: Part[] = [];
+  const ph = unitAt(pk, 85, 0) * TAU, tilt = 0.35 + 0.35 * P.lean;
+  const size = (k: number) => (oddity === 'mixed' && k % 2 === 1 ? 0.7 : 1);
+  for (let k = 0; k < count; k++) {
+    const f = count > 1 ? k / (count - 1) : 0.5, sb = size(k);
+    if (layout === 'chain' || layout === 'double') {
+      // Side by side along a gentle arc, axes parallel and oblique to the chain.
+      const span = (count - 1) * Rz * 1.9;
+      const x = (f - 0.5) * span, bend = 0.25 * span * (P.lean - 0.5);
+      const c = V(x, bend * (1 - (2 * f - 1) ** 2), 0);
+      if (layout === 'double') c.z += (k % 2 ? 1 : -1) * Rz * 1.05;
+      const a = V(Math.sin(tilt) * (layout === 'double' && k % 2 ? -1 : 1), 0.15, Math.cos(tilt)).normalize();
+      parts.push(zooid(c, a, k, sb));
+    } else if (layout === 'wheel') {
+      // Cyclosalpa: a whorl of barrels round a hub, each pointing outwards.
+      const th = ph + (k / count) * TAU, rIn = (count * Rz * 1.1) / Math.PI;
+      const d = V(Math.cos(th), Math.sin(th), 0.12 * Math.sin(3 * th)).normalize();
+      parts.push(zooid(d.clone().multiplyScalar(rIn + Lz * 0.5), d, k, sb));
+    } else if (layout === 'helix') {
+      const th = ph + f * TAU * (1.2 + 0.6 * P.rise), rH = Lz * 0.55;
+      const d = V(Math.cos(th), 0, Math.sin(th));
+      parts.push(zooid(d.clone().multiplyScalar(rH + Lz * 0.5).add(V(0, (f - 0.5) * count * Rz * 1.2, 0)), d.add(V(0, 0.3, 0)), k, sb));
+    } else {
+      // A closed ring of barrels end to end.
+      const rR = (count * Lz * 1.02) / TAU, th = ph + (k / count) * TAU;
+      parts.push(zooid(V(Math.cos(th) * rR, Math.sin(th) * rR, 0), V(-Math.sin(th), Math.cos(th), 0.08), k, sb));
+    }
+  }
+  let top = -Infinity, bottom = Infinity;
+  const s = newSample();
+  for (const part of parts) for (let u = 0; u <= 1; u += 0.05) { part.sample(u, Math.PI / 2, s); top = Math.max(top, s.py); bottom = Math.min(bottom, s.py); }
+  const body = new Body(parts, { origin: V(0, top, 0), dir: V(0, -1, 0), length: Math.max(top - bottom, 0.5) });
+  const rings: Ring[] = [];
+  parts.forEach((part, k) => {
+    const rp = part as ReturnType<typeof revolvePart>;
+    // The nucleus: a bright bead on the gut, in the accent colour, alight.
+    const wn = Rz * size(k) * 0.55;
+    rings.push({ part: k, u: gutAt, count: 1, phase: gutAround, kind: 'bead', slot: 3, tone: 3, width: wn, length: wn, ragged: 0, axis: (at, o3) => { o3[0] = at.nx; o3[1] = at.ny; o3[2] = at.nz; } });
+    if (oddity === 'mixed' && k % 2 === 0) {
+      // A crown of short fingers round the oral siphon of every other barrel.
+      const wf = Rz * 0.16;
       rings.push({
-        part: 0, u: 0.8 + 0.07 * Math.cos(psi), count: 1, phase: up + 0.62 * Math.sin(psi), kind: 'plume', slot: 2, tone: 1.6, width: wg,
-        length: ringLength('plume', wg, high * (1.8 + 1.2 * P.reach)), ragged: 0.1, motion: flick,
-        axis: (at, out) => {
-          const dx = at.px - hub.px, dy = at.py - hub.py, dz = at.pz - hub.pz, l = Math.hypot(dx, dy, dz) || 1;
-          out[0] = at.nx + (0.9 * dx) / l; out[1] = at.ny + (0.9 * dy) / l + 0.3; out[2] = at.nz + (0.9 * dz) / l; unitVec(out);
-        },
+        part: k, u: rp.uOf(NB - 3), count: 8, phase: unitAt(pk, 86, k) * TAU, kind: 'finger', slot: 2, tone: 2, width: wf,
+        length: ringLength('finger', wf, Rz * 0.9), ragged: 0.2, motion: ORGAN_MOTION.flick,
+        axis: (at, o3) => { o3[0] = at.nx + at.tx * 0.6; o3[1] = at.ny + at.ty * 0.6; o3[2] = at.nz + at.tz * 0.6; unitVec(o3); },
+      });
+    }
+  });
+  const zones: Zone[] = [{ kind: null, slot: 0, carpet: false }];
+  const zoneAt = (_s: SurfaceSample, _u: number, _a: number, out: number[]) => { out[0] = 1; };
+  const gutHue = oddity === 'true' ? 40 + 30 * unitAt(pk, 85, 1) : unitAt(pk, 85, 2) * 360;
+  return {
+    kind: 'drifter', mode: 'jet', body, zones, zoneAt, rings, frills: [], budget: 200, room: false, livery: 'glass',
+    motion: { axis: [0, 1, 0], beat: { rate: 0.6, around: 0, along: 0, amp: 0.4, power: 0.4 } }, family: `salp (${layout})`, oddity,
+    glow: { lit: light(0.66, oddity === 'true' ? 0.16 : 0.24, gutHue, 1.5) },
+  };
+}
+
+/**
+ * Sea angel (Clione limacina): a clear spindle of a body, head and neck in front, two wings at
+ * the neck rowing in a figure of eight, small horns on the head and an orange gut glowing in the
+ * trunk. Lies along x, head at +x. Altered: two pairs of wings, the six orange buccal cones
+ * everted (Clione does this to seize its prey), feathered wings, a tail rolled into a spiral.
+ */
+function seaAngel(genome: Genome, pk: number, oddity: Oddity): Plan {
+  const P = genome.plan;
+  const L = 2.8 + 0.9 * P.size, Rmax = L * (0.12 + 0.04 * P.flare);
+  const pts: Vector3[] = [];
+  const N = 72, sway = unitAt(pk, 87, 0) * TAU;
+  for (let i = 0; i <= N; i++) {
+    const t = i / N;
+    let x = L * (0.5 - t), y = 0.06 * L * Math.sin(Math.PI * t + sway) * t;
+    if (oddity === 'coiled' && t > 0.6) {
+      // The tail rolls up under the body.
+      const s = (t - 0.6) / 0.4, R0 = 0.4 * L * 0.4, th = s * 1.6 * Math.PI;
+      const x0 = L * (0.5 - 0.6);
+      x = x0 - R0 * Math.sin(th) * (1 - 0.35 * s);
+      y = -R0 * (1 - Math.cos(th)) * (1 - 0.35 * s);
+    }
+    pts.push(V(x, y, 0));
+  }
+  const env = (u: number) => Math.sqrt(smooth(0, 0.07, u)) * (0.74 * Math.exp(-(((u - 0.1) / 0.085) ** 2)) + Math.exp(-(((u - 0.45) / 0.2) ** 2))) * (1 - u) ** 0.35;
+  const bodyPart = tubePart({ role: 'body', points: pts, rows: 120, sides: 56, radius: (u) => Math.max(Rmax * env(u), 0.008), free: () => 1 });
+  // The gut, orange-red through the clear trunk; altered animals glow in another colour.
+  bodyPart.aux = (u, _a, out) => { out[0] = Math.exp(-(((u - 0.47) / 0.075) ** 2)) + 0.12 * Math.exp(-(((u - 0.1) / 0.04) ** 2)); out[1] = 0; out[2] = 0; out[3] = 0; };
+  const body = new Body([bodyPart], { origin: pts[0].clone(), dir: V(-1, 0, 0), length: L });
+  const rings: Ring[] = [];
+  const wing = ORGAN_MOTION.wing;
+  const pairs = oddity === 'doubled' ? 2 : 1;
+  // Branching: each wing split into two lobes fanned apart, like a forked fin.
+  const lobesPer = oddity === 'branching' ? 2 : 1;
+  for (let w = 0; w < pairs; w++) {
+    // Just behind the neck, where the trunk is broad enough to hold both roots apart.
+    const u = (lobesPer > 1 ? 0.37 : 0.31) + 0.11 * w, ww = Rmax * (1.3 - 0.35 * w) * (lobesPer > 1 ? 0.6 : 1);
+    for (const side of [-1, 1]) for (let l = 0; l < lobesPer; l++) {
+      const fan = lobesPer > 1 ? (l - 0.5) * 0.9 : 0;
+      const want = V(0, 0.2, side).normalize();
+      rings.push({
+        part: 0, u: u + 0.15 * fan, count: 1, phase: aroundToward(bodyPart, u, want), kind: 'lappet', slot: 1, tone: oddity === 'true' ? 0 : 1.4, motion: wing, width: ww,
+        length: ringLength('lappet', ww, ww * (1.3 + 0.4 * P.reach)), ragged: 0,
+        // Raised in a V, so the wings show from the side as well as from above.
+        axis: (_at, o3) => { o3[0] = -0.15 - 0.6 * w + 1.2 * fan; o3[1] = 0.75; o3[2] = side; unitVec(o3); },
       });
     }
   }
-  // Ripples travel back along the margin (Pseudoceros swims this way), two or three waves a
-  // body length at about a hertz; cerata sway in a slower wave along the back.
-  const motion: MotionSpec = {
-    axis: [1, 0, 0],
-    beat: { rate: 0.22 + 0.15 * P.lean, around: 0, along: 1.5 + P.fringe, amp: 0.45, power: 0.5 },
-    margin: { amp: family === 'flatworm' ? 0.09 * half : family === 'dorid' ? 0.06 * half : 0, waves: 2 + P.ribs, length: L, rate: 0.5 + 0.5 * P.reach, half },
+  // Two small horns on the head (cephalic tentacles), leaning forwards.
+  const hw = Rmax * 0.22;
+  for (const side of [-1, 1]) {
+    rings.push({
+      part: 0, u: 0.05, count: 1, phase: aroundToward(bodyPart, 0.05, V(0.4, 1, side * 0.8).normalize()), kind: 'finger', slot: 2, tone: 2, width: hw,
+      length: ringLength('finger', hw, Rmax * 0.8), ragged: 0,
+      axis: (_at, o3) => { o3[0] = 0.6; o3[1] = 0.8; o3[2] = side * 0.45; unitVec(o3); },
+    });
+  }
+  if (oddity === 'mixed') {
+    // Six buccal cones everted from the mouth, orange and alight.
+    const wc = Rmax * 0.14;
+    for (let k = 0; k < 6; k++) {
+      const psi = (k / 6) * TAU;
+      rings.push({
+        part: 0, u: 0.03, count: 1, phase: aroundToward(bodyPart, 0.03, V(0.3, Math.cos(psi), Math.sin(psi)).normalize()), kind: 'finger', slot: 2, tone: 3, width: wc,
+        length: ringLength('finger', wc, Rmax * 1.5), ragged: 0.1, motion: ORGAN_MOTION.flick,
+        axis: (_at, o3) => { o3[0] = 1; o3[1] = 0.55 * Math.cos(psi); o3[2] = 0.55 * Math.sin(psi); unitVec(o3); },
+      });
+    }
+  }
+  const zones: Zone[] = [{ kind: null, slot: 0, carpet: false }];
+  const zoneAt = (_s: SurfaceSample, _u: number, _a: number, out: number[]) => { out[0] = 1; };
+  const gutHue = oddity === 'true' ? 32 + 14 * unitAt(pk, 87, 1) : unitAt(pk, 87, 2) * 360;
+  return {
+    kind: 'drifter', mode: 'drift', body, zones, zoneAt, rings, frills: [], budget: 200, room: false, livery: 'glass',
+    motion: { axis: [0, 1, 0], beat: { rate: 0.9 + 0.8 * P.lean, around: 0, along: 0, amp: 1.1, power: 0.5 } }, family: 'sea angel', oddity,
+    glow: { lit: light(0.62, 0.2, gutHue, 1.1) },
   };
-  return { kind: 'nudibranch', mode: 'drift', body, zones, zoneAt, rings, frills: [], budget: family === 'aeolid' ? 380 + 300 * o.density : 700 + 500 * o.density, room: true, motion, family, oddity };
+}
+
+function drifter(genome: Genome, pk: number): Plan {
+  const family = readTable(DRIFTER_FAMILIES, genome.plan.family);
+  const oddity = readTable(DRIFTER_ODDITIES, genome.plan.oddity);
+  if (family === 'ctenophore') return ctenophore(genome, pk, oddity);
+  if (family === 'salp') return salp(genome, pk, oddity);
+  return seaAngel(genome, pk, oddity);
 }
 
 export function buildPlan(genome: Genome, key: number): Plan {
@@ -1402,7 +1724,7 @@ export function buildPlan(genome: Genome, key: number): Plan {
     case 'urchin': return urchin(genome, pk);
     case 'frond': return frond(genome, pk);
     case 'spiral': return spiral(genome, pk);
-    case 'nudibranch': return nudibranch(genome, pk);
+    case 'drifter': return drifter(genome, pk);
     default: return swimmer(genome);
   }
 }

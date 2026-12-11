@@ -1,8 +1,8 @@
 import { Color, DoubleSide } from 'three/webgpu';
 import { FleshMaterial } from './flesh';
-import { Fn, atan, attribute, cos, cross, float, fwidth, length, max, min, mix, mx_noise_float, normalLocal, normalize, positionGeometry, select, sin, smoothstep, uniform, vec4, vertexStage } from 'three/tsl';
+import { Fn, abs, atan, attribute, clamp, cos, cross, dot, float, fract, fwidth, length, max, min, mix, mx_noise_float, normalLocal, normalView, normalize, positionGeometry, positionViewDirection, pow, select, sin, smoothstep, step, uniform, vec3, vec4, vertexStage } from 'three/tsl';
 import { livery, liveryAt, setLivery, wear } from './livery';
-import { bodyPoint, elementPoint, sway } from '../motion/sway';
+import { beatCycles, bodyPoint, curlPoint, elementPoint, sway } from '../motion/sway';
 import type { PatternGene } from '../genome/genome';
 import type { Palette } from './palette';
 import type { N } from '../tsl';
@@ -22,7 +22,21 @@ export const look = {
   /** How much light crosses the flesh. */
   translucency: uniform(1),
   wet: uniform(0.4),
+  /** Light the body gives off where its `aux` glow is set (a gut through clear flesh), linear. */
+  lit: uniform(new Color(0, 0, 0)),
+  /** Strength of the comb plates' diffraction colours (0 none). */
+  neon: uniform(0),
 };
+
+/** Light of a plan's own (plans.ts Plan.glow): reset for every creature. */
+export function setGlow(glow?: { lit?: [number, number, number]; neon?: number }) {
+  const c = glow?.lit ?? [0, 0, 0];
+  look.lit.value.setRGB(c[0], c[1], c[2]);
+  look.neon.value = glow?.neon ?? 0;
+}
+
+/** A fully saturated hue (0..1 round the wheel), the colours a diffraction grating throws. */
+const spectrum = (h: N): N => clamp(abs(fract(vec3(h).add(vec3(0, 2 / 3, 1 / 3))).mul(6).sub(3)).sub(1), 0, 1);
 
 export function setLook(palette: Palette, pattern: PatternGene) {
   look.skin.value.copy(palette.skin);
@@ -57,7 +71,8 @@ export function bodyMaterial(): FleshMaterial {
   const material = flesh();
   const along = attribute('along', 'vec2') as N;
   const part = attribute('part', 'vec2') as N;
-  material.positionNode = bodyPoint(positionGeometry, along.x, attribute('centre', 'vec3'), part.x);
+  const aux = attribute('aux', 'vec4') as N;
+  material.positionNode = bodyPoint(curlPoint(positionGeometry, attribute('centre', 'vec3'), aux), along.x, attribute('centre', 'vec3'), part.x);
   const mottle = mx_noise_float(positionGeometry.mul(9)).mul(0.5).add(0.5);
   const slow = drift(positionGeometry);
   // How far this point stands from its part's axis against the part's thickness: near 3 at a
@@ -78,6 +93,8 @@ export function bodyMaterial(): FleshMaterial {
   const open = attribute('shade', 'float') as N;
   material.aoNode = open.mul(0.85).add(0.15);
   material.colorNode = (material.colorNode as N).mul(open.mul(0.15).add(0.85));
+  // A gut or a lantern seen through the flesh: unclamped, so out of focus it opens into a disc.
+  material.emissiveNode = (look.lit as N).mul(aux.x);
   return material;
 }
 
@@ -148,6 +165,18 @@ export function coatMaterial(): FleshMaterial {
   // Light reaching down a cavity falls off with its depth in inner radii.
   const cavity = float(1).div(form.y.mul(0.9).add(1));
   material.aoNode = open.mul(0.9).add(0.1).mul(cavity);
+  // Light of their own. Comb plates (organ motion 5) diffract: a saturated hue that slides with
+  // the angle of view and down the row with the beat, brightest on the power stroke. Organs of
+  // tone 3 are lanterns in the accent colour. Both unclamped, so they open into discs.
+  const motion = attribute('iMotion', 'float') as N;
+  const comb = step(4.5, motion).mul(step(motion, 5.5));
+  const cycles = beatCycles(sway.time as N, along, params.w);
+  const view = dot(normalView, positionViewDirection);
+  const hue = view.mul(1.6).add(along.x.mul(2.3)).add(cycles.mul(0.35)).add(grad.mul(0.4));
+  const flash = float(1).sub(smoothstep(0, 0.45, fract(cycles))).mul(0.65).add(0.35);
+  const neon = pow(spectrum(hue), vec3(1.6)).mul(look.neon).mul(flash).mul(comb);
+  const lantern = (look.tip as N).mul(smoothstep(2.5, 3, own.x)).mul(smoothstep(0.55, 1, grad)).mul(2.4);
+  material.emissiveNode = neon.add(lantern);
   return material;
 }
 

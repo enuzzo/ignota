@@ -64,6 +64,12 @@ export interface Part {
   ownG?: boolean;
   /** Elements on this part also measure their room against the part itself (valleys between balls). */
   selfRoom?: boolean;
+  /**
+   * Extra per-vertex values of the body mesh (attribute `aux`), at (u, around): light the flesh
+   * gives off (a gut glowing through clear tissue), and a curl (weight along a tendril, then the
+   * distance from the y axis and the height of the point it curls about). Zero when absent.
+   */
+  aux?(u: number, around: number, out: number[]): void;
 }
 
 const TAU = Math.PI * 2;
@@ -94,6 +100,8 @@ export interface TubeOptions {
   sides?: number;
   /** Piece index reported in samples. */
   k?: number;
+  /** Balls down the axis for the signed distance (default 48): long thin tubes need more. */
+  balls?: number;
 }
 
 /** A tube swept along a polyline, frames carried by parallel transport, u by arc length. */
@@ -150,7 +158,7 @@ export function tubePart(o: TubeOptions): Part {
   };
   // Distance: a union of balls down the axis (exact enough near the skin).
   const balls: number[] = [];
-  const BALLS = 48;
+  const BALLS = o.balls ?? 48;
   let cx = 0, cy = 0, cz = 0;
   for (let i = 0; i <= BALLS; i++) {
     const u = i / BALLS, [j, f] = at(u), a = j * 3, b = Math.min(j + 1, n - 1) * 3;
@@ -461,15 +469,16 @@ export class Body {
 /**
  * The body mesh: every part's grid, merged. Attributes: position, normal, `centre` (the point
  * the flesh contracts towards), `along` (place along the creature, angle round the part),
- * `part` (freedom, thickness).
+ * `part` (freedom, thickness), `aux` (glow, curl weight, curl pivot: see Part.aux).
  */
 export function bodyMesh(body: Body): BufferGeometry {
   let count = 0, indices = 0;
   for (const p of body.parts) { count += (p.rows + 1) * (p.sides + 1); indices += p.rows * p.sides * 6; }
   const position = new Float32Array(count * 3), normal = new Float32Array(count * 3), centre = new Float32Array(count * 3);
-  const along = new Float32Array(count * 2), part = new Float32Array(count * 2);
+  const along = new Float32Array(count * 2), part = new Float32Array(count * 2), aux = new Float32Array(count * 4);
   const index = new Uint32Array(indices);
   const s = newSample();
+  const extra = [0, 0, 0, 0];
   let v = 0, w = 0;
   body.parts.forEach((p, pi) => {
     const base = v;
@@ -483,6 +492,7 @@ export function bodyMesh(body: Body): BufferGeometry {
         centre.set([s.cx, s.cy, s.cz], v * 3);
         along.set([s.g, around], v * 2);
         part.set([s.f, s.r], v * 2);
+        if (p.aux) { p.aux(u, around, extra); aux.set(extra, v * 4); }
         v++;
       }
     }
@@ -498,6 +508,7 @@ export function bodyMesh(body: Body): BufferGeometry {
   geometry.setAttribute('centre', new BufferAttribute(centre, 3));
   geometry.setAttribute('along', new BufferAttribute(along, 2));
   geometry.setAttribute('part', new BufferAttribute(part, 2));
+  geometry.setAttribute('aux', new BufferAttribute(aux, 4));
   geometry.setIndex(new BufferAttribute(index, 1));
   return geometry;
 }

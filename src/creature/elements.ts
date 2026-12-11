@@ -19,8 +19,9 @@ import { BufferAttribute, BufferGeometry } from 'three/webgpu';
 export type ElementKind =
   | 'straw' | 'cup' | 'trumpet' | 'finger' | 'spine' | 'knob' | 'bead' | 'drum'
   | 'paddle' | 'bristle' | 'rod' | 'tentacle' | 'cilia' | 'frond' | 'grain' | 'lappet'
-  // 2026-12-10, real families (docs/FAUNA-NOTES.md): bubble-tip tentacle, pinnate radiole, ceras.
-  | 'flask' | 'plume' | 'ceras';
+  // 2026-12-10, real families (docs/FAUNA-NOTES.md): bubble-tip tentacle, pinnate radiole.
+  // (The ceras of the sea slugs went with them on 2026-12-11.)
+  | 'flask' | 'plume';
 
 export type Detail = 'full' | 'light';
 
@@ -341,24 +342,7 @@ function flask(aspect: number, detail: Detail): BufferGeometry {
 }
 
 /**
- * Ceras of an aeolid sea slug: a spindle widest a third of the way up, tapering to a pale
- * knob (the cnidosac) at its end. Radius 1 at the widest.
- */
-function ceras(aspect: number, detail: Detail): BufferGeometry {
-  const H = 2 * aspect, knob = 0.34, top = H - knob;
-  const pts: Point[] = [];
-  const n = pick(detail, 10, 6);
-  for (let k = 0; k <= n; k++) {
-    const t = k / n;
-    pts.push({ r: 0.62 + 0.38 * smooth(0, 0.32, t) - 0.62 * smooth(0.36, 0.94, t), h: t * top, grad: 0.85 * t });
-  }
-  // The knob: a little ball on the narrow end, wholly tip colour.
-  pts.push(...arc(0, top, knob, -Math.PI / 2.6, Math.PI / 2, pick(detail, 6, 4), { grad: 1 }));
-  return mesh([lathe(pts, { height: H, sides: sidesFor(detail, 12, 7) })]);
-}
-
-/**
- * Pinnate radiole (fan worm, sea pen leaf, feather star arm): a slender core with two rows of
+ * Pinnate radiole (serpulid crown, feather star arm): a slender core with two rows of
  * pinnules in one plane, leaning towards the tip and shortening up it. Radius 1 is the reach
  * of the longest pinnule, so the feather's span is its width.
  */
@@ -472,7 +456,6 @@ export const ELEMENTS: Record<ElementKind, ElementDef> = {
   frond: { variants: [3.5], stretch: [2.5, 4.5], stiff: 0, spacing: 1.8, fill: 0.85, sink: 0.4, capsule: { from: 0, to: 1, shaft: 0.3, head: 1, headFrom: 0, headTo: 0.5 }, shadow: true },
   lappet: { variants: [1.6, 2.6], stretch: [1.2, 3], stiff: 0.2, spacing: 1.3, fill: 1, sink: 0.25, capsule: { from: 0, to: 1, shaft: 0.5, head: 0.9, headFrom: 0, headTo: 0.8 }, shadow: true },
   flask: { variants: [5, 8], stretch: [4, 9.5], stiff: 0.05, spacing: 1.2, fill: 0.85, sink: 0.35, capsule: { from: 0, to: 1, shaft: 0.6, head: 1, headFrom: 0.65, headTo: 0.82 }, shadow: true },
-  ceras: { variants: [3.5, 5.5], stretch: [2.8, 6.5], stiff: 0.08, spacing: 1.05, fill: 0.9, sink: 0.3, capsule: { from: 0, to: 1, shaft: 1, head: 0.55, headFrom: 0.4, headTo: 1 }, shadow: true },
   plume: { variants: [7, 14], stretch: [5, 18], stiff: 0.12, spacing: 1, fill: 0.8, sink: 0.15, capsule: { from: 0, to: 1, shaft: 0.75, head: 0.45, headFrom: 0, headTo: 1 }, shadow: true },
   grain: { variants: [1], stretch: null, stiff: 1, spacing: 1, fill: 1, sink: 0, capsule: { from: 0.32, to: 0.32, shaft: 1, head: 1, headFrom: 0, headTo: 1 }, shadow: false },
 };
@@ -496,7 +479,6 @@ export function elementGeometry(kind: ElementKind, variant: number, detail: Deta
     case 'tentacle': return tentacle(aspect, detail);
     case 'lappet': return lappet(aspect, detail);
     case 'flask': return flask(aspect, detail);
-    case 'ceras': return ceras(aspect, detail);
     case 'plume': return plume(aspect, detail);
     case 'cilia': return fromRadius(cilia, pick(detail, 5, 3), sidesFor(detail, 8, 4));
     case 'frond': return fromRadius(frond, pick(detail, 14, 8), sidesFor(detail, 16, 8), 0.22);
