@@ -350,7 +350,10 @@ export function frillMaterial(): FleshMaterial {
   const fold = attribute('fold', 'vec4') as N, T = attribute('ftan', 'vec3') as N, S = attribute('normal', 'vec3') as N;
   const along = attribute('along', 'vec2') as N, part = attribute('part', 'vec2') as N;
   material.positionNode = Fn(() => {
-    const phase = fold.y.add(sin(sway.time.mul(0.6).add(fold.y.mul(0.37))).mul(0.25));
+    // A wave travels tailward down each sheet at 2.5 times the body's stroke, as a ribbon fin's
+    // does (docs/library/marine-locomotion.md, A1: fold.y grows from the head end), over a slow
+    // breathing of its own. Animals that do not stroke keep only the breathing.
+    const phase = fold.y.sub((sway.stroke.x as N).mul(2.5)).add(sin(sway.time.mul(0.6).add(fold.y.mul(0.37))).mul(0.15));
     const folded = (positionGeometry as N).add(S.mul(fold.x.mul(sin(phase))));
     const O = cross(S, T);
     normalLocal.assign(normalize(S.sub(T.mul(fold.z.mul(cos(phase)))).sub(O.mul(fold.w.mul(sin(phase))))));
