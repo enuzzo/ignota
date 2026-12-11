@@ -402,9 +402,9 @@ function lanterns(rand: Rand, genome: Genome): Built {
   // The stem as in the reference: pale clear gel, lit along its edges, never a dark rod.
   flora.glass.value = 0.35;
   flora.stalkTip.value = 0;
-  // Greener, teal moss (owner, round 5: too brown); the heart's orange pooled on it only faintly, so
-  // the glow does not turn it brown, and the leaves cold blue above it.
-  ground({ moss: oklch(0.56, 0.11, 165), moss2: oklch(0.46, 0.09, 180), stone: oklch(0.42, 0.015, 250), seta: oklch(0.45, 0.08, 190), pool: 0.6, poolReach: 0.35 });
+  // Teal moss (owner, round 5: too brown), with the heart's glow pooled warm on it as in round 5
+  // (owner, soil review: "more lit"); the leaves stay cold blue above it.
+  ground({ moss: oklch(0.56, 0.11, 165), moss2: oklch(0.46, 0.09, 180), stone: oklch(0.42, 0.015, 250), seta: oklch(0.45, 0.08, 190), pool: 1.6, poolReach: 0.45 });
   return { parts, still: [still(mergeGeometries(stems), mats.wax)], outline, palette, roots, carpet: { shoots: 30000, reach: 2, height: 0.045, stones: 30, grit: 400, setae: 28 } };
 }
 
@@ -560,7 +560,7 @@ function tufts(rand: Rand, genome: Genome): Built {
   // the young ones stay pinker.
   flora.young.value.copy(oklch(0.74, 0.15, 0));
   flora.mature.value.copy(oklch(0.82, 0.12, 215));
-  ground({ moss: oklch(0.62, 0.13, 110), moss2: oklch(0.35, 0.08, 20), stone: oklch(0.38, 0.02, 60), seta: oklch(0.5, 0.15, 10), pool: 1.2, poolReach: 0.45 });
+  ground({ moss: oklch(0.55, 0.13, 150), moss2: oklch(0.42, 0.1, 160), stone: oklch(0.38, 0.02, 60), seta: oklch(0.5, 0.15, 10), pool: 1.2, poolReach: 0.45 });
   return { parts, still: [still(mergeGeometries(stems), mats.stalk)], outline, palette, roots, carpet: { shoots: 30000, reach: 1.8, height: 0.05, stones: 24, grit: 400, setae: 0, hummock: 0.13, sprouts: 26 } };
 }
 
