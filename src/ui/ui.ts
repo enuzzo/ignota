@@ -147,6 +147,22 @@ export function initUi(actions: Actions) {
   const copy = async () => { if (await actions.copyLink()) flash($('link')); };
   $('link').addEventListener('click', copy);
 
+  // Real full screen (the whole page, chrome included). Safari on iPad still wants the prefix;
+  // where the API is missing (iPhone Safari) the button is not shown at all.
+  const doc = document as Document & { webkitFullscreenElement?: Element; webkitExitFullscreen?: () => void; webkitFullscreenEnabled?: boolean };
+  const root = document.documentElement as HTMLElement & { webkitRequestFullscreen?: () => void };
+  const fullOn = () => Boolean(doc.fullscreenElement ?? doc.webkitFullscreenElement);
+  const fullscreen = () => {
+    if (fullOn()) void (doc.exitFullscreen ? doc.exitFullscreen() : doc.webkitExitFullscreen?.());
+    else if (root.requestFullscreen) void root.requestFullscreen({ navigationUI: 'hide' }).catch(() => undefined);
+    else root.webkitRequestFullscreen?.();
+  };
+  if (!(doc.fullscreenEnabled || doc.webkitFullscreenEnabled)) $('full').hidden = true;
+  $('full').addEventListener('click', fullscreen);
+  const markFull = () => body.classList.toggle('full', fullOn());
+  document.addEventListener('fullscreenchange', markFull);
+  document.addEventListener('webkitfullscreenchange', markFull);
+
   window.addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const k = e.key.toLowerCase();
@@ -159,6 +175,7 @@ export function initUi(actions: Actions) {
     else if (k === '[') setStop(stopIndex - 1);
     else if (k === ']') setStop(stopIndex + 1);
     else if (k === 'f') nextFocal();
+    else if (k === 'enter' && !(e.target instanceof HTMLButtonElement)) fullscreen();
   });
   // Buttons keep the focus after a click: Space must make a species, not press them again.
   document.querySelectorAll('button').forEach((b) => b.addEventListener('keydown', (e) => { if ((e as KeyboardEvent).key === ' ') e.preventDefault(); }));

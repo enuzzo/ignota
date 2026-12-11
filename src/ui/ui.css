@@ -169,3 +169,7 @@ body.sheet #sheet > * { opacity: 1; transition-delay: 0.25s; }
 @media (prefers-reduced-motion: reduce) {
   .chrome, #stage, #sheet, #sheet > * { transition: none; }
 }
+/* Full screen: the arrows point out, and in once the page fills the screen. */
+#full .out { display: none; }
+body.full #full .in { display: none; }
+body.full #full .out { display: inline; }
