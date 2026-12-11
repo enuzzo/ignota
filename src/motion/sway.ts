@@ -59,12 +59,11 @@ export const sway = {
  * 2: flick in its own plane (radioles, pinnules, crinoid arms).
  * 3: a cantilever in oscillating flow, curling in to feed now and then (anemone tentacles).
  * 4: sways along the body with a wave running down it (polyps along a knotted tube).
- * 5: comb plate: a metachronal beat along the body's axis (down a ctenophore's comb row), and
- *    the plate shimmers in diffraction colours (material.ts).
+ * 5: retired (the ctenophore's comb plate, 2026-12-11).
  * 6: wing: up and down about the beat axis with a fore and aft sweep along +x at twice the
  *    rate, a figure of eight (sea angel).
  */
-export const ORGAN_MOTION = { beat: 1, flick: 2, surge: 3, sway: 4, comb: 5, wing: 6 } as const;
+export const ORGAN_MOTION = { beat: 1, flick: 2, surge: 3, sway: 4, wing: 6 } as const;
 
 /** Plan motions, in creature space. Absent parts are off. */
 export interface MotionSpec {
@@ -206,7 +205,7 @@ export const curlPoint = Fn(([rest, centre, aux]: N[]) => {
 });
 
 /** Cycles of the organ beat for an organ at `along` (place, angle round) seen at time `now`. */
-export const beatCycles = (now: N, along: N, rand: N): N =>
+const beatCycles = (now: N, along: N, rand: N): N =>
   now.mul(sway.beat.x).sub(along.y.mul(sway.beat.y).div(Math.PI * 2)).sub(along.x.mul(sway.beat.z)).add(rand.mul(0.06));
 
 /** Rotates `v` by the turn that takes unit vector `a` onto unit vector `b`. */
@@ -292,7 +291,6 @@ export function elementPoint(input: ElementInputs): { position: N; normal: N } {
   const isFlick = step(1.5, motion).mul(step(motion, 2.5));
   const isSurge = step(2.5, motion).mul(step(motion, 3.5));
   const isSway = step(3.5, motion).mul(step(motion, 4.5));
-  const isComb = step(4.5, motion).mul(step(motion, 5.5));
   const isWing = step(5.5, motion);
   const rowDir = perpTo(cross(B, radialOut), axis);
   const flickDir = perpTo(perpTo(B, axis).add(perpTo(radialOut, axis)), axis);
@@ -307,8 +305,6 @@ export function elementPoint(input: ElementInputs): { position: N; normal: N } {
     .add(flickDir.mul(stroke1).mul(isFlick))
     .add(sea.add(inward).mul(isSurge))
     .add(perpTo(B, axis).mul(sin(cycles.mul(Math.PI * 2))).mul(sway.beat.w).mul(isSway))
-    // A comb plate strokes down its row (the body's axis), fast, and recovers slowly.
-    .add(perpTo(B, axis).mul(stroke1).mul(isComb))
     // A wing rows up and down and sweeps fore and aft at twice the rate (Clione's figure of eight).
     .add(B.mul(sin(cycles.mul(Math.PI * 2))).add(vec3(1, 0, 0).mul(sin(cycles.mul(Math.PI * 4)).mul(0.45))).mul(sway.beat.w).mul(isWing));
   const push: N = eddy.add(whip).add(drag).add(touch).add(own);
