@@ -317,7 +317,7 @@ function stoneMaterial(): FleshMaterial {
   const grain = mx_noise_float((positionGeometry as N).mul(9)).mul(0.5).add(0.5);
   // Each its own tone; about one in seven a cold charcoal (burnt or wet crust, flint).
   const charcoal = smoothstep(0.84, 0.86, hash(float(instanceIndex).mul(9.1).add(0.3)));
-  m.colorNode = mix((flora.stone as N).mul(float(1).add(tone(4.7).mul(0.5))), vec3(0.045, 0.047, 0.056), charcoal).mul(grain.mul(0.35).add(0.75));
+  m.colorNode = mix((flora.stone as N).mul(float(1).add(tone(4.7).mul(0.5))), vec3(0.11, 0.105, 0.11), charcoal).mul(grain.mul(0.35).add(0.75));
   m.roughness = 0.85;
   m.radiusNode = float(0.01);
   m.glowNode = float(0.3);

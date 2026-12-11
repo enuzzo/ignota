@@ -3,7 +3,7 @@ import { fog, rangeFogFactor, uniform } from 'three/tsl';
 import type { Palette } from '../creature/palette';
 import { growMoss, type Moss } from './moss';
 import { buildGround, SURFACES, type Ground, type Surface } from './ground';
-import { LAND_RIGS, landBackdropNode, setLandBackdrop, type LandRig } from './land';
+import { LAND_RIGS, landBackdropNode, landHazeNode, setLandBackdrop, type LandRig } from './land';
 import { fill, fitShadow, key, scene, setHabitat, setStudio } from './stage';
 import type { N } from '../tsl';
 
@@ -67,8 +67,11 @@ export function enterLand(palette: Palette, radius: number, lowest: number, surf
   fitShadow(radius, shadowSize);
   setLandBackdrop({ ...r, ...own?.backdrop });
   // The haze is the backdrop itself, seen through the air: the far ground melts into exactly what
-  // lies behind it, with no line where the bed ends.
-  scene.fogNode = (fog as N)(landBackdropNode(), (rangeFogFactor as N)(fogRange.near, fogRange.far));
+  // lies behind it, with no line where the bed ends. A forest or rock backdrop (flora tuft, maw) is
+  // too dear to run on every fogged moss fragment (it halved the WebGL frame rate): there the haze
+  // is its gradient only, read at the same screen point.
+  const haze = own?.backdrop?.forest || own?.backdrop?.rocks ? landHazeNode() : landBackdropNode();
+  scene.fogNode = (fog as N)(haze, (rangeFogFactor as N)(fogRange.near, fogRange.far));
 
   if (ground) { scene.remove(ground.mesh); ground.dispose(); }
   const surface = own?.surface ?? SURFACES[Math.min(Math.floor(surfaceUnit * SURFACES.length), SURFACES.length - 1)];

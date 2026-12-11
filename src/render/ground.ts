@@ -46,7 +46,7 @@ const LOOKS: Record<Surface, SurfaceLook> = {
   stone: { colours: ['#4e4b46', '#85827a', '#b8b4aa'], roughness: 0.7, relief: 0.12, scale: 2.4, detail: 0.012, grain: 0.05 },
   soil: { colours: ['#2a1d13', '#56402d', '#8a735a'], roughness: 0.95, relief: 0.2, scale: 1, detail: 0.05, grain: 0.09 },
   sand: { colours: ['#8d7a5c', '#c2ad86', '#e2d6b8'], roughness: 0.9, relief: 0.1, scale: 2.8, detail: 0.012, grain: 0.035 },
-  crust: { colours: ['#2e2422', '#a8683f', '#d9a06a'], roughness: 0.95, relief: 0.012, scale: 0.5, detail: 0.03, grain: 0.12 },
+  crust: { colours: ['#3a2c26', '#94694b', '#c99d78'], roughness: 0.95, relief: 0.012, scale: 0.5, detail: 0.03, grain: 0.12 },
 };
 
 /** Small deterministic value noise for the geometry (CPU), smooth and tileless enough at this scale. */

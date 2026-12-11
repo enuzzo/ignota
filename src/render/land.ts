@@ -1,5 +1,5 @@
 import { Color, Vector3 } from 'three/webgpu';
-import { float, floor, fract, hash, length, mix, mx_fractal_noise_float, screenSize, screenUV, smoothstep, uniform, vec2, vec3 } from 'three/tsl';
+import { abs, atan, cameraPosition, float, floor, fract, hash, length, mix, mx_fractal_noise_float, screenSize, screenUV, smoothstep, time, uniform, vec2, vec3 } from 'three/tsl';
 import { sRGBTransferEOTF, sRGBTransferOETF } from 'three/tsl';
 import type { N } from '../tsl';
 
@@ -37,6 +37,15 @@ export interface LandRig {
   /** Far rock masses melted into the backdrop, 0 none to 1 (the left mass `rock`, the right `blot`). */
   rocks?: number;
   rock?: string;
+  /** A big blurred shrub low on the left, in front of the rocks (desert). */
+  bush?: string;
+  /**
+   * A forest far behind (0 none to 1): a three-stop gradient from the dark ground through `mid`
+   * (emerald) to `high` (teal) at the top, soft trunks, a second, denser layer of small discs
+   * low down, and all of it drifting very slowly sideways.
+   */
+  forest?: number;
+  mid?: string;
 }
 
 export const LAND_RIGS: Record<'A' | 'B' | 'C' | 'N' | 'D', LandRig> = {
@@ -89,6 +98,10 @@ export const landBackdrop = {
   warm: uniform(new Color()),
   rocks: uniform(0),
   rock: uniform(new Color()),
+  bush: uniform(new Color()),
+  bushAmount: uniform(0),
+  forest: uniform(0),
+  mid: uniform(new Color()),
 };
 
 export function setLandBackdrop(rig: LandRig) {
@@ -100,6 +113,10 @@ export function setLandBackdrop(rig: LandRig) {
   landBackdrop.warm.value.set(rig.warm ?? rig.blot);
   landBackdrop.rocks.value = rig.rocks ?? 0;
   landBackdrop.rock.value.set(rig.rock ?? rig.low);
+  landBackdrop.bush.value.set(rig.bush ?? rig.low);
+  landBackdrop.bushAmount.value = rig.bush ? 1 : 0;
+  landBackdrop.forest.value = rig.forest ?? 0;
+  landBackdrop.mid.value.set(rig.mid ?? rig.high);
 }
 
 /**
@@ -107,6 +124,24 @@ export function setLandBackdrop(rig: LandRig) {
  * large soft blotches (out-of-focus leaves and gaps of light). Mixed in display values like a
  * painted card, then back to linear light. Its low colour is the haze the ground fades into.
  */
+/**
+ * The haze the far ground melts into when the backdrop has a forest or rocks: the backdrop's
+ * gradient only, at the same screen point (no noise, no discs: it runs on every fogged fragment
+ * of the moss, and the full backdrop there cost the WebGL fallback half its frame rate).
+ */
+export function landHazeNode(): N {
+  const uv = screenUV as N;
+  const low = (sRGBTransferOETF as N)((vec3 as N)(landBackdrop.low));
+  const high = (sRGBTransferOETF as N)((vec3 as N)(landBackdrop.high));
+  const mid = (sRGBTransferOETF as N)((vec3 as N)(landBackdrop.mid));
+  let base = mix(low, high, smoothstep(0.75, 0.0, uv.y).mul(0.85));
+  const woods = mix(mix(low, mid, smoothstep(0.78, 0.42, uv.y)), high, smoothstep(0.45, 0.02, uv.y));
+  base = mix(base, woods.mul(0.85), landBackdrop.forest);
+  const rock = (sRGBTransferOETF as N)((vec3 as N)(landBackdrop.rock));
+  base = mix(base, mix(rock, low, 0.4), (landBackdrop.rocks as N).mul(smoothstep(0.3, 0.55, uv.y)));
+  return (sRGBTransferEOTF as N)(base);
+}
+
 export function landBackdropNode(): N {
   const uv = screenUV as N;
   const low = (sRGBTransferOETF as N)((vec3 as N)(landBackdrop.low));
@@ -116,25 +151,53 @@ export function landBackdropNode(): N {
   const n = (mx_fractal_noise_float as N)(vec3(uv.x.mul(2.2), uv.y.mul(1.6), 7.7), 2).mul(0.5).add(0.5);
   const blots = smoothstep(0.55, 0.85, n).mul(up).mul(0.6);
   let base = mix(low, high, up.mul(float(0.85)));
-  // Far rocks: two soft masses rising from the horizon, a gap between them where the sky shows.
-  const rockTone = mix((sRGBTransferOETF as N)((vec3 as N)(landBackdrop.rock)), blot, smoothstep(0.4, 0.62, uv.x));
-  const ridge = float(0.22).add((mx_fractal_noise_float as N)(vec3(uv.x.mul(1.3), 0.5, 3.3), 2).mul(0.3))
-    .add(smoothstep(0.38, 0.52, uv.x).mul(smoothstep(0.75, 0.6, uv.x)).mul(0.3));
-  base = mix(base, rockTone, smoothstep(ridge.sub(0.08), ridge.add(0.08), uv.y).mul(landBackdrop.rocks));
+  // Rocks (desert, round 4): layers that slide against each other as the camera turns round the
+  // plant (parallax), each farther one paler and bluer. Far: a long range of cool blue-grey cliffs
+  // with a jagged top. Near: a warm red-brown mass on the left, a gap where the pink sky shows.
+  // In front, low on the left, a big round shrub, the most blurred and the fastest to slide.
+  const turn = (atan as N)((cameraPosition as N).x, (cameraPosition as N).z);
+  const farX = uv.x.add(turn.mul(0.05)), nearX = uv.x.add(turn.mul(0.14)), bushX = uv.x.add(turn.mul(0.3));
+  const farRidge = float(0.3).add((mx_fractal_noise_float as N)(vec3(farX.mul(5), 0.5, 1.1), 3).mul(0.09))
+    .add(abs(fract(farX.mul(9)).sub(0.5)).mul(0.04));
+  const farRock = smoothstep(farRidge.sub(0.015), farRidge.add(0.015), uv.y).mul(landBackdrop.rocks);
+  base = mix(base, mix(base, blot, 0.55), farRock);
+  const nearRidge = float(0.16).add((mx_fractal_noise_float as N)(vec3(nearX.mul(1.6), 0.5, 3.3), 2).mul(0.22))
+    .add(smoothstep(0.36, 0.52, nearX).mul(smoothstep(0.86, 0.66, nearX)).mul(0.42));
+  const rockTone = (sRGBTransferOETF as N)((vec3 as N)(landBackdrop.rock))
+    .mul((mx_fractal_noise_float as N)(vec3(nearX.mul(6), uv.y.mul(9), 4.4), 2).mul(0.18).add(1));
+  base = mix(base, rockTone, smoothstep(nearRidge.sub(0.04), nearRidge.add(0.04), uv.y).mul(landBackdrop.rocks));
+  const bushAt = vec2(bushX.sub(0.1).mul((screenSize as N).x.div((screenSize as N).y)), uv.y.sub(0.5).mul(1.25));
+  const bushEdge = length(bushAt).add((mx_fractal_noise_float as N)(vec3(bushAt.mul(4), 6.1), 2).mul(0.03));
+  // Far out of focus: only big soft clumps of light and shade are left of its leaves.
+  const bushTone = (sRGBTransferOETF as N)((vec3 as N)(landBackdrop.bush))
+    .mul((mx_fractal_noise_float as N)(vec3(bushAt.mul(7), 2.7), 2).mul(0.22).add(1).sub(uv.y.sub(0.35).mul(0.6)));
+  base = mix(base, bushTone, smoothstep(0.25, 0.15, bushEdge).mul(landBackdrop.bushAmount));
+  // Forest: dark ground at the horizon, emerald in the middle, teal at the top, darker soft trunks.
+  const drift = (time as N).mul(0.0035).mul(landBackdrop.forest);
+  const mid = (sRGBTransferOETF as N)((vec3 as N)(landBackdrop.mid));
+  const woods = mix(mix(low, mid, smoothstep(0.78, 0.42, uv.y)), high, smoothstep(0.45, 0.02, uv.y));
+  const trunks = smoothstep(0.58, 0.78, (mx_fractal_noise_float as N)(vec3(uv.x.add(drift.mul(0.6)).mul(7), uv.y.mul(0.35), 5.5), 2).mul(0.5).add(0.5));
+  base = mix(base, woods.mul(float(1).sub(trunks.mul(0.45))), landBackdrop.forest);
+  const aspect = (screenSize as N).x.div((screenSize as N).y);
   // Discs: one at most per cell of a loose grid, each a soft-edged circle a little brighter at its
   // rim (the way a lens draws a far point of light), dimmer and larger towards the top.
-  const aspect = (screenSize as N).x.div((screenSize as N).y);
-  const p = vec2(uv.x.mul(aspect), uv.y).mul(float(7).div(landBackdrop.discSize));
-  const id = floor(p), f = fract(p).sub(0.5);
-  const h = hash(id.x.mul(13.1).add(id.y.mul(71.7)));
-  const h2 = hash(id.x.mul(5.3).add(id.y.mul(19.9)).add(3.1));
-  const r = h2.mul(0.18).add(0.16);
-  const d = length(f.sub(vec2(h.sub(0.5), h2.sub(0.5)).mul(0.4)));
-  const disc = smoothstep(r, r.mul(0.86), d).mul(smoothstep(r.mul(0.5), r, d).mul(0.25).add(0.75));
-  // Only whole discs: a cell whose middle sits low enough for the ground's far edge to cut it stays dark.
-  const middle = id.y.add(0.5).div(float(7).div(landBackdrop.discSize));
-  const lit = disc.mul(smoothstep(0.4, 0.8, h)).mul(landBackdrop.discs).mul(h2.mul(0.5).add(0.5)).mul(smoothstep(0.15, 0.09, middle));
-  const h3 = hash(id.x.mul(3.7).add(id.y.mul(41.3)).add(7.7));
-  const tint = mix((vec3 as N)(landBackdrop.blot), (vec3 as N)(landBackdrop.warm), smoothstep(0.82, 0.86, h3));
-  return (sRGBTransferEOTF as N)(mix(base, blot, blots)).add(tint.mul(lit.mul(2.4)));
+  const discs = (size: N, shift: N, salt: number, floorAt: N, colour: N): N => {
+    const cells = float(7).div(size);
+    const p = vec2(uv.x.mul(aspect).add(shift), uv.y).mul(cells);
+    const id = floor(p), f = fract(p).sub(0.5);
+    const h = hash(id.x.mul(13.1).add(id.y.mul(71.7)).add(salt));
+    const h2 = hash(id.x.mul(5.3).add(id.y.mul(19.9)).add(3.1 + salt));
+    const r = h2.mul(0.18).add(0.16);
+    const d = length(f.sub(vec2(h.sub(0.5), h2.sub(0.5)).mul(0.4)));
+    const disc = smoothstep(r, r.mul(0.86), d).mul(smoothstep(r.mul(0.5), r, d).mul(0.25).add(0.75));
+    // Only whole discs: a cell whose middle sits low enough for the ground's far edge to cut it stays dark.
+    const middle = id.y.add(0.5).div(cells);
+    const lit = disc.mul(smoothstep(0.4, 0.8, h)).mul(h2.mul(0.5).add(0.5)).mul(smoothstep(floorAt, floorAt.sub(0.06), middle));
+    const h3 = hash(id.x.mul(3.7).add(id.y.mul(41.3)).add(7.7 + salt));
+    return mix(colour, (vec3 as N)(landBackdrop.warm), smoothstep(0.82, 0.86, h3)).mul(lit);
+  };
+  const near = discs(landBackdrop.discSize as N, drift, 0, float(0.15).add((landBackdrop.forest as N).mul(0.15)), (vec3 as N)(landBackdrop.blot)).mul(landBackdrop.discs);
+  // The forest's second layer: smaller, denser discs, emerald, reaching lower, drifting slower.
+  const far = discs((landBackdrop.discSize as N).mul(0.5), drift.mul(0.5), 17, float(0.5), (vec3 as N)(landBackdrop.mid).mul(1.6)).mul(landBackdrop.forest).mul(0.7);
+  return (sRGBTransferEOTF as N)(mix(base, blot, blots)).add(near.add(far).mul(2.4));
 }
