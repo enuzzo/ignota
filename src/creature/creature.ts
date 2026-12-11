@@ -94,7 +94,9 @@ function coatMesh(kind: ElementKind, variant: number, list: Element[]): Mesh {
   const full = elementGeometry(kind, variant, 'full'), light = elementGeometry(kind, variant, 'light');
   for (const geometry of [full, light]) for (const [name, attribute] of Object.entries(instanced)) geometry.setAttribute(name, attribute);
   const mesh = new Mesh(full, materials!.coat);
-  mesh.userData = { elements: sorted, full: n, geometries: { full, light } };
+  // A large element's radius (the 90th percentile): what decides how big the kind looks on screen.
+  const radii = sorted.map((e) => e.radius).sort((a, b) => a - b);
+  mesh.userData = { elements: sorted, full: n, geometries: { full, light }, radius: radii[Math.floor((n - 1) * 0.9)], close: false };
   mesh.count = n;
   mesh.frustumCulled = false;
   mesh.castShadow = ELEMENTS[kind].shadow;
@@ -197,10 +199,17 @@ export function buildCreature(genome: Genome): Creature {
   // Fully open until the occlusion is worked out (see bakeOcclusion).
   body.geometry.setAttribute('shade', new BufferAttribute(new Float32Array(body.geometry.getAttribute('position').count).fill(1), 1));
   let share = 1;
+  /**
+   * Light meshes only where their facets cannot show: on a lower tier a kind switches to its full
+   * mesh once its large elements stand more than 7 pixels in radius on screen (back below 5),
+   * so a close look is as round as the high tier however the tier thins the coat.
+   */
   const fit = (mesh: Mesh) => {
     mesh.count = Math.max(1, Math.round((mesh.userData.full as number) * share));
     const g = mesh.userData.geometries as { full: BufferGeometry; light: BufferGeometry };
-    mesh.geometry = share >= 0.9 ? g.full : g.light;
+    const px = (mesh.userData.radius as number) / Math.max(sway.pixel.value, 1e-9);
+    mesh.userData.close = px > (mesh.userData.close ? 5 : 7);
+    mesh.geometry = share >= 0.9 || mesh.userData.close ? g.full : g.light;
   };
   // Birth work spread over the first frames: the carpet of grains, then the occlusion.
   const birth = (function* (): Generator<void, void, void> {
@@ -235,6 +244,8 @@ export function buildCreature(genome: Genome): Creature {
     get instances() { return meshes.reduce((sum, m) => sum + (m.userData.full as number), 0); },
     get bakedMs() { return done ? bakedMs : undefined; },
     work(budgetMs) {
+      // Cheap (a division per kind): follows the zoom every frame.
+      if (share < 0.9) for (const mesh of meshes) fit(mesh);
       if (done) return;
       const start = performance.now();
       while (performance.now() - start < budgetMs) {
