@@ -32,7 +32,7 @@ export const livery = {
   deep: uniform(new Color()),
 };
 
-const LIVERY_ORDER: LiveryKind[] = ['rimmed', 'lined', 'maze', 'chromatophore', 'mottle', 'glass'];
+const LIVERY_ORDER: LiveryKind[] = ['rimmed', 'lined', 'maze', 'chromatophore', 'mottle', 'glass', 'leopard'];
 const TRIM_ORDER: TrimKind[] = ['tipped', 'subapical', 'banded', 'clear'];
 
 /** `?livery=maze` or `?trim=banded` force a family on any seed (review pages). */
@@ -103,6 +103,23 @@ const cells = (q: N, grow: N, live: N, rag: N, px: N): N => {
 
 /** 1 inside a soft band `x < w`, its edge `s` wide: pigment fading into tissue, not a cut. */
 const under = (x: N, w: N, s: N): N => float(1).sub(smoothstep((w as N).sub(s), (w as N).add(s), x));
+
+/**
+ * Leopard (deep-sea reference 36, a clear cobalt cephalopod): two populations of round spots
+ * over translucent flesh. Many soft opaque white spots of mixed sizes, everywhere, veils too;
+ * fewer saturated cobalt spots, larger, on the trunk, never on a white one. The underside pales
+ * towards white. Spots are discrete cells (`cells`), so their edges dissolve and no two match.
+ * `q` pattern space, `up` rest normal height (pass 0.5 where unknown), `px` pixel size.
+ * Returns (mark, deep, pale), 0..1 each.
+ */
+export const leopardAt = (q: N, up: N, px: N): N => {
+  // Where the flesh pales below, the spots turn cobalt; on the blue back they are white.
+  const belly = smoothstep(0.15, -0.6, up);
+  const white = cells((q as N).mul(1.2).add(vec3(11, 3, 7)), float(0.5), float(0.55).mul(float(1).sub(belly.mul(0.85))), float(1.05), (px as N).mul(1.2));
+  const blue = cells((q as N).mul(0.9).add(vec3(5, 19, 2)), float(0.4), float(0.12).add(belly.mul(0.55)), float(1.1), (px as N).mul(0.9));
+  const cobalt = blue.x.mul(float(1).sub(white.x));
+  return vec3(cobalt, blue.y.mul(0.3).mul(float(1).sub(white.x)), max(white.x.mul(0.95), belly.mul(0.8)).mul(float(1).sub(cobalt)));
+};
 
 /**
  * The livery at a point: (mark, deep, accent, pale) shares, 0..1 each.
@@ -217,7 +234,7 @@ export const liveryAt = Fn(([p, around, ratio, up, px]: N[]) => {
     const over = smoothstep(float(0.18).sub(s), float(0.18).add(s), mx_noise_float(q.mul(2.7).add(vec3(13, 2, 29)).add(grain.mul(0.08)))).mul(0.4);
     const thinIn = blot.mul(-0.55).add(1);
     out.assign(vec4(max(cloud, blot.mul(0.72)), max(max(pool.mul(0.8), over), spots.x.sub(spots.z).max(0).mul(thinIn).mul(0.6)), rim, spots.z.mul(thinIn).mul(0.9)));
-  }).Else(() => {
+  }).ElseIf(kind.lessThan(5.5), () => {
     // Glass (a drifter plan's own): thin radial canals with pale beads strung along them,
     // colour gathered at the rim.
     const ph = (around as N).mul(livery.shape.z).add(bend.mul(warp).mul(0.6));
@@ -225,6 +242,9 @@ export const liveryAt = Fn(([p, around, ratio, up, px]: N[]) => {
     const beads = canal.mul(smoothstep(0.12, 0.38, mx_noise_float(q.mul(3.5).add(vec3(2, 9, 4)))));
     const ring = smoothstep(0.9, 0.97, edge).sub(smoothstep(0.985, 1, edge).mul(0.5));
     out.assign(vec4(canal.mul(0.85), 0, max(rim, ring), beads));
+  }).Else(() => {
+    const s = leopardAt(q, up, px);
+    out.assign(vec4(s.x, s.y, rim, s.z));
   });
   // Thin tissue at a margin carries less pigment (the rim is laid on it on purpose).
   return out.mul(vec4(float(1).sub(edge.mul(0.3)), float(1).sub(edge.mul(0.3)), 1, 1));

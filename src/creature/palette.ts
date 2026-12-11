@@ -91,8 +91,8 @@ const SEA = { night: [0.4, 0.095, 232], day: [0.8, 0.05, 224] } as const;
  * studio is neutral grey, pale or charcoal: a tinted backdrop made every picture look
  * computer-made.
  */
-export function buildPalette(gene: PaletteGene, abyss = false): Palette {
-  if (abyss) return abyssPalette(gene);
+export function buildPalette(gene: PaletteGene, abyss = false, vivid = false): Palette {
+  if (abyss) return abyssPalette(gene, vivid);
   const [markTurn, tipTurn] = HARMONY[gene.harmony];
   const hue = naturalHue(gene.hue);
   // Most flesh is cream: living tissue under a studio light is nearly white, its hue pulled
@@ -137,17 +137,21 @@ export function buildPalette(gene: PaletteGene, abyss = false): Palette {
  * ultramarine sinking to black when dark, a saturated clear blue when pale. Lightness, chroma
  * and a few degrees of hue still come from the gene, so no two are the same blue.
  */
-function abyssPalette(gene: PaletteGene): Palette {
-  const turn = ((gene.hue / 360) - 0.5) * 24;
-  const hue = 262 + turn;
-  const light = 0.5 + gene.light * 0.16;
-  const skin = oklch(light, 0.13 + gene.chroma * 0.05, hue);
-  const mark = oklch(light - 0.2, 0.14, hue + 6);
+/**
+ * `vivid` (spotted animals after reference 36, 2026-12-11): a saturated ultramarine, held near
+ * one hue so the veils never drift to cyan, with deep cobalt spots.
+ */
+function abyssPalette(gene: PaletteGene, vivid = false): Palette {
+  const turn = ((gene.hue / 360) - 0.5) * (vivid ? 8 : 24);
+  const hue = (vivid ? 266 : 262) + turn;
+  const light = vivid ? 0.5 + gene.light * 0.08 : 0.5 + gene.light * 0.16;
+  const skin = oklch(light, vivid ? 0.19 + gene.chroma * 0.03 : 0.13 + gene.chroma * 0.05, hue);
+  const mark = vivid ? oklch(0.4, 0.2, hue - 2) : oklch(light - 0.2, 0.14, hue + 6);
   const pale = oklch(0.94, 0.03, 245);
   // The accent: coral for most, an icy blue-white for the palest-glowing third.
   const tip = gene.glow > 0.33 ? oklch(0.74 + gene.glow * 0.06, 0.15, 22 + turn * 0.5) : oklch(0.82, 0.09, 228);
   const inner = oklch(0.66, 0.17, 18 + turn * 0.4);
-  const backdrop = gene.night ? oklch(0.3 + gene.glow * 0.04, 0.12, 263) : oklch(0.62 + gene.glow * 0.04, 0.12, 252);
-  const backdropEdge = gene.night ? oklch(0.09, 0.05, 268) : oklch(0.42, 0.11, 260);
+  const backdrop = vivid ? oklch(0.25, 0.1, 268) : gene.night ? oklch(0.3 + gene.glow * 0.04, 0.12, 263) : oklch(0.62 + gene.glow * 0.04, 0.12, 252);
+  const backdropEdge = vivid ? oklch(0.08, 0.04, 270) : gene.night ? oklch(0.09, 0.05, 268) : oklch(0.42, 0.11, 260);
   return { skin, mark, tip, pale, inner, backdrop, backdropEdge, night: gene.night, abyss: true };
 }

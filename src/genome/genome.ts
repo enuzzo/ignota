@@ -92,8 +92,12 @@ export interface PatternGene {
   stars: number;
 }
 
-/** `glass` is no longer drawn by the gene: only a plan of clear drifters wears it (Plan.livery). */
-export type LiveryKind = 'rimmed' | 'lined' | 'maze' | 'chromatophore' | 'mottle' | 'glass';
+/**
+ * `glass` is no longer drawn by the gene: only a plan of clear drifters wears it (Plan.livery).
+ * `leopard` (2026-12-11, deep-sea reference 36) is never drawn by the gene either: abyssal sea
+ * angels and the veiled drifter wear it.
+ */
+export type LiveryKind = 'rimmed' | 'lined' | 'maze' | 'chromatophore' | 'mottle' | 'glass' | 'leopard';
 export type TrimKind = 'tipped' | 'subapical' | 'banded' | 'clear';
 
 /**

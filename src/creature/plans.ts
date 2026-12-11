@@ -1,5 +1,5 @@
 import { Vector3 } from 'three/webgpu';
-import { planOf, planPlace, type Genome, type LiveryKind, type PlanKind } from '../genome/genome';
+import { abyssal, planOf, planPlace, type Genome, type LiveryKind, type PlanKind } from '../genome/genome';
 import { unitAt } from '../genome/hash';
 import { ELEMENTS, type ElementKind } from './elements';
 import { Body, basis, lobesPart, newSample, revolvePart, smooth, tubePart, type Lobe, type Part, type SurfaceSample } from './parts';
@@ -86,6 +86,10 @@ export interface Plan {
   glow?: { lit?: [number, number, number] };
   /** A livery family every animal of the plan wears, whatever its pattern gene says. */
   livery?: LiveryKind;
+  /** Clear tissue: how much of the water shows through where the skin faces the eye (0..0.8). */
+  clear?: number;
+  /** Always wears the abyssal palette (a species drawn from the deep-sea references). */
+  abyss?: boolean;
   /** The real family drawn on, and how it is altered ('true' when it is not), for the review. */
   family?: string;
   oddity?: string;
@@ -133,6 +137,8 @@ const LAYOUTS: Record<number, [number, number, number, number][]> = {
 const VEILS = new URLSearchParams(globalThis.location?.search ?? '').get('veli') !== 'prima';
 /** Review switch of the velifer round (2026-12-11): `?velifer=prima` draws the old swimmer. Temporary. */
 const VELIFER = new URLSearchParams(globalThis.location?.search ?? '').get('velifer') !== 'prima';
+/** Review switch for the second deep-sea round (2026-12-11): `?fauna2=prima` builds as before. */
+const ROUND2 = new URLSearchParams(globalThis.location?.search ?? '').get('fauna2') !== 'prima';
 
 /**
  * Veils of a swimmer: thin, translucent fins rooted along the body and trailing towards the
@@ -608,11 +614,14 @@ function bell(genome: Genome, pk: number): Plan {
   const oral = choose(['finger', 'cup', 'frond', 'bristle', 'lappet'], o.fourth, used);
   const striped = P.ribs > 0.5;
   const wobble = unitAt(pk, 4, 0) * TAU;
+  // 2026-12-11 (owner, reference 38): two medusae in five wear no coat on the umbrella, only
+  // their livery and clear tissue, as real ones do. Keyed on the plan key: no gene moves.
+  const smoothBell = ROUND2 && unitAt(pk, 5, 0) < 0.4;
   const zones: Zone[] = [
-    { kind: ext, slot: 0, spacing: 1.5, size: 0.5, sweep: 0 },
-    { kind: crown, slot: 1, spacing: 1.2, sweep: 0 },
+    { kind: smoothBell ? null : ext, slot: 0, spacing: 1.5, size: 0.5, sweep: 0, carpet: !smoothBell },
+    { kind: smoothBell ? null : crown, slot: 1, spacing: 1.2, sweep: 0, carpet: !smoothBell },
     { kind: oral, slot: 2, spacing: 1, lean: [0, -flip, 0], leanBy: 0.6, sweep: 0.4 },
-    { kind: null, slot: 0 },
+    { kind: null, slot: 0, carpet: !smoothBell },
     { kind: null, slot: 0, carpet: false },
   ];
   const zoneAt = (at: SurfaceSample, u: number, around: number, out: number[]) => {
@@ -659,7 +668,10 @@ function bell(genome: Genome, pk: number): Plan {
   // Rowing: fast contraction, slower refill, a pause (pulseShape), the margin leading and a
   // slow wave round it; four to a dozen waves round the rim.
   const motion: MotionSpec = { axis: [0, 1, 0], bell: { rim: rMargin * flip, waves: 4 + Math.floor(unitAt(pk, 4, 2) * 5), amp: 0.025 * Rb } };
-  return { kind: 'bell', mode: oddity === 'inverted' ? 'drift' : 'jet', body, zones, zoneAt, rings, frills: [], budget: 1100 + 900 * o.density, room: true, motion, family: 'medusa', oddity };
+  return {
+    kind: 'bell', mode: oddity === 'inverted' ? 'drift' : 'jet', body, zones, zoneAt, rings, frills: [], budget: smoothBell ? 500 : 1100 + 900 * o.density, room: true, motion,
+    family: smoothBell ? 'medusa (smooth)' : 'medusa', oddity, clear: smoothBell ? 0.6 : 0,
+  };
 }
 
 // ---------------------------------------------------------------------------------------
@@ -1499,9 +1511,14 @@ function knot(genome: Genome, pk: number, oddity: Oddity): Plan {
 // cage bristling with spines, a siphonophore colony trailing from its swimming bells, or a sea
 // angel rowing with two wings. See docs/FAUNA-NOTES.md, part 3.
 
-type DrifterFamily = 'radiolarian' | 'siphonophore' | 'angel';
-/** Upper bounds on `plan.family` for the drifter plan. Frozen (the sea slugs' bounds, renamed). */
-const DRIFTER_FAMILIES: readonly [number, DrifterFamily][] = [[0.45, 'radiolarian'], [0.8, 'siphonophore'], [1, 'angel']];
+type DrifterFamily = 'radiolarian' | 'siphonophore' | 'angel' | 'veiled';
+/**
+ * Upper bounds on `plan.family` for the drifter plan. Frozen (the sea slugs' bounds, renamed).
+ * 2026-12-11 (owner, deep-sea reference 36): the veiled drifter took the first half of the
+ * angel's slice.
+ */
+const DRIFTER_FAMILIES: readonly [number, DrifterFamily][] = [[0.45, 'radiolarian'], [0.8, 'siphonophore'], [0.9, 'veiled'], [1, 'angel']];
+const DRIFTER_FAMILIES_R1: readonly [number, DrifterFamily][] = [[0.45, 'radiolarian'], [0.8, 'siphonophore'], [1, 'angel']];
 const DRIFTER_ODDITIES: readonly [number, Oddity][] = [[0.5, 'true'], [0.66, 'doubled'], [0.8, 'mixed'], [0.9, 'branching'], [1, 'coiled']];
 
 /** A light colour in linear RGB, from perceptual lightness, chroma and hue, times `gain`. */
@@ -1870,16 +1887,130 @@ function seaAngel(genome: Genome, pk: number, oddity: Oddity): Plan {
   const zones: Zone[] = [{ kind: null, slot: 0, carpet: false }];
   const zoneAt = (_s: SurfaceSample, _u: number, _a: number, out: number[]) => { out[0] = 1; };
   const gutHue = oddity === 'true' ? 32 + 14 * unitAt(pk, 87, 1) : unitAt(pk, 87, 2) * 360;
+  const spotted = ROUND2 && abyssal(genome);
   return {
-    kind: 'drifter', mode: 'drift', body, zones, zoneAt, rings, frills: [], budget: 200, room: false, livery: 'glass',
+    kind: 'drifter', mode: 'drift', body, zones, zoneAt, rings, frills: [], budget: 200, room: false,
+    // Abyssal angels wear reference 36's spots on clear cobalt flesh; the rest stay glass.
+    livery: spotted ? 'leopard' : 'glass', clear: ROUND2 ? 0.45 : 0,
     motion: { axis: [0, 1, 0], beat: { rate: 0.9 + 0.8 * P.lean, around: 0, along: 0, amp: 1.1, power: 0.5 } }, family: 'sea angel', oddity,
-    glow: { lit: light(0.62, 0.2, gutHue, 1.1) },
+    // A spotted angel's gut shows faint and cool through the cobalt, as in reference 36.
+    glow: { lit: spotted ? light(0.8, 0.05, 250, 0.25) : light(0.62, 0.2, gutHue, 1.1) },
+  };
+}
+
+/**
+ * Veiled drifter (owner's deep-sea reference 36, 2026-12-11): an invented cephalopod-like
+ * animal of clear cobalt flesh. A slender mantle ending forward in a long beak that curves
+ * down, an eye behind it, and the trunk dressed in petals: soft clear veils in rows along both
+ * flanks and the back, swept backwards, largest at mid-body, overlapping into a plume at the
+ * tail. Spotted white and cobalt (livery 'leopard'), paler below. Lies along x, head at +x.
+ * Altered: petals doubled into a denser plume, or a beak coiled into a hook.
+ */
+function veiled(genome: Genome, pk: number, oddity: Oddity): Plan {
+  const P = genome.plan;
+  const L = 3.2 + 0.8 * P.size, Rmax = L * (0.095 + 0.03 * P.flare);
+  const hook = oddity === 'coiled' ? 1.6 : 1;
+  const pts: Vector3[] = [];
+  const N = 80, sway = unitAt(pk, 88, 0) * TAU;
+  // The rostrum: the front 28% of the animal, arcing down 30 to 40 degrees.
+  const R0 = 0.28;
+  for (let i = 0; i <= N; i++) {
+    const t = i / N;
+    const beak = Math.max(0, R0 - t) / R0;
+    const y = -0.13 * L * hook * beak ** 2 + 0.03 * L * Math.sin(Math.PI * t + sway) * (1 - beak);
+    pts.push(V(L * (0.5 - t), y, 0));
+  }
+  // One continuous loft from a blunt rostrum tip through the shoulder to the mantle, no neck:
+  // the rostrum is about 6% of the length thick at its base, the mantle fullest behind it.
+  const env = (u: number) => {
+    const front = 0.16 + 0.84 * smooth(0, 0.42, u) ** 1.1;
+    // Behind the veils the trunk draws in fast to a short tail they hide.
+    return front * (1 - u) ** 0.6 * (1 - 0.75 * smooth(0.5, 1, u)) + 0.03 * smooth(0, 0.03, u);
+  };
+  const bodyPart = tubePart({ role: 'body', points: pts, rows: 140, sides: 56, radius: (u) => Math.max(Rmax * env(u), 0.006), free: () => 1 });
+  const body = new Body([bodyPart], { origin: pts[0].clone(), dir: V(-1, 0, 0), length: L });
+  const rings: Ring[] = [];
+  // Petals: thin clear sheets (frills), each rooted along a short run of the trunk and reaching
+  // out and back into a leaf with a drawn-out point. Rows on both flanks, the back and the
+  // lower flanks, alternating, largest at mid-body; a plume of them at the tail.
+  const spine = (u: number) => {
+    const x = u * N, i = Math.min(Math.floor(x), N - 1), f = x - i;
+    return pts[i].clone().lerp(pts[i + 1], f);
+  };
+  const frills: FrillSpec[] = [];
+  // A veil is a leaf grown along its midrib: two frills share the rib as their root line, one
+  // reaching to each side of it in the plane the rib sweeps back in (the strip folds only across
+  // its root, so the rib can run back from the body and the blade face the side). The rib
+  // leaves the trunk at `around`, curves back to lie within about 20 degrees of the axis, and
+  // the half-blades are widest about 40% along it, drawn to a sharp, slightly curled tip.
+  const petal = (u: number, around: number, len: number, sweep: number, key: number) => {
+    const n = 26, c = spine(u), r = Rmax * env(u);
+    const radial = V(0, Math.cos(around), Math.sin(around));
+    const curl = 0.25 * (unitAt(pk, 97, key) - 0.3), halfW = len * (0.13 + 0.03 * unitAt(pk, 98, key));
+    const rib: Vector3[] = [], dirs: Vector3[] = [];
+    const plane = radial.clone().cross(V(1, 0, 0)).normalize();
+    let at = c.clone().addScaledVector(radial, r * 0.8);
+    for (let i = 0; i < n; i++) {
+      const t = i / (n - 1);
+      // Leaves the body steeply, then bends back along the animal; the tip curls a little.
+      const sw = sweep * (0.55 + 0.45 * smooth(0, 0.35, t)) + curl * t * t;
+      const d = radial.clone().multiplyScalar(Math.cos(sw)).add(V(-Math.sin(sw), 0, 0)).normalize();
+      rib.push(at.clone()); dirs.push(d);
+      at = at.clone().addScaledVector(d, len / (n - 1));
+    }
+    for (const side of [-1, 1]) {
+      const outs: Vector3[] = [], width: number[] = [], gs: number[] = [], centres: Vector3[] = [];
+      for (let i = 0; i < n; i++) {
+        const t = i / (n - 1);
+        // In the plane of the rib and the axis: perpendicular to the rib, towards the side.
+        const perp = dirs[i].clone().cross(plane).normalize();
+        outs.push(perp.multiplyScalar(side));
+        const leaf = t < 0.4 ? Math.sin((Math.PI / 2) * (t / 0.4)) ** 0.7 : Math.cos((Math.PI / 2) * ((t - 0.4) / 0.6)) ** 1.3;
+        // Not quite symmetric: one half a little broader, as real veils are.
+        width.push(halfW * (0.03 + 0.97 * leaf) * (side > 0 ? 1 : 0.8 + 0.3 * unitAt(pk, 100, key)));
+        gs.push(u + 0.15 * t); centres.push(c);
+      }
+      frills.push({ points: rib, out: outs, width, closed: false, folds: 1, swing: 0.04 + 0.05 * unitAt(pk, 92, key),
+        phase: unitAt(pk, 93, key) * TAU + side, free: 1, centre: V(0, 0, 0), g: 0.5, thick: 0.01 * Rmax, gs, centres });
+    }
+  };
+  // Veils root in one zone behind the eye, in three staggered whorls, and sweep back within
+  // about 20 degrees of the axis, overlapping into a loose fan: longest in the middle whorl,
+  // about half the animal's length, fullest over the back and below.
+  const whorls = oddity === 'doubled' ? 4 : 3;
+  const perWhorl = 4 + Math.floor(P.count * 2.999);
+  let key = 0;
+  for (let k = 0; k < whorls; k++) {
+    const f = k / Math.max(whorls - 1, 1), u = 0.36 + 0.2 * f;
+    for (let j = 0; j < perWhorl; j++) {
+      const around = ((j + 0.5 * (k % 2)) / perWhorl) * TAU + Math.PI / 2 + 0.35 * (unitAt(pk, 95, key) - 0.5);
+      // Veils straight out to the sides are shorter: the fan lies mostly above and below.
+      const side = Math.abs(Math.sin(around - Math.PI / 2 + Math.PI / 2)) ;
+      const len = L * (0.42 + 0.16 * P.skirt) * (0.65 + 0.35 * Math.sin(Math.PI * (0.3 + 0.5 * f))) * (1 - 0.3 * side) * (0.8 + 0.4 * unitAt(pk, 96, key));
+      petal(u, around, len, 1.2 + 0.15 * f + 0.1 * unitAt(pk, 99, key), key++);
+    }
+  }
+  // An eye on each side of the head: a pale bead set in the flesh.
+  const ew = Rmax * 0.2;
+  for (const side of [-1, 1]) {
+    rings.push({
+      part: 0, u: 0.27, count: 1, phase: aroundToward(bodyPart, 0.27, V(0.1, 0.35, side).normalize()), kind: 'bead', slot: 2, tone: 2, width: ew,
+      length: ew, ragged: 0,
+      axis: (at, o3) => { o3[0] = at.nx; o3[1] = at.ny; o3[2] = at.nz; unitVec(o3); },
+    });
+  }
+  const zones: Zone[] = [{ kind: null, slot: 0, carpet: false }];
+  const zoneAt = (_s: SurfaceSample, _u: number, _a: number, out: number[]) => { out[0] = 1; };
+  return {
+    kind: 'drifter', mode: 'drift', body, zones, zoneAt, rings, frills, budget: 200, room: false, livery: 'leopard', clear: 0.5, abyss: true,
+    motion: { axis: [0, 1, 0], beat: { rate: 0.5 + 0.5 * P.lean, around: 0, along: 0, amp: 0.7, power: 0.5 } }, family: 'veiled', oddity,
   };
 }
 
 function drifter(genome: Genome, pk: number): Plan {
-  const family = readTable(DRIFTER_FAMILIES, genome.plan.family);
+  const family = readTable(ROUND2 ? DRIFTER_FAMILIES : DRIFTER_FAMILIES_R1, genome.plan.family);
   const oddity = readTable(DRIFTER_ODDITIES, genome.plan.oddity);
+  if (family === 'veiled') return veiled(genome, pk, oddity);
   if (family === 'radiolarian') return radiolarian(genome, pk, oddity);
   if (family === 'siphonophore') return siphonophore(genome, pk, oddity);
   return seaAngel(genome, pk, oddity);

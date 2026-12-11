@@ -9,7 +9,7 @@ import { ELEMENTS, elementGeometry, type ElementKind } from './elements';
 import type { Element } from './fit';
 import { frillGeometry } from './frill';
 import { planLivery } from './livery';
-import { bodyMaterial, coatMaterial, frillMaterial, setGlow, setLook } from './material';
+import { bodyMaterial, clearFrost, coatMaterial, frillMaterial, setClear, setGlow, setLook } from './material';
 import { setDetail } from './micro';
 import { OcclusionField, type Capsule } from './occlusion';
 import { buildPalette, type Palette } from './palette';
@@ -28,6 +28,8 @@ export interface Creature {
   /** Creature space (what the shaders see): offset inside `group` so the creature turns about its middle. */
   space: Group;
   plan: PlanKind;
+  /** The real family a plan drew on (plans.ts Plan.family), for review tools. */
+  family?: string;
   mode: MotionMode;
   /** Box of body and organs at rest, in `group` space (centred on its origin). */
   bounds: Box3;
@@ -129,11 +131,13 @@ export function buildCreature(genome: Genome): Creature {
   materials ??= { body: bodyMaterial(), coat: coatMaterial(), frill: frillMaterial() };
   const key = creatureKey(genome);
   const plan = buildPlan(genome, key);
-  const palette = buildPalette(genome.palette, abyssOn() && abyssal(genome));
+  const palette = buildPalette(genome.palette, abyssOn() && (abyssal(genome) || plan.abyss === true), plan.livery === 'leopard');
   // A plan may dress every animal of it in a livery of its own (clear pelagic animals in glass).
   planLivery(plan.livery);
   setLook(palette, genome.pattern);
   setGlow(plan.glow);
+  setClear(plan.clear ?? 0, palette.backdrop);
+  clearFrost(palette.night);
 
   const space = new Group();
   const body = new Mesh(bodyMesh(plan.body), materials.body);
@@ -232,6 +236,7 @@ export function buildCreature(genome: Genome): Creature {
     group,
     space,
     plan: plan.kind,
+    family: plan.family,
     mode: plan.mode,
     bounds,
     size,

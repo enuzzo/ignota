@@ -1,7 +1,7 @@
 import { Color, DoubleSide } from 'three/webgpu';
 import { FleshMaterial } from './flesh';
-import { Fn, abs, atan, attribute, cos, cross, dot, float, normalView, positionViewDirection, fwidth, length, max, min, mix, mx_noise_float, normalLocal, normalize, positionGeometry, select, sin, smoothstep, uniform, vec3, vec4, vertexStage } from 'three/tsl';
-import { livery, liveryAt, pigment, setLivery, wear } from './livery';
+import { Fn, If, abs, atan, attribute, cos, cross, dot, float, normalView, positionViewDirection, fwidth, length, max, min, mix, mx_noise_float, normalLocal, normalize, positionGeometry, select, sin, smoothstep, uniform, vec3, vec4, vertexStage } from 'three/tsl';
+import { leopardAt, livery, liveryAt, pigment, setLivery, wear } from './livery';
 import { bend, crest, hollow, micro, pool, relief, setMicroPattern, slopeToView } from './micro';
 import { photophoreLight, setPhotophores } from './photophores';
 import { bodyPoint, curlPoint, elementPoint, sway } from '../motion/sway';
@@ -32,6 +32,29 @@ export const look = {
    * lit from within, as in the deep-sea references. 0 for every other animal.
    */
   frost: uniform(0),
+  /**
+   * Clear tissue (2026-12-11, medusa and sea angel references): where the surface faces the eye
+   * the water behind shows through it (`water`, the backdrop's colour), so a glassy animal reads
+   * as a darker body of water edged in light. 0 opaque, up to about 0.8.
+   */
+  clear: uniform(0),
+  water: uniform(new Color()),
+};
+
+/** A plan's clear tissue (plans.ts Plan.clear) over the backdrop's colour: set per creature. */
+export function setClear(clear: number, water: Color) {
+  look.clear.value = clear;
+  look.water.value.copy(water);
+}
+
+/**
+ * See-through: the water's colour where the surface faces the eye, less under dense pigment
+ * (`solid` 0..1). Mixed into the colour before lighting, so the light still models the form.
+ */
+const seeThrough = (c: N, solid: N): N => {
+  const facing = abs(dot(normalView, positionViewDirection)) as N;
+  const share = (look.clear as N).mul(smoothstep(0.15, 0.85, facing)).mul(float(1).sub((solid as N).mul(0.75)));
+  return mix(c, (look.water as N).mul(0.55), share);
 };
 
 /** Light of a plan's own (plans.ts Plan.glow): reset for every creature. */
@@ -51,6 +74,13 @@ export function setLook(palette: Palette, pattern: PatternGene) {
   setMicroPattern(pattern.grain, pattern.speck, pattern.warp, livery.trim.value.w > 0);
   setPhotophores(pattern.stars, palette.night, palette.tip);
   look.frost.value = palette.abyss ? (palette.night ? 0.55 : 0.3) : 0;
+  // Leopard animals pale to white below (reference 36), not to the coral flush.
+  if (livery.kind.value === 6) look.inner.value.copy(palette.pale);
+}
+
+/** Clear animals glow at their margins even outside the abyssal look. Call after setClear. */
+export function clearFrost(night: boolean) {
+  if (look.clear.value > 0) look.frost.value = Math.max(look.frost.value, night ? 0.5 : 0.28);
 }
 
 /**
@@ -188,6 +218,7 @@ export function bodyMaterial(): FleshMaterial {
   // Abyssal look: a coral flush on the underside, where the references glow warm through the flesh.
   const belly = smoothstep(0.25, -0.65, up).mul(float(1).sub(edge.mul(0.6))).mul(look.frost as N).mul(1.6);
   material.colorNode = mix(material.colorNode as N, look.inner as N, belly.mul(0.55).min(0.7));
+  material.colorNode = seeThrough(material.colorNode as N, pigment(masks));
   // The body's rest space is the model's own: its slope needs no turning. Under a dense patch
   // of pigment the relief lies lower: the pigment and the skin it sits in are one surface.
   const flat = float(1).sub(pigment(masks).mul(0.45));
@@ -267,6 +298,20 @@ export function coatMaterial(): FleshMaterial {
   // their length, as the veils and filaments of the references do.
   const flush = float(1).sub(smoothstep(0.04, 0.24, grad)).mul(look.frost as N).mul(1.1).min(0.6);
   material.colorNode = mix(material.colorNode as N, look.inner as N, flush);
+  // Leopard (plan livery): spots laid in the organ's own unrolled space, so a veil carries a
+  // field of them instead of one colour; skipped by every other livery.
+  const plain = material.colorNode as N;
+  const spotted = Fn(() => {
+    const c = vec3(plain).toVar();
+    If(livery.kind.greaterThan(5.5), () => {
+      const q = organPoint(params).mul(livery.shape.x);
+      const s3 = leopardAt(q, float(0.5), length(fwidth(q)));
+      c.assign(mix(c, look.mark as N, s3.x.mul(0.9)));
+      c.assign(mix(c, livery.pale as N, s3.z.mul(0.9)));
+    });
+    return c;
+  })();
+  material.colorNode = seeThrough(spotted, float(0));
   material.roughnessNode = vary.mul(0.2).add(0.6).sub(form.z.mul(0.12));
   // Each element's own radius at this height: thin parts let the most light round and through.
   material.radiusNode = (positionGeometry as N).xz.length().mul(params.y);
@@ -306,7 +351,19 @@ export function frillMaterial(): FleshMaterial {
   const masks = liveryAt(p, atan(p.z, p.x), along.y.mul(1.7).add(1.2), float(0.5), pixel(p));
   const base = wear(masks, look.skin, look.mark, look.tip);
   // Paler towards the free edge, where the sheet is thinnest.
-  material.colorNode = mix(base, base.mul(1.12).add(0.03), along.y.mul(0.7)).mul(slow.mul(0.12).add(1));
+  // Opaque sheets pale towards the free edge, where they are thinnest. Clear veils go the other
+  // way (reference 36): milky at the root, deepening to cobalt towards the tip, where the light
+  // that crosses them has gone through more blue tissue.
+  const opaqueTone = mix(base, base.mul(1.12).add(0.03), along.y.mul(0.7));
+  const clearTone = mix(mix(base, livery.pale as N, 0.3), mix(base, look.mark as N, 0.35), smoothstep(0.1, 0.95, along.y));
+  material.colorNode = mix(opaqueTone, clearTone, min((look.clear as N).mul(2), 1)).mul(slow.mul(0.12).add(1));
+  // Fine rays root to tip (fin rays, the fibres of a veil): across the root line, about 120 to
+  // the length of a body, a few percent deep, faded where they would shimmer.
+  const across = dot(p, T);
+  const rayPx = fwidth(across.mul(120));
+  const rays = sin(across.mul(120).add(mx_noise_float(p.mul(6)).mul(2))).mul(float(1).sub(smoothstep(0.3, 0.8, rayPx)));
+  material.colorNode = (material.colorNode as N).mul(rays.mul(0.06).add(1));
+  material.colorNode = seeThrough(material.colorNode as N, pigment(masks));
   material.roughnessNode = slow.mul(0.15).add(0.55);
   material.radiusNode = part.y.mul(float(1).sub(along.y.mul(0.7)));
   material.glowNode = along.y.mul(0.6).add(0.4).mul(look.translucency as N);
@@ -314,5 +371,11 @@ export function frillMaterial(): FleshMaterial {
   material.aoNode = open;
   skin(material, relief(p, length(fwidth(p)), float(1)), (g) => g, filmAt(slow));
   material.emissiveNode = photophoreLight(p, length(fwidth(p))).add(frosted(base, along.y));
+  // Thin sheets of clear animals let what lies behind them show: the body, the backdrop, and
+  // (drawn before them) other veils. Thinner towards the free edge, solid under pigment. The
+  // depth is still written, so the depth of field focuses on the veil itself.
+  material.transparent = true;
+  const sheer = (look.clear as N).mul(float(1).sub(along.y.mul(0.6)).mul(0.9)).mul(float(1).sub(pigment(masks).mul(0.6)));
+  material.opacityNode = float(1).sub(sheer.min(0.7));
   return material;
 }

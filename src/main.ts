@@ -353,6 +353,7 @@ async function start() {
     bakedMs: () => creature?.bakedMs,
     build: () => creature && { ms: creature.buildMs, stages: creature.timings, instances: creature.instances },
     plan: () => creature?.plan,
+    family: () => creature?.family,
     retract: () => sway.retract.value,
     hold: (on: boolean) => { held = on; },
     /** Camera distance as a multiple of the framing distance (stills and A/B tools). */
