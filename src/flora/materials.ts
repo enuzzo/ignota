@@ -1,11 +1,16 @@
 import { Color, DoubleSide, MeshBasicNodeMaterial, MeshStandardNodeMaterial } from 'three/webgpu';
 import {
   abs, attribute, dot, exp, float, floor, fract, frontFacing, hash, instanceIndex, length, mix, mx_noise_float, mx_worley_noise_float, normalView, pow,
-  positionGeometry, positionLocal, positionViewDirection, saturate, select, sin, smoothstep, uniform, uv, vec2, vec3,
+  modelWorldMatrixInverse, positionGeometry, positionLocal, positionViewDirection, positionWorld, saturate, select, sin, smoothstep, uniform, uv, vec2, vec3, vec4,
 } from 'three/tsl';
 import { FleshMaterial } from '../creature/flesh';
 import { micro } from '../creature/micro';
 import type { N } from '../tsl';
+
+/** Where a fragment stands in the garden's own space, instance transform included. */
+const gardenPos = (): N => (modelWorldMatrixInverse as N).mul((vec4 as N)(positionWorld, 1)).xyz;
+/** The plants' glow pooled round their feet: 1 at the hero's root, fading over flora.poolReach. */
+const poolAt = (p: N): N => exp(length(p.xz).div(flora.poolReach).pow(2).negate()).mul(flora.pool);
 
 /**
  * Materials of the alien flora. One instance of each, shared by every garden: a new garden
@@ -58,6 +63,18 @@ export const flora = {
   frost: uniform(0.6),
   /** Light the gel gives off on its own (the petal glowing through its thickness). */
   gelGlow: uniform(0),
+  /** A second moss (older, redder cushions) mixed in patches with the first. */
+  moss2: uniform(new Color()),
+  /** Stones and grit, and the spore stalks of the moss. */
+  stone: uniform(new Color()),
+  seta: uniform(new Color()),
+  /** Glow the plants pour on the ground round their foot: strength and reach (garden units). */
+  pool: uniform(0),
+  poolReach: uniform(0.4),
+  /** Glassiness of stalks: their core darkens and their edges carry the light. */
+  glass: uniform(0),
+  /** Light gathered at the far end of a gel blade (a tuft's strap tips), in the rim colour. */
+  tipGlow: uniform(0),
 };
 
 /** Upper face of a slab (shapes.ts): 1 on the side the cup opens to, 0 underneath. */
@@ -108,7 +125,7 @@ function gelMaterial(): FleshMaterial {
   m.emissiveNode = (vec3 as N)(flora.heart).mul(heart)
     .add((vec3 as N)(flora.gel).mul((flora.gelGlow as N).mul(smoothstep(0.1, 1, v).mul(0.6).add(0.4)).mul(shade)))
     .add((vec3 as N)(flora.speck).mul(spores.mul(flora.speckPower)))
-    .add((vec3 as N)(flora.rim).mul(rim.add(glitter)));
+    .add((vec3 as N)(flora.rim).mul(rim.add(glitter).add(smoothstep(0.62, 1, v).mul(flora.tipGlow))));
   return m;
 }
 
@@ -146,15 +163,15 @@ function meatMaterial(): FleshMaterial {
   // The hollow of a lobe faces the other lobe: the slab's upper face.
   const inside = faceUp();
   const v = (uv() as N).y;
-  const outer = mix(flora.wax as N, flora.flush as N, saturate(veins).mul(0.7)).mul(mx_noise_float(p.mul(0.7)).mul(0.12).add(0.95));
+  const outer = mix(flora.wax as N, flora.flush as N, saturate(veins).mul(0.12)).mul(mx_noise_float(p.mul(0.7)).mul(0.12).add(0.95));
   // Inside: wet glands in a fine pebbling, a deeper colour towards the hinge.
   const glands = smoothstep(0.3, 0.05, mx_worley_noise_float((positionGeometry as N).mul(90)));
   // Wet flesh coloured by the glow deep in it, not painted in the glow's colour.
   const flesh = mix(flora.flush as N, flora.maw as N, 0.35);
   const wet = mix(flesh.mul(0.6), flesh.mul(1.1), smoothstep(0, 0.8, v)).mul(glands.mul(0.3).add(0.8));
   m.colorNode = mix(outer.mul(float(1).add(tone(5.1).mul(0.15))), wet, inside.mul(0.9));
-  m.roughnessNode = mix(float(0.5), float(0.28).add(glands.mul(0.12)), inside);
-  m.clearcoat = 0.35;
+  m.roughnessNode = mix(float(0.62), float(0.28).add(glands.mul(0.12)), inside);
+  m.clearcoat = 0.15;
   m.clearcoatRoughness = 0.3;
   m.radiusNode = float(0.015);
   m.glowNode = float(1.5);
@@ -205,12 +222,14 @@ function stalkMaterial(): FleshMaterial {
   const bead = smoothstep(0.84, 0.9, v);
   const pick = hash(float(instanceIndex).mul(7.31));
   const tipColour = mix(flora.beadA as N, flora.beadB as N, select(pick.lessThan(0.7), float(0), float(1)));
-  m.colorNode = mix(flora.wax as N, tipColour, bead);
-  m.roughnessNode = float(0.28);
+  m.colorNode = mix((flora.wax as N).mul(float(1).sub((flora.glass as N).mul(0.75))), tipColour, bead);
+  m.roughnessNode = float(0.28).sub((flora.glass as N).mul(0.15));
   m.clearcoat = 1;
   m.radiusNode = float(0.004);
   m.glowNode = float(2);
-  const along = v.mul(0.6).add(0.15).mul(flora.rimPower).mul(0.6);
+  // Glass: the core of a clear stalk lets the dark through; its edges and a thin inner line carry the light.
+  const along = v.mul(0.6).add(0.15).mul(flora.rimPower).mul(0.6).mul(float(1).sub((flora.glass as N).mul(0.6)))
+    .add(edgeOn().mul(flora.glass).mul(flora.rimPower).mul(1.4));
   const twinkle = sin((flora.time as N).mul(0.7).add(pick.mul(40))).mul(0.25).add(0.85);
   m.emissiveNode = (vec3 as N)(flora.rim).mul(along).add((vec3 as N)(tipColour).mul(bead.mul(flora.beadPower).mul(twinkle)));
   return m;
@@ -255,21 +274,64 @@ function antherMaterial(): FleshMaterial {
   return m;
 }
 
-/** Moss and lichen cushions: a felt of tiny leaflets, never shiny, lit warmly by what grows on it. */
+/**
+ * Moss shoots (carpet.ts): dark and brownish at the foot, where little light reaches, greener and
+ * paler towards the tip; two mosses mixed in patches; the plants' glow pooled round their foot.
+ */
 function mossMaterial(): FleshMaterial {
   const m = new FleshMaterial();
-  const g = positionGeometry as N;
-  const felt = mx_worley_noise_float(g.mul(220));
-  const clump = mx_noise_float(g.mul(18)).mul(0.5).add(0.5);
-  const tip = smoothstep(0.5, 0.1, felt);
-  m.colorNode = mix((flora.moss as N).mul(0.45), (flora.moss as N).mul(1.25), tip.mul(0.6).add(clump.mul(0.4)));
-  m.roughness = 0.95;
-  m.sheen = 1;
+  m.side = DoubleSide;
+  const h = saturate((positionGeometry as N).y);
+  const where = gardenPos();
+  const patch = smoothstep(-0.25, 0.35, mx_noise_float(where.mul(3.1)));
+  const green = mix(flora.moss as N, flora.moss2 as N, patch);
+  const shade = float(1).add(tone(1.9).mul(0.35));
+  m.colorNode = mix(green.mul(0.25).add(vec3(0.02, 0.015, 0.008)), green.mul(1.35), smoothstep(0.05, 0.9, h)).mul(shade);
+  m.roughness = 0.7;
+  m.sheen = 0.8;
   m.sheenRoughness = 0.35;
-  m.radiusNode = float(0.03);
-  m.glowNode = float(0.6);
-  // The glow of the plants on it: warm light pooled at the top of the cushion.
-  m.emissiveNode = (vec3 as N)(flora.heart).mul(tip.mul(smoothstep(-0.02, 0.12, (positionLocal as N).y)).mul(0.08).mul(flora.heartPower));
+  m.radiusNode = float(0.003);
+  m.glowNode = float(1.6);
+  // The tips catch the glow of the plants above them; the foot of the carpet stays in shade.
+  const pool = poolAt(where).mul(h.mul(h).mul(0.9).add(0.1));
+  m.emissiveNode = (vec3 as N)(flora.heart).mul(pool.mul(0.3)).add(green.mul(pool.mul(0.5)));
+  return m;
+}
+
+/** Stones and grit: dull mineral, a tone of their own each, a faint glow pooled near the plants. */
+function stoneMaterial(): FleshMaterial {
+  const m = new FleshMaterial();
+  const grain = mx_noise_float((positionGeometry as N).mul(9)).mul(0.5).add(0.5);
+  m.colorNode = (flora.stone as N).mul(grain.mul(0.35).add(0.75)).mul(float(1).add(tone(4.7).mul(0.5)));
+  m.roughness = 0.85;
+  m.radiusNode = float(0.01);
+  m.glowNode = float(0.3);
+  m.emissiveNode = (vec3 as N)(flora.heart).mul(poolAt(gardenPos()).mul(0.1));
+  return m;
+}
+
+/** Soil pushed up round a stem: darker and damper than the bed, crumbly. */
+function soilMaterial(): FleshMaterial {
+  const m = new FleshMaterial();
+  m.side = DoubleSide;
+  const crumbs = mx_worley_noise_float((positionGeometry as N).mul(260));
+  const lump = smoothstep(0.45, 0.1, crumbs);
+  m.colorNode = (flora.soil as N).mul(lump.mul(0.5).add(0.55));
+  m.roughness = 0.95;
+  m.radiusNode = float(0.01);
+  m.glowNode = float(0.3);
+  m.emissiveNode = (vec3 as N)(flora.heart).mul(poolAt(gardenPos()).mul(lump).mul(0.15));
+  return m;
+}
+
+/** Spore stalks and their capsules: glossy red-brown. */
+function setaMaterial(): FleshMaterial {
+  const m = new FleshMaterial();
+  m.colorNode = (flora.seta as N).mul(float(1).add(tone(6.1).mul(0.3)));
+  m.roughness = 0.35;
+  m.clearcoat = 0.5;
+  m.radiusNode = float(0.003);
+  m.glowNode = float(1.5);
   return m;
 }
 
@@ -287,6 +349,9 @@ function makeMaterials() {
     ground: groundMaterial(),
     anther: antherMaterial(),
     moss: mossMaterial(),
+    stone: stoneMaterial(),
+    soil: soilMaterial(),
+    seta: setaMaterial(),
   };
 }
 

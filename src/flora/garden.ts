@@ -9,6 +9,8 @@ import { sway } from '../motion/sway';
 import { creatureKey } from '../creature/coat';
 import type { Creature } from '../creature/creature';
 import { oklch, type Palette } from '../creature/palette';
+import type { LandRig } from '../render/land';
+import { buildCarpet, type CarpetOptions, type Root } from './carpet';
 import { flora, floraMaterials } from './materials';
 import { filament, sheetPoint, slab, smoothLathe, smoothTube, type SlabShape } from './shapes';
 
@@ -48,6 +50,9 @@ interface Built {
   /** Points that frame the garden at rest. */
   outline: Vector3[];
   palette: Palette;
+  /** Where stems meet the ground (collars of soil and moss), and the carpet round them. */
+  roots?: Root[];
+  carpet?: CarpetOptions;
 }
 
 function instanced(geometry: BufferGeometry, material: Material, count: number, shadow = true): InstancedMesh {
@@ -137,28 +142,6 @@ function groundAt(rand: Rand, mound: number, x: number, z: number): number {
   return mound * 0.14 * Math.exp(-(x * x + z * z) / 0.3) + 0.02 * Math.sin(x * 3.1 + p0) * Math.sin(z * 2.7 + p1) + 0.008 * Math.sin(x * 11 + z * 7 + p1);
 }
 
-function pebbles(rand: Rand, count: number, spread: number, mound: number): Part {
-  const g = new IcosahedronGeometry(1, 2);
-  // Squash and dent the stone once: every pebble is the same shape, turned and scaled.
-  const p = g.getAttribute('position') as BufferAttribute;
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-    const d = 1 + 0.12 * Math.sin(x * 4.1 + y * 2.3) + 0.08 * Math.sin(z * 5.7 - x * 3.1);
-    p.setXYZ(i, x * d * 1.2, y * d * 0.55, z * d);
-  }
-  g.computeVertexNormals();
-  const mesh = instanced(g, floraMaterials().ground, count);
-  const m = new Matrix4(), at = new Vector3();
-  for (let i = 0; i < count; i++) {
-    const a = rand(i, 20) * TAU, r = spread * (0.25 + 2.2 * rand(i, 21) ** 1.5);
-    at.set(Math.cos(a) * r, 0, Math.sin(a) * r);
-    const size = 0.012 + 0.05 * rand(i, 22) ** 2;
-    at.y = groundAt(rand, mound, at.x, at.z) + size * 0.2;
-    mesh.setMatrixAt(i, poseMatrix(m, at, rand(i, 23) * TAU, (rand(i, 24) - 0.5) * 0.4, size));
-  }
-  return { mesh, pose() {}, thin: true };
-}
-
 /** Glowing beads on short pins round the plants: the brightest points, they open into discs. */
 function seedBeads(rand: Rand, count: number, spread: number, mound: number, height: number): Part {
   const mats = floraMaterials();
@@ -220,7 +203,18 @@ const LENS = new Vector3(-0.205, 0.19, 0.96).normalize();
 const UP = new Vector3(0, 1, 0);
 
 /** How the stage should dress a garden: the land rig and the ground it stands on. */
-export const gardenStage: { rig: 'A' | 'B' | 'C' | 'N'; surface: 'moss' | 'bark' | 'leaf' | 'stone' | 'soil' | 'sand' } = { rig: 'N', surface: 'moss' };
+export const gardenStage: {
+  rig: 'A' | 'B' | 'C' | 'N';
+  surface: 'moss' | 'bark' | 'leaf' | 'stone' | 'soil' | 'sand';
+  /** The garden's own colours for the far backdrop and its discs, over the rig's. */
+  backdrop?: Partial<LandRig>;
+  /** How much of the ground's relief to keep under the garden's own carpet. */
+  relief: number;
+  /** How much of the ground's fine shading relief to keep (a carpet covers it; bare sand shows it). */
+  detail: number;
+  /** How far the bed sits under the garden's soil line, world units. */
+  sink: number;
+} = { rig: 'N', surface: 'soil', relief: 0.1, detail: 0.05, sink: 0.01 };
 
 /** Variants of one slab kind: the same shape with three different irregular margins. */
 function variants(shape: SlabShape, salt: number, across = 22, along = 28): BufferGeometry[] {
@@ -278,7 +272,8 @@ function stemTo(root: Vector3, top: Vector3, bow: Vector3, r0: number, r1: numbe
   const mid1 = root.clone().lerp(top, 0.35).addScaledVector(bow, 0.8);
   const mid2 = root.clone().lerp(top, 0.7).addScaledVector(bow, 0.6);
   // The tip closes in a rounded cap (no open ring where a head sits on it).
-  return smoothTube([root.clone().setY(root.y - r0 * 2), root, mid1, mid2, top], (t) => (r0 + (r1 - r0) * Math.sqrt(t)) * (t > 0.94 ? Math.sqrt(Math.max(0, 1 - ((t - 0.94) / 0.06) ** 2)) : 1), 30, radial);
+  // The foot swells where it enters the soil, as a living stem does (no pipe stuck in the ground).
+  return smoothTube([root.clone().setY(root.y - r0 * 2), root, mid1, mid2, top], (t) => (r0 + (r1 - r0) * Math.sqrt(t)) * (1 + 0.6 * Math.exp(-t * 22)) * (t > 0.94 ? Math.sqrt(Math.max(0, 1 - ((t - 0.94) / 0.06) ** 2)) : 1), 30, radial);
 }
 
 // ---------------------------------------------------------------------------------------
@@ -288,13 +283,17 @@ function lanterns(rand: Rand, genome: Genome): Built {
   const mats = floraMaterials();
   gardenStage.rig = 'N';
   gardenStage.surface = 'moss';
+  gardenStage.relief = 0.05;
+  gardenStage.backdrop = { low: '#03070c', high: '#0b1a2a', blot: '#27507a', warm: '#c0603a', discs: 1.2, discSize: 1.3 };
   const hue = 245 + (rand(0, 40) - 0.5) * 50;
   const warm = 38 + (rand(1, 40) - 0.5) * 26;
   const petals = 5 + Math.floor(rand(3, 40) * 2);
   const L = 0.5;
   const petal: SlabShape = {
-    length: L, width: 0.5 + 0.12 * genome.plan.flare, cup: -0.16, curl: 0.35 + 0.3 * rand(4, 40), ruffle: 0.02, waves: 2, belly: 0.55, root: 0.14, point: 0.1,
-    thick: 0.014, jitter: 1, grooves: 9, groove: 0.25,
+    // Soft and fluid: broad round blades, a slow wave along the margin, no short ripple, a body
+    // thick enough that every edge rolls over.
+    length: L, width: 0.52 + 0.12 * genome.plan.flare, cup: -0.24, curl: 0.22 + 0.2 * rand(4, 40), ruffle: 0.03, waves: 1.4, belly: 0.6, root: 0.16, point: 0,
+    thick: 0.022, jitter: 0.55, ripple: 0.08, grooves: 7, groove: 0.12,
   };
   const leafShape: SlabShape = { length: 0.5, width: 0.26, cup: -0.18, curl: 0.55, ruffle: 0.02, waves: 2, belly: 0.42, root: 0.12, point: 0.55, thick: 0.02, jitter: 0.8 };
 
@@ -304,8 +303,9 @@ function lanterns(rand: Rand, genome: Genome): Built {
   const leaves: { at: Vector3; yaw: number; tilt: number; scale: number }[] = [];
   const outline: Vector3[] = [];
   const plants = [{ at: new Vector3(), scale: 1, yaw: rand(0, 1) * TAU }, ...companions(rand, 1 + Math.floor(rand(2, 40) * 2), 41)];
+  const roots: Root[] = [];
   for (const [i, sp] of plants.entries()) {
-    const h = (0.16 + 0.1 * rand(i, 44)) * sp.scale;
+    const h = (0.4 + 0.1 * rand(i, 44)) * sp.scale;
     const root = sp.at.clone();
     // The hero turns its face to the lens, as a flower turns to light; the others look about.
     const axis = i === 0
@@ -313,6 +313,7 @@ function lanterns(rand: Rand, genome: Genome): Built {
       : UP.clone().add(new Vector3(rand(i, 45) - 0.5, 0, rand(i, 46) - 0.5).multiplyScalar(1.4)).normalize();
     const top = root.clone().add(new Vector3((rand(i, 42) - 0.5) * 0.06, h, (rand(i, 43) - 0.5) * 0.06));
     stems.push(stemTo(root, top.clone().addScaledVector(axis, -0.03 * sp.scale), axis.clone().multiplyScalar(-0.05 * sp.scale), 0.022 * sp.scale, 0.016 * sp.scale));
+    roots.push({ at: root.clone(), radius: 0.022 * sp.scale });
     blooms.push({ top, axis, scale: sp.scale, spin: sp.yaw, phase: rand(i, 47) * TAU });
     // Leaves fan out behind the bloom, never between it and the lens.
     const behind = Math.atan2(-LENS.x, -LENS.z);
@@ -331,7 +332,7 @@ function lanterns(rand: Rand, genome: Genome): Built {
     }
   }
 
-  const outerGeos = variants(petal, 1);
+  const outerGeos = variants(petal, 1, 26, 34);
   const outer = variantMeshes(outerGeos, mats.gel, blooms.length * petals);
   // The receptacle: a smooth green-gold cup the petals grow out of.
   const receptacle = instanced(smoothLathe([[0.012, -0.06], [0.03, -0.045], [0.055, -0.015], [0.07, 0.01], [0.06, 0.025]], 18, 32, 10, 0.06), mats.wax, blooms.length);
@@ -408,7 +409,18 @@ function lanterns(rand: Rand, genome: Genome): Built {
   flora.frost.value = 0.7;
   flora.leafBloom.value = 0;
   flora.gelGlow.value = 0.45;
-  return { parts, still: [still(mergeGeometries(stems), mats.wax)], outline, palette };
+  ground({ moss: oklch(0.42, 0.09, 135), moss2: oklch(0.34, 0.07, 95), stone: oklch(0.42, 0.015, 250), seta: oklch(0.4, 0.1, 35), pool: 1.6, poolReach: 0.45 });
+  return { parts, still: [still(mergeGeometries(stems), mats.wax)], outline, palette, roots, carpet: { shoots: 30000, reach: 2, height: 0.045, stones: 30, grit: 400, setae: 28 } };
+}
+
+/** Colours of the ground cover, and the plants' glow pooled round their feet. */
+function ground(c: { moss: ReturnType<typeof oklch>; moss2: ReturnType<typeof oklch>; stone: ReturnType<typeof oklch>; seta: ReturnType<typeof oklch>; pool: number; poolReach: number }) {
+  flora.moss.value.copy(c.moss);
+  flora.moss2.value.copy(c.moss2);
+  flora.stone.value.copy(c.stone);
+  flora.seta.value.copy(c.seta);
+  flora.pool.value = c.pool;
+  flora.poolReach.value = c.poolReach;
 }
 
 /** A static slab part across its three variants. */
@@ -427,15 +439,18 @@ function tufts(rand: Rand, genome: Genome): Built {
   const mats = floraMaterials();
   gardenStage.rig = 'N';
   gardenStage.surface = 'moss';
+  gardenStage.relief = 0.05;
+  gardenStage.backdrop = { low: '#050d0c', high: '#0d2421', blot: '#3fb3a4', warm: '#d8406a', discs: 2.2, discSize: 0.8 };
   const hue = 345 + (rand(0, 60) - 0.5) * 50;
   interface Head { root: Vector3; ctrl: Vector3[]; top: Vector3; axis: Vector3; scale: number; phase: number; turn: number; spin: number }
   const heads: Head[] = [];
   const stems: BufferGeometry[] = [];
   const outline: Vector3[] = [];
+  const roots: Root[] = [];
   const n = 7 + Math.floor(rand(1, 60) * 4);
   for (let i = 0; i < n; i++) {
     const a = rand(i, 62) * TAU, r = 0.1 * Math.sqrt(rand(i, 63));
-    const root = new Vector3(Math.cos(a) * r, 0.03, Math.sin(a) * r);
+    const root = new Vector3(Math.cos(a) * r, 0, Math.sin(a) * r);
     // Staggered heights, one or two well above the rest, a few low ones in front.
     const h = (0.32 + 0.75 * rand(i, 64) ** 1.4) * (0.85 + 0.3 * genome.plan.tall) * (i === 0 ? 1.25 : 1);
     const out = new Vector3(Math.cos(a), 0, Math.sin(a)).multiplyScalar(h * (0.15 + 0.3 * rand(i, 65)));
@@ -447,14 +462,16 @@ function tufts(rand: Rand, genome: Genome): Built {
     const axis = lean.multiplyScalar(0.8).addScaledVector(LENS, 0.25).add(UP.clone().multiplyScalar(0.3)).normalize();
     const scale = (0.75 + 0.5 * rand(i, 68)) * (0.7 + 0.5 * h);
     const rad = 0.0075 * (0.8 + 0.4 * scale);
-    stems.push(smoothTube(ctrl, (t) => rad * (1.25 - 0.45 * t), 30, 10));
+    // The foot swells into the moss it grows from.
+    stems.push(smoothTube(ctrl, (t) => rad * (1.25 - 0.45 * t) * (1 + 0.9 * Math.exp(-t * 26)), 30, 10));
+    roots.push({ at: root.clone(), radius: rad * 1.6 });
     heads.push({ root, ctrl, top, axis, scale, phase: rand(i, 69) * TAU, turn: 0.03 + 0.04 * rand(i, 70), spin: rand(i, 71) * TAU });
     outline.push(top.clone().add(new Vector3(0, 0.1 * scale, 0)), top.clone().add(new Vector3(0.12 * scale, 0, 0)), top.clone().add(new Vector3(-0.12 * scale, 0, 0)));
   }
   outline.push(new Vector3(0, 0, 0.15), new Vector3(0, 0, -0.15));
   // Each head: a parasol of narrow gel straps, an outer spreading ring and an inner upright one.
-  const strap: SlabShape = { length: 0.19, width: 0.026, cup: -0.6, curl: -0.6, ruffle: 0, waves: 1, belly: 0.6, root: 0.4, point: 0.2, thick: 0.0035, jitter: 0.6 };
-  const outerN = 26, innerN = 14;
+  const strap: SlabShape = { length: 0.19, width: 0.019, cup: -0.6, curl: -0.6, ruffle: 0, waves: 1, belly: 0.6, root: 0.4, point: 0.2, thick: 0.0035, jitter: 0.6 };
+  const outerN = 36, innerN = 18;
   const straps = variantMeshes(variants({ ...strap }, 30, 6, 14), mats.gel, heads.length * (outerN + innerN));
   const core = instanced(new IcosahedronGeometry(1, 2), mats.anther, heads.length, false);
   const m = new Matrix4(), hm = new Matrix4(), local = new Matrix4(), tip = new Vector3(), off = new Vector3(), at = new Vector3();
@@ -490,45 +507,19 @@ function tufts(rand: Rand, genome: Genome): Built {
     seedBeads(rand, 30, 0.35, 1, 0.09),
   ];
   const palette = makePalette({
-    gel: oklch(0.7, 0.14, hue), heart: oklch(0.86, 0.1, hue + 20), speck: oklch(0.85, 0.1, hue), rim: oklch(0.8, 0.1, hue - 150),
-    wax: oklch(0.8, 0.06, hue), flush: oklch(0.7, 0.1, hue), maw: oklch(0.75, 0.12, hue), leaf: oklch(0.35, 0.06, 150),
+    gel: oklch(0.7, 0.14, hue), heart: oklch(0.92, 0.05, hue + 20), speck: oklch(0.85, 0.1, hue), rim: oklch(0.85, 0.13, 215),
+    wax: oklch(0.86, 0.05, hue), flush: oklch(0.7, 0.1, hue), maw: oklch(0.75, 0.12, hue), leaf: oklch(0.35, 0.06, 150),
     horn: oklch(0.85, 0.08, hue), beadA: oklch(0.72, 0.2, 20), beadB: oklch(0.82, 0.12, 195),
     soil: oklch(0.22, 0.03, 80), moss: oklch(0.5, 0.1, 100), backdrop: oklch(0.24, 0.06, 195), edge: oklch(0.08, 0.035, 210), night: true,
     powers: { heart: 9, speck: 2, speckShare: 0.08, rim: 1.2, maw: 1, bead: 7 },
   });
   flora.frost.value = 0.25;
   flora.leafBloom.value = 0;
-  flora.gelGlow.value = 1.6;
-  return { parts, still: [still(mergeGeometries(stems), mats.stalk), moundMesh(rand, 0.3, 0.09)], outline, palette };
-}
-
-/** A cushion of moss under a clump: a low dome with a lumpy crown, sunk a little into the ground. */
-function moundMesh(rand: Rand, radius: number, height: number): Mesh {
-  const rings = 28, around = 72;
-  const pos = new Float32Array((rings + 1) * (around + 1) * 3);
-  const index: number[] = [];
-  const p0 = rand(0, 77) * 9, p1 = rand(1, 77) * 9;
-  for (let j = 0; j <= rings; j++) {
-    const f = j / rings;
-    for (let i = 0; i <= around; i++) {
-      const a = (i / around) * TAU;
-      const wob = 1 + 0.18 * Math.sin(a * 3 + p0) + 0.1 * Math.sin(a * 7 + p1);
-      const r = radius * f * wob;
-      const x = Math.cos(a) * r, z = Math.sin(a) * r;
-      const lump = 0.25 * Math.sin(x * 40 + p0) * Math.sin(z * 37 + p1) + 0.12 * Math.sin(x * 95 + z * 71);
-      const y = height * ((1 - f * f) ** 1.3) * (1 + lump) - 0.012;
-      pos.set([x, y, z], (j * (around + 1) + i) * 3);
-    }
-  }
-  for (let j = 0; j < rings; j++) for (let i = 0; i < around; i++) {
-    const k = j * (around + 1) + i;
-    index.push(k, k + 1, k + around + 1, k + 1, k + around + 2, k + around + 1);
-  }
-  const g = new BufferGeometry();
-  g.setAttribute('position', new BufferAttribute(pos, 3));
-  g.setIndex(index);
-  g.computeVertexNormals();
-  return still(g, floraMaterials().moss);
+  flora.gelGlow.value = 1.2;
+  flora.glass.value = 0.35;
+  flora.tipGlow.value = 1.3;
+  ground({ moss: oklch(0.62, 0.13, 110), moss2: oklch(0.35, 0.08, 20), stone: oklch(0.38, 0.02, 60), seta: oklch(0.5, 0.15, 10), pool: 1.2, poolReach: 0.45 });
+  return { parts, still: [still(mergeGeometries(stems), mats.stalk)], outline, palette, roots, carpet: { shoots: 30000, reach: 1.8, height: 0.045, stones: 24, grit: 400, setae: 0, hummock: 0.07 } };
 }
 
 // ---------------------------------------------------------------------------------------
@@ -538,115 +529,171 @@ function jaws(rand: Rand, genome: Genome): Built {
   const mats = floraMaterials();
   gardenStage.rig = 'C';
   gardenStage.surface = 'moss';
+  gardenStage.relief = 0.05;
+  // A terrarium under warm lights: green dark, out-of-focus leaves, warm points of light.
+  gardenStage.backdrop = { low: '#060d08', high: '#15301b', blot: '#3d6a36', warm: '#ffc070', discs: 1.3, discSize: 1.1 };
   const coldInside = rand(0, 80) < 0.4;
-  const hue = 18 + (rand(1, 80) - 0.5) * 24;
-  const lobe: SlabShape = { length: 0.42, width: 0.58 + 0.12 * genome.plan.flare, cup: 0.3, curl: -0.1, ruffle: 0.01, waves: 3, belly: 0.5, root: 0.25, point: 0, thick: 0.045, jitter: 0.5, dome: 0.12 };
-  const stems: BufferGeometry[] = [];
-  const jawList: { hinge: Vector3; scale: number; dir: Vector3; period: number; phase: number; wide: number }[] = [];
-  const leaves: { at: Vector3; yaw: number; tilt: number; scale: number }[] = [];
+  const hue = 22 + (rand(1, 80) - 0.5) * 24;
+  // A Venus flytrap's leaf (Dionaea): a flat winged petiole lying low, a short bare midrib, then
+  // the trap, two kidney-shaped lobes hinged on the midrib, opening up like a book, a row of
+  // fine cilia along each margin that interlock when it shuts, three trigger hairs inside each
+  // lobe. The cilia are a quarter of the lobe's reach, no more: they are hairs, not fangs.
+  const petiole: SlabShape = { length: 0.3, width: 0.13, cup: 0.12, curl: 0.25, ruffle: 0.01, waves: 2, belly: 0.72, root: 0.18, point: 0.55, thick: 0.012, jitter: 0.6 };
+  // A shallow bowl: convex outside, the margin curling in towards the other lobe.
+  const lobe: SlabShape = { length: 0.2, width: 0.27 + 0.05 * genome.plan.flare, cup: 0.1, curl: 0.55, ruffle: 0.004, waves: 2, belly: 0.32, root: 0.9, point: 0, thick: 0.014, jitter: 0.5, dome: 0.07, ripple: 0.2 };
+  interface Trap { centre: Vector3; axis: Vector3; normal: Vector3; scale: number; period: number; phase: number; wide: number }
+  const traps: Trap[] = [];
+  const petioles: { at: Vector3; dir: Vector3; scale: number }[] = [];
+  const ribs: BufferGeometry[] = [];
+  const roots: Root[] = [];
   const outline: Vector3[] = [];
-  const plants = [{ at: new Vector3(), scale: 1, yaw: 0 }, ...companions(rand, Math.floor(rand(2, 80) * 3), 81)];
-  // A trap is a head seen in profile: lobes above and below, the mouth opening sideways. The
-  // hero's opens three-quarters towards the lens, so the eye meets the teeth and looks inside.
+  const plants = [{ at: new Vector3(), scale: 1, yaw: rand(0, 81) * TAU }, ...companions(rand, Math.floor(rand(2, 80) * 3), 81)];
   const flat = LENS.clone().setY(0).normalize();
-  const across = new Vector3().crossVectors(UP, flat).normalize();
+  const pm = new Matrix4(), tip = new Vector3();
   for (const [i, sp] of plants.entries()) {
-    const root = sp.at.clone();
-    const h = (0.3 + 0.2 * rand(i, 81)) * sp.scale;
-    const hinge = root.clone().add(new Vector3((rand(i, 82) - 0.5) * 0.08, h, 0.04 * sp.scale));
-    stems.push(stemTo(root, hinge, new Vector3(0.03, 0, -0.05).multiplyScalar(sp.scale), 0.05 * sp.scale, 0.034 * sp.scale, 16));
-    jawList.push({
-      hinge, scale: sp.scale,
-      dir: i === 0
-        ? flat.clone().multiplyScalar(0.55).addScaledVector(across, (rand(i, 84) < 0.5 ? -1 : 1) * 0.8).add(new Vector3(0, 0.3 + 0.2 * rand(i, 85), 0)).normalize()
-        : new Vector3(Math.cos(sp.yaw), 0.3 + 0.3 * rand(i, 85), Math.sin(sp.yaw)).normalize(), period: 10 + 5 * rand(i, 86), phase: rand(i, 87) * 15, wide: 0.85 + 0.3 * rand(i, 88),
-    });
-    rosette(leaves, rand, root.clone().setY(0.01), 5 + Math.floor(rand(i, 89) * 3), 0.85 * sp.scale, 90 + i * 3);
-    if (i === 0) {
-      const r = lobe.length;
-      for (let k = 0; k < 10; k++) outline.push(hinge.clone().add(new Vector3(Math.cos((k / 10) * TAU) * r * 0.75, r * 0.15 + Math.sin((k / 10) * TAU) * r * 0.75, r * 0.3)));
-      outline.push(root.clone().setY(h * 0.35));
+    const count = 4 + Math.floor(rand(i, 82) * 3);
+    roots.push({ at: sp.at.clone(), radius: 0.03 * sp.scale });
+    // The hero's first leaf reaches across in front of the lens, so its trap's hinge runs across
+    // the view and the open trap turns its inside to the lens; the rest share the circle round it.
+    const yaw0 = i === 0 ? Math.atan2(flat.z, flat.x) + (rand(0, 79) < 0.5 ? -1 : 1) * 1.15 : sp.yaw;
+    for (let k = 0; k < count; k++) {
+      const yaw = yaw0 + (k / count) * TAU + (k === 0 ? 0 : (rand(k + i * 10, 83) - 0.5) * 0.5);
+      const out = new Vector3(Math.cos(yaw), 0, Math.sin(yaw));
+      const scale = sp.scale * (k === 0 && i === 0 ? 1.2 : 0.75 + 0.35 * rand(k + i * 10, 84));
+      const beta = 0.22 + 0.3 * rand(k + i * 10, 85);
+      const dir = out.clone().multiplyScalar(Math.cos(beta)).addScaledVector(UP, Math.sin(beta));
+      const at = sp.at.clone().addScaledVector(out, 0.012 * sp.scale).setY(0.004);
+      petioles.push({ at, dir, scale });
+      aim(pm, at, dir, UP, scale);
+      tip.copy(sheetPoint(petiole, 0.5, 0.96, new Vector3())).applyMatrix4(pm);
+      // The trap stands up from the leaf's end, its mouth turned to the sky (the hero's, to the lens).
+      const gamma = beta + 0.12 + 0.2 * rand(k + i * 10, 86);
+      const axis = out.clone().multiplyScalar(Math.cos(gamma)).addScaledVector(UP, Math.sin(gamma));
+      const normal = UP.clone().addScaledVector(axis, -UP.dot(axis));
+      if (i === 0 && k === 0) normal.addScaledVector(LENS, 1.2);
+      normal.addScaledVector(axis, -normal.dot(axis)).normalize();
+      const neck = 0.03 * scale, hinge = lobe.width * 0.475 * scale;
+      const centre = tip.clone().addScaledVector(axis, neck + hinge * 0.5);
+      // The bare midrib: from inside the petiole's end, along the hinge, closing at the far end.
+      ribs.push(smoothTube([tip.clone().addScaledVector(dir, -0.02 * scale), tip.clone(), tip.clone().addScaledVector(axis, neck), centre.clone().addScaledVector(axis, hinge * 0.5)], (t) => 0.007 * scale * (1.4 - 0.6 * t) * (t > 0.94 ? Math.sqrt(Math.max(0, 1 - ((t - 0.94) / 0.06) ** 2)) : 1), 16, 8));
+      const hero = i === 0 && k === 0;
+      const period = hero ? 26 : 11 + 6 * rand(k + i * 10, 87);
+      traps.push({
+        // The hero is wide open when the garden appears, and holds so for a long breath.
+        centre, axis, normal, scale, period, phase: hero ? 1.6 + period * 0.45 : rand(k + i * 10, 88) * 17,
+        // Some traps hardly open: they have fed, or are still young.
+        wide: k === 0 && i === 0 ? 1 : rand(k + i * 10, 89) < 0.3 ? 0.12 : 0.6 + 0.4 * rand(k + i * 10, 90),
+      });
     }
   }
-  // Teeth stand on each lobe's margin, leaning out and curving in: long, thin, translucent.
-  const margin: { u: number; v: number; at: Vector3; out: Vector3; size: number }[] = [];
-  const perSide = 11;
+  // Cilia on each lobe's two margins; trigger hairs on its inner face.
+  const margin: { at: Vector3; out: Vector3; size: number }[] = [];
+  const perSide = 13;
   const pa = new Vector3(), pb = new Vector3();
   for (let k = 0; k < perSide * 2; k++) {
     const side = k < perSide ? 0 : 1;
-    const v = 0.16 + 0.82 * ((k % perSide) + 0.5) / perSide;
-    sheetPoint(lobe, side === 0 ? 0.0 : 1.0, v, pa);
-    sheetPoint(lobe, side === 0 ? 0.1 : 0.9, v, pb);
-    margin.push({ u: side, v, at: pa.clone(), out: pa.clone().sub(pb).normalize(), size: (0.55 + 0.6 * Math.sin(Math.PI * v)) * (0.85 + 0.3 * rand(k, 91)) });
+    const v = 0.12 + 0.86 * ((k % perSide) + 0.5) / perSide;
+    sheetPoint(lobe, side, v, pa);
+    sheetPoint(lobe, side === 0 ? 0.08 : 0.92, v, pb);
+    margin.push({ at: pa.clone(), out: pa.clone().sub(pb).normalize(), size: (0.75 + 0.35 * Math.sin(Math.PI * v)) * (0.85 + 0.3 * rand(k, 91)) });
   }
-  const lobes = variantMeshes(variants(lobe, 40, 24, 24), mats.meat, jawList.length * 2);
-  const teeth = instanced(smoothTooth(), mats.horn, jawList.length * 2 * margin.length);
-  const m = new Matrix4(), head = new Matrix4(), lm = new Matrix4(), tm = new Matrix4(), local = new Matrix4();
-  const at = new Vector3(), d = new Vector3(), inward = new Vector3(0, 0, 1), lift = new Vector3(0, 0.1, 0.45);
-  const hx = new Vector3(), hy = new Vector3(), hz = new Vector3();
-  /** Opening of a jaw at time t: shut, slowly opens over seconds, holds trembling, snaps in a quarter second. */
-  const opening = (j: (typeof jawList)[number], t: number) => {
+  const triggers = [[0.38, 0.32], [0.62, 0.34], [0.5, 0.5]].map(([u, v]) => sheetPoint(lobe, u, v, new Vector3()).add(new Vector3(0, 0, lobe.thick * 0.45)));
+  const cilium = smoothTube([-0.15, 0, 0.33, 0.66, 1].map((t) => new Vector3(0, t, 0.3 * Math.max(t, 0) ** 2)), (t) => {
+    const s = t * 1.15 - 0.15;
+    return 0.028 * Math.min(1, 1 - s) ** 0.9 * (1 + 1.3 * Math.exp(-Math.max(s, 0) * 10)) + 0.003;
+  }, 12, 6);
+  const lobes = variantMeshes(variants(lobe, 40, 24, 24), mats.meat, traps.length * 2);
+  const cilia = instanced(cilium, mats.horn, traps.length * 2 * margin.length);
+  const hairs = instanced(filament(1, 0.06, 0.1, 5), mats.horn, traps.length * 2 * triggers.length, false);
+  const m = new Matrix4(), lm = new Matrix4(), tm = new Matrix4();
+  const d = new Vector3(), inward = new Vector3(0, 0, 1), side = new Vector3(), ly = new Vector3(), lz = new Vector3(), lx = new Vector3(), o = new Vector3();
+  /** Opening of a trap at time t: shut, slowly opens over seconds, holds trembling, snaps in a quarter second. */
+  const opening = (j: Trap, t: number) => {
     const c = (t + j.phase) % j.period;
-    const shut = 1.6, opened = shut + j.period * 0.45, snapAt = j.period - 0.25;
-    if (c < shut) return 0.06;
-    if (c < opened) return 0.06 + (j.wide - 0.06) * ease((c - shut) / (opened - shut));
-    if (c < snapAt) return j.wide + 0.025 * Math.sin(c * 5);
-    const s = (c - snapAt) / 0.25;
-    return j.wide + (0.06 - j.wide) * s * s;
+    const shut = 1.6, opened = shut + j.period * 0.45, snapAt = j.period - 0.2;
+    if (c < shut) return 0.04;
+    if (c < opened) return 0.04 + (j.wide - 0.04) * ease((c - shut) / (opened - shut));
+    if (c < snapAt) return j.wide + 0.02 * Math.sin(c * 5);
+    const s = (c - snapAt) / 0.2;
+    return j.wide + (0.04 - j.wide) * s * s;
   };
   const parts: Part[] = [
     {
       mesh: lobes.meshes[0],
       pose(t) {
-        let n = 0;
-        jawList.forEach((j, i) => {
-          // The hero starts open, so the first look is into the mouth.
-          const o = opening(j, t + (i === 0 ? 5 : 0));
-          if (i === 0) flora.breath.value = o / j.wide;
-          hy.copy(j.dir);
-          hx.copy(UP).addScaledVector(hy, -UP.dot(hy)).normalize();
-          hz.crossVectors(hx, hy);
-          head.makeBasis(hx.multiplyScalar(j.scale), hy.multiplyScalar(j.scale), hz.multiplyScalar(j.scale)).setPosition(j.hinge);
-          for (let side = 0; side < 2; side++) {
-            // The lobes stand left and right of the head, hinging apart, so the lens looks into the mouth.
-            poseMatrix(local, at.set((side === 0 ? -1 : 1) * 0.05, 0, 0), side === 0 ? Math.PI / 2 : -Math.PI / 2, -o * 0.9, 1);
-            lm.multiplyMatrices(head, local);
-            lobes.set(i * 2 + side, lm);
+        let n = 0, h = 0;
+        traps.forEach((j, i) => {
+          // The hero starts open, so the first look is into the trap.
+          const open = opening(j, t);
+          if (i === 0) flora.breath.value = open / j.wide;
+          const theta = 0.05 + 0.55 * open;
+          side.crossVectors(j.axis, j.normal);
+          for (let s = -1; s <= 1; s += 2) {
+            // Each lobe: +y from the hinge to the margin, +z (the cupped inner face) towards the other.
+            ly.copy(j.normal).multiplyScalar(Math.cos(theta)).addScaledVector(side, s * Math.sin(theta));
+            lz.copy(side).multiplyScalar(-s * Math.cos(theta)).addScaledVector(j.normal, Math.sin(theta));
+            lx.crossVectors(ly, lz);
+            o.copy(j.centre).addScaledVector(side, s * 0.005 * j.scale);
+            lm.makeBasis(lx.multiplyScalar(j.scale), ly.multiplyScalar(j.scale), lz.multiplyScalar(j.scale)).setPosition(o);
+            lobes.set(n / margin.length, lm);
             for (const mg of margin) {
-              d.copy(mg.out).multiplyScalar(0.85).add(lift).normalize();
-              aim(tm, mg.at, d, inward, 0.105 * mg.size);
-              m.multiplyMatrices(lm, tm);
-              teeth.setMatrixAt(n++, m);
+              d.copy(mg.out).multiplyScalar(0.92).add(inward.clone().multiplyScalar(0.3)).normalize();
+              aim(tm, mg.at, d, inward, 0.055 * mg.size);
+              cilia.setMatrixAt(n++, m.multiplyMatrices(lm, tm));
+            }
+            for (const at of triggers) {
+              aim(tm, at, inward, UP, 0.022);
+              hairs.setMatrixAt(h++, m.multiplyMatrices(lm, tm));
             }
           }
         });
         lobes.done();
-        teeth.instanceMatrix.needsUpdate = true;
+        cilia.instanceMatrix.needsUpdate = true;
+        hairs.instanceMatrix.needsUpdate = true;
       },
     },
     ...lobes.meshes.slice(1).map((mesh) => ({ mesh, pose() {} })),
-    { mesh: teeth, pose() {} },
-    ...slabPart(variants({ length: 0.5, width: 0.2, cup: -0.35, curl: 0.45, ruffle: 0.02, waves: 2, belly: 0.4, root: 0.25, point: 0.7, thick: 0.02, jitter: 0.8 }, 50, 12, 18), mats.leaf, leaves),
-    seedBeads(rand, 18, 0.5, 0.6, 0.07),
+    { mesh: cilia, pose() {} },
+    { mesh: hairs, pose() {} },
+    ...petioleParts(variants(petiole, 50, 12, 18), mats.leaf, petioles),
   ];
-  const inside = coldInside ? oklch(0.76, 0.13, 200) : oklch(0.66, 0.19, hue + 12);
+  for (let k = 0; k < 10; k++) outline.push(new Vector3(Math.cos((k / 10) * TAU) * 0.3, 0.05, Math.sin((k / 10) * TAU) * 0.3));
+  // Most traps are red inside; some stay green-gold all through, as some flytraps do.
+  const inside = coldInside ? oklch(0.74, 0.14, 112) : oklch(0.6, 0.2, hue + 8);
   const palette = makePalette({
     gel: oklch(0.6, 0.1, hue), heart: inside, speck: inside, rim: oklch(0.7, 0.08, hue),
-    wax: oklch(0.52, 0.13, hue), flush: oklch(0.34, 0.13, hue - 8), maw: inside, leaf: oklch(0.38, 0.1, 135),
-    horn: oklch(0.82, 0.1, 75), beadA: coldInside ? oklch(0.8, 0.12, 195) : oklch(0.78, 0.16, 50), beadB: oklch(0.8, 0.14, 120),
-    soil: oklch(0.2, 0.025, 70), moss: oklch(0.32, 0.07, 135), backdrop: oklch(0.22, 0.05, 150), edge: oklch(0.07, 0.03, 160), night: true,
-    powers: { heart: 2, speck: 2, speckShare: 0, rim: 0.4, maw: coldInside ? 2.6 : 2.1, bead: 5 },
+    // Outside green going red at the margins; inside red, glistening; cilia green-gold to red.
+    wax: oklch(0.52, 0.11, 130), flush: oklch(0.45, 0.15, hue), maw: inside, leaf: oklch(0.46, 0.11, 135),
+    horn: oklch(0.66, 0.12, 118), beadA: coldInside ? oklch(0.8, 0.12, 195) : oklch(0.78, 0.16, 50), beadB: oklch(0.8, 0.14, 120),
+    soil: oklch(0.22, 0.025, 70), moss: oklch(0.5, 0.12, 128), backdrop: oklch(0.22, 0.05, 150), edge: oklch(0.07, 0.03, 160), night: true,
+    powers: { heart: 2, speck: 2, speckShare: 0, rim: 0.4, maw: coldInside ? 2.4 : 1.9, bead: 5 },
   });
   flora.frost.value = 0;
   flora.leafBloom.value = 0;
   flora.gelGlow.value = 0;
-  return { parts, still: [still(mergeGeometries(stems), mats.wax)], outline, palette };
+  ground({ moss: oklch(0.5, 0.12, 128), moss2: oklch(0.4, 0.09, 95), stone: oklch(0.4, 0.015, 70), seta: oklch(0.45, 0.12, 30), pool: 0.5, poolReach: 0.35 });
+  return {
+    parts, still: [still(mergeGeometries(ribs), mats.wax)], outline, palette, roots,
+    carpet: { shoots: 22000, reach: 1.6, height: 0.035, stones: 20, grit: 300, setae: 30 },
+  };
 }
 
-/** A long curved tooth or cilium along +y, hooking towards +z, smooth and fine-tipped. */
+/** Petioles: leaf slabs posed by their own aim (along the leaf, upper face to the sky). */
+function petioleParts(geos: BufferGeometry[], material: Material, list: { at: Vector3; dir: Vector3; scale: number }[]): Part[] {
+  const v = variantMeshes(geos, material, list.length);
+  const m = new Matrix4();
+  list.forEach((l, i) => v.set(i, aim(m, l.at, l.dir, UP, l.scale)));
+  v.done();
+  return v.meshes.map((mesh) => ({ mesh, pose() {} }));
+}
+
+/** A tooth: a curved cone whose foot flares and runs down into the wall it grows from. */
 function smoothTooth(): BufferGeometry {
-  const ctrl = [0, 0.33, 0.66, 1].map((t) => new Vector3(0, t, 0.4 * t * t));
-  return smoothTube(ctrl, (t) => 0.07 * (1 - t) ** 1.1 + 0.004, 16, 8);
+  const ctrl = [-0.25, 0, 0.33, 0.66, 1].map((t) => new Vector3(0, t, 0.4 * Math.max(t, 0) ** 2));
+  return smoothTube(ctrl, (t) => {
+    const s = t * 1.25 - 0.25;
+    return 0.07 * Math.min(1, 1 - s) ** 1.1 * (1 + 1.4 * Math.exp(-Math.max(s, 0) * 9)) + 0.004;
+  }, 20, 8);
 }
 
 // ---------------------------------------------------------------------------------------
@@ -656,6 +703,12 @@ function maws(rand: Rand, genome: Genome): Built {
   const mats = floraMaterials();
   gardenStage.rig = 'B';
   gardenStage.surface = 'sand';
+  // Bare desert: the bed keeps its own relief and grain, and the plant stands in it.
+  gardenStage.relief = 0.35;
+  gardenStage.detail = 1;
+  gardenStage.sink = 0.004;
+  // Dusk haze over the desert: the far ground melts into warm grey, the sky behind blushes.
+  gardenStage.backdrop = { low: '#7a6a60', high: '#d4a497', blot: '#8c9aae', discs: 0 };
   const flushHue = 10 + (rand(0, 100) - 0.5) * 30;
   const H = 0.24 + 0.08 * genome.plan.tall;
   // Pitcher: a narrow foot, a belly, a waist, then the lip rolling outwards and over.
@@ -667,6 +720,7 @@ function maws(rand: Rand, genome: Genome): Built {
   const list: { base: Vector3; axis: Vector3; scale: number; spin: number; phase: number }[] = [];
   const leaves: { at: Vector3; yaw: number; tilt: number; scale: number }[] = [];
   const outline: Vector3[] = [];
+  const roots: Root[] = [];
   const plants = [{ at: new Vector3(), scale: 1, yaw: 0 }, ...companions(rand, 1 + Math.floor(rand(1, 100) * 2), 101)];
   for (const [i, sp] of plants.entries()) {
     const root = sp.at.clone();
@@ -677,6 +731,7 @@ function maws(rand: Rand, genome: Genome): Built {
       : UP.clone().add(new Vector3(rand(i, 102) - 0.5, 0, rand(i, 103) - 0.5)).normalize();
     const base = root.clone().add(new Vector3(0, h, 0)).addScaledVector(axis, -0.01);
     stems.push(stemTo(root, base, axis.clone().setY(0).multiplyScalar(-0.05 * sp.scale), 0.026 * sp.scale, 0.022 * sp.scale));
+    roots.push({ at: root.clone(), radius: 0.026 * sp.scale });
     list.push({ base, axis, scale: sp.scale, spin: rand(i, 104) * TAU, phase: rand(i, 105) * TAU });
     rosette(leaves, rand, root.clone().setY(0.006), 6 + Math.floor(rand(i, 106) * 3), 0.6 * sp.scale, 110 + i * 3, 0.55);
     if (i === 0) {
@@ -686,8 +741,15 @@ function maws(rand: Rand, genome: Genome): Built {
     }
   }
   // Hooked petals: flat tapering tentacles from the lip, out and down, curling back up at the tip.
-  const hookShape: SlabShape = { length: 0.3, width: 0.036, cup: 0.3, curl: 2.3, ruffle: 0, waves: 1, belly: 0.2, root: 0.8, point: 1, thick: 0.012, jitter: 0.7 };
-  const hooks = variantMeshes(variants(hookShape, 60, 10, 26), mats.wax, list.length * hooksPer);
+  // Each grows out of the lip: a broad root sunk into the rolled rim, tapering all the way to the
+  // hook, the root's colour running on from the lip's flush (uv.y turned round: 1 at the root).
+  const hookShape: SlabShape = { length: 0.3, width: 0.046, cup: 0.3, curl: 2.3, ruffle: 0, waves: 1, belly: 0.02, root: 1, point: 1, thick: 0.009, jitter: 0.7, openRoot: true };
+  const hookGeos = variants(hookShape, 60, 10, 26);
+  for (const g of hookGeos) {
+    const uvs = g.getAttribute('uv') as BufferAttribute;
+    for (let i = 0; i < uvs.count; i++) uvs.setY(i, 1 - 0.6 * uvs.getY(i));
+  }
+  const hooks = variantMeshes(hookGeos, mats.wax, list.length * hooksPer);
   const pitcher = instanced(body, mats.wax, list.length);
   const teeth = instanced(smoothTooth(), mats.horn, list.length * teethPer);
   const m = new Matrix4(), plant = new Matrix4(), local = new Matrix4(), at = new Vector3(), dir = new Vector3(), up = new Vector3();
@@ -704,7 +766,7 @@ function maws(rand: Rand, genome: Genome): Built {
           if (i === 0) flora.breath.value = 0.5 + 0.5 * breathe;
           for (let k = 0; k < hooksPer; k++) {
             const a = (k / hooksPer) * TAU + 0.3 * rand(k + i * 20, 107);
-            poseMatrix(local, at.set(Math.sin(a) * flare * 1.05, H * 0.985, Math.cos(a) * flare * 1.05), a, 0.5 + 0.1 * breathe + 0.2 * rand(k + i * 20, 108), 0.85 + 0.45 * rand(k + i * 20, 109), (rand(k + i * 20, 110) - 0.5) * 0.5);
+            poseMatrix(local, at.set(Math.sin(a) * flare * 1.04, H * 0.955, Math.cos(a) * flare * 1.04), a, 0.5 + 0.1 * breathe + 0.2 * rand(k + i * 20, 108), 0.85 + 0.45 * rand(k + i * 20, 109), (rand(k + i * 20, 110) - 0.5) * 0.5);
             hooks.set(i * hooksPer + k, m.multiplyMatrices(plant, local));
           }
           for (let k = 0; k < teethPer; k++) {
@@ -735,7 +797,8 @@ function maws(rand: Rand, genome: Genome): Built {
   flora.frost.value = 0;
   flora.leafBloom.value = 0.8;
   flora.gelGlow.value = 0;
-  return { parts, still: [still(mergeGeometries(stems), mats.wax)], outline, palette };
+  ground({ moss: oklch(0.64, 0.06, 55), moss2: oklch(0.55, 0.07, 40), stone: oklch(0.6, 0.05, 50), seta: oklch(0.5, 0.05, 50), pool: 0, poolReach: 0.4 });
+  return { parts, still: [still(mergeGeometries(stems), mats.wax)], outline, palette, roots, carpet: { shoots: 0, reach: 1.6, height: 0.04, stones: 70, grit: 1100, setae: 0, stoneSize: 1.8 } };
 }
 
 // ---------------------------------------------------------------------------------------
@@ -764,6 +827,8 @@ function makePalette(c: Colours): Palette {
   flora.beadB.value.copy(c.beadB);
   flora.soil.value.copy(c.soil);
   flora.moss.value.copy(c.moss);
+  flora.glass.value = 0;
+  flora.tipGlow.value = 0;
   flora.far.value.copy(c.edge).lerp(c.backdrop, 0.5);
   flora.heartPower.value = c.powers.heart;
   flora.speckPower.value = c.powers.speck;
@@ -798,7 +863,10 @@ function heroOutline(parts: Part[]): Vector3[] {
       if (Math.hypot(at.x, at.z) > 0.6) continue;
       for (let c = 0; c < 8; c++) {
         corner.set(c & 1 ? box.max.x : box.min.x, c & 2 ? box.max.y : box.min.y, c & 4 ? box.max.z : box.min.z).lerp(centre, 0.15);
-        out.push(corner.clone().applyMatrix4(m));
+        const point = corner.clone().applyMatrix4(m);
+        // Nothing of the plant counts below the soil line: the frame's floor is the ground.
+        point.y = Math.max(0, point.y);
+        out.push(point);
       }
     }
   }
@@ -812,6 +880,8 @@ export function buildGarden(genome: Genome, family: FloraFamily): Creature {
   const key = (creatureKey(genome) ^ 0x6a09e667) >>> 0;
   const rand: Rand = (i, slot = 0) => unitAt(key, i, slot);
   onLand = genome.habitat.kind === 'terrestrial';
+  // Every family dresses the stage from scratch: nothing of the last garden's set carries over.
+  Object.assign(gardenStage, { backdrop: undefined, relief: 0.1, detail: 0.05, sink: 0.01 });
   const built = BUILDERS[family](rand, genome);
 
   const space = new Group();
@@ -819,9 +889,10 @@ export function buildGarden(genome: Genome, family: FloraFamily): Creature {
   const groundReach = 7;
   flora.groundReach.value = groundReach;
   const mound = family === 'tuft' ? 1 : family === 'maw' ? 0.3 : 0.6;
-  // Pebbles only in the desert: on moss at night they read as blobs.
-  const groundParts: Part[] = family === 'maw' ? [pebbles(rand, 70, 0.6, mound)] : [];
-  const meshes: Mesh[] = [...(onLand ? [] : [groundMesh(rand, groundReach, mound)]), ...built.still];
+  // The ground cover: moss carpet, stones, grit, and disturbed soil round every foot (carpet.ts).
+  const carpet = built.carpet ? buildCarpet(rand, built.carpet, built.roots ?? []) : { parts: [], soil: null };
+  const groundParts: Part[] = carpet.parts.map((c) => ({ mesh: c.mesh, pose() {}, thin: c.thin }));
+  const meshes: Mesh[] = [...(onLand ? [] : [groundMesh(rand, groundReach, mound)]), ...built.still, ...(carpet.soil ? [carpet.soil] : [])];
   const parts = [...built.parts, ...groundParts];
   for (const mesh of meshes) space.add(mesh);
   for (const p of parts) { space.add(p.mesh); for (const e of p.extra ?? []) space.add(e); }

@@ -110,7 +110,7 @@ function stageHabitat(genome: Genome) {
   const garden = creature.plan === 'flora' ? gardenStage : null;
   const own = garden ? SURFACES.indexOf(garden.surface) : -1;
   const surfaceUnit = named >= 0 ? (named + 0.5) / SURFACES.length : own >= 0 ? (own + 0.5) / SURFACES.length : genome.habitat.surface;
-  enterLand(creature.palette, creature.reach, lowest, surfaceUnit, genome.seeds[0], shadow, garden?.rig);
+  enterLand(creature.palette, creature.reach, lowest, surfaceUnit, genome.seeds[0], shadow, garden?.rig, garden ? { backdrop: garden.backdrop, relief: garden.relief, detail: garden.detail, sink: garden.sink } : undefined);
   // Air, not water: a few specks of dust and pollen, hardly moving.
   moteField.setCount(6 + 30 * genome.habitat.air);
   moteField.uniforms.level.value = 0.25;

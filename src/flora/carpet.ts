@@ -1,0 +1,262 @@
+import { BufferAttribute, BufferGeometry, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, Quaternion, Vector3 } from 'three/webgpu';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { floraMaterials } from './materials';
+import { filament, smoothTube } from './shapes';
+
+/**
+ * The ground a garden grows in (owner, 2026-12-11: "a mantle of moss like fine micro grass,
+ * with little pebbles, not a floor of warts"). Real moss at macro range is a forest of shoots a
+ * few millimetres tall, each a thread of a stem with tiny leaves in a spiral, packed into
+ * cushions with bare soil, grit and stones between them, and here and there the thin stalks of
+ * spore capsules standing above. Every stem that comes out of it is set in disturbed soil, with
+ * the moss pressing round its foot, so nothing looks placed on the ground.
+ *
+ * Built from instanced meshes like the plants; the carpet's parts are `thin` (lower tiers draw
+ * a share of them).
+ */
+
+type Rand = (i: number, slot?: number) => number;
+const TAU = Math.PI * 2;
+
+export interface CarpetPart {
+  mesh: InstancedMesh;
+  thin: boolean;
+}
+
+export interface Root {
+  at: Vector3;
+  /** Radius of the stem at its foot. */
+  radius: number;
+}
+
+export interface CarpetOptions {
+  /** Moss shoots over the patch and how far it reaches; 0 shoots for bare ground (sand). */
+  shoots: number;
+  reach: number;
+  /** Height of a shoot, world units. */
+  height: number;
+  stones: number;
+  grit: number;
+  /** Spore stalks standing above the moss. */
+  setae: number;
+  /** Size of the stones, 1 as on moss; larger for desert crust. */
+  stoneSize?: number;
+  /** A hummock of moss raised round the middle, world units high (0: flat). */
+  hummock?: number;
+}
+
+/** One moss shoot, unit height: a thread of a stem and a spiral of lance leaves, smaller towards the top. */
+function shootGeometry(leaves: number, spread: number): BufferGeometry {
+  const parts: BufferGeometry[] = [];
+  const stem = [0, 0.33, 0.66, 1].map((t) => new Vector3(0.04 * Math.sin(t * 2.2), t, 0.03 * t * t));
+  parts.push(smoothTube(stem, (t) => 0.028 * (1 - 0.6 * t), 5, 3));
+  const pos: number[] = [], index: number[] = [];
+  const axis = new Vector3(), side = new Vector3(), out = new Vector3(), up = new Vector3(0, 1, 0), base = new Vector3();
+  for (let i = 0; i < leaves; i++) {
+    const f = i / (leaves - 1);
+    const h = 0.12 + 0.86 * f;
+    const yaw = i * 2.39996;
+    const length = (0.46 - 0.24 * f) * spread;
+    const width = 0.1 - 0.04 * f;
+    const lift = 0.95 - 0.55 * f;
+    out.set(Math.cos(yaw), 0, Math.sin(yaw));
+    axis.copy(out).multiplyScalar(Math.sin(lift)).addScaledVector(up, Math.cos(lift)).normalize();
+    side.crossVectors(axis, up).normalize();
+    base.set(0.04 * Math.sin(h * 2.2), h, 0.03 * h * h);
+    const k = pos.length / 3;
+    // Five points: the leaf's foot, its widest pair, a pair near the tip bending up, the tip.
+    const at = (t: number, w: number, bend: number) => {
+      const p = base.clone().addScaledVector(axis, length * t).addScaledVector(side, w).addScaledVector(up, bend * length);
+      pos.push(p.x, p.y, p.z);
+    };
+    at(0, 0, 0);
+    at(0.35, width * 0.5, 0.02); at(0.35, -width * 0.5, 0.02);
+    at(0.75, width * 0.3, 0.08); at(0.75, -width * 0.3, 0.08);
+    at(1, 0, 0.16);
+    index.push(k, k + 1, k + 2, k + 1, k + 3, k + 2, k + 2, k + 3, k + 4, k + 3, k + 5, k + 4);
+  }
+  const leavesGeo = new BufferGeometry();
+  leavesGeo.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
+  leavesGeo.setIndex(index);
+  leavesGeo.computeVertexNormals();
+  const stemGeo = parts[0];
+  stemGeo.deleteAttribute('uv');
+  return mergeGeometries([stemGeo, leavesGeo])!;
+}
+
+/** A stone: an icosphere dented by a few smooth waves, squashed; three variants. */
+function stoneGeometry(salt: number): BufferGeometry {
+  const g = new IcosahedronGeometry(1, 2);
+  const p = g.getAttribute('position') as BufferAttribute;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const d = 1 + 0.14 * Math.sin(x * 3.1 + y * 2.3 + salt) + 0.09 * Math.sin(z * 4.7 - x * 2.9 + salt * 2) + 0.05 * Math.sin(y * 9 + z * 7 + salt);
+    p.setXYZ(i, x * d * (1.1 + 0.2 * Math.sin(salt)), y * d * 0.62, z * d);
+  }
+  g.deleteAttribute('uv');
+  g.computeVertexNormals();
+  return g;
+}
+
+/** Height of the moss cushions at (x, z), 0 bare to 1 full: soft blobs at two scales. */
+function cushion(x: number, z: number, k: number): number {
+  const a = 0.5 + 0.5 * Math.sin(x * 5.3 + k) * Math.sin(z * 4.7 - k * 0.7);
+  const b = 0.5 + 0.5 * Math.sin(x * 13.1 - z * 7.9 + k * 2.1) * Math.sin(z * 11.3 + x * 3.1);
+  return Math.min(1, Math.max(0, 0.75 * a + 0.45 * b - 0.12));
+}
+
+/**
+ * The carpet round a garden and the collars round each stem's foot. Returns instanced parts
+ * (thin) and a still mesh of disturbed soil.
+ */
+export function buildCarpet(rand: Rand, o: CarpetOptions, roots: Root[]): { parts: CarpetPart[]; soil: Mesh | null } {
+  const mats = floraMaterials();
+  const parts: CarpetPart[] = [];
+  const m = new Matrix4(), q = new Quaternion(), s = new Vector3(), at = new Vector3(), tilt = new Vector3(), up = new Vector3(0, 1, 0);
+  const k = rand(0, 200) * 20;
+  // The hummock: moss heaped round the clump's feet, falling away into the flat carpet.
+  const rise = (x: number, z: number) => (o.hummock ?? 0) * Math.exp(-(x * x + z * z) / 0.05);
+
+  // Moss: shoots in cushions, packed round each stem's foot and leaning on it.
+  const shots: { at: Vector3; h: number; lean: Vector3; yaw: number }[] = [];
+  for (let i = 0; i < o.shoots; i++) {
+    const a = rand(i, 201) * TAU, r = o.reach * rand(i, 202) ** 0.85;
+    const x = Math.cos(a) * r, z = Math.sin(a) * r;
+    const c = cushion(x, z, k);
+    if (c < 0.08 && rand(i, 203) > 0.15) continue;
+    shots.push({ at: new Vector3(x, rise(x, z) - 0.004, z), h: o.height * (0.45 + 0.75 * Math.max(c, rise(x, z) / Math.max(o.hummock ?? 1, 1e-6))) * (0.8 + 0.4 * rand(i, 204)), lean: new Vector3(rand(i, 205) - 0.5, 0, rand(i, 206) - 0.5).multiplyScalar(0.5), yaw: rand(i, 207) * TAU });
+  }
+  if (o.shoots > 0) {
+    roots.forEach((root, j) => {
+      for (let i = 0; i < 70; i++) {
+        const a = rand(i + j * 100, 208) * TAU, r = root.radius * (1.1 + 3.5 * rand(i + j * 100, 209) ** 1.5);
+        const x = root.at.x + Math.cos(a) * r, z = root.at.z + Math.sin(a) * r;
+        // Shoots close to the stem lean on it and climb a little: the moss holds the foot.
+        const toward = new Vector3(-Math.cos(a), 0, -Math.sin(a)).multiplyScalar(0.5 * Math.exp(-(r - root.radius) / (root.radius * 2)));
+        shots.push({ at: new Vector3(x, rise(x, z) - 0.004, z), h: o.height * (0.9 + 0.6 * rand(i + j * 100, 210)), lean: toward, yaw: rand(i + j * 100, 211) * TAU });
+      }
+    });
+    const geos = [shootGeometry(11, 1), shootGeometry(9, 1.3), shootGeometry(14, 0.8)];
+    const per = [0, 1, 2].map((v) => instanced3(geos[v], mats.moss, Math.ceil((shots.length - v) / 3)));
+    shots.forEach((sh, i) => {
+      tilt.copy(up).add(sh.lean).normalize();
+      q.setFromUnitVectors(up, tilt).multiply(new Quaternion().setFromAxisAngle(up, sh.yaw));
+      per[i % 3].setMatrixAt(Math.floor(i / 3), m.compose(sh.at, q, s.setScalar(sh.h)));
+    });
+    for (const mesh of per) parts.push({ mesh, thin: true });
+  }
+
+  // Stones and grit: a few rounded stones half sunk, a scatter of grains, more round the feet.
+  const stoneGeos = [stoneGeometry(1), stoneGeometry(2.7), stoneGeometry(4.1)];
+  const stones: { at: Vector3; size: number; yaw: number }[] = [];
+  for (let i = 0; i < o.stones; i++) {
+    const a = rand(i, 220) * TAU, r = o.reach * (0.15 + 0.85 * Math.sqrt(rand(i, 221)));
+    const size = (0.01 + 0.035 * rand(i, 222) ** 2) * (o.stoneSize ?? 1);
+    stones.push({ at: new Vector3(Math.cos(a) * r, size * 0.1, Math.sin(a) * r), size, yaw: rand(i, 223) * TAU });
+  }
+  for (let i = 0; i < o.grit; i++) {
+    const near = roots.length > 0 && i % 2 === 0;
+    const root = roots[i % Math.max(roots.length, 1)];
+    const a = rand(i, 224) * TAU;
+    const r = near ? root.radius * (1.2 + 4 * rand(i, 225) ** 2) : o.reach * Math.sqrt(rand(i, 225)) * 0.8;
+    const c = near ? root.at : at.set(0, 0, 0);
+    const size = 0.0018 + 0.005 * rand(i, 226) ** 2;
+    stones.push({ at: new Vector3(c.x + Math.cos(a) * r, size * 0.3, c.z + Math.sin(a) * r), size, yaw: rand(i, 227) * TAU });
+  }
+  const stoneMeshes = [0, 1, 2].map((v) => instanced3(stoneGeos[v], mats.stone, Math.ceil((stones.length - v) / 3)));
+  stones.forEach((st, i) => {
+    q.setFromAxisAngle(up, st.yaw);
+    stoneMeshes[i % 3].setMatrixAt(Math.floor(i / 3), m.compose(st.at, q, s.setScalar(st.size)));
+  });
+  for (const mesh of stoneMeshes) parts.push({ mesh, thin: true });
+
+  // Spore stalks: thin red-brown setae, each with a capsule nodding at the top.
+  if (o.setae > 0) {
+    const setae = instanced3(filament(1, 0.012, 0.25, 4), mats.seta, o.setae);
+    const caps = instanced3(new IcosahedronGeometry(1, 2), mats.seta, o.setae);
+    for (let i = 0; i < o.setae; i++) {
+      const a = rand(i, 230) * TAU, r = o.reach * (0.1 + 0.6 * Math.sqrt(rand(i, 231)));
+      at.set(Math.cos(a) * r, 0, Math.sin(a) * r);
+      const h = o.height * (2.2 + 1.6 * rand(i, 232));
+      tilt.set(rand(i, 233) - 0.5, 4, rand(i, 234) - 0.5).normalize();
+      q.setFromUnitVectors(up, tilt).multiply(new Quaternion().setFromAxisAngle(up, rand(i, 235) * TAU));
+      m.compose(at, q, s.setScalar(h));
+      setae.setMatrixAt(i, m);
+      const tip = new Vector3(0, 1, 0.25).applyMatrix4(m);
+      const size = o.height * 0.12;
+      caps.setMatrixAt(i, new Matrix4().compose(tip, q, new Vector3(size, size * 1.9, size)));
+    }
+    parts.push({ mesh: setae, thin: true }, { mesh: caps, thin: true });
+  }
+
+  // Disturbed soil round each foot: a low broken ring of crumbs pushed up as the stem grew.
+  let soil: Mesh | null = null;
+  if (roots.length > 0) {
+    const rings = roots.map((root, j) => soilCollar(root, rand(j, 240) * 9, rise(root.at.x, root.at.z)));
+    // Under a hummock, a dark bed of old moss and humus, so no light shows through the shoots.
+    if (o.hummock) rings.push(dome(rise));
+    soil = new Mesh(mergeGeometries(rings)!, mats.soil);
+    soil.frustumCulled = false;
+    soil.receiveShadow = true;
+  }
+  return { parts, soil };
+}
+
+function instanced3(geometry: BufferGeometry, material: InstancedMesh['material'], count: number): InstancedMesh {
+  const mesh = new InstancedMesh(geometry, material, Math.max(count, 1));
+  mesh.count = count;
+  mesh.frustumCulled = false;
+  mesh.castShadow = false;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+/** A collar of heaped, crumbly soil round a stem: highest just off the stem, falling away, lumpy. */
+function soilCollar(root: Root, k: number, lift = 0): BufferGeometry {
+  const rings = 12, around = 40;
+  const r0 = root.radius * 0.9, r1 = root.radius * 4.5;
+  const pos = new Float32Array((rings + 1) * (around + 1) * 3);
+  for (let j = 0; j <= rings; j++) {
+    const f = j / rings;
+    for (let i = 0; i <= around; i++) {
+      const a = (i / around) * TAU;
+      const lump = 1 + 0.35 * Math.sin(a * 5 + k) + 0.2 * Math.sin(a * 11 - k * 2 + f * 6);
+      const r = r0 + (r1 - r0) * f * (0.85 + 0.15 * Math.sin(a * 3 + k));
+      const y = root.radius * 1.1 * Math.sin(Math.PI * Math.min(1, f * 1.4 + 0.15)) * (1 - f) * lump - 0.004;
+      pos.set([root.at.x + Math.cos(a) * r, y + lift, root.at.z + Math.sin(a) * r], (j * (around + 1) + i) * 3);
+    }
+  }
+  const index: number[] = [];
+  for (let j = 0; j < rings; j++) for (let i = 0; i < around; i++) {
+    const q = j * (around + 1) + i;
+    index.push(q, q + 1, q + around + 1, q + 1, q + around + 2, q + around + 1);
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(pos, 3));
+  g.setIndex(index);
+  g.computeVertexNormals();
+  return g;
+}
+
+/** The bed under a hummock: a smooth dome following `rise`, sunk a hair under the shoots' feet. */
+function dome(rise: (x: number, z: number) => number): BufferGeometry {
+  const rings = 24, around = 48, reach = 0.6;
+  const pos = new Float32Array((rings + 1) * (around + 1) * 3);
+  for (let j = 0; j <= rings; j++) {
+    const r = reach * (j / rings) ** 1.3;
+    for (let i = 0; i <= around; i++) {
+      const a = (i / around) * TAU, x = Math.cos(a) * r, z = Math.sin(a) * r;
+      pos.set([x, rise(x, z) - 0.008, z], (j * (around + 1) + i) * 3);
+    }
+  }
+  const index: number[] = [];
+  for (let j = 0; j < rings; j++) for (let i = 0; i < around; i++) {
+    const q = j * (around + 1) + i;
+    index.push(q, q + around + 1, q + 1, q + 1, q + around + 1, q + around + 2);
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(pos, 3));
+  g.setIndex(index);
+  g.computeVertexNormals();
+  return g;
+}

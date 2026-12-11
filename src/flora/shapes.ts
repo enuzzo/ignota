@@ -225,6 +225,10 @@ export interface SlabShape extends SheetShape {
   groove?: number;
   /** Swell of the middle away from the cup (a shell rather than a folded leaf), share of the length. */
   dome?: number;
+  /** Strength of the short ripple along the margin (0.55 unless given); low for soft, fluid petals. */
+  ripple?: number;
+  /** Keep the full thickness at the root (a part whose foot is sunk inside another body). */
+  openRoot?: boolean;
 }
 
 /** sheetPoint with a variant's irregularity: a margin that rises and falls, an outline a little lopsided. */
@@ -243,7 +247,7 @@ function slabMid(s: SlabShape, u: number, v: number, out: Vector3): Vector3 {
   sheetPoint(s, u2, v, out);
   // A margin that rises and falls irregularly (two incommensurate waves), only near the edge.
   const edge = Math.abs(x) ** 2.2 * Math.min(1, v * 2.5);
-  const wave = Math.sin(v * (5.3 + 2 * Math.sin(k)) * Math.PI + k * 5.1 + x * 1.3) + 0.55 * Math.sin(v * 13.1 * Math.PI + k * 2.3 - x * 2);
+  const wave = Math.sin(v * (5.3 + 2 * Math.sin(k)) * Math.PI + k * 5.1 + x * 1.3) + (s.ripple ?? 0.55) * Math.sin(v * 13.1 * Math.PI + k * 2.3 - x * 2);
   out.z += j * s.width * 0.06 * edge * wave;
   // The whole blade warps gently, so no two petals lie in the same surface.
   out.z += j * s.width * 0.05 * Math.sin(v * Math.PI * 1.3 + k) * x;
@@ -282,7 +286,7 @@ export function slab(s: SlabShape, across = 22, along_ = 28): BufferGeometry {
       const x = u * 2 - 1;
       const grooves = s.grooves ?? 0;
       const groove = grooves > 0 ? 1 - (s.groove ?? 0) * (0.5 + 0.5 * Math.cos(x * grooves * Math.PI)) : 1;
-      const h = s.thick * 0.5 * Math.sqrt(Math.max(0, 1 - x * x)) * Math.sqrt(Math.max(0, 1 - v ** 6)) * Math.min(1, Math.sqrt(v * 12)) * groove * (1 - 0.35 * v);
+      const h = s.thick * 0.5 * Math.sqrt(Math.max(0, 1 - x * x)) * Math.sqrt(Math.max(0, 1 - v ** 6)) * (s.openRoot ? 1 : Math.min(1, Math.sqrt(v * 12))) * groove * (1 - 0.35 * v);
       p.addScaledVector(n, top ? h : -h);
       const q = j * (ring + 1) + i;
       positions.set([p.x, p.y, p.z], q * 3);

@@ -101,8 +101,8 @@ const contact = { at: uniform(new Vector2()), radius: uniform(1) };
  * patch under the subject is the densest part of the grid: rows are spaced closer near the
  * middle.
  */
-export function buildGround(surface: Surface, radius: number, key: number): Ground {
-  const L = LOOKS[surface];
+export function buildGround(surface: Surface, radius: number, key: number, reliefScale = 1, detailScale = 1): Ground {
+  const L = { ...LOOKS[surface], detail: LOOKS[surface].detail * detailScale };
   const rows = 220;
   const geometry = new PlaneGeometry(2 * radius, 2 * radius, rows, rows);
   geometry.rotateX(-Math.PI / 2);
@@ -112,7 +112,8 @@ export function buildGround(surface: Surface, radius: number, key: number): Grou
     const u = pos.getX(i) / radius, v = pos.getZ(i) / radius;
     const wu = Math.sign(u) * Math.pow(Math.abs(u), 1.6), wv = Math.sign(v) * Math.pow(Math.abs(v), 1.6);
     const x = wu * radius, z = wv * radius;
-    pos.setXYZ(i, x, reliefAt(surface, x, z, key), z);
+    // A subject that brings its own ground cover (flora's moss carpet) asks for a flatter bed.
+    pos.setXYZ(i, x, reliefAt(surface, x, z, key) * reliefScale, z);
   }
   geometry.computeVertexNormals();
 

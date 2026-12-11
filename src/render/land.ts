@@ -31,6 +31,9 @@ export interface LandRig {
   blot: string;
   /** Round out-of-focus discs of distant points of light in the backdrop, 0 none to 1 many. */
   discs?: number;
+  /** Their size (1 as rig N), and a second, warm colour a share of them take. */
+  discSize?: number;
+  warm?: string;
 }
 
 export const LAND_RIGS: Record<'A' | 'B' | 'C' | 'N', LandRig> = {
@@ -70,6 +73,8 @@ export const landBackdrop = {
   high: uniform(new Color()),
   blot: uniform(new Color()),
   discs: uniform(0),
+  discSize: uniform(1),
+  warm: uniform(new Color()),
 };
 
 export function setLandBackdrop(rig: LandRig) {
@@ -77,6 +82,8 @@ export function setLandBackdrop(rig: LandRig) {
   landBackdrop.high.value.set(rig.high);
   landBackdrop.blot.value.set(rig.blot);
   landBackdrop.discs.value = rig.discs ?? 0;
+  landBackdrop.discSize.value = rig.discSize ?? 1;
+  landBackdrop.warm.value.set(rig.warm ?? rig.blot);
 }
 
 /**
@@ -96,13 +103,17 @@ export function landBackdropNode(): N {
   // Discs: one at most per cell of a loose grid, each a soft-edged circle a little brighter at its
   // rim (the way a lens draws a far point of light), dimmer and larger towards the top.
   const aspect = (screenSize as N).x.div((screenSize as N).y);
-  const p = vec2(uv.x.mul(aspect), uv.y).mul(7);
+  const p = vec2(uv.x.mul(aspect), uv.y).mul(float(7).div(landBackdrop.discSize));
   const id = floor(p), f = fract(p).sub(0.5);
   const h = hash(id.x.mul(13.1).add(id.y.mul(71.7)));
   const h2 = hash(id.x.mul(5.3).add(id.y.mul(19.9)).add(3.1));
   const r = h2.mul(0.18).add(0.16);
   const d = length(f.sub(vec2(h.sub(0.5), h2.sub(0.5)).mul(0.4)));
   const disc = smoothstep(r, r.mul(0.86), d).mul(smoothstep(r.mul(0.5), r, d).mul(0.25).add(0.75));
-  const lit = disc.mul(smoothstep(0.4, 0.8, h)).mul(landBackdrop.discs).mul(h2.mul(0.5).add(0.5));
-  return (sRGBTransferEOTF as N)(mix(base, blot, blots)).add((vec3 as N)(landBackdrop.blot).mul(lit.mul(2.4)));
+  // Only whole discs: a cell whose middle sits low enough for the ground's far edge to cut it stays dark.
+  const middle = id.y.add(0.5).div(float(7).div(landBackdrop.discSize));
+  const lit = disc.mul(smoothstep(0.4, 0.8, h)).mul(landBackdrop.discs).mul(h2.mul(0.5).add(0.5)).mul(smoothstep(0.24, 0.16, middle));
+  const h3 = hash(id.x.mul(3.7).add(id.y.mul(41.3)).add(7.7));
+  const tint = mix((vec3 as N)(landBackdrop.blot), (vec3 as N)(landBackdrop.warm), smoothstep(0.82, 0.86, h3));
+  return (sRGBTransferEOTF as N)(mix(base, blot, blots)).add(tint.mul(lit.mul(2.4)));
 }

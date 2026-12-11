@@ -46,7 +46,7 @@ export function refreshLand() {
  * Puts the set on land for a creature of radius `radius` whose lowest point at rest is at
  * `lowest` (group space, upright). `surfaceUnit` picks the ground; `key` seeds its relief.
  */
-export function enterLand(palette: Palette, radius: number, lowest: number, surfaceUnit: number, seed: number, shadowSize: number, rigFor?: keyof typeof LAND_RIGS): Surface {
+export function enterLand(palette: Palette, radius: number, lowest: number, surfaceUnit: number, seed: number, shadowSize: number, rigFor?: keyof typeof LAND_RIGS, own?: { backdrop?: Partial<LandRig>; relief?: number; detail?: number; sink?: number }): Surface {
   if (savedKeyColour === null) savedKeyColour = key.color.getHex();
   // A subject may ask for its own light (glowing flora at night, desert maws in low sun).
   rigName = forced ?? rigFor ?? 'A';
@@ -61,13 +61,14 @@ export function enterLand(palette: Palette, radius: number, lowest: number, surf
   });
   key.color.set(r.keyColour);
   fitShadow(radius, shadowSize);
-  setLandBackdrop(r);
+  setLandBackdrop({ ...r, ...own?.backdrop });
   scene.fogNode = (fog as N)(landBackdrop.low, (rangeFogFactor as N)(fogRange.near, fogRange.far));
 
   if (ground) { scene.remove(ground.mesh); ground.dispose(); }
   const surface = SURFACES[Math.min(Math.floor(surfaceUnit * SURFACES.length), SURFACES.length - 1)];
-  ground = buildGround(surface, radius * 7, seed);
-  ground.mesh.position.y = lowest + radius * 0.02;
+  ground = buildGround(surface, radius * 7, seed, own?.relief ?? 1, own?.detail ?? 1);
+  // A subject with its own ground cover sets the bed just under its feet (`sink`, world units).
+  ground.mesh.position.y = own?.sink !== undefined ? lowest - own.sink : lowest + radius * 0.02;
   ground.setContact(0, 0, radius * 0.35);
   scene.add(ground.mesh);
   refreshLand();
