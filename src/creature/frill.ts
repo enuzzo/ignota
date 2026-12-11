@@ -29,6 +29,13 @@ export interface FrillSpec {
   centre: Vector3;
   g: number;
   thick: number;
+  /**
+   * A fin along a swimming body: the place along the creature and the contraction centre of
+   * each root point (its spine point), so the sheet strokes with the body under it. They
+   * replace `g` and `centre`.
+   */
+  gs?: number[];
+  centres?: Vector3[];
 }
 
 const ACROSS = 12;
@@ -73,8 +80,9 @@ export function frillGeometry(specs: FrillSpec[]): BufferGeometry {
         normal.push(S.x, S.y, S.z);
         ftan.push(T.x, T.y, T.z);
         fold.push(amp, phase[i], amp * rate[i], f.swing * 1.5 * Math.sqrt(v) * deep[i] * fade);
-        along.push(f.g, v);
-        centre.push(f.centre.x, f.centre.y, f.centre.z);
+        const c = f.centres ? f.centres[j] : f.centre;
+        along.push(f.gs ? f.gs[j] : f.g, v);
+        centre.push(c.x, c.y, c.z);
         part.push(f.free, f.thick);
         shade.push(0.5 + 0.5 * v);
       }

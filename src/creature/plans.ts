@@ -126,7 +126,69 @@ const LAYOUTS: Record<number, [number, number, number, number][]> = {
   4: [[3, 1, 0, 2], [2, 1, 0, 3], [3, 2, 0, 1]],
 };
 
-function swimmer(genome: Genome): Plan {
+/**
+ * Review switch of the veils round (2026-12-11): `?veli=prima` draws swimmers without them.
+ * Temporary: it goes when the owner has chosen.
+ */
+const VEILS = new URLSearchParams(globalThis.location?.search ?? '').get('veli') !== 'prima';
+
+/**
+ * Veils of a swimmer: thin, translucent fins rooted along the body and trailing towards the
+ * tail (the layered sheets of the deep-water references: a dorsal crest, paired flank veils, a
+ * ventral keel). Each is a frill whose root points carry their own place along the body, so the
+ * sheet strokes with the spine under it. All draws are keyed on the plan key: no gene moves.
+ */
+interface VeilLine { around: number; from: number; to: number }
+function swimmerVeils(shape: ReturnType<typeof shapeBody>, pk: number, bend: number, organ: number): { frills: FrillSpec[]; lines: VeilLine[] } {
+  if (!VEILS || unitAt(pk, 200, 0) > 0.78) return { frills: [], lines: [] };
+  let widest = 0;
+  for (let i = 0; i <= 40; i++) widest = Math.max(widest, shape.radius(i / 40, 0));
+  const lush = unitAt(pk, 200, 1), sets: { around: number; gain: number; from: number; to: number; sweep: number }[] = [];
+  const dorsal = unitAt(pk, 201, 0) < 0.7, flanks = unitAt(pk, 201, 1) < 0.75, keel = unitAt(pk, 201, 2) < 0.3;
+  const drop = 0.25 + 0.35 * unitAt(pk, 202, 0);
+  if (dorsal || !flanks) sets.push({ around: Math.PI / 2, gain: 1, from: 0.1 + 0.15 * unitAt(pk, 202, 1), to: 0.97, sweep: 0.45 + 0.4 * unitAt(pk, 202, 2) });
+  if (flanks) for (const side of [0, 1]) {
+    sets.push({ around: side ? Math.PI + drop : -drop, gain: 1.15, from: 0.16 + 0.2 * unitAt(pk, 203, 0), to: 0.99, sweep: 0.7 + 0.45 * unitAt(pk, 203, 1) });
+  }
+  if (keel) sets.push({ around: -Math.PI / 2, gain: 0.7, from: 0.3, to: 0.95, sweep: 0.6 });
+  const n = 150, out: FrillSpec[] = [];
+  sets.forEach((set, k) => {
+    const points: Vector3[] = [], outs: Vector3[] = [], width: number[] = [], gs: number[] = [], centres: Vector3[] = [];
+    // A coiled or twisted spine fans the sheet's rulings together: it carries narrower veils.
+    // It must also stand clear of the coat, or it is lost among the organs.
+    const reach = Math.min(Math.max((widest * (0.8 + 1.1 * lush) * set.gain) / (1 + 0.55 * bend), organ * 1.5 * set.gain), widest * 2.3);
+    // The free edge is cut into a few lobes of uneven length, each drawn out to a point.
+    const lobes = 2 + Math.floor(unitAt(pk, 208, k % 3) * 4.999), lph = unitAt(pk, 209, k) * TAU, cut = 0.25 + 0.4 * unitAt(pk, 210, k % 3);
+    // Where the sheet is widest along its run: mid-body crests or veils that grow to the tail.
+    const peak = 0.45 + 0.5 * unitAt(pk, 204, k % 3);
+    let mean = 0;
+    for (let i = 0; i < n; i++) {
+      const t = i / (n - 1), u = set.from + (set.to - set.from) * t;
+      const f = shape.frame(u), r = shape.radius(u, set.around);
+      const dir = f.side.clone().multiplyScalar(Math.cos(set.around)).addScaledVector(f.up, Math.sin(set.around));
+      // Swept back more and more towards the tail, where the sheet trails behind the animal.
+      const sweep = set.sweep * (0.5 + 0.8 * t);
+      const rise = t < peak ? Math.sin((Math.PI / 2) * (t / peak)) ** 0.8 : 0.35 + 0.65 * Math.cos((Math.PI / 2) * ((t - peak) / (1 - peak + 1e-3)));
+      const q = t * lobes + 0.35 * Math.sin(t * 5 + lph);
+      const lobe = 1 - cut * (1 - Math.abs(Math.sin(Math.PI * q)) ** 0.6) * (0.6 + 0.4 * Math.sin(2.3 * Math.floor(q) + lph));
+      // Low where it leaves the head, never wider than the body there can carry.
+      const w = Math.min(reach * (0.04 + 0.96 * rise) * lobe, 3.4 * r + 0.1 * reach);
+      points.push(f.point.clone().addScaledVector(dir, r * 0.8));
+      outs.push(dir.multiplyScalar(Math.cos(sweep)).addScaledVector(f.tangent, Math.sin(sweep)).normalize());
+      width.push(w); gs.push(u); centres.push(f.point);
+      mean += w / n;
+    }
+    const run = shape.length * (set.to - set.from);
+    out.push({
+      points, out: outs, width, closed: false, folds: Math.max(3, Math.round(run / (mean * (2.2 + 1.6 * unitAt(pk, 205, k % 3))))),
+      swing: 0.1 + 0.1 * unitAt(pk, 206, k % 3), phase: unitAt(pk, 207, k) * TAU, free: 1, centre: V(0, 0, 0), g: 0.5,
+      thick: 0.012 * widest, gs, centres,
+    });
+  });
+  return { frills: out, lines: sets };
+}
+
+function swimmer(genome: Genome, pk: number): Plan {
   const { organs, cover } = genome;
   const shape = shapeBody(genome.body);
   const body = new Body([swimmerPart(shape)], { origin: V(0, 0, 0), dir: V(-1, 0, 0), length: 1 });
@@ -140,10 +202,15 @@ function swimmer(genome: Genome): Plan {
   const ph = [0, 1, 2, 3].map((i) => unitAt(organs.borders, i, 3) * TAU);
   const crownEnd = 0.08 + 0.16 * (cover.crown > 0 ? cover.crown : 0.35);
   const z = [0, 0, 0, 0];
+  const veils = swimmerVeils(shape, pk, Math.abs(genome.body.curl) + Math.abs(genome.body.twist), cover.length * genome.body.length);
+  const zones: Zone[] = slots.map((kind, slot) => ({ kind, slot }));
+  // Bare skin in a corridor along each veil's root, so the sheet is seen from root to edge.
+  const bare = zones.length;
+  if (veils.lines.length > 0) zones.push({ kind: null, slot: 0 });
   return {
-    kind: 'swimmer', mode: 'swim', body, rings: [], frills: [], room: false,
+    kind: 'swimmer', mode: 'swim', body, rings: [], frills: veils.frills, room: false,
     budget: 1100 + 1300 * organs.density,
-    zones: slots.map((kind, slot) => ({ kind, slot })),
+    zones,
     zoneAt(_at, u, around, out) {
       // Head crown, back, flanks, belly, with borders that wander (a few slow sines, seeded).
       const wander = 0.6 * Math.sin(u * 3 * TAU + ph[0] + 1.7 * Math.sin(2 * around + ph[1])) + 0.4 * Math.sin(u * 7 * TAU + 3 * around + ph[2]);
@@ -153,7 +220,13 @@ function swimmer(genome: Genome): Plan {
       const rest = 1 - crown;
       z[0] = crown; z[1] = back * rest; z[2] = (1 - back - belly) * rest; z[3] = belly * rest;
       out.fill(0);
-      for (let k = 0; k < 4; k++) out[layout[k]] += z[k];
+      let clear = 0;
+      for (const line of veils.lines) {
+        const d = Math.abs(Math.atan2(Math.sin(around - line.around), Math.cos(around - line.around)));
+        clear = Math.max(clear, (1 - smooth(0.16, 0.34, d)) * smooth(line.from - 0.03, line.from + 0.04, u) * (1 - smooth(line.to - 0.03, line.to, u)));
+      }
+      for (let k = 0; k < 4; k++) out[layout[k]] += z[k] * (1 - clear);
+      if (clear > 0) out[bare] = clear;
     },
   };
 }
@@ -1935,6 +2008,6 @@ export function buildPlan(genome: Genome, key: number): Plan {
     case 'spiral': return spiral(genome, pk);
     case 'drifter': return drifter(genome, pk);
     case 'sporangia': return sporangia(genome, pk);
-    default: return swimmer(genome);
+    default: return swimmer(genome, pk);
   }
 }
