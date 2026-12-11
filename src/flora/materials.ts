@@ -85,6 +85,8 @@ export const flora = {
   stalkTip: uniform(1),
   /** Wax shapes darken to the maw colour at their far end (a throat), 0 to 1. */
   throat: uniform(0),
+  /** Wax turned wet and glossy (the trumpet anemone), 0 to 1: less bloom, a clear coat, more light through. */
+  gloss: uniform(0),
   /** Heads before this index are mature (blue); the rest young (warm), the garden sorts them so. */
   matureHeads: uniform(1),
 };
@@ -153,12 +155,15 @@ function waxMaterial(): FleshMaterial {
   const deep = mix(base, (flora.maw as N).mul(0.7), smoothstep(0.7, 0.92, v).mul(flora.throat));
   // Bloom: a dusting of wax, paler and drier in patches, rubbed off along the rib crests.
   const bloom = smoothstep(-0.2, 0.5, mx_noise_float((positionGeometry as N).mul(60))).mul(float(1).sub(ribs.mul(0.6))).mul(micro.on);
-  m.colorNode = mix(deep.mul(ribs.mul(0.12).add(0.9)).mul(float(1).add(tone(3.3).mul(0.1))), deep.mul(1.1).add(0.035), bloom.mul(0.45));
-  m.roughnessNode = float(0.5).add(bloom.mul(0.25));
+  m.colorNode = mix(deep.mul(ribs.mul(0.12).add(0.9)).mul(float(1).add(tone(3.3).mul(0.1))), deep.mul(1.1).add(0.035), bloom.mul(0.45).mul(float(1).sub(flora.gloss)));
+  m.roughnessNode = mix(float(0.5).add(bloom.mul(0.25)), float(0.3), flora.gloss);
+  m.clearcoat = 1;
+  m.clearcoatNode = (flora.gloss as N).mul(0.9);
+  m.clearcoatRoughness = 0.14;
   m.sheen = 0.6;
   m.sheenRoughness = 0.5;
   m.radiusNode = float(0.02);
-  m.glowNode = float(1.2);
+  m.glowNode = mix(float(1.2), float(2.6), flora.gloss);
   // Inner faces of an open shape (the throat seen from inside) glow a little.
   const inside = select(frontFacing, float(0), float(1));
   m.emissiveNode = (vec3 as N)(flora.maw).mul(inside.mul(smoothstep(0.2, 0.9, v)).mul(flora.mawPower).mul(0.4))
@@ -368,14 +373,15 @@ function calyxMaterial(): FleshMaterial {
   const head = floor(float(instanceIndex).div(flora.calyxPer));
   const age = select(head.lessThan(flora.matureHeads), float(1), hash(head.mul(7.13).add(0.5)).mul(0.35));
   const tint = mix(flora.young as N, flora.mature as N, smoothstep(0.25, 0.75, age));
-  const body = mix((flora.heart as N).mul(0.5), tint, smoothstep(0.05, 0.6, v));
+  // Pink-white along most of the filament, its colour gathering only towards the bulb.
+  const body = mix((flora.heart as N).mul(0.5), tint, smoothstep(0.4, 0.88, v));
   m.colorNode = body.mul(0.35);
   m.roughnessNode = float(0.2);
   m.clearcoat = 1;
   m.clearcoatRoughness = 0.15;
   m.radiusNode = float(0.004);
   m.glowNode = float(2.2);
-  const foot = exp(v.mul(-6)).mul(flora.heartPower).mul((flora.breath as N).mul(0.3).add(0.8));
+  const foot = exp(v.mul(-3.5)).mul(flora.heartPower).mul((flora.breath as N).mul(0.3).add(0.8));
   const lip = smoothstep(0.72, 0.9, v).mul(0.6).add(smoothstep(0.93, 1, v)).mul(flora.tipGlow);
   const skin = edgeOn().mul(0.8).mul(flora.rimPower);
   m.emissiveNode = (vec3 as N)(flora.heart).mul(foot)

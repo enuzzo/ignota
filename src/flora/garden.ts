@@ -455,19 +455,25 @@ function tufts(rand: Rand, genome: Genome): Built {
     const out = new Vector3(Math.cos(a), 0, Math.sin(a)).multiplyScalar(h * (0.15 + 0.3 * rand(i, 65)));
     const sway = new Vector3(rand(i, 66) - 0.5, 0, rand(i, 67) - 0.5).multiplyScalar(h * 0.2);
     // An S: out from the clump, back a little, out again under the head.
-    const ctrl = [root.clone().setY(-0.02), root, root.clone().addScaledVector(out, 0.2).add(sway).setY(h * 0.35), root.clone().addScaledVector(out, 0.55).sub(sway).setY(h * 0.7), root.clone().add(out).setY(h)];
-    const top = ctrl[ctrl.length - 1].clone();
-    const lean = top.clone().sub(ctrl[ctrl.length - 2]).normalize();
+    const top = root.clone().add(out).setY(h);
+    const lean = out.clone().normalize().setY(1).normalize();
     // Heads face the sky as goblets (owner, round 5: discs turned to the lens hid where the stalk
     // joins); only a little lean with the stalk and towards the lens.
     const axis = lean.multiplyScalar(0.3).addScaledVector(LENS, 0.12).add(UP).normalize();
+    // The stalk's last stretch runs along the head's own axis, so stalk and head are one line.
+    const ctrl = [root.clone().setY(-0.02), root, root.clone().addScaledVector(out, 0.2).add(sway).setY(h * 0.35), root.clone().addScaledVector(out, 0.55).sub(sway).setY(h * 0.7), top.clone().addScaledVector(axis, -h * 0.1), top];
     const scale = (0.75 + 0.5 * rand(i, 68)) * (0.7 + 0.5 * h);
     const rad = 0.0075 * (0.8 + 0.4 * scale);
     // The foot swells into the moss it grows from.
-    // The foot swells into the moss it grows from, the top into a small receptacle the rays spring from.
-    stems.push(smoothTube(ctrl, (t) => rad * (1.25 - 0.45 * t) * (1 + 0.9 * Math.exp(-t * 26) + 1.6 * Math.exp(-(1 - t) * 30)), 30, 10));
+    stems.push(smoothTube(ctrl, (t) => rad * (1.25 - 0.45 * t) * (1 + 0.9 * Math.exp(-t * 26)), 30, 10));
+    // The stalk flows on into a fleshy receptacle, the same gel, no collar (owner, round 6: heads
+    // floated on their stalks): from the stalk's own width it swells and rounds over at the top.
+    const r0 = rad * 0.8, k = scale;
+    const bulb = smoothLathe([[r0, -0.006], [r0 * 1.08, 0.004 * k], [0.011 * k, 0.012 * k], [0.016 * k, 0.02 * k], [0.014 * k, 0.026 * k], [0.007 * k, 0.03 * k], [0.0005, 0.031 * k]], 16, 14);
+    bulb.applyMatrix4(frame(new Matrix4(), top, axis, 0, 1));
+    stems.push(bulb);
     roots.push({ at: root.clone(), radius: rad * 1.6 });
-    heads.push({ root, ctrl, top, axis, scale, phase: rand(i, 69) * TAU, turn: 0.03 + 0.04 * rand(i, 70), spin: rand(i, 71) * TAU });
+    heads.push({ root, ctrl, top: top.clone().addScaledVector(axis, 0.024 * scale), axis, scale, phase: rand(i, 69) * TAU, turn: 0.03 + 0.04 * rand(i, 70), spin: rand(i, 71) * TAU });
     outline.push(top.clone().add(new Vector3(0, 0.1 * scale, 0)), top.clone().add(new Vector3(0.12 * scale, 0, 0)), top.clone().add(new Vector3(-0.12 * scale, 0, 0)));
   }
   outline.push(new Vector3(0, 0, 0.15), new Vector3(0, 0, -0.15));
@@ -478,7 +484,13 @@ function tufts(rand: Rand, genome: Genome): Built {
   // Each head: a cup of small elongated flasks of clear gel, open at the truncated top; an outer
   // spreading ring and an inner upright one.
   // Slimmer rays with a small flared mouth (round 5: the old lips read as cyan balls).
-  const flask = smoothLathe([[0.022, 0], [0.03, 0.25], [0.046, 0.55], [0.058, 0.78], [0.048, 0.9], [0.042, 0.95], [0.056, 1]], 22, 12);
+  // Round 7 (owner: "rigid like fireworks, not organic flasks"): soft filaments that bow outwards
+  // and droop under their own weight, slim in the middle, ending in a swollen, rounded bulb.
+  const flask = smoothTube([0, 0.25, 0.5, 0.75, 1].map((t) => new Vector3(0, 0.92 * t - 0.06 * t * t * t, 0.38 * t * t)), (t) => {
+    const bulb = Math.exp(-(((t - 0.9) / 0.075) ** 2));
+    const end = t > 0.95 ? Math.sqrt(Math.max(0, 1 - ((t - 0.95) / 0.05) ** 2)) : 1;
+    return (0.03 - 0.012 * t + 0.042 * bulb) * end;
+  }, 24, 10);
   const outerN = 28, innerN = 12, per = outerN + innerN;
   const calyx = instanced(flask, mats.calyx, heads.length * per);
   flora.calyxPer.value = per;
@@ -492,10 +504,10 @@ function tufts(rand: Rand, genome: Genome): Built {
         flora.breath.value = 0.5 + 0.5 * Math.sin((t / 8) * TAU);
         heads.forEach((h, i) => {
           // The head tracks slowly round, a few degrees: a stalk turning towards something.
+          // It turns on its own receptacle, never sliding off the stalk.
           const k = Math.sin((t / 9) * TAU + h.phase), l = Math.sin((t / 13) * TAU + h.phase * 1.7);
-          off.set(k * h.turn, 0, l * h.turn).multiplyScalar(h.top.y);
-          tip.copy(h.top).add(off);
-          frame(hm, tip, h.axis, h.spin, h.scale);
+          off.copy(h.axis).add(tip.set(k, 0, l).multiplyScalar(h.turn * 2)).normalize();
+          frame(hm, h.top, off, h.spin, h.scale);
           const open = 0.06 * Math.sin((t / 8) * TAU + h.phase);
           // Young heads are smaller and still half closed.
           const young = i >= mature, shut = young ? 0.55 : 1, size = young ? 0.72 : 1;
@@ -504,8 +516,12 @@ function tufts(rand: Rand, genome: Genome): Built {
             const idx = ring ? s : s - outerN;
             const a = (idx / (ring ? outerN : innerN)) * TAU + (ring ? 0 : 0.5) + 0.12 * rand(s + i * 50, 72);
             // A goblet of rays: the outer ring rises at half a right angle and more, the inner nearly upright.
-            const tilt = (ring ? 0.85 + 0.35 * rand(s + i * 50, 73) + open : 0.3 + 0.25 * rand(s + i * 50, 74) + open * 0.5) * shut;
-            poseMatrix(local, at.set(0, ring ? 0 : 0.006, 0), a, tilt, size * (ring ? 0.16 : 0.11) * (0.85 + 0.3 * rand(s + i * 50, 75)), (rand(s + i * 50, 76) - 0.5) * 0.4);
+            const tilt = (ring ? 0.5 + 0.35 * rand(s + i * 50, 73) + open : 0.12 + 0.25 * rand(s + i * 50, 74) + open * 0.5) * shut;
+            // Lengths and thicknesses differ; a wide sideways roll lets neighbours cross.
+            const len = size * (ring ? 0.17 : 0.12) * (0.7 + 0.55 * rand(s + i * 50, 75));
+            const wid = size * (ring ? 0.16 : 0.12) * (0.75 + 0.5 * rand(s + i * 50, 77));
+            eu.set(tilt, a, (rand(s + i * 50, 76) - 0.5) * 0.9, 'YXZ');
+            local.compose(at.set(0, ring ? -0.004 : 0.002, 0), q.setFromEuler(eu), s3.set(wid, len, wid));
             calyx.setMatrixAt(i * per + s, m.multiplyMatrices(hm, local));
           }
           local.compose(at.set(0, 0.02, 0), new Quaternion(), new Vector3(0.024, 0.02, 0.024));
@@ -727,12 +743,20 @@ function maws(rand: Rand, genome: Genome): Built {
   const flushHue = 8 + (rand(0, 100) - 0.5) * 16;
   // Tube: a ribbed column, unit height, widening to the rim, then turning in and down into a closed
   // throat (the lathe runs on past the rim, so the mouth is a funnel, not a hole).
-  const tube = smoothLathe([[0.02, -0.03], [0.021, 0.2], [0.024, 0.5], [0.03, 0.75], [0.038, 0.92], [0.043, 0.99], [0.038, 1.004], [0.028, 0.97], [0.014, 0.88], [0.002, 0.82]], 56, 48, 24, 0.022);
+  // (Round 7, after the specimen: a trumpet, slim at the foot, widening slowly, flaring at the top,
+  // and bowed outwards as it rises.)
+  const BOW = 0.045;
+  const tube = smoothLathe([[0.016, -0.03], [0.017, 0.2], [0.019, 0.45], [0.023, 0.65], [0.03, 0.8], [0.04, 0.92], [0.05, 0.985], [0.046, 1.003], [0.033, 0.975], [0.016, 0.88], [0.002, 0.82]], 60, 48, 28, 0.016);
+  {
+    const pos = tube.getAttribute('position') as BufferAttribute;
+    for (let i = 0; i < pos.count; i++) pos.setZ(i, pos.getZ(i) + BOW * Math.max(pos.getY(i), 0) ** 2);
+    tube.computeVertexNormals();
+  }
   // Tentacle: a blunt finger, thick at the root, rising then curling outwards, its tip rounded.
   // (Codex review, round 6: lobes that roll outwards and hook down, not upright nubs.)
   const finger = smoothTube([[0, -0.12, 0], [0, 0, 0], [0, 0.34, 0.06], [0, 0.56, 0.3], [0, 0.55, 0.62], [0, 0.36, 0.84]].map(([x, y, z]) => new Vector3(x, y, z)), (t) => {
     const cap = t > 0.8 ? Math.sqrt(Math.max(0, 1 - ((t - 0.8) / 0.2) ** 2)) : 1;
-    return 0.22 * (1 - 0.25 * Math.max(t, 0)) * cap * (1 + 0.5 * Math.exp(-Math.max(t, 0) * 12));
+    return 0.19 * (1 - 0.25 * Math.max(t, 0)) * cap * (1 + 0.5 * Math.exp(-Math.max(t, 0) * 12));
   }, 20, 10);
   {
     // Root pink, tips pale and clear: uv.y turned round (1 at the root, flushed by the wax material).
@@ -756,7 +780,7 @@ function maws(rand: Rand, genome: Genome): Built {
       const H = (k === 0 ? 0.34 : 0.13 + 0.14 * rand(k + i * 10, 122)) * (0.85 + 0.3 * genome.plan.tall) * sp.scale;
       const axis = UP.clone().addScaledVector(out, k === 0 ? 0.08 : 0.35 + 0.35 * rand(k + i * 10, 123)).addScaledVector(LENS, k === 0 ? 0.3 : 0.18).normalize();
       const width = (k === 0 ? 1 : 0.78 + 0.18 * rand(k + i * 10, 124)) * (0.9 + 0.2 * genome.plan.flare) * sp.scale;
-      list.push({ base, axis, H, width, spin: rand(k + i * 10, 125) * TAU, phase: rand(k + i * 10, 126) * TAU, ring: 12 + Math.floor(rand(k + i * 10, 127) * 5) });
+      list.push({ base, axis, H, width, spin: a, phase: rand(k + i * 10, 126) * TAU, ring: 12 + Math.floor(rand(k + i * 10, 127) * 4) });
       roots.push({ at: base.clone(), radius: 0.03 * width });
       if (i === 0) {
         const top = base.clone().addScaledVector(axis, H);
@@ -783,7 +807,7 @@ function maws(rand: Rand, genome: Genome): Built {
           tubes.setMatrixAt(i, m.multiplyMatrices(plant, shape.makeScale(p.width, p.H, p.width)));
           const breathe = 0.5 + 0.5 * Math.sin((t / 9) * TAU + p.phase * 1.3);
           if (i === 0) flora.breath.value = breathe;
-          const rim = 0.041 * p.width;
+          const rim = 0.048 * p.width;
           for (let k = 0; k < p.ring; k++) {
             const a = (k / p.ring) * TAU + 0.12 * (rand(k + i * 20, 128) - 0.5);
             const r = rand(k + i * 20, 129);
@@ -791,8 +815,9 @@ function maws(rand: Rand, genome: Genome): Built {
             const open = 0.2 + 0.25 * r + 0.12 * breathe;
             hook.set(Math.cos(a), 0, Math.sin(a));
             dir.set(Math.cos(a) * open, 1, Math.sin(a) * open).normalize();
-            const length = (0.04 + 0.014 * r) * p.width;
-            aim(local, at.set(Math.cos(a) * rim * 0.9, p.H * 0.995, Math.sin(a) * rim * 0.9), dir, hook, length);
+            const length = (0.052 + 0.016 * r) * p.width;
+            // The ring follows the tube's bow: its mouth sits BOW (times the width) towards the hook side.
+            aim(local, at.set(Math.cos(a) * rim * 0.9, p.H * 0.995, Math.sin(a) * rim * 0.9 + BOW * p.width), dir, hook, length);
             fingers.setMatrixAt(f++, m.multiplyMatrices(plant, local));
           }
         });
@@ -806,7 +831,7 @@ function maws(rand: Rand, genome: Genome): Built {
   const palette = makePalette({
     gel: oklch(0.9, 0.03, 80), heart: oklch(0.72, 0.1, 40), speck: oklch(0.8, 0.06, 40), rim: oklch(0.94, 0.03, 60),
     // Ivory foot, pink towards the mouth and in the tentacles' roots, a deep red throat.
-    wax: oklch(0.93, 0.04, 15), flush: oklch(0.76, 0.13, flushHue), maw: oklch(0.36, 0.12, 15), leaf: oklch(0.9, 0.03, 150),
+    wax: oklch(0.91, 0.06, 18), flush: oklch(0.8, 0.12, flushHue - 5), maw: oklch(0.36, 0.12, 15), leaf: oklch(0.9, 0.03, 150),
     horn: oklch(0.93, 0.02, 85), beadA: oklch(0.85, 0.08, 60), beadB: oklch(0.85, 0.08, 60),
     soil: oklch(0.45, 0.07, 55), moss: oklch(0.64, 0.06, 55), backdrop: oklch(0.82, 0.04, 55), edge: oklch(0.62, 0.05, 35), night: false,
     powers: { heart: 0, speck: 0, speckShare: 0, rim: 0.2, maw: 0.6, bead: 0 },
@@ -814,7 +839,9 @@ function maws(rand: Rand, genome: Genome): Built {
   flora.frost.value = 0;
   flora.leafBloom.value = 0.8;
   flora.gelGlow.value = 0;
+  // Wet and glossy as the specimen, light passing through the tentacles and the rim.
   flora.throat.value = 1;
+  flora.gloss.value = 1;
   ground({ moss: oklch(0.64, 0.06, 55), moss2: oklch(0.55, 0.07, 40), stone: oklch(0.66, 0.08, 58), seta: oklch(0.5, 0.05, 50), pool: 0, poolReach: 0.4 });
   return { parts, still: [], outline, palette, roots, carpet: { shoots: 0, reach: 1.2, height: 0.04, stones: 90, grit: 2400, setae: 0, stoneSize: 1.1, plates: 110 } };
 }
@@ -850,6 +877,7 @@ function makePalette(c: Colours): Palette {
   flora.leafGlow.value = 0;
   flora.stalkTip.value = 1;
   flora.throat.value = 0;
+  flora.gloss.value = 0;
   flora.young.value.copy(c.heart);
   flora.mature.value.copy(c.gel);
   flora.far.value.copy(c.edge).lerp(c.backdrop, 0.5);
