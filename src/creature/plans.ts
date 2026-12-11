@@ -1217,6 +1217,8 @@ function spiral(genome: Genome, pk: number): Plan {
   const family = readTable(SPIRAL_FAMILIES, P.family);
   const oddity = readTable(SPIRAL_ODDITIES, P.oddity);
   if (family === 'knot') return knot(genome, pk, oddity);
+  // 2026-12-11: the bare shell gave its place to an animal that wears the coil as a tail.
+  if (family === 'shell' && CURLER) return curler(genome, pk);
   // Each family maps W, D, T to its own measured range (FAUNA-NOTES: Nautilus W 3.4 D 0.04,
   // ammonoids W 1.7 to 3, gastropods T 1 to 4, open coils D above 0.5).
   const hand = unitAt(pk, 40, 0) < (family === 'shell' ? 0.85 : 0.5) ? 1 : -1;
@@ -2049,6 +2051,148 @@ const VELIFER_BODY: readonly [number, number][] = [
  * references). Some carry barbels under the chin and a crest along the back. Lies along x,
  * head at +x. Every draw is keyed on the plan key: no gene moves.
  */
+/** Review switch (temporary): ?curler=prima shows the coiled shell the curler replaced. */
+const CURLER = new URLSearchParams(globalThis.location?.search ?? '').get('curler') !== 'prima';
+
+/** Body radius of the curler along its length (share of the trunk radius), snout to tail tip. */
+const CURLER_BODY: readonly [number, number][] = [
+  [0, 0.1], [0.01, 0.26], [0.035, 0.4], [0.07, 0.6], [0.105, 0.8], [0.135, 0.84], [0.17, 0.6], [0.205, 0.54],
+  [0.26, 0.94], [0.32, 1], [0.42, 0.86], [0.54, 0.56], [0.66, 0.32], [0.78, 0.19], [0.9, 0.1], [1, 0.03],
+];
+
+// ---------------------------------------------------------------------------------------
+// Curler (2026-12-11, in the coiled shell's slot): the coil worn by an animal. A bare body with
+// a blunt head and two dark eyes, a trunk that tapers without a break into a tail wound in a
+// spiral under the belly, as a seahorse or a chameleon holds it. Its organs stand in order, not
+// scattered: one scalloped crest down the midline of the back, tallest over the shoulders, and
+// a single row of blades along each flank, graded from the shoulder to the coil.
+function curler(genome: Genome, pk: number): Plan {
+  const P = genome.plan;
+  const L = 5.2 + 1.4 * P.size, R = L * (0.062 + 0.016 * P.flare);
+  const turns = 1.15 + 0.9 * P.count, arch = 0.12 + 0.2 * unitAt(pk, 240, 0), hand = unitAt(pk, 240, 1) < 0.5 ? 1 : -1;
+  // Walk the spine from the snout (heading -x) and turn ever faster: the steps shorten as the
+  // turn tightens, so the tail winds into a spiral that never crosses itself.
+  const N = 200, pts: Vector3[] = [];
+  let x = 0, y = 0;
+  for (let i = 0; i <= N; i++) {
+    const t = i / N, wind = smooth(0.56, 1, t);
+    // The head is carried high on a neck that drops to the shoulders, then the back arches.
+    const neck = 0.75 * Math.exp(-(((t - 0.19) / 0.07) ** 2));
+    const phi = Math.PI + neck - arch * Math.sin(Math.PI * smooth(0.25, 0.6, t)) * (1 - wind) + arch * 0.5 * wind + TAU * turns * wind ** 1.6;
+    const step = (L / N) * (1 - 0.74 * wind ** 1.5);
+    pts.push(V(x, y, hand * R * 1.5 * wind * wind * (1 - 0.5 * t)));
+    x += step * Math.cos(phi); y += step * Math.sin(phi);
+  }
+  const mid = pts[Math.round(N * 0.3)].clone();
+  for (const q of pts) { q.x -= mid.x; q.y -= mid.y; }
+  // Which way round the tube the back is, set once the tube exists (the radius reads it lazily).
+  let back = -Math.PI / 2;
+  const radius = (u: number, around: number) => {
+    // A flat wedge of a snout, a trunk taller than wide, a brow over each eye and the socket under it.
+    const tall = 0.2 * smooth(0.2, 0.34, u) * (1 - smooth(0.5, 0.8, u)) - 0.24 * (1 - smooth(0.02, 0.11, u));
+    const up = Math.max(0, Math.sign(back) * Math.sin(around)), sideways = Math.cos(around) ** 2;
+    const brow = 0.1 * Math.exp(-(((u - 0.115) / 0.03) ** 2)) * up ** 2 * (0.4 + sideways);
+    const socket = 0.07 * Math.exp(-(((u - 0.1) / 0.018) ** 2)) * sideways ** 3;
+    // The mouth: a seam along each side of the snout, a little below the middle, ending under the eye.
+    const low = -Math.sign(back) * Math.sin(around);
+    const mouth = 0.1 * (1 - smooth(0.075, 0.105, u)) * smooth(0, 0.012, u) * Math.exp(-(((low - 0.3) / 0.11) ** 2));
+    return Math.max(R * through(CURLER_BODY, u) * (1 - tall * Math.cos(2 * around) + brow - socket - mouth), 0.012);
+  };
+  const part = tubePart({ role: 'body', points: pts, rows: 220, sides: 56, radius, free: () => 1, balls: 72 });
+  const body = new Body([part], { origin: pts[0].clone(), dir: V(-1, 0, 0), length: L * 0.5 });
+  const s = newSample();
+  // Which way round the tube the back is: the side whose normal points up over the shoulders.
+  if (body.sample(0, 0.3, back, s).py < s.cy) back = -back;
+  const sideAngle = (el: number, side: number) => (side > 0 ? Math.PI : 0) + (side > 0 ? -1 : 1) * Math.sign(back) * el;
+
+  // The crest: one sheet down the midline of the back, cut into lobes.
+  const frills: FrillSpec[] = [];
+  const lobes = 7 + Math.round(7 * unitAt(pk, 241, 0)), tallest = R * (0.9 + 1.0 * P.reach), cph = unitAt(pk, 241, 1) * TAU;
+  {
+    const n = 200, from = 0.165, to = 0.72;
+    const points: Vector3[] = [], outs: Vector3[] = [], width: number[] = [], gs: number[] = [], centres: Vector3[] = [];
+    for (let i = 0; i < n; i++) {
+      const t = i / (n - 1), u = from + (to - from) * t;
+      body.sample(0, u, back, s);
+      const c = V(s.cx, s.cy, s.cz), nrm = V(s.px - s.cx, s.py - s.cy, s.pz - s.cz).normalize();
+      points.push(c.clone().addScaledVector(nrm, s.r * 0.85));
+      outs.push(nrm.clone());
+      const env = Math.sin((Math.PI * Math.min(t / 0.4, 1)) / 2) ** 1.2 * (1 - 0.9 * smooth(0.4, 1, t));
+      const lobe = 0.58 + 0.42 * Math.abs(Math.sin(Math.PI * lobes * t ** 0.85 + cph)) ** 0.55;
+      width.push(tallest * (0.04 + 0.96 * env * lobe));
+      gs.push(s.g); centres.push(c);
+    }
+    frills.push({
+      points, out: outs, width, closed: false, folds: Math.round(lobes * 0.6), swing: 0.07, phase: cph, free: 1,
+      centre: V(0, 0, 0), g: 0.5, thick: 0.012 * R, gs, centres,
+    });
+  }
+
+  const rings: Ring[] = [];
+  // An eye on each side of the head.
+  const eyeU = 0.1, eyeW = 0.2 * R * through(CURLER_BODY, eyeU);
+  for (const side of [-1, 1]) {
+    rings.push({
+      part: 0, u: eyeU, count: 1, phase: sideAngle(0.3, side), kind: 'bead', slot: 1, tone: 4, width: eyeW, length: eyeW, ragged: 0,
+      axis: (at, o3) => { o3[0] = at.nx; o3[1] = at.ny; o3[2] = at.nz; },
+    });
+  }
+  // Fins along each flank, each rooted on an oblique fold of the side: a broad fan behind the
+  // head, then smaller flaps that lie closer to the body towards the coil.
+  const fins = 3 + Math.round(1.4 * unitAt(pk, 242, 0)), reach = R * (2.6 + 1.8 * P.fringe);
+  for (let i = 0; i < fins; i++) {
+    const f = i / (fins - 1), size = i === 0 ? 0.95 : 0.55 * (1 - 0.7 * f);
+    const u0 = 0.235 + 0.4 * f ** 1.1, span = (0.05 - 0.02 * f) * (i === 0 ? 1.3 : 1);
+    for (const side of [-1, 1]) {
+      const id = i * 2 + (side > 0 ? 1 : 0), m = 26;
+      const points: Vector3[] = [], outs: Vector3[] = [], width: number[] = [], gs: number[] = [], centres: Vector3[] = [];
+      for (let k = 0; k < m; k++) {
+        const t = k / (m - 1);
+        body.sample(0, u0 + span * t, sideAngle(0.15 - 0.55 * t, side), s);
+        const c = V(s.cx, s.cy, s.cz), nrm = V(s.px - s.cx, s.py - s.cy, s.pz - s.cz).normalize();
+        points.push(c.clone().addScaledVector(nrm, s.r * 0.9));
+        outs.push(nrm.multiplyScalar(0.55 + 0.4 * (1 - f)).add(V(s.tx, s.ty - 0.55, s.tz).multiplyScalar(0.8)).normalize());
+        width.push(reach * size * (0.05 + 0.95 * Math.sin(Math.PI * t) ** 0.45) * (0.93 + 0.07 * Math.cos(TAU * 4 * t)));
+        gs.push(s.g); centres.push(c);
+      }
+      frills.push({
+        points, out: outs, width, closed: false, folds: i === 0 ? 5 : 3, swing: 0.1, phase: unitAt(pk, 244, id) * TAU, free: 1,
+        centre: V(0, 0, 0), g: 0.5, thick: 0.012 * R, gs, centres,
+      });
+    }
+  }
+  // Two rows of small beads along the middle of each flank, shrinking towards the tail.
+  const beads = 16 + Math.round(10 * unitAt(pk, 242, 1));
+  for (let row = 0; row < 2; row++) {
+    for (let i = 0; i < beads; i++) {
+      const f = (i + 0.5 * row) / beads, u = 0.24 + 0.5 * f;
+      const w = R * 0.1 * (1 - 0.6 * f) * (row ? 0.7 : 1);
+      for (const side of [-1, 1]) {
+        rings.push({
+          part: 0, u, count: 1, phase: sideAngle(0.32 - 0.34 * row, side), kind: 'bead', slot: 0, tone: row ? 0.4 : 1.6, width: w, length: w, ragged: 0,
+          axis: (at, o3) => { o3[0] = at.nx; o3[1] = at.ny; o3[2] = at.nz; },
+        });
+      }
+    }
+  }
+  // Two horns on the crown, on some.
+  if (unitAt(pk, 243, 0) < 0.6) {
+    const wh = 0.2 * R;
+    for (const side of [-1, 1]) {
+      rings.push({
+        part: 0, u: 0.135, count: 1, phase: sideAngle(1.05, side), kind: 'finger', slot: 2, tone: 1.2, width: wh,
+        length: ringLength('finger', wh, R * (1.2 + 1.2 * unitAt(pk, 243, 1))), ragged: 0,
+        axis: (at, o3) => { o3[0] = at.nx - 0.5 * at.tx; o3[1] = at.ny - 0.5 * at.ty + 0.4; o3[2] = at.nz - 0.5 * at.tz; unitVec(o3); },
+      });
+    }
+  }
+  const zones: Zone[] = [{ kind: null, slot: 0, carpet: false }];
+  return {
+    kind: 'swimmer', mode: 'swim', body, zones, zoneAt: (_s, _u, _a, out) => { out[0] = 1; }, rings, frills,
+    budget: 200, room: false, family: 'curler', oddity: 'true',
+  };
+}
+
 function velifer(genome: Genome, pk: number): Plan {
   const P = genome.plan;
   const L = 3 + 1.1 * P.size, R = L * (0.115 + 0.03 * P.flare);
