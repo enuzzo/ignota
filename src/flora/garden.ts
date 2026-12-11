@@ -11,6 +11,9 @@ import type { Creature } from '../creature/creature';
 import { oklch, type Palette } from '../creature/palette';
 import type { Surface } from '../render/ground';
 import type { LandRig } from '../render/land';
+import forestPlate from './plates/forest.jpg';
+import nightPlate from './plates/night.jpg';
+import desertPlate from './plates/desert.jpg';
 import { buildCarpet, type CarpetOptions, type Root } from './carpet';
 import { flora, floraMaterials } from './materials';
 import { filament, sheetPoint, slab, smoothLathe, smoothTube, type SlabShape } from './shapes';
@@ -252,7 +255,8 @@ function lanterns(rand: Rand, genome: Genome): Built {
   gardenStage.rig = 'N';
   gardenStage.surface = 'moss';
   gardenStage.relief = 0.05;
-  gardenStage.backdrop = { low: '#03070c', high: '#0b1a2a', blot: '#27507a', warm: '#c0603a', discs: 1.2, discSize: 1.3 };
+  // The same far forest as the tuft's, turned to a cold night blue (as the reference's foliage).
+  gardenStage.backdrop = { low: '#03070c', high: '#0b1a2a', blot: '#27507a', warm: '#c0603a', discs: 0, discSize: 1.3, plate: nightPlate, plateLift: 0.05 };
   // As the owner's reference: icy blue petals, orange heart and spots, six petals in two whorls.
   const hue = 238 + (rand(0, 40) - 0.5) * 24;
   const warm = 42 + (rand(1, 40) - 0.5) * 16;
@@ -261,7 +265,7 @@ function lanterns(rand: Rand, genome: Genome): Built {
   const petal: SlabShape = {
     // Soft and fluid: broad round blades, a slow wave along the margin, no short ripple, a body
     // thick enough that every edge rolls over.
-    length: L, width: 0.6 + 0.1 * genome.plan.flare, cup: -0.22, curl: 0.22 + 0.2 * rand(4, 40), ruffle: 0.035, waves: 1.6, belly: 0.55, root: 0.16, point: 0.28,
+    length: L, width: 0.6 + 0.1 * genome.plan.flare, cup: -0.3, curl: 0.1 + 0.1 * rand(4, 40), ruffle: 0.035, waves: 1.6, belly: 0.55, root: 0.16, point: 0.28,
     thick: 0.022, jitter: 0.55, ripple: 0.08, grooves: 7, groove: 0.12,
   };
   const leafShape: SlabShape = { length: 0.5, width: 0.26, cup: -0.18, curl: 0.55, ruffle: 0.02, waves: 2, belly: 0.42, root: 0.12, point: 0.55, thick: 0.02, jitter: 0.8 };
@@ -313,9 +317,9 @@ function lanterns(rand: Rand, genome: Genome): Built {
   // The receptacle: a smooth green-gold cup the petals grow out of.
   const receptacle = instanced(smoothLathe([[0.012, -0.06], [0.03, -0.045], [0.055, -0.015], [0.07, 0.01], [0.06, 0.025]], 18, 32, 10, 0.06), mats.wax, blooms.length);
   // The boss: a dome of pollen grains, and stamens round it with waxy anthers.
-  const grains = cap(260, 0.8);
+  const grains = cap(420, 0.8);
   // A big raspberry of pollen at the heart, as in the reference: a dome a fifth of the bloom across.
-  const boss = instanced(smoothLathe([[0, 0.1], [0.05, 0.095], [0.08, 0.07], [0.092, 0.03], [0.08, -0.01]], 14, 28), mats.anther, blooms.length, false);
+  const boss = instanced(smoothLathe([[0, 0.13], [0.065, 0.125], [0.105, 0.095], [0.122, 0.045], [0.105, -0.01]], 14, 28), mats.anther, blooms.length, false);
   const grain = instanced(new IcosahedronGeometry(1, 1), mats.anther, blooms.length * grains.length, false);
   const stamenCount = 28;
   const filamentMesh = instanced(filament(1, 0.014, 0.3, 6), mats.anther, blooms.length * stamenCount, false);
@@ -343,14 +347,14 @@ function lanterns(rand: Rand, genome: Genome): Built {
             // the outer three open wide, the inner three, turned a sixth, stand more upright and
             // a little higher, so every inner petal rests over the gap between two outer ones.
             const r = rand(k + j * 10, 46), inner = k % 2 === 1;
-            const open = (inner ? 0.98 + 0.1 * r : 1.32 + 0.12 * r) + 0.08 * (breathe - 0.5);
+            const open = (inner ? 1.22 + 0.08 * r : 1.4 + 0.1 * r) + 0.08 * (breathe - 0.5);
             const size = (inner ? 0.84 : 1) * (0.94 + 0.1 * rand(k + j * 10, 54));
             poseMatrix(local, at.set(0, inner ? 0.02 : 0.004, 0), (k / petals) * TAU + 0.08 * (rand(k + j * 10, 47) - 0.5), open, size, 0.06 * (r - 0.5));
             outer.set(j * petals + k, m.multiplyMatrices(bloomM, local));
           }
           for (let k = 0; k < grains.length; k++) {
             const g = grains[k];
-            local.compose(at.copy(g).multiplyScalar(0.09).setY(g.y * 0.085 + 0.02), q4.identity(), s4.setScalar(0.011 + 0.005 * rand(k, 56)));
+            local.compose(at.copy(g).multiplyScalar(0.12).setY(g.y * 0.11 + 0.025), q4.identity(), s4.setScalar(0.0085 + 0.004 * rand(k, 56)));
             grain.setMatrixAt(j * grains.length + k, m.multiplyMatrices(bloomM, local));
           }
           anthers.forEach((an, k) => {
@@ -358,7 +362,7 @@ function lanterns(rand: Rand, genome: Genome): Built {
             dir.x += 0.04 * Math.sin(t * 0.5 + k);
             hook.set(an.dir.x, 0, an.dir.z);
             if (hook.lengthSq() < 1e-6) hook.set(1, 0, 0);
-            aim(local, at.set(an.dir.x * 0.07, 0.01, an.dir.z * 0.07), dir, hook, an.length);
+            aim(local, at.set(an.dir.x * 0.09, 0.012, an.dir.z * 0.09), dir, hook, an.length);
             filamentMesh.setMatrixAt(j * stamenCount + k, m.multiplyMatrices(bloomM, local));
             // The anther sits on the filament's tip, a grain of wax a little longer than wide.
             at.set(0, 1, 0).applyMatrix4(local);
@@ -429,7 +433,7 @@ function tufts(rand: Rand, genome: Genome): Built {
   // big teal discs and a denser emerald layer lower down, all drifting very slowly.
   // Shot from low, as the reference: the horizon sinks behind the moss and the forest fills the frame.
   gardenStage.view = new Vector3(0.3, 0.1, 1);
-  gardenStage.backdrop = { low: '#071a12', high: '#0f3a3a', mid: '#0d3d24', blot: '#3fc0b0', warm: '#d8406a', discs: 1, discSize: 0.9, forest: 1 };
+  gardenStage.backdrop = { low: '#071a12', high: '#0f3a3a', mid: '#0d3d24', blot: '#3fc0b0', warm: '#d8406a', discs: 0, discSize: 0.9, forest: 0, plate: forestPlate, plateLift: 0.08 };
   const hue = 345 + (rand(0, 60) - 0.5) * 50;
   interface Head { root: Vector3; ctrl: Vector3[]; top: Vector3; axis: Vector3; scale: number; phase: number; turn: number; spin: number }
   const heads: Head[] = [];
@@ -503,8 +507,8 @@ function tufts(rand: Rand, genome: Genome): Built {
     { mesh: core, pose() {} },
   ];
   const palette = makePalette({
-    gel: oklch(0.7, 0.14, hue), heart: oklch(0.9, 0.06, hue + 15), speck: oklch(0.85, 0.1, hue), rim: oklch(0.9, 0.035, 20),
-    wax: oklch(0.9, 0.03, 20), flush: oklch(0.7, 0.1, hue), maw: oklch(0.75, 0.12, hue), leaf: oklch(0.35, 0.06, 150),
+    gel: oklch(0.7, 0.14, hue), heart: oklch(0.72, 0.21, 350), speck: oklch(0.85, 0.1, hue), rim: oklch(0.86, 0.07, 285),
+    wax: oklch(0.9, 0.03, 15), flush: oklch(0.7, 0.1, hue), maw: oklch(0.75, 0.12, hue), leaf: oklch(0.35, 0.06, 150),
     horn: oklch(0.85, 0.08, hue), beadA: oklch(0.72, 0.2, 20), beadB: oklch(0.82, 0.12, 195),
     soil: oklch(0.22, 0.03, 80), moss: oklch(0.5, 0.1, 100), backdrop: oklch(0.24, 0.06, 195), edge: oklch(0.08, 0.035, 210), night: true,
     powers: { heart: 2.6, speck: 2, speckShare: 0.08, rim: 0.45, maw: 1, bead: 4 },
@@ -513,10 +517,12 @@ function tufts(rand: Rand, genome: Genome): Built {
   flora.leafBloom.value = 0;
   flora.gelGlow.value = 0.5;
   flora.glass.value = 0.15;
-  flora.tipGlow.value = 1.4;
+  // Softer and as the reference (owner, round 4): magenta-pink hearts, lilac-blue rims on the
+  // mature heads, coral-pink young ones; the rims lit, never burnt.
+  flora.tipGlow.value = 0.95;
   flora.stalkTip.value = 0;
-  flora.young.value.copy(oklch(0.72, 0.16, 42));
-  flora.mature.value.copy(oklch(0.84, 0.08, 222));
+  flora.young.value.copy(oklch(0.7, 0.17, 12));
+  flora.mature.value.copy(oklch(0.74, 0.1, 262));
   ground({ moss: oklch(0.62, 0.13, 110), moss2: oklch(0.35, 0.08, 20), stone: oklch(0.38, 0.02, 60), seta: oklch(0.5, 0.15, 10), pool: 1.2, poolReach: 0.45 });
   return { parts, still: [still(mergeGeometries(stems), mats.stalk)], outline, palette, roots, carpet: { shoots: 30000, reach: 1.8, height: 0.05, stones: 24, grit: 400, setae: 0, hummock: 0.13, sprouts: 26 } };
 }
@@ -709,7 +715,8 @@ function maws(rand: Rand, genome: Genome): Built {
   gardenStage.detail = 1;
   gardenStage.sink = 0.004;
   gardenStage.view = new Vector3(0.3, 0.07, 1);
-  gardenStage.backdrop = { low: '#8a6f6c', high: '#f2a596', blot: '#768aa3', discs: 0, rocks: 1, rock: '#7a4e48', bush: '#7d8a80' };
+  // Round 5: a photographed dusk canyon (Codex plate) in place of the painted rocks and shrub.
+  gardenStage.backdrop = { low: '#8a6f6c', high: '#f2a596', blot: '#768aa3', discs: 0, plate: desertPlate, plateLift: 0.02 };
   const flushHue = 10 + (rand(0, 100) - 0.5) * 30;
   const H = 0.24 + 0.08 * genome.plan.tall;
   // Pitcher: a narrow foot, a belly, a waist, then the lip rolling outwards and over.

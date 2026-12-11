@@ -70,7 +70,7 @@ export function enterLand(palette: Palette, radius: number, lowest: number, surf
   // lies behind it, with no line where the bed ends. A forest or rock backdrop (flora tuft, maw) is
   // too dear to run on every fogged moss fragment (it halved the WebGL frame rate): there the haze
   // is its gradient only, read at the same screen point.
-  const haze = own?.backdrop?.forest || own?.backdrop?.rocks ? landHazeNode() : landBackdropNode();
+  const haze = own?.backdrop?.forest || own?.backdrop?.rocks || own?.backdrop?.plate ? landHazeNode() : landBackdropNode();
   scene.fogNode = (fog as N)(haze, (rangeFogFactor as N)(fogRange.near, fogRange.far));
 
   if (ground) { scene.remove(ground.mesh); ground.dispose(); }

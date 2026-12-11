@@ -1,5 +1,5 @@
-import { Color, Vector3 } from 'three/webgpu';
-import { abs, atan, cameraPosition, float, floor, fract, hash, length, mix, mx_fractal_noise_float, screenSize, screenUV, smoothstep, time, uniform, vec2, vec3 } from 'three/tsl';
+import { Color, SRGBColorSpace, Texture, TextureLoader, Vector3 } from 'three/webgpu';
+import { abs, atan, cameraPosition, float, floor, fract, hash, length, mix, mx_fractal_noise_float, screenSize, screenUV, smoothstep, texture, time, uniform, vec2, vec3 } from 'three/tsl';
 import { sRGBTransferEOTF, sRGBTransferOETF } from 'three/tsl';
 import type { N } from '../tsl';
 
@@ -46,6 +46,13 @@ export interface LandRig {
    */
   forest?: number;
   mid?: string;
+  /**
+   * A photographed backdrop (URL of a bundled image, 3:2): everything far out of focus, drawn in
+   * place of the painted one and drifting slowly, a little parallax as the camera turns.
+   * `plateLift` slides it up (screen heights) to set its horizon behind the ground's far edge.
+   */
+  plate?: string;
+  plateLift?: number;
 }
 
 export const LAND_RIGS: Record<'A' | 'B' | 'C' | 'N' | 'D', LandRig> = {
@@ -102,7 +109,36 @@ export const landBackdrop = {
   bushAmount: uniform(0),
   forest: uniform(0),
   mid: uniform(new Color()),
+  plate: uniform(0),
+  plateLift: uniform(0),
 };
+
+// The plate: one texture node whose image is swapped when a rig asks for another plate.
+const blank = new Texture();
+const plateMap = texture(blank);
+const plates = new Map<string, Texture>();
+function loadPlate(url: string): Texture {
+  let t = plates.get(url);
+  if (!t) {
+    t = new TextureLoader().load(url);
+    t.colorSpace = SRGBColorSpace;
+    plates.set(url, t);
+  }
+  return t;
+}
+
+/** The plate's colour at this screen point (linear), cover-fitted, drifting, with parallax. */
+function plateAt(): N {
+  const uv = screenUV as N;
+  const aspect = (screenSize as N).x.div((screenSize as N).y);
+  const turn = (atan as N)((cameraPosition as N).x, (cameraPosition as N).z);
+  const drift = (time as N).mul(0.0025).sin().mul(0.03);
+  // Cropped to 85% so the drift and parallax never show its edge.
+  const zoom = 0.85;
+  const x = uv.x.sub(0.5).mul(aspect.div(1.5)).mul(zoom).add(0.5).add(drift).add(turn.mul(0.05));
+  const y = float(0.5).sub(uv.y.sub(0.5).mul(zoom)).sub(landBackdrop.plateLift);
+  return (plateMap as N).sample(vec2(x, y)).rgb;
+}
 
 export function setLandBackdrop(rig: LandRig) {
   landBackdrop.low.value.set(rig.low);
@@ -117,6 +153,9 @@ export function setLandBackdrop(rig: LandRig) {
   landBackdrop.bushAmount.value = rig.bush ? 1 : 0;
   landBackdrop.forest.value = rig.forest ?? 0;
   landBackdrop.mid.value.set(rig.mid ?? rig.high);
+  landBackdrop.plate.value = rig.plate ? 1 : 0;
+  landBackdrop.plateLift.value = rig.plateLift ?? 0;
+  (plateMap as unknown as { value: Texture }).value = rig.plate ? loadPlate(rig.plate) : blank;
 }
 
 /**
@@ -130,6 +169,10 @@ export function setLandBackdrop(rig: LandRig) {
  * of the moss, and the full backdrop there cost the WebGL fallback half its frame rate).
  */
 export function landHazeNode(): N {
+  return mix(paintedHaze(), plateAt(), landBackdrop.plate);
+}
+
+function paintedHaze(): N {
   const uv = screenUV as N;
   const low = (sRGBTransferOETF as N)((vec3 as N)(landBackdrop.low));
   const high = (sRGBTransferOETF as N)((vec3 as N)(landBackdrop.high));
@@ -199,5 +242,6 @@ export function landBackdropNode(): N {
   const near = discs(landBackdrop.discSize as N, drift, 0, float(0.15).add((landBackdrop.forest as N).mul(0.15)), (vec3 as N)(landBackdrop.blot)).mul(landBackdrop.discs);
   // The forest's second layer: smaller, denser discs, emerald, reaching lower, drifting slower.
   const far = discs((landBackdrop.discSize as N).mul(0.5), drift.mul(0.5), 17, float(0.5), (vec3 as N)(landBackdrop.mid).mul(1.6)).mul(landBackdrop.forest).mul(0.7);
-  return (sRGBTransferEOTF as N)(mix(base, blot, blots)).add(near.add(far).mul(2.4));
+  const painted = (sRGBTransferEOTF as N)(mix(base, blot, blots)).add(near.add(far).mul(2.4));
+  return mix(painted, plateAt(), landBackdrop.plate);
 }
