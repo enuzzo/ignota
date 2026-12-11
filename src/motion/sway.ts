@@ -328,7 +328,11 @@ export function elementPoint(input: ElementInputs): { position: N; normal: N } {
   const phase = rand.mul(Math.PI * 2);
   // Grown, not stuck in: a fillet flares the root into the skin over about one radius.
   const fillet = exp(t.mul(length).div(radius.mul(0.8)).negate()).mul(0.6).mul(min(supple.mul(2.5), 1));
-  const swell = float(1).add(sin(t.mul(5.3).add(phase)).mul(0.085)).add(sin(t.mul(13.1).add(phase.mul(3))).mul(0.035)).add(fillet);
+  // The swell fades over the last three radii, and rigid organs (beads, grains, drums) have
+  // none: a ball, a bulb or a round end stays truly round (the waves ran across a bead or a
+  // knob's ball as lumps that read as facets close up).
+  const shaft = smoothstep(0, 3, float(1).sub(t).mul(length).div(radius)).mul(min(supple.mul(4), 1));
+  const swell = float(1).add(sin(t.mul(5.3).add(phase)).mul(0.085).add(sin(t.mul(13.1).add(phase.mul(3))).mul(0.035)).mul(shaft)).add(fillet);
   const bow = b1.mul(cos(phase.mul(2))).add(b2.mul(sin(phase.mul(2)))).mul(length.mul(0.07).mul(sin(t.mul(Math.PI)))).mul(supple);
   const section = b1.mul(local.x).add(b2.mul(local.z)).mul(radius.mul(swell));
   // A rod held at its root: the bend grows as t^2 (3 - t) / 2, curving rather than tilting.

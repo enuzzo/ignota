@@ -30,10 +30,11 @@ interface Point { r: number; h: number; shade?: number; cav?: number; lip?: numb
 
 interface Surface {
   rows: number;
-  /** Distinct points around (the seam column is added when meshing). */
-  sides: number;
-  /** Position at (row, side), unit space, written into `out`. */
-  at(row: number, side: number, out: number[]): void;
+  /** Distinct points around each row (the seam column is added when meshing). Rows may
+   * differ: a tip takes more sides than the shaft below it, and the rows are zipped. */
+  sides(row: number): number;
+  /** Position at (row, share of the turn 0..1), unit space, written into `out`. */
+  at(row: number, around: number, out: number[]): void;
   form(row: number): [number, number, number, number];
 }
 
@@ -43,40 +44,51 @@ const smooth = (a: number, b: number, x: number) => {
 };
 
 /**
- * Meshes a surface given on a (row, side) grid, closing it round the sides. Normals by central
- * differences on the grid (one-sided at the ends): a repeated point makes a crease.
+ * Meshes a surface given on rows of points round it, closing each row. Normals by central
+ * differences along and around (one-sided at the ends): a repeated point makes a crease. A
+ * row shrunk to a point (a pole) takes the mean of its ring's normals, the axis itself, so a
+ * round end has no star of tilted normals. Rows with different side counts are zipped
+ * together by angle, so a tip can be finely divided without paying for it down the shaft.
  */
 function mesh(surfaces: Surface[]): BufferGeometry {
   const positions: number[] = [], normals: number[] = [], forms: number[] = [], index: number[] = [];
-  const p = [0, 0, 0], q = [0, 0, 0];
+  const p = [0, 0, 0], q = [0, 0, 0], a = [0, 0, 0], b = [0, 0, 0], ring: number[] = [];
   for (const s of surfaces) {
-    const base = positions.length / 3;
-    const cols = s.sides + 1;
-    const grid = new Float32Array(s.rows * s.sides * 3);
-    for (let i = 0; i < s.rows; i++) for (let j = 0; j < s.sides; j++) {
-      s.at(i, j, p);
-      grid.set(p, (i * s.sides + j) * 3);
-    }
-    const get = (i: number, j: number, k: number) => grid[(i * s.sides + ((j + s.sides) % s.sides)) * 3 + k];
+    const starts: number[] = [];
     for (let i = 0; i < s.rows; i++) {
-      const f = s.form(i);
+      const n = s.sides(i), f = s.form(i);
       const i0 = Math.max(i - 1, 0), i1 = Math.min(i + 1, s.rows - 1);
-      for (let j = 0; j < cols; j++) {
-        for (let k = 0; k < 3; k++) {
-          p[k] = get(i1, j, k) - get(i0, j, k);
-          q[k] = get(i, j + 1, k) - get(i, j - 1, k);
-        }
+      starts.push(positions.length / 3);
+      ring.length = 0;
+      let mx = 0, my = 0, mz = 0, extent = 0, x0 = 0, y0 = 0, z0 = 0;
+      for (let j = 0; j <= n; j++) {
+        const u = j / n;
+        s.at(i1, u, a); s.at(i0, u, b);
+        for (let k = 0; k < 3; k++) p[k] = a[k] - b[k];
+        s.at(i, u + 1 / n, a); s.at(i, u - 1 / n, b);
+        for (let k = 0; k < 3; k++) q[k] = a[k] - b[k];
         let nx = p[1] * q[2] - p[2] * q[1], ny = p[2] * q[0] - p[0] * q[2], nz = p[0] * q[1] - p[1] * q[0];
         const len = Math.hypot(nx, ny, nz);
         if (len < 1e-12) { nx = 0; ny = i === 0 ? -1 : 1; nz = 0; } else { nx /= len; ny /= len; nz /= len; }
-        positions.push(get(i, j, 0), get(i, j, 1), get(i, j, 2));
-        normals.push(nx, ny, nz);
+        s.at(i, u, a);
+        if (j === 0) { x0 = a[0]; y0 = a[1]; z0 = a[2]; }
+        extent = Math.max(extent, Math.hypot(a[0] - x0, a[1] - y0, a[2] - z0));
+        positions.push(a[0], a[1], a[2]);
+        ring.push(nx, ny, nz);
+        if (j < n) { mx += nx; my += ny; mz += nz; }
         forms.push(...f);
       }
+      const ml = Math.hypot(mx, my, mz);
+      if (extent < 1e-2 && ml > 1e-6) for (let j = 0; j <= n; j++) ring.splice(j * 3, 3, mx / ml, my / ml, mz / ml);
+      normals.push(...ring);
     }
-    for (let i = 0; i < s.rows - 1; i++) for (let j = 0; j < s.sides; j++) {
-      const a = base + i * cols + j, b = a + cols;
-      index.push(a, a + 1, b, a + 1, b + 1, b);
+    for (let i = 0; i < s.rows - 1; i++) {
+      const A = starts[i], B = starts[i + 1], na = s.sides(i), nb = s.sides(i + 1);
+      let ja = 0, jb = 0;
+      while (ja < na || jb < nb) {
+        if (ja < na && (jb >= nb || (ja + 1) / na <= (jb + 1) / nb)) { index.push(A + ja, A + ja + 1, B + jb); ja++; }
+        else { index.push(A + ja, B + jb + 1, B + jb); jb++; }
+      }
     }
   }
   const geometry = new BufferGeometry();
@@ -91,6 +103,9 @@ interface LatheOptions {
   /** Total height in radii (twice the nominal length over width). */
   height: number;
   sides: number;
+  /** From this row on, the rows take `tipSides` round: a round end seen up close. */
+  tipRow?: number;
+  tipSides?: number;
   /** Squash of the cross-section along z (1 round). */
   flat?: number;
   /** Bends radius and height at (point, angle): a ruffled rim. */
@@ -100,11 +115,12 @@ interface LatheOptions {
 /** A profile turned round the y axis. */
 function lathe(points: Point[], o: LatheOptions): Surface {
   const flat = o.flat ?? 1;
+  const tipRow = o.tipRow ?? points.length, tipSides = Math.max(o.tipSides ?? o.sides, o.sides);
   return {
     rows: points.length,
-    sides: o.sides,
-    at(i, j, out) {
-      const a = (j / o.sides) * Math.PI * 2;
+    sides: (i) => (i >= tipRow ? tipSides : o.sides),
+    at(i, u, out) {
+      const a = u * Math.PI * 2;
       const pt = points[i];
       const w = o.warp ? o.warp(pt, a) : pt;
       const r = Math.max(w.r, 1e-3);
@@ -133,6 +149,14 @@ function arc(cr: number, ch: number, radius: number, a0: number, a1: number, ste
 const pick = (detail: Detail, full: number, light: number) => (detail === 'full' ? Math.round(full * 1.4) : light);
 /** Sides round an element: at full detail never fewer than 22, so a macro shot shows no facets. */
 const sidesFor = (detail: Detail, full: number, light: number) => (detail === 'full' ? Math.max(full, 22) : light);
+/**
+ * Sides round a round end (ball, bulb, knob, rim, cap). The medium and low tiers draw the light
+ * meshes in macro close-ups too, where 7 to 9 sides read as boxes: an end never takes fewer
+ * than 16 there, and 30 at full detail. Only the end pays for them (lathe `tipRow`).
+ */
+const tipFor = (detail: Detail) => (detail === 'full' ? 30 : 16);
+/** Steps over a quarter turn of a round end, so its profile is as round as its outline. */
+const capSteps = (detail: Detail, full: number, light: number) => (detail === 'full' ? Math.max(Math.round(full * 1.4), 9) : Math.max(light, 5));
 
 /**
  * Open tube: a wall, a rounded lip as thick as a fifth of the radius, a bore down to 55
@@ -143,7 +167,7 @@ function straw(detail: Detail): BufferGeometry {
   const pts: Point[] = [];
   const nWall = pick(detail, 6, 4);
   for (let k = 0; k <= nWall; k++) pts.push({ r: 1 + 0.04 * Math.sin((Math.PI * k) / nWall), h: (top * k) / nWall });
-  pts.push(...arc((1 + inner) / 2, top, (1 - inner) / 2, 0, Math.PI, pick(detail, 6, 3), { lip: 1, grad: 1 }, 0.8));
+  pts.push(...arc((1 + inner) / 2, top, (1 - inner) / 2, 0, Math.PI, capSteps(detail, 6, 6), { lip: 1, grad: 1 }, 0.8));
   const nBore = pick(detail, 5, 3);
   for (let k = 1; k <= nBore; k++) {
     const t = k / nBore;
@@ -151,7 +175,7 @@ function straw(detail: Detail): BufferGeometry {
   }
   pts.push({ ...pts[pts.length - 1] });
   pts.push({ r: 0, h: top - depth, shade: floor * 0.6, cav: depth / inner, grad: 1 });
-  return mesh([lathe(pts, { height: H, sides: sidesFor(detail, 14, 9) })]);
+  return mesh([lathe(pts, { height: H, sides: sidesFor(detail, 14, 9), tipRow: nWall - 1, tipSides: tipFor(detail) })]);
 }
 
 /** A short cup flaring to its mouth from a root a third as wide, with a shallow light bore. */
@@ -161,7 +185,7 @@ function cup(detail: Detail): BufferGeometry {
   const pts: Point[] = [];
   const nWall = pick(detail, 8, 5);
   for (let k = 0; k <= nWall; k++) pts.push({ r: outer((top * k) / nWall), h: (top * k) / nWall });
-  pts.push(...arc(1 - wall / 2, top, wall / 2, 0, Math.PI, pick(detail, 5, 3), { lip: 1, grad: 1 }));
+  pts.push(...arc(1 - wall / 2, top, wall / 2, 0, Math.PI, capSteps(detail, 5, 6), { lip: 1, grad: 1 }));
   const nBore = pick(detail, 5, 3);
   for (let k = 1; k <= nBore; k++) {
     const t = k / nBore, h = top - depth * t;
@@ -169,7 +193,7 @@ function cup(detail: Detail): BufferGeometry {
   }
   pts.push({ ...pts[pts.length - 1] });
   pts.push({ r: 0, h: top - depth, shade: floor * 0.85, cav: depth / (1 - wall), grad: 1 });
-  return mesh([lathe(pts, { height: H, sides: sidesFor(detail, 14, 10) })]);
+  return mesh([lathe(pts, { height: H, sides: sidesFor(detail, 14, 10), tipRow: Math.floor(nWall / 2), tipSides: tipFor(detail) })]);
 }
 
 /**
@@ -186,7 +210,7 @@ function trumpet(detail: Detail): BufferGeometry {
     const h = neck + ((top - neck) * k) / nBell;
     pts.push({ r: outer(h), h, grad: 0.5 + 0.5 * (k / nBell) });
   }
-  pts.push(...arc(1 - wall / 2, top, wall / 2, 0, Math.PI, pick(detail, 5, 3), { lip: 1, grad: 1 }));
+  pts.push(...arc(1 - wall / 2, top, wall / 2, 0, Math.PI, capSteps(detail, 5, 6), { lip: 1, grad: 1 }));
   const nThroat = pick(detail, 6, 4);
   for (let k = 1; k <= nThroat; k++) {
     const t = k / nThroat, h = top - depth * t;
@@ -200,7 +224,7 @@ function trumpet(detail: Detail): BufferGeometry {
     const w = 5 * a + 1.1 * Math.sin(2 * a + 1.3);
     return { r: pt.r * (1 + f * (0.12 * Math.sin(w) + 0.025 * Math.sin(11 * a + 0.6))), h: pt.h + f * (0.16 * Math.cos(w) - 0.07 * Math.sin(w)) };
   };
-  return mesh([lathe(pts, { height: H, sides: sidesFor(detail, 24, 14), warp })]);
+  return mesh([lathe(pts, { height: H, sides: sidesFor(detail, 24, 14), tipRow: nStem, tipSides: tipFor(detail) + 4, warp })]);
 }
 
 /** Fat finger: narrow root, full width three quarters up, a round tip. `aspect`: length over width. */
@@ -212,8 +236,8 @@ function finger(aspect: number, detail: Detail): BufferGeometry {
     const t = k / n;
     pts.push({ r: 0.55 + 0.45 * smooth(0, 0.9, t), h: t * top });
   }
-  pts.push(...arc(0, top, 1, 0, Math.PI / 2, pick(detail, 7, 4)));
-  return mesh([lathe(pts, { height: H, sides: sidesFor(detail, 14, 9) })]);
+  pts.push(...arc(0, top, 1, 0, Math.PI / 2, capSteps(detail, 7, 6)));
+  return mesh([lathe(pts, { height: H, sides: sidesFor(detail, 14, 9), tipRow: n - 1, tipSides: tipFor(detail) })]);
 }
 
 /** Spine: full width for half its length, then thinning to half and ending round. */
@@ -225,8 +249,8 @@ function spine(detail: Detail): BufferGeometry {
     const t = 1 - (1 - k / n) ** 1.4;
     pts.push({ r: 1 - 0.5 * smooth(0.4, 1, t), h: t * top });
   }
-  pts.push(...arc(0, top, 0.5, 0, Math.PI / 2, pick(detail, 5, 3)));
-  return mesh([lathe(pts, { height: H, sides: sidesFor(detail, 10, 7) })]);
+  pts.push(...arc(0, top, 0.5, 0, Math.PI / 2, capSteps(detail, 5, 5)));
+  return mesh([lathe(pts, { height: H, sides: sidesFor(detail, 10, 7), tipRow: n, tipSides: tipFor(detail) - 4 })]);
 }
 
 /** A ball on a thin stalk. `aspect`: length in ball diameters. */
@@ -240,12 +264,12 @@ function knob(aspect: number, detail: Detail): BufferGeometry {
     const h = (neck * k) / n;
     pts.push({ r: stalk * (1.25 - 0.25 * (h / neck)), h, grad: 0.8 * (h / H) });
   }
-  const m = pick(detail, 10, 6);
+  const m = capSteps(detail, 12, 10);
   for (let k = 1; k <= m; k++) {
     const a = a0 + ((Math.PI / 2 - a0) * k) / m;
     pts.push({ r: Math.cos(a), h: centre + Math.sin(a), grad: 0.85 + 0.15 * (k / m) });
   }
-  return mesh([lathe(pts, { height: H, sides: sidesFor(detail, 12, 8) })]);
+  return mesh([lathe(pts, { height: H, sides: sidesFor(detail, 12, 8), tipRow: n, tipSides: tipFor(detail) })]);
 }
 
 /** A ball sunk a third into the skin. Grains are the same shape with fewer sides. */
@@ -262,7 +286,7 @@ function bead(sides: number, rings: number): BufferGeometry {
 
 /** A stack of four thin discs with grooves between them, half as tall as wide. */
 function drum(detail: Detail): BufferGeometry {
-  const H = 1.2, discs = 4, th = H / discs, edge = pick(detail, 5, 3);
+  const H = 1.2, discs = 4, th = H / discs, edge = capSteps(detail, 5, 5);
   const pts: Point[] = [{ r: 0, h: -0.16, grad: 0 }, { r: 0.78, h: -0.16, grad: 0.1 }];
   for (let d = 0; d < discs; d++) {
     const y0 = d * th, grad = 0.1 + 0.8 * ((y0 + th / 2) / H);
@@ -273,7 +297,8 @@ function drum(detail: Detail): BufferGeometry {
     }
   }
   pts.push({ r: 0.78, h: H - 0.02, shade: 0.7, grad: 0.95 }, { r: 0.35, h: H - 0.05, grad: 1 }, { r: 0, h: H - 0.06, grad: 1 });
-  return mesh([lathe(pts, { height: H, sides: sidesFor(detail, 20, 12) })]);
+  // Seen from above a drum is its outline: every row takes the round-end sides.
+  return mesh([lathe(pts, { height: H, sides: Math.max(sidesFor(detail, 20, 12), tipFor(detail)) })]);
 }
 
 /** A disc on a short stalk, facing sideways. */
@@ -285,13 +310,13 @@ function paddle(detail: Detail): BufferGeometry {
     stem.push({ r: stalk * (1.3 - 0.4 * (k / 4)), h, grad: 0.8 * (h / H) });
   }
   // The disc: a coin profile turned round its own axis, then laid so the axis runs along z.
-  const coin: Point[] = [{ r: 0, h: -0.15 }, { r: 0.84, h: -0.15 }, ...arc(0.84, 0, 0.15, -Math.PI / 2, Math.PI / 2, pick(detail, 6, 3)), { r: 0.4, h: 0.12 }, { r: 0, h: 0.11 }];
-  const sides = sidesFor(detail, 24, 12);
+  const coin: Point[] = [{ r: 0, h: -0.15 }, { r: 0.84, h: -0.15 }, ...arc(0.84, 0, 0.15, -Math.PI / 2, Math.PI / 2, capSteps(detail, 6, 6)), { r: 0.4, h: 0.12 }, { r: 0, h: 0.11 }];
+  const sides = Math.max(sidesFor(detail, 24, 12), tipFor(detail) + 4);
   const disc: Surface = {
     rows: coin.length,
-    sides,
-    at(i, j, out) {
-      const a = (j / sides) * Math.PI * 2, pt = coin[i], r = Math.max(pt.r, 1e-3);
+    sides: () => sides,
+    at(i, u, out) {
+      const a = u * Math.PI * 2, pt = coin[i], r = Math.max(pt.r, 1e-3);
       // (x, y, z) of the coin's own lathe, turned a quarter round x: y becomes -z.
       out[0] = Math.cos(a) * r;
       out[1] = (centre + Math.sin(a) * r) / H;
@@ -307,8 +332,9 @@ function bristle(detail: Detail): BufferGeometry {
   const H = 20, n = pick(detail, 5, 3);
   const pts: Point[] = [];
   for (let k = 0; k <= n; k++) pts.push({ r: 1 - 0.15 * (k / n), h: 0.96 * H * (k / n) });
-  pts.push(...arc(0, 0.96 * H, 0.85, 0, Math.PI / 2, 3, {}, (0.04 * H) / 0.85));
-  return mesh([lathe(pts, { height: H, sides: sidesFor(detail, 7, 5) })]);
+  pts.push(...arc(0, 0.96 * H, 0.85, 0, Math.PI / 2, detail === 'full' ? 5 : 4, {}, (0.04 * H) / 0.85));
+  // Hair-thin: its blunt end needs fewer sides than a ball to read round.
+  return mesh([lathe(pts, { height: H, sides: sidesFor(detail, 7, 5), tipRow: n, tipSides: detail === 'full' ? 22 : 9 })]);
 }
 
 /** A cut length of soft cord: thickening a little to a flat end with a rounded edge. */
@@ -319,9 +345,9 @@ function rod(detail: Detail): BufferGeometry {
     const t = k / n;
     pts.push({ r: 0.74 + 0.26 * smooth(0.35, 0.95, t), h: t * end });
   }
-  pts.push(...arc(0.76, end, 0.24, 0, Math.PI / 2, pick(detail, 4, 2), { lip: 0.5 }));
+  pts.push(...arc(0.76, end, 0.24, 0, Math.PI / 2, capSteps(detail, 4, 4), { lip: 0.5 }));
   pts.push({ r: 0.4, h: H - 0.02, grad: 1 }, { r: 0, h: H - 0.05, grad: 1 });
-  return mesh([lathe(pts, { height: H, sides: sidesFor(detail, 12, 8) })]);
+  return mesh([lathe(pts, { height: H, sides: sidesFor(detail, 12, 8), tipRow: n - 1, tipSides: tipFor(detail) })]);
 }
 
 /**
@@ -337,8 +363,9 @@ function flask(aspect: number, detail: Detail): BufferGeometry {
     const t = k / n;
     pts.push({ r: Math.min(raw(t), 1), h: t * top });
   }
-  pts.push(...arc(0, top, tipR, 0, Math.PI / 2, pick(detail, 4, 3)));
-  return mesh([lathe(pts, { height: H, sides: sidesFor(detail, 14, 8) })]);
+  pts.push(...arc(0, top, tipR, 0, Math.PI / 2, capSteps(detail, 4, 5)));
+  // The bulb, from t 0.6, is the round end here.
+  return mesh([lathe(pts, { height: H, sides: sidesFor(detail, 14, 8), tipRow: Math.floor(0.6 * n), tipSides: tipFor(detail) })]);
 }
 
 /**
@@ -351,23 +378,30 @@ function plume(aspect: number, detail: Detail): BufferGeometry {
   const axisPts: Point[] = [];
   const n = pick(detail, 8, 5);
   for (let k = 0; k <= n; k++) axisPts.push({ r: core * (1 - 0.4 * (k / n)), h: (k / n) * end });
-  axisPts.push(...arc(0, end, core * 0.6, 0, Math.PI / 2, 3));
-  const surfaces: Surface[] = [lathe(axisPts, { height: H, sides: sidesFor(detail, 8, 5) })];
-  const pairs = detail === 'full' ? 11 : 6, rows = detail === 'full' ? 4 : 3, sides = detail === 'full' ? 5 : 4;
+  axisPts.push(...arc(0, end, core * 0.6, 0, Math.PI / 2, capSteps(detail, 3, 4)));
+  const surfaces: Surface[] = [lathe(axisPts, { height: H, sides: sidesFor(detail, 8, 5), tipRow: n, tipSides: detail === 'full' ? 22 : 10 })];
+  const pairs = detail === 'full' ? 11 : 6, shaft = detail === 'full' ? 4 : 3, cap = detail === 'full' ? 3 : 2;
+  // A closed root (a pole sunk in the core) first: a pinnule standing off the core showed an open cut tube.
+  const rows = 1 + shaft + cap, sides = detail === 'full' ? 8 : 6;
   for (let i = 0; i < pairs; i++) {
     const f = (i + 0.5) / pairs, h0 = (0.14 + 0.82 * f) * H;
     const L = 0.95 * (1 - 0.6 * f ** 1.4), rise = 0.55 * L;
     for (const sign of [-1, 1]) {
       const dl = Math.hypot(L, rise), dx = (sign * L) / dl, dy = rise / dl;
       surfaces.push({
-        rows, sides,
-        at(r, j, out) {
-          const s = r / (rows - 1), a = (j / sides) * Math.PI * 2;
-          const rr = 0.1 * (1 - 0.5 * s) * (r === rows - 1 ? 0.4 : 1);
+        rows, sides: () => sides,
+        at(row, u, out) {
+          const a = u * Math.PI * 2, r = Math.max(row - 1, 0);
+          // Down the pinnule, tapering to a third, then a long rounded point (half an ellipse
+          // three times as long as wide): never a cut end, never a folded blade.
+          const s = Math.min(r / (shaft - 1), 1), end = 0.035;
+          const th = r < shaft ? 0 : ((r - shaft + 1) / cap) * (Math.PI / 2);
+          let rr = r < shaft ? 0.1 - (0.1 - end) * s ** 1.2 : end * Math.cos(th), past = r < shaft ? 0 : 3 * end * Math.sin(th);
+          if (row === 0) { rr = 0; past = -0.06; }
           // Around the pinnule: z, and the in-plane normal (-dy, dx).
           const ox = -dy * Math.cos(a) * rr, oy = dx * Math.cos(a) * rr, oz = Math.sin(a) * rr;
-          out[0] = sign * core * 0.8 + sign * L * s + ox;
-          out[1] = (h0 + rise * s + oy) / H;
+          out[0] = sign * core * 0.8 + sign * L * s + dx * past + ox;
+          out[1] = (h0 + rise * s + dy * past + oy) / H;
           out[2] = oz;
         },
         form: () => [1, 0, 0, Math.min(h0 / H + 0.1, 1)],
@@ -398,8 +432,8 @@ function tentacle(aspect: number, detail: Detail): BufferGeometry {
     const t = long ? k / n : 1 - (1 - k / n) ** 1.3;
     pts.push({ r: 1 - (1 - tip) * t ** (long ? 0.8 : 1.2), h: t * top });
   }
-  pts.push(...arc(0, top, tip, 0, Math.PI / 2, pick(detail, 4, 3)));
-  return mesh([lathe(pts, { height: H, sides: sidesFor(detail, 12, 7) })]);
+  pts.push(...arc(0, top, tip, 0, Math.PI / 2, capSteps(detail, 4, 5)));
+  return mesh([lathe(pts, { height: H, sides: sidesFor(detail, 12, 7), tipRow: n, tipSides: tipFor(detail) - 4 })]);
 }
 /** A lappet: a flat rounded flap, widest past its middle, a third as thick as wide. */
 function lappet(aspect: number, detail: Detail): BufferGeometry {
@@ -410,8 +444,8 @@ function lappet(aspect: number, detail: Detail): BufferGeometry {
     const t = k / n;
     pts.push({ r: 0.5 + 0.5 * smooth(0, 0.85, t), h: t * top });
   }
-  pts.push(...arc(0, top, 1, 0, Math.PI / 2, pick(detail, 6, 3)));
-  return mesh([lathe(pts, { height: H, sides: sidesFor(detail, 14, 9), flat: 0.32 })]);
+  pts.push(...arc(0, top, 1, 0, Math.PI / 2, capSteps(detail, 6, 6)));
+  return mesh([lathe(pts, { height: H, sides: sidesFor(detail, 14, 9), tipRow: n - 2, tipSides: tipFor(detail), flat: 0.32 })]);
 }
 const cilia = (t: number) => (1 - t) ** 0.8;
 const frond = (t: number) => (Math.sin(Math.min(1, t * 1.08) * Math.PI) ** 0.75 * 2.4 * (1 - 0.4 * t) + 0.25 * (1 - t)) / 2.4;
@@ -470,8 +504,9 @@ export function elementGeometry(kind: ElementKind, variant: number, detail: Deta
     case 'finger': return finger(aspect, detail);
     case 'spine': return spine(detail);
     case 'knob': return knob(aspect, detail);
-    case 'bead': return detail === 'full' ? bead(24, 14) : bead(9, 6);
-    case 'grain': return detail === 'full' ? bead(14, 8) : bead(7, 4);
+    // Wholly a round end. Grains are many and small: a little fewer.
+    case 'bead': return detail === 'full' ? bead(32, 18) : bead(18, 10);
+    case 'grain': return detail === 'full' ? bead(24, 13) : bead(14, 8);
     case 'drum': return drum(detail);
     case 'paddle': return paddle(detail);
     case 'bristle': return bristle(detail);
