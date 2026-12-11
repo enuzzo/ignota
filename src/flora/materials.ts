@@ -1,9 +1,10 @@
 import { Color, DoubleSide, MeshBasicNodeMaterial, MeshStandardNodeMaterial } from 'three/webgpu';
 import {
   abs, dot, exp, float, floor, fract, frontFacing, hash, instanceIndex, length, mix, mx_noise_float, normalView, pow,
-  positionLocal, positionViewDirection, saturate, select, sin, smoothstep, uniform, uv, vec2, vec3,
+  positionGeometry, positionLocal, positionViewDirection, saturate, select, sin, smoothstep, uniform, uv, vec2, vec3,
 } from 'three/tsl';
 import { FleshMaterial } from '../creature/flesh';
+import { micro } from '../creature/micro';
 import type { N } from '../tsl';
 
 /**
@@ -65,7 +66,8 @@ function gelMaterial(): FleshMaterial {
   m.colorNode = (flora.gel as N).mul(grain.mul(0.25).add(0.8));
   m.roughnessNode = grain.mul(0.25).add(0.22);
   m.clearcoat = 1;
-  m.clearcoatRoughness = 0.18;
+  // The wet film thins in patches: its highlight breaks instead of running like glass.
+  m.clearcoatRoughnessNode = mix(float(0.18), float(0.12).add(smoothstep(-0.3, 0.6, mx_noise_float((positionGeometry as N).mul(9))).mul(0.22)), micro.on);
   m.radiusNode = float(0.006);
   m.glowNode = float(1.6);
   // The heart lights the petal from its root, fading outwards; speckles are spores in the gel.
@@ -91,8 +93,10 @@ function waxMaterial(): FleshMaterial {
   const ribs = sin((uv() as N).x.mul(Math.PI * 2 * 14)).mul(0.5).add(0.5);
   // Paler on the ribs, flushed towards the far end of the shape (the throat, the tip).
   const base = mix(flora.wax as N, flora.flush as N, smoothstep(0.45, 1, v).mul(0.7));
-  m.colorNode = base.mul(ribs.mul(0.12).add(0.9));
-  m.roughnessNode = float(0.5);
+  // Bloom: a dusting of wax, paler and drier in patches, rubbed off along the rib crests.
+  const bloom = smoothstep(-0.2, 0.5, mx_noise_float((positionGeometry as N).mul(60))).mul(float(1).sub(ribs.mul(0.6))).mul(micro.on);
+  m.colorNode = mix(base.mul(ribs.mul(0.12).add(0.9)), base.mul(1.1).add(0.035), bloom.mul(0.45));
+  m.roughnessNode = float(0.5).add(bloom.mul(0.25));
   m.sheen = 0.6;
   m.sheenRoughness = 0.5;
   m.radiusNode = float(0.02);
@@ -145,8 +149,13 @@ function leafMaterial(): FleshMaterial {
   m.side = DoubleSide;
   const x = (uv() as N).x.mul(2).sub(1), v = (uv() as N).y;
   const midrib = smoothstep(0.08, 0.0, abs(x));
-  m.colorNode = (flora.leaf as N).mul(midrib.mul(0.25).add(0.85)).mul(v.mul(0.25).add(0.8));
-  m.roughnessNode = float(0.55);
+  // Side veins leaving the midrib towards the tip, paler and a little raised in tone, and the
+  // lamina between them mottled at small scale (cells, stomata, light through thinner patches).
+  const side = smoothstep(0.86, 0.97, sin(v.mul(26).sub(abs(x).mul(9)).mul(Math.PI))).mul(smoothstep(0.04, 0.12, abs(x))).mul(smoothstep(1, 0.75, abs(x)));
+  const mottle = mx_noise_float((positionGeometry as N).mul(45)).mul(0.5).add(0.5);
+  const fine = (micro.on as N).mul(side.mul(0.16).add(mottle.sub(0.5).mul(0.12)));
+  m.colorNode = (flora.leaf as N).mul(midrib.mul(0.25).add(0.85)).mul(v.mul(0.25).add(0.8)).mul(fine.add(1));
+  m.roughnessNode = float(0.55).add((micro.on as N).mul(mottle.sub(0.5).mul(0.16)));
   m.sheen = 0.5;
   m.sheenRoughness = 0.6;
   m.radiusNode = float(0.01);
