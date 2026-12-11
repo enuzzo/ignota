@@ -153,15 +153,18 @@ function waxMaterial(): FleshMaterial {
   const v = (uv() as N).y;
   const ribs = sin((uv() as N).x.mul(Math.PI * 2 * 14)).mul(0.5).add(0.5).mul(0.4);
   // Paler on the ribs, flushed towards the far end of the shape (the throat, the tip).
-  const base = mix(flora.wax as N, flora.flush as N, smoothstep(0.45, 1, v).mul(0.7));
+  // Glossy wax (the anemone) flushes earlier and harder, ivory only at the foot, and its pink
+  // gathers in stripes along the ribs as on the specimen.
+  const flushAt = mix(smoothstep(0.45, 1, v).mul(0.7), smoothstep(0.05, 0.8, v).mul(0.9).add(ribs.mul(0.4)).min(1), flora.gloss);
+  const base = mix(flora.wax as N, flora.flush as N, flushAt);
   const deep = mix(base, (flora.maw as N).mul(0.7), smoothstep(0.7, 0.92, v).mul(flora.throat));
   // Bloom: a dusting of wax, paler and drier in patches, rubbed off along the rib crests.
   const bloom = smoothstep(-0.2, 0.5, mx_noise_float((positionGeometry as N).mul(60))).mul(float(1).sub(ribs.mul(0.6))).mul(micro.on);
   m.colorNode = mix(deep.mul(ribs.mul(0.12).add(0.9)).mul(float(1).add(tone(3.3).mul(0.1))), deep.mul(1.1).add(0.035), bloom.mul(0.45).mul(float(1).sub(flora.gloss)));
-  m.roughnessNode = mix(float(0.5).add(bloom.mul(0.25)), float(0.3), flora.gloss);
+  m.roughnessNode = mix(float(0.5).add(bloom.mul(0.25)), float(0.2), flora.gloss);
   m.clearcoat = 1;
-  m.clearcoatNode = (flora.gloss as N).mul(0.9);
-  m.clearcoatRoughness = 0.14;
+  m.clearcoatNode = flora.gloss as N;
+  m.clearcoatRoughnessNode = mix(float(0.14), float(0.03), flora.gloss);
   m.sheen = 0.6;
   m.sheenRoughness = 0.5;
   m.radiusNode = float(0.02);
@@ -215,7 +218,8 @@ function hornMaterial(): FleshMaterial {
   return m;
 }
 
-function leafMaterial(): FleshMaterial {
+/** `shade` darkens a second set of leaves, so neighbours alternate lighter and darker. */
+function leafMaterial(shade = 1): FleshMaterial {
   const m = new FleshMaterial();
   m.side = DoubleSide;
   const x = (uv() as N).x.mul(2).sub(1), v = (uv() as N).y;
@@ -228,7 +232,7 @@ function leafMaterial(): FleshMaterial {
   const green = (flora.leaf as N).mul(midrib.mul(0.25).add(0.85)).mul(v.mul(0.25).add(0.8)).mul(fine.add(1)).mul(float(1).add(tone(2.9).mul(0.2)));
   // Succulents wear a chalky bloom, paler on the upper face and thinnest along the edges.
   const chalk = (flora.leafBloom as N).mul(smoothstep(0.95, 0.4, abs(x))).mul(mottle.mul(0.4).add(0.6));
-  m.colorNode = mix(green, green.mul(0.6).add(vec3(0.32, 0.36, 0.34)), chalk.mul(0.6));
+  m.colorNode = mix(green, green.mul(0.6).add(vec3(0.32, 0.36, 0.34)), chalk.mul(0.6)).mul(shade);
   m.roughnessNode = float(0.55).add((micro.on as N).mul(mottle.sub(0.5).mul(0.16))).add(chalk.mul(0.3));
   m.sheen = 0.5;
   m.sheenRoughness = 0.6;
@@ -298,6 +302,24 @@ function antherMaterial(): FleshMaterial {
   m.glowNode = float(2.5);
   const twinkle = sin((flora.time as N).mul(0.8).add(pick.mul(60))).mul(0.18).add(0.9);
   m.emissiveNode = (vec3 as N)(colour).mul((flora.beadPower as N).mul(0.35).mul(twinkle));
+  return m;
+}
+
+/**
+ * Pollen grains of the lantern's centre: glistening red-orange beads that catch the light, each a
+ * little different, glowing only faintly (round 7: the old glowing boss read as lava, a sun).
+ */
+function pollenMaterial(): FleshMaterial {
+  const m = new FleshMaterial();
+  const pick = hash(float(instanceIndex).mul(3.7));
+  const colour = mix(flora.beadA as N, flora.beadB as N, pick);
+  m.colorNode = (vec3 as N)(colour).mul(float(0.7).add(pick.mul(0.3)));
+  m.roughnessNode = float(0.22);
+  m.clearcoat = 1;
+  m.clearcoatRoughness = 0.08;
+  m.radiusNode = float(0.004);
+  m.glowNode = float(1.4);
+  m.emissiveNode = (vec3 as N)(colour).mul((flora.beadPower as N).mul(0.16));
   return m;
 }
 
@@ -379,19 +401,21 @@ function calyxMaterial(): FleshMaterial {
   const head = floor(float(instanceIndex).div(flora.calyxPer));
   const age = select(head.lessThan(flora.matureHeads), float(1), hash(head.mul(7.13).add(0.5)).mul(0.35));
   const tint = mix(flora.young as N, flora.mature as N, smoothstep(0.25, 0.75, age));
-  // Pink-white along most of the filament, its colour gathering only towards the bulb.
-  const body = mix((flora.heart as N).mul(0.5), tint, smoothstep(0.4, 0.88, v));
-  m.colorNode = body.mul(0.35);
-  m.roughnessNode = float(0.2);
+  // Glass flutes (round 8, owner: "remember the transparency"): the body takes almost no colour of
+  // its own, so where it faces the lens the dark behind it shows through; the light lives in the
+  // walls seen edge on, in the fluted rim, and in a pink-white glow rising from the heart.
+  const body = mix((flora.heart as N).mul(0.6).add(0.25), tint, smoothstep(0.78, 0.98, v));
+  m.colorNode = body.mul(0.05);
+  m.roughnessNode = float(0.12);
   m.clearcoat = 1;
-  m.clearcoatRoughness = 0.15;
+  m.clearcoatRoughness = 0.06;
   m.radiusNode = float(0.004);
-  m.glowNode = float(2.2);
-  const foot = exp(v.mul(-3.5)).mul(flora.heartPower).mul((flora.breath as N).mul(0.3).add(0.8));
-  const lip = smoothstep(0.72, 0.9, v).mul(0.6).add(smoothstep(0.93, 1, v)).mul(flora.tipGlow);
-  const skin = edgeOn().mul(0.8).mul(flora.rimPower);
-  m.emissiveNode = (vec3 as N)(flora.heart).mul(foot)
-    .add(tint.mul(lip.add(skin).add((flora.gelGlow as N).mul(0.3))));
+  m.glowNode = float(1.8);
+  const foot = exp(v.mul(-3.2)).mul(flora.heartPower).mul((flora.breath as N).mul(0.3).add(0.8));
+  const lip = smoothstep(0.9, 0.995, v).mul(flora.tipGlow).mul(1.3);
+  const skin = edgeOn().mul(edgeOn()).mul(3).mul(flora.rimPower);
+  m.emissiveNode = (vec3 as N)(flora.heart).mul(0.5).add(0.5).mul(foot)
+    .add(body.mul(skin.add(lip).add((flora.gelGlow as N).mul(0.42))));
   return m;
 }
 
@@ -403,10 +427,12 @@ function makeMaterials() {
     meat: meatMaterial(),
     horn: hornMaterial(),
     leaf: leafMaterial(),
+    leafDark: leafMaterial(0.6),
     stalk: stalkMaterial(),
     bead: beadMaterial(),
     ground: groundMaterial(),
     anther: antherMaterial(),
+    pollen: pollenMaterial(),
     moss: mossMaterial(),
     stone: stoneMaterial(),
     soil: soilMaterial(),

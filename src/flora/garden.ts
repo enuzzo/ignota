@@ -15,6 +15,7 @@ import forestPlate from './plates/forest.jpg';
 import nightPlate from './plates/night.jpg';
 import desertPlate from './plates/desert.jpg';
 import { buildCarpet, type CarpetOptions, type Root } from './carpet';
+import type { Sheet } from './clash';
 import { flora, floraMaterials } from './materials';
 import { filament, sheetPoint, slab, smoothLathe, smoothTube, type SlabShape } from './shapes';
 
@@ -268,7 +269,8 @@ function lanterns(rand: Rand, genome: Genome): Built {
     length: L, width: 0.6 + 0.1 * genome.plan.flare, cup: -0.3, curl: 0.1 + 0.1 * rand(4, 40), ruffle: 0.035, waves: 1.6, belly: 0.55, root: 0.16, point: 0.28,
     thick: 0.022, jitter: 0.55, ripple: 0.08, grooves: 7, groove: 0.12,
   };
-  const leafShape: SlabShape = { length: 0.5, width: 0.26, cup: -0.18, curl: 0.55, ruffle: 0.02, waves: 2, belly: 0.42, root: 0.12, point: 0.55, thick: 0.02, jitter: 0.8 };
+  // Soft, rounded leaves (owner, round 7: "too square"): a broad belly, a round tip, smooth margins.
+  const leafShape: SlabShape = { length: 0.46, width: 0.3, cup: -0.22, curl: 0.5, ruffle: 0.012, waves: 1.4, belly: 0.5, root: 0.14, point: 0.3, thick: 0.026, jitter: 0.25 };
 
   interface Bloom { top: Vector3; axis: Vector3; scale: number; spin: number; phase: number }
   const blooms: Bloom[] = [];
@@ -292,7 +294,7 @@ function lanterns(rand: Rand, genome: Genome): Built {
     const behind = Math.atan2(-LENS.x, -LENS.z);
     // Dense foliage at the foot (owner, round 3): two rings of broad leaves all round, the
     // outer lying low, the inner rising; only a narrow gap left towards the lens.
-    for (let k = 0, count = 7 + Math.floor(rand(i, 48) * 3); k < count; k++) {
+    for (let k = 0, count = 11 + Math.floor(rand(i, 48) * 4); k < count; k++) {
       const ring = k % 2;
       leaves.push({ at: root.clone().setY(0.012 + 0.03 * ring), yaw: behind + (k / count - 0.5) * 1.75 * Math.PI + (rand(k, 57 + i) - 0.5) * 0.3, tilt: ring ? 0.75 + 0.3 * rand(k, 58 + i) : 1.2 + 0.25 * rand(k, 58 + i), scale: sp.scale * (ring ? 0.75 : 0.95) * (0.85 + 0.35 * rand(k, 59 + i)) });
     }
@@ -312,25 +314,86 @@ function lanterns(rand: Rand, genome: Genome): Built {
     }
   }
 
-  const outerGeos = variants(petal, 1, 26, 34);
-  const outer = variantMeshes(outerGeos, mats.gel, blooms.length * petals);
-  // The receptacle: a smooth green-gold cup the petals grow out of.
-  const receptacle = instanced(smoothLathe([[0.012, -0.06], [0.03, -0.045], [0.055, -0.015], [0.07, 0.01], [0.06, 0.025]], 18, 32, 10, 0.06), mats.wax, blooms.length);
-  // The boss: a dome of pollen grains, and stamens round it with waxy anthers.
-  const grains = cap(420, 0.8);
-  // A big raspberry of pollen at the heart, as in the reference: a dome a fifth of the bloom across.
-  const boss = instanced(smoothLathe([[0, 0.13], [0.065, 0.125], [0.105, 0.095], [0.122, 0.045], [0.105, -0.01]], 14, 28), mats.anther, blooms.length, false);
-  const grain = instanced(new IcosahedronGeometry(1, 1), mats.anther, blooms.length * grains.length, false);
+  // The outer whorl lies flatter (a shallow cup), the inner one is a deeper bowl: their margins
+  // part where they overlap instead of rising into each other (owner, round 7).
+  const outerGeos = variants({ ...petal, cup: -0.1 }, 1, 26, 34);
+  const innerGeos = variants({ ...petal, cup: -0.36 }, 2, 26, 34);
+  const outerW = variantMeshes(outerGeos, mats.gel, blooms.length * (petals / 2));
+  const innerW = variantMeshes(innerGeos, mats.gel, blooms.length * (petals / 2));
+  const outer = {
+    set(i: number, m4: Matrix4) { const k = i % petals, n = Math.floor(i / petals) * (petals / 2) + (k >> 1); (k % 2 ? innerW : outerW).set(n, m4); },
+    done() { outerW.done(); innerW.done(); },
+    meshes: [...outerW.meshes, ...innerW.meshes],
+  };
+  const geoOf = (j: number, k: number) => (k % 2 ? innerGeos : outerGeos)[(j * (petals / 2) + (k >> 1)) % 3];
+  // The centre as in the reference (owner, round 7: "a ball of lava, a sun"; too big and heavy): a
+  // pale green column the petals and stamens spring from, crowned by a small low dome of fine,
+  // glistening red-orange grains, a sixth of the bloom across, lit by the light, not a lamp.
+  const receptacle = instanced(smoothLathe([[0.012, -0.07], [0.03, -0.055], [0.05, -0.03], [0.056, 0], [0.052, 0.03], [0.05, 0.06], [0.054, 0.072]], 20, 32, 14, 0.04), mats.wax, blooms.length);
+  const grains = cap(640, 0.8);
+  const boss = instanced(smoothLathe([[0, 0.13], [0.05, 0.127], [0.08, 0.11], [0.094, 0.085], [0.088, 0.064]], 14, 28), mats.pollen, blooms.length, false);
+  const grain = instanced(new IcosahedronGeometry(1, 1), mats.pollen, blooms.length * grains.length, false);
+  // Stamens are one piece each: a fine bowed filament that swells, at its tip, into its oval
+  // anther (round 7: anthers placed apart from the bowed tip floated beside it).
   const stamenCount = 28;
-  const filamentMesh = instanced(filament(1, 0.014, 0.3, 6), mats.anther, blooms.length * stamenCount, false);
-  const antherMesh = instanced(new IcosahedronGeometry(1, 2), mats.anther, blooms.length * stamenCount, false);
-
-  const bloomM = new Matrix4(), local = new Matrix4(), m = new Matrix4(), sm = new Matrix4();
+  const stamen = smoothTube([0, 0.33, 0.66, 1].map((t) => new Vector3(0, t, 0.3 * t * t)), (t) => {
+    const stalk = 0.011 * (1 - 0.35 * t);
+    const bulb = 0.044 * Math.sqrt(Math.max(0, 1 - ((t - 0.925) / 0.075) ** 2));
+    return Math.max(stalk, bulb);
+  }, 30, 8);
+  const filamentMesh = instanced(stamen, mats.anther, blooms.length * stamenCount, false);
+  const bloomM = new Matrix4(), local = new Matrix4(), m = new Matrix4();
   const dir = new Vector3(), hook = new Vector3(), at = new Vector3(), q4 = new Quaternion(), s4 = new Vector3();
-  const anthers: { dir: Vector3; length: number; size: number }[] = [];
+  const anthers: { dir: Vector3; length: number }[] = [];
   for (let k = 0; k < stamenCount; k++) {
     const a = (k / stamenCount) * TAU + 0.3 * rand(k, 49), spread = 0.45 + 0.6 * rand(k, 51);
-    anthers.push({ dir: new Vector3(Math.cos(a) * spread, 1, Math.sin(a) * spread).normalize(), length: 0.2 + 0.1 * rand(k, 52), size: 0.009 + 0.004 * rand(k, 53) });
+    anthers.push({ dir: new Vector3(Math.cos(a) * spread, 1, Math.sin(a) * spread).normalize(), length: 0.2 + 0.1 * rand(k, 52) });
+  }
+  // Two whorls of three (the round 5 look the owner preferred): the outer three open wide, the
+  // inner three, turned a sixth, stand more upright, so each rests over the gap between two outer
+  // ones. Every petal springs from a ring under the centre, never from the axis.
+  const petalAt = (out: Matrix4, j: number, k: number, breathe: number) => {
+    const r = rand(k + j * 10, 46), inner = k % 2 === 1;
+    const open = (inner ? 1.22 + 0.08 * r : 1.4 + 0.1 * r) + 0.08 * (breathe - 0.5);
+    const size = (inner ? 0.84 : 1) * (0.94 + 0.1 * rand(k + j * 10, 54));
+    const yaw = (k / petals) * TAU + 0.08 * (rand(k + j * 10, 47) - 0.5);
+    const ring = inner ? 0.046 : 0.054;
+    return poseMatrix(out, at.set(Math.sin(yaw) * ring, inner ? 0.006 + lifts[j] : -0.008, Math.cos(yaw) * ring), yaw, open, size, 0.06 * (r - 0.5));
+  };
+  // Petals may overlap, never pass through each other (owner, round 7). The whorls are nested:
+  // seen along the bloom's axis, every inner petal lies wholly above every outer one wherever they
+  // share a column, at every phase of the breathing. Each bloom's inner whorl is lifted by exactly
+  // the deepest overlap found (vertex columns on a fine grid), plus a clearance; tools/petals.mjs
+  // proves the result triangle against triangle and fails the build if any pair crosses.
+  const lifts = blooms.map(() => 0);
+  {
+    const cell = 0.006, v = new Vector3(), pose = new Matrix4();
+    blooms.forEach((_, j) => {
+      let deficit = -Infinity;
+      for (const breathe of [0, 0.25, 0.5, 0.75, 1]) {
+        const high = new Map<number, number>(), low = new Map<number, number>();
+        for (let k = 0; k < petals; k++) {
+          const inner = k % 2 === 1, pos = geoOf(j, k).getAttribute('position');
+          petalAt(pose, j, k, breathe);
+          for (let n = 0; n < pos.count; n++) {
+            v.fromBufferAttribute(pos, n).applyMatrix4(pose);
+            const key = Math.round(v.x / cell) * 4096 + Math.round(v.z / cell);
+            if (inner) low.set(key, Math.min(low.get(key) ?? Infinity, v.y));
+            else high.set(key, Math.max(high.get(key) ?? -Infinity, v.y));
+          }
+        }
+        // A column and its eight neighbours, so a thin edge between two samples is not missed.
+        for (const [key, y] of low) {
+          for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
+            const h = high.get(key + dx * 4096 + dz);
+            if (h !== undefined) deficit = Math.max(deficit, h - y);
+          }
+        }
+      }
+      // Where they come close, the margins' rounded rims fall between the sampled columns: keep
+      // a clearance of 8 mm (in bloom units) over the closest approach, whatever its sign.
+      lifts[j] = Math.max(0, deficit + 0.008);
+    });
   }
   const parts: Part[] = [
     {
@@ -342,23 +405,10 @@ function lanterns(rand: Rand, genome: Genome): Built {
           frame(bloomM, b.top, b.axis, b.spin, b.scale);
           receptacle.setMatrixAt(j, bloomM);
           boss.setMatrixAt(j, bloomM);
-          for (let k = 0; k < petals; k++) {
-            // Two whorls of three (the round 5 look the owner preferred): the outer three open wide,
-            // the inner three, turned a sixth, stand more upright and a little higher, so each rests
-            // over the gap between two outer ones. Every petal springs from a ring under the boss's
-            // rim, never from the axis (round 6: roots from the axis rose through the boss and
-            // read as a crease, the centre showing over a petal that should hide it).
-            const r = rand(k + j * 10, 46), inner = k % 2 === 1;
-            const open = (inner ? 1.22 + 0.08 * r : 1.4 + 0.1 * r) + 0.08 * (breathe - 0.5);
-            const size = (inner ? 0.84 : 1) * (0.94 + 0.1 * rand(k + j * 10, 54));
-            const yaw = (k / petals) * TAU + 0.08 * (rand(k + j * 10, 47) - 0.5);
-            const ring = inner ? 0.07 : 0.085;
-            poseMatrix(local, at.set(Math.sin(yaw) * ring, inner ? 0.006 : -0.008, Math.cos(yaw) * ring), yaw, open, size, 0.06 * (r - 0.5));
-            outer.set(j * petals + k, m.multiplyMatrices(bloomM, local));
-          }
+          for (let k = 0; k < petals; k++) outer.set(j * petals + k, m.multiplyMatrices(bloomM, petalAt(local, j, k, breathe)));
           for (let k = 0; k < grains.length; k++) {
             const g = grains[k];
-            local.compose(at.copy(g).multiplyScalar(0.12).setY(g.y * 0.11 + 0.025), q4.identity(), s4.setScalar(0.0085 + 0.004 * rand(k, 56)));
+            local.compose(at.copy(g).multiplyScalar(0.092).setY(g.y * 0.066 + 0.07), q4.identity(), s4.setScalar(0.005 + 0.0025 * rand(k, 56)));
             grain.setMatrixAt(j * grains.length + k, m.multiplyMatrices(bloomM, local));
           }
           anthers.forEach((an, k) => {
@@ -366,18 +416,12 @@ function lanterns(rand: Rand, genome: Genome): Built {
             dir.x += 0.04 * Math.sin(t * 0.5 + k);
             hook.set(an.dir.x, 0, an.dir.z);
             if (hook.lengthSq() < 1e-6) hook.set(1, 0, 0);
-            aim(local, at.set(an.dir.x * 0.09, 0.012, an.dir.z * 0.09), dir, hook, an.length);
+            aim(local, at.set(an.dir.x * 0.045, 0.05, an.dir.z * 0.045), dir, hook, an.length);
             filamentMesh.setMatrixAt(j * stamenCount + k, m.multiplyMatrices(bloomM, local));
-            // The anther sits on the filament's tip, a grain of wax a little longer than wide.
-            at.set(0, 1, 0).applyMatrix4(local);
-            dir.normalize();
-            q4.setFromUnitVectors(UP, dir);
-            sm.compose(at, q4, s4.set(an.size, an.size * 1.5, an.size));
-            antherMesh.setMatrixAt(j * stamenCount + k, m.multiplyMatrices(bloomM, sm));
           });
         });
         outer.done();
-        for (const mesh of [receptacle, boss, grain, filamentMesh, antherMesh]) mesh.instanceMatrix.needsUpdate = true;
+        for (const mesh of [receptacle, boss, grain, filamentMesh]) mesh.instanceMatrix.needsUpdate = true;
       },
     },
     ...outer.meshes.slice(1).map((mesh) => ({ mesh, pose() {} })),
@@ -385,12 +429,13 @@ function lanterns(rand: Rand, genome: Genome): Built {
     { mesh: boss, pose() {} },
     { mesh: grain, pose() {} },
     { mesh: filamentMesh, pose() {} },
-    { mesh: antherMesh, pose() {} },
-    ...slabPart(variants(leafShape, 20, 12, 20), mats.leaf, leaves),
+    // Neighbouring leaves alternate lighter and darker (owner, round 7).
+    ...slabPart(variants(leafShape, 20, 14, 22), mats.leaf, leaves.filter((_, n) => n % 2 === 0)),
+    ...slabPart(variants(leafShape, 21, 14, 22), mats.leafDark, leaves.filter((_, n) => n % 2 === 1)),
   ];
   const palette = makePalette({
     gel: oklch(0.56, 0.13, hue), heart: oklch(0.72, 0.19, warm), speck: oklch(0.76, 0.19, warm + 6), rim: oklch(0.84, 0.09, hue - 30),
-    wax: oklch(0.82, 0.07, 195), flush: oklch(0.6, 0.12, warm), maw: oklch(0.7, 0.15, warm), leaf: oklch(0.56, 0.08, 228),
+    wax: oklch(0.8, 0.09, 140), flush: oklch(0.6, 0.12, warm), maw: oklch(0.7, 0.15, warm), leaf: oklch(0.56, 0.08, 228),
     horn: oklch(0.8, 0.1, warm), beadA: oklch(0.74, 0.2, warm), beadB: oklch(0.62, 0.22, warm - 25),
     soil: oklch(0.2, 0.02, 60), moss: oklch(0.3, 0.05, hue - 90), backdrop: oklch(0.2, 0.06, hue - 5), edge: oklch(0.08, 0.04, hue), night: true,
     powers: { heart: 1.5, speck: 6, speckShare: 0.32 + 0.15 * rand(5, 40), rim: 0.6, maw: 1, bead: 4 },
@@ -493,11 +538,22 @@ function tufts(rand: Rand, genome: Genome): Built {
   // Slimmer rays with a small flared mouth (round 5: the old lips read as cyan balls).
   // Round 7 (owner: "rigid like fireworks, not organic flasks"): soft filaments that bow outwards
   // and droop under their own weight, slim in the middle, ending in a swollen, rounded bulb.
-  const flask = smoothTube([0, 0.25, 0.5, 0.75, 1].map((t) => new Vector3(0, 0.92 * t - 0.06 * t * t * t, 0.38 * t * t)), (t) => {
-    const bulb = Math.exp(-(((t - 0.9) / 0.075) ** 2));
-    const end = t > 0.95 ? Math.sqrt(Math.max(0, 1 - ((t - 0.95) / 0.05) ** 2)) : 1;
-    return (0.03 - 0.012 * t + 0.042 * bulb) * end;
-  }, 24, 10);
+  // Round 8 (owner: "make the calyxes wider, like champagne flutes, not just pistils; remember
+  // the transparency"): each ray is a hollow glass flute, a slender foot that widens slowly and
+  // opens at the top into a wide mouth with a fluted rim, its inner wall glowing; it bows outwards
+  // and droops a little under its own weight.
+  const flask = smoothLathe([[0.01, -0.02], [0.01, 0.25], [0.014, 0.5], [0.026, 0.7], [0.05, 0.87], [0.08, 0.975], [0.086, 1.0], [0.08, 1.006], [0.07, 0.985], [0.045, 0.9], [0.02, 0.78], [0.003, 0.68]], 22, 14, 7, 0.06);
+  {
+    const pos = flask.getAttribute('position') as BufferAttribute, uvs = flask.getAttribute('uv') as BufferAttribute;
+    for (let n = 0; n < pos.count; n++) {
+      const y = pos.getY(n);
+      // Shading runs with height (the inner wall reads as the glowing top), and the flute bows.
+      uvs.setY(n, Math.min(1, Math.max(0, y)));
+      pos.setZ(n, pos.getZ(n) + 0.36 * Math.max(y, 0) ** 2);
+      pos.setY(n, y - 0.05 * Math.max(y, 0) ** 3);
+    }
+    flask.computeVertexNormals();
+  }
   const outerN = 28, innerN = 12, per = outerN + innerN;
   const calyx = instanced(flask, mats.calyx, heads.length * per);
   flora.calyxPer.value = per;
@@ -754,7 +810,7 @@ function maws(rand: Rand, genome: Genome): Built {
   // (Round 7, after the specimen: a trumpet, slim at the foot, widening slowly, flaring at the top,
   // and bowed outwards as it rises.)
   const BOW = 0.045;
-  const tube = smoothLathe([[0.016, -0.03], [0.017, 0.2], [0.019, 0.45], [0.023, 0.65], [0.03, 0.8], [0.04, 0.92], [0.05, 0.985], [0.046, 1.003], [0.033, 0.975], [0.016, 0.88], [0.002, 0.82]], 60, 48, 28, 0.016);
+  const tube = smoothLathe([[0.016, -0.03], [0.017, 0.2], [0.019, 0.45], [0.023, 0.65], [0.03, 0.8], [0.04, 0.92], [0.05, 0.985], [0.046, 1.003], [0.033, 0.975], [0.016, 0.88], [0.002, 0.82]], 60, 48, 28, 0.03);
   {
     const pos = tube.getAttribute('position') as BufferAttribute;
     for (let i = 0; i < pos.count; i++) pos.setZ(i, pos.getZ(i) + BOW * Math.max(pos.getY(i), 0) ** 2);
@@ -769,14 +825,18 @@ function maws(rand: Rand, genome: Genome): Built {
   {
     // Root pink, tips pale and clear: uv.y turned round (1 at the root, flushed by the wax material).
     const uvs = finger.getAttribute('uv') as BufferAttribute;
-    for (let i = 0; i < uvs.count; i++) uvs.setY(i, 1 - 0.6 * uvs.getY(i));
+    // Rose at the foot, fading to milky ivory at the tip (round 8: the old mapping put the
+    // tentacles' feet in the throat's crimson, so they read dark and dull).
+    for (let i = 0; i < uvs.count; i++) uvs.setY(i, 0.6 - 0.5 * uvs.getY(i));
   }
   interface Trumpet { base: Vector3; axis: Vector3; H: number; width: number; spin: number; phase: number; ring: number }
   const list: Trumpet[] = [];
   const leaves: { at: Vector3; yaw: number; tilt: number; scale: number }[] = [];
   const outline: Vector3[] = [];
   const roots: Root[] = [];
-  const clumps = [{ at: new Vector3(), scale: 1, yaw: 0 }, ...companions(rand, 1 + Math.floor(rand(1, 100) * 2), 101)];
+  // One clump only (owner, round 8: the companions set far behind blurred into a ghostly
+  // "reflection, a duplicate" of the plant in the background).
+  const clumps = [{ at: new Vector3(), scale: 1, yaw: 0 }];
   for (const [i, sp] of clumps.entries()) {
     const count = 3 + Math.floor(rand(i, 120) * 3);
     for (let k = 0; k < count; k++) {
@@ -839,7 +899,8 @@ function maws(rand: Rand, genome: Genome): Built {
   const palette = makePalette({
     gel: oklch(0.9, 0.03, 80), heart: oklch(0.72, 0.1, 40), speck: oklch(0.8, 0.06, 40), rim: oklch(0.94, 0.03, 60),
     // Ivory foot, pink towards the mouth and in the tentacles' roots, a deep red throat.
-    wax: oklch(0.91, 0.06, 18), flush: oklch(0.8, 0.12, flushHue - 5), maw: oklch(0.36, 0.12, 15), leaf: oklch(0.9, 0.03, 150),
+    // Saturated rose over an ivory foot, as the specimen (owner, round 8: "too dull").
+    wax: oklch(0.93, 0.05, 55), flush: oklch(0.72, 0.17, flushHue - 4), maw: oklch(0.36, 0.12, 15), leaf: oklch(0.9, 0.03, 150),
     horn: oklch(0.93, 0.02, 85), beadA: oklch(0.85, 0.08, 60), beadB: oklch(0.85, 0.08, 60),
     soil: oklch(0.45, 0.07, 55), moss: oklch(0.64, 0.06, 55), backdrop: oklch(0.82, 0.04, 55), edge: oklch(0.62, 0.05, 35), night: false,
     powers: { heart: 0, speck: 0, speckShare: 0, rim: 0.2, maw: 0.6, bead: 0 },
@@ -1016,4 +1077,26 @@ export function buildGarden(genome: Genome, family: FloraFamily): Creature {
       }
     },
   };
+}
+
+/**
+ * For tools/petals.mjs: every lantern petal of `genome`, posed at time `t` (seconds), as sheets in
+ * one space, so a test can prove no petal passes through another at any phase of the breathing.
+ */
+export function lanternPetals(genome: Genome, t: number): Sheet[] {
+  const key = (creatureKey(genome) ^ 0x6a09e667) >>> 0;
+  const built = lanterns((i, slot = 0) => unitAt(key, i, slot), genome);
+  const gel = floraMaterials().gel;
+  const sheets: Sheet[] = [];
+  for (const p of built.parts) p.pose(t);
+  for (const p of built.parts) {
+    const mesh = p.mesh as InstancedMesh;
+    if (mesh.material !== gel) continue;
+    for (let i = 0; i < mesh.count; i++) {
+      const matrix = new Matrix4();
+      mesh.getMatrixAt(i, matrix);
+      sheets.push({ geometry: mesh.geometry, matrix });
+    }
+  }
+  return sheets;
 }

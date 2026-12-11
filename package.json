@@ -7,7 +7,8 @@
   "license": "MIT",
   "scripts": {
     "dev": "vite --host",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && node tools/petals.mjs && vite build",
+    "petals": "node tools/petals.mjs",
     "preview": "vite preview --host",
     "typecheck": "tsc --noEmit",
     "bench": "node tools/bench.mjs"
