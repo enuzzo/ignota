@@ -1,7 +1,7 @@
 import { Color, DoubleSide } from 'three/webgpu';
 import { FleshMaterial } from './flesh';
 import { Fn, abs, atan, attribute, cos, cross, float, fwidth, length, max, min, mix, mx_noise_float, normalLocal, normalize, positionGeometry, select, sin, smoothstep, uniform, vec3, vec4, vertexStage } from 'three/tsl';
-import { livery, liveryAt, setLivery, wear } from './livery';
+import { livery, liveryAt, pigment, setLivery, wear } from './livery';
 import { bend, crest, hollow, micro, pool, relief, setMicroPattern, slopeToView } from './micro';
 import { bodyPoint, curlPoint, elementPoint, sway } from '../motion/sway';
 import { underwater, water } from '../render/water';
@@ -159,8 +159,10 @@ export function bodyMaterial(): FleshMaterial {
   const open = attribute('shade', 'float') as N;
   material.aoNode = open.mul(0.85).add(0.15);
   material.colorNode = (material.colorNode as N).mul(open.mul(0.15).add(0.85));
-  // The body's rest space is the model's own: its slope needs no turning.
-  skin(material, relief(positionGeometry, length(fwidth(positionGeometry)), float(1)), (g) => g, filmAt(slow));
+  // The body's rest space is the model's own: its slope needs no turning. Under a dense patch
+  // of pigment the relief lies lower: the pigment and the skin it sits in are one surface.
+  const flat = float(1).sub(pigment(masks).mul(0.45));
+  skin(material, relief(positionGeometry, length(fwidth(positionGeometry)), float(1)).mul(vec4(flat, flat, flat, flat)), (g) => g, filmAt(slow));
   // A gut or a lantern seen through the flesh: unclamped, so out of focus it opens into a disc.
   material.emissiveNode = (look.lit as N).mul(aux.x);
   return material;
@@ -196,10 +198,15 @@ export function coatMaterial(): FleshMaterial {
   // its own along its length. A tone above 1 is the third colour role: from the mark towards
   // the accent (tip) colour; below, the zone leans towards the mark.
   const root = attribute('iRoot', 'vec3') as N;
-  const masks = vertexStage(liveryAt(root, along.y, float(1), float(0.5), float(0)).mul(vec4(0.9, 0.7, 0.55, 0.5)));
+  const full = vertexStage(liveryAt(root, along.y, float(1), float(0.5), float(0)));
+  const masks = full.mul(vec4(0.9, 0.7, 0.55, 0.5));
   const accent = mix(look.mark as N, look.tip as N, min(own.x.sub(1), 1).max(0));
   const leaned = vec4(max(masks.x, own.x), masks.y, masks.z, masks.w);
-  const base = select(own.x.greaterThan(1.001), accent, wear(leaned, look.skin, look.mark, look.tip));
+  const own0 = select(own.x.greaterThan(1.001), accent, wear(leaned, look.skin, look.mark, look.tip));
+  // An organ grows out of the skin: at its base it wears the skin's own livery, fading into its
+  // own colour up its length, and on a patch of pigment it keeps some of that pigment all along.
+  const skinAt = wear(full, look.skin, look.mark, look.tip);
+  const base = mix(own0, skinAt, max(float(1).sub(smoothstep(0.05, 0.5, grad)).mul(0.9), pigment(full).mul(0.45)));
   // Treatments (docs/LIVERIES.md, organs): 0 tipped, 1 pale subapical ring under a small cap
   // (Flabellina), 2 irregular rings fading to the tip (anemone tentacles), 3 clear core
   // fading to translucent with no cap.

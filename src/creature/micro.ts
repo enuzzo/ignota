@@ -42,7 +42,7 @@ const genes = { reach: 2, grain: 0.5, speck: 0.5, warp: 0.5, glass: false };
 function apply() {
   // Features about 1.1 to 2 percent of the reach, finer for a fine-grained livery; glassy animals
   // are almost smooth.
-  micro.size.value = genes.reach * (0.02 - genes.grain * 0.009);
+  micro.size.value = genes.reach * (0.015 - genes.grain * 0.006);
   micro.depth.value = genes.glass ? 0.1 : 0.26 + genes.warp * 0.2;
   micro.pores.value = 0.3 + genes.speck * 0.5;
 }
@@ -102,15 +102,19 @@ export const relief = Fn(([p, px, pores]: N[]) => {
   If(level.greaterThan(0.01), () => {
     const s = micro.size;
     const f = float(1).div(s);
-    const n1 = noised(p.mul(f));
+    // On a turned lattice, so value-noise peaks never line up with the model's axes (on the
+    // axes they read as embossed crosses at macro range).
+    const q1 = p.mul(f).add(vec3(5.3, 1.9, 7.7));
+    const n1 = noised(C2.mul(q1.x).add(C0.mul(q1.y)).add(C1.mul(q1.z)));
+    const g1 = vec3(dot(C2, n1.yzw), dot(C0, n1.yzw), dot(C1, n1.yzw));
     const k1 = keep(px, s);
-    // Rounded tubercles where the octave peaks (about a quarter of the skin), on a skin that
-    // otherwise only undulates softly: real tissue is smooth between its warts, not crumpled.
-    const t1 = n1.x.sub(0.55).div(0.3).clamp(0, 1);
+    // Low, soft tubercles where the octave peaks, on a skin that otherwise only undulates
+    // softly: real tissue is smooth between its warts, not crumpled or embossed.
+    const t1 = n1.x.sub(0.5).div(0.42).clamp(0, 1);
     const dome = t1.mul(t1).mul(float(3).sub(t1.mul(2)));
-    const ddome = t1.mul(float(1).sub(t1)).mul(6).div(0.3);
-    const h = dome.mul(0.6).add(n1.x.sub(0.5).mul(0.3)).mul(k1).toVar() as N;
-    const g = n1.yzw.mul(ddome.mul(0.6).add(0.3)).mul(f).mul(k1).toVar() as N;
+    const ddome = t1.mul(float(1).sub(t1)).mul(6).div(0.42);
+    const h = dome.mul(0.45).add(n1.x.sub(0.5).mul(0.3)).mul(k1).toVar() as N;
+    const g = g1.mul(ddome.mul(0.45).add(0.3)).mul(f).mul(k1).toVar() as N;
     If(level.greaterThan(0.75), () => {
       // Pores: small pits at the peaks of a finer, turned octave, with their own fine wrinkle.
       const s2 = s.mul(0.37), f2 = float(1).div(s2);
