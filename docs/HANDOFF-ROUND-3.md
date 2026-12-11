@@ -242,4 +242,96 @@ particles all got "better", not "done".
 
 ## 7. Notes from the outgoing sessions
 
-(Appended below as each session reports.)
+Each outgoing session wrote a longer handover note. Copies are in `review/session-notes/` (local,
+gitignored). Their reports, condensed:
+
+### Ground (soils, moss)
+
+- Last review scores: Claude 5, 5, 4.5; Codex 4, 5, 4. The work is on main (a43832f).
+- Desert pebbles still read a little smooth and bean-like. They need sharper fractures and flat
+  shards. Clods should cluster on the rims of the hollows, with crumbs around them.
+- The tuft's moss is flat felt. It needs clumps and gaps, and contact occlusion where stems meet
+  the ground.
+- The lantern's moss should be darker at night.
+- Possible gains: bake the bed's fine detail (occlusion, wetness) into a texture, and add mineral
+  grain glints.
+- Read first: the "Soils, round 3" entry in DECISIONS.md, then src/render/terrain.ts, ground.ts,
+  soil.ts and src/flora/carpet.ts. Note: review/session-notes/ground-polish-2026-12-11.md.
+
+### Flora
+
+- The anemone (maw slot) is not rebuilt yet. Its spec is ready in docs/flora-specs/maw.txt: 16
+  hooked lobes, a ribbed throat to -0.56D, a clump of 4, a felted rosette.
+- Lantern: broader, overlapping petals, dew grain, a crisper cyan rim, paler leaves.
+  Constraint: the petals must keep 0 crossings. tools/petals.mjs checks this during
+  `npm run build`, and petal width and TWIST are coupled.
+- Tuft: deeper cups, capped tips, a core glow from #FFF1F8 to #FF77B5, translucent stalks, small
+  buds.
+- Re-bench the lantern on WebGL high on a quiet machine. The last run was noisy (load about 9).
+- Read first: docs/FLORA-REBUILD.md, then docs/flora-specs/*.txt, then src/flora/garden.ts.
+
+### Carnivorous flora, plant grammar
+
+- Owner's choices of 2026-12-10: keep the four built plants. Drop the carnivorous jaws and the
+  neon gel orchids as families.
+- His verdict was that the drafts are far from the references. He wants a **grammar of parts**:
+  stems, branching, leaves, veins, patterns. The brief is
+  review/session-notes/flora-language-brief.md. Its addenda carry wishes worth doing this
+  round:
+  - day and night biomes;
+  - a shallow coral reef;
+  - time of day and sea-place controls;
+  - a share link that keeps zoom and camera;
+  - a botanical card and an atlas;
+  - a better loader;
+  - tests on an iPhone.
+- Not on main: the garden moss colours (`mossColours()`, commit 0c2dd59). The desert sand
+  decision is still open.
+- The source archive of references (/Volumes/Archivio Lavoro/...) is read-only. Work from
+  refs/midjourney/ (`med/` holds resized copies).
+
+### Fauna shapes and motion
+
+- Curler (sp. 14, 17, 19, `curler()` in plans.ts, review/scegli-abisso-5.html): the owner has not
+  voted, and both critics still say no:
+  - no volume in the jaw;
+  - the eye is not sunk in a socket;
+  - the crest lobes are not raked or overlapping;
+  - the flank fins read as cut paper;
+  - the tail wants more turns and a finer taper.
+  The last tweaks were never reviewed again.
+- Not touched yet:
+  - the other spirals: ammonite, knot, serpulid (sp. 5, 12, 16);
+  - urchins, trumpets, fronds, tubes, radiolarian and siphonophore;
+  - the ref24 petal-fin swimmer;
+  - the cobalt gradient backdrop (stage.ts).
+- Motion (7b779f7, behaviour.ts) was checked on stills and bench only. Nobody has watched it
+  move: record clips.
+- Still to take from the library: J2 (tentacles answer each pulse), J4 (a deeper squeeze for
+  oblate bells), land gaits. main.ts:244 still moves the motes at a quarter of the travel
+  (`waterDrift * 0.25`).
+- Switches to remove: `?veli=prima` and `?velifer=prima` now. `?curler=prima` only after his
+  vote.
+- Read first: review/fauna-split.md (who owned which file), then review/prompt-fable-fauna.md (the
+  brief).
+
+### Research library
+
+Top items not in code yet (full list in review/session-notes/research-library-proposals-2026-12-11.md):
+1. Swim speed derived from the body wave's amplitude times its frequency. Check what 7b779f7
+   already covers.
+2. No land walker moves yet. Write legs.ts: a tripod or metachronal gait, planted feet, duty
+   factor about 0.6.
+3. Motes lit by caustic columns, with forward scatter (Henyey-Greenstein g 0.55), flake glints
+   and power-law sizes (suspended-particles.md 6.4 and 6.5).
+4. Water: a depth-graded volume backdrop with a faint falloff of light shafts, and no extra pass.
+5. Mote discs matched to the lens (6.6): needs a SCEGLI first.
+
+### Aperture and depth of field
+
+- The aperture ring is in src/render/lens.ts. Blur is 1.0 px at f/8 per 1000 px of frame,
+  times (8/N)^2.25. It scales with the animal's radius, as CoC = blur*(d-s)/d (`cocRadius` in
+  pipeline.ts). Autofocus is a GPU patch at 30% of the frame height. ab896c5 made close-ups a real
+  macro lens.
+- The owner never answered the close-up SCEGLI (f/2.8, f/8, f/22). He liked the ring.
+- DECISIONS.md has two versions of the land session's "land creatures" line: merge them.
