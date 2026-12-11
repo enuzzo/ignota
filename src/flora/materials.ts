@@ -386,6 +386,213 @@ function setaMaterial(): FleshMaterial {
   return m;
 }
 
+// ---------------------------------------------------------------------------------------
+// The lantern's centre, rebuilt from the reference (round 11, docs/flora-specs/lantern.txt): a low
+// lobed cushion of dark red flesh dusted with pale papillae, on an olive ribbed column, ringed by
+// hair-thin rose filaments carrying flattened orange anthers. Lit by the scene, never a lamp: the
+// round 10 centre glowed like "a ball of fire". Colours are the spec's sRGB targets.
+
+const hex = (h: string): N => { const c = new Color(h); return (vec3 as N)(c.r, c.g, c.b); };
+
+/**
+ * The night rig lights the garden from behind, so a small opaque part facing the lens falls to
+ * black. The reference's centre is lit from the upper left: this stands in for that key, a soft
+ * wrapped lobe on the part's own albedo (shape and colour, never a lamp's glow).
+ */
+const keyLit = (albedo: N, amount: number): N => {
+  const key = dot(normalView, (vec3 as N)(-0.45, 0.62, 0.64).normalize());
+  return albedo.mul(saturate(key.mul(0.6).add(0.4)).pow(1.6).mul(amount).add(amount * 0.12));
+};
+
+/** Stigma cushion: deep red underneath, coral on the shoulder, rose on the dome (uv.y up the profile). */
+function crownMaterial(): FleshMaterial {
+  const m = new FleshMaterial();
+  const v = (uv() as N).y;
+  const folds = mx_noise_float((positionGeometry as N).mul(40)).mul(0.5).add(0.5);
+  const low = mix(hex('#7a1f27'), hex('#a32b32'), folds);
+  const body = mix(mix(low, hex('#f45648'), smoothstep(0.2, 0.55, v)), hex('#f98a9b'), smoothstep(0.62, 1, v));
+  m.colorNode = body.mul(0.85);
+  m.roughnessNode = mix(float(0.45), float(0.3), smoothstep(0.4, 1, v));
+  m.clearcoat = 0.3;
+  m.clearcoatRoughness = 0.25;
+  m.sheen = 0.4;
+  m.sheenRoughness = 0.4;
+  m.radiusNode = float(0.02);
+  m.glowNode = float(1.4);
+  // A faint warmth of its own on the upper half and the folds under the rim, below the bloom threshold.
+  m.emissiveNode = keyLit(body, 0.42).add(hex('#f45648').mul(folds.mul(0.025)));
+  return m;
+}
+
+/** Style column: olive, its ribs catching a warm rose towards the crown. */
+function styleMaterial(): FleshMaterial {
+  const m = new FleshMaterial();
+  const v = (uv() as N).y, x = (uv() as N).x;
+  const rib = sin(x.mul(Math.PI * 2 * 10)).mul(0.5).add(0.5);
+  const streak = mx_noise_float(vec2(x.mul(90), v.mul(3))).mul(0.5).add(0.5);
+  const body = mix(mix(hex('#5f7a4c'), hex('#b4bc6e'), smoothstep(0, 0.6, v)), hex('#e0906a'), smoothstep(0.8, 1, v));
+  m.colorNode = body.mul(rib.mul(0.25).add(0.8)).mul(streak.mul(0.2).add(0.9));
+  m.roughness = 0.48;
+  m.clearcoat = 0.1;
+  m.radiusNode = float(0.012);
+  m.glowNode = float(1.2);
+  m.emissiveNode = keyLit(body, 0.4).add(body.mul(rib.mul(0.2).add(0.25)));
+  return m;
+}
+
+/** Papillae on the crown: wet pink-to-white beads, a few of them catching enough light to flare. */
+function papillaMaterial(): FleshMaterial {
+  const m = new FleshMaterial();
+  const pick = hash(float(instanceIndex).mul(2.71));
+  const top = saturate((positionGeometry as N).y.mul(0.5).add(0.5));
+  const tone = mix(mix(hex('#e0473c'), hex('#ff7a6a'), smoothstep(0.1, 0.6, pick)), hex('#ffe4e6'), smoothstep(0.7, 0.92, pick));
+  m.colorNode = mix(tone.mul(0.7), tone, top);
+  m.roughness = 0.25;
+  m.clearcoat = 1;
+  m.clearcoatRoughness = 0.08;
+  m.radiusNode = float(0.004);
+  m.glowNode = float(1.6);
+  const flare = smoothstep(0.93, 0.97, hash(float(instanceIndex).mul(7.7).add(0.2)));
+  m.emissiveNode = keyLit(tone, 0.5).add(tone.mul(flare.mul(top).mul(0.9)));
+  return m;
+}
+
+/** Coarse grains on the crown's underside: rougher, red to orange. */
+function grainMaterial(): FleshMaterial {
+  const m = new FleshMaterial();
+  const pick = hash(float(instanceIndex).mul(4.13));
+  m.colorNode = mix(mix(hex('#8f2523'), hex('#dd462d'), smoothstep(0, 0.6, pick)), hex('#ff8150'), smoothstep(0.7, 1, pick));
+  m.roughness = 0.42;
+  m.clearcoat = 0.3;
+  m.radiusNode = float(0.004);
+  m.glowNode = float(1.4);
+  m.emissiveNode = keyLit(m.colorNode as N, 0.4);
+  return m;
+}
+
+/** Filaments: brown-rose at the root, rose in the middle, vermilion at the tip; each its own bias (`tone`). */
+function filamentMaterial(): FleshMaterial {
+  const m = new FleshMaterial();
+  const v = (uv() as N).y;
+  const bias = attribute('tone', 'float') as N;
+  const mid = mix(hex('#ad5377'), hex('#e55534'), bias);
+  m.colorNode = mix(mix(hex('#9a5a48'), mid, smoothstep(0, 0.35, v)), hex('#f08060'), smoothstep(0.6, 1, v)).mul(1.25);
+  m.roughness = 0.4;
+  m.clearcoat = 0.15;
+  m.radiusNode = float(0.003);
+  m.glowNode = float(2.2);
+  m.emissiveNode = keyLit(m.colorNode as N, 0.55).add(mid.mul(smoothstep(0.2, 1, v).mul(0.1)));
+  return m;
+}
+
+/** Anthers: a flattened orange capsule, red where the filament holds it, a bright amber upper lip. */
+function antherCapMaterial(): FleshMaterial {
+  const m = new FleshMaterial();
+  const y = (positionGeometry as N).y;
+  const pick = hash(float(instanceIndex).mul(3.3));
+  const body = mix(mix(hex('#cf4d18'), hex('#ff6a19'), smoothstep(-0.6, 0.1, y)), hex('#ffab49'), smoothstep(0.35, 0.9, y));
+  m.colorNode = body.mul(pick.mul(0.2).add(0.85));
+  m.roughness = 0.35;
+  m.clearcoat = 0.25;
+  m.clearcoatRoughness = 0.24;
+  m.radiusNode = float(0.004);
+  m.glowNode = float(2);
+  m.emissiveNode = keyLit(body, 0.45).add(body.mul(float(0.05).add(smoothstep(0.45, 0.95, y).mul(0.35))));
+  return m;
+}
+
+// ---------------------------------------------------------------------------------------
+// The tuft's head, rebuilt from the reference (round 11, docs/flora-specs/tuft.txt). One instance
+// per head: instance 0 is the tall main head (white-pink throat, violet-blue rays), the others are
+// coral, as the reference's smaller heads.
+
+/** Rays: a thin glassy channel; warm light from the throat dies out along it, a cyan rolled lip. */
+function rayMaterial(): FleshMaterial {
+  const m = new FleshMaterial();
+  m.side = DoubleSide;
+  const n = (uv() as N).y, u = (uv() as N).x.mul(2).sub(1);
+  const main = select(float(instanceIndex).lessThan(0.5), float(1), float(0));
+  // Instance 5, the smallest head, is the pale cream one of the reference.
+  const pale = select(abs(float(instanceIndex).sub(5)).lessThan(0.5), float(1), float(0));
+  const tipCool = mix(mix(hex('#ff9a86'), hex('#98dff2'), pale), hex('#6fb4ff'), main);
+  const midCool = mix(mix(hex('#ff8fa0'), hex('#fff0db'), pale), hex('#b4a8ff'), main);
+  const body = mix(mix(mix(hex('#ff91c1'), hex('#fff0f0'), pale), midCool, smoothstep(0.1, 0.55, n)), tipCool, smoothstep(0.5, 0.95, n));
+  // A faint central rib and two side striations, and sparse pinprick grain in the outer half.
+  const rib = smoothstep(0.08, 0, abs(u)).mul(0.25).add(smoothstep(0.06, 0, abs(abs(u).sub(0.45))).mul(0.12));
+  const grain = smoothstep(0.25, 0.08, mx_worley_noise_float((positionGeometry as N).mul(900))).mul(smoothstep(0.4, 0.8, n));
+  // Thin glass: little albedo of its own, the dark behind it showing through.
+  m.colorNode = body.mul(0.16).mul(rib.add(1));
+  m.roughnessNode = float(0.24).sub(grain.mul(0.1));
+  m.clearcoat = 0.45;
+  m.clearcoatRoughness = 0.2;
+  m.radiusNode = float(0.002);
+  m.glowNode = float(2.4);
+  const lip = smoothstep(0.9, 0.97, n);
+  const margin = smoothstep(0.8, 0.98, abs(u)).mul(smoothstep(0.45, 0.9, n));
+  // The main head's light dies faster from its white core and turns cool: violet-blue rays.
+  const warm = exp(n.mul(mix(float(-3.4), float(-5.5), main))).mul(1.8).mul((flora.breath as N).mul(0.2).add(0.9));
+  const throat = mix(mix(hex('#ff6a9a'), hex('#ffc0e8'), main), hex('#fff1f8'), exp(n.mul(mix(float(-6), float(-3.5), main))));
+  m.emissiveNode = throat.mul(warm)
+    .add(body.mul(edgeOn().mul(0.5).add(mix(float(0.12), float(0.38), main))).mul(float(1).sub(lip)))
+    .add(hex('#65e8ff').mul(lip.mul(0.9).add(margin.mul(0.35)).add(edgeOn().mul(lip).mul(0.8))))
+    .add(hex('#d8f6ff').mul(grain.mul(0.4)));
+  return m;
+}
+
+/** The collar: pink flesh flaring from the neck, the throat's light coming through its rolled lip. */
+function collarMaterial(): FleshMaterial {
+  const m = new FleshMaterial();
+  m.side = DoubleSide;
+  const v = (uv() as N).y;
+  const body = mix(mix(hex('#cb5379'), hex('#f772a2'), smoothstep(0, 0.55, v)), hex('#ffb6d1'), smoothstep(0.7, 1, v));
+  m.colorNode = body.mul(0.8);
+  m.roughness = 0.35;
+  m.clearcoat = 0.3;
+  m.clearcoatRoughness = 0.25;
+  m.radiusNode = float(0.004);
+  m.glowNode = float(2);
+  m.emissiveNode = keyLit(body, 0.25).add(body.mul(mix(float(0.1), float(0.7), smoothstep(0.3, 1, v))));
+  return m;
+}
+
+/** The throat: a white-hot floor fading to pink at its edge, three pink tongues standing in it. */
+function throatMaterial(): FleshMaterial {
+  const m = new FleshMaterial();
+  const g = positionGeometry as N;
+  const r = length(g.xz), y = g.y;
+  const main = select(float(instanceIndex).lessThan(0.5), float(1), float(0));
+  // The floor sits at y 0.073 to 0.115 D in head space (unit D); tongues stand above it.
+  const tongue = smoothstep(0.11, 0.13, y.sub(r.mul(0.5)));
+  const core = mix(hex('#ffd2a8'), hex('#fff2e9'), main);
+  const floorTone = mix(mix(hex('#ff5c9d'), hex('#ffc7db'), smoothstep(0.0, 0.03, r)), core, smoothstep(0.02, 0.06, r).mul(smoothstep(0.1, 0.07, r)));
+  const tongueTone = mix(hex('#ff507e'), hex('#ffd0e6'), smoothstep(0.11, 0.2, y));
+  const tone = mix(floorTone, tongueTone, tongue);
+  m.colorNode = tone.mul(0.6);
+  m.roughness = 0.36;
+  m.clearcoat = 0.15;
+  m.radiusNode = float(0.004);
+  m.glowNode = float(2);
+  const peak = smoothstep(0.015, 0.045, r).mul(smoothstep(0.1, 0.06, r)).mul(3.2).add(0.8);
+  m.emissiveNode = tone.mul(mix(peak, float(0.5), tongue)).mul((flora.breath as N).mul(0.25).add(0.85));
+  return m;
+}
+
+/** Tuft stalks: waxy, tan at the moss, rose up the middle, pink under the head, lit a little from it. */
+function peduncleMaterial(): FleshMaterial {
+  const m = new FleshMaterial();
+  const v = (uv() as N).y, x = (uv() as N).x;
+  const ridge = sin(x.mul(Math.PI * 2 * 7)).mul(0.5).add(0.5);
+  const body = mix(mix(hex('#f4d18a'), hex('#ecd2c8'), smoothstep(0.02, 0.45, v)), hex('#d77799'), smoothstep(0.75, 1, v));
+  m.colorNode = body.mul(ridge.mul(0.12).add(0.88));
+  m.roughness = 0.5;
+  m.clearcoat = 0.12;
+  m.clearcoatRoughness = 0.3;
+  m.radiusNode = float(0.004);
+  m.glowNode = float(1.6);
+  m.emissiveNode = keyLit(body, 0.3).add(body.mul(smoothstep(0.88, 1, v).mul(0.25).add(0.03)));
+  return m;
+}
+
 export type FloraMaterials = ReturnType<typeof makeMaterials>;
 
 /**
@@ -437,6 +644,16 @@ function makeMaterials() {
     stone: stoneMaterial(),
     soil: soilMaterial(),
     seta: setaMaterial(),
+    crown: crownMaterial(),
+    style: styleMaterial(),
+    papilla: papillaMaterial(),
+    grain: grainMaterial(),
+    filament: filamentMaterial(),
+    antherCap: antherCapMaterial(),
+    ray: rayMaterial(),
+    collar: collarMaterial(),
+    throat: throatMaterial(),
+    peduncle: peduncleMaterial(),
   };
 }
 

@@ -324,6 +324,61 @@ export function smoothLathe(profile: [number, number][], rows = 40, radial = 48,
   }, true);
 }
 
+/**
+ * An open channel (round 11, the tuft's rays, docs/flora-specs/tuft.txt): a thin shell swept along
+ * a centreline, its section a U whose sides rise more towards the tip, so it ends in a little open
+ * scoop; the wall thickens into a rolled lip over the last stretch and the end closes in two round
+ * shoulders. Nothing tubular: it is a strap with a body, never open at both ends.
+ *
+ * `up` is the side the channel opens to (the concave face), kept perpendicular to the centreline.
+ * width(n), rise(n) (side height as a share of the width) and thick(n) run along n = 0..1.
+ * uv.x runs across (0..1 on both faces), uv.y along; the `face` attribute is 1 on the open face.
+ */
+export function channel(control: Vector3[], up: Vector3, width: (n: number) => number, rise: (n: number) => number, thick: (n: number) => number, rows = 16, across = 10): BufferGeometry {
+  const ring = across * 2;
+  const count = (ring + 1) * (rows + 1);
+  const positions = new Float32Array(count * 3), uvs = new Float32Array(count * 2), face = new Float32Array(count);
+  const c = new Vector3(), t = new Vector3(), a = new Vector3(), b = new Vector3(), side = new Vector3(), nrm = new Vector3(), p = new Vector3();
+  for (let j = 0; j <= rows; j++) {
+    const n = j / rows;
+    along(control, n, c);
+    along(control, Math.min(n + 0.01, 1), a);
+    along(control, Math.max(n - 0.01, 0), b);
+    t.subVectors(a, b).normalize();
+    nrm.copy(up).addScaledVector(t, -up.dot(t)).normalize();
+    side.crossVectors(t, nrm).normalize();
+    // The end closes in two rounded shoulders: the width falls as a quarter ellipse over the last 12%.
+    const end = n > 0.88 ? Math.sqrt(Math.max(0, 1 - ((n - 0.88) / 0.12) ** 2)) : 1;
+    const w = width(n) * Math.max(end, 0.05);
+    for (let i = 0; i <= ring; i++) {
+      const top = i <= across;
+      const k = top ? i : ring - i;
+      const u = -Math.cos((k / across) * Math.PI);
+      // A U: the sides rise with the square of the distance from the floor.
+      const lift = rise(n) * width(n) * u * u;
+      const h = thick(n) * 0.5 * Math.sqrt(Math.max(0, 1 - u * u)) * Math.max(Math.sqrt(end), 0.3) + 1e-5;
+      p.copy(c).addScaledVector(side, u * w * 0.5).addScaledVector(nrm, lift + (top ? h : -h));
+      const q = j * (ring + 1) + i;
+      positions.set([p.x, p.y, p.z], q * 3);
+      uvs.set([0.5 + 0.5 * u, n], q * 2);
+      face[q] = top ? 1 : 0;
+    }
+  }
+  const index: number[] = [];
+  for (let j = 0; j < rows; j++) for (let i = 0; i < ring; i++) {
+    const q = j * (ring + 1) + i;
+    index.push(q, q + ring + 1, q + 1, q + 1, q + ring + 1, q + ring + 2);
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(positions, 3));
+  g.setAttribute('uv', new BufferAttribute(uvs, 2));
+  g.setAttribute('face', new BufferAttribute(face, 1));
+  g.setIndex(index);
+  g.computeVertexNormals();
+  seamNormals(g, ring, rows);
+  return g;
+}
+
 /** A thin filament along +y with a gentle bow, tapering, its tip rounded (no bead: heads are their own mesh). */
 export function filament(length: number, radius: number, bow: number, radial = 6): BufferGeometry {
   const ctrl = [0, 0.33, 0.66, 1].map((t) => new Vector3(0, length * t, bow * length * t * t));

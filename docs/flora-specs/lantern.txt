@@ -1,0 +1,300 @@
+LANTERN | 3D reconstruction specification
+
+Use D = 1.0 for the maximum projected width of the main flower, measured across the blue petal tips. All dimensions below are fractions of D. Put the origin at the bottom of the visible throat, with +Z running up the flower's axis. Clock positions refer to the final image. Camera landmarks use normalized image coordinates, with (0, 0) at the upper left.
+
+The image gives one view. Counts for the visible petals and major structures are direct readings. Hidden attachments, depths, and the back of the plant are modeling estimates. Lock the camera early. In the reference, the throat is near (0.51, 0.66), the central crown near (0.50, 0.43), and the highest orange anther near (0.58, 0.20). Those three landmarks establish the apparent height and openness of the flower.
+
+
+1. CENTRE
+
+Stigmatic crown
+
+Botanical analogue. One enlarged, lobed stigma on a single pistil. The silhouette reads as a low, irregular cushion about 0.19 D across. Its upper surface is pink and almost white with fine points. Its underside breaks into orange-red lobes.
+
+Count and placement. One cushion, with 8 to 11 shallow lobes around its perimeter. Space their centers about 28° to 48° apart. Put the broadest lobe toward 4 o'clock and let two smaller lobes drop toward the foreground. Offset the crown axis 0.008 D toward 10 o'clock relative to the style.
+
+Size and form. Width 0.180 to 0.200 D. Solid thickness 0.075 to 0.090 D. Use this lathe profile from the lower attachment to the top, in (radius, Z):
+
+(0.022, 0.270), (0.043, 0.278), (0.075, 0.299), (0.094, 0.325), (0.088, 0.350), (0.065, 0.369), (0.030, 0.378), (0.000, 0.380)
+
+Flatten the radial cross section to an ellipse about 1.12:1, with its long axis close to screen horizontal. Modulate the lower shoulder by 0.004 to 0.009 D to form the lobes. Reduce that modulation above Z = 0.35. The side wall turns inward beneath the crown and conceals the top of the style. The upper surface has a gradual dome with a slightly off-center high point.
+
+Surface. Base #A32B32, middle #F45648, top #F98A9B. Use roughness 0.43 on the sides and 0.31 on the dome. Clearcoat 0.16, clearcoat roughness 0.28. Add low warm emission to the upper half, stronger on the front rim and on the red folds beneath it. Use a pale cool specular response on the dome. The solid crown itself should remain darker than the brightest papillae.
+
+Build. Use a 48-sector lathe with 20 to 24 interpolated profile rows. Apply the ellipse and lobe offsets to the lathe vertices. Use smoothly interpolated normals and vary the red along the folded underside with a low-frequency mask. Leave the coarse lobes legible under the fine detail.
+
+Avoid a polished red sphere. The broad shoulders, shallow dome, and scalloped underside define the silhouette.
+
+Stigmatic papillae and lower grains
+
+Botanical analogue. Papillae on the stigma and a coarser fringe of pollen-like grains. The point colors come from the reference. Their biological role is unspecified.
+
+Count and placement. Use 650 to 850 fine papillae. Place roughly 60% on the top, 30% on the rounded shoulder, and 10% in an irregular fringe that extends just past the silhouette. Space neighboring centers 0.0035 to 0.007 D apart on the surface. Add 90 to 130 coarser grains to the lower shoulder and underside, concentrated in little groups around the lobes.
+
+Size and form. Fine papillae are 0.0012 to 0.0028 D in diameter and stand 0.001 to 0.004 D above the cushion. Use the profile below in (fraction of height, local radius divided by maximum radius):
+
+(0, 0.40), (0.25, 0.67), (0.60, 1.00), (0.84, 0.74), (1, 0.18)
+
+Most follow the local normal. Tilt the fringe outward by 10° to 30°. Lower grains are 0.003 to 0.007 D wide and 0.002 to 0.004 D high. Flatten the same profile by about half, bury its base, and overlap neighboring grains in a few places.
+
+Surface. Fine papillae transition from #D7515D at the root through #FF9AB0 to #FFE9E9 at the tip. Pepper the uppermost surface with cooler #C3DCFF highlights. Lower grains transition from #A52C29 through #DD462D to #FF8150. Fine tips have roughness 0.23 to 0.32 and restrained pink-white emission. Lower grains are rougher at 0.42 and receive warm light from the crown.
+
+Build. Use an icosphere with 20 triangles for the two instance sets, scaling it separately in height and width. Sink each root into the crown. Use per-instance color, size, and emissive strength. Keep a minority of points above the bloom threshold. Put any finer dust into the crown shader.
+
+Avoid uniform white glitter. The pink-to-pale gradient and the coarse red fringe give the crown depth.
+
+Style and throat
+
+Botanical analogue. One thick central style, with a surrounding funnel formed by the petal claws and clustered filament bases. The deep visible green is concentrated here.
+
+Count and placement. One style, surrounded by 7 overlapping petal claws and about 25 filament roots. Keep the upper style as one continuous column. Run 8 to 12 longitudinal ribs toward the crown, with uneven spacing. Visible ribs are about 0.005 to 0.011 D apart near the top.
+
+Size and form. Style height 0.28 D to the crown attachment. Width grows from about 0.04 D at the root to 0.12 D at the broadest point below the crown. Use this (radius, Z) profile:
+
+(0.019, 0.005), (0.027, 0.045), (0.040, 0.105), (0.047, 0.165), (0.059, 0.224), (0.055, 0.253), (0.035, 0.278)
+
+Use a slightly oval cross section, about 1.15:1. Bend its axis about 0.016 D toward 10 o'clock by the top. Form low longitudinal folds, 0.001 to 0.003 D deep. The front petal claws cover the lower style. Two or three foreground filaments pass visibly across its face before rising outside the crown.
+
+Surface. Base #405441, middle #747548, top #BB7863. Use #BD5365 along some upper rib edges. The thick central mass is largely opaque. Thin folds catch a muted red transmitted-light color near the crown. Roughness 0.49, clearcoat 0.08. Add finely stretched grooves and small variations in green. The style receives color from the surrounding orange structures.
+
+Build. Deform a 32-sector lathe with 18 height rows. Put the widest grooves into the vertices. Use the shader for finer striation and a soft, directional warm gradient in the upper third.
+
+Avoid an orange pedestal. The muted olive seen between the pink filaments is important to the depth and color separation of the throat.
+
+
+2. STAMEN WHORL
+
+Filaments
+
+Botanical analogue. The slender stalks that support the orange anthers. They are pink, red, or amber depending on position and lighting.
+
+Count and placement. Model 28 filaments, with about 23 to 26 anther heads readable at this camera angle. Put 17 in a loose outer row and 11 in an interrupted inner row. Outer root radius 0.034 to 0.062 D. Inner root radius 0.023 to 0.041 D. Outer angular gaps 13° to 32°. Leave an open sector at the front center for the olive style. In projection, tall stalks form a fan from roughly 9:30 through 2:30. Lower stalks step down along both sides. Several tips overlap other filaments, while each tall anther has enough clear space around it to read separately.
+
+Size and form. Total curved length 0.17 to 0.48 D. Diameter 0.0020 to 0.0052 D, with a few thicker lower front filaments. The long tips occupy radii of about 0.15 to 0.27 D and Z = 0.39 to 0.55. The short foreground tips occupy radii of about 0.09 to 0.20 D and Z = 0.12 to 0.29. Use these tall-filament guide points in (radius, Z):
+
+(0.048, 0.018), (0.065, 0.081), (0.101, 0.174), (0.152, 0.281), (0.190, 0.383), (0.204, 0.464), (0.209, 0.513)
+
+For a low foreground filament:
+
+(0.032, 0.016), (0.051, 0.049), (0.085, 0.092), (0.127, 0.127), (0.153, 0.168), (0.159, 0.212)
+
+Use an elliptical cross section, up to 1.25:1, with a narrow waist before the anther. Vary individual bow and add 4° to 14° of azimuth drift over the length. Give a few side filaments a small reverse hook at the tip. Embed roots into the throat. The tall rear filaments pass behind the stigma, with their middle sections hidden. Several lower stalks cross in front of the stigma's base and the style.
+
+Surface. Base #744838, middle #C34A63, tip #EB7252. Mix individual filaments toward cool rose #AD5377 or warm vermilion #E55534. Use roughness 0.41 and clearcoat 0.12. Add a colored edge response when backlit and thin, staggered striations on the amber-facing stalks. Keep filament emission weak and patchy. Orange highlights on a filament should appear mainly along the side facing the crown or an anther.
+
+Build. Sweep each curve with 6 to 7 sides and 18 to 24 longitudinal segments. Use parallel-transport frames to avoid sudden twists. Merge the sweeps into a single mesh. Carry normalized length and an individual color bias as attributes. Use a root-to-tip color ramp and a subtle broken highlight along the curve.
+
+Avoid a ring of identical upright wires. Vary the height in groups and preserve the foreground-to-background layering around the stigma.
+
+Anthers
+
+Botanical analogue. Pollen-bearing terminal bodies. In the image they resemble short rounded capsules or flattened beads with a slight groove.
+
+Count and placement. One per filament. Give the tall silhouettes 0.015 to 0.035 D of apparent separation from their nearest neighbor where possible. The outer left and right ends include a few slightly closer pairs. Turn each anther independently, with most long axes differing by 10° to 35° from their nearest neighbor. The highest orange bead is right of the crown axis.
+
+Size and form. Length 0.012 to 0.026 D, width 0.008 to 0.016 D, depth 0.005 to 0.012 D. Use an asymmetric capsule with a lightly flattened face. In (long-axis fraction, radius divided by maximum radius):
+
+(0, 0.14), (0.12, 0.68), (0.31, 0.96), (0.56, 1.00), (0.78, 0.87), (0.94, 0.51), (1, 0.08)
+
+Indent a shallow longitudinal seam by 4% to 8% of cross-sectional radius. Place the filament attachment on the underside, 35% to 55% along the capsule, and bury the stalk just into the body. Allow some tips to show the broad face and others to show a thin side profile.
+
+Surface. Attachment #CF4D18, body #FF6A19, upper lip #FFAB49. Roughness 0.31 to 0.39, clearcoat 0.23, clearcoat roughness 0.24. Put low amber emission across the body and a brighter sliver on the upper lip. Slight noise on the body should suggest a fine granular surface. Preserve a red-orange shaded underside.
+
+Build. Instance one 12-sector, 8-row capsule mesh with the seam in the vertex profile or normal map. Allow random roll and small bends at the filament attachment. Drive emissive intensity with local capsule coordinates and per-instance variation.
+
+Avoid round LED bulbs. The attachment, flattened capsule, and shaded underside need to survive bloom.
+
+
+3. PETAL WHORL
+
+Petal bodies and claws
+
+Botanical analogue. Seven broad petals with narrow basal claws. This is the principal blue structure. The outline is nearly circular in projection, with strong differences in pitch, overlap, and edge shape.
+
+Count and placement. Seven petals in one overlapping whorl. Use these approximate tip directions and shapes. Clock positions are image-space targets. Lengths follow the modeled midline from throat to edge.
+
+Petal     Direction  Length D  Max width D  Shape and depth cue
+Rear left   11:20       0.54       0.34       Tall broad blade with a high, slightly pointed shoulder
+Rear right   1:35       0.45       0.27       Narrower and swept right, with a folded upper corner
+Right        2:50       0.51       0.33       Wide lateral flare with a near-horizontal upper edge
+Lower right  4:05       0.44       0.26       Forward lip curling up at its inner end
+Bottom       5:35       0.42       0.30       Hanging broad blade with a softly pointed distal end
+Lower left   7:20       0.44       0.34       Broad spade with an uneven, tucked outer corner
+Left         9:35       0.51       0.35       Broad open blade with a low interior and high outer lip
+
+Place roots at radius 0.021 to 0.055 D. Give the left and right side petals the strongest lateral spread. Layer the rear petals behind the side petals. The two lower side petals overlap the nearer edges of their corresponding lateral petals. Bring the bottom and lower-left claws forward so they partly hide the throat. Where adjacent blades touch in projection, allow 0.018 to 0.055 D of overlap and separate the surfaces in depth by 0.006 to 0.025 D.
+
+Size and form. Use this general profile in (along-length fraction, full width divided by maximum width, midline displacement divided by petal length). Midline displacement is relative to each petal's own base-to-tip plane:
+
+(0.00, 0.08, 0.000), (0.12, 0.26, -0.045), (0.28, 0.49, -0.095), (0.47, 0.78, -0.120), (0.67, 1.00, -0.082), (0.83, 0.94, -0.018), (0.95, 0.55, 0.023), (1.00, 0.05, 0.012)
+
+The section across the blade is a shallow U. From 20% to 80% of the length, lift the margins 0.017 to 0.049 D above the local midline. Make one margin 15% to 40% higher than the other. Add 6° to 22° of roll over length. Raise the rear-left tip plane more steeply than either lateral petal. For the bottom petal, turn the final 20% of the midline down 0.026 to 0.045 D and recurve one side of the edge toward the camera. Use a sinusoidal or spline edge deformation with 2 to 4 broad undulations per side, amplitude 0.005 to 0.016 D. Add occasional smaller 0.001 to 0.004 D ripples. Give the rear-left, left, and lower-left petals one distinct outer kink each. Shift their width maxima and tip positions individually.
+
+The visible blade is 0.003 to 0.008 D thick near the midrib, 0.001 to 0.003 D near the edge, and around 0.010 D where the claw folds into the throat. Model the thin margin as a rounded fold. The distal tips are asymmetrical and softly pinched. The claws bend inward at the root, overlap like folded fabric, and disappear under the style and filament bases.
+
+Surface. Base #414768 with rose #9E4964 near the throat. Middle #245783 with local violet #534A78. Tip #2D6D9F shading into #4B9CC6 at select thin edges. The rear petals have darker glass-blue fields and stronger colored points. The lateral petals catch a broader satin-blue highlight. The lower blades show more violet in the upper folds and more cyan on the underside and rolled margins. Fine veins diverge outward after the claw, about 5 to 8 large faint channels per petal. Add small pores and stipple across the blade, visible mostly as roughness and normal variation.
+
+Use roughness 0.40 at the claw, 0.30 to 0.37 across the blade, and 0.24 to 0.32 across selected edge folds. Clearcoat 0.22 to 0.34, clearcoat roughness 0.25. Add a soft blue sheen at grazing angles. The blue light should appear to pass through thin folds and wash into the blade. The warm glow is strongest at the root and around the speckles. Most of the blade should remain below the bloom threshold.
+
+Build. Use one parametric strip per petal, about 42 segments along the midline and 26 across. Place its vertices in the local frame of the midline. Add asymmetry, cupping, and ruffles in the vertex positions. Give the outer contour a narrow return strip and bevel. Shade the blades as depth-writing two-sided surfaces. With normalized length u, signed width v in [-1, 1], and view-facing factor f = abs(N·V), use:
+
+- A warm throat mask that falls to about 15% of its peak by u = 0.42. Bias it toward the side facing the crown and vary its boundary with broad noise.
+- A blue transmission approximation proportional to a thickness mask, a wrapped backlight term, and a soft grazing factor. Raise transmission in the thin margins and reduce it across the thick claws. Use the true light direction to keep parts of the rim dark.
+- A narrow edge sheen that rises across the last 5% to 12% of cross-blade width and strengthens where 1 - f is high. Taper it near the claw. Break its continuity with folds and the light direction.
+- Broad, faint color and normal variation along the veins. Add a much finer grain through mipmapped textures or derivative-filtered procedural noise.
+
+Avoid flat, uniformly transparent petals and complete neon edge outlines. The reference shows a dense blue body with brighter light on particular thin folds.
+
+Warm petal speckles
+
+Botanical analogue. Scattered gland-like points or fluorescent inclusions in the petal tissue. The reference shows small resolved red-orange lights mixed with softer pink dots. Treat them as a designed plant feature.
+
+Count and placement. Use 70 to 120 distinct points per petal, about 500 to 800 total. Make 100 to 170 of those points stand out in the final image. Add a second order of faint, smaller texture points. Vary spacing between about 0.004 and 0.025 D, with occasional near-pairs and larger clear gaps. Put the brightest clusters near the inner portions of the foreground petals. Let the rear petals retain large but soft pink dots well past mid-length. Keep a few warm points at the margins.
+
+Size and form. Most visible cores are 0.0013 to 0.0042 D wide. A few foreground points reach 0.0055 D. Core relief is 0 to 0.001 D. For raised points use this (radius fraction, height fraction) profile:
+
+(0, 1), (0.35, 0.89), (0.62, 0.57), (0.84, 0.23), (1, 0)
+
+Use mildly oval footprints, up to 1.45:1. Seats follow the local petal curvature. Leave the halos in the petal surface.
+
+Surface. Point perimeter #9E425F, middle #FF6C4C, core #FFC27D. Mix in subdued #DE7598 and cool pink #CC8BBA, especially in the rear. Point centers supply most of the self-luminosity on the petals. Keep some visible points non-emissive enough to behave like colored grains. Local bloom halos should be about 1.5 to 2.5 times the point diameter for isolated bright points.
+
+Build. Put the majority into packed per-petal UV masks. Store size, core color, and intensity separately from the low-frequency throat glow. Use area-aware or Poisson-like placement, then perturb density with broad noise. Filter the smallest points to avoid shimmer when the camera moves. Instance the 100 to 170 closest or brightest raised points as shallow 20-triangle domes sampled on the displaced petal surface. Match the surface texture to the instance core position if both are present.
+
+Avoid an evenly distributed starfield. Density, color, and visibility should change with petal depth and distance from the throat.
+
+Dew, pores, and margin hairs
+
+Botanical analogue. Condensed droplets, epidermal texture, and sparse trichomes. These features provide small cool highlights distinct from the warm speckles.
+
+Count and placement. Use 20 to 45 readable droplets per petal, with two to five larger droplets per lateral or foreground blade. Place 40 to 80 hairs across the whole flower, restricted to short contour stretches, especially near the upper edge of the left blade and the outer crests. Hair spacing within those stretches is roughly 0.003 to 0.008 D. Render the much denser pores and dew dust as texture.
+
+Size and form. Droplet width 0.0014 to 0.0065 D, with rare 0.008 D beads. Height 0.25 to 0.55 times width. In (radius fraction, height fraction):
+
+(0, 1), (0.39, 0.91), (0.68, 0.67), (0.89, 0.36), (1, 0)
+
+Elongate some beads down local slope by a factor of 1.2 to 1.6. Bury a narrow skirt into the blade. Hairs are 0.0025 to 0.007 D long and 0.00025 to 0.00055 D wide at the root. Their centerline in (length fraction, lateral offset as a fraction of length) is (0, 0), (0.33, 0.02), (0.68, 0.09), (1, 0.22). Taper to a fine tip. Anchor them on the petal roll and angle them along its contour.
+
+Surface. Droplet contact #20374D, body tinted with the underlying blue, specular peak #C5E8FF. Roughness 0.07 to 0.13, clearcoat 0.80. In a few lower drops, use a faint rose reflection on the side facing the crown. Hairs transition from #28516F through #42799D to #A1D8F6 in backlight. Roughness about 0.42. Pores vary the local normal and roughness at scales of 0.0004 to 0.0013 D. Dew and hairs catch scene light.
+
+Build. Instance 8-sector, 4-row droplet caps. For the larger beads, fake refraction with a dark contact crescent and a tinted body sampled from the petal's color. Use the normal and light direction for a compact reflection. Put the tiniest dew into a filtered roughness or normal mask. Merge hairs as tapered triangular tubes with three length segments. Fade subpixel hairs by projected size.
+
+Avoid a blanket coating of glass beads. The droplets are relatively sparse, and the hair tips appear only on selected contours.
+
+Incidental dark insects
+
+Botanical analogue. Small arthropods resting on the plant. The reference has conspicuous tiny dark interruptions on the left petal and lower-right lip, plus smaller ambiguous marks. Individual species are indistinct.
+
+Count and placement. Use three clearly modeled insects. Place them near image coordinates (0.24, 0.49), (0.72, 0.69), and (0.53, 0.76). The last is lower contrast. Add up to two tiny dark marks near the inner flower with a simple texture if needed.
+
+Size and form. Body length 0.012 to 0.024 D, total width with legs 0.011 to 0.022 D, body elevation 0.003 to 0.007 D. Use two or three overlapping ovoid body sections with this guide in (length fraction, silhouette width divided by maximum body width):
+
+(0, 0.25), (0.20, 0.65), (0.38, 0.45), (0.55, 0.67), (0.74, 1.00), (0.89, 0.81), (1, 0.20)
+
+Aim all legs onto the deformed petal, with some hidden by the body. Put the left insect diagonally across the surface and group the lower-right silhouette tightly to the edge fold.
+
+Surface. Legs #201B22, body #171A20, highlight #42576A. Add a small brown patch #735138 on the left insect's abdomen. Roughness 0.30 to 0.43. Cool specular on the back, tiny contact shadows beneath. Zero emission.
+
+Build. Use three scaled low-poly spheres and six two-segment tapered legs per insect, merged into one mesh. Project foot positions onto the petal surface. A little dark contact shading beneath the body is enough at the reference scale.
+
+Avoid oversized feature insects. Their job is to interrupt the blue surface locally and give the eye a scale cue.
+
+
+4. WHOLE PLANT
+
+Main peduncle, receptacle, and calyx
+
+Botanical analogue. One supporting peduncle, a swollen receptacle that carries the bloom, and a shallow calyx mostly hidden behind it. The reference crop shows only dark support below the blossom, so these forms are estimates.
+
+Count and placement. One peduncle and one receptacle. Use 5 to 7 short sepals around the underside at roughly 50° to 72° intervals. In the reference view, keep the receptacle behind the foreground petal bases and show at most fragments of two sepals.
+
+Size and form. The peduncle can extend 0.70 to 0.95 D below the throat, with about 0.20 to 0.35 D intermittently visible inside the image. Its diameter is 0.026 to 0.045 D. The following points are (fraction along stem from lower end to flower, sideways displacement in D, radius in D):
+
+(0, -0.090, 0.022), (0.24, -0.083, 0.020), (0.48, -0.056, 0.018), (0.72, -0.015, 0.016), (0.89, 0.003, 0.014), (1.00, 0.000, 0.019)
+
+Use a slightly oval section with a gentle curve in depth. The receptacle has a cup profile in (radius, Z):
+
+(0.018, -0.078), (0.033, -0.060), (0.053, -0.037), (0.065, -0.014), (0.048, 0.003)
+
+Sepals are 0.055 to 0.095 D long, 0.023 to 0.039 D wide, and 0.002 to 0.004 D thick. Use (length fraction, relative full width) of (0, 0.34), (0.23, 0.77), (0.46, 1.00), (0.70, 0.66), (0.90, 0.28), (1, 0.03). Curl their tips 0.010 to 0.018 D outward. Overlap their roots around the cup and tuck their tips behind the petal claws.
+
+Surface. Peduncle base #142628, middle #213C3C, upper stem #2F514E. Receptacle base #29413F, middle #3E5954, upper edge #56615C. Sepal base #243E3E, middle #295257, tip #367689. Stem roughness 0.62, receptacle 0.53, sepals 0.49. Add fine axial striations to the stem and a central crease on each sepal. Give the sepals a little blue light through thin tips. Set emission to zero.
+
+Build. Sweep a 10-sided tube with 18 length segments for the stalk. Use a 20-sector lathe for the receptacle and 10×6 two-sided strips for the sepals. Merge the support meshes where materials allow.
+
+Avoid exposing a bright green collar below the blue flower. The support should occupy a dark recess and let the petal bases carry the silhouette.
+
+Leaves and petioles
+
+Botanical analogue. Broad, entire leaves with long petioles and one strong midrib. In the image, a blue-green leaf sweeps up from behind the lower-right edge, and a cropped leaf enters from the lower left. The remaining blue shapes are soft background foliage.
+
+Count and placement. Use 4 to 6 leaves, with 2 recognizable near the plane of the bloom. Place individual petiole attachments approximately 125° to 150° apart around the stem and 0.09 to 0.19 D apart vertically. Put the right leaf behind the lower-right petal and let its lit margin run upward and right. Let the left leaf enter the frame around image y = 0.80 and descend toward the lower center. Place the remaining leaves farther back and preserve a dark gap immediately around much of the top outline.
+
+Size and form. The near blades are 0.31 to 0.53 D long and 0.11 to 0.22 D wide. Blade thickness is 0.002 to 0.005 D, rising to 0.006 to 0.009 D at the midrib. Use this profile in (length fraction, relative full width, midline lift divided by length):
+
+(0, 0.07, 0.00), (0.15, 0.45, 0.00), (0.32, 0.83, 0.03), (0.51, 1.00, 0.07), (0.72, 0.82, 0.10), (0.89, 0.40, 0.06), (1, 0.025, 0.09)
+
+Give the blade a shallow V section with one wing lifted 0.009 to 0.022 D, 12° to 28° of twist, and 2 to 4 gentle margin waves per side at amplitudes of 0.004 to 0.012 D. The tip narrows, folds once, and curves away. Petioles are 0.07 to 0.17 D long, 0.006 to 0.011 D thick at the root, and 0.004 to 0.006 D at the blade. Along their length use radius fractions (0, 1), (0.25, 0.91), (0.50, 0.78), (0.76, 0.66), (1, 0.59). Bow their centerlines upward by up to 0.022 D and merge them into the midrib.
+
+Surface. Blade base #183438, middle #21545E, outer fold #347F96. The underside is #23464F in shade and #3984A0 under blue backlight. Petiole base #1A3331, middle #254848, tip #2E5C64. Roughness 0.47 on the blade and 0.58 on the petiole. Clearcoat 0.13 on the blade. Add a raised central rib and five to seven lightly embossed side vein pairs. Light passes through the thinnest folds in blue. Leaves and petioles have zero emission.
+
+Build. Use 24×12 two-sided strips for the two near blades and 12×8 for distant foliage. Use a built-in center ridge and a tangent-space normal texture for side veins. Sweep the petioles with 7 sides and 10 length segments. Vary vein contrast along the leaf and reduce it for defocused background blades.
+
+Avoid flat, high-saturation teal cutouts. The cyan belongs mainly on a turned surface catching light.
+
+Secondary bud and lower base
+
+Botanical analogue. A partly opened secondary flower on a lateral stalk, cropped in the lower-right corner. No soil, exposed roots, pot, or ground plane is visible.
+
+Count and placement. One bud near image (0.87, 0.94), with one short lateral stalk entering from below. Use 4 to 6 overlapping outer bracts, 3 to 5 folded inner lobes, and 5 to 8 projecting filaments. Space the projecting tips about 0.009 to 0.017 D apart where visible. Keep the bud behind the plane of the nearest petal and toward the bottom of the focus falloff.
+
+Size and form. The bud body is 0.075 to 0.105 D across and about 0.09 to 0.12 D tall before cropping. Use this (radius, local height) profile:
+
+(0.010, 0), (0.022, 0.019), (0.036, 0.040), (0.047, 0.064), (0.042, 0.084), (0.027, 0.097)
+
+The cup is slightly flattened across the view. Bracts follow the cup with about 20% to 35% overlap and are 0.002 to 0.004 D thick. For each inner lobe use (length fraction, relative full width) of (0, 0.32), (0.24, 0.56), (0.52, 0.92), (0.75, 1.00), (0.91, 0.66), (1, 0.16). Fold the rounded tips inward over the opening. Reuse the main filament taper at lengths of 0.025 to 0.060 D, with the stalks curving outward as they emerge. Use the main anther mesh at 30% to 50% scale. Branch stalk diameter 0.009 to 0.015 D, with a gentle outward bend.
+
+Surface. Bud base #25334B, outer walls #44305C, upper folded lips #9C587F. Shift a few edge highlights toward #7696BE. Use roughness 0.36 and clearcoat 0.20 on the bud. Use #263B43 through #375660 on the branch, roughness 0.58. Keep the main bud surfaces non-emissive and put a faint warm tint in the tiny anther heads.
+
+Build. Use a 20-sector lathe as a core, 8×6 strips for the bracts and lips, and the shortened main-flower primitives for the filaments. Sweep the branch with 7 sides and 10 length segments. Extend it below the crop so the visible plant has a continuous support.
+
+Avoid a second competing flower. Show enough of the purple cup and warm tips for it to register at the lower-right edge.
+
+
+5. CAMERA, LIGHT, AND RENDERING
+
+Camera and focus
+
+Use a square crop with a 75 to 100 mm full-frame-equivalent perspective. Offset the view so the +Z floral axis projects almost vertically, leaning a few degrees left at its upper end. Start with the camera about 38° to 43° off the floral axis. The viewer should see into the throat, see the top of the stigma, and still read the height of the stamens. Fit the blue whorl to about 95% to 98% of frame width. The outer right petal can touch the crop. Keep the peduncle mostly hidden.
+
+Place focus between the front shoulder of the stigma and the middle depth of the lateral petals. At a 900 px square output, aim for a blur diameter of about 0 to 2 px on the stigma and nearby droplets, 2 to 5 px on the farthest stamens or rear petal folds, and 12 to 35 px on distant leaves. Keep the lower-right bud recognizable but soft. Check focus with bloom disabled.
+
+Lights and materials in the final image
+
+Use relative light levels in linear space and adjust exposure after setting their ratios.
+
+- Cool key. A broad source high on camera-left, around 45° to the viewing direction and 30° to 45° above the camera. Start with color #A8D8FF and level 1.0. It should reveal the fine grain on the lateral petals and give a small blue-white highlight to dew. Set its apparent width to about 0.6 to 1.0 D.
+- Blue backlight. Place it behind and above the flower with a slight bias to camera-right. Start with #4AA7F7 at 0.55 to 0.80 of key. Use it to illuminate rear petal edges and a few underside folds. Let neighboring petal folds interrupt the rim.
+- Cool fill. Start with #4C709D at 0.10 to 0.20 of key. It should leave readable detail in the shadows while preserving blue-black gaps between petals and foliage.
+- Local warmth. Center broad warm shading around radius 0.08 to 0.18 D and Z = 0.20 to 0.34 D. Use #FF6540 with strong distance falloff, or use a material term that applies the same falloff and normal response. Let warm spill reach the filament bases and inner petal walls. Keep the leaves and outer petal edges predominantly blue.
+- Background. Build deep blue-black gaps around #07121F and broad defocused shapes around #123750 to #205775. Put the brighter shapes behind and to the sides of the upper petals. Leave a dark pocket beyond the back of the stigma and between the lower blades. Use foliage shapes and depth to get the blurred background.
+
+Use sRGB hex values as art targets and convert them to linear for shading. With the key-lit blue blade below display white, set emissive papilla tips, bright speckle cores, and some anther lips high enough in HDR to enter bloom. Start with a soft-knee bloom threshold around 1.05 scene-linear, strength 0.16 to 0.28, and a core spread of roughly 2 to 4 px at 900 px. Keep enough local contrast to distinguish orange capsules, pink filaments, and cool white dew. Inspect tone mapping for orange clipping.
+
+Use depth-writing petal meshes for both WebGPU and WebGL2. Evaluate the transmitted-light approximation from the same UVs, normals, thickness masks, and light directions on both backends. Clearcoat adds small reflections and sheen softens the grazing highlight. Give thin-film no role in the color shift. The shifts here come from local color, lighting, surface orientation, and the warm emission masks.
+
+Budget
+
+The seven 42×26 petal grids use about 15,300 triangles before edge returns. The highest-count detail set, 980 fine and coarse stigma grains at 20 triangles each, uses under 20,000. Budget roughly 9,000 for the stamen sweeps and 6,000 for the anthers. With the remaining instanced droplets, petal points, edge hairs, foliage, and support, target 75,000 to 100,000 triangles for the foreground plant including the secondary bud and about 1,100 to 1,550 instances. Batch by material and primitive. Check GPU frame time at output resolution with bloom and depth of field enabled. If the frame exceeds 16.7 ms, test the post-processing passes first, then drop subpixel droplet and grain instances that are already represented in the texture. Retain the seven petal silhouettes and all tall anther shapes.
+
+
+EIGHT RECOGNITION FEATURES, RANKED
+
+1. Seven asymmetrical, cupped blue petals with a broad, overlapping front lip. Common CG error. Repeating one petal at uniform angles and pitch.
+2. A raised red-pink stigmatic cushion, almost white with minute papillae on top and scalloped in orange beneath. Common CG error. Replacing it with a smooth glowing sphere.
+3. A fan of slender pink filaments with distinct flat orange tips at staggered heights. Common CG error. Putting round tips on one evenly spaced ring.
+4. Warm orange and pink points scattered through the blue blades, brightest in irregular groups. Common CG error. Tiling one uniformly bright dot pattern across every petal.
+5. Thin, blue-lit folds around a denser satin-blue blade. Common CG error. Using uniform transparency that makes the whole flower look like plastic.
+6. A recessed olive and rose throat partly hidden by the forward petals and crossing stalks. Common CG error. Filling the recess with orange emission until the depth disappears.
+7. Coexisting cool dew highlights and warm luminous points on the same surface. Common CG error. Making dew and speckles share one emissive material.
+8. A square, slightly elevated macro view with a sharp central flower, blue-black foliage, and a cropped secondary bud below. Common CG error. Focusing the entire plant and background at the same depth.

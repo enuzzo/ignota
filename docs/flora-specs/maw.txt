@@ -1,0 +1,96 @@
+MAW
+
+Use the fully open main flower's maximum outside diameter, including the curled tips, as D = 1.00. All dimensions below are in D unless specified. In each flower's local coordinates, r is distance from the throat axis and z increases out of the mouth. Set z = 0 at the roots of the curled lobes. The profiles are modelling targets estimated from the six views. The dark lower throat and the undersides of the leaves are partly occluded, so their dimensions are inferred. Hex values are sRGB base-colour targets under neutral light.
+
+1. CENTRE AND INNER THROAT
+
+Structure and spacing. One deep corolla throat per flower. In the open, nearly axial view, the clear opening is about 0.57-0.62 wide at the lip. It narrows into a dark wine-red cavity. The walls remain visible well below the lip, especially on the far side in the oblique views. No exposed stamens, central boss, or flat disk are visible. The floor falls out of sight around z = -0.50 to -0.56.
+
+Shape. Build the inner wall through these (r, z) points, from the deep floor to the rim: (0.00, -0.56), (0.055, -0.54), (0.105, -0.47), (0.145, -0.33), (0.196, -0.19), (0.248, -0.075), (0.285, -0.012), (0.305, 0.018). Interpolate smoothly. Keep the cavity nearly round, with up to 3% ovality and up to 0.008 of local lip-height variation. The wall at the mouth is 0.030-0.045 thick radially, including its rounded shoulder. The floor blends into the side wall. From an oblique view, the near lip should occlude the lower near wall first.
+
+Ribs. Use one longitudinal rib per lobe, nominally 16, at 22.5° intervals. Centre each rib beneath its corresponding lobe. In cross section, the rib tips project into the cavity by 0.004-0.008 at mid-throat and 0.007-0.011 just under the rim. Give the broad crest about half a sector and taper it into a narrow groove. Fade the ribs to zero close to the floor. Their apparent spacing compresses toward the centre as the radius falls. Allow 1-3° of gentle drift over the full depth.
+
+Surface. From floor to lip, use #2B090C, #762125, and #BD605B. Add a thin, irregular brighter salmon shoulder where each rib feeds into its lobe. Use roughness 0.48-0.56 deep in the throat and 0.33-0.41 near the mouth. The highlights should be soft vertical streaks. Add low-contrast 0.001-0.003 mottling and sparse lengthwise fibres in the upper half. Keep emission at zero in the throat. Its visible colour comes from light entering through the aperture and a small amount of indirect fill.
+
+Build. Sample a custom lathe surface with 96 angular segments and 22 profile intervals. Apply rib displacement before building normals. Store angular phase and profile position for the colour and roughness gradients. Use the actual shell to occlude direct light where renderer shadows permit, and reinforce the depth with a smooth cavity mask that is strongest below z = -0.25. Join the upper row to the outer shell through the rounded lip in section 2.
+
+CG failure. A black disk immediately behind the lobes makes the mouth read as a hole punched through a flat object. The image needs several visible bands of red wall receding into depth.
+
+2. LIP AND CURLED FLESHY LOBES
+
+Structure and spacing. The rounded lip is the corolla margin. Its projections are analogous to thickened corolla lobes. Use 16 for the hero flower, with 15-17 a reasonable reading across the photographed views. Space them in a single whorl, with individual angular offsets of about ±2° and no missing sectors. At r = 0.32, the nominal centre-to-centre spacing is 0.126. The broad roots nearly touch. Narrow dark clefts open between adjacent lobes as they lift away from the lip.
+
+Shape and attachment. The lip is integral to the flower. Use this local meridian section, from inner wall to outer shoulder: (0.278, -0.025), (0.302, 0.017), (0.320, 0.028), (0.340, 0.015), (0.352, -0.016), (0.338, -0.053). The visible scallops belong to the lobe roots. There should be no exposed circular bead underneath them.
+
+For each lobe, use the following (centreline r, centreline z, full tangential width, full cross-sectional depth) stations:
+
+    (0.312,  0.007, 0.114, 0.058)
+    (0.340,  0.049, 0.108, 0.074)
+    (0.379,  0.078, 0.094, 0.068)
+    (0.423,  0.084, 0.077, 0.055)
+    (0.463,  0.065, 0.058, 0.044)
+    (0.485,  0.031, 0.038, 0.033)
+    (0.483,  0.003, 0.020, 0.020)
+
+Round off the last station with a small domed cap. The lobe climbs out of the throat, swells just above the root, arches outward, then hooks down and slightly back toward the axis. Use an elliptical cross section with a gently convex upper face. Give the underside a shallow lengthwise depression, at most 0.003 deep. Rotate the ellipse with the curve. Use ±8% length, ±10% width, ±0.015 in crest height, up to 5° of sideways lean, and up to 9° of twist. Each lobe makes one smooth curl. The upper near-side lobes can hide their own roots in frontal views. The far-side lobes show more of their underside.
+
+The lower-left panel shows a constricted mouth around a fly. Treat this as a second pose of the same structure. Bring the distal lobe control points inward and slightly toward the mouth axis, reduce the opening diameter to roughly 55-65% of its open value, and allow slight distal overlap. Retain the bulky roots and leave a small irregular opening.
+
+Surface. Use #C36D66 at the root, #DB9B93 through the body, and #E7C9B0 near the tip. A few tips can lean toward #E4CED0 where the light is cooler. The thick root stays salmon, the shoulder gets the broad wet highlight, and the thin distal hook picks up ivory or peach when light passes across it from behind or from the side. Fine pale pores and flecks should cluster on the shoulder and hook, with subtle lengthwise striation. Use pore scale 0.0008-0.0025 and very low bump amplitude. The speckle should break up the highlights without reading as visible beads of dew.
+
+Build. Sweep an elliptical section along the spline with 14 length intervals and 10-12 section vertices. Let the root penetrate the lip by 0.015-0.025 and blend its normals and colour into the underlying rib sector. Instance the sweep with per-instance scale, phase and bend parameters. Use opaque waxy shading, roughness 0.29-0.36 at the root and 0.22-0.30 over the shoulder and hook. Use clearcoat 0.30-0.45 with coat roughness 0.20-0.28. Approximate transmitted light with a broad warm term driven by the key direction, the local normal and a thickness attribute. For normalized arc position s, ramp that term with smoothstep(0.45, 0.95, s), so most of it appears in the outer half. At peak, add about 5-10% of the lit body's brightness. If implemented through the emissive channel, gate it by illumination. No part is intrinsically luminous.
+
+CG failure. Constant-radius tubes give the ring a rubber-hose silhouette. The swelling, taper and blunt reverse hook each need to survive at thumbnail size.
+
+3. OUTER COROLLA TUBE AND CLUMP
+
+Structure and spacing. Four flowers are readable in the whole-plant panels. Build one tall central flower, two outward-leaning flank flowers, and one low front flower. A fifth small flower can sit behind the main clump when a fuller specimen is needed. Each visible stalk-like form is predominantly a long fused corolla tube. Its individual flower stalk is concealed at the base. The tubes emerge separately through a tight footprint about 0.35-0.45 wide.
+
+Shape. Use this outer profile for the hero flower, from the buried foot to the lip: (0.095, -1.64), (0.115, -1.43), (0.148, -1.15), (0.185, -0.84), (0.227, -0.54), (0.269, -0.29), (0.320, -0.10), (0.344, -0.025). Sweep this profile along a gently curved axis. The diameter expands continuously, with the strongest flare in the upper quarter. The section is close to circular, with 3-5% ovality. Carry 16 rounded outer ribs into the corresponding lobe roots. Give them a peak-to-trough depth of about 0.006 near the foot, 0.010 through the middle and 0.012 near the shoulder. Lower ribs can split visually into two or three fine longitudinal streaks. Keep the cut end below the rosette or dirt.
+
+Use the following layout. Heights are ground-to-lip and diameters include the curled lobes. Lean is the final tangent relative to vertical.
+
+    Central      height 1.72   diameter 1.00   lean 10-20°
+    Left flank   height 1.10   diameter 0.70   lean 28-38°
+    Right flank  height 1.27   diameter 0.78   lean 35-48°
+    Low front    height 0.65   diameter 0.49   lean 12-25°
+    Fifth        height 0.75   diameter 0.53   lean 20-35°
+
+Keep the first 20-30% of each tube comparatively upright, then arc the flank tubes away from the clump. Spread the four base centres within about 0.20 of the plant axis and stagger them in depth. Turn the hero mouth so an oblique camera can see into it while still reading the full tube. Angle the flank mouths away from one another. The low flower overlaps the base of the main tube in the frontal composition.
+
+Surface. Use #C8B598 at the foot, #D69A86 through the middle, and #CE7872 at the flare. Let grooves be 6-12% darker than crests. The foot has a muted ivory-wax finish. The upper tube takes on a warmer pink and slightly stronger grazing highlights. Roughness grades from about 0.53 at the foot to 0.36 near the flare. Use clearcoat 0.08-0.18. Add fine axial fibres at 0.002-0.005 spacing and use gentle irregularity in their contrast. Give the lit edge of the upper flare a small warm transmitted-light contribution, around one-third of the strength used at the lobe tips. The lower body has zero emission.
+
+Build. Use 96 angular segments and 28 longitudinal intervals with a rotation-minimizing frame along each curved axis. Close the lip with the inner mesh and share seam normals where the materials blend. Use the same angular rib phase outside, inside and at the lobe roots. Reuse geometry across flowers by passing scale, curve and rib phase as instance parameters, or build four static shells if that is simpler. Bake the narrow fibres into a reusable texture or compute them in the shader.
+
+CG failure. A straight cylinder with a flared collar misses both the continuous expansion and the way the entire tube bends from the rosette.
+
+4. BASAL ROSETTE AND GROUND CONTACT
+
+Leaves. Use 18-26 thick, narrow basal leaves, in two overlapping ranks around the clump. Place 10-14 outer leaves near the soil at roughly 25-36° intervals. Stagger 8-12 inner leaves between them. Outer blades run 0.48-0.75 long and 0.09-0.15 wide. Inner blades run 0.30-0.54 long and 0.075-0.12 wide. The longest outer leaves give the rosette a span of roughly 1.4-1.7. The inner rank rises between the tube bases, with a few tips reaching 0.40-0.53 above ground.
+
+Use these (normalized blade length, fraction of maximum full width) stations: (0.00, 0.25), (0.16, 0.55), (0.40, 0.92), (0.60, 1.00), (0.82, 0.70), (0.95, 0.35), (1.00, 0.00). Ease the tip into a rounded point. Use a shallow convex top and flatter underside, with maximum thickness 0.025-0.040. Taper thickness toward both ends. Outer blades rise 0.08-0.15 above their roots and then dip toward the dirt. Inner blades rise at 40-65° above horizontal and bend outward in the final third. Add 4-12° of twist and up to 0.008 of crosswise cupping. Roots overlap tightly and disappear between the tubes. Some inner blades cross in front of the pale tube feet. Several outer tips brush or vanish into small stones.
+
+Leaf surface and build. Use #505748 at the root, #687166 at mid-blade, and #788077 toward the tip. The dense mat of short trichomes contributes a silver-grey cast, approximately #96988A in lit areas. Set blade roughness to 0.78-0.90, clearcoat and emission to zero, and use a subdued neutral sheen. Use a swept mesh with 14 length intervals and 8 section vertices. Bake dense fuzz into the normal and roughness response, then use sparse instanced tapered hair cards mainly at silhouettes and across the upward-facing leaves seen in close-up. Use lengths of 0.003-0.009, slightly irregular directions, and about 1,200-1,800 cards for the whole rosette at close range. The hairs should catch grazing light and read as frost only at the smallest scale.
+
+Ground. Use a low, compact mineral surface. Under a patch 2.5 wide, scatter about 40-70 visible fragments, with a few larger pieces near the base. Use irregular flattened chips, typically 0.025-0.16 across and 25-45% as thick as they are wide. Sink most partially into the grit. Use angular, bevelled rocks with 16-40 triangles per variant, instanced with varied rotation. The colour range is #513A2D through #91664B, with darker stones around #363738. Roughness is 0.85-0.98, with zero clearcoat and zero emission. Give the leaf and tube insertions small contact shadows to anchor them in the cracks.
+
+CG failure. Smooth or uniformly green leaves erase the contrast between the dry, silver-grey rosette and the waxy coral flowers. Floating roots erase the sense of a plant growing through grit.
+
+5. LIGHT AND PRESENTATION
+
+Use a broad warm key above and slightly behind the plant, around 35-50° elevation and 35-55° off the camera axis. A light colour near #FFE3D7 gives the thin hooks their pale peach edges. Use a broad cooler sky fill near #B7C6D9 at roughly 25-40% of key illuminance. Keep frontal fill low enough to preserve the wine-red throat. The key should produce wide, soft highlights on the lobe shoulders, narrow glints on occasional lips, and a thin silver edge on the leaf fuzz.
+
+For the habitat view, put the camera just above the ground and look slightly down into the taller mouths. Focus on the front edge and first third of the hero throat. For the axial close-up, keep the full rim and several inner ribs resolved. For the base detail, focus on the tube insertions and inner leaves. Place warm sky and cooler rock silhouettes well behind the plant, with enough separation for pronounced depth of field. Keep bloom subtle enough that the brightest hook retains a clean contour. The upper-left and upper-middle panels establish the clump silhouette, the upper-right establishes the open throat, the lower-left establishes the contracted pose, the lower-middle isolates the taper and lobe curl, and the lower-right establishes the rosette and ground contact.
+
+At the resolutions above, five complete flower shells and their lobes fit comfortably below 140,000 triangles. Leaves and close-range fuzz bring the plant close to roughly 145,000-155,000 triangles, depending on lip tessellation. Use one opaque shading pass for the flowers and confine alpha-tested geometry to the hair detail. Actual frame rate will also depend on shadow cost, screen coverage and the depth-of-field pass.
+
+EIGHT RECOGNITION FEATURES, IN ORDER
+
+1. A deep, wine-red throat with visible ribs. Common error. Putting a flat black disk just behind the lip.
+2. One ring of about sixteen thick lobes that hook outward and down. Common error. Using straight radial petals.
+3. Lobe roots that merge directly into the ribbed corolla. Common error. Leaving a visible seam around each attachment.
+4. Pale, translucent-looking tips over fleshy salmon shoulders. Common error. Giving the entire ring uniform glassy transmission.
+5. A long, curved tube that widens progressively from foot to mouth. Common error. Adding a trumpet bell to a straight, narrow stalk.
+6. Continuous longitudinal ribs and fibres. Common error. Applying broad painted stripes to an otherwise smooth tube.
+7. Four differently sized flowers with one tall leader and a low front bloom. Common error. Duplicating the same flower at equal height around a circle.
+8. A compact, fuzzy grey-green rosette tucked through the tube bases. Common error. Using glossy green leaves that splay out below the clump.

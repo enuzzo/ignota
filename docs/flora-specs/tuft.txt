@@ -1,0 +1,111 @@
+TUFT
+
+Use the largest head's full diameter as D = 1.00, measured in 3D across the outer ray tips. Keep D fixed for the whole plant. For the head profiles, r is distance from the head axis and z is height along it. Set z = 0 at the stalk-to-head junction. Use n = 0 to 1 along each part from attachment to tip. The image shows the near face and enough of the back rim to establish a shallow bowl. Counts and anatomy on the hidden side are modelling estimates.
+
+1. CENTRE OF THE LARGE HEAD
+
+Luminous throat and internal lobes. The closest botanical analogue is a floral disc on a receptacle, with a few enlarged central lobes. Make one softly domed floor, 0.17 D across, with three lobes. Two should read from the reference view, with the third partly hidden. Place them at roughly 110°, 225° and 345° around the axis, at r = 0.028 to 0.045 D. Leave open luminous floor between them.
+
+Floor profile, in (r, z): (0, .073), (.022, .077), (.045, .084), (.062, .097), (.078, .110), (.087, .115). Give the floor a wall 0.005 to 0.008 D thick. The lobes are soft, asymmetrical tongues, 0.055 to 0.10 D long and 0.006 to 0.011 D thick. For each tongue, use (n, full width in D): (0, .010), (.22, .020), (.50, .024), (.78, .019), (1, .006). Give the lengthwise section a slight S curve and the cross-section a flattened oval. The tips lean inward or sideways by 10° to 25°. Their rounded faces catch light while one side of each lobe stays pink enough to interrupt the white centre.
+
+Floor colour from buried base to middle to exposed edge: #FF5C9D, #FFC7DB, #FFF2E9. Lobe colour: #FF507E, #FF94BB, #FFD0E6. Use roughness .33 to .40, clearcoat .15 and clearcoat roughness .28. Give the floor warm-white emission mixed with pink, peaking at 3.0 to 4.5 in scene-linear strength around r = .035 to .065 D. Keep the lobes at .25 to .75 so their silhouettes survive bloom. The floor is softly translucent at the thin edge. Its centre supplies most of the apparent light. Keep the surface smooth at this scale.
+
+Build the floor with a 32-segment lathe and the lobes with one instanced 8-by-6 swept mesh. Sink the lobe roots into the floor by .006 D. Let the first ray roots overlap the floor's outermost .015 D. Avoid a spherical white bulb or a dense cluster of stamens. The image needs a broad white throat with a few pink shapes still legible inside it.
+
+2. RECEPTACLE AND ATTACHMENT
+
+The pink piece directly under the throat is the flared receptacle, with a shallow scalloped collar where the outer rays join. Make it continuous around the axis with six or seven low scallops. Its widest section is about .24 D across. The stalk enters through a narrow neck about .035 D across.
+
+Outer profile, in (r, z): (.016, -.011), (.017, .012), (.027, .033), (.052, .050), (.084, .068), (.117, .087), (.107, .104). Roll the outer edge inward over .008 to .012 D. Use a wall .006 to .010 D thick. Undulate the lip vertically by .007 to .012 D, with uneven scallop depths. Pull the near scallop down slightly so the camera sees a strip of the pink underside. The stalk centreline enters the neck on-axis and continues .015 D inside it. The cup encloses the stalk tip. Ray roots sit inside the upper collar, with some spreading over its near edge.
+
+Colour from neck to shoulder to rolled lip: #CB5379, #F772A2, #FFB6D1. Use roughness .35, clearcoat .20 and clearcoat roughness .25. Start emission at .08 at the neck, rise to .25 at the shoulder and .55 at the inner lip. Keep the exterior pink, with fine lengthwise striations at most. Light from the throat should appear to pass through the lip and fade quickly down the neck.
+
+Build a 40-segment lathe with the scallop displacement ramping in above z = .05 D. Align the lathe axis with the stalk's terminal tangent. Reuse the lathe for the other heads. Avoid a straight stalk ending at the underside of a flat radial disc. The narrow insertion, outward flare and rolled lip make the joint readable from below.
+
+3. RAYS
+
+Each conspicuous ray is closest to a modified corolla lobe. Build it as a long, shallow channel that broadens toward the tip. Near the throat it looks almost like a thin strap. The distal third curves into a little open scoop, with two rounded shoulders and a thickened terminal rim. The cyan outline and the shadow inside some tips give them a trumpet-like appearance. Model an open channel throughout, with a deeper distal scoop on a minority of rays. Its concave face generally looks up and toward the head axis.
+
+Use 32 to 40 rays, with 36 as the starting count. Place 23 to 26 long rays in the outer rank, 8 to 11 shorter rays staggered inside them, and 2 to 4 low reflexed rays around the front and sides. Outer angular spacing averages 14° to 16°, with ±2.5° of jitter. The inner rays sit roughly half an outer spacing off the nearest outer root, with visibly uneven gaps. Outer roots begin around r = .075 to .10 D and overlap across their first .04 to .07 D of length. At the perimeter, keep gaps of roughly .01 to .04 D between many adjacent lips. Allow a few overlaps in projection. The short rank fills holes near the throat and stops well inside the outer rim.
+
+Representative long-ray centreline, in (r, z): (.076, .091), (.116, .111), (.174, .149), (.246, .201), (.321, .256), (.396, .307), (.458, .338), (.487, .330). The last point gives a mild recurve. Across the population, vary the outer tip radius from .43 to .50 D and tip height from .25 to .37 D. Shorten and steepen some inner rays so their tips land at r = .26 to .38 D and z = .22 to .32 D. On the low reflexed rays, let the last quarter bend down by .03 to .06 D. These are the few lobes that hang below the bowl's visible outline.
+
+Full width along the ray, in (n, width in D): (0, .012), (.16, .019), (.36, .032), (.60, .047), (.78, .059), (.91, .067), (1, .057). Scale widths by .75 to 1.10 across the outer rank. Keep the wall .002 to .004 D thick through the blade and .004 to .007 D at the thickened lip. In cross-section, lift each side above the channel floor by about 8% of ray width at n = .25, 15% at .60 and 25% to 33% near .90. Ease the last corners into two round shoulders. Twist each ray 5° to 18° around its length, with either sign. A few lips can have one broad ripple, .002 to .004 D in amplitude. Preserve the simple paddle silhouette on most tips.
+
+Use a base hue of #FF91C1, midsection #B89EDF and body tip #739ECC. Tint the inner channel slightly warmer than the outside. Reserve #65E8FF for the exposed lip and occasional side-edge glints. The thin blade should transmit background colour most clearly from n = .45 to .90. The throat shows through the proximal rays as a white-pink blaze. As the rays leave the throat, the underlying teal background becomes legible again. Use roughness .21 to .29, clearcoat .32 to .45 and clearcoat roughness .19 to .24. Specular highlights should be narrow along the rolled edges and broader across the channel floor.
+
+Give each blade one faint longitudinal rib and two finer side striations. Add sparse pinprick grain, mostly in the outer half, with apparent diameters .0006 to .0015 D. Put this in roughness and faint normal variation. A handful of pinpoints can catch a brighter glint. The image's rounded, bright terminal shapes mostly belong to the rays themselves.
+
+Build three reusable ray meshes by sweeping an open U-section along editable centrelines. Use 14 length intervals and 10 across the section. Duplicate the sheet for the underside, reverse its normals and bridge the perimeter. Spend four to six bevel subdivisions locally around the distal lip. Target 700 to 850 triangles per ray. Instance the variants with per-instance length, width, twist variant and material tint. Store n and the across-channel coordinate in UVs. Rotate the rays about the head axis and give each one a small yaw adjustment so the channel follows its own arc.
+
+For WebGL2 and WebGPU, use a shared UV-driven thin-surface shader with physical-style specular and clearcoat. A practical starting point is a dithered depth-writing coverage pass, with effective opacity around .65 at the root, .28 to .40 in the blade and .65 to .80 on the lip. Use stable dithering and temporal resolve if available. On an overlapping sheet, the back face needs lower effective coverage than the front to keep the stack from turning opaque. Build the transmitted-light approximation from the throat direction, the ray normal and a warm tint. Add a much weaker cool rim term driven by grazing angle and the lip mask.
+
+Set warm ray emission to about 1.8 at n = 0, .85 at .25, .22 at .55 and .02 at 1, then modulate it by the ray's distance and orientation to the throat. Give the cyan lip a .10 to .30 emission contribution over the last .08 of n, strongest on the exposed back and side edges. Let actual specular and rim lighting provide most of its brightness. This keeps the outline crisp and the inner blade soft. Avoid straight neon tubes, solid glass rods, flat rectangles and full-length cyan emission. Each erases either the channel silhouette or the visible gradient through the material.
+
+4. STALK OF THE LARGE HEAD
+
+This is a peduncle. Make one long, slightly flattened tube with a distinct sweep and a supple final bend. Its visible length is about 1.48 to 1.62 D. Diameter tapers from .030 to .036 D just above the moss to .020 to .027 D through the middle and .025 to .032 D immediately under the pink neck. Use a cross-section aspect ratio of 1.10 to 1.25 and rotate the long axis gradually by about 30° along its length.
+
+For the reference view, let x be screen right, y be up and depth increase away from the camera. One centreline in (x, y, depth), relative to the stalk's emergence point, is (0, 0, 0), (-.018, .25, .01), (-.004, .55, .038), (.044, .83, .057), (.053, 1.06, .034), (-.022, 1.27, -.001), (-.137, 1.49, -.040). Fit a smooth spline. Blend the uppermost .09 to .12 D into the receptacle neck and let the terminal tangent set the head's natural tilt. Sink .06 to .10 D of the root below the moss. In the reference view, a paler neighbouring stalk crosses behind near the upper third of the main stalk. Give those stalks at least .07 D depth separation through the crossing.
+
+Colour from root to middle to neck: #A28A61, #BF8299, #F494BB. Use roughness .48 to .57, clearcoat .10 and clearcoat roughness .30. Add 6 to 9 soft longitudinal ridges only .001 to .002 D high and very sparse pale fibres. The stalk is waxy and mildly translucent on the light-facing side. Use emission of .03 through the middle, rising to .18 in the last 8% under the throat. Let the warm lift from the moss colour the lower section.
+
+Sweep an 8- to 10-sided tube along 24 to 32 rings using a parallel-transport frame. Give each stalk its own spline and reuse the tube generator, UV layout and shader. Keep the texture striation weaker than the broad shading. Avoid a uniformly thick, perfectly vertical cylinder or a bright line running the full length.
+
+5. GROUP OF STALKS AND HEADS
+
+Use six visibly open heads and up to two additional stalks whose upper ends are masked by overlap. The reference gives six readable open silhouettes. The group is a loose clump with separate emergence points spread over roughly 1.30 D in width and .60 D in depth. Keep the stems bare. The only shapes that suggest little leaves are the short reflexed lobes under some heads.
+
+Use these placements as a starting point. Coordinates give the head junction relative to the centre of the mound's top, as (screen x, height, depth) in D. Diameter remains relative to the largest head.
+
+- Main head at (0, 1.52, -.08), diameter 1.00. Keep the broad upright bowl and the brightest white-pink throat.
+- Left head at (-.64, 1.18, -.02), diameter .70 to .74. Lean the stalk left from a root near x = -.22. Use 26 to 32 rays with thinner straps, irregular tips and stronger coral in the throat.
+- Upper right head at (.42, 1.31, .04), diameter .58 to .64. Root it near x = .18 and lean it right. Tilt the bowl 18° to 26° outward so the near edge and the thinner, higher rays separate clearly.
+- Far right head at (.90, .83, .11), diameter .55 to .61. Root it near x = .55 and sweep outward strongly. Give it a shallow, orange-pink cup with a clean cyan upper rim and a silhouette wider than it is tall.
+- Rear low head at (.33, .68, .34), diameter .38 to .44. Place it behind the front stems. Let those stems cross its outline, leaving the upper cyan rim and warm throat exposed.
+- Small near-white head at (-.16, .59, -.21), diameter .27 to .32. Use 16 to 22 short, more reflexed rays. Give it a cream-white centre, thin cyan highlights and a pale, looping stalk. Preserve a dark gap around most of its outline.
+
+Use the same flared attachment on each head. Scale the collar with head diameter, then fit the neck to the actual stalk diameter. Vary stalk curves independently, with only two or three clear crossings in the reference view. Instance ray and lobe variants across heads, with lower ray counts and fewer mesh segments on smaller specimens. Dim the rear head and reduce its surface detail so the tall central bowl holds the first read. Avoid even height increments, roots converging to one hub or a uniform radial bouquet.
+
+6. BEAD-TIPPED FILAMENTS
+
+The closest analogue is a moss sporophyte with a seta and terminal capsule. Model 12 to 18 across the visible mound and its immediate edge. Place most singly, with a few loose pairs or trios. Common spacing is .12 to .28 D. Put two tall, pale filaments in the sheltered interior, with cool tips. Scatter lower coral-red tips around the left and front margins and put one conspicuous orange bead on a longer stalk at the right edge.
+
+Short peripheral filaments reach .05 to .19 D. The prominent right one reaches .32 to .39 D and the inner pale pair .35 to .48 D. Shaft diameter is .005 to .011 D. Capsule width is .025 to .050 D and capsule height is .032 to .060 D. Give the shaft a gentle bend with (n, lateral offset divided by shaft length): (0, 0), (.24, .018), (.52, .052), (.79, .106), (1, .145). Randomise bend direction and halve the displacement on the straighter interior stalks.
+
+Use a capsule profile in fractions of capsule height, in (r, z): (.03, 0), (.23, .08), (.39, .25), (.43, .52), (.34, .78), (.16, .95), (0, 1). Make a few coral beads more spherical and offset the capsule axis 6° to 15° from the shaft tangent. Seat the shaft .004 to .008 D inside the capsule. Bury the root .015 to .04 D in the moss.
+
+Shaft colour from base to middle to tip: #716345, #BD9B65, #E6BE80. Coral capsule from lower pole to middle to crown: #AB3150, #F54857, #FF8B76. Use amber #B34E36, #E77B45, #FFC078 for the large right bead, and muted teal #4E847B, #74B8B2, #A8D8D1 for the pale pair. Use roughness .46 and clearcoat .08 on shafts, .27 to .35 and clearcoat .22 on capsules. Give capsules a softly translucent shoulder with a small specular highlight. Add subtle grain on the largest capsule only. A few red capsules may emit .5 to 1.3 through the upper half. Keep the right amber one around .15 to .35 and let the cool pair pick up the scene lights.
+
+Instance 6-sided shaft variants with 8 length intervals and 10- to 12-segment capsule lathes. Keep their colour and brightness variation broad enough to read through depth of field. Avoid a ring of identical glowing dots and perfectly straight pins.
+
+7. MOSS MOUND
+
+The base resembles a dense cushion of fine moss and microbial-looking granules over damp soil. Use one irregular substrate about 2.2 to 2.6 D wide and 1.4 to 1.8 D deep. Give it 4 to 6 overlapping hummocks, each .20 to .55 D wide. The central hummocks rise .20 to .34 D above the surrounding soil. Cut narrow shadowed gutters between them and bury the stalk roots at different levels.
+
+A representative hummock section, in (radius divided by hummock radius, height divided by hummock height): (0, .95), (.19, 1), (.38, .90), (.58, .70), (.76, .43), (.90, .17), (1, 0). Stretch each hummock along a different horizontal direction by 10% to 40%. Give its sides an irregular crunch with .008 to .020 D of relief. Use irregular clusters of .003 to .009 D tips at the crest, grading to denser, smaller grain on the slopes. Add a few thin root strands half-buried along the foreground gullies.
+
+Colour from shadowed foot to shoulder to sunlit-looking crest: #3D292A, #77602F, #B79A42. Tint the right hummock #65383E through #A05256 and let warm light produce the amber flecks around the stalk roots. Use roughness .72 to .88, clearcoat .02 to .07, and darken the underlying soil to #272026. Keep diffuse grain dominant. Give fewer than 1% of visible particles a moist glint or weak amber emission. The illuminated patches at the roots need broad light falloff around a few local hot spots.
+
+Build a low-poly sculpted mound with 2,000 to 4,000 triangles. Break up its silhouette with 900 to 1,400 instanced 8- to 12-triangle tuft or grain meshes, concentrated on exposed crests and around the base of stems. Use a fine roughness and normal map for the material between instances. Match the mesh grain colour to the substrate at the point of attachment. Avoid a uniform green carpet, evenly spaced spheres or a glitter layer with no shadowed gaps.
+
+8. LIGHT AND FINAL FRAME
+
+Use a close camera with a long-lens feel, roughly 70 to 95 mm full-frame equivalent. See the mound from slightly above while looking up into the underside of the tallest head. Angle the main head about 8° to 14° toward the camera so its throat and underside are both apparent. Focus on the front and middle of the central bowl, with enough depth of field to keep the rear cyan rim coherent. Let the far low head and the closest foreground soften. Put scattered teal bokeh well behind the group against near-black blue-green, around #03131D.
+
+Use a cool cyan back and upper rim source from behind the plant, a low warm amber source across the moss, and a weak soft pink-neutral fill from the camera side. Keep the broad stalk shadows intact. The cyan source should pick out the exposed edges of the long rays even with ray emission reduced. The reference gives the main throat a white core, then pink, violet and cool blue in that order as the eye follows a ray outward. The smaller heads lean more coral and orange.
+
+Fake the throat's local light with a head-local falloff in adjacent ray, cup and stalk shading. A small shared warm light or a baked vertex-colour patch can give the moss its amber lift. With linear values before tone mapping, start bloom around a threshold of 1.0 to 1.2. Keep the tight glow radius roughly .015 to .035 D at the main head and let only the throat breach the threshold over a broad area. Keep a dark channel between adjacent cyan lips. Raise exposure until the centre clips in a small patch, then check that the pink lobes, collar underside and distal channels still have shape.
+
+With full-detail geometry on the central head and reduced tessellation on the small heads, a practical starting budget is 120,000 to 160,000 triangles for the plant and under 1,700 instances. Most of the triangles belong to the ray shells. If the frame is over budget, reduce background depth-of-field cost and small-head ray subdivisions before simplifying the large head's rolled lips.
+
+EIGHT RECOGNITION FEATURES, RANKED
+
+1. Open, scoop-shaped ray tips with cyan rolled edges. Common error is building them as solid rods with glowing caps.
+2. White-pink throat fading into translucent violet-blue blades. Common error is applying equal emission along the entire ray.
+3. A bowl made from staggered rays at several heights. Common error is copying one petal onto a single flat ring.
+4. Pink collar visibly wrapping the stalk, with a narrow neck and a flared underside. Common error is attaching the stalk directly to a disc.
+5. Crisp cool edges with dark gaps and readable material between them. Common error is letting bloom merge the edges into a continuous halo.
+6. Long, bare stalks with independent curves and selective crossings. Common error is giving the cluster straight stems of evenly stepped heights.
+7. Sparse beads at different heights and brightnesses. Common error is distributing identical red lights evenly around the base.
+8. Granular amber moss rising in separate hummocks, with deep gaps at soil level. Common error is covering the entire mound with one smooth, evenly lit material.
