@@ -83,6 +83,8 @@ export const flora = {
   calyxPer: uniform(1),
   /** The glowing bead band at the top of a stalk (1), or a plain stalk under a head (0). */
   stalkTip: uniform(1),
+  /** Wax shapes darken to the maw colour at their far end (a throat), 0 to 1. */
+  throat: uniform(0),
   /** Heads before this index are mature (blue); the rest young (warm), the garden sorts them so. */
   matureHeads: uniform(1),
 };
@@ -148,9 +150,10 @@ function waxMaterial(): FleshMaterial {
   const ribs = sin((uv() as N).x.mul(Math.PI * 2 * 14)).mul(0.5).add(0.5).mul(0.4);
   // Paler on the ribs, flushed towards the far end of the shape (the throat, the tip).
   const base = mix(flora.wax as N, flora.flush as N, smoothstep(0.45, 1, v).mul(0.7));
+  const deep = mix(base, (flora.maw as N).mul(0.7), smoothstep(0.7, 0.92, v).mul(flora.throat));
   // Bloom: a dusting of wax, paler and drier in patches, rubbed off along the rib crests.
   const bloom = smoothstep(-0.2, 0.5, mx_noise_float((positionGeometry as N).mul(60))).mul(float(1).sub(ribs.mul(0.6))).mul(micro.on);
-  m.colorNode = mix(base.mul(ribs.mul(0.12).add(0.9)).mul(float(1).add(tone(3.3).mul(0.1))), base.mul(1.1).add(0.035), bloom.mul(0.45));
+  m.colorNode = mix(deep.mul(ribs.mul(0.12).add(0.9)).mul(float(1).add(tone(3.3).mul(0.1))), deep.mul(1.1).add(0.035), bloom.mul(0.45));
   m.roughnessNode = float(0.5).add(bloom.mul(0.25));
   m.sheen = 0.6;
   m.sheenRoughness = 0.5;

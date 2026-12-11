@@ -125,6 +125,9 @@ function stageHabitat(genome: Genome) {
   controls.maxPolarAngle = Math.PI / 2 - 0.08;
   // A garden may ask for its own camera height (the desert maw is shot from the ground).
   camera.position.copy(controls.target).add(garden?.view ?? LAND_VIEW);
+  // Each land subject is framed afresh: a zoom the last one's nearest distance clamped (a small desert
+  // plant) must not push the next one back until its ground ends in a disc.
+  zoom = 1;
   placeCamera();
 }
 
