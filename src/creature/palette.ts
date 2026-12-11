@@ -73,6 +73,21 @@ function naturalHue(gene: number): number {
   return 350;
 }
 
+/** Above this glow the accents turn neon (about one creature in five). */
+const NEON_GLOW = 0.8;
+/** Neon hues: magenta, violet, electric blue, cyan, green, chartreuse, coral. */
+const NEON = [330, 300, 265, 200, 150, 120, 30];
+
+/** Top of the sea backdrop, OKLCH (lightness, chroma, hue), dark and pale water. Level 0 is the
+ * backdrop before 2026-12-11; `?mare=` picks a level while the owner compares (temporary). */
+const SEA = [
+  { night: [0.33, 0.07, 238], day: [0.74, 0.028, 228] },
+  { night: [0.4, 0.095, 232], day: [0.8, 0.05, 224] },
+  { night: [0.47, 0.115, 228], day: [0.85, 0.07, 220] },
+] as const;
+const seaQuery = typeof location !== 'undefined' ? Number(new URLSearchParams(location.search).get('mare') ?? NaN) : NaN;
+const seaLevel = seaQuery >= 0 && seaQuery < SEA.length ? Math.floor(seaQuery) : 1;
+
 /**
  * Colours chosen the way a photographer would dress a set, not a colour wheel: the flesh is
  * pale and quiet (cream, blush, ivory, pale mint), a second colour carries the pattern, a
@@ -97,13 +112,23 @@ export function buildPalette(gene: PaletteGene): Palette {
   const mark = oklch(light - (deep ? 0.2 : 0.26), Math.min(0.1, chroma * 1.4 + 0.04), markHue);
   // Opaque white pigment, faintly warmed or tinted by the flesh, as in real white lines.
   const pale = oklch(0.95, 0.012 + gene.chroma * 0.01, fleshHue);
-  const tip = oklch(0.78 + gene.glow * 0.1, 0.07 + gene.glow * 0.07, naturalHue(gene.hue + tipTurn));
+  let tip = oklch(0.78 + gene.glow * 0.1, 0.07 + gene.glow * 0.07, naturalHue(gene.hue + tipTurn));
   // Light that has crossed tissue comes out warm, towards the reds of blood and carotenoids.
   const warm = hue > 180 && hue < 330 ? hue + 0.5 * (((390 - hue) % 360) - 0) : hue + 0.5 * (((30 - hue + 540) % 360) - 180);
   const inner = oklch(0.6, 0.13, warm);
+  // Now and then (the brightest-glowing fifth) the accents go neon, as in the fluorescent
+  // proteins of corals and the structural colours of comb jellies: the flesh stays pale, the
+  // tips and the livery take one electric hue at the edge of the gamut.
+  let neonMark = mark;
+  if (gene.glow > NEON_GLOW) {
+    const n = NEON[Math.floor(((((gene.hue + tipTurn) % 360) + 360) % 360) / 360 * NEON.length) % NEON.length];
+    tip = oklch(0.84, 0.32, n);
+    neonMark = oklch(Math.max(light - 0.22, 0.55), 0.24, (n + markTurn * 0.25 + 360) % 360);
+  }
   // Deep ocean water when dark: blue, lit from above and sinking to near black at the edges.
-  // When pale, a cool open water, blue-grey rather than studio paper.
-  const backdrop = gene.night ? oklch(0.33 + gene.glow * 0.04, 0.07, 238) : oklch(0.74 + gene.glow * 0.03, 0.028, 228);
+  // When pale, open water: a clear light blue near the surface, blue-grey below.
+  const sea = SEA[seaLevel];
+  const backdrop = gene.night ? oklch(sea.night[0] + gene.glow * 0.04, sea.night[1], sea.night[2]) : oklch(sea.day[0] + gene.glow * 0.03, sea.day[1], sea.day[2]);
   const backdropEdge = gene.night ? oklch(0.15, 0.05, 252) : oklch(0.56, 0.035, 234);
-  return { skin, mark, tip, pale, inner, backdrop, backdropEdge, night: gene.night };
+  return { skin, mark: neonMark, tip, pale, inner, backdrop, backdropEdge, night: gene.night };
 }
