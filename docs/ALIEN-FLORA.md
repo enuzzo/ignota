@@ -136,3 +136,19 @@ Family 5 (eyes) adds an eye organ to these later; family 6 is a palette and a ma
 Motion, always slow: petals breathe open and closed over eight to twelve seconds, stalks turn
 their cups a few degrees as if tracking, the jaw opens over several seconds and closes in a
 quarter of a second, then rests.
+
+## Why the first gardens read cheap (2026-12-11)
+
+Stills of one seed per family next to the references showed five faults, in order of weight:
+
+1. **Scale and framing.** The frame held the whole garden, so each plant was a small object in
+   a wide shot, with the ground's relief as large as the plant. The references fill two thirds
+   of the frame with one specimen. Now only the hero is framed; the others stand far behind.
+2. **Light.** Glowing plants were lit like a forest floor at noon, so the glow read as paint.
+   The references are night shots where the plant is the lamp; the desert maws are low sun.
+3. **Paper.** Petals, leaves and jaw lobes had no thickness: at grazing angles they folded into
+   hard creases and their edges cut like card. Real petals and lobes have a body that rounds
+   over at the margin, and that rim is where light leaks.
+4. **Facets and repetition.** Bead heads were swept on eight-sided tubes, pitchers had kinks
+   between profile points, and every petal of a garden was the same surface.
+5. **Flat matter.** Colour only, no frost, glands, bloom or veins at the scale a macro lens sees.

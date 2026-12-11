@@ -46,8 +46,10 @@ export function refreshLand() {
  * Puts the set on land for a creature of radius `radius` whose lowest point at rest is at
  * `lowest` (group space, upright). `surfaceUnit` picks the ground; `key` seeds its relief.
  */
-export function enterLand(palette: Palette, radius: number, lowest: number, surfaceUnit: number, seed: number, shadowSize: number): Surface {
+export function enterLand(palette: Palette, radius: number, lowest: number, surfaceUnit: number, seed: number, shadowSize: number, rigFor?: keyof typeof LAND_RIGS): Surface {
   if (savedKeyColour === null) savedKeyColour = key.color.getHex();
+  // A subject may ask for its own light (glowing flora at night, desert maws in low sun).
+  rigName = forced ?? rigFor ?? 'A';
   reach = radius;
   const r = rig();
   setStudio({ ...palette, night: false });

@@ -10,6 +10,7 @@ import { FOCUS_RANGE, frameHeight, moteField, post, renderFrame, shapeAperture }
 import { camera, fitShadow, initStage, isWebGPU, renderer, scene, setStudio } from './render/stage';
 import { SURFACES, type Surface } from './render/ground';
 import { enterLand, land, LAND_VIEW, leaveLand, refreshLand, updateLand } from './render/landStage';
+import { gardenStage } from './flora/garden';
 import { initUi, setSpecimen, showLens, showReticle } from './ui/ui';
 import { composePlate } from './ui/plate';
 import { setFlesh } from './creature/flesh';
@@ -105,8 +106,11 @@ function stageHabitat(genome: Genome) {
   let lowest = Infinity;
   for (const p of creature.outline) lowest = Math.min(lowest, p.y);
   const named = SURFACES.indexOf(query.get('suolo') as Surface);
-  const surfaceUnit = named >= 0 ? (named + 0.5) / SURFACES.length : genome.habitat.surface;
-  enterLand(creature.palette, creature.reach, lowest, surfaceUnit, genome.seeds[0], shadow);
+  // A garden chooses its ground and light by family (flora/garden.ts gardenStage).
+  const garden = creature.plan === 'flora' ? gardenStage : null;
+  const own = garden ? SURFACES.indexOf(garden.surface) : -1;
+  const surfaceUnit = named >= 0 ? (named + 0.5) / SURFACES.length : own >= 0 ? (own + 0.5) / SURFACES.length : genome.habitat.surface;
+  enterLand(creature.palette, creature.reach, lowest, surfaceUnit, genome.seeds[0], shadow, garden?.rig);
   // Air, not water: a few specks of dust and pollen, hardly moving.
   moteField.setCount(6 + 30 * genome.habitat.air);
   moteField.uniforms.level.value = 0.25;

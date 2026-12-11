@@ -181,3 +181,147 @@ export function tooth(length: number, radius: number, hook: number): BufferGeome
   }
   return sweep(pts, radii, 7);
 }
+
+// ---------------------------------------------------------------------------------------
+// Second generation (2026-12-11): shapes with real thickness and smooth curvature. A petal
+// photographed at macro range is never a sheet of paper: it has a body that rounds over at
+// every margin, and that rounded rim is where light leaks and the edge glows.
+
+/** A smooth point along a polyline by Catmull-Rom, t in 0..1 over the whole path. */
+export function along(points: Vector3[], t: number, out: Vector3): Vector3 {
+  const n = points.length - 1;
+  const f = Math.min(Math.max(t, 0), 1) * n;
+  const i = Math.min(Math.floor(f), n - 1), s = f - i;
+  const p0 = points[Math.max(i - 1, 0)], p1 = points[i], p2 = points[i + 1], p3 = points[Math.min(i + 2, n)];
+  const s2 = s * s, s3 = s2 * s;
+  const w0 = -0.5 * s3 + s2 - 0.5 * s, w1 = 1.5 * s3 - 2.5 * s2 + 1, w2 = -1.5 * s3 + 2 * s2 + 0.5 * s, w3 = 0.5 * s3 - 0.5 * s2;
+  return out.set(
+    p0.x * w0 + p1.x * w1 + p2.x * w2 + p3.x * w3,
+    p0.y * w0 + p1.y * w1 + p2.y * w2 + p3.y * w3,
+    p0.z * w0 + p1.z * w1 + p2.z * w2 + p3.z * w3,
+  );
+}
+
+/** A tube through control points, resampled smoothly to `rows` rings, radius by a profile of t. */
+export function smoothTube(control: Vector3[], radius: (t: number) => number, rows = 32, radial = 14): BufferGeometry {
+  const pts: Vector3[] = [], radii: number[] = [];
+  for (let j = 0; j <= rows; j++) {
+    const t = j / rows;
+    pts.push(along(control, t, new Vector3()));
+    radii.push(Math.max(radius(t), 1e-5));
+  }
+  return sweep(pts, radii, radial);
+}
+
+/** Extra shape of a second-generation sheet: an irregular margin and a lopsided outline. */
+export interface SlabShape extends SheetShape {
+  /** Thickness at the middle, world units at scale 1. */
+  thick: number;
+  /** Seed of this variant's own irregularity, and how strong it is (0 none). */
+  seed?: number;
+  jitter?: number;
+  /** Ribs along the sheet (grooves under the surface), count and depth as a share of the thickness. */
+  grooves?: number;
+  groove?: number;
+  /** Swell of the middle away from the cup (a shell rather than a folded leaf), share of the length. */
+  dome?: number;
+}
+
+/** sheetPoint with a variant's irregularity: a margin that rises and falls, an outline a little lopsided. */
+function slabMid(s: SlabShape, u: number, v: number, out: Vector3): Vector3 {
+  const j = s.jitter ?? 0;
+  if (j === 0) {
+    sheetPoint(s, u, v, out);
+    if (s.dome) out.z -= s.dome * s.length * Math.sin(Math.PI * v) * (1 - (u * 2 - 1) ** 2);
+    return out;
+  }
+  const k = s.seed ?? 0;
+  const x = u * 2 - 1;
+  // Lopsided: one half a little wider, the tip a little off the middle.
+  const lop = 0.08 * j * Math.sin(k * 3.7);
+  const u2 = Math.min(Math.max(0.5 + (x + lop * (1 - x * x)) * 0.5, 0), 1);
+  sheetPoint(s, u2, v, out);
+  // A margin that rises and falls irregularly (two incommensurate waves), only near the edge.
+  const edge = Math.abs(x) ** 2.2 * Math.min(1, v * 2.5);
+  const wave = Math.sin(v * (5.3 + 2 * Math.sin(k)) * Math.PI + k * 5.1 + x * 1.3) + 0.55 * Math.sin(v * 13.1 * Math.PI + k * 2.3 - x * 2);
+  out.z += j * s.width * 0.06 * edge * wave;
+  // The whole blade warps gently, so no two petals lie in the same surface.
+  out.z += j * s.width * 0.05 * Math.sin(v * Math.PI * 1.3 + k) * x;
+  if (s.dome) out.z -= s.dome * s.length * Math.sin(Math.PI * v) * (1 - x * x);
+  return out;
+}
+
+/**
+ * A sheet with a body: the mid surface of `sheetPoint` thickened along its normal, the thickness
+ * falling off as a half-ellipse towards each margin and the tip, so the edge rounds over instead
+ * of cutting. Built as one ring per row (top face across, then back underneath), so the rim is
+ * smooth-shaded. uv.x runs across (0..1 on both faces), uv.y from root to tip; the attribute
+ * `face` is 1 on the upper face (the side the cup opens to, +z) and 0 underneath.
+ */
+export function slab(s: SlabShape, across = 22, along_ = 28): BufferGeometry {
+  const ring = across * 2;
+  const rows = along_;
+  const count = (ring + 1) * (rows + 1);
+  const positions = new Float32Array(count * 3), uvs = new Float32Array(count * 2), face = new Float32Array(count);
+  const p = new Vector3(), a = new Vector3(), b = new Vector3(), c = new Vector3(), d = new Vector3(), n = new Vector3();
+  const e = 1e-3;
+  for (let j = 0; j <= rows; j++) {
+    // Rows denser towards the tip, where the outline closes.
+    const v = Math.sin((j / rows) * Math.PI * 0.5) * 0.999 + 0.0005;
+    for (let i = 0; i <= ring; i++) {
+      const top = i <= across;
+      const k = top ? i : ring - i;
+      // Columns denser at the margins, where the rim turns.
+      const u = 0.5 - 0.5 * Math.cos((k / across) * Math.PI);
+      slabMid(s, u, v, p);
+      slabMid(s, Math.min(u + e, 1), v, a); slabMid(s, Math.max(u - e, 0), v, b);
+      slabMid(s, u, Math.min(v + e, 1), c); slabMid(s, u, Math.max(v - e, 0), d);
+      n.crossVectors(a.sub(b), c.sub(d));
+      if (n.lengthSq() < 1e-14) n.set(0, 0, 1);
+      n.normalize();
+      const x = u * 2 - 1;
+      const grooves = s.grooves ?? 0;
+      const groove = grooves > 0 ? 1 - (s.groove ?? 0) * (0.5 + 0.5 * Math.cos(x * grooves * Math.PI)) : 1;
+      const h = s.thick * 0.5 * Math.sqrt(Math.max(0, 1 - x * x)) * Math.sqrt(Math.max(0, 1 - v ** 6)) * Math.min(1, Math.sqrt(v * 12)) * groove * (1 - 0.35 * v);
+      p.addScaledVector(n, top ? h : -h);
+      const q = j * (ring + 1) + i;
+      positions.set([p.x, p.y, p.z], q * 3);
+      uvs.set([u, v], q * 2);
+      face[q] = top ? 1 : 0;
+    }
+  }
+  const index: number[] = [];
+  for (let j = 0; j < rows; j++) for (let i = 0; i < ring; i++) {
+    const q = j * (ring + 1) + i;
+    index.push(q, q + 1, q + ring + 1, q + 1, q + ring + 2, q + ring + 1);
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(positions, 3));
+  g.setAttribute('uv', new BufferAttribute(uvs, 2));
+  g.setAttribute('face', new BufferAttribute(face, 1));
+  g.setIndex(index);
+  g.computeVertexNormals();
+  seamNormals(g, ring, rows);
+  return g;
+}
+
+/**
+ * A smooth surface of revolution: the profile interpolated by Catmull-Rom to `rows` rings,
+ * with optional ribs (`ribs` lobes, `depth` as a share of the radius) that fade at both ends.
+ */
+export function smoothLathe(profile: [number, number][], rows = 40, radial = 48, ribs = 0, depth = 0): BufferGeometry {
+  const ctrl = profile.map(([r, y]) => new Vector3(r, y, 0));
+  const q = new Vector3();
+  return grid(radial, rows, (s, v, out) => {
+    along(ctrl, v, q);
+    const a = s * Math.PI * 2;
+    const rib = ribs > 0 ? 1 + depth * Math.cos(a * ribs) * Math.sin(Math.PI * Math.min(Math.max(v, 0), 1)) ** 0.5 : 1;
+    out.set(Math.cos(a) * q.x * rib, q.y, Math.sin(a) * q.x * rib);
+  }, true);
+}
+
+/** A thin filament along +y with a gentle bow, tapering, its tip rounded (no bead: heads are their own mesh). */
+export function filament(length: number, radius: number, bow: number, radial = 6): BufferGeometry {
+  const ctrl = [0, 0.33, 0.66, 1].map((t) => new Vector3(0, length * t, bow * length * t * t));
+  return smoothTube(ctrl, (t) => radius * (1 - 0.5 * t) * (t > 0.96 ? Math.sqrt(Math.max(0, 1 - ((t - 0.96) / 0.04) ** 2)) : 1), 14, radial);
+}

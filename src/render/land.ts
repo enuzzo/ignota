@@ -1,5 +1,5 @@
 import { Color, Vector3 } from 'three/webgpu';
-import { float, mix, mx_fractal_noise_float, screenUV, smoothstep, uniform, vec3 } from 'three/tsl';
+import { float, floor, fract, hash, length, mix, mx_fractal_noise_float, screenSize, screenUV, smoothstep, uniform, vec2, vec3 } from 'three/tsl';
 import { sRGBTransferEOTF, sRGBTransferOETF } from 'three/tsl';
 import type { N } from '../tsl';
 
@@ -29,9 +29,11 @@ export interface LandRig {
   low: string;
   high: string;
   blot: string;
+  /** Round out-of-focus discs of distant points of light in the backdrop, 0 none to 1 many. */
+  discs?: number;
 }
 
-export const LAND_RIGS: Record<'A' | 'B' | 'C', LandRig> = {
+export const LAND_RIGS: Record<'A' | 'B' | 'C' | 'N', LandRig> = {
   // Overcast forest floor: a big soft light from above, a green bounce, leaves behind.
   A: {
     keyFrom: new Vector3(-2.5, 8, 2.5), keyDistance: 6, keySize: 5, keyLight: 4.6, keyColour: '#f3f5fb',
@@ -53,18 +55,28 @@ export const LAND_RIGS: Record<'A' | 'B' | 'C', LandRig> = {
     sky: '#000000', bounce: '#000000', fill: 0,
     low: '#06080a', high: '#141a12', blot: '#23301c',
   },
+  // Night (2026-12-11, for glowing flora): faint cold moonlight from above and behind, the plant
+  // its own lamp, the far ground a deep blue-green with soft cyan blotches of other glowing life.
+  N: {
+    keyFrom: new Vector3(-1.5, 6, -3), keyDistance: 6, keySize: 3, keyLight: 2, keyColour: '#9db4ff',
+    backFrom: new Vector3(2.5, 3, -6), backLight: 1.6, environment: 0.14,
+    sky: '#22365a', bounce: '#0c1418', fill: 0.3,
+    low: '#04080c', high: '#0c1f2a', blot: '#1f6470', discs: 1,
+  },
 };
 
 export const landBackdrop = {
   low: uniform(new Color()),
   high: uniform(new Color()),
   blot: uniform(new Color()),
+  discs: uniform(0),
 };
 
 export function setLandBackdrop(rig: LandRig) {
   landBackdrop.low.value.set(rig.low);
   landBackdrop.high.value.set(rig.high);
   landBackdrop.blot.value.set(rig.blot);
+  landBackdrop.discs.value = rig.discs ?? 0;
 }
 
 /**
@@ -81,5 +93,16 @@ export function landBackdropNode(): N {
   const n = (mx_fractal_noise_float as N)(vec3(uv.x.mul(2.2), uv.y.mul(1.6), 7.7), 2).mul(0.5).add(0.5);
   const blots = smoothstep(0.55, 0.85, n).mul(up).mul(0.6);
   const base = mix(low, high, up.mul(float(0.85)));
-  return (sRGBTransferEOTF as N)(mix(base, blot, blots));
+  // Discs: one at most per cell of a loose grid, each a soft-edged circle a little brighter at its
+  // rim (the way a lens draws a far point of light), dimmer and larger towards the top.
+  const aspect = (screenSize as N).x.div((screenSize as N).y);
+  const p = vec2(uv.x.mul(aspect), uv.y).mul(7);
+  const id = floor(p), f = fract(p).sub(0.5);
+  const h = hash(id.x.mul(13.1).add(id.y.mul(71.7)));
+  const h2 = hash(id.x.mul(5.3).add(id.y.mul(19.9)).add(3.1));
+  const r = h2.mul(0.18).add(0.16);
+  const d = length(f.sub(vec2(h.sub(0.5), h2.sub(0.5)).mul(0.4)));
+  const disc = smoothstep(r, r.mul(0.86), d).mul(smoothstep(r.mul(0.5), r, d).mul(0.25).add(0.75));
+  const lit = disc.mul(smoothstep(0.4, 0.8, h)).mul(landBackdrop.discs).mul(h2.mul(0.5).add(0.5));
+  return (sRGBTransferEOTF as N)(mix(base, blot, blots)).add((vec3 as N)(landBackdrop.blot).mul(lit.mul(2.4)));
 }
