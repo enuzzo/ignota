@@ -267,7 +267,10 @@ const prepared = rtt(Fn(() => {
 
 // Tiles: the largest circle of confusion of the subject in each block of 8x8 pixels, then
 // spread to the blocks it can reach. The gather sizes its kernel to this, so all its taps
-// land where there is something to gather, and a sharp neighbourhood costs one tap.
+// land where there is something to gather, and a sharp neighbourhood costs one tap. Every
+// pixel of the block is read: reading one in four let a thin organ (a tentacle a pixel or two
+// wide) slip between the samples on one frame and land on them the next, so its block jumped
+// between sharp and blurred as it swayed, a shimmer like heat haze (owner, seed 5699597).
 const TILE = 8;
 const TILE_REACH = 6;
 const tileTexel = uniform(new Vector2(1 / 160, 1 / 90));
@@ -275,8 +278,8 @@ const tileTexel = uniform(new Vector2(1 / 160, 1 / 90));
 const tiles = rtt(Fn(() => {
   const at = uv();
   const most = float(0).toVar();
-  for (let y = 0; y < TILE; y += 2) for (let x = 0; x < TILE; x += 2) {
-    const p = at.add(vec2(x - TILE / 2 + 1, y - TILE / 2 + 1).mul(post.texel));
+  for (let y = 0; y < TILE; y++) for (let x = 0; x < TILE; x++) {
+    const p = at.add(vec2(x - TILE / 2 + 0.5, y - TILE / 2 + 0.5).mul(post.texel));
     const solid = depth.sample(p).r.lessThan(0.9999);
     most.assign(max(most, select(solid, abs(prepared.sample(p).a), 0)));
   }
@@ -304,14 +307,22 @@ const focused = Fn(() => {
   const at = uv();
   const centre = prepared.sample(at);
   const here = abs(centre.a);
-  const around = reach.sample(at).r;
+  // The pixel's own blur counts towards the kernel's size, but not the backdrop's (the tiles
+  // leave it out too): there is nothing behind it to gather.
+  const ownBlur = select(depth.sample(at).r.lessThan(0.9999), here, 0);
+  const around = max(reach.sample(at).r, ownBlur);
   const radius = max(around, 1);
   const cell = radius.mul(radius).div(float(post.taps));
   const weightHere = cell.div(max(here.mul(here), cell));
   const sum = vec3(centre.rgb.mul(weightHere)).toVar();
   const total = float(weightHere).toVar();
-  // Under a pixel and a half of blur nobody sees it: the pixel stays exactly as drawn.
-  const active = around.greaterThan(1.5).and(here.greaterThan(0.6).or(around.greaterThan(here.add(1))));
+  // How much of the gather the pixel takes: none under half a pixel of blur (it stays exactly
+  // as drawn), all of it from a pixel and a half, eased in between, for its own blur and for a
+  // larger disc nearby that may reach it. A hard switch at 1.5 px made the far side of an
+  // animal at f/8 (blur near that size, changing as it sways) flip between crisp and soft from
+  // frame to frame.
+  const share = max(smoothstep(0.5, 1.5, ownBlur), smoothstep(0.5, 1.5, around.sub(ownBlur)));
+  const active = share.greaterThan(0);
   // The kernel turns by a different angle at every pixel (interleaved gradient noise): a
   // fixed kernel lays a wide blur down as that many distinct copies of each edge, which read
   // as a doubled image. Turned, the copies become a fine grain that the pass after smooths.
@@ -333,7 +344,7 @@ const focused = Fn(() => {
     total.addAssign(weight);
   });
   // Alpha: the share of the result that came from other pixels (0 = drawn as it was).
-  return vec4(sum.div(total), float(1).sub(weightHere.div(total)));
+  return vec4(mix(centre.rgb, sum.div(total), share), float(1).sub(weightHere.div(total)).mul(share));
 })();
 
 // Smooths the grain of the turned kernel, only where the gather brought light in from
