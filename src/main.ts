@@ -9,7 +9,7 @@ import { Pacer, TIERS, type Tier } from './render/pacer';
 import { FOCUS_RANGE, frameHeight, moteField, post, renderFrame, shapeAperture } from './render/pipeline';
 import { camera, fitShadow, initStage, isWebGPU, renderer, scene, setStudio } from './render/stage';
 import { SURFACES } from './render/ground';
-import { enterLand, land, LAND_VIEW, leaveLand, refreshLand, updateLand } from './render/landStage';
+import { enterLand, land, LAND_VIEW, layMoss, leaveLand, refreshLand, setMossShare, updateLand } from './render/landStage';
 import { gardenStage } from './flora/garden';
 import { initUi, setSpecimen, showLens, showReticle } from './ui/ui';
 import { composePlate } from './ui/plate';
@@ -54,6 +54,7 @@ function applyTier(next: Tier) {
     fitShadow(creature.reach, q.shadow);
     refreshLand();
   }
+  setMossShare(Math.min(1, q.density * 0.85));
   renderer.setPixelRatio(baseRatio() * (pacer?.state.scale ?? 1));
 }
 
@@ -109,8 +110,15 @@ function stageHabitat(genome: Genome) {
   // A garden chooses its ground and light by family (flora/garden.ts gardenStage).
   const garden = creature.plan === 'flora' ? gardenStage : null;
   const own = garden ? (SURFACES as readonly string[]).indexOf(garden.surface) : -1;
-  const surfaceUnit = named >= 0 ? (named + 0.5) / SURFACES.length : own >= 0 ? (own + 0.5) / SURFACES.length : genome.habitat.surface;
-  enterLand(creature.palette, creature.reach, lowest, surfaceUnit, genome.seeds[0], shadow, garden?.rig, garden ? { backdrop: garden.backdrop, relief: garden.relief, detail: garden.detail, sink: garden.sink, surface: named >= 0 ? undefined : garden.surface } : undefined);
+  const moss = (SURFACES as readonly string[]).indexOf('moss');
+  const surfaceUnit = named >= 0 ? (named + 0.5) / SURFACES.length : own >= 0 ? (own + 0.5) / SURFACES.length : (moss + 0.5) / SURFACES.length;
+  // Animals stand in the one moss of the land (render/moss.ts); the bed under it keeps a trace of its relief.
+  enterLand(creature.palette, creature.reach, lowest, surfaceUnit, genome.seeds[0], shadow, garden?.rig, garden ? { backdrop: garden.backdrop, relief: garden.relief, detail: garden.detail, sink: garden.sink, surface: named >= 0 ? undefined : garden.surface } : { relief: 0.05, detail: 0.05, sink: creature.reach * 0.004 });
+  if (!garden) {
+    let foot = 0;
+    for (const p of creature.outline) if (p.y < lowest + creature.reach * 0.06) foot = Math.max(foot, Math.hypot(p.x, p.z));
+    layMoss(genome.seeds[0], creature.reach, Math.max(foot, creature.reach * 0.1), lowest);
+  }
   // Air, not water: a few specks of dust and pollen, hardly moving.
   moteField.setCount(6 + 30 * genome.habitat.air);
   moteField.uniforms.level.value = 0.25;

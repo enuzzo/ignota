@@ -52,7 +52,8 @@ export const LAND_RIGS: Record<'A' | 'B' | 'C' | 'N' | 'D', LandRig> = {
     keyFrom: new Vector3(-6, 2.6, -2.5), keyDistance: 7, keySize: 1.6, keyLight: 6.2, keyColour: '#ffd7a0',
     backFrom: new Vector3(3, 2, -6), backLight: 3.2, environment: 0.3,
     sky: '#9fb3c8', bounce: '#5a4a24', fill: 0.4,
-    low: '#2a2012', high: '#b88a46', blot: '#ffd38a',
+    // Sun through foliage behind: green-gold, with warm discs (2026-12-11, after the owner chose B).
+    low: '#2c3416', high: '#a8923e', blot: '#ffd38a', discs: 0.8, warm: '#fff0b0',
   },
   // Flash in the undergrowth: a close light near the lens, the background falling into night.
   C: {

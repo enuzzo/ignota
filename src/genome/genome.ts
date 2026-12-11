@@ -196,7 +196,7 @@ export interface OrganGene {
 }
 
 /** Body plans. The plan gene stores a unit read against PLAN_FORMS, never an index. */
-export type PlanKind = 'swimmer' | 'tube' | 'bell' | 'trumpet' | 'urchin' | 'frond' | 'spiral' | 'flora' | 'drifter';
+export type PlanKind = 'swimmer' | 'tube' | 'bell' | 'trumpet' | 'urchin' | 'frond' | 'spiral' | 'flora' | 'drifter' | 'sporangia';
 
 /**
  * Upper bounds of each plan on the plan gene's `form` unit. Frozen: a new plan must take its
@@ -266,7 +266,10 @@ export interface PlanGene {
  * flora session splits it by `planPlace`).
  */
 export const LAND_FORMS: readonly [number, PlanKind][] = [
-  [0.25, 'tube'], [0.5, 'frond'], [1, 'flora'],
+  // 2026-12-11: the stalked sporangia (owner's choice) replaced the aquatic stand-ins. [0, 0.2)
+  // is theirs for good; [0.2, 0.5) is kept for the next land animals (crawler, walker) and
+  // shows sporangia until one of them splits it.
+  [0.2, 'sporangia'], [0.5, 'sporangia'], [1, 'flora'],
 ];
 
 /** The plan of a creature: water and land read the form unit against their own tables. */

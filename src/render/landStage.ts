@@ -1,8 +1,9 @@
 import { Vector3 } from 'three/webgpu';
 import { fog, rangeFogFactor, uniform } from 'three/tsl';
 import type { Palette } from '../creature/palette';
+import { growMoss, type Moss } from './moss';
 import { buildGround, SURFACES, type Ground, type Surface } from './ground';
-import { LAND_RIGS, landBackdrop, landBackdropNode, setLandBackdrop, type LandRig } from './land';
+import { LAND_RIGS, landBackdropNode, setLandBackdrop, type LandRig } from './land';
 import { fill, fitShadow, key, scene, setHabitat, setStudio } from './stage';
 import type { N } from '../tsl';
 
@@ -18,11 +19,13 @@ import type { N } from '../tsl';
 
 const query = new URLSearchParams(location.search);
 const forced = (['A', 'B', 'C'] as const).find((k) => k === query.get('terra'));
-/** The land rig in use. 'A' until the owner's choice lands; ?terra= forces one to compare. */
-let rigName: keyof typeof LAND_RIGS = forced ?? 'A';
+/** The land rig in use: B, low sun from behind (owner's choice, 2026-12-11); ?terra= forces one. */
+let rigName: keyof typeof LAND_RIGS = forced ?? 'B';
 
 let savedKeyColour: number | null = null;
 let ground: Ground | null = null;
+let moss: Moss | null = null;
+let mossShare = 1;
 const fogRange = { near: uniform(10), far: uniform(40) };
 let reach = 2.2;
 
@@ -48,8 +51,9 @@ export function refreshLand() {
  */
 export function enterLand(palette: Palette, radius: number, lowest: number, surfaceUnit: number, seed: number, shadowSize: number, rigFor?: keyof typeof LAND_RIGS, own?: { backdrop?: Partial<LandRig>; relief?: number; detail?: number; sink?: number; surface?: Surface }): Surface {
   if (savedKeyColour === null) savedKeyColour = key.color.getHex();
+  dropMoss();
   // A subject may ask for its own light (glowing flora at night, desert maws in low sun).
-  rigName = forced ?? rigFor ?? 'A';
+  rigName = forced ?? rigFor ?? 'B';
   reach = radius;
   const r = rig();
   setStudio({ ...palette, night: false });
@@ -62,7 +66,9 @@ export function enterLand(palette: Palette, radius: number, lowest: number, surf
   key.color.set(r.keyColour);
   fitShadow(radius, shadowSize);
   setLandBackdrop({ ...r, ...own?.backdrop });
-  scene.fogNode = (fog as N)(landBackdrop.low, (rangeFogFactor as N)(fogRange.near, fogRange.far));
+  // The haze is the backdrop itself, seen through the air: the far ground melts into exactly what
+  // lies behind it, with no line where the bed ends.
+  scene.fogNode = (fog as N)(landBackdropNode(), (rangeFogFactor as N)(fogRange.near, fogRange.far));
 
   if (ground) { scene.remove(ground.mesh); ground.dispose(); }
   const surface = own?.surface ?? SURFACES[Math.min(Math.floor(surfaceUnit * SURFACES.length), SURFACES.length - 1)];
@@ -77,6 +83,7 @@ export function enterLand(palette: Palette, radius: number, lowest: number, surf
 
 /** Back to water: the studio puts its own rig and backdrop back. */
 export function leaveLand(palette: Palette, radius: number, shadowSize: number) {
+  dropMoss();
   if (ground) { scene.remove(ground.mesh); ground.dispose(); ground = null; }
   setHabitat('aquatic');
   if (savedKeyColour !== null) key.color.setHex(savedKeyColour);
@@ -94,3 +101,28 @@ export function updateLand(cameraDistance: number) {
 
 /** The camera's usual direction on land: low, at the height of a beetle, a little above the ground. */
 export const LAND_VIEW = new Vector3(0.3, 0.2, 1);
+
+function dropMoss() {
+  if (!moss) return;
+  scene.remove(moss.group);
+  moss.dispose();
+  moss = null;
+}
+
+/**
+ * Lays the moss cushion (moss.ts) on the ground under a subject that brings no ground cover of
+ * its own: its foot spans `footRadius`, its lowest point sits at `lowest`, `scale` its reach.
+ */
+export function layMoss(seed: number, scale: number, footRadius: number, lowest: number) {
+  dropMoss();
+  moss = growMoss(seed, scale, footRadius);
+  moss.group.position.y = lowest;
+  moss.setShare(mossShare);
+  scene.add(moss.group);
+}
+
+/** The quality tier's share of the moss's shoots, stones and drops. */
+export function setMossShare(share: number) {
+  mossShare = share;
+  moss?.setShare(share);
+}
