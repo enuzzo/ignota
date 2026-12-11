@@ -327,6 +327,30 @@ Top items not in code yet (full list in review/session-notes/research-library-pr
 4. Water: a depth-graded volume backdrop with a faint falloff of light shafts, and no extra pass.
 5. Mote discs matched to the lens (6.6): needs a SCEGLI first.
 
+### Deep-sea colours and materials
+
+- Last work: 1fcf434 (the travelling wave on the veils), on main.
+- Open: the umbrella-octopus animal of reference 38 as a species of its own. For the veiled
+  species: a more rippled veil with finer striations, milkier veil roots, and a pupil in the eye.
+  The spirals and the other body plans still need the same treatment.
+- Code: src/creature/plans.ts (`veiled()`, `bell()`, `seaAngel()`), material.ts, livery.ts,
+  palette.ts. Review switches `?fauna2=prima` and `?fauna=prima`: both voted, remove them.
+- Read first: the 2026-12-11 lines of DECISIONS.md, then review/fauna-split.md.
+
+### Terrestrial creatures
+
+- Land plan A is on main (b27fa05): stalked sporangia on one bright moss, under light B.
+- No land animal walks yet. The curler (9951f8d) and the soils came later.
+- Open:
+  - the owner allows a desert only with truly HD sand, written in our own TSL. No MIT or CC0
+    library is fine enough at macro scale.
+  - The dew drops read as opaque pale beads, not clear water.
+  - On a loaded Mac, WebGL2 at the high tier ran at 30 fps on seed 1000014, and the pacer
+    dropped to a lower tier. Profile it.
+- Read first: the 2026-12-11 land lines of DECISIONS.md, `sporangia()` in plans.ts and
+  `LAND_FORMS` in genome.ts, then src/render/moss.ts (`growMoss`, `mossColours`) and
+  landStage.ts (`layMoss`).
+
 ### Aperture and depth of field
 
 - The aperture ring is in src/render/lens.ts. Blur is 1.0 px at f/8 per 1000 px of frame,
