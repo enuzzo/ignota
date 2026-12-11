@@ -41,6 +41,9 @@ export const look = {
   water: uniform(new Color()),
 };
 
+/** Review switch of the second deep-sea round (`?fauna2=prima`). */
+const ROUND2 = new URLSearchParams(globalThis.location?.search ?? '').get('fauna2') !== 'prima';
+
 /** A plan's clear tissue (plans.ts Plan.clear) over the backdrop's colour: set per creature. */
 export function setClear(clear: number, water: Color) {
   look.clear.value = clear;
@@ -54,7 +57,8 @@ export function setClear(clear: number, water: Color) {
 const seeThrough = (c: N, solid: N): N => {
   const facing = abs(dot(normalView, positionViewDirection)) as N;
   const share = (look.clear as N).mul(smoothstep(0.15, 0.85, facing)).mul(float(1).sub((solid as N).mul(0.75)));
-  return mix(c, (look.water as N).mul(0.55), share);
+  // A deep blue body of water, not the backdrop's lit centre: half its brightness, more blue.
+  return mix(c, (look.water as N).mul(vec3(0.4, 0.5, 0.75)), share);
 };
 
 /** Light of a plan's own (plans.ts Plan.glow): reset for every creature. */
@@ -80,7 +84,7 @@ export function setLook(palette: Palette, pattern: PatternGene) {
 
 /** Clear animals glow at their margins even outside the abyssal look. Call after setClear. */
 export function clearFrost(night: boolean) {
-  if (look.clear.value > 0) look.frost.value = Math.max(look.frost.value, night ? 0.5 : 0.28);
+  if (look.clear.value > 0) look.frost.value = Math.max(look.frost.value, night ? 0.4 : 0.25);
 }
 
 /**
@@ -221,7 +225,8 @@ export function bodyMaterial(): FleshMaterial {
   material.colorNode = seeThrough(material.colorNode as N, pigment(masks));
   // The body's rest space is the model's own: its slope needs no turning. Under a dense patch
   // of pigment the relief lies lower: the pigment and the skin it sits in are one surface.
-  const flat = float(1).sub(pigment(masks).mul(0.45));
+  // Clear tissue is smooth: its relief fades with it, so it reads as a membrane, not a hide.
+  const flat = float(1).sub(pigment(masks).mul(0.45)).mul(float(1).sub((look.clear as N).mul(1.1)).max(0.15));
   skin(material, relief(positionGeometry, length(fwidth(positionGeometry)), float(1)).mul(vec4(flat, flat, flat, flat)), (g) => g, filmAt(slow));
   // A gut or a lantern seen through the flesh: unclamped, so out of focus it opens into a disc.
   material.emissiveNode = (look.lit as N).mul(aux.x).add(photophoreLight(positionGeometry, length(fwidth(positionGeometry))))
@@ -311,8 +316,13 @@ export function coatMaterial(): FleshMaterial {
     });
     return c;
   })();
-  material.colorNode = seeThrough(spotted, float(0));
-  material.roughnessNode = vary.mul(0.2).add(0.6).sub(form.z.mul(0.12));
+  // Tone 4 is an eye (2026-12-11): a near-black glossy globe with a thin pale iris ring where
+  // it meets the skin; no livery, flush, clear tissue or light of its own.
+  const eye = smoothstep(3.5, 3.9, own.x);
+  const iris = float(1).sub(smoothstep(0.12, 0.24, grad)).mul(smoothstep(0.02, 0.08, grad));
+  const eyeColour = mix(vec3(0.006, 0.008, 0.014), (livery.pale as N).mul(0.55), iris.mul(0.8));
+  material.colorNode = mix(seeThrough(spotted, float(0)), eyeColour, eye);
+  material.roughnessNode = mix(vary.mul(0.2).add(0.6).sub(form.z.mul(0.12)), float(0.12), eye);
   // Each element's own radius at this height: thin parts let the most light round and through.
   material.radiusNode = (positionGeometry as N).xz.length().mul(params.y);
   material.glowNode = min((look.translucency as N).mul(grad.mul(0.8).add(0.4)).mul(clearing.mul(0.8).add(1).add(livery.trim.w.mul(0.5))), 1.4);
@@ -322,9 +332,10 @@ export function coatMaterial(): FleshMaterial {
   coatSkin(material, params, own, grad, root);
   // Light of their own: organs of tone 3 are lanterns in the accent colour, unclamped, so out
   // of focus they open into discs.
-  material.emissiveNode = (look.tip as N).mul(smoothstep(2.5, 3, own.x)).mul(smoothstep(0.55, 1, grad)).mul(2.4)
-    .add(photophoreLight(organPoint(params), length(fwidth(organPoint(params)))))
-    .add(frosted(outside, smoothstep(0.4, 1, grad)));
+  const lantern = smoothstep(2.5, 3, own.x).mul(float(1).sub(eye));
+  material.emissiveNode = (look.tip as N).mul(lantern).mul(smoothstep(0.55, 1, grad)).mul(2.4)
+    .add(photophoreLight(organPoint(params), length(fwidth(organPoint(params)))).mul(float(1).sub(eye)))
+    .add(frosted(outside, smoothstep(0.4, 1, grad)).mul(float(1).sub(eye)));
   return material;
 }
 
@@ -355,8 +366,11 @@ export function frillMaterial(): FleshMaterial {
   // way (reference 36): milky at the root, deepening to cobalt towards the tip, where the light
   // that crosses them has gone through more blue tissue.
   const opaqueTone = mix(base, base.mul(1.12).add(0.03), along.y.mul(0.7));
-  const clearTone = mix(mix(base, livery.pale as N, 0.3), mix(base, look.mark as N, 0.35), smoothstep(0.1, 0.95, along.y));
+  const clearTone = mix(mix(base, livery.pale as N, 0.55), mix(base, look.mark as N, 0.35), smoothstep(0.05, 0.8, along.y));
   material.colorNode = mix(opaqueTone, clearTone, min((look.clear as N).mul(2), 1)).mul(slow.mul(0.12).add(1));
+  // Abyssal opaque sheets blush pink towards the free edge, over the last third (owner, sp. 4).
+  const blush = smoothstep(0.55, 1, along.y).mul(ROUND2 ? 1 : 0).mul(look.frost as N).mul(float(1).sub(min((look.clear as N).mul(2), 1))).mul(1.1).min(0.55);
+  material.colorNode = mix(material.colorNode as N, look.tip as N, blush);
   // Fine rays root to tip (fin rays, the fibres of a veil): across the root line, about 120 to
   // the length of a body, a few percent deep, faded where they would shimmer.
   const across = dot(p, T);
@@ -369,13 +383,14 @@ export function frillMaterial(): FleshMaterial {
   material.glowNode = along.y.mul(0.6).add(0.4).mul(look.translucency as N);
   const open = attribute('shade', 'float') as N;
   material.aoNode = open;
-  skin(material, relief(p, length(fwidth(p)), float(1)), (g) => g, filmAt(slow));
+  const film = float(1).sub((look.clear as N).mul(1.3)).max(0.1);
+  skin(material, relief(p, length(fwidth(p)), float(1)).mul(vec4(film, film, film, film)), (g) => g, filmAt(slow));
   material.emissiveNode = photophoreLight(p, length(fwidth(p))).add(frosted(base, along.y));
   // Thin sheets of clear animals let what lies behind them show: the body, the backdrop, and
   // (drawn before them) other veils. Thinner towards the free edge, solid under pigment. The
   // depth is still written, so the depth of field focuses on the veil itself.
   material.transparent = true;
-  const sheer = (look.clear as N).mul(float(1).sub(along.y.mul(0.6)).mul(0.9)).mul(float(1).sub(pigment(masks).mul(0.6)));
-  material.opacityNode = float(1).sub(sheer.min(0.7));
+  const sheer = (look.clear as N).mul(along.y.mul(0.3).add(0.6)).mul(float(1).sub(pigment(masks).mul(0.7)));
+  material.opacityNode = float(1).sub(sheer.min(0.6));
   return material;
 }

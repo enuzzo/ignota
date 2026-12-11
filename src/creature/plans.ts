@@ -557,6 +557,10 @@ function bell(genome: Genome, pk: number): Plan {
   // tips, or the bell turned over and resting on its apex with its arms up (Cassiopea does).
   const oddity = readTable(BELL_ODDITIES, P.oddity);
   const flip = oddity === 'inverted' ? -1 : 1;
+  // 2026-12-11 (owner, reference 38): two medusae in five wear no coat on the umbrella, only
+  // their livery and clear tissue, as real ones do: a smooth umbrella without ribs or lappets,
+  // and fewer, longer, finer tentacles. Keyed on the plan key: no gene moves.
+  const smoothBell = ROUND2 && unitAt(pk, 5, 0) < 0.4;
   const Rb = 1.0 + 0.5 * P.size, Hb = Rb * (0.5 + 0.5 * P.tall);
   const w = 0.09 * Rb, apexWall = 0.3 * Hb;
   const tm = (Math.PI / 2) * (0.82 + 0.3 * P.flare);
@@ -589,7 +593,7 @@ function bell(genome: Genome, pk: number): Plan {
   const A = V(0, -flip, 0);
   const umbrella = revolvePart({
     role: 'bell', origin: V(0, 0, 0), axis: A, profile: prof, rows: 130, sides: Math.max(80, canals * 6),
-    relief: (u, a) => (u < uLip ? 0.02 * Rb * Math.cos(canals * a) * smooth(0.08, 0.3, u / uLip) : 0),
+    relief: (u, a) => (u < uLip && !smoothBell ? 0.02 * Rb * Math.cos(canals * a) * smooth(0.08, 0.3, u / uLip) : 0),
     thick: () => 0.35 * Rb, free: () => 1,
   });
   uLip = umbrella.uOf(iLip);
@@ -614,9 +618,6 @@ function bell(genome: Genome, pk: number): Plan {
   const oral = choose(['finger', 'cup', 'frond', 'bristle', 'lappet'], o.fourth, used);
   const striped = P.ribs > 0.5;
   const wobble = unitAt(pk, 4, 0) * TAU;
-  // 2026-12-11 (owner, reference 38): two medusae in five wear no coat on the umbrella, only
-  // their livery and clear tissue, as real ones do. Keyed on the plan key: no gene moves.
-  const smoothBell = ROUND2 && unitAt(pk, 5, 0) < 0.4;
   const zones: Zone[] = [
     { kind: smoothBell ? null : ext, slot: 0, spacing: 1.5, size: 0.5, sweep: 0, carpet: !smoothBell },
     { kind: smoothBell ? null : crown, slot: 1, spacing: 1.2, sweep: 0, carpet: !smoothBell },
@@ -639,7 +640,7 @@ function bell(genome: Genome, pk: number): Plan {
 
   const rings: Ring[] = [];
   const lipMid = prof[iLip + 3], rMargin = lipMid.r;
-  const nl = P.skirt < 0.25 ? 0 : 8 + Math.floor(P.skirt * 9);
+  const nl = P.skirt < 0.25 || smoothBell ? 0 : 8 + Math.floor(P.skirt * 9);
   if (nl > 0) {
     const wl = ((TAU * rMargin) / nl) * 0.5;
     rings.push({
@@ -648,11 +649,11 @@ function bell(genome: Genome, pk: number): Plan {
       axis: (at, out) => { out[0] = at.nx; out[1] = at.ny - 0.6 * flip; out[2] = at.nz; unitVec(out); },
     });
   }
-  const nt = 20 + Math.floor(P.fringe * 28);
-  const wt = Math.min(0.05 * Rb, ((TAU * rMargin) / nt) * 0.42);
+  const nt = smoothBell ? 8 + Math.floor(P.fringe * 8) : 20 + Math.floor(P.fringe * 28);
+  const wt = Math.min(smoothBell ? 0.03 * Rb : 0.05 * Rb, ((TAU * rMargin) / nt) * 0.42);
   rings.push({
     part: 0, u: umbrella.uOf(iLip + 6), count: nt, phase: nl > 0 ? Math.PI / nl : 0, kind: 'tentacle', slot: 0, width: wt,
-    length: ringLength('tentacle', wt, Rb * (1.2 + 2 * P.reach)), ragged: 0.35,
+    length: ringLength('tentacle', wt, Rb * (smoothBell ? 2 + 2 * P.reach : 1.2 + 2 * P.reach)), ragged: 0.35,
     axis: (at, out) => { radial(at, out); out[0] *= 0.22; out[2] *= 0.22; out[1] = -flip; unitVec(out); },
   });
   if (oddity === 'doubled' || oddity === 'mixed') {
@@ -670,7 +671,7 @@ function bell(genome: Genome, pk: number): Plan {
   const motion: MotionSpec = { axis: [0, 1, 0], bell: { rim: rMargin * flip, waves: 4 + Math.floor(unitAt(pk, 4, 2) * 5), amp: 0.025 * Rb } };
   return {
     kind: 'bell', mode: oddity === 'inverted' ? 'drift' : 'jet', body, zones, zoneAt, rings, frills: [], budget: smoothBell ? 500 : 1100 + 900 * o.density, room: true, motion,
-    family: smoothBell ? 'medusa (smooth)' : 'medusa', oddity, clear: smoothBell ? 0.6 : 0,
+    family: smoothBell ? 'medusa (smooth)' : 'medusa', oddity, clear: smoothBell ? 0.72 : 0,
   };
 }
 
@@ -1917,15 +1918,18 @@ function veiled(genome: Genome, pk: number, oddity: Oddity): Plan {
   for (let i = 0; i <= N; i++) {
     const t = i / N;
     const beak = Math.max(0, R0 - t) / R0;
-    const y = -0.13 * L * hook * beak ** 2 + 0.03 * L * Math.sin(Math.PI * t + sway) * (1 - beak);
-    pts.push(V(L * (0.5 - t), y, 0));
+    // A shoulder rises over and behind the eye; the throat dips before the rostrum.
+    const y = -0.13 * L * hook * beak ** 2 + 0.03 * L * Math.sin(Math.PI * t + sway) * (1 - beak) + 0.035 * L * Math.exp(-(((t - 0.36) / 0.11) ** 2));
+    // Behind the veil roots the trunk is short: the rear dissolves into the veils.
+    const x = t < 0.5 ? t : 0.5 + (t - 0.5) * 0.3;
+    pts.push(V(L * (0.5 - x), y, 0));
   }
   // One continuous loft from a blunt rostrum tip through the shoulder to the mantle, no neck:
   // the rostrum is about 6% of the length thick at its base, the mantle fullest behind it.
   const env = (u: number) => {
     const front = 0.16 + 0.84 * smooth(0, 0.42, u) ** 1.1;
     // Behind the veils the trunk draws in fast to a short tail they hide.
-    return front * (1 - u) ** 0.6 * (1 - 0.75 * smooth(0.5, 1, u)) + 0.03 * smooth(0, 0.03, u);
+    return front * (1 - u) ** 0.6 * (1 - 0.92 * smooth(0.45, 0.85, u)) + 0.03 * smooth(0, 0.03, u);
   };
   const bodyPart = tubePart({ role: 'body', points: pts, rows: 140, sides: 56, radius: (u) => Math.max(Rmax * env(u), 0.006), free: () => 1 });
   const body = new Body([bodyPart], { origin: pts[0].clone(), dir: V(-1, 0, 0), length: L });
@@ -1981,12 +1985,12 @@ function veiled(genome: Genome, pk: number, oddity: Oddity): Plan {
   const perWhorl = 4 + Math.floor(P.count * 2.999);
   let key = 0;
   for (let k = 0; k < whorls; k++) {
-    const f = k / Math.max(whorls - 1, 1), u = 0.36 + 0.2 * f;
+    const f = k / Math.max(whorls - 1, 1), u = 0.33 + 0.17 * f;
     for (let j = 0; j < perWhorl; j++) {
       const around = ((j + 0.5 * (k % 2)) / perWhorl) * TAU + Math.PI / 2 + 0.35 * (unitAt(pk, 95, key) - 0.5);
       // Veils straight out to the sides are shorter: the fan lies mostly above and below.
       const side = Math.abs(Math.sin(around - Math.PI / 2 + Math.PI / 2)) ;
-      const len = L * (0.42 + 0.16 * P.skirt) * (0.65 + 0.35 * Math.sin(Math.PI * (0.3 + 0.5 * f))) * (1 - 0.3 * side) * (0.8 + 0.4 * unitAt(pk, 96, key));
+      const len = L * (0.36 + 0.14 * P.skirt + 0.35 * unitAt(pk, 101, key)) * (0.65 + 0.35 * Math.sin(Math.PI * (0.3 + 0.5 * f))) * (1 - 0.3 * side) * (0.8 + 0.4 * unitAt(pk, 96, key));
       petal(u, around, len, 1.2 + 0.15 * f + 0.1 * unitAt(pk, 99, key), key++);
     }
   }
@@ -1994,7 +1998,7 @@ function veiled(genome: Genome, pk: number, oddity: Oddity): Plan {
   const ew = Rmax * 0.2;
   for (const side of [-1, 1]) {
     rings.push({
-      part: 0, u: 0.27, count: 1, phase: aroundToward(bodyPart, 0.27, V(0.1, 0.35, side).normalize()), kind: 'bead', slot: 2, tone: 2, width: ew,
+      part: 0, u: 0.27, count: 1, phase: aroundToward(bodyPart, 0.27, V(0.1, 0.35, side).normalize()), kind: 'bead', slot: 2, tone: 4, width: ew,
       length: ew, ragged: 0,
       axis: (at, o3) => { o3[0] = at.nx; o3[1] = at.ny; o3[2] = at.nz; unitVec(o3); },
     });

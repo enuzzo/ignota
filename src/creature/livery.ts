@@ -115,8 +115,8 @@ const under = (x: N, w: N, s: N): N => float(1).sub(smoothstep((w as N).sub(s), 
 export const leopardAt = (q: N, up: N, px: N): N => {
   // Where the flesh pales below, the spots turn cobalt; on the blue back they are white.
   const belly = smoothstep(0.15, -0.6, up);
-  const white = cells((q as N).mul(1.2).add(vec3(11, 3, 7)), float(0.5), float(0.55).mul(float(1).sub(belly.mul(0.85))), float(1.05), (px as N).mul(1.2));
-  const blue = cells((q as N).mul(0.9).add(vec3(5, 19, 2)), float(0.4), float(0.12).add(belly.mul(0.55)), float(1.1), (px as N).mul(0.9));
+  const white = cells((q as N).mul(1.6).add(vec3(11, 3, 7)), float(0.4), float(0.7).mul(float(1).sub(belly.mul(0.85))), float(1.05), (px as N).mul(1.6));
+  const blue = cells((q as N).mul(0.7).add(vec3(5, 19, 2)), float(0.45), float(0.15).add(belly.mul(0.7)), float(1.15), (px as N).mul(0.7));
   const cobalt = blue.x.mul(float(1).sub(white.x));
   return vec3(cobalt, blue.y.mul(0.3).mul(float(1).sub(white.x)), max(white.x.mul(0.95), belly.mul(0.8)).mul(float(1).sub(cobalt)));
 };
