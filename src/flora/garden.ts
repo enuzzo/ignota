@@ -287,7 +287,9 @@ function lanterns(rand: Rand, genome: Genome): Built {
     const stemTop = top.clone().addScaledVector(axis, -0.06 * D * sp.scale);
     const bow = axis.clone().setY(0).multiplyScalar(-0.06 * sp.scale);
     stems.push(stemTo(root, stemTop, bow, 0.02 * sp.scale, 0.014 * sp.scale));
-    roots.push({ at: root.clone(), radius: 0.02 * sp.scale });
+    // bed: the basal leaves' outer reach (0.42 D long, up to 1.2x), so the moss under them lies
+    // pressed flat instead of growing through them (carpet.ts Root.bed, soils round 3).
+    roots.push({ at: root.clone(), radius: 0.02 * sp.scale, bed: 0.45 * sp.scale });
     blooms.push({ top, axis, scale: sp.scale, spin: sp.yaw, phase: rand(i, 47) * TAU });
     // Leaves on petioles up the stem (owner, soils round 3: "no leaves halfway up the stem" read as
     // wrong), each turned 125 to 150 degrees from the last, fanned behind and beside the bloom so
