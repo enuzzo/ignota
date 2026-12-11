@@ -74,8 +74,38 @@ export function blurOneRadiusBehind(stop: number): number {
   return BLUR_AT_F8 * (8 / stop) ** STOP_POWER;
 }
 
-/** Last amplitude and frame height, for `depthOfField`. */
-const state = { blur: 40, pixels: 1000 };
+/**
+ * Close up the lens turns back into a literal macro lens. Framed, the ring reads on the
+ * photographer's terms above (f/8 nearly all sharp). Moving closer, magnification m = f / (s - f)
+ * climbs from the framing value m0 toward 2:1 or more, and the amplitude follows real optics:
+ * it grows with m (the thin lens's own law, so the sharp depth shrinks as N (1 + m) / m^2), and
+ * over MACRO_SPAN doublings of m past m0 it also slides, in log space, a share MACRO_SHARE of the
+ * way from the photographer's amplitude to the literal one, (f / N) m on the sensor. At 2:1 and
+ * f/8 that leaves well under a millimetre sharp, with the rest melting into discs, as in a real
+ * macro frame; at or beyond the framing distance nothing changes.
+ */
+const MACRO_SPAN = 2;
+const MACRO_SHARE = 0.6;
+
+/** Magnification at `distance` world units from the subject. */
+export function magnification(distance: number): number {
+  const s = Math.max(distance * UNIT_MM, lens.focal * 1.05);
+  return lens.focal / (s - lens.focal);
+}
+
+/** The working (effective) f-number at magnification m: the light cone narrows as the lens extends. */
+export const workingStop = (m: number) => lens.stop * (1 + m);
+
+/** How far into the macro regime magnification m is, 0 at m0 (framing) to 1 at MACRO_SPAN doublings past it, eased. */
+export function macroShare(m: number, m0: number): number {
+  const t = Math.min(1, Math.max(0, Math.log2(m / m0) / MACRO_SPAN));
+  return t * t * (3 - 2 * t);
+}
+
+/** Last amplitude, frame height and magnification, for `depthOfField` and the readout. */
+const state = { blur: 40, pixels: 1000, m: 0.5 };
+
+export const lensState = state as Readonly<typeof state>;
 
 /** What the blur is scaled to: the subject's radius and the distance that frames it (world units). */
 export interface Subject {
@@ -86,40 +116,33 @@ export interface Subject {
 /**
  * Sets the camera's field of view for a lens focused at `focus` world units, and the lens
  * uniforms. Focused closer, the lens extends and the view narrows (focus breathing), as on
- * a real macro lens. `stack` below 1 deepens the sharp zone as a focus stack would.
+ * a real macro lens, and past the framing distance it turns macro (see MACRO_SHARE).
  */
-export function applyLens(camera: PerspectiveCamera, focus: number, framePixelsHigh: number, stack = 1, subject: Subject = { depth: 2.5, framing: focus }) {
+export function applyLens(camera: PerspectiveCamera, focus: number, framePixelsHigh: number, subject: Subject = { depth: 2.5, framing: focus }) {
   const s = Math.max(focus * UNIT_MM, lens.focal * 1.05);
   const image = (lens.focal * s) / (s - lens.focal);
   const height = sensorHeight(camera.aspect);
   camera.fov = (2 * Math.atan(height / 2 / image) * 180) / Math.PI;
   camera.updateProjectionMatrix();
   // At the framing distance sf: blur R / (sf + R) = the wanted blur one radius R behind the
-  // focus. Nearer than that the amplitude grows as the thin lens's does, 1 / (s - f), so
-  // a close look magnifies the blur with the subject (and the stack tames it).
+  // focus. Nearer than that the amplitude grows with magnification as the thin lens's does,
+  // m / m0, and turns toward the literal lens (see MACRO_SHARE).
   const r = Math.max(subject.depth, 0.1);
   const sf = Math.max(subject.framing * UNIT_MM, lens.focal * 1.05);
+  const m = lens.focal / (s - lens.focal);
+  const m0 = lens.focal / (sf - lens.focal);
+  const framed = blurOneRadiusBehind(lens.stop) * (framePixelsHigh / 1000) * ((subject.framing + r) / r);
+  const literal = ((lens.focal / lens.stop) * m0 * framePixelsHigh) / height;
+  const towardLiteral = Math.max(1, literal / framed) ** (MACRO_SHARE * macroShare(m, m0));
   state.pixels = framePixelsHigh;
-  state.blur = blurOneRadiusBehind(lens.stop) * (framePixelsHigh / 1000)
-    * ((subject.framing + r) / r) * ((sf - lens.focal) / (s - lens.focal)) * stack;
+  state.m = m;
+  state.blur = framed * (m / m0) * towardLiteral;
   lensUniforms.blur.value = state.blur;
   lensUniforms.blades.value = lens.blades;
   const preset = LENSES.find((l) => l.focal === lens.focal) ?? LENSES[1];
   // Wide open the blades are fully retracted: the opening is round. Two stops down they
   // stand straight and the highlights turn into polygons.
   lensUniforms.roundness.value = Math.min(1, Math.max(0, 1 - Math.log2(lens.stop / preset.widest) / 2));
-}
-
-/**
- * Close up, a real macro lens keeps only a sliver sharp: at 2:1 and f/8 less than a
- * millimetre. Macro photographers answer with focus stacking, several frames at stepped
- * focus merged into one deep sharp picture. Closer than the framing distance, the picture
- * behaves like such a stack: the blur shrinks with `zoom` (camera distance over framing
- * distance), so a close look shows detail instead of fog. Returns the factor on the circle
- * of confusion (1 at or beyond framing).
- */
-export function stackFactor(zoom: number): number {
-  return Math.min(1, zoom) ** 1.6;
 }
 
 /**

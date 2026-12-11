@@ -1,5 +1,5 @@
 import './ui.css';
-import { LENSES, STOPS, lens } from '../render/lens';
+import { LENSES, STOPS, lens, lensState, workingStop } from '../render/lens';
 
 /**
  * The controls. The screen is a viewfinder: corner marks, a readout, the name, four actions
@@ -30,7 +30,25 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 export const plateNumber = (seeds: readonly number[]) => String(seeds[0]).padStart(6, '0');
 /** The habitat as a naturalist's label writes it. */
 export const habitatWord = (h: Specimen['habitat']) => (h === 'terrestrial' ? 'terrestris' : 'aquatica');
-export const lensLine = () => `${lens.focal} mm · f/${lens.stop}`;
+/** One decimal under ten, whole numbers above, as a lens barrel or a camera body prints them. */
+const fNumber = (n: number) => (n < 10 ? n.toFixed(1).replace(/\.0$/, '') : String(Math.round(n)));
+/**
+ * The engraved lens line. From 1:1 on it also reads the magnification and the working aperture,
+ * N (1 + m), as a macro body shows it: the ring stays at its stop, the light that reaches the
+ * sensor is that of the narrower cone.
+ */
+export const lensLine = () => {
+  const m = lensState.m;
+  const base = `${lens.focal} mm · f/${lens.stop}`;
+  return m < 1 ? base : `${base} · ${m.toFixed(1)}:1 · eff. f/${fNumber(workingStop(m))}`;
+};
+
+/** Refreshes the lens line as the magnification changes (called every frame, writes only on change). */
+export function showLens() {
+  const line = $('lensline');
+  const text = lensLine();
+  if (line && line.textContent !== text) line.textContent = text;
+}
 const kindOf = (seeds: readonly number[]) => (seeds.length === 1 ? `sp. ${seeds[0]}` : `hybr. ${seeds[0]} × ${seeds[1]}`);
 
 export function setSpecimen(s: Specimen) {

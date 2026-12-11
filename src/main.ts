@@ -4,13 +4,13 @@ import { buildCreature, type Creature } from './creature/creature';
 import { cross, fromHash, fromSeed, label, newSeed, toHash, type Genome } from './genome/genome';
 import { Behaviour } from './motion/behaviour';
 import { setCurrent, sway } from './motion/sway';
-import { applyLens, depthOfField, framingDistance, lens, lensUniforms, stackFactor } from './render/lens';
+import { applyLens, depthOfField, framingDistance, lens, lensUniforms } from './render/lens';
 import { Pacer, TIERS, type Tier } from './render/pacer';
 import { FOCUS_RANGE, frameHeight, moteField, post, renderFrame, shapeAperture } from './render/pipeline';
 import { camera, fitShadow, initStage, isWebGPU, renderer, scene, setStudio } from './render/stage';
 import { SURFACES, type Surface } from './render/ground';
 import { enterLand, land, LAND_VIEW, leaveLand, refreshLand, updateLand } from './render/landStage';
-import { initUi, setSpecimen, showReticle } from './ui/ui';
+import { initUi, setSpecimen, showLens, showReticle } from './ui/ui';
 import { composePlate } from './ui/plate';
 import { setFlesh } from './creature/flesh';
 
@@ -223,8 +223,8 @@ function step(frameDt: number) {
     updateLand(distance);
     camera.near = Math.max(0.5, distance - creature.reach * 5);
     camera.far = distance + creature.reach * 14;
-    const stack = stackFactor(zoom);
-    applyLens(camera, distance, frameHeight(), stack, { depth: creature.reach, framing: framingDistance(frameReach) });
+    applyLens(camera, distance, frameHeight(), { depth: creature.reach, framing: framingDistance(frameReach) });
+    showLens();
     // The autofocus ignores changes smaller than a fifth of the depth of field: never a
     // fixed distance, which close up was wider than the sharp zone itself.
     post.focusBand.value = (0.2 * depthOfField(distance)) / FOCUS_RANGE;
@@ -335,6 +335,8 @@ async function start() {
     plan: () => creature?.plan,
     retract: () => sway.retract.value,
     hold: (on: boolean) => { held = on; },
+    /** Camera distance as a multiple of the framing distance (stills and A/B tools). */
+    zoomTo: (z: number) => { zoom = z; placeCamera(); },
   };
 }
 
