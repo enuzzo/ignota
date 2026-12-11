@@ -78,15 +78,9 @@ const NEON_GLOW = 0.8;
 /** Neon hues: magenta, violet, electric blue, cyan, green, chartreuse, coral. */
 const NEON = [330, 300, 265, 200, 150, 120, 30];
 
-/** Top of the sea backdrop, OKLCH (lightness, chroma, hue), dark and pale water. Level 0 is the
- * backdrop before 2026-12-11; `?mare=` picks a level while the owner compares (temporary). */
-const SEA = [
-  { night: [0.33, 0.07, 238], day: [0.74, 0.028, 228] },
-  { night: [0.4, 0.095, 232], day: [0.8, 0.05, 224] },
-  { night: [0.47, 0.115, 228], day: [0.85, 0.07, 220] },
-] as const;
-const seaQuery = typeof location !== 'undefined' ? Number(new URLSearchParams(location.search).get('mare') ?? NaN) : NaN;
-const seaLevel = seaQuery >= 0 && seaQuery < SEA.length ? Math.floor(seaQuery) : 1;
+/** Top of the sea backdrop, OKLCH (lightness, chroma, hue), dark and pale water: a clearer
+ * light blue than before 2026-12-11 (the owner picked the middle of three levels). */
+const SEA = { night: [0.4, 0.095, 232], day: [0.8, 0.05, 224] } as const;
 
 /**
  * Colours chosen the way a photographer would dress a set, not a colour wheel: the flesh is
@@ -127,7 +121,7 @@ export function buildPalette(gene: PaletteGene): Palette {
   }
   // Deep ocean water when dark: blue, lit from above and sinking to near black at the edges.
   // When pale, open water: a clear light blue near the surface, blue-grey below.
-  const sea = SEA[seaLevel];
+  const sea = SEA;
   const backdrop = gene.night ? oklch(sea.night[0] + gene.glow * 0.04, sea.night[1], sea.night[2]) : oklch(sea.day[0] + gene.glow * 0.03, sea.day[1], sea.day[2]);
   const backdropEdge = gene.night ? oklch(0.15, 0.05, 252) : oklch(0.56, 0.035, 234);
   return { skin, mark: neonMark, tip, pale, inner, backdrop, backdropEdge, night: gene.night };
