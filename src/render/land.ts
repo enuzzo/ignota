@@ -1,5 +1,5 @@
 import { Color, SRGBColorSpace, Texture, TextureLoader, Vector3 } from 'three/webgpu';
-import { abs, atan, cameraPosition, float, floor, fract, hash, length, mix, mx_fractal_noise_float, screenSize, screenUV, smoothstep, texture, time, uniform, vec2, vec3 } from 'three/tsl';
+import { abs, atan, cameraPosition, float, floor, fract, hash, length, max, mix, mx_fractal_noise_float, screenSize, screenUV, sin, smoothstep, texture, time, uniform, vec2, vec3 } from 'three/tsl';
 import { sRGBTransferEOTF, sRGBTransferOETF } from 'three/tsl';
 import type { N } from '../tsl';
 
@@ -86,12 +86,13 @@ export const LAND_RIGS: Record<'A' | 'B' | 'C' | 'N' | 'D', LandRig> = {
     sky: '#22365a', bounce: '#0c1418', fill: 0.3,
     low: '#04080c', high: '#0c1f2a', blot: '#1f6470', discs: 1,
   },
-  // Dusk in the desert (2026-12-11, for the maw): the sun gone, a big soft pink sky behind and
-  // above, a cool blue fill, no hard shadows, only the cracks dark.
+  // Dusk in the desert (2026-12-11, for the maw): the last sun about ten degrees up, behind and to
+  // the side, grazing the floor so every grain and pebble has a lit and a dark side (a soft sun
+  // from high up flattened it into a CG plane, Codex round 2), a pink sky and a cool blue fill.
   D: {
-    keyFrom: new Vector3(-3, 4, -4), keyDistance: 6, keySize: 5, keyLight: 3.2, keyColour: '#ffc9b0',
-    backFrom: new Vector3(2, 3, -6), backLight: 1.6, environment: 0.5,
-    sky: '#a9b4d0', bounce: '#7a4a30', fill: 0.6,
+    keyFrom: new Vector3(-5.6, 1.2, -3.2), keyDistance: 6.5, keySize: 1.6, keyLight: 4.4, keyColour: '#ffc0a0',
+    backFrom: new Vector3(2, 3, -6), backLight: 1.2, environment: 0.38,
+    sky: '#a9b4d0', bounce: '#6a4a38', fill: 0.4,
     low: '#8a6f6c', high: '#f2a596', blot: '#7f8aa3',
   },
 };
@@ -127,8 +128,8 @@ function loadPlate(url: string): Texture {
   return t;
 }
 
-/** The plate's colour at this screen point (linear), cover-fitted, drifting, with parallax. */
-function plateAt(): N {
+/** Where this screen point falls on the plate: cover-fitted, drifting, with parallax. */
+function plateUV(): N {
   const uv = screenUV as N;
   const aspect = (screenSize as N).x.div((screenSize as N).y);
   const turn = (atan as N)((cameraPosition as N).x, (cameraPosition as N).z);
@@ -137,7 +138,81 @@ function plateAt(): N {
   const zoom = 0.85;
   const x = uv.x.sub(0.5).mul(aspect.div(1.5)).mul(zoom).add(0.5).add(drift).add(turn.mul(0.05));
   const y = float(0.5).sub(uv.y.sub(0.5).mul(zoom)).sub(landBackdrop.plateLift);
-  return (plateMap as N).sample(vec2(x, y)).rgb;
+  return vec2(x, y);
+}
+
+/**
+ * The plate as a long lens sees it far behind the focus: softer and more graduated than the
+ * photograph (owner, 2026-12-11: "the background must be more blurred, softer, graduated"). A
+ * mip level already averaged, then seven taps on a ring smooth its blocks into a round falloff.
+ */
+function plateSoft(): N {
+  const at = plateUV();
+  const r = 0.018;
+  let sum = (plateMap as N).sample(at).level(2.5).rgb;
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * Math.PI * 2;
+    sum = sum.add((plateMap as N).sample(at.add(vec2(Math.cos(a) * r, Math.sin(a) * r * 1.5))).level(2.5).rgb);
+  }
+  return sum.div(8);
+}
+
+/** The plate's colour for the haze: one tap at a blurred level (it runs on every fogged fragment). */
+function plateAt(): N {
+  return (plateMap as N).sample(plateUV()).level(3).rgb;
+}
+
+/**
+ * Out-of-focus points of light as a real lens draws them over a photographed backdrop (owner,
+ * 2026-12-11: "irregular like a real forest's, not only round discs"). Each is the diaphragm's
+ * shape (nine blades, a little rounded), clipped towards the frame's edges by the lens barrel into
+ * a cat's eye whose long side runs round the centre, its rim a touch brighter than its middle,
+ * faint onion rings inside. They take their colour and their existence from the plate itself:
+ * only where the plate is bright (light through leaves) does a point open into a disc, tinted
+ * with what lies there. Two layers, large and sparse, small and dense, drifting with the plate.
+ */
+function lensDiscs(size: number, salt: number, density: number): N {
+  const uv = screenUV as N;
+  const aspect = (screenSize as N).x.div((screenSize as N).y);
+  const turn = (atan as N)((cameraPosition as N).x, (cameraPosition as N).z);
+  const drift = (time as N).mul(0.0025).sin().mul(0.03).add(turn.mul(0.05));
+  const cells = float(9 / size);
+  const p = vec2(uv.x.mul(aspect).add(drift.mul(aspect).mul(1.0 / 0.85)), uv.y).mul(cells);
+  const id = floor(p), f = fract(p).sub(0.5);
+  const h = hash(id.x.mul(13.1).add(id.y.mul(71.7)).add(salt));
+  const h2 = hash(id.x.mul(5.3).add(id.y.mul(19.9)).add(3.1 + salt));
+  const h3 = hash(id.x.mul(3.7).add(id.y.mul(41.3)).add(7.7 + salt));
+  const r = h2.mul(0.2).add(0.22);
+  const centre = vec2(h.sub(0.5), h2.sub(0.5)).mul(0.35);
+  const v = f.sub(centre).div(r);
+  // Nine blades, a little rounded: the polygon's distance, eased towards the circle's.
+  const blades = 9, sector = (2 * Math.PI) / blades;
+  const a = (atan as N)(v.y, v.x).add(0.3);
+  const local = a.sub(floor(a.div(sector)).mul(sector)).sub(sector / 2);
+  const poly = length(v).mul(mix(float(Math.cos(sector / 2)).div(local.cos()), float(1), 0.35));
+  // The barrel's clip: a second circle shifted towards the frame's centre, more the farther out.
+  const at = uv.add(f.sub(centre).div(cells).mul(vec2(float(1).div(aspect), 1)));
+  const ecc = at.sub(0.5).mul(vec2(aspect, 1)).div(length(vec2(aspect, 1)).mul(0.5));
+  const clip = length(v.add(vec2(ecc.x, ecc.y.negate()).mul(0.75)));
+  const d = max(poly, clip);
+  const body = smoothstep(1, 0.55, d);
+  const rim = smoothstep(0.5, 0.9, d).mul(0.2);
+  const rings = sin(d.mul(24)).mul(0.05);
+  // Lit only where the plate itself is bright at the disc's middle, and tinted by it.
+  const middle = vec2(at.x, at.y);
+  const zoom = 0.85;
+  const sx = middle.x.sub(0.5).mul(aspect.div(1.5)).mul(zoom).add(0.5).add((time as N).mul(0.0025).sin().mul(0.03)).add(turn.mul(0.05));
+  const sy = float(0.5).sub(middle.y.sub(0.5).mul(zoom)).sub(landBackdrop.plateLift);
+  const under = (plateMap as N).sample((vec2 as N)(sx, sy)).rgb;
+  const weights = (vec3 as N)(0.3, 0.55, 0.15);
+  const lum = (under as N).dot(weights);
+  // A point of light is brighter than what is round it: a smooth sky or a lit wall opens no discs.
+  const o = 0.05;
+  const around = (plateMap as N).sample((vec2 as N)(sx.add(o), sy)).rgb.add((plateMap as N).sample((vec2 as N)(sx.sub(o), sy)).rgb)
+    .add((plateMap as N).sample((vec2 as N)(sx, sy.add(o))).rgb).add((plateMap as N).sample((vec2 as N)(sx, sy.sub(o))).rgb).dot(weights).mul(0.25);
+  const peak = smoothstep(1.3, 1.8, lum.div(max(around, 0.004))).mul(smoothstep(0.03, 0.08, lum));
+  const on = smoothstep(float(1).sub(density), float(1.02).sub(density), h3).mul(smoothstep(0.02, 0.09, lum)).mul(peak);
+  return under.mul(body.mul(rim.add(0.75).add(rings))).mul(on).mul(h.mul(1.2).add(0.8));
 }
 
 export function setLandBackdrop(rig: LandRig) {
@@ -243,5 +318,6 @@ export function landBackdropNode(): N {
   // The forest's second layer: smaller, denser discs, emerald, reaching lower, drifting slower.
   const far = discs((landBackdrop.discSize as N).mul(0.5), drift.mul(0.5), 17, float(0.5), (vec3 as N)(landBackdrop.mid).mul(1.6)).mul(landBackdrop.forest).mul(0.7);
   const painted = (sRGBTransferEOTF as N)(mix(base, blot, blots)).add(near.add(far).mul(2.4));
-  return mix(painted, plateAt(), landBackdrop.plate);
+  const plated = plateSoft().add(lensDiscs(1.6, 0, 0.32).add(lensDiscs(0.7, 17, 0.18)).mul(1.6));
+  return mix(painted, plated, landBackdrop.plate);
 }

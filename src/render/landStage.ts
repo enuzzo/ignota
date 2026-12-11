@@ -1,8 +1,10 @@
-import { Vector3 } from 'three/webgpu';
+import { PerspectiveCamera, Vector3 } from 'three/webgpu';
+import { buildFringe, type Fringe } from './fringe';
 import { fog, rangeFogFactor, uniform } from 'three/tsl';
 import type { Palette } from '../creature/palette';
 import { growMoss, type Moss } from './moss';
 import { buildGround, SURFACES, type Ground, type Surface } from './ground';
+import { setSoilLook } from './soil';
 import { LAND_RIGS, landBackdropNode, landHazeNode, setLandBackdrop, type LandRig } from './land';
 import { fill, fitShadow, key, scene, setHabitat, setStudio } from './stage';
 import type { N } from '../tsl';
@@ -25,6 +27,7 @@ let rigName: keyof typeof LAND_RIGS = forced ?? 'B';
 let savedKeyColour: number | null = null;
 let ground: Ground | null = null;
 let moss: Moss | null = null;
+let fringe: Fringe | null = null;
 let mossShare = 1;
 const fogRange = { near: uniform(10), far: uniform(40) };
 let reach = 2.2;
@@ -75,11 +78,18 @@ export function enterLand(palette: Palette, radius: number, lowest: number, surf
 
   if (ground) { scene.remove(ground.mesh); ground.dispose(); }
   const surface = own?.surface ?? SURFACES[Math.min(Math.floor(surfaceUnit * SURFACES.length), SURFACES.length - 1)];
+  // The ground cover's look follows the floor: dry desert on crust and sand, forest moss elsewhere.
+  setSoilLook(surface === 'crust' || surface === 'sand' ? 'desert' : 'moss');
   ground = buildGround(surface, radius * 7, seed, own?.relief ?? 1, own?.detail ?? 1);
   // A subject with its own ground cover sets the bed just under its feet (`sink`, world units).
   ground.mesh.position.y = own?.sink !== undefined ? lowest - own.sink : lowest + radius * 0.02;
   ground.setContact(0, 0, radius * 0.35);
   scene.add(ground.mesh);
+  // The blurred floor between the lens and the subject.
+  dropFringe();
+  fringe = buildFringe(seed, surface === 'crust' || surface === 'sand', radius * 1.2);
+  fringe.setShare(mossShare);
+  scene.add(fringe.group);
   refreshLand();
   return surface;
 }
@@ -87,6 +97,7 @@ export function enterLand(palette: Palette, radius: number, lowest: number, surf
 /** Back to water: the studio puts its own rig and backdrop back. */
 export function leaveLand(palette: Palette, radius: number, shadowSize: number) {
   dropMoss();
+  dropFringe();
   if (ground) { scene.remove(ground.mesh); ground.dispose(); ground = null; }
   setHabitat('aquatic');
   if (savedKeyColour !== null) key.color.setHex(savedKeyColour);
@@ -96,10 +107,18 @@ export function leaveLand(palette: Palette, radius: number, shadowSize: number) 
 }
 
 /** Each frame: the haze starts behind the animal and swallows the ground's far edge. */
-export function updateLand(cameraDistance: number) {
+export function updateLand(cameraDistance: number, camera?: PerspectiveCamera, target?: Vector3) {
   if (!ground) return;
   fogRange.near.value = cameraDistance + reach * 1.5;
   fogRange.far.value = cameraDistance + reach * 7;
+  if (fringe && camera && target) fringe.place(camera, target, ground.mesh.position.y);
+}
+
+function dropFringe() {
+  if (!fringe) return;
+  scene.remove(fringe.group);
+  fringe.dispose();
+  fringe = null;
 }
 
 /** The camera's usual direction on land: low, at the height of a beetle, a little above the ground. */
@@ -128,4 +147,5 @@ export function layMoss(seed: number, scale: number, footRadius: number, lowest:
 export function setMossShare(share: number) {
   mossShare = share;
   moss?.setShare(share);
+  fringe?.setShare(share);
 }

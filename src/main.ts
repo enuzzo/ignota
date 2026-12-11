@@ -239,8 +239,9 @@ function step(frameDt: number) {
     const distance = camera.position.distanceTo(controls.target);
     zoom = distance / framingDistance(frameReach);
     post.subjectDistance.value = distance;
-    updateLand(distance);
-    camera.near = Math.max(0.5, distance - creature.reach * 5);
+    updateLand(distance, camera, controls.target);
+    // On land the near plane comes in to the blurred bank of floor halfway to the subject (fringe.ts).
+    camera.near = Math.max(0.5, land.active ? Math.min(distance * 0.4, distance - creature.reach * 5) : distance - creature.reach * 5);
     camera.far = distance + creature.reach * 14;
     applyLens(camera, distance, frameHeight(), { depth: creature.reach, framing: framingDistance(frameReach) });
     showLens();
@@ -366,6 +367,9 @@ async function start() {
       setFlesh(palette.skin, palette.inner, creature.reach);
       moteField.tint(palette.backdrop);
     },
+    /** The scene and camera, for inspection by tools. */
+    scene: () => scene,
+    camera: () => camera,
   };
 }
 

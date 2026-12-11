@@ -1,9 +1,11 @@
-import { Color, Mesh, MeshStandardNodeMaterial, PlaneGeometry, Vector2 } from 'three/webgpu';
+import { Color, Mesh, MeshPhysicalNodeMaterial, PlaneGeometry, Vector2 } from 'three/webgpu';
 import {
   abs, cameraViewMatrix, clamp, exp, float, fract, mix, mx_fractal_noise_float, mx_worley_noise_float, mx_worley_noise_vec2, normalize, positionWorld,
-  sin, smoothstep, uniform, vec2, vec3, vec4,
+  sin, smoothstep, step, uniform, vec2, vec3, vec4,
 } from 'three/tsl';
 import type { N } from '../tsl';
+import { emerald, soil } from './soil';
+import { flora } from '../flora/materials';
 
 /**
  * The ground a land creature stands on: a disc of moss, bark, leaf, stone, damp soil or sand,
@@ -122,17 +124,28 @@ export function buildGround(surface: Surface, radius: number, key: number, relie
   }
   geometry.computeVertexNormals();
 
-  const material = new MeshStandardNodeMaterial();
+  const material = new MeshPhysicalNodeMaterial();
+  // Moss and dry silt are a tangle of tiny facets: no sheet of light at grazing angles. A plain
+  // plane kept a full Fresnel sheen there and drew a pale grey band behind the subject.
+  if (surface === 'moss' || surface === 'crust' || surface === 'sand') material.specularIntensity = 0.15;
   const [deep, mid, high] = L.colours.map((c) => new Color(c));
   const p = (positionWorld as N).xz;
+  // Slow masks of the desert floor, read once here (inside the height function they ran three
+  // times a pixel and halved the WebGL fallback's frame rate): where the crust is, where gravel lies.
+  const crustMask: N = surface === 'crust'
+    ? smoothstep(0.62, 0.72, (mx_fractal_noise_float as N)(vec3(p.mul(0.9), 3.3), 3).mul(0.5).add(0.5)) : float(0);
+  const gravelPatch: N = surface === 'crust'
+    ? smoothstep(0.45, 0.65, (mx_fractal_noise_float as N)(vec3(p.mul(1.7), 5.9), 2).mul(0.5).add(0.5)) : float(0);
   // Fine relief: one height function, read at three points for its slope.
   const fine = (q: N): N => {
     const g = 1 / L.grain;
     switch (surface) {
       case 'moss': {
-        // Leaflets: worley cells, each a rounded scale, over a slow fractal.
-        const w = (mx_worley_noise_float as N)(vec3(q.mul(g), 0.37));
-        return float(1).sub(w).mul(0.7).add((mx_fractal_noise_float as N)(vec3(q.mul(g * 0.25), 1.3), 3).mul(0.5));
+        // Seen from above, far off: a pile of fine shoots, tufts within tufts (no round scales,
+        // which read as warts), over a slow fractal of cushions.
+        const tufts = float(1).sub((mx_worley_noise_float as N)(vec3(q.mul(g * 2.5), 0.37))).mul(0.45);
+        const fibre = (mx_fractal_noise_float as N)(vec3(q.mul(g * 6), 2.1), 2).mul(0.3);
+        return tufts.add(fibre).add((mx_fractal_noise_float as N)(vec3(q.mul(g * 0.25), 1.3), 3).mul(0.5));
       }
       case 'bark': {
         const n = (mx_fractal_noise_float as N)(vec3(q.x.mul(g * 0.3), q.y.mul(g * 2), 2.1), 3);
@@ -151,17 +164,21 @@ export function buildGround(surface: Surface, radius: number, key: number, relie
       case 'sand':
         return float(1).sub((mx_worley_noise_float as N)(vec3(q.mul(g), 6.6))).mul(0.6).add(sin(q.x.mul(0.9).add(q.y.mul(0.4))).mul(0.4));
       case 'crust': {
-        // Plates of dried mud: flat cells, dark cracks where two cells meet, a fine grain on top.
+        // Dry desert floor: silt and coarse grains everywhere, sand drifted in low waves, and
+        // only in patches a thin crust broken into plates (a floor cracked all over read as tiles).
+        // (The slow drift is added once, after the slope: at this spacing it tilts nothing.)
+        const grains = float(1).sub((mx_worley_noise_float as N)(vec3(q.mul(g * 4), 8.1))).mul(0.6);
         const w = (mx_worley_noise_vec2 as N)(q.mul(g));
-        const plate = smoothstep(0.03, 0.12, w.y.sub(w.x));
-        return plate.mul(0.8).add((mx_fractal_noise_float as N)(vec3(q.mul(g * 5), 8.8), 2).mul(0.25));
+        const plate = smoothstep(0.02, 0.1, w.y.sub(w.x));
+        return grains.add(plate.sub(1).mul(0.6).mul(crustMask));
       }
     }
   };
   const e = L.grain * 0.25;
-  const h0 = fine(p), hx = fine(p.add(vec2(e, 0))), hz = fine(p.add(vec2(0, e)));
+  const f0 = fine(p), hx = fine(p.add(vec2(e, 0))), hz = fine(p.add(vec2(0, e)));
   const depth = float(L.detail / e);
-  const worldNormal = normalize(vec3(h0.sub(hx).mul(depth), 1, h0.sub(hz).mul(depth)));
+  const worldNormal = normalize(vec3(f0.sub(hx).mul(depth), 1, f0.sub(hz).mul(depth)));
+  const h0 = surface === 'crust' ? f0.add((mx_fractal_noise_float as N)(vec3(p.mul(0.35 / L.grain), 8.8), 3).mul(0.5)) : f0;
   material.normalNode = normalize((cameraViewMatrix as N).mul(vec4(worldNormal, 0)).xyz);
 
   // Colour: high places and fine crests lighter, hollows deep; a slow patchiness on top.
@@ -169,7 +186,14 @@ export function buildGround(surface: Surface, radius: number, key: number, relie
   const crest = clamp(h0.mul(0.8).add((positionWorld as N).y.mul(1 / Math.max(L.relief, 0.01)).mul(0.5)), 0, 1);
   const tone = clamp(crest.mul(0.75).add(patch.mul(0.35)).sub(0.1), 0, 1);
   const lin = (c: Color) => vec3(c.r, c.g, c.b);
-  let colour: N = mix(mix(lin(deep), lin(mid), smoothstep(0, 0.5, tone)), lin(high), smoothstep(0.5, 1, tone));
+  // Moss and the desert follow the ground cover's look (soil.ts), so the carpet and the bed it
+  // fades into are one floor.
+  const own = surface === 'moss'
+    ? [(soil.peat as N).mul(1.6), emerald(flora.moss as N).mul(0.6), emerald(flora.moss as N).mul(0.95)]
+    : surface === 'crust'
+      ? [(soil.peat as N).mul(0.8), (soil.dry as N), (soil.tip as N)]
+      : [lin(deep), lin(mid), lin(high)];
+  let colour: N = mix(mix(own[0], own[1], smoothstep(0, 0.5, tone)), own[2], smoothstep(0.5, 1, tone));
   // The light the animal's body keeps off the ground: a soft darkening under its footprint.
   const d2 = p.sub(contact.at).dot(p.sub(contact.at));
   const shade = float(1).sub(exp(d2.div(contact.radius.mul(contact.radius)).negate()).mul(0.55));
@@ -177,12 +201,31 @@ export function buildGround(surface: Surface, radius: number, key: number, relie
   // Dried mud: cold charcoal patches over part of it (about a sixth), as burnt or wet ground.
   if (surface === 'crust') {
     // Plate tops take the warm mid and high tones by patch, the cracks between them go deep.
+    // Cracks dark only where the crust is; elsewhere grains, paler where the sand drifted.
     const w = (mx_worley_noise_vec2 as N)(p.mul(1 / L.grain));
-    const plate = smoothstep(0.02, 0.09, w.y.sub(w.x));
-    const top = mix(lin(mid), lin(high), patch.mul(0.8).add(h0.mul(0.2)));
-    colour = mix(lin(deep), top, plate).mul(shade);
+    const crusted = crustMask;
+    const crack = float(1).sub(smoothstep(0.01, 0.035, w.y.sub(w.x))).mul(crusted);
+    const grain = (mx_worley_noise_float as N)(vec3(p.mul(4 / L.grain), 8.1));
+    const sand = mix(own[1], own[2], patch.mul(0.7).add(h0.mul(0.3)));
+    // Sparse pale quartz grains and dark mineral specks among the silt.
+    // One cell noise for both: each speck pale or dark by a number drawn from its cell.
+    const fw = (mx_worley_noise_vec2 as N)(p.mul(10 / L.grain));
+    const speck = smoothstep(0.12, 0.04, fw.x);
+    const pale = step(0.55, fract(fw.y.sub(fw.x).mul(53.1)));
+    const quartz = speck.mul(pale).mul(0.35);
+    const dark = speck.mul(float(1).sub(pale)).mul(0.2);
+    // Gravel in patches: small grains of the three minerals, each its own tone, a dark rim below.
+    const gw = (mx_worley_noise_vec2 as N)(p.mul(2.2 / L.grain));
+    const pebble = smoothstep(0.3, 0.18, gw.x).mul(gravelPatch);
+    const pick = fract(gw.x.mul(91.7).add(gw.y.mul(37.3)));
+    const stoneTone = mix(mix(soil.stoneA as N, soil.stoneB as N, smoothstep(0.4, 0.45, pick)), soil.stoneC as N, smoothstep(0.75, 0.8, pick));
+    const pebbleRim = smoothstep(0.24, 0.32, gw.x).mul(smoothstep(0.4, 0.3, gw.x)).mul(gravelPatch).mul(0.35);
+    let floor: N = sand.mul(grain.mul(0.35).add(0.8)).mul(float(1).sub(dark)).add(quartz.mul(0.12));
+    floor = mix(floor, stoneTone.mul(grain.mul(0.3).add(0.8)), pebble.mul(0.85)).mul(float(1).sub(pebbleRim));
+    // Cracks thin and only half dark; the silt itself a fifth less saturated than its tone.
+    floor = mix(vec3(floor.dot(vec3(0.3, 0.55, 0.15))), floor, 0.8);
+    colour = mix(floor, own[0].mul(0.6), crack.mul(0.45)).mul(shade);
   }
-  if (surface === 'crust') colour = mix(colour, vec3(0.044, 0.046, 0.056), smoothstep(0.66, 0.74, (mx_fractal_noise_float as N)(vec3(p.mul(0.6), 2.2), 3).mul(0.5).add(0.5)).mul(0.7));
   material.colorNode = colour;
   material.roughnessNode = float(L.roughness).sub(crest.mul(0.1));
   material.aoNode = shade;

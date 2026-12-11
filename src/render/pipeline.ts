@@ -329,6 +329,15 @@ const focused = Fn(() => {
   const pixel = at.div(post.texel);
   const turn = fract(fract(pixel.x.mul(0.06711056).add(pixel.y.mul(0.00583715))).mul(52.9829189)).mul(Math.PI * 2);
   const ct = cos(turn), st = sin(turn);
+  // The shape a disc takes on the sensor (owner, 2026-12-11: bokeh "irregular like a real
+  // forest's"): towards the frame's edges the lens barrel clips it, a second circle shifted
+  // towards the centre, which pinches discs into cat's eyes running round the centre. Tested on
+  // where this pixel lies in the tap's disc, so a bright point opens into exactly that shape.
+  // (The blades' polygon, under 7% off a circle at nine blades, cost an arctangent per tap and
+  // half the WebGL fallback's frame rate: the plates' own discs carry it instead.)
+  const aspect = post.texel.y.div(post.texel.x);
+  const ecc = at.sub(0.5).mul(vec2(aspect, 1)).div(length(vec2(aspect, 1)).mul(0.5));
+  const pinch = ecc.mul(-0.55);
   Loop({ start: int(0), end: select(active, post.taps, int(0)), type: 'int', condition: '<' }, ({ i }: { i: N }) => {
     const k = kernel.element(i) as N;
     const offset = vec2(k.x.mul(ct).sub(k.y.mul(st)), k.x.mul(st).add(k.y.mul(ct))).mul(radius);
@@ -339,7 +348,9 @@ const focused = Fn(() => {
     // Behind this pixel and less sharp than it: hidden by it.
     const spread = select(behind, min(own, here), own);
     const edge = max(radius.mul(0.1), 0.75);
-    const weight = smoothstep(far.sub(edge), far.add(edge), spread).mul(cell.div(max(spread.mul(spread), cell)));
+    // This pixel seen from the tap, against the barrel's clip.
+    const clipped = smoothstep(edge.negate(), edge, spread.sub(length(offset.add(pinch.mul(spread)))));
+    const weight = smoothstep(far.sub(edge), far.add(edge), spread).mul(clipped).mul(cell.div(max(spread.mul(spread), cell)));
     sum.addAssign(tap.rgb.mul(weight));
     total.addAssign(weight);
   });

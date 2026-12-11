@@ -1,0 +1,221 @@
+import { Color, DoubleSide, MeshBasicNodeMaterial } from 'three/webgpu';
+import {
+  abs, max, exp, float, hash, instanceIndex, length, mix, modelWorldMatrixInverse, mx_fractal_noise_float, mx_noise_float, mx_worley_noise_float,
+  normalGeometry, positionGeometry, positionWorld, saturate, smoothstep, uniform, uv, vec3, vec4,
+} from 'three/tsl';
+import { FleshMaterial } from '../creature/flesh';
+import { flora } from '../flora/materials';
+import type { N } from '../tsl';
+
+/**
+ * Materials of the ground cover (owner, 2026-12-11: "the soil still looks cheap and CG"): moss
+ * shoots, stones and grit, leaf litter and twigs, the crumbled soil round a stem, and the soft
+ * contact shadow under every stone. One set for every land scene; a scene picks a look (cool
+ * forest moss or dry desert) by changing uniforms, never shaders.
+ *
+ * Colours follow a macro photograph of a forest floor: the moss is a cool, slightly blue green
+ * (never olive or brown), its tips paler and lit through, its feet nearly black where no light
+ * reaches; the light a glowing plant pours on it is that light times the moss's own green, so a
+ * blue lantern turns the moss teal, never orange.
+ */
+
+export type SoilLook = 'moss' | 'desert';
+
+export const soil = {
+  /** Moss colours for the floor's bed only (the shoots take the garden's flora.moss and flora.moss2). */
+  moss: uniform(new Color()),
+  tip: uniform(new Color()),
+  dry: uniform(new Color()),
+  /** Humus and peat between the cushions, and the crumbled soil round a stem. */
+  peat: uniform(new Color()),
+  /** Stones: three mineral tones a stone draws from, and lichen on the moss floor (0 none). */
+  stoneA: uniform(new Color()),
+  stoneB: uniform(new Color()),
+  stoneC: uniform(new Color()),
+  lichen: uniform(0),
+  /** Leaf litter and twigs. */
+  litter: uniform(new Color()),
+  /** Share of the floor that is wet (darker, glossier), 0..1. */
+  wet: uniform(0.4),
+};
+
+const LOOKS: Record<SoilLook, { moss: string; tip: string; dry: string; peat: string; stones: [string, string, string]; lichen: number; litter: string; wet: number }> = {
+  // Cool forest moss (hue about 150 to 165): deep green, teal-leaning tips, a little yellow in the drier cushions.
+  moss: { moss: '#17483a', tip: '#58a884', dry: '#4f7a3e', peat: '#120f0b', stones: ['#5e6668', '#8a8378', '#34464b'], lichen: 1, litter: '#5a3a22', wet: 0.45 },
+  // Dry desert: neutral brown silt and paler dust (the dusk light brings the warmth, not the
+  // ground), stones ferrous red, pale quartz and a cool dark rock.
+  desert: { moss: '#7a6a4a', tip: '#aa8a6c', dry: '#8a6c55', peat: '#5e4a3c', stones: ['#80503c', '#a39581', '#4d504e'], lichen: 0, litter: '#9a8466', wet: 0 },
+};
+
+export function setSoilLook(look: SoilLook) {
+  const l = LOOKS[look];
+  soil.moss.value.set(l.moss);
+  soil.tip.value.set(l.tip);
+  soil.dry.value.set(l.dry);
+  soil.peat.value.set(l.peat);
+  soil.stoneA.value.set(l.stones[0]);
+  soil.stoneB.value.set(l.stones[1]);
+  soil.stoneC.value.set(l.stones[2]);
+  soil.lichen.value = l.lichen;
+  soil.litter.value.set(l.litter);
+  soil.wet.value = l.wet;
+}
+setSoilLook('moss');
+
+/** Where a fragment stands in its group's own space, instance transform included. */
+const localPos = (): N => (modelWorldMatrixInverse as N).mul((vec4 as N)(positionWorld, 1)).xyz;
+/** A per-instance number, 0..1. */
+const pick = (salt: number): N => hash(float(instanceIndex).mul(salt).add(0.37));
+/** Wet patches of the floor: 1 wet, 0 dry, slow and irregular. */
+const wetAt = (p: N): N => smoothstep(0.55, 0.75, (mx_fractal_noise_float as N)(vec3(p.xz.mul(2.3), 4.2), 3).mul(0.5).add(0.5).add(soil.wet.mul(0.5).sub(0.25)));
+/**
+ * A moss colour pulled from yellow-olive towards emerald (owner, 2026-12-11, on the tuft: "more
+ * emerald green, less yellow", like the specimen). Teal and blue-green mosses pass unchanged.
+ */
+export const emerald = (c: N): N => {
+  const yellow = saturate(c.x.sub(c.z).div(max(c.y, 0.001)).mul(1.6));
+  return mix(c, vec3(c.x.mul(0.45), c.y.mul(1.02), c.z.add(c.y.mul(0.28))), yellow.mul(0.85));
+};
+
+/**
+ * Light a glowing plant pours on the floor: mostly its heart's colour (owner, 2026-12-11: the
+ * lantern was better "more lit", with its orange on the moss, which also keeps the pale leaves apart).
+ */
+const poolLight = (): N => {
+  const c = mix(flora.rim as N, flora.heart as N, 0.95) as N;
+  // Saturated: a pale heart pours a coloured light, never a white one.
+  const grey = c.dot(vec3(0.3, 0.55, 0.15));
+  return max(mix(vec3(grey), c, 1.7), 0);
+};
+/** The glow pooled round the subject's foot, which stands at the world's origin (the fringe's own space is elsewhere). */
+const poolAt = (_p: N): N => exp(length((positionWorld as N).xz).div((flora.poolReach as N).mul(1.1)).pow(2).negate()).mul(flora.pool);
+
+function shootMaterial(): FleshMaterial {
+  const m = new FleshMaterial();
+  m.side = DoubleSide;
+  const h = saturate((positionGeometry as N).y);
+  const p = localPos();
+  // Cushions differ a little: a slow patchiness of drier, yellower moss, and each shoot its own shade.
+  const dry = smoothstep(0.1, 0.7, (mx_noise_float as N)(p.mul(2.7)));
+  // The garden (or the animals' moss) names its two mosses in flora.moss and flora.moss2; tips are paler.
+  const moss = emerald(flora.moss as N), moss2 = emerald(flora.moss2 as N);
+  const body = mix(moss, moss2, dry.mul(0.6)).mul(pick(1.9).mul(0.35).add(0.7));
+  // Tips paler and a touch yellower than the body, as new growth is.
+  const tip = mix(moss.mul(1.3), moss2.mul(1.15), dry.mul(0.4)).add(vec3(0.008, 0.01, 0.002));
+  // Dark at the foot (no light gets down into the carpet), green along the stem, pale lit tips.
+  const along = mix((soil.peat as N).mul(1.4), body, smoothstep(0.0, 0.45, h));
+  const colour = mix(along, tip, smoothstep(0.55, 1, h).mul(0.8));
+  const wet = wetAt(p);
+  m.colorNode = colour.mul(float(1).sub(wet.mul(0.3)));
+  m.roughnessNode = mix(float(0.75), float(0.35), wet);
+  m.sheen = 0.3;
+  m.sheenRoughness = 0.5;
+  (m as unknown as { sheenNode: N }).sheenNode = tip.mul(0.6);
+  // Thin leaflets: light comes through them, the more the nearer the tip.
+  m.radiusNode = float(0.002);
+  m.glowNode = h.mul(1.2).add(0.2);
+  const pool = poolAt(p).mul(h.mul(h).mul(0.9).add(0.1));
+  // The heart's own colour, compressed so a strong pool saturates instead of burning to white.
+  m.emissiveNode = poolLight().mul(float(1).sub(exp(pool.mul(-0.9))).mul(0.7)).add(tip.mul(pool.mul(0.08)));
+  return m;
+}
+
+function stoneMaterial(): FleshMaterial {
+  const m = new FleshMaterial();
+  const g = positionGeometry as N;
+  const k = pick(4.7);
+  // Each stone its mineral: mostly the first tone, some the second, a few the dark third.
+  const base = mix(mix(soil.stoneA as N, soil.stoneB as N, smoothstep(0.62, 0.66, k)), soil.stoneC as N, smoothstep(0.8, 0.84, k));
+  // Grain of the rock: specks and a slow mottling, darker veins.
+  const speck = smoothstep(0.25, 0.05, (mx_worley_noise_float as N)(g.mul(14).add(k.mul(9))));
+  const mottle = (mx_fractal_noise_float as N)(g.mul(3.2).add(k.mul(5)), 3);
+  const vein = smoothstep(0.03, 0, abs((mx_noise_float as N)(g.mul(2.1).add(k.mul(3)))));
+  let colour: N = base.mul(mottle.mul(0.3).add(1)).mul(float(1).sub(vein.mul(0.35))).add(speck.mul(0.06));
+  // Lichen on the upper face of forest stones: pale grey-green crusts in rosettes.
+  const top = saturate((normalGeometry as N).y);
+  const lichen = smoothstep(0.55, 0.7, (mx_fractal_noise_float as N)(g.mul(5).add(k.mul(11)), 2).mul(0.5).add(0.5)).mul(top).mul(soil.lichen).mul(smoothstep(0.35, 0.4, k));
+  colour = mix(colour, vec3(0.42, 0.47, 0.36), lichen.mul(0.75));
+  // The buried foot of the stone is dark and damp: the soil's contact, seen on the stone.
+  const buried = smoothstep(-0.15, -0.55, g.y);
+  const wet = wetAt(localPos()).mul(smoothstep(0.6, 0.62, pick(2.3)).mul(0.6).add(0.4));
+  m.colorNode = colour.mul(float(1).sub(buried.mul(0.6))).mul(float(1).sub(wet.mul(0.35)));
+  // Dull rock; the pale stones are quartz, glassier.
+  const quartz = smoothstep(0.62, 0.66, k).mul(smoothstep(0.84, 0.8, k));
+  m.roughnessNode = mix(mix(float(0.86), float(0.6), quartz), float(0.22), wet).add(lichen.mul(0.1));
+  m.clearcoatNode = wet.mul(0.6);
+  m.clearcoatRoughness = 0.18;
+  // Rock is opaque: only quartz lets a little light in (more read as wax).
+  m.radiusNode = mix(float(0.003), float(0.012), quartz);
+  m.glowNode = quartz.mul(0.15);
+  m.emissiveNode = poolLight().mul(colour).mul(poolAt(localPos()).mul(0.12));
+  return m;
+}
+
+/** Leaf litter and twigs: dull brown, veins, a few blackened. */
+function litterMaterial(): FleshMaterial {
+  const m = new FleshMaterial();
+  m.side = DoubleSide;
+  const k = pick(7.7);
+  const v = uv() as N;
+  const vein = smoothstep(0.04, 0, abs(v.x.sub(0.5))).mul(0.25);
+  const rot = (mx_fractal_noise_float as N)(vec3(v.mul(6), k.mul(13)), 2).mul(0.25);
+  const base = (soil.litter as N).mul(k.mul(0.7).add(0.55)).mul(float(1).add(rot).add(vein));
+  m.colorNode = mix(base, (soil.peat as N).mul(0.8), smoothstep(0.85, 0.9, k));
+  m.roughness = 0.8;
+  m.radiusNode = float(0.004);
+  m.glowNode = float(0.8);
+  m.emissiveNode = poolLight().mul(base).mul(poolAt(localPos()).mul(0.3));
+  return m;
+}
+
+/** Plates of dry crust: the silt's own colour, paler on top where the sun bleached it, darker on the broken edges. */
+function crustMaterial(): FleshMaterial {
+  const m = new FleshMaterial();
+  const g = positionGeometry as N;
+  const top = smoothstep(0.2, 0.5, g.y);
+  const grain = (mx_fractal_noise_float as N)(g.mul(30), 2).mul(0.12);
+  const colour = mix((soil.peat as N).mul(0.9), mix(soil.dry as N, soil.tip as N, pick(3.3).mul(0.6)), top).mul(grain.add(1));
+  m.colorNode = colour;
+  m.roughness = 0.95;
+  m.radiusNode = float(0.01);
+  m.glowNode = float(0.1);
+  return m;
+}
+
+/** Soil pushed up round a stem: crumbs of humus, darker and damper than the moss. */
+function crumbMaterial(): FleshMaterial {
+  const m = new FleshMaterial();
+  m.side = DoubleSide;
+  const g = positionGeometry as N;
+  const crumbs = (mx_worley_noise_float as N)(g.mul(220));
+  const lump = smoothstep(0.5, 0.1, crumbs);
+  const fleck = smoothstep(0.92, 0.97, (mx_noise_float as N)(g.mul(90)).mul(0.5).add(0.5));
+  const colour = (soil.peat as N).mul(lump.mul(0.8).add(0.7)).add((soil.stoneB as N).mul(fleck.mul(0.4)));
+  m.colorNode = colour;
+  m.roughnessNode = mix(float(0.95), float(0.55), smoothstep(0.3, 0.1, crumbs).mul(soil.wet));
+  m.radiusNode = float(0.01);
+  m.glowNode = float(0.2);
+  m.emissiveNode = poolLight().mul(colour).mul(poolAt(localPos()).mul(0.2));
+  return m;
+}
+
+/**
+ * The shade a stone keeps off the floor round its foot: a dark soft disc laid flat under it,
+ * darkest at the middle. Multiplies what lies beneath; writes no depth.
+ */
+function contactMaterial(): MeshBasicNodeMaterial {
+  const m = new MeshBasicNodeMaterial();
+  m.transparent = true;
+  m.depthWrite = false;
+  const r = length((uv() as N).sub(0.5)).mul(2);
+  const a = exp(r.mul(r).mul(-4.5)).mul(smoothstep(1, 0.8, r)).mul(0.75);
+  m.colorNode = vec3(0.01, 0.008, 0.006);
+  m.opacityNode = a;
+  return m;
+}
+
+function make() {
+  return { shoot: shootMaterial(), stone: stoneMaterial(), litter: litterMaterial(), crumb: crumbMaterial(), crust: crustMaterial(), contact: contactMaterial() };
+}
+let shared: ReturnType<typeof make> | null = null;
+export const soilMaterials = () => (shared ??= make());
