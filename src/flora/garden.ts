@@ -469,11 +469,18 @@ function tufts(rand: Rand, genome: Genome): Built {
     // The stalk flows on into a fleshy receptacle, the same gel, no collar (owner, round 6: heads
     // floated on their stalks): from the stalk's own width it swells and rounds over at the top.
     const r0 = rad * 0.8, k = scale;
-    const bulb = smoothLathe([[r0, -0.006], [r0 * 1.08, 0.004 * k], [0.011 * k, 0.012 * k], [0.016 * k, 0.02 * k], [0.014 * k, 0.026 * k], [0.007 * k, 0.03 * k], [0.0005, 0.031 * k]], 16, 14);
+    // (Round 8: a calyx, not a knob. It starts down the stalk at the stalk's own width, overlapping
+    // it, and widens like a goblet's foot to where the rays leave.)
+    const bulb = smoothLathe([[r0 * 0.96, -0.04 * k], [r0 * 1.05, -0.026 * k], [r0 * 1.5, -0.014 * k], [0.011 * k, -0.002 * k], [0.017 * k, 0.012 * k], [0.02 * k, 0.022 * k], [0.015 * k, 0.029 * k], [0.005 * k, 0.033 * k], [0.0005, 0.034 * k]], 22, 16);
+    {
+      // Its shading carries on from the stalk's top (uv.y near 1), never restarting at its foot.
+      const uvs = bulb.getAttribute('uv') as BufferAttribute;
+      for (let j = 0; j < uvs.count; j++) uvs.setY(j, 0.97 + 0.03 * uvs.getY(j));
+    }
     bulb.applyMatrix4(frame(new Matrix4(), top, axis, 0, 1));
     stems.push(bulb);
     roots.push({ at: root.clone(), radius: rad * 1.6 });
-    heads.push({ root, ctrl, top: top.clone().addScaledVector(axis, 0.024 * scale), axis, scale, phase: rand(i, 69) * TAU, turn: 0.03 + 0.04 * rand(i, 70), spin: rand(i, 71) * TAU });
+    heads.push({ root, ctrl, top: top.clone().addScaledVector(axis, 0.016 * scale), axis, scale, phase: rand(i, 69) * TAU, turn: 0.03 + 0.04 * rand(i, 70), spin: rand(i, 71) * TAU });
     outline.push(top.clone().add(new Vector3(0, 0.1 * scale, 0)), top.clone().add(new Vector3(0.12 * scale, 0, 0)), top.clone().add(new Vector3(-0.12 * scale, 0, 0)));
   }
   outline.push(new Vector3(0, 0, 0.15), new Vector3(0, 0, -0.15));
@@ -548,6 +555,7 @@ function tufts(rand: Rand, genome: Genome): Built {
   // mature heads, coral-pink young ones; the rims lit, never burnt.
   flora.tipGlow.value = 0.95;
   flora.stalkTip.value = 0;
+  flora.stalkHeart.value = 1;
   // As the reference (owner, round 5): every head pink-white at the heart, rays turning cyan at the tips;
   // the young ones stay pinker.
   flora.young.value.copy(oklch(0.74, 0.15, 0));
@@ -878,6 +886,7 @@ function makePalette(c: Colours): Palette {
   flora.stalkTip.value = 1;
   flora.throat.value = 0;
   flora.gloss.value = 0;
+  flora.stalkHeart.value = 0;
   flora.young.value.copy(c.heart);
   flora.mature.value.copy(c.gel);
   flora.far.value.copy(c.edge).lerp(c.backdrop, 0.5);

@@ -87,6 +87,8 @@ export const flora = {
   throat: uniform(0),
   /** Wax turned wet and glossy (the trumpet anemone), 0 to 1: less bloom, a clear coat, more light through. */
   gloss: uniform(0),
+  /** Stalks light up towards their top in the heart's colour (the tuft's calyx), 0 to 1. */
+  stalkHeart: uniform(0),
   /** Heads before this index are mature (blue); the rest young (warm), the garden sorts them so. */
   matureHeads: uniform(1),
 };
@@ -252,7 +254,11 @@ function stalkMaterial(): FleshMaterial {
   const along = v.mul(0.6).add(0.15).mul(flora.rimPower).mul(0.6).mul(float(1).sub((flora.glass as N).mul(0.6)))
     .add(edgeOn().mul(flora.glass).mul(flora.rimPower).mul(1.4));
   const twinkle = sin((flora.time as N).mul(0.7).add(pick.mul(40))).mul(0.25).add(0.85);
-  m.emissiveNode = (vec3 as N)(flora.rim).mul(along).add((vec3 as N)(tipColour).mul(bead.mul(flora.beadPower).mul(twinkle)));
+  // Towards the top the stalk takes the head's own glow, so stalk, calyx and the rays' feet read as one.
+  const rise = smoothstep(0.55, 1, v).mul(flora.stalkHeart);
+  m.colorNode = mix(m.colorNode as N, (flora.heart as N).mul(0.5), rise.mul(0.6));
+  m.emissiveNode = (vec3 as N)(flora.rim).mul(along).mul(float(1).sub(rise.mul(0.7))).add((vec3 as N)(tipColour).mul(bead.mul(flora.beadPower).mul(twinkle)))
+    .add((vec3 as N)(flora.heart).mul(rise.mul(rise).mul(flora.heartPower).mul(0.55)));
   return m;
 }
 
