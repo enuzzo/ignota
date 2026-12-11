@@ -1,5 +1,5 @@
 import { Vector3 } from 'three/webgpu';
-import { planOf, type Genome, type LiveryKind, type PlanKind } from '../genome/genome';
+import { planOf, planPlace, type Genome, type LiveryKind, type PlanKind } from '../genome/genome';
 import { unitAt } from '../genome/hash';
 import { ELEMENTS, type ElementKind } from './elements';
 import { Body, basis, lobesPart, newSample, revolvePart, smooth, tubePart, type Lobe, type Part, type SurfaceSample } from './parts';
@@ -131,6 +131,8 @@ const LAYOUTS: Record<number, [number, number, number, number][]> = {
  * Temporary: it goes when the owner has chosen.
  */
 const VEILS = new URLSearchParams(globalThis.location?.search ?? '').get('veli') !== 'prima';
+/** Review switch of the velifer round (2026-12-11): `?velifer=prima` draws the old swimmer. Temporary. */
+const VELIFER = new URLSearchParams(globalThis.location?.search ?? '').get('velifer') !== 'prima';
 
 /**
  * Veils of a swimmer: thin, translucent fins rooted along the body and trailing towards the
@@ -1884,6 +1886,119 @@ function drifter(genome: Genome, pk: number): Plan {
 }
 
 // ---------------------------------------------------------------------------------------
+// Velifer: a veiled swimmer, written from scratch for the deep-water references (2026-12-11)
+
+/** A smooth curve through knots (u, value): Hermite pieces with finite-difference slopes. */
+function through(knots: readonly [number, number][], u: number): number {
+  let i = 0;
+  while (i < knots.length - 2 && u > knots[i + 1][0]) i++;
+  const [u0, v0] = knots[i], [u1, v1] = knots[i + 1];
+  const slope = (k: number) => {
+    const a = knots[Math.max(k - 1, 0)], b = knots[Math.min(k + 1, knots.length - 1)];
+    return (b[1] - a[1]) / (b[0] - a[0]);
+  };
+  const h = u1 - u0, t = Math.min(Math.max((u - u0) / h, 0), 1), m0 = slope(i) * h, m1 = slope(i + 1) * h;
+  return (2 * t ** 3 - 3 * t * t + 1) * v0 + (t ** 3 - 2 * t * t + t) * m0 + (-2 * t ** 3 + 3 * t * t) * v1 + (t ** 3 - t * t) * m1;
+}
+
+/** Radius of the velifer's body along its length, as a share of the widest: snout, head, neck, trunk, tail. */
+const VELIFER_BODY: readonly [number, number][] = [
+  [0, 0.1], [0.008, 0.21], [0.04, 0.3], [0.11, 0.4], [0.19, 0.55], [0.26, 0.73], [0.32, 0.87], [0.38, 0.96],
+  [0.44, 1], [0.57, 0.9], [0.72, 0.66], [0.87, 0.36], [0.96, 0.15], [1, 0.04],
+];
+
+/**
+ * The veiled swimmer: no coat of organs at all. A bare, tapering body with a pointed snout, a
+ * brow and an eye on each side, and long thin veils rooted along the flanks in layers, each
+ * leaving the body square and trailing far behind it (the layered sheets of the deep-water
+ * references). Some carry barbels under the chin and a crest along the back. Lies along x,
+ * head at +x. Every draw is keyed on the plan key: no gene moves.
+ */
+function velifer(genome: Genome, pk: number): Plan {
+  const P = genome.plan;
+  const L = 3 + 1.1 * P.size, R = L * (0.115 + 0.03 * P.flare);
+  const N = 96, pts: Vector3[] = [];
+  const arch = 0.04 + 0.04 * unitAt(pk, 220, 0), ph = unitAt(pk, 220, 1) * TAU, sink = 0.03 + 0.08 * unitAt(pk, 220, 2);
+  for (let i = 0; i <= N; i++) {
+    const t = i / N, ease = smooth(0.34, 0.85, t);
+    pts.push(V(L * (0.5 - t), L * (arch * Math.sin(Math.PI * 1.3 * t + ph) * ease - sink * t * t), L * 0.035 * Math.sin(TAU * 0.7 * t + 2 * ph) * ease));
+  }
+  // Round the body: taller than wide along the trunk, the snout flattened into a beak, a brow
+  // over each eye. `around` runs from the side (0, pi) to the belly (pi / 2) and the back (-pi / 2).
+  const radius = (u: number, around: number) => {
+    const tall = -0.06 + 0.26 * smooth(0.14, 0.42, u);
+    const brow = 0.04 * Math.exp(-(((u - 0.235) / 0.05) ** 2)) * Math.max(0, -Math.sin(around)) ** 2;
+    return Math.max(R * through(VELIFER_BODY, u) * (1 - tall * Math.cos(2 * around) + brow), 0.006);
+  };
+  const part = tubePart({ role: 'body', points: pts, rows: 150, sides: 64, radius, free: () => 1, balls: 64 });
+  const body = new Body([part], { origin: pts[0].clone(), dir: V(-1, 0, 0), length: L });
+  /** The angle round the body at an elevation above the horizon, on the side `side` (+z or -z). */
+  const angle = (el: number, side: number) => (side > 0 ? Math.PI + el : -el);
+
+  // Veils: ribbons, each rooted along a flank from the shoulder to the tail and then running on
+  // free behind the animal, hanging from its upper edge. The pleats of a frill run along it, so
+  // the ribbon ripples down its length; its end tapers away. Lower ribbons are wider and longer.
+  const lush = unitAt(pk, 221, 0), s = newSample(), frills: FrillSpec[] = [];
+  body.sample(0, 1, 0, s);
+  const tail = V(s.cx, s.cy, s.cz), aft = V(s.tx, s.ty, s.tz);
+  const ribbon = (k: number, el: number, side: number, from: number, wide: number, trail: number) => {
+    const id = k * 2 + (side > 0 ? 1 : 0), n = 220, points: Vector3[] = [], outs: Vector3[] = [], width: number[] = [], gs: number[] = [], centres: Vector3[] = [];
+    const run = L * (1 - from), total = run + trail, ph = unitAt(pk, 223, id) * TAU, waves = 1.2 + 1.6 * unitAt(pk, 222, id);
+    const hang = V(0, 0, 0), last = V(0, 0, 0);
+    for (let i = 0; i < n; i++) {
+      const t = i / (n - 1), d = t * total;
+      let p: Vector3, c: Vector3, g: number;
+      if (d <= run) {
+        body.sample(0, from + (1 - from) * (d / run), angle(el, side), s);
+        c = V(s.cx, s.cy, s.cz); g = s.g;
+        const dir = V(s.px - s.cx, s.py - s.cy, s.pz - s.cz).normalize();
+        p = c.clone().addScaledVector(dir, s.r * 0.8);
+        // It hangs out and down from the flank, and a little back.
+        hang.copy(dir).multiplyScalar(0.75).add(V(0, -0.65, 0)).addScaledVector(V(s.tx, s.ty, s.tz), 0.35).normalize();
+        last.copy(p);
+      } else {
+        // Free water: on along the tail's heading, sinking and wandering, each ribbon its own way.
+        const x = d - run, e = x / trail;
+        c = tail; g = 1;
+        p = last.clone().addScaledVector(aft, x)
+          .add(V(0, -0.1 * trail * e * e + 0.05 * L * Math.sin(waves * TAU * e + ph) * e, side * 0.06 * L * Math.sin(0.8 * waves * TAU * e + 2 * ph) * e + side * 0.12 * trail * e * (0.4 + unitAt(pk, 224, id))));
+      }
+      const rise = Math.sin((Math.PI / 2) * Math.min(t / 0.22, 1)) ** 0.8, fall = Math.sin((Math.PI / 2) * Math.min((1 - t) / 0.4, 1)) ** 0.9;
+      const wave = 1 - 0.22 * (0.5 + 0.5 * Math.sin(TAU * (1.2 + waves) * t + ph)) * (0.5 + 0.5 * Math.sin(TAU * 0.7 * t + 2 * ph));
+      points.push(p); outs.push(hang.clone()); width.push(wide * (0.03 + 0.97 * rise * fall) * wave); gs.push(g); centres.push(c);
+    }
+    frills.push({
+      points, out: outs, width, closed: false, folds: Math.max(3, Math.round((total / wide) * (0.32 + 0.22 * unitAt(pk, 226, id)))),
+      swing: 0.1 + 0.08 * unitAt(pk, 227, id), phase: unitAt(pk, 228, id) * TAU, free: 1, centre: V(0, 0, 0), g: 0.5,
+      thick: 0.01 * R, gs, centres,
+    });
+  };
+  const layers = lush > 0.3 ? 4 : 3, gain = 0.85 + 0.4 * lush;
+  for (let k = 0; k < layers; k++) {
+    const f = k / (layers - 1), el = 0.35 - 1.5 * f - 0.1 * unitAt(pk, 229, k);
+    for (const side of [-1, 1]) {
+      const id = k * 2 + (side > 0 ? 1 : 0);
+      ribbon(k, el, side, 0.3 + 0.16 * f + 0.05 * unitAt(pk, 230, id), R * (2.3 + 1.7 * f) * gain, L * (0.8 + 0.8 * f + 0.6 * unitAt(pk, 231, id)));
+    }
+  }
+
+  const rings: Ring[] = [];
+  // An eye on each side of the head, under the brow.
+  const eyeU = 0.22, eyeW = 0.3 * R * through(VELIFER_BODY, eyeU);
+  for (const side of [-1, 1]) {
+    rings.push({
+      part: 0, u: eyeU, count: 1, phase: angle(0.3, side), kind: 'bead', slot: 1, tone: 1, width: eyeW, length: eyeW, ragged: 0,
+      axis: (at, o3) => { o3[0] = at.nx; o3[1] = at.ny; o3[2] = at.nz; },
+    });
+  }
+  const zones: Zone[] = [{ kind: null, slot: 0, carpet: false }];
+  return {
+    kind: 'swimmer', mode: 'swim', body, zones, zoneAt: (_s, _u, _a, out) => { out[0] = 1; }, rings, frills,
+    budget: 200, room: false, family: 'velifer', oddity: 'true',
+  };
+}
+
+// ---------------------------------------------------------------------------------------
 // Sporangia (land): a colony of slender stalks rising from one shared foot spread on the moss,
 // each carrying a round or egg-shaped head, like a slime mould's fruiting bodies but invented:
 // the heads are crusted with small bumps and short fingers tipped in the accent colour, the
@@ -2008,6 +2123,10 @@ export function buildPlan(genome: Genome, key: number): Plan {
     case 'spiral': return spiral(genome, pk);
     case 'drifter': return drifter(genome, pk);
     case 'sporangia': return sporangia(genome, pk);
-    default: return swimmer(genome, pk);
+    default: {
+      // 2026-12-11: the velifer took [0.2, 0.5) of the swimmer's slice.
+      const place = planPlace(genome.plan);
+      return VELIFER && place >= 0.2 && place < 0.5 ? velifer(genome, pk) : swimmer(genome, pk);
+    }
   }
 }
