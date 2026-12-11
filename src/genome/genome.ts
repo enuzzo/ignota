@@ -87,12 +87,19 @@ export interface PatternGene {
   lines: number;
 }
 
-export type LiveryKind = 'rimmed' | 'lined' | 'ocellate' | 'maze' | 'chromatophore' | 'glass' | 'mottle';
+/** `glass` is no longer drawn by the gene: only a plan of clear drifters wears it (Plan.livery). */
+export type LiveryKind = 'rimmed' | 'lined' | 'maze' | 'chromatophore' | 'mottle' | 'glass';
 export type TrimKind = 'tipped' | 'subapical' | 'banded' | 'clear';
 
-/** Upper bounds of each livery family on `pattern.livery`. Frozen, like PLAN_FORMS. */
+/**
+ * Upper bounds of each livery family on `pattern.livery`. Frozen, like PLAN_FORMS: a slice may
+ * be relabelled or split, its bounds never move. 2026-12-11 (owner): ocellate and glass left the
+ * pool; ocellate's slice [0.33, 0.49) went to maze and chromatophore, glass's [0.74, 0.86) to
+ * rimmed, lined and mottle, so each kept family holds about a fifth of the unit.
+ */
 export const LIVERY_FORMS: readonly [number, LiveryKind][] = [
-  [0.16, 'rimmed'], [0.33, 'lined'], [0.49, 'ocellate'], [0.62, 'maze'], [0.74, 'chromatophore'], [0.86, 'glass'], [1, 'mottle'],
+  [0.16, 'rimmed'], [0.33, 'lined'], [0.4, 'maze'], [0.49, 'chromatophore'], [0.62, 'maze'], [0.74, 'chromatophore'],
+  [0.78, 'rimmed'], [0.81, 'lined'], [0.86, 'mottle'], [1, 'mottle'],
 ];
 
 /** Upper bounds of each organ treatment on `pattern.trim`. Frozen. */

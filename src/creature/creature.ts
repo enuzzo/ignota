@@ -1,5 +1,5 @@
 import { Box3, BufferAttribute, type BufferGeometry, Group, InstancedBufferAttribute, InstancedInterleavedBuffer, InterleavedBufferAttribute, Mesh, type Material, Vector3 } from 'three/webgpu';
-import { LIVERY_FORMS, planOf, planPlace, type Genome, type PlanKind } from '../genome/genome';
+import { planOf, planPlace, type Genome, type PlanKind } from '../genome/genome';
 import { buildGarden, FLORA_FAMILIES } from '../flora/garden';
 import { drawWaves, setWaves, type Wave } from '../motion/field';
 import { setMotion, sway } from '../motion/sway';
@@ -7,6 +7,7 @@ import { creatureKey, dressBody } from './coat';
 import { ELEMENTS, elementGeometry, type ElementKind } from './elements';
 import type { Element } from './fit';
 import { frillGeometry } from './frill';
+import { planLivery } from './livery';
 import { bodyMaterial, coatMaterial, frillMaterial, setGlow, setLook } from './material';
 import { setDetail } from './micro';
 import { OcclusionField, type Capsule } from './occlusion';
@@ -128,10 +129,9 @@ export function buildCreature(genome: Genome): Creature {
   const key = creatureKey(genome);
   const plan = buildPlan(genome, key);
   const palette = buildPalette(genome.palette);
-  // A plan may dress every animal of it in one livery family (clear pelagic animals in glass).
-  const at = LIVERY_FORMS.findIndex(([, kind]) => kind === plan.livery);
-  const low = at > 0 ? LIVERY_FORMS[at - 1][0] : 0;
-  setLook(palette, at < 0 ? genome.pattern : { ...genome.pattern, livery: (low + LIVERY_FORMS[at][0]) / 2 });
+  // A plan may dress every animal of it in a livery of its own (clear pelagic animals in glass).
+  planLivery(plan.livery);
+  setLook(palette, genome.pattern);
   setGlow(plan.glow);
 
   const space = new Group();

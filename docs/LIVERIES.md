@@ -14,6 +14,9 @@ translucent.
 
 ## Families
 
+2026-12-11 (owner): families 3 (ocellate) and 6 (glass) are no longer drawn by the gene. Glass
+is kept as the own look of the clear drifter plans. The entries stay as study notes.
+
 ### 1. Rimmed mantle (Chromodoris, Glossodoris, Hypselodoris, Pseudoceros)
 
 - **Seen on:** chromodorid nudibranchs and polyclad flatworms. A ground colour over the back,
