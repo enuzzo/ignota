@@ -2122,14 +2122,14 @@ function velifer(genome: Genome, pk: number): Plan {
   const eyeU = 0.22, eyeW = 0.3 * R * through(VELIFER_BODY, eyeU);
   for (const side of [-1, 1]) {
     rings.push({
-      part: 0, u: eyeU, count: 1, phase: angle(0.3, side), kind: 'bead', slot: 1, tone: 1, width: eyeW, length: eyeW, ragged: 0,
+      part: 0, u: eyeU, count: 1, phase: angle(0.3, side), kind: 'bead', slot: 1, tone: 4, width: eyeW, length: eyeW, ragged: 0,
       axis: (at, o3) => { o3[0] = at.nx; o3[1] = at.ny; o3[2] = at.nz; },
     });
   }
   const zones: Zone[] = [{ kind: null, slot: 0, carpet: false }];
   return {
     kind: 'swimmer', mode: 'swim', body, zones, zoneAt: (_s, _u, _a, out) => { out[0] = 1; }, rings, frills,
-    budget: 200, room: false, family: 'velifer', oddity: 'true',
+    budget: 200, room: false, family: 'velifer', oddity: 'true', clear: 0.4,
   };
 }
 
