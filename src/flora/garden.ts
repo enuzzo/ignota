@@ -265,7 +265,7 @@ function lanterns(rand: Rand, genome: Genome): Built {
   const petal: SlabShape = {
     // Soft and fluid: broad round blades, a slow wave along the margin, no short ripple, a body
     // thick enough that every edge rolls over.
-    length: L, width: 0.72 + 0.1 * genome.plan.flare, cup: -0.3, curl: 0.05 + 0.05 * rand(4, 40), ruffle: 0.035, waves: 1.6, belly: 0.55, root: 0.16, point: 0.28,
+    length: L, width: 0.6 + 0.1 * genome.plan.flare, cup: -0.3, curl: 0.1 + 0.1 * rand(4, 40), ruffle: 0.035, waves: 1.6, belly: 0.55, root: 0.16, point: 0.28,
     thick: 0.022, jitter: 0.55, ripple: 0.08, grooves: 7, groove: 0.12,
   };
   const leafShape: SlabShape = { length: 0.5, width: 0.26, cup: -0.18, curl: 0.55, ruffle: 0.02, waves: 2, belly: 0.42, root: 0.12, point: 0.55, thick: 0.02, jitter: 0.8 };
@@ -321,7 +321,7 @@ function lanterns(rand: Rand, genome: Genome): Built {
   // A big raspberry of pollen at the heart, as in the reference: a dome a fifth of the bloom across.
   const boss = instanced(smoothLathe([[0, 0.13], [0.065, 0.125], [0.105, 0.095], [0.122, 0.045], [0.105, -0.01]], 14, 28), mats.anther, blooms.length, false);
   const grain = instanced(new IcosahedronGeometry(1, 1), mats.anther, blooms.length * grains.length, false);
-  const stamenCount = 36;
+  const stamenCount = 28;
   const filamentMesh = instanced(filament(1, 0.014, 0.3, 6), mats.anther, blooms.length * stamenCount, false);
   const antherMesh = instanced(new IcosahedronGeometry(1, 2), mats.anther, blooms.length * stamenCount, false);
 
@@ -329,8 +329,8 @@ function lanterns(rand: Rand, genome: Genome): Built {
   const dir = new Vector3(), hook = new Vector3(), at = new Vector3(), q4 = new Quaternion(), s4 = new Vector3();
   const anthers: { dir: Vector3; length: number; size: number }[] = [];
   for (let k = 0; k < stamenCount; k++) {
-    const a = (k / stamenCount) * TAU + 0.3 * rand(k, 49), spread = 0.3 + 0.5 * rand(k, 51);
-    anthers.push({ dir: new Vector3(Math.cos(a) * spread, 1, Math.sin(a) * spread).normalize(), length: 0.26 + 0.12 * rand(k, 52), size: 0.008 + 0.003 * rand(k, 53) });
+    const a = (k / stamenCount) * TAU + 0.3 * rand(k, 49), spread = 0.45 + 0.6 * rand(k, 51);
+    anthers.push({ dir: new Vector3(Math.cos(a) * spread, 1, Math.sin(a) * spread).normalize(), length: 0.2 + 0.1 * rand(k, 52), size: 0.009 + 0.004 * rand(k, 53) });
   }
   const parts: Part[] = [
     {
@@ -343,13 +343,17 @@ function lanterns(rand: Rand, genome: Genome): Built {
           receptacle.setMatrixAt(j, bloomM);
           boss.setMatrixAt(j, bloomM);
           for (let k = 0; k < petals; k++) {
-            // One whorl of six broad petals, imbricate as a real corolla (owner, round 5: two whorls
-            // read as petals through petals): each petal sits a hair higher than the one before and
-            // rolls its leading edge up, so it lies over its neighbour's edge, never through it.
-            const r = rand(k + j * 10, 46);
-            const open = 1.36 + 0.08 * r + 0.08 * (breathe - 0.5);
-            const size = 0.96 + 0.1 * rand(k + j * 10, 54);
-            poseMatrix(local, at.set(0, 0.004 + 0.004 * k, 0), (k / petals) * TAU + 0.08 * (rand(k + j * 10, 47) - 0.5), open, size, 0.1 + 0.04 * (r - 0.5));
+            // Two whorls of three (the round 5 look the owner preferred): the outer three open wide,
+            // the inner three, turned a sixth, stand more upright and a little higher, so each rests
+            // over the gap between two outer ones. Every petal springs from a ring under the boss's
+            // rim, never from the axis (round 6: roots from the axis rose through the boss and
+            // read as a crease, the centre showing over a petal that should hide it).
+            const r = rand(k + j * 10, 46), inner = k % 2 === 1;
+            const open = (inner ? 1.22 + 0.08 * r : 1.4 + 0.1 * r) + 0.08 * (breathe - 0.5);
+            const size = (inner ? 0.84 : 1) * (0.94 + 0.1 * rand(k + j * 10, 54));
+            const yaw = (k / petals) * TAU + 0.08 * (rand(k + j * 10, 47) - 0.5);
+            const ring = inner ? 0.07 : 0.085;
+            poseMatrix(local, at.set(Math.sin(yaw) * ring, inner ? 0.006 : -0.008, Math.cos(yaw) * ring), yaw, open, size, 0.06 * (r - 0.5));
             outer.set(j * petals + k, m.multiplyMatrices(bloomM, local));
           }
           for (let k = 0; k < grains.length; k++) {
@@ -368,7 +372,7 @@ function lanterns(rand: Rand, genome: Genome): Built {
             at.set(0, 1, 0).applyMatrix4(local);
             dir.normalize();
             q4.setFromUnitVectors(UP, dir);
-            sm.compose(at, q4, s4.set(an.size, an.size * 1.8, an.size));
+            sm.compose(at, q4, s4.set(an.size, an.size * 1.5, an.size));
             antherMesh.setMatrixAt(j * stamenCount + k, m.multiplyMatrices(bloomM, sm));
           });
         });
