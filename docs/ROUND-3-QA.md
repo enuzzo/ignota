@@ -361,3 +361,71 @@ These desktop measurements do not establish M1 or phone performance.
   the simulated loss on 7, 9 and 20 alongside their corrected equivalents.
   Motion can drift between captures. The dark forms behind the bell of 7
   follow the tentacles through intact translucent tissue.
+
+## Frame pacing and marine cost, 2026-12-12
+
+Baseline 2caf64a. The reported laptop is an M1 running Chrome. All physical
+measurements here were taken on an M4 Max. Neither a simulated interval nor
+a Retina viewport emulates an M1 GPU.
+
+- Run `node tools/pacer.mjs`. Sustained 20, 30, 40, 50, 55 and 58 fps
+  triggered a first reduction in 1.02 to 1.05 seconds including startup.
+  At a constant 30 fps the low tier was reached in 2.77 seconds. Tested
+  60, 90 and 120 Hz, mixed cadence, a single long frame, a suspended tab,
+  locked tiers, rollback, backoff and recovery after switching subjects.
+- Run `node tools/marine.mjs`. All 862 fitted organs and eyes across 19
+  cases stayed present. The scale sweep checks both mesh variants, both
+  sides of the hysteresis band, original roots and unthinned high counts.
+- A fixed-tier profile in Chrome ran at 1440 by 900 CSS pixels and DPR 2.
+  The table shows the first visit to each specimen, uncapped, measured
+  over 2.1 seconds after a 650 ms settle. Times are median ms before and after at high
+  quality, drawing at 2160 by 1350. Main triangle counts exclude shadows.
+
+| Seed | Triangles before / after | WebGPU | WebGL2 |
+| --- | --- | --- | --- |
+| 7922304 | 2864972 / 1031628 | 13.1 / 7.9 | 17.7 / 11.0 |
+| 8232781 | 2427456 / 908656 | 8.7 / 5.6 | 12.0 / 8.2 |
+| 2707778 | 1521684 / 633212 | 8.7 / 6.0 | 12.9 / 8.5 |
+
+At low quality the steady WebGPU pass count fell from 22 to 19. On 7922304
+the median fell from 4.1 to 2.5 ms on WebGPU and 6.1 to 3.8 ms on WebGL2.
+Repeated switching retained no dispose listeners on the outgoing coat
+meshes in this trace. Releasing every mesh in that draft introduced a
+WebGL2 regression. Alternating 7 and 7922304 rebuilt three shader programs
+per change. Retaining one detached mesh per shared surface material
+eliminated recompilation on the seven warm switches. Time from changing
+the hash to the first animation callback with the new title was 174 to
+216 ms in the final build, 171 to 185 ms in the baseline and 312 to
+358 ms with unconditional disposal. New specimens still take time to
+generate and the first appearance of a material still compiles shaders.
+The steady measurements exclude these transitions.
+
+Run `npm run bench -- --seed 4250354`. At 1280 by 800 and DPR 1.5 all six
+cases held 59.9 median fps before and after with full tier scale, 16.8 ms
+paced p99 and no errors. The forced-tier run preceded the final unlocked
+tier recovery and surface reuse changes. Uncapped median / p95 frame intervals in ms follow.
+
+| Backend | Tier | Before | After |
+| --- | --- | --- | --- |
+| WebGPU | High | 6.1 / 8.2 | 5.5 / 7.2 |
+| WebGPU | Medium | 2.4 / 3.0 | 2.4 / 3.0 |
+| WebGPU | Low | 1.4 / 1.9 | 1.2 / 1.6 |
+| WebGL2 | High | 8.3 / 11.8 | 7.4 / 12.6 |
+| WebGL2 | Medium | 4.2 / 5.5 | 4.1 / 6.6 |
+| WebGL2 | Low | 2.9 / 3.8 | 2.8 / 3.7 |
+
+Run `npm run bench -- --auto --seed 7922304` for an unforced Retina
+viewport. After 4.5 s to settle, the final build averaged 60.0 fps on
+WebGPU and 59.8 fps on WebGL2 over 10 s at high quality, 2160 by 1350.
+Intervals longer than 1.45 frames accounted for 0 and 0.3 percent
+respectively. Both medians were 59.9 fps. Use `?biome=aquatic&fps#7922304`
+in Chrome for an on-device check of frame time, tier and active size.
+
+Typecheck and the production build passed, including 480 lantern poses.
+The garden, gaze, pupil, macro lens, biome and Umbra checks passed.
+Both 901 pose membrane sweeps (7978538 and 9269111) had zero failures.
+In isolated Chrome on both backends, synthetic 30 Hz timestamps drove
+the live renderer to low at scale 0.6. A 60 Hz trace restored high at
+full scale. On 7922304 the same 2639 grains switched from 224 triangles
+each to 624 in macro and back. Checked click focus, switches between
+habitats and return to water with no browser errors or warnings.

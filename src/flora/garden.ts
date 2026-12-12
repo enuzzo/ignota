@@ -1077,7 +1077,10 @@ export function buildGarden(genome: Genome, family: FloraFamily): Creature {
       });
     },
     dispose() {
-      for (const mesh of meshes) mesh.geometry.dispose();
+      for (const mesh of meshes) {
+        mesh.geometry.dispose();
+        mesh.dispose();
+      }
       for (const p of parts) {
         for (const mesh of [p.mesh, ...(p.extra ?? [])]) {
           mesh.geometry.dispose();

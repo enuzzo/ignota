@@ -241,18 +241,22 @@ const openness = (at: N, raw: N): N => {
 
 // The crevice occlusion gets its own, wider pass: its few taps leave a coarser grain than the
 // shadows, and it carries no detail of its own worth keeping.
-const occlusionMap = rtt(Fn(() => {
+// These fullscreen passes read depth from the scene or the input colour's
+// alpha channel. None writes or tests a depth buffer of its own.
+const intermediate = (node: N) => rtt(node, null, null, { depthBuffer: false });
+
+const occlusionMap = intermediate(Fn(() => {
   const at = uv();
   const raw = depth.sample(at).r;
   return vec4(vec3(openness(at, raw)), distanceFromDepth(raw));
 })()) as N;
 
-const withDistance = rtt(Fn(() => {
+const withDistance = intermediate(Fn(() => {
   const at = uv();
   return vec4(colour.sample(at).rgb, distanceFromDepth(depth.sample(at).r));
 })()) as N;
 
-const denoiseAlong = (source: N, direction: [number, number], reach: number, sigma: number) => rtt(Fn(() => {
+const denoiseAlong = (source: N, direction: [number, number], reach: number, sigma: number) => intermediate(Fn(() => {
   const at = uv();
   const centre = source.sample(at);
   const sum = vec3(centre.rgb).toVar(), total = float(1).toVar();
@@ -282,9 +286,22 @@ const denoiseAlong = (source: N, direction: [number, number], reach: number, sig
 })()) as N;
 
 const denoised = denoiseAlong(denoiseAlong(withDistance, [1, 0], 3, 1.6), [0, 1], 3, 1.6);
-const occlusionSoft = denoiseAlong(denoiseAlong(occlusionMap, [1, 0], 6, 3.2), [0, 1], 6, 3.2);
+const occlusionX = denoiseAlong(occlusionMap, [1, 0], 6, 3.2);
+const occlusionSoft = denoiseAlong(occlusionX, [0, 1], 6, 3.2);
 
-const prepared = rtt(Fn(() => {
+function setOcclusion(taps: number) {
+  if (occlusionTaps.value === taps) return;
+  occlusionTaps.value = taps;
+  // The low tier has no crevice occlusion. Render a white texel once,
+  // then skip the map and both bilateral passes until quality changes.
+  for (const pass of [occlusionMap, occlusionX, occlusionSoft]) {
+    pass.autoUpdate = taps > 0;
+    pass.width = pass.height = taps > 0 ? null : 1;
+    if (!taps) pass.setSize(1, 1);
+  }
+}
+
+const prepared = intermediate(Fn(() => {
   const at = uv();
   const d = distanceFromDepth(depth.sample(at).r);
   return vec4(denoised.sample(at).rgb.mul(occlusionSoft.sample(at).r), clamp(cocRadius(d), post.maxRadius.negate(), post.maxRadius));
@@ -300,7 +317,7 @@ const TILE = 8;
 const TILE_REACH = 6;
 const tileTexel = uniform(new Vector2(1 / 160, 1 / 90));
 
-const tiles = rtt(Fn(() => {
+const tiles = intermediate(Fn(() => {
   const at = uv();
   const most = float(0).toVar();
   for (let y = 0; y < TILE; y++) for (let x = 0; x < TILE; x++) {
@@ -311,7 +328,7 @@ const tiles = rtt(Fn(() => {
   return vec4(most, 0, 0, 1);
 })()).setResolutionScale(1 / TILE) as N;
 
-const spreadTiles = (source: N, direction: [number, number]) => rtt(Fn(() => {
+const spreadTiles = (source: N, direction: [number, number]) => intermediate(Fn(() => {
   const at = uv();
   const most = float(0).toVar();
   for (let i = -TILE_REACH; i <= TILE_REACH; i++) {
@@ -388,7 +405,7 @@ const focused = Fn(() => {
 // gathered, so an untouched pixel keeps exactly its own value. Judged on the result, not on
 // the pixel's own blur: a sharp pixel under a blurred foreground edge is gathered too, and
 // left unsmoothed it showed a checkerboard along every soft silhouette.
-const gathered = rtt(focused) as N;
+const gathered = intermediate(focused) as N;
 const smoothed = Fn(() => {
   const at = uv();
   const own = smoothstep(0.1, 0.4, gathered.sample(at).a);
@@ -417,7 +434,7 @@ const graded = Fn(() => {
 })();
 
 // SMAA: follows thin edges far better than FXAA, which smeared fine hairs.
-const display = rtt(smaa(renderOutput(graded))) as N;
+const display = intermediate(smaa(renderOutput(graded))) as N;
 
 /**
  * The print, in display values, after tone mapping, in a photographer's order:
@@ -525,7 +542,7 @@ export function renderFrame(dt: number) {
   post.far.value = camera.far;
   post.tanHalf.value = Math.tan((camera.fov * Math.PI) / 360);
   const map = lamps.key.size.value as number;
-  occlusionTaps.value = OCCLUSION_TAPS[map >= 2048 ? 0 : map >= 1024 ? 1 : 2];
+  setOcclusion(OCCLUSION_TAPS[map >= 2048 ? 0 : map >= 1024 ? 1 : 2]);
   post.dt.value = Math.min(dt, 1 / 20);
   post.frame.value = (post.frame.value + 1) % 1024;
 

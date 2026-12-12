@@ -10,7 +10,7 @@ try {
   const { fromSeed } = await load('genome/genome');
   const { buildCreature } = await load('creature/creature');
   const { sway } = await load('motion/sway');
-  const seeds = [151, 29, 7, 9, 1, 20, 2, 6, 72, 9008406, 2707778, 4250354, 2974287, 6866869, 2000001685, 7978538, 9269111];
+  const seeds = [151, 29, 7, 9, 1, 20, 2, 6, 72, 9008406, 2707778, 4250354, 2974287, 6866869, 2000001685, 7978538, 9269111, 7922304, 8232781];
   let thinned = 0, protectedCount = 0;
   for (const seed of seeds) {
     const creature = buildCreature(fromSeed(seed));
@@ -26,6 +26,18 @@ try {
       if (seed === 7) assert.equal(organs.filter(e => e.kind === 'tentacle').length, 12);
       protectedCount += organs.length;
       const body = creature.space.children[0].geometry;
+      // Sweep both sides of the hysteresis band in both directions.
+      for (const mesh of meshes) {
+        const { elements, radius, geometries } = mesh.userData;
+        const kind = elements[0].kind;
+        const limit = kind === 'grain' ? 12 : kind === 'bead' && !elements.some(e => e.look[0] === 4) ? 16 : 0;
+        for (const [px, full] of [[1, false], [limit - 1, false], [limit + 1, true], [limit - 1, true], [1, false]]) {
+          sway.pixel.value = radius / Math.max(1, px);
+          creature.work(4);
+          assert.equal(mesh.geometry, limit && !full ? geometries.light : geometries.full);
+          assert.equal(mesh.count, elements.length);
+        }
+      }
       for (const share of [1, .7, .42, .7, 1]) {
         creature.setDensity(share);
         for (const pixel of [.05, .00001, .05]) {
@@ -35,6 +47,7 @@ try {
           const drawn = new Set();
           for (const mesh of meshes) {
             const elements = mesh.userData.elements;
+            if (pixel < .0001) assert.equal(mesh.geometry, mesh.userData.geometries.full);
             assert.ok(mesh.count >= 1 && mesh.count <= elements.length);
             if (share === 1) assert.equal(mesh.count, elements.length);
             thinned += elements.length - mesh.count;

@@ -64,6 +64,26 @@ export interface Creature {
 /** One shared material per kind: creatures differ by uniforms and attributes only. */
 let materials: { curler?: Material; umbra?: Material; body: Material; bell: Material; coat: Material; frill: Material } | null = null;
 
+// Three drops a shader when its last mesh is disposed. Keep at most one
+// detached mesh per shared surface material (four skins and the frill).
+// Its geometry buffers are released immediately, and no coat is retained.
+type SurfaceMesh = Mesh<BufferGeometry, Material>;
+const spare = new Map<Material, SurfaceMesh>();
+function surfaceMesh(geometry: BufferGeometry, material: Material): SurfaceMesh {
+  const mesh = spare.get(material);
+  if (!mesh) return new Mesh(geometry, material);
+  spare.delete(material);
+  mesh.geometry = geometry;
+  return mesh;
+}
+
+function releaseSurface(mesh: SurfaceMesh) {
+  mesh.removeFromParent();
+  mesh.geometry.dispose();
+  if (spare.has(mesh.material)) mesh.dispose();
+  else spare.set(mesh.material, mesh);
+}
+
 /**
  * One instanced mesh per element shape (kind and proportion), with a full and a light
  * geometry sharing the instance data: lower tiers draw the light one, and fewer instances.
@@ -105,7 +125,10 @@ function coatMesh(kind: ElementKind, variant: number, list: Element[]): Mesh {
   const mesh = new Mesh(full, materials!.coat);
   // A large element's radius (the 90th percentile): what decides how big the kind looks on screen.
   const radii = sorted.map((e) => e.radius).sort((a, b) => a - b);
-  mesh.userData = { elements: sorted, required, full: n, geometries: { full, light }, radius: radii[Math.floor((n - 1) * 0.9)], close: false };
+  // At these projected radii the rim error of the light sphere is about
+  // 0.3 pixels (14 sides on grains, 18 on beads). Leave eyes untouched.
+  const roundLimit = kind === 'grain' ? 12 : kind === 'bead' && sorted[0].look[0] !== 4 ? 16 : 0;
+  mesh.userData = { elements: sorted, required, full: n, geometries: { full, light }, radius: radii[Math.floor((n - 1) * 0.9)], close: false, roundLimit };
   mesh.count = n;
   mesh.frustumCulled = false;
   mesh.castShadow = ELEMENTS[kind].shadow;
@@ -158,7 +181,7 @@ export function buildCreature(genome: Genome): Creature {
   const skin = isUmbra ? (materials.umbra ??= umbraMaterial())
     : plan.family === 'curler' ? (materials.curler ??= bodyMaterial('curler'))
     : plan.family === 'medusa (smooth)' ? materials.bell : materials.body;
-  const body = new Mesh(bodyMesh(plan.body), skin);
+  const body = surfaceMesh(bodyMesh(plan.body), skin);
   body.frustumCulled = false;
   body.castShadow = true;
   body.receiveShadow = true;
@@ -174,9 +197,9 @@ export function buildCreature(genome: Genome): Creature {
   }
   const meshes: Mesh[] = [...shapes.values()].map((list) => coatMesh(list[0].kind, list[0].variant, list));
   for (const mesh of meshes) space.add(mesh);
-  let frill: Mesh | null = null;
+  let frill: SurfaceMesh | null = null;
   if (plan.frills.length > 0) {
-    frill = new Mesh(frillGeometry(plan.frills), materials.frill);
+    frill = surfaceMesh(frillGeometry(plan.frills), materials.frill);
     frill.frustumCulled = false;
     frill.castShadow = true;
     frill.receiveShadow = true;
@@ -223,17 +246,18 @@ export function buildCreature(genome: Genome): Creature {
   body.geometry.setAttribute('shade', new BufferAttribute(new Float32Array(body.geometry.getAttribute('position').count).fill(1), 1));
   let share = 1;
   /**
-   * Light meshes only where their facets cannot show: on a lower tier a kind switches to its full
-   * mesh once its large elements stand more than 7 pixels in radius on screen (back below 5),
-   * so a close look is as round as the high tier however the tier thins the coat.
+   * Round details switch at all tiers. Other shapes use the full mesh on
+   * high and switch at 7 pixels on lower tiers. A two-pixel gap keeps the
+   * mesh stable while zooming. Both meshes draw the same instances.
    */
   const fit = (mesh: Mesh) => {
-    const { required, full } = mesh.userData;
+    const { required, full, roundLimit } = mesh.userData;
     mesh.count = Math.max(1, required + Math.round((full - required) * share));
     const g = mesh.userData.geometries as { full: BufferGeometry; light: BufferGeometry };
     const px = (mesh.userData.radius as number) / Math.max(sway.pixel.value, 1e-9);
-    mesh.userData.close = px > (mesh.userData.close ? 5 : 7);
-    mesh.geometry = share >= 0.9 || mesh.userData.close ? g.full : g.light;
+    const limit = roundLimit || (share >= 0.9 ? 0 : 7);
+    mesh.userData.close = px > limit - (mesh.userData.close ? 2 : 0);
+    mesh.geometry = mesh.userData.close ? g.full : g.light;
   };
   // Birth work spread over the first frames: the carpet of grains, then the occlusion.
   const birth = (function* (): Generator<void, void, void> {
@@ -274,7 +298,7 @@ export function buildCreature(genome: Genome): Creature {
     get bakedMs() { return done ? bakedMs : undefined; },
     work(budgetMs) {
       // Cheap (a division per kind): follows the zoom every frame.
-      if (share < 0.9) for (const mesh of meshes) fit(mesh);
+      for (const mesh of meshes) if (share < 0.9 || mesh.userData.roundLimit) fit(mesh);
       if (done) return;
       const start = performance.now();
       while (performance.now() - start < budgetMs) {
@@ -288,12 +312,13 @@ export function buildCreature(genome: Genome): Creature {
       for (const mesh of meshes) fit(mesh);
     },
     dispose() {
-      body.geometry.dispose();
-      frill?.geometry.dispose();
+      releaseSurface(body);
+      if (frill) releaseSurface(frill);
       for (const mesh of meshes) {
         const g = mesh.userData.geometries as { full: BufferGeometry; light: BufferGeometry };
         g.full.dispose();
         g.light.dispose();
+        mesh.dispose();
       }
     },
   };

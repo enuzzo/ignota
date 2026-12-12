@@ -109,8 +109,12 @@ export function growMoss(seed: number, scale: number, footRadius: number): Moss 
       meshes.forEach((x, i) => { x.count = Math.max(0, Math.round(counts[i] * share)); });
     },
     dispose() {
-      for (const x of meshes) x.geometry.dispose();
+      for (const x of meshes) {
+        x.geometry.dispose();
+        x.dispose();
+      }
       carpet.soil?.geometry.dispose();
+      carpet.soil?.dispose();
     },
   };
 }

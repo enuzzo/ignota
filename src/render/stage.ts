@@ -130,7 +130,7 @@ export async function initStage(container: HTMLElement) {
   // One target, re-rendered when the studio turns between cyclorama and water: the texture the
   // materials sample never changes, so the switch compiles nothing.
   pmrem = new PMREMGenerator(renderer);
-  envTarget = pmrem.fromScene(studioScene(), 0.02);
+  envTarget = pmrem.fromScene(studioRoom, 0.02);
   envKind = 'studio';
   scene.environment = envTarget.texture;
   // The sun's light through a moving surface (a gain of 1 out of pale water).
@@ -224,13 +224,16 @@ function waterScene(): Scene {
 let pmrem: PMREMGenerator | null = null;
 let envTarget: ReturnType<PMREMGenerator['fromScene']> | null = null;
 let envKind: 'studio' | 'water' = 'studio';
-
+// The light cards never change. Reuse their meshes and materials whenever
+// the next specimen switches between the two environments.
+const studioRoom = studioScene();
+let waterRoom: Scene | undefined;
 
 /** Renders the environment the studio needs into the same target, when it changes. */
 function setEnvironment(kind: 'studio' | 'water') {
   if (!pmrem || !envTarget || kind === envKind) return;
   envKind = kind;
-  pmrem.fromScene(kind === 'water' ? waterScene() : studioScene(), 0.02, 0.1, 100, { renderTarget: envTarget });
+  pmrem.fromScene(kind === 'water' ? (waterRoom ??= waterScene()) : studioRoom, 0.02, 0.1, 100, { renderTarget: envTarget });
 }
 
 /** True when the renderer runs on WebGPU, false on the WebGL2 fallback. */

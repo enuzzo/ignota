@@ -318,3 +318,35 @@ the existing deployment permissions and archive checksum.
 - Chrome on an M1 laptop prompted this investigation. The tier loss was
   reproduced on the published build. The angle defect was isolated with a
   shader probe. The original laptop's driver behaviour remains unverified.
+
+### 2026-12-12 | Recover 60 Hz under sustained GPU load
+
+- On Chrome a steady 30 fps stream could teach the old controller a 33 ms
+  refresh interval during startup. It then treated the overload as normal.
+  Judge delivered time against 1000 / 60 ms in 400 ms windows. Require
+  repeated slow intervals. Ignore pauses and shader warmup. Keep simulation
+  time tied to the display timestamps, with the existing 50 ms step limit.
+- Reduce resolution first. Preserve the scale through tier changes to avoid
+  the old 78 percent pixel increase on the high to medium transition. Try
+  resolution recovery after three clean seconds. Require nine clean seconds
+  at full resolution before trying a higher tier. Undo a failed trial in
+  one resize, back off and respect the initial device ceiling and tier lock.
+- The surface of a distant anemone could spend millions of triangles on
+  round grains and beads. Use the existing light spheres until the batch's
+  90th percentile radius exceeds 12 or 16 drawing pixels respectively.
+  These limits correspond to about 0.3 px radial error at the sampled ring.
+  Restore the dense sphere for macro work. Use two pixels of hysteresis.
+  Keep eye batches on their existing path, with no change to instance
+  counts or fitting. Rigid coat elements can bypass the bending equations.
+- Fullscreen colour passes need no separate depth attachments. The low
+  tier already gives crevice occlusion zero taps, so initialize its map
+  and two filters to white at one texel and stop updating them. The scene
+  keeps its depth buffer, full-resolution lens gather and GPU autofocus.
+- Geometry disposal alone left draw objects registered with shared
+  materials. Release outgoing geometry and coat meshes immediately after
+  the replacement's first frame. Keep one detached mesh per shared skin
+  or frill material, at most five. This prevents shader recompilation
+  when alternating body types. Reuse the two static reflection scenes.
+  Skip scatter work on plans with no eligible zones.
+- Use `?fps` for the existing frame readout without the tuning panel.
+  It measures the local browser only. No telemetry is sent.

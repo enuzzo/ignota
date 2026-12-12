@@ -3,6 +3,7 @@
 //   npm run bench                 all tiers, WebGPU and WebGL2, 1280x800 at pixel ratio 1.5
 //   npm run bench -- --seed 77    another species
 //   npm run bench -- --phone      also a 390x844 portrait frame at pixel ratio 3
+//   npm run bench -- --auto       unforced 1440x900 Retina run, paced only
 //
 // For each case it reports the frame rate the page holds on its own (display-paced, the pacer
 // free to lower the resolution) and, from a second run with the display's pacing off, the
@@ -21,7 +22,9 @@ const port = Number(value('port', 4179));
 const out = 'bench-out';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const frames = [{ name: 'laptop', width: 1280, height: 800, ratio: 1.5 }];
+const auto = flag('auto');
+const frames = [auto ? { name: 'retina', width: 1440, height: 900, ratio: 2 }
+  : { name: 'laptop', width: 1280, height: 800, ratio: 1.5 }];
 if (flag('phone')) frames.push({ name: 'phone', width: 390, height: 844, ratio: 3 });
 
 async function serve() {
@@ -76,30 +79,36 @@ const watch = (page, ms) => page.evaluate((span) => new Promise((resolve) => {
 
 const rows = new Map();
 try {
-  for (const uncapped of [false, true]) {
+  for (const uncapped of auto ? [false] : [false, true]) {
     const browser = await chromium.launch({ executablePath, headless: true, args: uncapped ? [...GPU_FLAGS, ...UNCAPPED] : GPU_FLAGS });
     try {
       for (const frame of frames) {
         for (const backend of ['webgpu', 'webgl2']) {
-          for (const tier of ['high', 'medium', 'low']) {
+          for (const tier of auto ? ['auto'] : ['high', 'medium', 'low']) {
             const id = `${frame.name}-${backend}-${tier}`;
             const context = await browser.newContext({ viewport: { width: frame.width, height: frame.height }, deviceScaleFactor: frame.ratio });
             const page = await context.newPage();
             const errors = [];
             page.on('pageerror', (e) => errors.push(String(e)));
             page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-            await page.goto(`http://localhost:${port}/?tier=${tier}${backend === 'webgl2' ? '&webgl' : ''}#${seed}`);
+            const params = new URLSearchParams();
+            if (!auto) params.set('tier', tier);
+            if (backend === 'webgl2') params.set('webgl', '');
+            await page.goto(`http://localhost:${port}/?${params}#${seed}`);
             await page.waitForFunction(() => window.__ignota !== undefined, null, { timeout: 20000 });
-            await sleep(2500);
-            const gaps = await watch(page, 5000);
+            await sleep(auto ? 4500 : 2500);
+            const gaps = await watch(page, auto ? 10000 : 5000);
             const state = await page.evaluate(() => ({ ...window.__ignota.pacer.state, backend: window.__ignota.backend(), size: window.__ignota.size() }));
-            const row = rows.get(id) ?? { frame: frame.name, backend: state.backend, tier, pixels: state.size };
+            if (state.backend !== backend) throw new Error(`Requested ${backend}, got ${state.backend}`);
+            const row = rows.get(id) ?? { frame: frame.name, backend: state.backend, tier: state.tier, pixels: state.size };
             if (uncapped) {
               row.frameMs = Math.round(median(gaps) * 100) / 100;
               row.p95Ms = Math.round(percentile(gaps, 0.95) * 100) / 100;
               row.maxFps = Math.round(1000 / median(gaps));
             } else {
               row.fps = Math.round(10000 / median(gaps)) / 10;
+              row.meanFps = Math.round(10000 * gaps.length / gaps.reduce((a, b) => a + b, 0)) / 10;
+              row.latePct = Math.round(1000 * gaps.filter(gap => gap > 1.45 * 1000 / 60).length / gaps.length) / 10;
               row.worstMs = Math.round(percentile(gaps, 0.99) * 10) / 10;
               row.scale = state.scale;
               await page.screenshot({ path: `${out}/${id}.png` });

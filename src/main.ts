@@ -22,6 +22,7 @@ import { setFlesh } from './creature/flesh';
 
 const query = new URLSearchParams(location.search);
 const debug = query.has('debug');
+const fpsOnly = query.has('fps');
 /** ?terra=A|B|C puts any creature on land under that rig (to compare rigs on known seeds). */
 const forceLand = query.has('terra');
 const onLand = (genome: Genome) => forceLand || genome.habitat.kind === 'terrestrial';
@@ -48,6 +49,7 @@ let tracked: Vector3 | undefined;
 let manualFocus = false;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let creature: Creature | null = null;
+let retired: Creature | null = null;
 let pupil = new Pupil();
 let behaviour: Behaviour | null = null;
 let controls: OrbitControls;
@@ -94,7 +96,10 @@ function applyTier(next: Tier) {
 function show(genome: Genome, record = true) {
   if (creature) {
     scene.remove(creature.group);
-    creature.dispose();
+    // Keep shared shader pipelines alive until the next subject has drawn.
+    // A second change in the same frame never queues an extra generation.
+    retired?.dispose();
+    retired = creature;
   }
   creature = null;
   behaviour = null;
@@ -416,8 +421,12 @@ function frame(now: number) {
   requestAnimationFrame(frame);
   const dt = pacer.tick(now);
   step(dt);
+  if (retired) {
+    retired.dispose();
+    retired = null;
+  }
   if (wantStill) { wantStill = false; saveStill(); }
-  if (debug) showDebug();
+  if (debug || fpsOnly) showDebug();
 }
 
 const debugBox = document.getElementById('debug')!;
@@ -461,12 +470,13 @@ async function start() {
     setScale: (scale) => renderer.setPixelRatio(baseRatio() * scale),
     setTier: applyTier,
   }, first, 0.6);
-  pacer.locked = forced !== null;
+  pacer.locked = forced !== null && TIERS.includes(forced);
   tier = first;
   resize();
   applyLens(camera, 30, frameHeight());
   applyTier(first);
   window.addEventListener('resize', resize);
+  document.addEventListener('visibilitychange', () => pacer.grace());
 
   const drawSpecimen = initBiome(show);
   initUi({
@@ -494,10 +504,8 @@ async function start() {
   });
 
   show(fromHash(location.hash) ?? drawSpecimen());
-  if (debug) {
-    debugBox.hidden = false;
-    void import('./ui/debug').then((m) => m.initDebug());
-  }
+  if (debug || fpsOnly) debugBox.hidden = false;
+  if (debug) void import('./ui/debug').then((m) => m.initDebug());
   requestAnimationFrame(now => {
     frame(now);
     document.getElementById('stage')!.classList.add('live');

@@ -1,5 +1,5 @@
 import { Vector3, Vector4 } from 'three/webgpu';
-import { Fn, abs, atan, attribute, pow, cos, cross, dot, exp, float, fract, max, min, normalize, select, sign, sin, smoothstep, sqrt, step, uniform, uniformArray, vec3 } from 'three/tsl';
+import { Fn, If, abs, atan, attribute, pow, cos, cross, dot, exp, float, fract, max, min, normalize, select, sign, sin, smoothstep, sqrt, step, uniform, uniformArray, vec3 } from 'three/tsl';
 import { fieldNode } from './field';
 import type { N } from '../tsl';
 
@@ -257,24 +257,9 @@ export interface ElementInputs {
   free?: N;
 }
 
-/**
- * Where a vertex of a coat element is now, and its normal, in creature space.
- * The element follows its root, then bends: the push it feels at height `t` is the push its
- * root felt a little earlier, so a wave travels from root to tip and long elements trail and
- * curl instead of tilting like sticks.
- */
-export function elementPoint(input: ElementInputs): { position: N; normal: N } {
-  const { local, localNormal, root, axis, centre, params } = input;
-  const supple = float(1).sub(input.stiff ?? float(0));
-  const free = input.free ?? float(1);
-  // Drawn in, supple organs shorten to two fifths; rigid ones stay as they are.
-  const radius = max(params.y, sway.pixel.mul(0.65)), u = params.z, rand = params.w;
-  const breath = pulseShape(fract(sway.pulse.x.sub(u.mul(sway.pulse.z)).sub(0.06))).mul(sway.pulse.y);
-  const contraction = sway.retract.mul(0.6).add(breath.mul(float(1).sub(sway.bell.x)).mul(0.8));
-  const length = params.x.mul(float(1).sub(contraction.mul(supple).mul(free)));
-  const t = local.y;
-  const rootNow = bodyPoint(root, u, centre, free);
-
+// All vertices in one draw share the stiffness of their organ kind.
+function elementLean({ local, root, axis, params }: ElementInputs, length: N, supple: N): N {
+  const t = local.y, u = params.z, rand = params.w;
   // The same quantities, seen later the further up the element: the bend climbs from root
   // to tip in about a fifth of a second, longer elements slower.
   const late = t.mul(min(float(0.9), length.div(sway.meanLength).mul(0.24).add(rand.mul(0.09))));
@@ -355,7 +340,32 @@ export function elementPoint(input: ElementInputs): { position: N; normal: N } {
   // Supple organs give to the water far more than stiff ones.
   const across = push.sub(axis.mul(dot(push, axis))).mul(sway.flex).mul(supple.mul(1.4).add(0.4));
   // Soft limit: a strong push lays an element over, never through its neighbours.
-  const lean = across.div(across.length().div(0.85).add(1)).mul(length).mul(supple);
+  return across.div(across.length().div(0.85).add(1)).mul(length).mul(supple);
+}
+
+/**
+ * Where a vertex of a coat element is now, and its normal, in creature space.
+ * The element follows its root, then bends: the push it feels at height `t` is the push its
+ * root felt a little earlier, so a wave travels from root to tip and long elements trail and
+ * curl instead of tilting like sticks.
+ */
+export function elementPoint(input: ElementInputs): { position: N; normal: N } {
+  const { local, localNormal, root, axis, centre, params } = input;
+  const supple = float(1).sub(input.stiff ?? float(0));
+  const free = input.free ?? float(1);
+  // Drawn in, supple organs shorten to two fifths; rigid ones stay as they are.
+  const radius = max(params.y, sway.pixel.mul(0.65)), u = params.z, rand = params.w;
+  const breath = pulseShape(fract(sway.pulse.x.sub(u.mul(sway.pulse.z)).sub(0.06))).mul(sway.pulse.y);
+  const contraction = sway.retract.mul(0.6).add(breath.mul(float(1).sub(sway.bell.x)).mul(0.8));
+  const length = params.x.mul(float(1).sub(contraction.mul(supple).mul(free)));
+  const t = local.y;
+  const rootNow = bodyPoint(root, u, centre, free);
+
+  // Beads, drums and grains follow the body rigidly. Do not run the
+  // current, spring and touch calculations only to multiply them by zero.
+  const lean = vec3(0).toVar();
+  If(supple.greaterThan(0), () => { lean.assign(elementLean(input, length, supple)); });
+  const rim = abs(sway.bell.y);
   const tangent = normalize(axis.mul(length).add(lean.mul(t.mul(float(2).sub(t)).mul(1.5))));
 
   // A frame around the rest axis to lay the cross-section in.

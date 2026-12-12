@@ -88,7 +88,7 @@ export function dressBody(plan: Plan, genome: Genome, key: number): Coat {
     return (s / (1 - bare)) * (0.75 + 0.25 * slender(at.r));
   };
 
-  const sites = scatter(body, table, { key, spacing: spacingAt, minSpacing, maxCount: 5200, tries: 4, relax: plan.relax ?? 5 });
+  const sites = live.length ? scatter(body, table, { key, spacing: spacingAt, minSpacing, maxCount: 5200, tries: 4, relax: plan.relax ?? 5 }) : [];
   lap('scatter');
 
   // How far each kind reaches within its stretch range: the cover gene's length.
@@ -221,6 +221,7 @@ function setRing(ring: Ring, r: number, plan: Plan, key: number, tone: number[],
  */
 function* growCarpet(plan: Plan, table: AreaTable, genome: Genome, key: number, coat: Element[], unit: number,
   spacingAt: (u: number, around: number, at: SurfaceSample) => number, minSpacing: number): Generator<void, Element[], void> {
+  if (plan.zones.every(zone => zone.carpet === false)) return [];
   const room = new Room(coat, unit * 1.5, unit * 3);
   const salt = (key ^ 0x6a09e667) >>> 0;
   const fine = 0.6 * (1.15 - 0.3 * genome.organs.carpet);
