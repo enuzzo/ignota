@@ -26,6 +26,13 @@ jobs:
       - run: npm run build
         env:
           IGNOTA_BASE: /ignota/
+      - name: Attach encrypted review plates
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download review-20261212 -p plates.tar
+          echo "0c5033431929bed8969e6a317c695b7eecff7fe70ec1858561459c02947d7851  plates.tar" | sha256sum -c -
+          tar -xf plates.tar -C dist/scegli data
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

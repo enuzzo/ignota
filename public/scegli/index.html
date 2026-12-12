@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="it">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>SCEGLI · Vita Ignota</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#111517;color:#f3ebda;font:15px system-ui;height:100vh;height:100dvh;display:flex;flex-direction:column}
+[hidden]{display:none!important}
+header,footer,nav,.line{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,footer{padding:10px clamp(10px,2vw,32px);border-bottom:1px solid #454844}
+footer{border-top:1px solid #454844;border-bottom:none;justify-content:space-between;padding-bottom:max(10px,env(safe-area-inset-bottom))}
+h1{font:normal 29px Georgia;letter-spacing:.04em;margin:0 14px 0 0}
+h2{font:italic normal 32px Georgia;margin:12px 0}
+small,label{font:12px monospace;letter-spacing:.06em;text-transform:uppercase;color:#bfccbe}
+main,dialog{margin:auto;padding:22px;width:min(94vw,680px)}
+button,select,input,textarea{padding:11px;border:1px solid #5e625d;border-radius:4px;background:#191e20;color:inherit;cursor:pointer;font:inherit;min-height:44px}
+textarea,input{width:100%;font-size:16px;cursor:text;margin:10px 0}
+button:hover,select:hover{border-color:#eee}
+.primary,.on{background:#c4e2cd;color:#101513;border-color:transparent}
+nav{overflow:auto;flex-wrap:nowrap;max-width:100%;scrollbar-width:thin}
+nav:empty{display:none}
+nav button{white-space:nowrap}
+select{max-width:100%;flex:1;min-width:150px}
+iframe{border:0;width:100%;flex:1;min-height:0}
+dialog{color:inherit;background:#171b1c;border:1px solid #676860}
+dialog::backdrop{background:#000c}
+#zoom{width:98vw;max-width:98vw;padding:0;max-height:96dvh}
+#zoom img{display:block;width:100%;height:auto;cursor:zoom-in}
+#zoom button{position:sticky;top:4px;float:right;margin-bottom:-50px;z-index:2}
+#msg{color:#fac8a8}
+@media(max-width:700px){h1{font-size:20px;margin:0}header,footer{padding:7px;gap:6px}button,select{padding:8px;font-size:14px}nav{width:100%}footer small{font-size:10px}}
+</style>
+<main>
+<small>Vita Ignota / Tavole riservate</small>
+<h1>SCEGLI</h1>
+<form><input type="password" autocomplete="off" placeholder="Chiave di accesso" aria-label="Chiave di accesso" required>
+<button class="primary">Apri le tavole</button></form>
+<p id="msg" role="status"></p>
+</main>
+<header hidden><h1>SCEGLI</h1><select aria-label="Tavola"></select><button id="lock">Chiudi</button><nav></nav></header>
+<iframe hidden title="Confronti" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"></iframe>
+<footer hidden><small id="count"></small><button id="summary">Riepilogo</button><button id="copy" class="primary">Copia tutto</button></footer>
+<dialog id="result"><small>Vita Ignota / Scelte e commenti</small>
+<textarea rows="10" readonly aria-label="Testo da incollare in chat"></textarea>
+<div class="line"><button id="back">Indietro</button><button class="primary" id="again">Copia tutto</button></div>
+<p>Le risposte restano in questo browser. Per un altro dispositivo, copia il testo e incollalo in chat.</p></dialog>
+<dialog id="zoom"><button>Chiudi</button><img alt="Ingrandimento"></dialog>
+<script type="module" src="book.js"></script>
+</html>
