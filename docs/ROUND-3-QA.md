@@ -614,3 +614,29 @@ portrait check emulates a touch viewport on macOS.
   camera, zoom and simulation steps. Checked the single-seed specimens
   above and 2120000085 in isolated Chrome and portrait WebKit, on
   WebGPU and WebGL2. No console errors.
+
+### 2026-12-13 | Nomen, Systema and Forma
+
+- `npm run typecheck`, `node tools/biomes.mjs`, `node tools/specimen-labels.mjs`
+  and `IGNOTA_BASE=/ignota/ npm run build` passed. The label test checks
+  1,736 records, including 392 crosses. It sees 94 plate names and 94
+  fictional binomials across all 33 leaf families. It counts the actual
+  spindle filaments and bead geometry on three seeds.
+- Open the name on #2120000032. Switch tabs with a pointer or with Tab
+  and the arrow keys. On Forma, change the hash to #2120000017 and then
+  #2120000020. Forma stays selected. The rib count goes from 14 to 17
+  between the two unicaudata specimens. Both have 16 beads per rib.
+  Check the two parents of #2120000000x2120000006.
+  Escape returns focus to the name. Reopen on Nomen. On #2020000002,
+  tap to focus, open the record and tap the picture to dismiss. The first
+  tap should leave focus intact, the next should move it.
+- Isolated headless Chrome with WebGPU and WebGL2, including portrait,
+  landscape, Italian and English, 320x568 through 1280x800. WebKit with
+  WebGL2 at 390x844. No page or console errors. Also checked #7978538,
+  #9269111, #2000000000, #2102206390 and #1972421. The label can cover
+  part of a close subject. It stays closed until requested.
+- `npm run bench -- --auto --phone --seed 2120000032` with the label
+  closed, Apple M4 Max. Mean fps before / after on high at full scale.
+  Retina WebGPU 59.9 / 59.9, WebGL2 59.7 / 59.8. Phone viewport WebGPU
+  59.9 / 59.9, WebGL2 59.7 / 60.0. No errors in either run. The small
+  differences are within run variation. No physical phone or M1 measurement.

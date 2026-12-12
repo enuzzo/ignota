@@ -17,6 +17,7 @@ import { SURFACES } from './render/ground';
 import { enterLand, land, LAND_VIEW, layMoss, leaveLand, refreshLand, setMossShare, updateLand } from './render/landStage';
 import { gardenStage } from './flora/garden';
 import { initUi, setSpecimen, showLens, showReticle, type Specimen } from './ui/ui';
+import { underLens, underScope } from './ui/observation';
 import { composePlate } from './ui/plate';
 import { setFlesh } from './creature/flesh';
 
@@ -114,7 +115,8 @@ function show(genome: Genome, record = true) {
   document.getElementById('sheet')!.setAttribute('aria-hidden', 'true');
   if (microscopic) {
     micro = microscope(genome);
-    specimen = { ...specimenLabel(genome, micro.plan), seeds: genome.seeds, night: true, habitat: 'micro' };
+    specimen = { ...specimenLabel(genome, micro.plan), ...underScope(micro),
+      seeds: genome.seeds, night: true, habitat: 'micro' };
   } else {
     showMacro(genome);
   }
@@ -162,8 +164,8 @@ function showMacro(genome: Genome) {
   focusAge = 2;
   placeCamera();
   stageHabitat(genome);
-  specimen = { ...specimenLabel(genome, creature.plan, creature.family), seeds: genome.seeds,
-    night: creature.palette.night, habitat: genome.habitat.kind };
+  specimen = { ...specimenLabel(genome, creature.plan, creature.family), ...underLens(creature),
+    seeds: genome.seeds, night: creature.palette.night, habitat: genome.habitat.kind };
 }
 
 /** Water or land for this creature: on land it stands upright on the ground, a little turned to the lens. */

@@ -125,6 +125,7 @@ export function microscope(genome: Genome) {
   }
   bed.position.z = fossil ? -.192 : (modern?.floor ?? -2.6);
   scene.add(bed);
+  const technique = fossil || (modern && plan !== 'helix') ? 'SEM' : 'DF';
   const diameter = modern?.diameter ?? (38 + Math.round(genome.plan.size*22));
   const bar = document.getElementById('scale')!;
   const line = document.getElementById('lensline')!;
@@ -195,7 +196,7 @@ export function microscope(genome: Genome) {
     const length = (max >= 5*decade ? 5 : max >= 2*decade ? 2 : 1) * decade;
     // Nominal magnification at a 100 mm print width.
     const mag = Math.round(100000*pixels/innerWidth/10)*10;
-    const text = (fossil || (modern && plan !== 'helix') ? 'SEM' : 'DF')+' · '+mag+'×';
+    const text = technique+' · '+mag+'×';
     const key = text + '/' + pixels;
     if(last!==key) {
       line.textContent=text;
@@ -211,7 +212,7 @@ export function microscope(genome: Genome) {
     }
     draw(target.x + half * inset / (innerHeight * camera.zoom), half);
   }
-  return { genome, scene, camera, render, focus, plan, substrate: fossil || attached ? 'membrane' : 'water',
+  return { genome, scene, camera, render, focus, plan, technique, substrate: fossil || attached ? 'membrane' : 'water',
     dispose() {
       sweep?.cancel();
       orbit.dispose();

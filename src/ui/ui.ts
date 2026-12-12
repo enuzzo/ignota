@@ -1,4 +1,5 @@
 import './ui.css';
+import type { Observation } from './observation';
 import type { specimenLabel } from '../genome/names';
 import { LENSES, STOPS, lens, lensState, workingStop } from '../render/lens';
 
@@ -19,7 +20,7 @@ export interface Actions {
 }
 
 /** What the interface shows about the animal in view. */
-export interface Specimen extends ReturnType<typeof specimenLabel> {
+export interface Specimen extends ReturnType<typeof specimenLabel>, Observation {
   seeds: readonly number[];
   night: boolean;
   habitat: import('../genome/genome').HabitatKind;
@@ -66,6 +67,15 @@ function recordSpecimen(s: Specimen) {
   $('habitat-value').textContent = habitat.charAt(0).toUpperCase() + habitat.slice(1);
   $('specimen-key').textContent = italian ? (hybrid ? 'Ibrido' : 'Esemplare') : (hybrid ? 'Hybrid' : 'Specimen');
   $('specimen-value').textContent = s.seeds.join(' × ');
+  for (const rank of ['regnum', 'classis', 'ordo', 'genus', 'species'] as const) $(rank).textContent = s[rank];
+  $('familia').textContent = s.family;
+  const language = italian ? 1 : 0;
+  $('genus-gloss').textContent = s.gloss[language];
+  $('shape').textContent = s.form[language];
+  for (const key of ['detail', 'motus', 'method'] as const) $(key).textContent = s[key][language];
+  $('parents-key').hidden = $('parents').hidden = !hybrid;
+  $('parents').textContent = s.parents.join(' × ');
+  $('plate-id').textContent = s.seeds.join(' × ');
 }
 
 export function setSpecimen(s: Specimen) {
@@ -144,14 +154,42 @@ export function initUi(actions: Actions) {
   tag.title = italian ? 'Scheda dell’esemplare' : 'Specimen details';
   if (italian) {
     label.lang = 'it';
-    $('origin').textContent = 'Origine del nome';
-    $('genus-key').textContent = 'Genere';
-    $('genus-gloss').textContent = 'sconosciuta';
+    $('series-key').textContent = 'Serie';
+    $('series-gloss').textContent = 'sconosciuta';
+    $('view-key').textContent = 'Tecnica';
+    $('parents-key').textContent = 'Genitori';
+    $('plate-key').textContent = 'Tavola';
     $('family-key').textContent = 'Famiglia';
     $('habitat-key').textContent = 'Ambiente';
     $('dismiss').setAttribute('aria-label', 'Chiudi');
   }
-  tag.onclick = () => openRecord(!!record.hidden);
+  const tablist = $('record-tabs');
+  tablist.setAttribute('aria-label', tag.title);
+  const tabs = Array.from(tablist.querySelectorAll('button'));
+  const selectTab = (index: number) => {
+    tabs.forEach((tab, i) => {
+      tab.tabIndex = i === index ? 0 : -1;
+      tab.setAttribute('aria-selected', String(i === index));
+      $(tab.getAttribute('aria-controls')!).hidden = i !== index;
+    });
+    record.scrollTop = 0;
+  };
+  tabs.forEach((tab, i) => {
+    tab.onclick = () => selectTab(i);
+    tab.onkeydown = (e) => {
+      const n = tabs.length;
+      const next = e.key === 'ArrowRight' ? (i + 1) % n : e.key === 'ArrowLeft' ? (i + n - 1) % n
+        : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : -1;
+      if (next < 0) return;
+      e.preventDefault();
+      selectTab(next);
+      tabs[next].focus({ preventScroll: true });
+    };
+  });
+  tag.onclick = () => {
+    if (record.hidden) selectTab(0);
+    openRecord(!!record.hidden);
+  };
   const dismiss = () => { openRecord(false); tag.focus({ preventScroll: true }); };
   $('dismiss').onclick = dismiss;
   const outside = (e: Event) => {

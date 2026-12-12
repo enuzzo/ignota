@@ -1,5 +1,9 @@
-import { liveryKind, type Genome, type LiveryKind, type PlanKind } from './genome';
-import { category, collections, fishForm, spindleTails, type FishForm, type MicroForm } from './collection';
+import { fromSeed, liveryKind, type Genome, type LiveryKind, type PlanKind } from './genome';
+import { category, collections, fishForm, spindleTails, type Collection, type FishForm, type MicroForm } from './collection';
+import { aquaticNotes } from './aquaticNotes';
+import { landNotes } from './landNotes';
+import { microNotes } from './microNotes';
+import { familyOf, systema } from './systema';
 
 // Keep each coined epithet and its field note together. The words describe
 // the naming cue, which may be shared by many members of a collection.
@@ -117,14 +121,27 @@ function epithet(g: Genome, plan: PlanKind | MicroForm, family: string): Word {
 }
 
 export function specimenName(g: Genome, plan: PlanKind | MicroForm, family = '') {
-  return specimenLabel(g, plan, family).name;
+  return 'Ignota ' + epithet(g, plan, family)[0];
 }
 
-const familyNames: Record<string, string> = { ...collections.aquatic, ...collections.terrestrial, ...collections.micro };
+function belongsTo<T extends object>(group: Collection, list: T): group is Collection & keyof T {
+  return Object.hasOwn(list, group);
+}
+
+function characters(g: Genome, group: Collection, family: string) {
+  if (belongsTo(group, collections.micro)) return microNotes(g, group);
+  if (belongsTo(group, collections.terrestrial)) return landNotes(g, group);
+  return aquaticNotes(g, group, family);
+}
 
 export function specimenLabel(g: Genome, plan: PlanKind | MicroForm, family = '') {
   const [word, meaning, meaningIt] = epithet(g, plan, family);
   // A draw filter can be broader than the specimen, or belong to a different linked seed.
   const group = family === 'umbra' ? 'umbra' : category(g);
-  return { name: 'Ignota ' + word, family: familyNames[group], meaning, meaningIt };
+  const parents = g.seeds.length > 1 ? g.seeds.map(seed => {
+    const parent = fromSeed(seed);
+    return familyOf(category(parent));
+  }) : [];
+  return { name: 'Ignota ' + word, meaning, meaningIt, parents,
+    ...systema(group, word), ...characters(g, group, family) };
 }

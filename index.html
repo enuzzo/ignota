@@ -115,16 +115,42 @@
       <span id="name">Ignota</span>
       <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h9l9 9-8 8-10-10z"/><circle cx="8" cy="8.5" r="1.5"/></svg>
     </button></h1>
-    <section id="record" aria-labelledby="origin" hidden>
+    <section id="record" aria-labelledby="name" hidden>
+      <div id="record-tabs" role="tablist" aria-label="Specimen details">
+        <button id="tab-name" role="tab" aria-selected="true" aria-controls="nomen">Nomen</button>
+        <button id="tab-system" role="tab" aria-selected="false" aria-controls="systema" tabindex="-1">Systema</button>
+        <button id="tab-form" role="tab" aria-selected="false" aria-controls="forma" tabindex="-1">Forma</button>
+      </div>
       <button id="dismiss" aria-label="Close"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19L19 5"/></svg></button>
-      <h2 id="origin">Name origin</h2>
-      <p id="meaning"></p>
-      <dl>
-        <dt id="genus-key">Genus</dt><dd><i>Ignota</i> · <span id="genus-gloss">unknown</span></dd>
-        <dt id="family-key">Family</dt><dd id="family-value"></dd>
-        <dt id="habitat-key">Habitat</dt><dd id="habitat-value"></dd>
-        <dt id="specimen-key">Specimen</dt><dd id="specimen-value"></dd>
-      </dl>
+      <div id="nomen" role="tabpanel" aria-labelledby="tab-name">
+        <p id="meaning"></p>
+        <dl>
+          <dt id="series-key">Series</dt><dd><i>Ignota</i> · <span id="series-gloss">unknown</span></dd>
+          <dt id="family-key">Family</dt><dd id="family-value"></dd>
+          <dt id="habitat-key">Habitat</dt><dd id="habitat-value"></dd>
+          <dt id="specimen-key">Specimen</dt><dd id="specimen-value"></dd>
+        </dl>
+      </div>
+      <div id="systema" role="tabpanel" aria-labelledby="tab-system" hidden>
+        <p id="species" lang="la"></p>
+        <dl>
+          <dt>Regnum</dt><dd id="regnum"></dd>
+          <dt>Classis</dt><dd id="classis"></dd>
+          <dt>Ordo</dt><dd id="ordo"></dd>
+          <dt>Familia</dt><dd id="familia"></dd>
+          <dt>Genus</dt><dd><i id="genus"></i> <span id="genus-gloss"></span></dd>
+        </dl>
+        <small id="fiction">Species ficta · Vita Ignota</small>
+      </div>
+      <div id="forma" role="tabpanel" aria-labelledby="tab-form" hidden>
+        <p><span id="shape"></span> <span id="detail"></span></p>
+        <dl>
+          <dt>Motus</dt><dd id="motus"></dd>
+          <dt id="view-key">Technique</dt><dd id="method"></dd>
+          <dt id="parents-key">Parents</dt><dd id="parents"></dd>
+          <dt id="plate-key">Plate</dt><dd id="plate-id"></dd>
+        </dl>
+      </div>
     </section>
   </header>
 

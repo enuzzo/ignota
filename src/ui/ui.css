@@ -73,48 +73,69 @@ body:is(.bare,.sheet) #label { visibility: hidden; }
 /* The record lives in the finder, outside the exported plate. */
 #record {
   position: absolute; top: calc(100% + 6px); right: 22px; box-sizing: border-box;
-  width: 324px; padding: 19px 21px 17px; text-align: left; text-shadow: none;
+  width: 324px; padding: 0 20px 17px; text-align: left; text-shadow: none;
   color: var(--paper-ink); background: var(--paper); box-shadow: 0 5px 25px #0004;
 }
-#record h2, #record dt {
-  margin: 0; font: 400 10px/16px var(--mono); text-transform: uppercase; letter-spacing: .11em;
+#record-tabs {
+  display: flex; padding-right: 34px; border-bottom: 1px solid #1d1b173a;
 }
-#record h2 { color: #a73822; font-weight: 700; letter-spacing: .16em; }
-#dismiss { position: absolute; top: 5px; right: 5px; display: grid; place-items: center; width: 44px; height: 44px; }
-#record p { margin: 13px 0 15px; font: italic 400 21px/1.18 var(--caption); text-wrap: pretty; }
+#record [role=tab], #record dt, #fiction {
+  margin: 0; font: 400 10px/16px var(--mono); text-transform: uppercase; letter-spacing: .11em;
+  color: #635d50;
+}
+#record [role=tab] { flex: 1; height: 44px; min-width: 44px; margin-bottom: -1px; }
+#record [role=tab][aria-selected=true] {
+  color: #a73822; font-weight: 700; box-shadow: inset 0 -2px;
+}
+#record button:focus-visible { outline: 2px solid #a73822; outline-offset: -4px; }
+@media (hover: hover) { #record button:hover { color: #a73822; } }
+#dismiss { position: absolute; top: 0; right: 4px; display: grid; place-items: center; width: 44px; height: 44px; }
+#record p { margin: 13px 0 12px; font: italic 400 21px/1.18 var(--caption); text-wrap: pretty; }
+#detail { display: block; margin-top: 5px; font-size: .9em; }
+#fiction { display: block; margin-top: 9px; color: #a73822; font-size: 9px; }
 #record dl {
   margin: 0; padding-top: 12px; border-top: 1px solid #1d1b173a;
   display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 6px 8px;
 }
-#record dt { color: #635d50; }
 #record dd { margin: 0; text-align: right; font: 13px/18px var(--mono); }
 #record dd i { font: italic 17px var(--caption); }
-#genus-gloss { color: #635d50; font-size: 12px; }
-#specimen-value { overflow-wrap: anywhere; }
+#genus-gloss::before { content: "· "; }
+#genus-gloss { color: #635d50; font-size: 11px; white-space: nowrap; }
+#series-gloss { color: #635d50; font-size: 12px; }
+#specimen-value, #plate-id, #parents { overflow-wrap: anywhere; }
 @media (max-width: 640px) {
   #tag { gap: 8px; }
   #tag svg { width: 16px; height: 16px; }
   #record {
     left: min(0px, 14px - var(--m)); right: auto;
-    width: min(310px, 100vw - var(--m) - 88px); padding: 15px 16px;
+    width: min(310px, 100vw - var(--m) - 88px); padding: 0 16px 14px;
   }
-  #record p { font-size: 19px; margin: 11px 0; }
+  #record { top: 100%; }
+  #record #species { margin: 8px 0; }
+  #record #systema dl { padding-top: 6px; row-gap: 2px; }
+  #fiction { margin-top: 4px; }
+  #record p { font-size: 19px; margin: 9px 0; }
   #record dl { padding-top: 9px; gap: 4px 6px; }
   #record dd { font-size: 12px; }
 }
 /* On a short phone give the specimen the middle of the frame. */
 @media (max-width: 640px) and (min-height: 481px) and (max-height: 775px) {
   #label:has(#tag[aria-expanded=true]) { top: var(--m); }
-  #record { top: 100%; width: min(310px, 100vw - var(--m) - 80px); }
+  #record { width: min(310px, 100vw - var(--m) - 80px); }
 }
 @media (max-height: 480px), (max-width: 640px) and (max-height: 775px) {
   #readout:has(+ #label #tag[aria-expanded=true]) { display: none; }
-  #record { padding: 11px 12px; }
-  #record dt { font-size: 9px; letter-spacing: .06em; }
-  #genus-gloss { font-size: 11px; }
+  #record { padding: 0 12px 10px; }
+  #record dt, #record [role=tab], #fiction { font-size: 9px; letter-spacing: .06em; }
+  #series-gloss { font-size: 11px; }
   #record p { margin: 6px 0 9px; font-size: 18px; }
   #record dl { gap: 2px 8px; padding-top: 6px; }
-  #dismiss { top: 0; right: 1px; }
+  #dismiss { right: 0; }
+  #record dd #genus { font-size: 15px; }
+  #genus-gloss { font-size: 10px; }
+  #record #species { margin: 6px 0; }
+  #record #systema dl { row-gap: 1px; }
+  #fiction { margin-top: 3px; }
 }
 @media (max-height: 480px) {
   #record {

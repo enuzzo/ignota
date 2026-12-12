@@ -17,6 +17,11 @@ export function spindleTails(p: Genome['plan']) {
   return { paired: p.fringe > .5, strands: 3 + Math.floor(p.oddity * 5) };
 }
 
+// Each spiral rib carries a row of beads. The relief and the label share these counts.
+export function spindleRelief(p: Genome['plan']) {
+  return { ribs: 8 + Math.floor(11 * p.ribs), beads: 12 + Math.floor(10 * p.count) };
+}
+
 export const collections = {
   aquatic: {
     cephalopods: 'Cephalopoda', umbra: 'Umbra', veiled: 'Velata', angel: 'Angelus', siphon: 'Siphonophora', radiolarian: 'Radiolaria',
@@ -30,6 +35,10 @@ export const collections = {
     phage: 'Phagi', capsid: 'Capsida', spindle: 'Fusiformia', chain: 'Catena', rod: 'Bacilli', helix: 'Spirilla',
   } satisfies Record<MicroForm, string>,
 };
+// Only leaves in the collection identify a specimen. Cephalopoda is a draw filter.
+export type Collection = Exclude<keyof typeof collections.aquatic, 'cephalopods'>
+  | keyof typeof collections.terrestrial | MicroForm;
+
 export function microForm(g: Genome): MicroForm {
   // Older crosses always used the plankton table if either parent was plankton.
   const seed = g.plan.microSeed ?? Math.max(...g.seeds);
@@ -41,12 +50,12 @@ export function microForm(g: Genome): MicroForm {
 }
 
 // Read the same plan intervals as the builders, without allocating meshes for rejected draws.
-export function category(g: Genome): string {
+export function category(g: Genome): Collection {
   if (g.habitat.kind === 'micro') return microForm(g);
   const p = planPlace(g.plan, g.habitat), f = g.plan.family;
   const plan = planOf(g);
   switch (plan) {
-    case 'flora': return ['lantern','lantern','tuft','tuft','lantern','tuft','maw','maw'][Math.floor(p*8)];
+    case 'flora': return (['lantern','lantern','tuft','tuft','lantern','tuft','maw','maw'] as const)[Math.floor(p*8)];
     case 'swimmer': return g.plan.pisces ? 'pisces' : p >= .2 && p < .5 ? 'velifer' : 'swimmer';
     case 'drifter': return g.plan.umbra ? 'umbra' : f < .45 ? 'radiolarian' : f < .8 ? 'siphon' : f < .9 ? 'veiled' : 'angel';
     case 'spiral': return f < .3 ? 'curler' : f < .55 ? 'ammonite' : f < .8 ? 'knot' : 'serpulid';

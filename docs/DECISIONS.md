@@ -454,3 +454,32 @@ the existing deployment permissions and archive checksum.
   For the browser check, open #2120000032 and reveal the label. Seek to
   #2120000017 without reloading. The count changes from five to seven and
   the name stays the same. #2120000020 has five filaments at each end.
+
+### 2026-12-13 | Separate plate names from the fictional Systema
+
+- Keep every plate title, seed, cross and exported image caption. This
+  supersedes the single-genus rule in the previous entry. In Nomen, Ignota
+  is the common series name. In Systema, each of the 33 leaf families has
+  a distinct coined genus. The two names share the same descriptive epithet.
+  This lets several families share an order without making one genus belong
+  to dozens of families. Cephalopoda remains a draw filter.
+- Borrow the ranks Regnum, Classis, Ordo, Genus and Species from Linnaeus's
+  [Systema naturae](https://www.biodiversitylibrary.org/bibliography/542).
+  Insert the project's existing Familia and use a two-word species name,
+  following the [binomial convention](https://code.iczn.org/chapter-2-the-number-of-words-in-the-scientific-names-of-animals/article-5-principle-of-binominal-nomenclature/).
+  The three realms, placements and Latin-inspired words are an artistic key
+  to forms. Mark the species as fictional. The short glosses describe the
+  image behind each genus. No author, discovery date or type status is implied.
+- Forma reports structure, counts, habitual motion and viewing technique.
+  Counts follow the full body plan regardless of camera angle or density.
+  Keep the notes in sync with the builders. The spindle and its record share
+  both tuft and relief counts. Parent families refer to the two original
+  seeds in link order, independently of the current draw or preview filter.
+- Use three tabs inside the existing field label to preserve the viewfinder.
+  Opening the name starts at Nomen. Changing the linked seed with the label
+  open keeps the selected tab for comparison. No per-frame label updates.
+- Run `node tools/specimen-labels.mjs` to check the name digest, unique
+  ancestry, bilingual counts, parent order and constructed spindle anatomy.
+  In the browser compare #2120000032 and #2120000017. Both are Fusigemma
+  unicaudata. The first has five filaments and 14 ribs of 16 beads each.
+  #2120000000x2120000006 shows Phagi and Fusiformia as its parents.

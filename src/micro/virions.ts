@@ -1,5 +1,5 @@
 import { IcosahedronGeometry, Quaternion, Vector3 } from 'three/webgpu';
-import { spindleTails } from '../genome/collection';
+import { spindleRelief, spindleTails } from '../genome/collection';
 import type { Genome } from '../genome/genome';
 import { mixSeeds, unitAt } from '../genome/hash';
 import type { Tissue } from './tissue';
@@ -174,7 +174,8 @@ function spindle(s: Tissue, g: Genome, key: number) {
   const axis = v(1, p.lean*.75-.18, p.rise*.62-.31).normalize();
   const radial = meridian(axis);
   const length = .72 + .16*p.tall, girth = .28 + .23*p.flare;
-  const ribs = 8 + Math.floor(11*p.ribs), around = ribs*9, rows = 84;
+  const { ribs, beads } = spindleRelief(p);
+  const around = ribs*9, rows = 84;
   const twist = (p.curve < .5 ? -1 : 1) * (.57 + 1.5*p.whorl);
   const phase = (u: number) => twist*u + tau*p.lean;
   const center = (u: number) => axis.clone().multiplyScalar(u*length);
@@ -199,7 +200,6 @@ function spindle(s: Tissue, g: Genome, key: number) {
     }
     prev = row;
   }
-  const beads = 12 + Math.floor(10*p.count);
   for (let i=0; i<ribs; i++) for (let j=0; j<beads; j++) {
     const u = 1.78*(j+.5*(i%2))/beads-.89;
     const d = radial(tau*i/ribs + phase(u));
