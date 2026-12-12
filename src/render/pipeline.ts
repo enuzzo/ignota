@@ -37,6 +37,8 @@ export const post = {
   texel: uniform(new Vector2(1 / 1280, 1 / 720)),
   /** Changes of focus smaller than this (share of the focus range) are ignored. */
   focusBand: uniform(0.01),
+  focusStep: uniform(0.05),
+  focusPull: uniform(0),
   aspect: uniform(1.6),
   grain: uniform(0.014),
   vignette: uniform(0.22),
@@ -48,6 +50,7 @@ export const post = {
   occlusionReach: uniform(0.025),
   /** Share of the bilateral denoise applied (1 always; 0 only to compare behind ?debug). */
   denoise: uniform(1),
+  diffusion: uniform(0),
 };
 
 if (new URLSearchParams(location.search).has('debug')) Object.assign(window, { __post: post });
@@ -79,7 +82,7 @@ focusMaterial.fragmentNode = Fn(() => {
   // nearest surface sets a band, and the focus sits on the mean of the samples inside that
   // band. The front of the animal is always sharp, the far side may fall soft; averaging a
   // band rather than taking the single nearest sample keeps one waving tip from pulling it.
-  const at = (x: number, y: number): N => (post.focusPoint as N).add(vec2(x, y).mul(vec2(0.05).div(vec2(post.aspect, 1))));
+  const at = (x: number, y: number): N => (post.focusPoint as N).add(vec2(x, y).mul(vec2(post.focusStep).div(vec2(post.aspect, 1))));
   const depthAt = (x: number, y: number): N => {
     const p = at(x, y);
     return sceneDepthRaw.sample(vec2(p.x, float(1).sub(p.y))).r;
@@ -95,7 +98,7 @@ focusMaterial.fragmentNode = Fn(() => {
   }
   // The front of the mass, not of a lone tip: the shallowest depth band that holds a fifth
   // of what the patch sees (a tail pointing at the lens is too thin to count).
-  const minBand = max(post.focusBand.mul(FOCUS_RANGE * 4), 0.05);
+  const minBand = max(post.focusBand.mul(FOCUS_RANGE * 4), 0.003);
   const limit = nearest.add(max(farthest.sub(nearest), minBand)).toVar();
   for (let i = 4; i >= 1; i--) {
     const t = nearest.add(max(farthest.sub(nearest).mul(i / 5), minBand));
@@ -129,7 +132,7 @@ const focusQuad = new QuadMesh(focusMaterial);
 let focusFlip = 0;
 
 /** Focus distance in world units, as the shaders see it. */
-const focusDistance = (): N => post.subjectDistance.add(focusState.sample(vec2(0.5)).x.mul(FOCUS_RANGE));
+const focusDistance = (): N => post.subjectDistance.add(post.focusPull).add(focusState.sample(vec2(0.5)).x.mul(FOCUS_RANGE));
 
 // ----- circle of confusion ----------------------------------------------------------------
 
@@ -253,7 +256,14 @@ const denoiseAlong = (source: N, direction: [number, number], reach: number, sig
     sum.addAssign(tap.rgb.mul(w));
     total.addAssign(w);
   }
-  return vec4(mix(centre.rgb, sum.div(total), post.denoise), centre.a);
+  // Reuse the depth-gated colour taps for a short red-biased scatter
+  // profile. Preserve the narrower blue detail and leave the AO pass alone.
+  const mean = sum.div(total);
+  if (reach === 3) {
+    const tissue = mix(centre.rgb, mean, vec3(1, 0.87, 0.72));
+    return vec4(mix(centre.rgb, mix(mean, tissue, post.diffusion), post.denoise), centre.a);
+  }
+  return vec4(mix(centre.rgb, mean, post.denoise), centre.a);
 })()) as N;
 
 const denoised = denoiseAlong(denoiseAlong(withDistance, [1, 0], 3, 1.6), [0, 1], 3, 1.6);

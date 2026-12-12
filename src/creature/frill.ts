@@ -81,7 +81,7 @@ export function frillGeometry(specs: FrillSpec[]): BufferGeometry {
         ftan.push(T.x, T.y, T.z);
         fold.push(amp, phase[i], amp * rate[i], f.swing * 1.5 * Math.sqrt(v) * deep[i] * fade);
         const c = f.centres ? f.centres[j] : f.centre;
-        along.push(f.gs ? f.gs[j] : f.g, v);
+        along.push(f.gs ? f.gs[j] : f.g, v, arc[i]);
         centre.push(c.x, c.y, c.z);
         part.push(f.free, f.thick);
         shade.push(0.5 + 0.5 * v);
@@ -97,7 +97,7 @@ export function frillGeometry(specs: FrillSpec[]): BufferGeometry {
   geometry.setAttribute('normal', new BufferAttribute(new Float32Array(normal), 3));
   geometry.setAttribute('ftan', new BufferAttribute(new Float32Array(ftan), 3));
   geometry.setAttribute('fold', new BufferAttribute(new Float32Array(fold), 4));
-  geometry.setAttribute('along', new BufferAttribute(new Float32Array(along), 2));
+  geometry.setAttribute('along', new BufferAttribute(new Float32Array(along), 3));
   geometry.setAttribute('centre', new BufferAttribute(new Float32Array(centre), 3));
   geometry.setAttribute('part', new BufferAttribute(new Float32Array(part), 2));
   geometry.setAttribute('shade', new BufferAttribute(new Float32Array(shade), 1));

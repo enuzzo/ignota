@@ -136,7 +136,9 @@ export function applyLens(camera: PerspectiveCamera, focus: number, framePixelsH
   const towardLiteral = Math.max(1, literal / framed) ** (MACRO_SHARE * macroShare(m, m0));
   state.pixels = framePixelsHigh;
   state.m = m;
-  state.blur = framed * (m / m0) * towardLiteral;
+  // At extreme magnification a few micrometres of motion would lose the
+  // entire plane. Limit the focus-stack slope, retaining the signed CoC.
+  state.blur = Math.min(framed * (m / m0) * towardLiteral, framePixelsHigh * 0.88 / lens.stop * 8);
   lensUniforms.blur.value = state.blur;
   lensUniforms.blades.value = lens.blades;
   const preset = LENSES.find((l) => l.focal === lens.focal) ?? LENSES[1];

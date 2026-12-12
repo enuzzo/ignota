@@ -58,6 +58,14 @@ const smooth = (a: number, b: number, t: number) => {
   return u * u * (3 - 2 * u);
 };
 
+const scour = (x: number, z: number) => smooth(0.55, 0.78, fbm(x * 2.6 - 4.4, z * 2.6 + 8.2, 7, 3));
+
+/** Select the high shoulder of a depression without resampling the full bed. */
+export function hollowRim(x: number, z: number): number {
+  const depth = scour(x, z);
+  return depth * (1 - depth) ** 3;
+}
+
 function raw(x: number, z: number): number {
   // Slow swells, about 0.04 either way over half a unit.
   const swell = (fbm(x * 1.4, z * 1.4, 3) - 0.5) * 0.08;
@@ -67,7 +75,7 @@ function raw(x: number, z: number): number {
   // Smaller crumbs everywhere, under 0.01.
   const crumbs = lumps(x * 45, z * 45, 23) * 0.004;
   // Scoured hollows: soft dips where the wind took the silt.
-  const hollow = -0.04 * smooth(0.55, 0.78, fbm(x * 2.6 - 4.4, z * 2.6 + 8.2, 7, 3));
+  const hollow = -0.04 * scour(x, z);
   return swell + clods + crumbs + hollow;
 }
 

@@ -1,6 +1,5 @@
 import { Box3, BufferAttribute, type BufferGeometry, Group, InstancedBufferAttribute, InstancedInterleavedBuffer, InterleavedBufferAttribute, Mesh, type Material, Vector3 } from 'three/webgpu';
 import { abyssal, planOf, planPlace, type Genome, type PlanKind } from '../genome/genome';
-import { abyssOn } from './photophores';
 import { buildGarden, FLORA_FAMILIES } from '../flora/garden';
 import { drawWaves, setWaves, type Wave } from '../motion/field';
 import { setMotion, sway } from '../motion/sway';
@@ -37,6 +36,8 @@ export interface Creature {
   size: number;
   /** A few hundred points of the creature at rest (skin and organ tips), in `group` space: what framing measures. */
   outline: Vector3[];
+  /** Rest-space focus candidates in centred group coordinates. */
+  landmarks?: Vector3[];
   palette: Palette;
   waves: Wave[];
   /** Total time spent on birth work (carpet, occlusion), ms, once it is done. */
@@ -58,7 +59,7 @@ export interface Creature {
 }
 
 /** One shared material per kind: creatures differ by uniforms and attributes only. */
-let materials: { body: Material; coat: Material; frill: Material } | null = null;
+let materials: { body: Material; bell: Material; coat: Material; frill: Material } | null = null;
 
 /**
  * One instanced mesh per element shape (kind and proportion), with a full and a light
@@ -67,7 +68,11 @@ let materials: { body: Material; coat: Material; frill: Material } | null = null
  * thinning of the coat.
  */
 function coatMesh(kind: ElementKind, variant: number, list: Element[]): Mesh {
-  const sorted = [...list].sort((a, b) => a.rank - b.rank);
+  // Keep both eyes on every tier, including a bead mesh shared with the
+  // curler's many decorative dots. Only the remaining instances may thin.
+  const eye = (e: Element) => e.look[0] === 4;
+  const sorted = [...list].sort((a, b) => Number(eye(b)) - Number(eye(a)) || a.rank - b.rank);
+  const required = list.filter(eye).length;
   const n = sorted.length;
   // One interleaved buffer for all the fixed instance data: WebGPU allows only eight vertex
   // buffers per draw, and each separate attribute would take one.
@@ -100,7 +105,7 @@ function coatMesh(kind: ElementKind, variant: number, list: Element[]): Mesh {
   const mesh = new Mesh(full, materials!.coat);
   // A large element's radius (the 90th percentile): what decides how big the kind looks on screen.
   const radii = sorted.map((e) => e.radius).sort((a, b) => a - b);
-  mesh.userData = { elements: sorted, full: n, geometries: { full, light }, radius: radii[Math.floor((n - 1) * 0.9)], close: false };
+  mesh.userData = { elements: sorted, required, full: n, geometries: { full, light }, radius: radii[Math.floor((n - 1) * 0.9)], close: false };
   mesh.count = n;
   mesh.frustumCulled = false;
   mesh.castShadow = ELEMENTS[kind].shadow;
@@ -128,10 +133,10 @@ export function buildCreature(genome: Genome): Creature {
     return buildGarden(genome, FLORA_FAMILIES[Math.min(Math.floor(planPlace(genome.plan, genome.habitat) * FLORA_FAMILIES.length), FLORA_FAMILIES.length - 1)]);
   }
   const started = performance.now();
-  materials ??= { body: bodyMaterial(), coat: coatMaterial(), frill: frillMaterial() };
+  materials ??= { body: bodyMaterial(), bell: bodyMaterial(true), coat: coatMaterial(), frill: frillMaterial() };
   const key = creatureKey(genome);
   const plan = buildPlan(genome, key);
-  const palette = buildPalette(genome.palette, abyssOn() && (abyssal(genome) || plan.abyss === true), plan.livery === 'leopard');
+  const palette = buildPalette(genome.palette, abyssal(genome) || plan.abyss === true, plan.livery === 'leopard');
   // A plan may dress every animal of it in a livery of its own (clear pelagic animals in glass).
   planLivery(plan.livery);
   setLook(palette, genome.pattern);
@@ -140,7 +145,7 @@ export function buildCreature(genome: Genome): Creature {
   clearFrost(palette.night);
 
   const space = new Group();
-  const body = new Mesh(bodyMesh(plan.body), materials.body);
+  const body = new Mesh(bodyMesh(plan.body), plan.family === 'medusa (smooth)' ? materials.bell : materials.body);
   body.frustumCulled = false;
   body.castShadow = true;
   body.receiveShadow = true;
@@ -210,7 +215,7 @@ export function buildCreature(genome: Genome): Creature {
    * so a close look is as round as the high tier however the tier thins the coat.
    */
   const fit = (mesh: Mesh) => {
-    mesh.count = Math.max(1, Math.round((mesh.userData.full as number) * share));
+    mesh.count = Math.max(1, mesh.userData.required, Math.round((mesh.userData.full as number) * share));
     const g = mesh.userData.geometries as { full: BufferGeometry; light: BufferGeometry };
     const px = (mesh.userData.radius as number) / Math.max(sway.pixel.value, 1e-9);
     mesh.userData.close = px > (mesh.userData.close ? 5 : 7);
@@ -237,6 +242,8 @@ export function buildCreature(genome: Genome): Creature {
     space,
     plan: plan.kind,
     family: plan.family,
+    landmarks: coat.elements.filter(e => e.look[0] === 4).map(e =>
+      new Vector3().fromArray(e.root).addScaledVector(new Vector3().fromArray(e.axis), e.length * 0.55).sub(middle)),
     mode: plan.mode,
     bounds,
     size,

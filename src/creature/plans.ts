@@ -131,16 +131,6 @@ const LAYOUTS: Record<number, [number, number, number, number][]> = {
 };
 
 /**
- * Review switch of the veils round (2026-12-11): `?veli=prima` draws swimmers without them.
- * Temporary: it goes when the owner has chosen.
- */
-const VEILS = new URLSearchParams(globalThis.location?.search ?? '').get('veli') !== 'prima';
-/** Review switch of the velifer round (2026-12-11): `?velifer=prima` draws the old swimmer. Temporary. */
-const VELIFER = new URLSearchParams(globalThis.location?.search ?? '').get('velifer') !== 'prima';
-/** Review switch for the second deep-sea round (2026-12-11): `?fauna2=prima` builds as before. */
-const ROUND2 = new URLSearchParams(globalThis.location?.search ?? '').get('fauna2') !== 'prima';
-
-/**
  * Veils of a swimmer: thin, translucent fins rooted along the body and trailing towards the
  * tail (the layered sheets of the deep-water references: a dorsal crest, paired flank veils, a
  * ventral keel). Each is a frill whose root points carry their own place along the body, so the
@@ -148,7 +138,7 @@ const ROUND2 = new URLSearchParams(globalThis.location?.search ?? '').get('fauna
  */
 interface VeilLine { around: number; from: number; to: number }
 function swimmerVeils(shape: ReturnType<typeof shapeBody>, pk: number, bend: number, organ: number): { frills: FrillSpec[]; lines: VeilLine[] } {
-  if (!VEILS || unitAt(pk, 200, 0) > 0.78) return { frills: [], lines: [] };
+  if (unitAt(pk, 200, 0) > 0.78) return { frills: [], lines: [] };
   let widest = 0;
   for (let i = 0; i <= 40; i++) widest = Math.max(widest, shape.radius(i / 40, 0));
   const lush = unitAt(pk, 200, 1), sets: { around: number; gain: number; from: number; to: number; sweep: number }[] = [];
@@ -560,7 +550,7 @@ function bell(genome: Genome, pk: number): Plan {
   // 2026-12-11 (owner, reference 38): two medusae in five wear no coat on the umbrella, only
   // their livery and clear tissue, as real ones do: a smooth umbrella without ribs or lappets,
   // and fewer, longer, finer tentacles. Keyed on the plan key: no gene moves.
-  const smoothBell = ROUND2 && unitAt(pk, 5, 0) < 0.4;
+  const smoothBell = unitAt(pk, 5, 0) < 0.4;
   const Rb = 1.0 + 0.5 * P.size, Hb = Rb * (0.5 + 0.5 * P.tall);
   const w = 0.09 * Rb, apexWall = 0.3 * Hb;
   const tm = (Math.PI / 2) * (0.82 + 0.3 * P.flare);
@@ -621,7 +611,7 @@ function bell(genome: Genome, pk: number): Plan {
   const zones: Zone[] = [
     { kind: smoothBell ? null : ext, slot: 0, spacing: 1.5, size: 0.5, sweep: 0, carpet: !smoothBell },
     { kind: smoothBell ? null : crown, slot: 1, spacing: 1.2, sweep: 0, carpet: !smoothBell },
-    { kind: oral, slot: 2, spacing: 1, lean: [0, -flip, 0], leanBy: 0.6, sweep: 0.4 },
+    { kind: smoothBell ? 'tentacle' : oral, slot: 2, spacing: smoothBell ? 1.65 : 1, lean: [0, -flip, 0], leanBy: smoothBell ? 0.91 : 0.6, sweep: 0.4 },
     { kind: null, slot: 0, carpet: !smoothBell },
     { kind: null, slot: 0, carpet: false },
   ];
@@ -650,7 +640,7 @@ function bell(genome: Genome, pk: number): Plan {
     });
   }
   const nt = smoothBell ? 8 + Math.floor(P.fringe * 8) : 20 + Math.floor(P.fringe * 28);
-  const wt = Math.min(smoothBell ? 0.03 * Rb : 0.05 * Rb, ((TAU * rMargin) / nt) * 0.42);
+  const wt = Math.min(smoothBell ? 0.031 * Rb : 0.05 * Rb, ((TAU * rMargin) / nt) * 0.42);
   rings.push({
     part: 0, u: umbrella.uOf(iLip + 6), count: nt, phase: nl > 0 ? Math.PI / nl : 0, kind: 'tentacle', slot: 0, width: wt,
     length: ringLength('tentacle', wt, Rb * (smoothBell ? 2 + 2 * P.reach : 1.2 + 2 * P.reach)), ragged: 0.35,
@@ -671,7 +661,7 @@ function bell(genome: Genome, pk: number): Plan {
   const motion: MotionSpec = { axis: [0, 1, 0], bell: { rim: rMargin * flip, waves: 4 + Math.floor(unitAt(pk, 4, 2) * 5), amp: 0.025 * Rb } };
   return {
     kind: 'bell', mode: oddity === 'inverted' ? 'drift' : 'jet', body, zones, zoneAt, rings, frills: [], budget: smoothBell ? 500 : 1100 + 900 * o.density, room: true, motion,
-    family: smoothBell ? 'medusa (smooth)' : 'medusa', oddity, clear: smoothBell ? 0.72 : 0,
+    livery: smoothBell ? 'glass' : undefined, family: smoothBell ? 'medusa (smooth)' : 'medusa', oddity, clear: smoothBell ? 0.72 : 0,
   };
 }
 
@@ -1521,7 +1511,6 @@ type DrifterFamily = 'radiolarian' | 'siphonophore' | 'angel' | 'veiled';
  * angel's slice.
  */
 const DRIFTER_FAMILIES: readonly [number, DrifterFamily][] = [[0.45, 'radiolarian'], [0.8, 'siphonophore'], [0.9, 'veiled'], [1, 'angel']];
-const DRIFTER_FAMILIES_R1: readonly [number, DrifterFamily][] = [[0.45, 'radiolarian'], [0.8, 'siphonophore'], [1, 'angel']];
 const DRIFTER_ODDITIES: readonly [number, Oddity][] = [[0.5, 'true'], [0.66, 'doubled'], [0.8, 'mixed'], [0.9, 'branching'], [1, 'coiled']];
 
 /** A light colour in linear RGB, from perceptual lightness, chroma and hue, times `gain`. */
@@ -1890,11 +1879,11 @@ function seaAngel(genome: Genome, pk: number, oddity: Oddity): Plan {
   const zones: Zone[] = [{ kind: null, slot: 0, carpet: false }];
   const zoneAt = (_s: SurfaceSample, _u: number, _a: number, out: number[]) => { out[0] = 1; };
   const gutHue = oddity === 'true' ? 32 + 14 * unitAt(pk, 87, 1) : unitAt(pk, 87, 2) * 360;
-  const spotted = ROUND2 && abyssal(genome);
+  const spotted = abyssal(genome);
   return {
     kind: 'drifter', mode: 'drift', body, zones, zoneAt, rings, frills: [], budget: 200, room: false,
     // Abyssal angels wear reference 36's spots on clear cobalt flesh; the rest stay glass.
-    livery: spotted ? 'leopard' : 'glass', clear: ROUND2 ? 0.45 : 0,
+    livery: spotted ? 'leopard' : 'glass', clear: 0.45,
     motion: { axis: [0, 1, 0], beat: { rate: 0.9 + 0.8 * P.lean, around: 0, along: 0, amp: 1.1, power: 0.5 } }, family: 'sea angel', oddity,
     // A spotted angel's gut shows faint and cool through the cobalt, as in reference 36.
     glow: { lit: spotted ? light(0.8, 0.05, 250, 0.25) : light(0.62, 0.2, gutHue, 1.1) },
@@ -1915,34 +1904,40 @@ function veiled(genome: Genome, pk: number, oddity: Oddity): Plan {
   const hook = oddity === 'coiled' ? 1.6 : 1;
   const pts: Vector3[] = [];
   const N = 80, sway = unitAt(pk, 88, 0) * TAU;
-  // The rostrum: the front 28% of the animal, arcing down 30 to 40 degrees.
+  // The rostrum: the front 28% of the animal, tapering into a strongly downturned tip.
   const R0 = 0.28;
   for (let i = 0; i <= N; i++) {
     const t = i / N;
     const beak = Math.max(0, R0 - t) / R0;
     // A shoulder rises over and behind the eye; the throat dips before the rostrum.
-    const y = -0.13 * L * hook * beak ** 2 + 0.03 * L * Math.sin(Math.PI * t + sway) * (1 - beak) + 0.035 * L * Math.exp(-(((t - 0.36) / 0.11) ** 2));
+    const y = -0.17 * L * hook * beak ** 2.5 + 0.03 * L * Math.sin(Math.PI * t + sway) * (1 - beak) + 0.035 * L * Math.exp(-(((t - 0.36) / 0.11) ** 2));
     // Behind the veil roots the trunk is short: the rear dissolves into the veils.
     const x = t < 0.5 ? t : 0.5 + (t - 0.5) * 0.3;
     pts.push(V(L * (0.5 - x), y, 0));
   }
-  // One continuous loft from a blunt rostrum tip through the shoulder to the mantle, no neck:
+  // One continuous loft from a narrow rostrum tip through the shoulder to the mantle, no neck:
   // the rostrum is about 6% of the length thick at its base, the mantle fullest behind it.
   const env = (u: number) => {
-    const front = 0.16 + 0.84 * smooth(0, 0.42, u) ** 1.1;
+    const front = 0.018 + 0.982 * smooth(0, 0.48, u) ** 1.05;
     // Behind the veils the trunk draws in fast to a short tail they hide.
-    return front * (1 - u) ** 0.6 * (1 - 0.92 * smooth(0.45, 0.85, u)) + 0.03 * smooth(0, 0.03, u);
+    return front * (1 - u) ** 0.6 * (1 - 0.97 * smooth(0.53, 0.97, u)) + 0.015 * smooth(0, 0.03, u);
   };
-  const bodyPart = tubePart({ role: 'body', points: pts, rows: 140, sides: 56, radius: (u) => Math.max(Rmax * env(u), 0.006), free: () => 1 });
+  // Two shallow orbital depressions with a rolled outer brow. The axis of
+  // this planar spine has its transported side vector on Z.
+  const bodyPart = tubePart({ role: 'body', points: pts, rows: 180, sides: 84,
+    radius: (u, a) => {
+      const d = Math.hypot((u - 0.31) / 0.036, (Math.sin(a) + 0.18) / 0.4);
+      const socket = 0.085 * Math.exp(-(((d - 1.1) / 0.34) ** 2)) - 0.1 * Math.exp(-d * d);
+      return Math.max(Rmax * env(u) * (1 + socket), 0.003);
+    }, free: () => 1 });
   const body = new Body([bodyPart], { origin: pts[0].clone(), dir: V(-1, 0, 0), length: L });
   const rings: Ring[] = [];
   // Petals: thin clear sheets (frills), each rooted along a short run of the trunk and reaching
   // out and back into a leaf with a drawn-out point. Rows on both flanks, the back and the
   // lower flanks, alternating, largest at mid-body; a plume of them at the tail.
-  const spine = (u: number) => {
-    const x = u * N, i = Math.min(Math.floor(x), N - 1), f = x - i;
-    return pts[i].clone().lerp(pts[i + 1], f);
-  };
+  // The rostrum curves and the mantle is compressed. Point index and arc share
+  // differ strongly here. Sample the actual loft so no veil starts in open water.
+  const root = newSample();
   const frills: FrillSpec[] = [];
   // A veil is a leaf grown along its midrib: two frills share the rib as their root line, one
   // reaching to each side of it in the plane the rib sweeps back in (the strip folds only across
@@ -1950,16 +1945,19 @@ function veiled(genome: Genome, pk: number, oddity: Oddity): Plan {
   // leaves the trunk at `around`, curves back to lie within about 20 degrees of the axis, and
   // the half-blades are widest about 40% along it, drawn to a sharp, slightly curled tip.
   const petal = (u: number, around: number, len: number, sweep: number, key: number) => {
-    const n = 26, c = spine(u), r = Rmax * env(u);
-    const radial = V(0, Math.cos(around), Math.sin(around));
-    const curl = 0.25 * (unitAt(pk, 97, key) - 0.3), halfW = len * (0.13 + 0.03 * unitAt(pk, 98, key));
+    const n = 64;
+    body.sample(0, u, aroundToward(bodyPart, u, V(0, Math.cos(around), Math.sin(around))), root);
+    const c = V(root.cx, root.cy, root.cz), r = root.r;
+    const radial = V(root.px, root.py, root.pz).sub(c).normalize();
+    const curl = 0.43 * (unitAt(pk, 97, key) - 0.3), halfW = len * (0.14 + 0.05 * unitAt(pk, 98, key));
+    const twist = 0.8 * (unitAt(pk, 102, key) - 0.5), phase = unitAt(pk, 93, key) * TAU;
     const rib: Vector3[] = [], dirs: Vector3[] = [];
     const plane = radial.clone().cross(V(1, 0, 0)).normalize();
     let at = c.clone().addScaledVector(radial, r * 0.8);
     for (let i = 0; i < n; i++) {
       const t = i / (n - 1);
       // Leaves the body steeply, then bends back along the animal; the tip curls a little.
-      const sw = sweep * (0.55 + 0.45 * smooth(0, 0.35, t)) + curl * t * t;
+      const sw = sweep * (0.8 + 0.2 * smooth(0, 0.3, t)) + curl * t * t + 0.08 * Math.sin(8 * t + phase);
       const d = radial.clone().multiplyScalar(Math.cos(sw)).add(V(-Math.sin(sw), 0, 0)).normalize();
       rib.push(at.clone()); dirs.push(d);
       at = at.clone().addScaledVector(d, len / (n - 1));
@@ -1970,13 +1968,16 @@ function veiled(genome: Genome, pk: number, oddity: Oddity): Plan {
         const t = i / (n - 1);
         // In the plane of the rib and the axis: perpendicular to the rib, towards the side.
         const perp = dirs[i].clone().cross(plane).normalize();
+        // Roll each blade about its rib. Near the flanks the blade turns towards
+        // the viewer instead of ending edge-on as a needle.
+        perp.applyAxisAngle(dirs[i], (twist + 0.55 * Math.sin(around)) * smooth(0, 0.5, t) + 0.22 * Math.sin(t * 7 + phase));
         outs.push(perp.multiplyScalar(side));
-        const leaf = t < 0.4 ? Math.sin((Math.PI / 2) * (t / 0.4)) ** 0.7 : Math.cos((Math.PI / 2) * ((t - 0.4) / 0.6)) ** 1.3;
+        const leaf = t < 0.4 ? Math.sin((Math.PI / 2) * (t / 0.4)) ** 0.82 : Math.cos((Math.PI / 2) * ((t - 0.4) / 0.6)) ** 0.87;
         // Not quite symmetric: one half a little broader, as real veils are.
-        width.push(halfW * (0.03 + 0.97 * leaf) * (side > 0 ? 1 : 0.8 + 0.3 * unitAt(pk, 100, key)));
-        gs.push(u + 0.15 * t); centres.push(c);
+        width.push(halfW * (0.008 + 0.992 * leaf) * (1 + 0.055 * Math.sin(17 * t + phase + side)) * (side > 0 ? 1 : 0.8 + 0.3 * unitAt(pk, 100, key)));
+        gs.push(root.g + (1 - root.g) * t); centres.push(c);
       }
-      frills.push({ points: rib, out: outs, width, closed: false, folds: 1, swing: 0.04 + 0.05 * unitAt(pk, 92, key),
+      frills.push({ points: rib, out: outs, width, closed: false, folds: 2, swing: 0.12 + 0.08 * unitAt(pk, 92, key),
         phase: unitAt(pk, 93, key) * TAU + side, free: 1, centre: V(0, 0, 0), g: 0.5, thick: 0.01 * Rmax, gs, centres });
     }
   };
@@ -1987,20 +1988,20 @@ function veiled(genome: Genome, pk: number, oddity: Oddity): Plan {
   const perWhorl = 4 + Math.floor(P.count * 2.999);
   let key = 0;
   for (let k = 0; k < whorls; k++) {
-    const f = k / Math.max(whorls - 1, 1), u = 0.33 + 0.17 * f;
+    const f = k / Math.max(whorls - 1, 1), u = 0.44 + 0.21 * f;
     for (let j = 0; j < perWhorl; j++) {
       const around = ((j + 0.5 * (k % 2)) / perWhorl) * TAU + Math.PI / 2 + 0.35 * (unitAt(pk, 95, key) - 0.5);
       // Veils straight out to the sides are shorter: the fan lies mostly above and below.
-      const side = Math.abs(Math.sin(around - Math.PI / 2 + Math.PI / 2)) ;
+      const side = Math.abs(Math.sin(around));
       const len = L * (0.36 + 0.14 * P.skirt + 0.35 * unitAt(pk, 101, key)) * (0.65 + 0.35 * Math.sin(Math.PI * (0.3 + 0.5 * f))) * (1 - 0.3 * side) * (0.8 + 0.4 * unitAt(pk, 96, key));
-      petal(u, around, len, 1.2 + 0.15 * f + 0.1 * unitAt(pk, 99, key), key++);
+      petal(u, around, len, 1.16 + 0.28 * f + 0.12 * unitAt(pk, 99, key), key++);
     }
   }
   // An eye on each side of the head: a pale bead set in the flesh.
-  const ew = Rmax * 0.2;
+  const ew = Rmax * 0.315;
   for (const side of [-1, 1]) {
     rings.push({
-      part: 0, u: 0.27, count: 1, phase: aroundToward(bodyPart, 0.27, V(0.1, 0.35, side).normalize()), kind: 'bead', slot: 2, tone: 4, width: ew,
+      part: 0, u: 0.31, count: 1, phase: aroundToward(bodyPart, 0.31, V(0, 0.18, side).normalize()), kind: 'bead', slot: 2, tone: 4, width: ew,
       length: ew, ragged: 0,
       axis: (at, o3) => { o3[0] = at.nx; o3[1] = at.ny; o3[2] = at.nz; unitVec(o3); },
     });
@@ -2013,8 +2014,64 @@ function veiled(genome: Genome, pk: number, oddity: Oddity): Plan {
   };
 }
 
+/**
+ * A cirrate-inspired hybrid for reference 38. A mantle is a closed tube under
+ * two undulating lateral webs. Each arm starts inside the same basal disc and
+ * follows its own diminishing spiral. Preview only, no existing link changes.
+ */
+function umbra(genome: Genome, pk: number): Plan {
+  const P = genome.plan, L = 3.5 + P.size, R = L * (0.1 + 0.025 * P.flare);
+  const centre = (t: number) => V(L * (0.18 * Math.sin(t * 2.7) - 0.16), L * (0.48 - 0.5 * t), 0);
+  const hood = tubePart({
+    role: 'body', points: Array.from({ length: 65 }, (_, i) => centre(i / 64)), rows: 90, sides: 60,
+    radius: (u, a) => R * (0.72 + 0.32 * Math.sin(4 * u) + 0.1 * Math.cos(a * 2))
+      * Math.sin(Math.PI * u) ** 0.53 + 0.002,
+    free: () => 1,
+  });
+  const parts = [hood], rings: Ring[] = [], frills: FrillSpec[] = [];
+  for (let k = 0; k < 8; k++) {
+    const a = TAU * k / 8, len = L * (0.29 + 0.3 * unitAt(pk, k, 601)), ph = unitAt(pk, k, 602) * TAU;
+    const points: Vector3[] = [];
+    for (let i = 0; i <= 48; i++) {
+      const t = i / 48, r = R * (0.12 + smooth(0, 0.32, t) * 0.27 + t * (0.32 + unitAt(pk, k, 603)));
+      points.push(centre(0.79).add(V(
+        Math.cos(a + t * 0.7) * r + t * R * (0.8 * Math.sin(ph + 4 * t) - 0.65 * t),
+        -len * t, Math.sin(a + t * 0.7) * r + 0.3 * R * Math.sin(t * 7 + ph) * t,
+      )));
+    }
+    parts.push(tubePart({ role: 'body', points, rows: 68, sides: 20, radius: u => R * (0.215 * (1 - u) ** 1.35 + 0.006), free: () => 1 }));
+  }
+  const body = new Body(parts, { origin: centre(0), dir: V(0, -1, 0), length: L });
+  for (const side of [-1, 1]) {
+    const points: Vector3[] = [], out: Vector3[] = [], width: number[] = [], gs: number[] = [], centres: Vector3[] = [];
+    const ph = unitAt(pk, 604, side) * TAU;
+    for (let i = 0; i <= 108; i++) {
+      const t = i / 108, u = 0.012 + t * 0.85;
+      const s = body.sample(0, u, aroundToward(hood, u, V(side, 0, -0.1)), newSample());
+      const c = V(s.cx, s.cy, s.cz);
+      points.push(c.clone().lerp(V(s.px, s.py, s.pz), 0.56));
+      out.push(V(side, 0, -0.42 + 0.28 * Math.sin(ph + 6 * t)).normalize());
+      width.push(R * (1.6 + 0.8 * P.skirt) * Math.sin(Math.PI * t) ** 0.56 * (0.93 + 0.1 * Math.sin(t * 19 + ph)));
+      gs.push(s.g); centres.push(c);
+    }
+    frills.push({ points, out, width, closed: false, folds: 3, swing: 0.21, phase: ph, free: 1,
+      centre: centre(0.4), g: 0.2, thick: R * 0.018, gs, centres });
+    rings.push({ part: 0, u: 0.72, count: 1, phase: aroundToward(hood, 0.72, V(side, 0, 1.4).normalize()),
+      kind: 'bead', slot: 1, tone: 4, width: 0.28 * R, length: 0.28 * R, ragged: 0,
+      axis: (a, v) => { v[0] = a.nx; v[1] = a.ny; v[2] = a.nz; } });
+  }
+  return {
+    kind: 'drifter', mode: 'drift', body, zones: [{ kind: null, slot: 0, carpet: false }],
+    zoneAt: (_s, _u, _a, out) => { out[0] = 1; }, rings, frills, budget: 200, room: false,
+    family: 'umbra', oddity: 'true', clear: 0.58, abyss: true, livery: 'glass',
+  };
+}
+
 function drifter(genome: Genome, pk: number): Plan {
-  const family = readTable(ROUND2 ? DRIFTER_FAMILIES : DRIFTER_FAMILIES_R1, genome.plan.family);
+  if (genome.plan.family >= 0.88 && genome.plan.family < 0.9 && new URLSearchParams(globalThis.location?.search).has('umbra')) {
+    return umbra(genome, pk);
+  }
+  const family = readTable(DRIFTER_FAMILIES, genome.plan.family);
   const oddity = readTable(DRIFTER_ODDITIES, genome.plan.oddity);
   if (family === 'veiled') return veiled(genome, pk, oddity);
   if (family === 'radiolarian') return radiolarian(genome, pk, oddity);
@@ -2092,11 +2149,11 @@ function curler(genome: Genome, pk: number): Plan {
     const tall = 0.2 * smooth(0.2, 0.34, u) * (1 - smooth(0.5, 0.8, u)) - 0.24 * (1 - smooth(0.02, 0.11, u));
     const up = Math.max(0, Math.sign(back) * Math.sin(around)), sideways = Math.cos(around) ** 2;
     const brow = 0.1 * Math.exp(-(((u - 0.115) / 0.03) ** 2)) * up ** 2 * (0.4 + sideways);
-    const socket = 0.07 * Math.exp(-(((u - 0.1) / 0.018) ** 2)) * sideways ** 3;
+    const socket = 0.16 * Math.exp(-(((u - 0.1) / 0.018) ** 2)) * sideways ** 3;
     // The mouth: a seam along each side of the snout, a little below the middle, ending under the eye.
     const low = -Math.sign(back) * Math.sin(around);
-    const mouth = 0.1 * (1 - smooth(0.075, 0.105, u)) * smooth(0, 0.012, u) * Math.exp(-(((low - 0.3) / 0.11) ** 2));
-    return Math.max(R * through(CURLER_BODY, u) * (1 - tall * Math.cos(2 * around) + brow - socket - mouth), 0.012);
+    const mouth = 0.16 * (1 - smooth(0.075, 0.105, u)) * smooth(0, 0.012, u) * Math.exp(-(((low - 0.3) / 0.11) ** 2));
+    return Math.max(R * through(CURLER_BODY, u) * (1 - tall * Math.cos(2 * around) + brow - socket - mouth + 0.28 * smooth(0.35, 0.8, low) * (1 - smooth(0.07, 0.12, u))), 0.012);
   };
   const part = tubePart({ role: 'body', points: pts, rows: 220, sides: 56, radius, free: () => 1, balls: 72 });
   const body = new Body([part], { origin: pts[0].clone(), dir: V(-1, 0, 0), length: L * 0.5 });
@@ -2130,7 +2187,7 @@ function curler(genome: Genome, pk: number): Plan {
 
   const rings: Ring[] = [];
   // An eye on each side of the head.
-  const eyeU = 0.1, eyeW = 0.2 * R * through(CURLER_BODY, eyeU);
+  const eyeU = 0.1, eyeW = 0.4 * R * through(CURLER_BODY, eyeU);
   for (const side of [-1, 1]) {
     rings.push({
       part: 0, u: eyeU, count: 1, phase: sideAngle(0.3, side), kind: 'bead', slot: 1, tone: 4, width: eyeW, length: eyeW, ragged: 0,
@@ -2263,7 +2320,7 @@ function velifer(genome: Genome, pk: number): Plan {
 
   const rings: Ring[] = [];
   // An eye on each side of the head, under the brow.
-  const eyeU = 0.22, eyeW = 0.3 * R * through(VELIFER_BODY, eyeU);
+  const eyeU = 0.22, eyeW = 0.39 * R * through(VELIFER_BODY, eyeU);
   for (const side of [-1, 1]) {
     rings.push({
       part: 0, u: eyeU, count: 1, phase: angle(0.3, side), kind: 'bead', slot: 1, tone: 4, width: eyeW, length: eyeW, ragged: 0,
@@ -2405,7 +2462,7 @@ export function buildPlan(genome: Genome, key: number): Plan {
     default: {
       // 2026-12-11: the velifer took [0.2, 0.5) of the swimmer's slice.
       const place = planPlace(genome.plan);
-      return VELIFER && place >= 0.2 && place < 0.5 ? velifer(genome, pk) : swimmer(genome, pk);
+      return place >= 0.2 && place < 0.5 ? velifer(genome, pk) : swimmer(genome, pk);
     }
   }
 }

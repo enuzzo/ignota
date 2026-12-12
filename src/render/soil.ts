@@ -183,7 +183,7 @@ function stoneMaterial(desert: boolean): FleshMaterial {
   colour = mix(colour, vec3(0.42, 0.47, 0.36), lichen.mul(0.75));
   // Desert: silt settled on the upper faces and in the pits, so each stone belongs to its floor.
   const dusted: N = desert ? smoothstep(0.2, 0.75, top.add((mx_fractal_noise_float as N)(g.mul(6).add(k.mul(13)), 2).mul(0.6))).mul(soil.dust) : float(0);
-  colour = mix(colour, (soil.dry as N).mul(1.05), dusted.mul(0.55));
+  colour = mix(colour, (soil.dry as N).mul(1.05), dusted.mul(0.32));
   // The buried foot of the stone is dark and damp: the soil's contact, seen on the stone.
   const buried = smoothstep(-0.15, -0.55, g.y);
   const wet = wetAt(localPos()).mul(smoothstep(0.6, 0.62, pick(2.3)).mul(0.6).add(0.4));
@@ -195,7 +195,7 @@ function stoneMaterial(desert: boolean): FleshMaterial {
   m.roughnessNode = mix(mix(float(0.9), float(0.65), quartz), float(0.22), wet).add(lichen.mul(0.1)).add(dusted.mul(0.1));
   // A pitted, grained skin: the normal stirred by a fine noise (a smooth stone read as plastic).
   if (desert) {
-    const pits = (mx_noise_vec3 as N)(g.mul(16).add(k.mul(17))).mul(0.28).add((normalLocal as N).mul(holes.mul(-0.6)));
+    const pits = (mx_noise_vec3 as N)(g.mul(12).add(k.mul(17))).mul(0.5).add((normalLocal as N).mul(holes.mul(-0.6)));
     m.normalNode = (transformNormalToView as N)(normalize((normalLocal as N).add(pits)));
   }
   m.clearcoatNode = wet.mul(0.6);
@@ -238,7 +238,9 @@ function crustMaterial(): FleshMaterial {
   let colour: N = mix((soil.peat as N).mul(0.95), sand, top.mul(0.8).add(0.2)).mul(grain.add(1)).mul(float(1).sub(crumbs.mul(0.12)));
   // A fifth less saturated, as the floor round it.
   colour = mix(vec3(colour.dot(vec3(0.3, 0.55, 0.15))), colour, 0.8);
-  m.colorNode = colour;
+  const pits = (mx_noise_vec3 as N)(g.mul(15).add(pick(2.2).mul(11))).mul(.45);
+  m.normalNode = (transformNormalToView as N)(normalize((normalLocal as N).add(pits)));
+  m.colorNode = colour.mul(crumbs.mul(-.25).add(.97));
   m.roughness = 0.95;
   m.radiusNode = float(0.006);
   m.glowNode = float(0.1);

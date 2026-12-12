@@ -141,9 +141,6 @@ export function buildPalette(gene: PaletteGene, abyss = false, vivid = false): P
  * `vivid` (spotted animals after reference 36, 2026-12-11): a saturated ultramarine, held near
  * one hue so the veils never drift to cyan, with deep cobalt spots.
  */
-/** Review switch of the second deep-sea round: `?fauna2=prima` keeps the earlier accent. */
-const ROUND2 = new URLSearchParams(globalThis.location?.search ?? '').get('fauna2') !== 'prima';
-
 function abyssPalette(gene: PaletteGene, vivid = false): Palette {
   const turn = ((gene.hue / 360) - 0.5) * (vivid ? 8 : 24);
   const hue = (vivid ? 266 : 262) + turn;
@@ -153,7 +150,7 @@ function abyssPalette(gene: PaletteGene, vivid = false): Palette {
   const pale = oklch(0.94, 0.03, 245);
   // The accent: coral for most, an icy blue-white for the palest-glowing third.
   // 2026-12-11 (owner on sp. 4): the warm accent leans pink-magenta and is more saturated.
-  const tip = gene.glow > 0.33 ? (ROUND2 ? oklch(0.72 + gene.glow * 0.06, 0.18, 2 + turn * 0.5) : oklch(0.74 + gene.glow * 0.06, 0.15, 22 + turn * 0.5)) : oklch(0.82, 0.09, 228);
+  const tip = gene.glow > 0.33 ? oklch(0.72 + gene.glow * 0.06, 0.18, 2 + turn * 0.5) : oklch(0.82, 0.09, 228);
   const inner = oklch(0.66, 0.17, 18 + turn * 0.4);
   const backdrop = vivid ? oklch(0.25, 0.1, 268) : gene.night ? oklch(0.3 + gene.glow * 0.04, 0.12, 263) : oklch(0.62 + gene.glow * 0.04, 0.12, 252);
   const backdropEdge = vivid ? oklch(0.08, 0.04, 270) : gene.night ? oklch(0.09, 0.05, 268) : oklch(0.42, 0.11, 260);

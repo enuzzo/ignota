@@ -318,7 +318,9 @@ function element(site: Site, kind: ElementKind, width: number, length: number, s
   } else {
     variant = length / width > def.variants[0] * 1.2 ? def.variants.length - 1 : 0;
   }
-  const sink = def.sink * radius;
+  // The equator of an eye sits just below the skin. A free bead would
+  // expose its base at a grazing view and obscure the pupil from the side.
+  const sink = (tone === 4 ? 0.72 : def.sink) * radius;
   return {
     kind, variant, def, site,
     root: [a.px - a.nx * sink, a.py - a.ny * sink, a.pz - a.nz * sink],

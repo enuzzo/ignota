@@ -18,7 +18,7 @@ import type { N } from '../tsl';
 export const micro = {
   /** What the tier affords: 1 two octaves and pores (high), 0.5 one octave (medium), 0 none (low). */
   detail: uniform(1),
-  /** Review switch: 0 draws the surfaces as they were before (`?pelle=prima`). */
+  /** Global gain shared with the flora shaders. */
   on: uniform(1),
   /** Feature size of the tubercles, world units: set per creature from its size and grain. */
   size: uniform(0.03),
@@ -27,11 +27,6 @@ export const micro = {
   /** Share of the skin taken by pores, 0..1. */
   pores: uniform(0.5),
 };
-
-const review = new URLSearchParams(location.search).get('pelle');
-micro.on.value = review === 'prima' ? 0 : 1;
-// Review pages switch it on a frozen pose, so before and after match to the pixel.
-if (review !== null) Object.assign(window, { __pelle: micro.on });
 
 /** Tier to detail: the density each tier draws (1, 0.7, 0.42) tells them apart. */
 export function setDetail(density: number) {

@@ -86,13 +86,12 @@ export const LAND_RIGS: Record<'A' | 'B' | 'C' | 'N' | 'D', LandRig> = {
     sky: '#22365a', bounce: '#0c1418', fill: 0.3,
     low: '#04080c', high: '#0c1f2a', blot: '#1f6470', discs: 1,
   },
-  // Dusk in the desert (2026-12-11, for the maw): the last sun about ten degrees up, behind and to
-  // the side, grazing the floor so every grain and pebble has a lit and a dark side (a soft sun
-  // from high up flattened it into a CG plane, Codex round 2), a pink sky and a cool blue fill.
+  // A broad dusk key at 37 degrees reaches into the trumpet throats. Keep
+  // the other light low to pick out the chipped edges of the gravel.
   D: {
-    keyFrom: new Vector3(-5.6, 1.2, -3.2), keyDistance: 6.5, keySize: 1.6, keyLight: 4.4, keyColour: '#ffc0a0',
-    backFrom: new Vector3(2, 3, -6), backLight: 1.2, environment: 0.38,
-    sky: '#a9b4d0', bounce: '#6a4a38', fill: 0.4,
+    keyFrom: new Vector3(-5.6, 4.8, -3.2), keyDistance: 6.5, keySize: 2.8, keyLight: 3.6, keyColour: '#ffe3d7',
+    backFrom: new Vector3(5, 2.1, 2.9), backLight: 1.14, environment: 0.51,
+    sky: '#b7c6d9', bounce: '#82624c', fill: 1.05,
     low: '#8a6f6c', high: '#f2a596', blot: '#7f8aa3',
   },
 };

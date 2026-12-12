@@ -140,8 +140,6 @@ export async function initStage(container: HTMLElement) {
   scene.backgroundNode = habitat === 'terrestrial' && landBackdrop ? landBackdrop : aquaticBackdrop;
   placeRig();
   if (query.has('luce')) lightSwitch();
-  // Review pages compare the pale water before and after on a frozen pose (`?acqua=prima`).
-  if (query.has('acqua')) Object.assign(window, { __acqua: (on: number) => { shallowLook = on > 0; placeRig(); }, __water: water });
   // Tuning by hand behind ?debug.
   if (query.has('debug')) Object.assign(window, { __studio: { key, rim, fill, scene, studio, placeRig, lamps, setHabitat, paperNode } });
 }
@@ -166,7 +164,12 @@ function paperNode(): N {
   const disc = max(b.mul(b).sub(a.mul(c).mul(4)), 0);
   const t = clamp(b.negate().sub(sqrt(disc)).div(a.mul(2)), 0, 1);
   const centre = (sRGBTransferOETF as N)((vec3 as N)(backdrop.centre)), edge = (sRGBTransferOETF as N)((vec3 as N)(backdrop.edge));
-  return (sRGBTransferEOTF as N)(mix(centre, edge, t));
+  // Broad blue water column. The overhead return decays with depth, without
+  // baking discs or grain into the water behind the animal.
+  const print = (sRGBTransferEOTF as N)(mix(centre, edge, t));
+  const depth = float(1).sub((screenUV as N).y);
+  const shaft = float(1).sub(smoothstep(0.02, 0.63, q.x.sub(q.y.mul(0.24)).abs().div(512)));
+  return print.add(vec3(0.0018,0.009,0.022).mul(studioDark).mul(depth.pow(2.4)).mul(shaft.mul(0.7).add(0.3)));
 }
 
 /**
@@ -221,7 +224,7 @@ function waterScene(): Scene {
 let pmrem: PMREMGenerator | null = null;
 let envTarget: ReturnType<PMREMGenerator['fromScene']> | null = null;
 let envKind: 'studio' | 'water' = 'studio';
-let shallowLook = query.get('acqua') !== 'prima';
+
 
 /** Renders the environment the studio needs into the same target, when it changes. */
 function setEnvironment(kind: 'studio' | 'water') {
@@ -245,7 +248,7 @@ function placeRig() {
   key.position.copy(from).setLength(distance);
   key.target.position.set(0, 0, 0);
   // Same illuminance at the centre whatever the distance: the falloff is what changes.
-  const shallow = shallowLook && !dark && habitat === 'aquatic';
+  const shallow = !dark && habitat === 'aquatic';
   key.intensity = studio.keyLight * (dark ? dark.key : 1) * (shallow ? water.key : 1) * distance * distance;
   key.angle = studio.keyAngle;
   rim.position.copy(studio.backFrom).setLength(8 * s + subject.reach);

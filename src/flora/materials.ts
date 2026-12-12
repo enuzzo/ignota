@@ -1,6 +1,6 @@
 import { Color, DoubleSide, MeshBasicNodeMaterial, MeshStandardNodeMaterial } from 'three/webgpu';
 import {
-  abs, attribute, dot, exp, float, floor, fract, frontFacing, hash, instanceIndex, length, mix, mx_noise_float, mx_worley_noise_float, normalView, pow,
+  abs, attribute, mx_noise_vec3, normalLocal, normalize, transformNormalToView, dot, exp, float, floor, fract, frontFacing, hash, instanceIndex, length, mix, mx_noise_float, mx_worley_noise_float, normalView, pow,
   modelWorldMatrixInverse, positionGeometry, positionLocal, positionViewDirection, positionWorld, saturate, select, sin, smoothstep, uniform, uv, vec2, vec3, vec4,
 } from 'three/tsl';
 import { FleshMaterial } from '../creature/flesh';
@@ -626,8 +626,54 @@ function calyxMaterial(): FleshMaterial {
   return m;
 }
 
+/** uv.x goes from the lip to the tip. uv.y measures distance from the lip
+ * down the tube, negative on the inside. All gradients meet at the same rim. */
+function corollaMaterial() {
+  const m = new FleshMaterial();
+  const tip = (uv() as N).x, wall = (uv() as N).y;
+  const p = positionGeometry as N;
+  const grain = mx_noise_float(p.mul(1450));
+  const fibres = mx_noise_float(p.mul(vec3(490, 27, 490)));
+  // Small slopes break up the reflected highlight without moving the contour.
+  const cells = (mx_noise_vec3 as N)(p.mul(970));
+  const rough = normalize((normalLocal as N).add(cells.mul(.16)));
+  m.normalNode = (transformNormalToView as N)(rough);
+  m.clearcoatNormalNode = m.normalNode;
+  const flecks = smoothstep(.28, .55, grain).mul(.35);
+  const wet = smoothstep(.0, .26, tip);
+  const dry = smoothstep(.0, .9, abs(wall));
+  m.colorNode = (attribute('pigment', 'vec3') as N).mul(fibres.mul(.29).add(1)).add(flecks.mul(wet)).add(edgeOn().mul(.08).mul(wet));
+  m.emissiveNode = (attribute('pigment','vec3') as N).mul(wet.mul(.17).add(.036)).mul(fibres.mul(.32).add(1));
+  m.roughnessNode = float(.31).add(dry.mul(.16)).sub(wet.mul(.08)).add(grain.mul(.12));
+  m.clearcoat = 1;
+  m.clearcoatNode = float(.23).add(wet.mul(.55)).sub(dry.mul(.08));
+  m.clearcoatRoughnessNode = float(.15).add(grain.mul(.09));
+  m.radiusNode = mix(float(.005), float(.0015), smoothstep(.1, .82, tip));
+  m.glowNode = float(1.3).add(smoothstep(.25, .92, tip).mul(1.4));
+  return m;
+}
+
+function feltMaterial() {
+  const m = new FleshMaterial();
+  m.radiusNode = float(.005);
+  m.glowNode = float(.2);
+  m.sheen = .6;
+  m.sheenRoughness = .85;
+  m.side = DoubleSide;
+  const p = positionGeometry as N;
+  const grain = mx_noise_float(p.mul(1500));
+  const lit = smoothstep(.002, .05, p.y).mul(.55).add(.45);
+  m.colorNode = (attribute('pigment', 'vec3') as N).mul(grain.mul(.56).add(1)).mul(lit)
+    .add(edgeOn().mul(lit).mul(.18));
+  m.emissiveNode = (attribute('pigment','vec3') as N).mul(edgeOn().mul(.12).add(.18));
+  m.roughness = .86;
+  return m;
+}
+
 function makeMaterials() {
   return {
+    corolla: corollaMaterial(),
+    felt: feltMaterial(),
     calyx: calyxMaterial(),
     gel: gelMaterial(),
     wax: waxMaterial(),

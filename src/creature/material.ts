@@ -41,9 +41,6 @@ export const look = {
   water: uniform(new Color()),
 };
 
-/** Review switch of the second deep-sea round (`?fauna2=prima`). */
-const ROUND2 = new URLSearchParams(globalThis.location?.search ?? '').get('fauna2') !== 'prima';
-
 /** A plan's clear tissue (plans.ts Plan.clear) over the backdrop's colour: set per creature. */
 export function setClear(clear: number, water: Color) {
   look.clear.value = clear;
@@ -189,11 +186,11 @@ function coatSkin(material: FleshMaterial, params: N, own: N, grad: N, root: N) 
   const ref = select(abs(axis.y).lessThan(0.95), vec3(0, 1, 0), vec3(1, 0, 0));
   const b1 = normalize(cross(axis, ref));
   const b2 = cross(axis, b1);
-  skin(material, r, (g) => b1.mul(g.x).add(axis.mul(g.y)).add(b2.mul(g.z)), filmAt(drift(root)));
+  skin(material, r.mul(float(1).sub(smoothstep(3.5, 3.9, own.x))), (g) => b1.mul(g.x).add(axis.mul(g.y)).add(b2.mul(g.z)), filmAt(drift(root)));
 }
 
 /** Material of the body. Geometry attributes: `centre`, `along`, `part` (freedom, thickness). */
-export function bodyMaterial(): FleshMaterial {
+export function bodyMaterial(medusa = false): FleshMaterial {
   const material = flesh();
   const along = attribute('along', 'vec2') as N;
   const part = attribute('part', 'vec2') as N;
@@ -205,8 +202,13 @@ export function bodyMaterial(): FleshMaterial {
   // bell's rim or a disc's edge, 1 on a tube. The livery reads margins from it.
   const ratio = length((positionGeometry as N).sub(attribute('centre', 'vec3'))).div(max(part.y, 1e-3));
   const up = (attribute('normal', 'vec3') as N).y;
-  const masks = liveryAt(positionGeometry, along.y, ratio, up, pixel(positionGeometry));
-  const edge = smoothstep(1.9, 2.85, ratio);
+  // A broad bell stays near its maximum radius for a long way. Radius
+  // alone paints a wide opaque belt. Use axial depth for its optical rim.
+  const margin = medusa ? smoothstep(0.88, 1.03, along.x) : smoothstep(1.9, 2.85, ratio);
+  const raw = liveryAt(positionGeometry, medusa ? along.y.add(slow.mul(0.075)) : along.y,
+    medusa ? min(ratio, 1.75) : ratio, up, pixel(positionGeometry));
+  const masks = medusa ? raw.mul(vec4(0.25, 0.4, 0.12, 0.42)).mul(slow.mul(0.7).add(0.56).clamp(0, 1)) : raw;
+  const edge = margin;
   const worn = wear(masks, look.skin, look.mark, look.tip);
   // Thin margins carry less pigment and let more light through.
   material.colorNode = mix(worn, worn.mul(1.08).add(0.02), edge.mul(0.35)).mul(mottle.mul(0.12).add(0.9)).mul(slow.mul(0.16).add(1));
@@ -222,12 +224,31 @@ export function bodyMaterial(): FleshMaterial {
   // Abyssal look: a coral flush on the underside, where the references glow warm through the flesh.
   const belly = smoothstep(0.25, -0.65, up).mul(float(1).sub(edge.mul(0.6))).mul(look.frost as N).mul(1.6);
   material.colorNode = mix(material.colorNode as N, look.inner as N, belly.mul(0.55).min(0.7));
-  material.colorNode = seeThrough(material.colorNode as N, pigment(masks));
+  // The leopard mantle has a dense pale throat broken by pigment. Fine
+  // chromatophores accumulate under its orbit and follow the neck.
+  const face = smoothstep(5.5, 6, livery.kind).mul(float(1).sub(smoothstep(0.31, 0.5, along.x)));
+  const dust = smoothstep(0.25, 0.48, mx_noise_float(positionGeometry.mul(76)));
+  const freckles = mix(livery.pale as N, look.inner as N, 0.25).mul(0.62);
+  const throat = mix(freckles, vec3(0.16, 0.047, 0.018), dust);
+  const faceTint = face.mul(smoothstep(-0.5, 0.45, up)).mul(float(1).sub(smoothstep(0.45, 0.84, up)));
+  material.colorNode = mix(material.colorNode as N, throat, faceTint.mul(0.53).mul(float(1).sub(masks.x)));
+  material.colorNode = seeThrough(material.colorNode as N, max(pigment(masks), faceTint));
   // The body's rest space is the model's own: its slope needs no turning. Under a dense patch
   // of pigment the relief lies lower: the pigment and the skin it sits in are one surface.
   // Clear tissue is smooth: its relief fades with it, so it reads as a membrane, not a hide.
-  const flat = float(1).sub(pigment(masks).mul(0.45)).mul(float(1).sub((look.clear as N).mul(1.1)).max(0.15));
+  const flat = medusa ? float(0) : float(1).sub(pigment(masks).mul(0.45)).mul(float(1).sub((look.clear as N).mul(1.1)).max(0.15));
   skin(material, relief(positionGeometry, length(fwidth(positionGeometry)), float(1)).mul(vec4(flat, flat, flat, flat)), (g) => g, filmAt(slow));
+  if (medusa) {
+    // A smooth bell transmits the actual tentacles behind it. The margin and
+    // radial canals stay dense. Keep writing depth for the autofocus target.
+    const facing = abs(dot(normalView, positionViewDirection));
+    material.transparent = true;
+    const effort = sin(sway.pulse.x.mul(Math.PI * 2)).mul(0.045);
+    const thickness = mx_noise_float(positionGeometry.mul(2.8).add(vec3(0, effort, 0))).mul(0.22).add(0.32);
+    const transmission = float(1).sub(thickness).mul(facing).mul(float(1).sub(pigment(masks)));
+    material.opacityNode = float(1).sub(transmission).clamp(0.18, 1);
+    material.colorNode = (material.colorNode as N).mul(thickness.add(0.42));
+  }
   // A gut or a lantern seen through the flesh: unclamped, so out of focus it opens into a disc.
   material.emissiveNode = (look.lit as N).mul(aux.x).add(photophoreLight(positionGeometry, length(fwidth(positionGeometry))))
     .add(frosted(worn, edge)).add((look.inner as N).mul(belly.mul(0.18)));
@@ -316,11 +337,27 @@ export function coatMaterial(): FleshMaterial {
     });
     return c;
   })();
-  // Tone 4 is an eye (2026-12-11): a near-black glossy globe with a thin pale iris ring where
-  // it meets the skin; no livery, flush, clear tissue or light of its own.
+  // The eye is a recessed sphere. Its dark pupil is axial, framed by a radial
+  // iris and a dark limbus. Filter the fibres before their period drops below
+  // two pixels. The corneal reflection comes from the actual studio.
   const eye = smoothstep(3.5, 3.9, own.x);
-  const iris = float(1).sub(smoothstep(0.12, 0.24, grad)).mul(smoothstep(0.02, 0.08, grad));
-  const eyeColour = mix(vec3(0.006, 0.008, 0.014), (livery.pale as N).mul(0.55), iris.mul(0.8));
+  const local = positionGeometry as N;
+  const rEye = length(local.xz);
+  const keep = float(1).sub(smoothstep(0.055, 0.16, length(fwidth(local.xz))));
+  const eyeColour = Fn(() => {
+    const c = vec3(0.002, 0.004, 0.009).toVar();
+    If(own.x.greaterThan(3.5), () => {
+      const angle = atan(local.z, local.x);
+      const grain = mx_noise_float(local.mul(28)).mul(keep);
+      const stroma = mx_noise_float(normalize(vec3(local.x, 0.08, local.z)).mul(14).add(rEye.mul(2))).mul(keep);
+      const streak = sin(angle.mul(54).add(stroma.mul(4)).add(rEye.mul(3)))
+        .add(sin(angle.mul(93).sub(rEye.mul(4)).add(grain)).mul(0.6)).mul(keep);
+      const iris = smoothstep(0.39, 0.46, rEye.add(grain.mul(0.04))).mul(float(1).sub(smoothstep(0.8, 0.96, rEye)));
+      const colour = mix(vec3(0.47, 0.24, 0.064), mix(look.skin as N, livery.pale as N, 0.39), smoothstep(0.44, 0.76, rEye.add(stroma.mul(0.24)).add(grain.mul(0.14))));
+      c.assign(mix(c, colour.mul(streak.mul(0.12).add(0.44).add(stroma.mul(0.29)).add(grain.mul(0.29)).max(0.08)), iris));
+    });
+    return c;
+  })();
   material.colorNode = mix(seeThrough(spotted, float(0)), eyeColour, eye);
   material.roughnessNode = mix(vary.mul(0.2).add(0.6).sub(form.z.mul(0.12)), float(0.12), eye);
   // Each element's own radius at this height: thin parts let the most light round and through.
@@ -330,6 +367,9 @@ export function coatMaterial(): FleshMaterial {
   const cavity = float(1).div(form.y.mul(0.9).add(1));
   material.aoNode = open.mul(0.9).add(0.1).mul(cavity);
   coatSkin(material, params, own, grad, root);
+  material.clearcoatNode = mix(material.clearcoatNode as N, float(0.53), eye);
+  material.clearcoatRoughnessNode = mix(material.clearcoatRoughnessNode as N, float(0.085), eye);
+  material.glowNode = (material.glowNode as N).mul(float(1).sub(eye));
   // Light of their own: organs of tone 3 are lanterns in the accent colour, unclamped, so out
   // of focus they open into discs.
   const lantern = smoothstep(2.5, 3, own.x).mul(float(1).sub(eye));
@@ -348,7 +388,7 @@ export function frillMaterial(): FleshMaterial {
   const material = flesh();
   material.side = DoubleSide;
   const fold = attribute('fold', 'vec4') as N, T = attribute('ftan', 'vec3') as N, S = attribute('normal', 'vec3') as N;
-  const along = attribute('along', 'vec2') as N, part = attribute('part', 'vec2') as N;
+  const along = attribute('along', 'vec3') as N, part = attribute('part', 'vec2') as N;
   material.positionNode = Fn(() => {
     // A wave travels tailward down each sheet at 2.5 times the body's stroke, as a ribbon fin's
     // does (docs/library/marine-locomotion.md, A1: fold.y grows from the head end), over a slow
@@ -372,14 +412,17 @@ export function frillMaterial(): FleshMaterial {
   const clearTone = mix(mix(base, livery.pale as N, 0.55), mix(base, look.mark as N, 0.35), smoothstep(0.05, 0.8, along.y));
   material.colorNode = mix(opaqueTone, clearTone, min((look.clear as N).mul(2), 1)).mul(slow.mul(0.12).add(1));
   // Abyssal opaque sheets blush pink towards the free edge, over the last third (owner, sp. 4).
-  const blush = smoothstep(0.55, 1, along.y).mul(ROUND2 ? 1 : 0).mul(look.frost as N).mul(float(1).sub(min((look.clear as N).mul(2), 1))).mul(1.1).min(0.55);
+  const blush = smoothstep(0.55, 1, along.y).mul(look.frost as N).mul(float(1).sub(min((look.clear as N).mul(2), 1))).mul(1.1).min(0.55);
   material.colorNode = mix(material.colorNode as N, look.tip as N, blush);
   // Fine rays root to tip (fin rays, the fibres of a veil): across the root line, about 120 to
   // the length of a body, a few percent deep, faded where they would shimmer.
-  const across = dot(p, T);
+  // Arc distance on the actual root line avoids the sign flips and compressed
+  // frequencies that dot(position, tangent) introduces at a bend.
+  const blade = smoothstep(5.5, 6, livery.kind);
+  const across = mix(along.z, along.y.mul(0.48).add(along.z.mul(0.21)), blade);
   const rayPx = fwidth(across.mul(120));
-  const rays = sin(across.mul(120).add(mx_noise_float(p.mul(6)).mul(2))).mul(float(1).sub(smoothstep(0.3, 0.8, rayPx)));
-  material.colorNode = (material.colorNode as N).mul(rays.mul(0.06).add(1));
+  const rays = sin(across.mul(120).add(mx_noise_float(p.mul(6)).mul(2))).mul(float(1).sub(smoothstep(0.8, 2.9, rayPx)));
+  material.colorNode = (material.colorNode as N).mul(rays.mul(0.09).add(1));
   material.colorNode = seeThrough(material.colorNode as N, pigment(masks));
   material.roughnessNode = slow.mul(0.15).add(0.55);
   material.radiusNode = part.y.mul(float(1).sub(along.y.mul(0.7)));
@@ -388,12 +431,18 @@ export function frillMaterial(): FleshMaterial {
   material.aoNode = open;
   const film = float(1).sub((look.clear as N).mul(1.3)).max(0.1);
   skin(material, relief(p, length(fwidth(p)), float(1)).mul(vec4(film, film, film, film)), (g) => g, filmAt(slow));
-  material.emissiveNode = photophoreLight(p, length(fwidth(p))).add(frosted(base, along.y));
+  // Veil fibres emerge from a milky stalk, vanish under the pigmented
+  // distal blade, then catch light again along the thin, curled free margin.
+  const root = float(1).sub(smoothstep(0.04, 0.79, along.z));
+  const vein = rays.mul(0.5).add(0.5).pow(4).mul(root);
+  const lip = smoothstep(0.97, 1, along.y);
+  const filament = vein.mul(0.45).add(root.mul(0.16)).add(lip.mul(0.09)).mul(blade);
+  material.emissiveNode = photophoreLight(p, length(fwidth(p))).add(frosted(base, along.y)).add((livery.pale as N).mul(filament));
   // Thin sheets of clear animals let what lies behind them show: the body, the backdrop, and
   // (drawn before them) other veils. Thinner towards the free edge, solid under pigment. The
   // depth is still written, so the depth of field focuses on the veil itself.
   material.transparent = true;
   const sheer = (look.clear as N).mul(along.y.mul(0.3).add(0.6)).mul(float(1).sub(pigment(masks).mul(0.7)));
-  material.opacityNode = float(1).sub(sheer.min(0.6));
+  material.opacityNode = float(1).sub(sheer.add(blade.mul(0.12)).min(0.63));
   return material;
 }

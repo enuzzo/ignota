@@ -1,10 +1,10 @@
+import { specimenName } from './genome/names';
+import { microscope } from './micro/sem';
+import { initBiome } from './ui/biome';
 import { Quaternion, Vector2, Vector3 } from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { buildCreature, type Creature } from './creature/creature';
-import { setFaunaRefs } from './creature/photophores';
-import { buildPalette } from './creature/palette';
-import { setLook } from './creature/material';
-import { abyssal, cross, fromHash, fromSeed, label, newSeed, toHash, type Genome } from './genome/genome';
+import { cross, fromHash, fromSeed, label, newSeed, toHash, type Genome } from './genome/genome';
 import { Behaviour } from './motion/behaviour';
 import { setCurrent, sway } from './motion/sway';
 import { applyLens, depthOfField, framingDistance, lens, lensUniforms } from './render/lens';
@@ -31,13 +31,24 @@ const QUALITY: Record<Tier, { taps: number; blur: number; shadow: number; densit
   low: { taps: 20, blur: 20, shadow: 512, density: 0.42, motes: 220, ratio: 1.15 },
 };
 
+let micro: ReturnType<typeof microscope> | null = null;
+let current: Genome;
+let title = '';
+let focusAge = 2;
+let focusZoom = 1;
+const crop = new Vector2();
+const anchor = new Vector2();
+const feature = new Vector3();
+let tracked: Vector3 | undefined;
+let manualFocus = false;
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let creature: Creature | null = null;
 let behaviour: Behaviour | null = null;
 let controls: OrbitControls;
 let pacer: Pacer;
 let tier: Tier = 'high';
 let time = 0;
-/** Camera distance as a multiple of the distance that frames the subject. */
+/** Field width as a multiple of the framed width. */
 let zoom = 1;
 /** The pose the animal was born in: close up it stays near it. */
 const restPose = new Quaternion();
@@ -51,6 +62,7 @@ const baseRatio = () => Math.min(window.devicePixelRatio || 1, QUALITY[tier].rat
 
 function applyTier(next: Tier) {
   tier = next;
+  post.diffusion.value = next === 'high' ? 1 : 0;
   const q = QUALITY[tier];
   shapeAperture(q.taps, lens.blades, lensUniforms.roundness.value);
   if (!land.active) moteField.setCount(q.motes * (creature ? 0.4 + creature.genome.habitat.murk * 0.6 : 1));
@@ -68,6 +80,31 @@ function show(genome: Genome, record = true) {
     scene.remove(creature.group);
     creature.dispose();
   }
+  creature = null;
+  behaviour = null;
+  micro?.dispose();
+  micro = null;
+  current = genome;
+  const microscopic = genome.habitat.kind === 'micro';
+  controls.enabled = !microscopic;
+  document.body.classList.toggle('sem', microscopic);
+  document.body.classList.remove('sheet');
+  document.getElementById('sheet')!.setAttribute('aria-hidden', 'true');
+  if (microscopic) {
+    micro = microscope(genome);
+    title = specimenName(genome, 'valve');
+    setSpecimen({ name: title, seeds: genome.seeds, night: true, habitat: 'micro' });
+  } else {
+    showMacro(genome);
+  }
+  if (record) {
+    history.replaceState(null, '', toHash(genome));
+    if (genome.seeds.length === 1 && seen[seen.length - 1] !== genome.seeds[0]) seen.push(genome.seeds[0]);
+  }
+  pacer?.grace();
+}
+
+function showMacro(genome: Genome) {
   creature = buildCreature(genome);
   behaviour = new Behaviour(genome, creature.waves, { mode: creature.mode, size: creature.size });
   restPose.copy(behaviour.quaternion);
@@ -89,14 +126,18 @@ function show(genome: Genome, record = true) {
   moteField.tint(creature.palette.backdrop);
   moteField.setCount(q.motes * (0.4 + genome.habitat.murk * 0.6));
   post.focusPoint.value.set(0.5, 0.5);
+  crop.set(0, 0);
+  anchor.set(0, 0);
+  tracked = undefined;
+  manualFocus = false;
+  camera.clearViewOffset();
+  zoom = focusZoom = 1;
+  focusAge = 2;
   placeCamera();
   stageHabitat(genome);
-  setSpecimen({ name: label(genome), seeds: genome.seeds, night: creature.palette.night, habitat: genome.habitat.kind });
-  if (record) {
-    history.replaceState(null, '', toHash(genome));
-    if (genome.seeds.length === 1 && seen[seen.length - 1] !== genome.seeds[0]) seen.push(genome.seeds[0]);
-  }
-  pacer?.grace();
+  title = specimenName(genome, creature.plan, creature.family);
+  setSpecimen({ name: title, seeds: genome.seeds, night: creature?.palette.night ?? true, habitat: genome.habitat.kind });
+
 }
 
 /** Water or land for this creature: on land it stands upright on the ground, a little turned to the lens. */
@@ -117,6 +158,11 @@ function stageHabitat(genome: Genome) {
   const named = (SURFACES as readonly string[]).indexOf(query.get('suolo') ?? '');
   // A garden chooses its ground and light by family (flora/garden.ts gardenStage).
   const garden = creature.plan === 'flora' ? gardenStage : null;
+  if (garden?.surface === 'crust') {
+    const y = innerWidth < innerHeight ? 0.5 - 0.33 * innerWidth / innerHeight : 0.2;
+    post.focusPoint.value.set(0.48, y);
+    anchor.set(-0.02, y - 0.5);
+  }
   const own = garden ? (SURFACES as readonly string[]).indexOf(garden.surface) : -1;
   const moss = (SURFACES as readonly string[]).indexOf('moss');
   const surfaceUnit = named >= 0 ? (named + 0.5) / SURFACES.length : own >= 0 ? (own + 0.5) / SURFACES.length : (moss + 0.5) / SURFACES.length;
@@ -156,11 +202,14 @@ function measureFraming(direction: Vector3) {
     const x = corner.dot(right), y = corner.dot(up);
     x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
   }
-  // In units of the frame's short side: the long side of the animal spans about 1.05 of it,
-  // but never past 92% of the frame's own width or 88% of its height.
-  const aspect = window.innerWidth / window.innerHeight;
-  const roomX = Math.min(1.05, 0.92 * Math.max(aspect, 1)), roomY = Math.min(1.05, 0.88 * Math.max(1 / aspect, 1));
-  const need = Math.max((x1 - x0) / roomX, (y1 - y0) / roomY, creature.size * 0.5);
+  // A portrait sensor is 36 mm high, but the screen may crop its width to
+  // substantially less than 24 mm. Fit both sides of the optical axis separately.
+  const aspect = innerWidth / innerHeight;
+  const height = aspect >= 1 ? 1 : 1.5;
+  const width = aspect * height;
+  const roomX = Math.min(1.23, width * 0.89);
+  const roomY = Math.min(1.21, height * 0.86);
+  const need = Math.max(2 * Math.max(-x0, x1) / roomX, 2 * Math.max(-y0, y1) / roomY, creature.size * 0.5);
   frameReach = (need * lens.fill) / 2;
 }
 
@@ -171,8 +220,8 @@ function placeCamera() {
   if (direction.lengthSq() < 1e-6) direction.set(0.25, 0.12, 1);
   measureFraming(direction.clone().normalize());
   const framing = framingDistance(frameReach);
-  camera.position.copy(controls.target).addScaledVector(direction.normalize(), framing * zoom);
-  controls.minDistance = Math.max(framing * 0.4, (lens.focal * 1.3) / 10 + creature.reach * 0.5);
+  camera.position.copy(controls.target).addScaledVector(direction.normalize(), lens.focal / 10 + (framing - lens.focal / 10) * zoom);
+  controls.minDistance = lens.focal / 10 + Math.max(lens.focal * 0.005, (framing - lens.focal / 10) * 0.135);
   controls.maxDistance = framing * 2.4;
 }
 
@@ -180,9 +229,14 @@ const ray = new Vector3(), toCentre = new Vector3(), hit = new Vector3();
 
 /** A tap on the picture: the focus point moves there, and the animal feels it if it was touched. */
 function tap(x: number, y: number) {
+  if (micro) { micro.focus(); return; }
   const w = window.innerWidth, h = window.innerHeight;
   post.focusPoint.value.set(x / w, y / h);
+  manualFocus = true;
+  if (zoom >= 0.99) anchor.copy(post.focusPoint.value).subScalar(0.5);
+  else anchor.copy(crop).divideScalar(1 / zoom - 1);
   showReticle(x, y);
+  focusAge = 0;
   if (!creature || !behaviour) return;
   // Where the tap's ray passes closest to the animal's centre.
   ray.set((x / w) * 2 - 1, 1 - (y / h) * 2, 0.5).unproject(camera).sub(camera.position).normalize();
@@ -193,15 +247,14 @@ function tap(x: number, y: number) {
 }
 
 function saveStill() {
-  if (!creature) return;
-  const genome = creature.genome;
+  const genome = current;
   const name = label(genome).toLowerCase().replace(/[^a-z0-9]+/g, '-');
   // Copied in the frame that drew it: the drawing buffer is not kept after it.
   const frame = document.createElement('canvas');
   frame.width = renderer.domElement.width;
   frame.height = renderer.domElement.height;
   frame.getContext('2d')?.drawImage(renderer.domElement, 0, 0);
-  void composePlate(frame, { name: label(genome), seeds: genome.seeds, night: creature.palette.night, habitat: genome.habitat.kind }).then((blob) => {
+  void composePlate(frame, { name: title, seeds: genome.seeds, night: creature?.palette.night ?? true, habitat: genome.habitat.kind }).then((blob) => {
     if (!blob) return;
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -220,8 +273,11 @@ let held = false;
 function step(frameDt: number) {
   const dt = held ? 0 : frameDt;
   time += dt;
+  if (micro) return micro.render(time);
   orbit.idle += dt;
-  const want = orbit.idle > 3 ? 0.55 : 0;
+  // Bounded, non-repeating operator drift. The two frequencies integrate to
+  // a few degrees instead of continuously circling the specimen.
+  const want = orbit.idle > 3 ? 0.21 * Math.cos(time * 0.31) + 0.082 * Math.sin(time * 0.73) : 0;
   orbit.speed += (want - orbit.speed) * Math.min(1, dt * 0.6);
   // Close up every motion is magnified on screen: the orbit, the swell and the turns calm down
   // with the zoom, so the animal stays gentle at macro framing.
@@ -239,9 +295,9 @@ function step(frameDt: number) {
       creature.group.position.copy(behaviour.position).multiplyScalar(calm);
     }
     sway.fieldAmp.value *= 0.4 + 0.6 * calm;
-    // The animal's travel only nudges the water: each mote keeps its own drift. The water parts
+    // The animal's travel sets the relative water velocity: each mote keeps its own drift. The water parts
     // round the animal where it is, and its surges push the nearest motes (velocity eased).
-    moteField.uniforms.drift.value.copy(behaviour.waterDrift).multiplyScalar(0.25);
+    moteField.uniforms.drift.value.copy(behaviour.waterDrift);
     // The surge is the animal's own motion (before the zoom calms it on screen), capped.
     if (dt > 0 && !land.active) {
       moteVelocity.subVectors(behaviour.position, motePrevious).divideScalar(dt).clampLength(0, creature.reach * 0.5);
@@ -250,13 +306,48 @@ function step(frameDt: number) {
     motePrevious.copy(behaviour.position);
     moteField.uniforms.centre.value.copy(creature.group.position);
     const distance = camera.position.distanceTo(controls.target);
-    zoom = distance / framingDistance(frameReach);
+    zoom = (distance - lens.focal / 10) / (framingDistance(frameReach) - lens.focal / 10);
     post.subjectDistance.value = distance;
     updateLand(distance, camera, controls.target);
     // On land the near plane comes in to the blurred bank of floor halfway to the subject (fringe.ts).
     camera.near = Math.max(0.5, land.active ? Math.min(distance * 0.4, distance - creature.reach * 5) : distance - creature.reach * 5);
     camera.far = distance + creature.reach * 14;
     applyLens(camera, distance, frameHeight(), { depth: creature.reach, framing: framingDistance(frameReach) });
+    // Select the near eye or lip once per approach. Project the feature before
+    // applying a film shift, so previous shifts never feed back into tracking.
+    const candidates = creature.landmarks;
+    if (!manualFocus && candidates?.length) {
+      if (!tracked || zoom >= 0.98) {
+        let best = Infinity;
+        for (const point of candidates) {
+          const d = feature.copy(point).applyQuaternion(creature.group.quaternion)
+            .add(creature.group.position).distanceToSquared(camera.position);
+          if (d < best) { best = d; tracked = point; }
+        }
+      }
+      if (tracked) {
+        feature.copy(tracked).applyQuaternion(creature.group.quaternion)
+          .add(creature.group.position).applyMatrix4(camera.matrixWorldInverse);
+        const scale = -0.5 / (feature.z * Math.tan(camera.fov * Math.PI / 360));
+        anchor.set(feature.x * scale / camera.aspect, -feature.y * scale).multiplyScalar(zoom);
+        post.focusPoint.value.copy(anchor).multiplyScalar(Math.min(1,zoom*zoom)).addScalar(0.5);
+      }
+    }
+    const shift = Math.max(0, 1 / zoom - (manualFocus ? 1 : zoom * zoom));
+    if (shift > 0 || crop.lengthSq() > 0) {
+      crop.copy(anchor).multiplyScalar(shift);
+      camera.setViewOffset(innerWidth, innerHeight, crop.x * innerWidth, crop.y * innerHeight, innerWidth, innerHeight);
+    }
+    // One short pull with a damped overshoot. Trigger on a meaningful change
+    // in field width, never on every tick of the wheel or on the animal's motion.
+    if (Math.abs(Math.log(zoom / focusZoom)) > 0.18) {
+      focusZoom = zoom;
+      if (focusAge > 1.3) focusAge = 0;
+    }
+    focusAge += frameDt;
+    const pull = !reducedMotion.matches && focusAge < 1.3 ? Math.sin(6.4 * focusAge) * (1 - focusAge / 1.3) ** 2 : 0;
+    post.focusPull.value = pull * Math.min(creature.reach * 0.85, depthOfField(distance) * 9);
+    post.focusStep.value = Math.max(0.004, Math.min(tracked || manualFocus ? 0.014 : 0.05, zoom * 0.03));
     showLens();
     // The autofocus ignores changes smaller than a fifth of the depth of field: never a
     // fixed distance, which close up was wider than the sharp zone itself.
@@ -296,6 +387,7 @@ function resize() {
   renderer.setSize(window.innerWidth, window.innerHeight);
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
+  if (creature) placeCamera();
 }
 
 async function start() {
@@ -305,7 +397,7 @@ async function start() {
   controls.dampingFactor = 0.07;
   controls.enablePan = false;
   controls.rotateSpeed = 0.6;
-  controls.zoomSpeed = 0.7;
+  controls.zoomSpeed = 0.42;
   controls.autoRotate = true;
   controls.addEventListener('start', () => ((orbit.idle = -1e9), (orbit.speed = 0)));
   controls.addEventListener('end', () => (orbit.idle = 0));
@@ -325,14 +417,14 @@ async function start() {
   applyTier(first);
   window.addEventListener('resize', resize);
 
+  const biome = initBiome();
   initUi({
-    newSpecies: () => show(fromSeed(newSeed())),
+    newSpecies: () => show(fromSeed(newSeed(biome()))),
     cross: () => {
-      if (!creature) return;
-      const a = creature.genome.seeds[0];
+      const a = current.seeds[0];
       // With the species seen before this one; a stranger if there is none.
       const before = [...seen].reverse().find((s) => s !== a);
-      show(cross(a, before ?? newSeed()));
+      show(cross(a, before ?? newSeed(micro ? 'micro' : 'both')));
     },
     lensChanged: () => {
       applyLens(camera, post.subjectDistance.value, frameHeight());
@@ -347,10 +439,10 @@ async function start() {
   });
   window.addEventListener('hashchange', () => {
     const genome = fromHash(location.hash);
-    if (genome && creature && toHash(genome) !== toHash(creature.genome)) show(genome);
+    if (genome && toHash(genome) !== toHash(current)) show(genome);
   });
 
-  show(fromHash(location.hash) ?? fromSeed(newSeed()));
+  show(fromHash(location.hash) ?? fromSeed(newSeed(biome())));
   if (debug) {
     debugBox.hidden = false;
     void import('./ui/debug').then((m) => m.initDebug());
@@ -365,25 +457,15 @@ async function start() {
     size: () => { const s = renderer.getDrawingBufferSize(new Vector2()); return `${s.x}x${s.y}`; },
     bakedMs: () => creature?.bakedMs,
     build: () => creature && { ms: creature.buildMs, stages: creature.timings, instances: creature.instances },
-    plan: () => creature?.plan,
+    plan: () => micro?.plan ?? creature?.plan,
     family: () => creature?.family,
     retract: () => sway.retract.value,
     hold: (on: boolean) => { held = on; },
-    /** Camera distance as a multiple of the framing distance (stills and A/B tools). */
-    zoomTo: (z: number) => { zoom = z; placeCamera(); },
-    /** Review switch on a frozen pose: the deep-sea round of 2026-12-11 off (false) or on. */
-    fauna: (on: boolean) => {
-      if (!creature || onLand(creature.genome)) return;
-      setFaunaRefs(on);
-      const palette = buildPalette(creature.genome.palette, on && abyssal(creature.genome));
-      setLook(palette, creature.genome.pattern);
-      setStudio(palette);
-      setFlesh(palette.skin, palette.inner, creature.reach);
-      moteField.tint(palette.backdrop);
-    },
+    /** Field width relative to framing (stills and A/B tools). */
+    zoomTo: (z: number) => { if (micro) micro.camera.zoom = 1 / z; else { zoom = z; placeCamera(); } },
     /** The scene and camera, for inspection by tools. */
-    scene: () => scene,
-    camera: () => camera,
+    scene: () => micro?.scene ?? scene,
+    camera: () => micro?.camera ?? camera,
   };
 }
 

@@ -14,6 +14,7 @@ import type { LandRig } from '../render/land';
 import forestPlate from './plates/forest.jpg';
 import nightPlate from './plates/night.jpg';
 import desertPlate from './plates/desert.jpg';
+import { corolla, rosetteGeometry } from './anemone';
 import { buildCarpet, type CarpetOptions, type Root } from './carpet';
 import type { Sheet } from './clash';
 import { flora, floraMaterials } from './materials';
@@ -146,18 +147,6 @@ let onLand = false;
 
 // ---------------------------------------------------------------------------------------
 // Shared plant pieces
-
-/** A rosette of leaves round a root. */
-function rosette(list: { at: Vector3; yaw: number; tilt: number; scale: number }[], rand: Rand, root: Vector3, count: number, size: number, salt: number, lift = 1) {
-  for (let k = 0; k < count; k++) {
-    list.push({
-      at: root.clone(),
-      yaw: (k / count) * TAU + rand(k, salt) * 0.7,
-      tilt: lift + 0.35 * rand(k, salt + 1),
-      scale: size * (0.7 + 0.5 * rand(k, salt + 2)),
-    });
-  }
-}
 
 // ---------------------------------------------------------------------------------------
 // Second generation (2026-12-11). What made the first drafts read cheap, and what each family
@@ -878,104 +867,37 @@ function maws(rand: Rand, genome: Genome): Built {
   gardenStage.relief = 1;
   gardenStage.detail = 1;
   gardenStage.sink = 0.004;
-  gardenStage.view = new Vector3(0.3, 0.05, 1);
+  gardenStage.view = new Vector3(0.3, 0.15, 1);
   // Round 5: a photographed dusk canyon (Codex plate) in place of the painted rocks and shrub.
   gardenStage.backdrop = { low: '#8a6f6c', high: '#f2a596', blot: '#768aa3', discs: 0, plate: desertPlate, plateLift: 0.02 };
-  // Round 6 (owner chose the Codex specimen "trumpet anemone" over the hooked maw): a clump of three
-  // to five thick waxy tubes from one felted rosette, each widening upwards and opening into a mouth
-  // ringed by short, thick, blunt tentacles that curl outwards; a deep red throat. Nothing thin.
   const flushHue = 8 + (rand(0, 100) - 0.5) * 16;
-  // Tube: a ribbed column, unit height, widening to the rim, then turning in and down into a closed
-  // throat (the lathe runs on past the rim, so the mouth is a funnel, not a hole).
-  // (Round 7, after the specimen: a trumpet, slim at the foot, widening slowly, flaring at the top,
-  // and bowed outwards as it rises.)
-  const BOW = 0.045;
-  const tube = smoothLathe([[0.016, -0.03], [0.017, 0.2], [0.019, 0.45], [0.023, 0.65], [0.03, 0.8], [0.04, 0.92], [0.05, 0.985], [0.046, 1.003], [0.033, 0.975], [0.016, 0.88], [0.002, 0.82]], 60, 48, 28, 0.03);
-  {
-    const pos = tube.getAttribute('position') as BufferAttribute;
-    for (let i = 0; i < pos.count; i++) pos.setZ(i, pos.getZ(i) + BOW * Math.max(pos.getY(i), 0) ** 2);
-    tube.computeVertexNormals();
-  }
-  // Tentacle: a blunt finger, thick at the root, rising then curling outwards, its tip rounded.
-  // (Codex review, round 6: lobes that roll outwards and hook down, not upright nubs.)
-  const finger = smoothTube([[0, -0.12, 0], [0, 0, 0], [0, 0.34, 0.06], [0, 0.56, 0.3], [0, 0.55, 0.62], [0, 0.36, 0.84]].map(([x, y, z]) => new Vector3(x, y, z)), (t) => {
-    const cap = t > 0.8 ? Math.sqrt(Math.max(0, 1 - ((t - 0.8) / 0.2) ** 2)) : 1;
-    return 0.19 * (1 - 0.25 * Math.max(t, 0)) * cap * (1 + 0.5 * Math.exp(-Math.max(t, 0) * 12));
-  }, 20, 10);
-  {
-    // Root pink, tips pale and clear: uv.y turned round (1 at the root, flushed by the wax material).
-    const uvs = finger.getAttribute('uv') as BufferAttribute;
-    // Rose at the foot, fading to milky ivory at the tip (round 8: the old mapping put the
-    // tentacles' feet in the throat's crimson, so they read dark and dull).
-    for (let i = 0; i < uvs.count; i++) uvs.setY(i, 0.6 - 0.5 * uvs.getY(i));
-  }
-  interface Trumpet { base: Vector3; axis: Vector3; H: number; width: number; spin: number; phase: number; ring: number }
-  const list: Trumpet[] = [];
-  const leaves: { at: Vector3; yaw: number; tilt: number; scale: number }[] = [];
+  const diameter = .22 * (.95 + .1 * genome.plan.flare);
+  const parts: Part[] = [], roots: Root[] = [];
   const outline: Vector3[] = [];
-  const roots: Root[] = [];
-  // One clump only (owner, round 8: the companions set far behind blurred into a ghostly
-  // "reflection, a duplicate" of the plant in the background).
-  const clumps = [{ at: new Vector3(), scale: 1, yaw: 0 }];
-  for (const [i, sp] of clumps.entries()) {
-    const count = 3 + Math.floor(rand(i, 120) * 3);
-    for (let k = 0; k < count; k++) {
-      const a = (k / count) * TAU + rand(k + i * 10, 121) * 0.8 + sp.yaw;
-      const out = new Vector3(Math.cos(a), 0, Math.sin(a));
-      const base = sp.at.clone().addScaledVector(out, (k === 0 ? 0.006 : 0.03) * sp.scale);
-      // The first and tallest stands nearly upright, its mouth tipped a little to the lens; the
-      // others lean out from the clump, lower and lower.
-      const H = (k === 0 ? 0.34 : 0.13 + 0.14 * rand(k + i * 10, 122)) * (0.85 + 0.3 * genome.plan.tall) * sp.scale;
-      const axis = UP.clone().addScaledVector(out, k === 0 ? 0.08 : 0.35 + 0.35 * rand(k + i * 10, 123)).addScaledVector(LENS, k === 0 ? 0.3 : 0.18).normalize();
-      const width = (k === 0 ? 1 : 0.78 + 0.18 * rand(k + i * 10, 124)) * (0.9 + 0.2 * genome.plan.flare) * sp.scale;
-      list.push({ base, axis, H, width, spin: a, phase: rand(k + i * 10, 126) * TAU, ring: 12 + Math.floor(rand(k + i * 10, 127) * 4) });
-      roots.push({ at: base.clone(), radius: 0.03 * width });
-      if (i === 0) {
-        const top = base.clone().addScaledVector(axis, H);
-        for (let j = 0; j < 6; j++) outline.push(top.clone().add(new Vector3(Math.cos((j / 6) * TAU) * 0.09, 0.05, Math.sin((j / 6) * TAU) * 0.09)));
-      }
-    }
-    // A low rosette of narrow felted grey-green leaves round the tubes' feet.
-    rosette(leaves, rand, sp.at.clone().setY(0.006), 20 + Math.floor(rand(i, 106) * 5), 0.52 * sp.scale, 110 + i * 3, 0.9);
-    if (i === 0) outline.push(sp.at.clone().setY(0.02), sp.at.clone().add(new Vector3(0.16, 0.02, 0)), sp.at.clone().add(new Vector3(-0.16, 0.02, 0)));
-  }
-  const ringTotal = list.reduce((n, p) => n + p.ring, 0);
-  const tubes = instanced(tube, mats.wax, list.length);
-  const fingers = instanced(finger, mats.wax, ringTotal);
-  const m = new Matrix4(), plant = new Matrix4(), local = new Matrix4(), shape = new Matrix4(), at = new Vector3(), dir = new Vector3(), hook = new Vector3();
-  const parts: Part[] = [
-    {
-      mesh: tubes,
-      pose(t) {
-        let f = 0;
-        list.forEach((p, i) => {
-          // Each tube sways a little on its own, slowly; the tentacles open and close as it breathes.
-          const sway = 0.04 * Math.sin((t / 12) * TAU + p.phase);
-          frame(plant, p.base, p.axis, p.spin + sway, 1);
-          tubes.setMatrixAt(i, m.multiplyMatrices(plant, shape.makeScale(p.width, p.H, p.width)));
-          const breathe = 0.5 + 0.5 * Math.sin((t / 9) * TAU + p.phase * 1.3);
-          if (i === 0) flora.breath.value = breathe;
-          const rim = 0.048 * p.width;
-          for (let k = 0; k < p.ring; k++) {
-            const a = (k / p.ring) * TAU + 0.12 * (rand(k + i * 20, 128) - 0.5);
-            const r = rand(k + i * 20, 129);
-            // Up and out from the rim, curling outwards; some a little more open than others.
-            const open = 0.2 + 0.25 * r + 0.12 * breathe;
-            hook.set(Math.cos(a), 0, Math.sin(a));
-            dir.set(Math.cos(a) * open, 1, Math.sin(a) * open).normalize();
-            const length = (0.052 + 0.016 * r) * p.width;
-            // The ring follows the tube's bow: its mouth sits BOW (times the width) towards the hook side.
-            aim(local, at.set(Math.cos(a) * rim * 0.9, p.H * 0.995, Math.sin(a) * rim * 0.9 + BOW * p.width), dir, hook, length);
-            fingers.setMatrixAt(f++, m.multiplyMatrices(plant, local));
-          }
-        });
-        tubes.instanceMatrix.needsUpdate = true;
-        fingers.instanceMatrix.needsUpdate = true;
-      },
-    },
-    { mesh: fingers, pose() {} },
-    ...slabPart(variants({ length: 0.3, width: 0.07, cup: -0.5, curl: 0.5, ruffle: 0, waves: 1, belly: 0.35, root: 0.45, point: 0.8, thick: 0.03, jitter: 0.5 }, 70, 12, 16), mats.leaf, leaves),
+  // Ground-to-lip height, diameter, final tangent, yaw, root x and z, all
+  // relative to the central mouth diameter. Leave a clear view into each.
+  const layout = [
+    [1.72, 1, 19, -.13, -.02, -.085],
+    [1.10, .70, 43, -1.38, -.26, -.07],
+    [1.27, .78, 48, 1.20, .28, -.04],
+    [.65, .49, 21, .52, .057, .218],
   ];
+  for (const [i, [h, d, lean, yaw, x, z]] of layout.entries()) {
+    const height = h * diameter * (.96 + .08 * genome.plan.tall);
+    const angle = (lean + 4 * (rand(i, 123) - .5)) * Math.PI / 180;
+    const base = new Vector3(x * diameter, 0, z * diameter);
+    roots.push({ at: base, radius: .095 * diameter * d });
+    const mesh = instanced(corolla(rand, i, height, d * diameter, angle), mats.corolla, 1);
+    const phase = rand(i, 126) * TAU, spin = yaw + .12 * (rand(i, 121) - .5);
+    const matrix = new Matrix4();
+    parts.push({ mesh, pose(t) {
+      // Pivot at the buried foot. The lobes and throat follow the same arc.
+      const sway = .012 * Math.sin(.55 * t + phase) + .005 * Math.sin(.89 * t + phase * 2);
+      mesh.setMatrixAt(0, poseMatrix(matrix, base, spin, sway, 1));
+      mesh.instanceMatrix.needsUpdate = true;
+    } });
+  }
+  const leaves = still(rosetteGeometry(rand, diameter), mats.felt);
   const palette = makePalette({
     gel: oklch(0.9, 0.03, 80), heart: oklch(0.72, 0.1, 40), speck: oklch(0.8, 0.06, 40), rim: oklch(0.94, 0.03, 60),
     // Ivory foot, pink towards the mouth and in the tentacles' roots, a deep red throat.
@@ -992,7 +914,7 @@ function maws(rand: Rand, genome: Genome): Built {
   flora.throat.value = 1;
   flora.gloss.value = 1;
   ground({ moss: oklch(0.64, 0.06, 55), moss2: oklch(0.55, 0.07, 40), stone: oklch(0.66, 0.08, 58), seta: oklch(0.5, 0.05, 50), pool: 0, poolReach: 0.4 });
-  return { parts, still: [], outline, palette, roots, carpet: { shoots: 0, reach: 1.2, height: 0.04, stones: 90, grit: 2400, setae: 0, stoneSize: 1.1, plates: 110 } };
+  return { parts, still: [leaves], outline, palette, roots, carpet: { shoots: 0, reach: 1.2, height: 0.04, stones: 110, grit: 2400, setae: 0, stoneSize: 1.2, plates: 110 } };
 }
 
 // ---------------------------------------------------------------------------------------
@@ -1057,13 +979,16 @@ function heroOutline(parts: Part[]): Vector3[] {
     mesh.geometry.computeBoundingBox();
     const box = mesh.geometry.boundingBox!;
     box.getCenter(centre);
+    // The trumpet is one continuous mesh from soil to tip. Its bounding
+    // box already touches the highest hook, so shrinking it crops the lip.
+    const inset = mesh.material === floraMaterials().corolla ? 0 : .15;
     const stride = Math.max(1, Math.floor(mesh.count / 40));
     for (let i = 0; i < mesh.count; i += stride) {
       mesh.getMatrixAt(i, m);
       at.setFromMatrixPosition(m);
       if (Math.hypot(at.x, at.z) > 0.6) continue;
       for (let c = 0; c < 8; c++) {
-        corner.set(c & 1 ? box.max.x : box.min.x, c & 2 ? box.max.y : box.min.y, c & 4 ? box.max.z : box.min.z).lerp(centre, 0.15);
+        corner.set(c & 1 ? box.max.x : box.min.x, c & 2 ? box.max.y : box.min.y, c & 4 ? box.max.z : box.min.z).lerp(centre, inset);
         const point = corner.clone().applyMatrix4(m);
         // Nothing of the plant counts below the soil line: the frame's floor is the ground.
         point.y = Math.max(0, point.y);
@@ -1117,12 +1042,27 @@ export function buildGarden(genome: Genome, family: FloraFamily): Creature {
   const buildMs = born - started;
   let share = 1;
   const counts = parts.map((p) => p.mesh.count);
+  const landmarks: Vector3[] = [];
+  if (family === 'maw') {
+    // Sample the shoulders of the hero hooks, on the actual posed flower.
+    const flower = parts[0].mesh;
+    const matrix = new Matrix4();
+    flower.getMatrixAt(0, matrix);
+    const { position, uv } = flower.geometry.attributes;
+    for (let i = 0; i < uv.count; i++) {
+      if (Math.abs(uv.getX(i) - 0.5) < 0.001) {
+        landmarks.push(new Vector3().fromBufferAttribute(position, i).applyMatrix4(matrix).sub(middle));
+      }
+    }
+  }
 
   return {
     genome,
     group,
     space,
     plan: 'flora',
+    landmarks,
+    family,
     mode: 'rooted',
     bounds,
     size,

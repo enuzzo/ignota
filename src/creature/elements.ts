@@ -423,11 +423,11 @@ function fromRadius(radius: (t: number) => number, rows: number, sides: number, 
 
 /** A tapering arm: narrows to two fifths of its root and ends round, never in a point. */
 function tentacle(aspect: number, detail: Detail): BufferGeometry {
-  const H = 2 * aspect, tip = 0.4, top = H - tip;
+  const H = 2 * aspect, tip = aspect > 12 ? 0.19 : 0.4, top = H - tip;
   const pts: Point[] = [];
   // A long hanging arm needs more rings to curve smoothly.
   const long = aspect > 12;
-  const n = pick(detail, long ? 26 : 12, long ? 14 : 7);
+  const n = pick(detail, long ? 36 : 12, long ? 20 : 7);
   for (let k = 0; k <= n; k++) {
     const t = long ? k / n : 1 - (1 - k / n) ** 1.3;
     pts.push({ r: 1 - (1 - tip) * t ** (long ? 0.8 : 1.2), h: t * top });

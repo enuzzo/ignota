@@ -114,7 +114,7 @@ const under = (x: N, w: N, s: N): N => float(1).sub(smoothstep((w as N).sub(s), 
  */
 export const leopardAt = (q: N, up: N, px: N): N => {
   // Where the flesh pales below, the spots turn cobalt; on the blue back they are white.
-  const belly = smoothstep(0.15, -0.6, up);
+  const belly = smoothstep(0.5, -0.15, up);
   const white = cells((q as N).mul(1.6).add(vec3(11, 3, 7)), float(0.4), float(0.7).mul(float(1).sub(belly.mul(0.85))), float(1.05), (px as N).mul(1.6));
   const blue = cells((q as N).mul(0.7).add(vec3(5, 19, 2)), float(0.45), float(0.15).add(belly.mul(0.7)), float(1.15), (px as N).mul(0.7));
   const cobalt = blue.x.mul(float(1).sub(white.x));
@@ -243,7 +243,7 @@ export const liveryAt = Fn(([p, around, ratio, up, px]: N[]) => {
     const ring = smoothstep(0.9, 0.97, edge).sub(smoothstep(0.985, 1, edge).mul(0.5));
     out.assign(vec4(canal.mul(0.85), 0, max(rim, ring), beads));
   }).Else(() => {
-    const s = leopardAt(q, up, px);
+    const s = leopardAt(q.add(grain.mul(0.09)), up, px);
     out.assign(vec4(s.x, s.y, rim, s.z));
   });
   // Thin tissue at a margin carries less pigment (the rim is laid on it on purpose).

@@ -24,20 +24,7 @@ export const photo = {
   /** Light of a point at its core, linear, unclamped. */
   power: uniform(3),
   tint: uniform(new Color(1, 1, 1)),
-  /** Review switch: 0 draws the animals as before (`?fauna=prima`). */
-  on: uniform(1),
 };
-
-const review = new URLSearchParams(location.search).get('fauna');
-let refsOn = review !== 'prima';
-photo.on.value = refsOn ? 1 : 0;
-
-/** Whether the deep-sea round of 2026-12-11 is drawn (review pages switch it on a frozen pose). */
-export const abyssOn = () => refsOn;
-export function setFaunaRefs(on: boolean) {
-  refsOn = on;
-  photo.on.value = on ? 1 : 0;
-}
 
 /** Units of the gene above this carry no photophores: about two animals in five have none. */
 const NONE = 0.4;
@@ -92,7 +79,7 @@ export const photophores = (p: N, px: N): N => {
   const core = float(1).sub(smoothstep(r.mul(0.35), r, d));
   // Each point a little brighter or dimmer than its neighbours.
   const strength = size.mul(0.6).add(0.55);
-  return core.mul(keep).mul(lit).mul(strength).mul(photo.power).mul(photo.on);
+  return core.mul(keep).mul(lit).mul(strength).mul(photo.power);
 };
 
 /** Their light as a colour, to add to a material's emissive. */
