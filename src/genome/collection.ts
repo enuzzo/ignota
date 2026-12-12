@@ -12,6 +12,11 @@ const microbeForms = ['phage', 'capsid', 'spindle', 'chain', 'rod', 'helix'] as 
 export type NewMicroForm = typeof microbeForms[number];
 export type MicroForm = 'valve' | 'corona' | 'lance' | 'lobe' | NewMicroForm;
 
+// The epithet counts the poles bearing a tuft, not the strands in each tuft.
+export function spindleTails(p: Genome['plan']) {
+  return { paired: p.fringe > .5, strands: 3 + Math.floor(p.oddity * 5) };
+}
+
 export const collections = {
   aquatic: {
     cephalopods: 'Cephalopoda', umbra: 'Umbra', veiled: 'Velata', angel: 'Angelus', siphon: 'Siphonophora', radiolarian: 'Radiolaria',

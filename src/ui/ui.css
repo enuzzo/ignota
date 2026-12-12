@@ -54,11 +54,77 @@ body.bare .chrome, body.sheet .chrome { opacity: 0; pointer-events: none; }
 @keyframes rec { 50% { opacity: 0.25; } }
 
 /* The name, top right. */
-#label { right: calc(var(--m) + 34px); top: calc(var(--m) - 4px); text-align: right; pointer-events: none; max-width: 60vw; }
+#label { right: calc(var(--m) + 34px); top: calc(var(--m) - 4px); text-align: right; max-width: 60vw; z-index: 2; }
 #kind { display: block; font-size: 11px; letter-spacing: 0.18em; color: var(--soft); text-transform: uppercase; margin-bottom: 4px; }
-#name { margin: 0; font: 400 clamp(34px, 4vw, 52px)/1.1 var(--serif); letter-spacing: 0; }
-#name { padding: 0.08em 0.06em 0.16em; }
-#label.fresh #name { animation: arrive 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+#label h1 { margin: 0; font: 400 clamp(34px, 4vw, 52px)/1.1 var(--serif); letter-spacing: 0; }
+#tag {
+  display: inline-flex; align-items: center; gap: 10px; min-height: 44px; max-width: 100%;
+  padding: .08em .06em .16em; text-shadow: inherit; text-align: inherit;
+}
+#tag svg, #dismiss svg {
+  width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-linejoin: round; stroke-width: 1.5;
+}
+#name { overflow-wrap: anywhere; }
+#tag svg { flex: none; filter: drop-shadow(0 1px 2px #0008); }
+#tag[aria-expanded=true] svg, #tag:focus-visible svg { color: #ff987b; }
+@media (hover: hover) { #tag:hover svg { color: #ff987b; } }
+body:is(.bare,.sheet) #label { visibility: hidden; }
+
+/* The record lives in the finder, outside the exported plate. */
+#record {
+  position: absolute; top: calc(100% + 6px); right: 22px; box-sizing: border-box;
+  width: 324px; padding: 19px 21px 17px; text-align: left; text-shadow: none;
+  color: var(--paper-ink); background: var(--paper); box-shadow: 0 5px 25px #0004;
+}
+#record h2, #record dt {
+  margin: 0; font: 400 10px/16px var(--mono); text-transform: uppercase; letter-spacing: .11em;
+}
+#record h2 { color: #a73822; font-weight: 700; letter-spacing: .16em; }
+#dismiss { position: absolute; top: 5px; right: 5px; display: grid; place-items: center; width: 44px; height: 44px; }
+#record p { margin: 13px 0 15px; font: italic 400 21px/1.18 var(--caption); text-wrap: pretty; }
+#record dl {
+  margin: 0; padding-top: 12px; border-top: 1px solid #1d1b173a;
+  display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 6px 8px;
+}
+#record dt { color: #635d50; }
+#record dd { margin: 0; text-align: right; font: 13px/18px var(--mono); }
+#record dd i { font: italic 17px var(--caption); }
+#genus-gloss { color: #635d50; font-size: 12px; }
+#specimen-value { overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  #tag { gap: 8px; }
+  #tag svg { width: 16px; height: 16px; }
+  #record {
+    left: min(0px, 14px - var(--m)); right: auto;
+    width: min(310px, 100vw - var(--m) - 88px); padding: 15px 16px;
+  }
+  #record p { font-size: 19px; margin: 11px 0; }
+  #record dl { padding-top: 9px; gap: 4px 6px; }
+  #record dd { font-size: 12px; }
+}
+/* On a short phone give the specimen the middle of the frame. */
+@media (max-width: 640px) and (min-height: 481px) and (max-height: 775px) {
+  #label:has(#tag[aria-expanded=true]) { top: var(--m); }
+  #record { top: 100%; width: min(310px, 100vw - var(--m) - 80px); }
+}
+@media (max-height: 480px), (max-width: 640px) and (max-height: 775px) {
+  #readout:has(+ #label #tag[aria-expanded=true]) { display: none; }
+  #record { padding: 11px 12px; }
+  #record dt { font-size: 9px; letter-spacing: .06em; }
+  #genus-gloss { font-size: 11px; }
+  #record p { margin: 6px 0 9px; font-size: 18px; }
+  #record dl { gap: 2px 8px; padding-top: 6px; }
+  #dismiss { top: 0; right: 1px; }
+}
+@media (max-height: 480px) {
+  #record {
+    position: fixed; left: max(12px, env(safe-area-inset-left)); top: 50%; transform: translateY(-50%);
+    width: clamp(228px, 33vw, 302px); max-height: calc(100dvh - 92px);
+    overflow: auto; overscroll-behavior: contain; touch-action: pan-y;
+  }
+  #record dd { font-size: 12px; }
+}
+#label.fresh #tag { animation: arrive 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 @keyframes arrive { from { opacity: 0; transform: translateY(6px); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
 
 /* Actions, down the right edge. */
@@ -151,9 +217,9 @@ body.sheet #sheet > * { opacity: 1; transition-delay: 0.25s; }
   .mark { width: 16px; height: 16px; }
   #readout { left: calc(var(--m) + 10px); top: calc(var(--m) + 10px); font-size: 10px; line-height: 17px; }
   #readout .wide { display: none; }
-  #label { left: calc(var(--m) + 10px); right: auto; top: calc(var(--m) + 52px); text-align: left; max-width: none; }
+  #label { left: calc(var(--m) + 10px); right: auto; top: calc(var(--m) + 52px); text-align: left; max-width: calc(100vw - 2 * var(--m) - 20px); }
   #kind { display: none; }
-  #name { font-size: 36px; }
+  #label h1 { font-size: 36px; }
   #acts { top: auto; bottom: calc(var(--m) + 4px); right: calc(var(--m) + 6px); transform: none; flex-direction: row; gap: 8px; }
   #acts button { padding: 0; height: 48px; }
   #acts kbd { display: none; }
@@ -198,10 +264,10 @@ body.full #full .out { display: inline; }
   color: #fffaf0; --ink: #fffaf0; --soft: #fffaf0; text-shadow: 0 1px 4px #000, 0 0 12px #161005bb;
 }
 :root.day #acts button:not(.nov) .g { background: #13171a88; color: #fffaf0; border-color: #ffffff65; }
-#name { font-style: italic; }
+#label h1 { font-style: italic; }
 
 @media (max-width: 640px) {
-  #name { font-size: clamp(26px, 8vw, 36px); }
+  #label h1 { font-size: clamp(26px, 8vw, 36px); }
   .sem #scale { bottom: calc(var(--m) + 121px); }
 }
 #kind:empty { display: none; }
@@ -270,6 +336,8 @@ body.full #full .out { display: inline; }
   #biome button span { top: 50px; right: 0; }
   #families:not([hidden]) { top: 48px; transform: none; right: 0; max-height: calc(100dvh - 135px); }
   #label { top: 56px; }
+  #label:has(#tag[aria-expanded=true]) { left: 248px; max-width: calc(100vw - 256px); }
+  #record { top: 25px; transform: none; max-height: calc(100dvh - 86px); }
 }
 @media (min-width: 641px) { #filter.same { display: none; } }
 @media (max-width: 345px) {

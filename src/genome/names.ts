@@ -1,57 +1,130 @@
-import { liveryKind, type Genome, type PlanKind } from './genome';
-import { fishForm, type MicroForm } from './collection';
+import { liveryKind, type Genome, type LiveryKind, type PlanKind } from './genome';
+import { category, collections, fishForm, spindleTails, type FishForm, type MicroForm } from './collection';
 
-// Botanical Latin and coined compounds. The stem describes the actual body the
-// builder selected. The ending describes its colour pattern or diagnostic feature.
-const stems: Record<PlanKind, string> = {
-  swimmer: 'pinni', tube: 'tubi', bell: 'umbrelli', trumpet: 'tubae', urchin: 'echino',
-  frond: 'plumi', spiral: 'spiri', flora: 'flori', drifter: 'pelagi', sporangia: 'spori',
+// Keep each coined epithet and its field note together. The words describe
+// the naming cue, which may be shared by many members of a collection.
+type Word = [latin: string, english: string, italian: string];
+const stems: Record<PlanKind | 'velifer' | 'curler', Word> = {
+  swimmer: ['pinni', 'A swimmer', 'Corpo natante'],
+  tube: ['tubi', 'A tubular body', 'Corpo tubolare'],
+  bell: ['umbrelli', 'A bell', 'Ombrella'],
+  trumpet: ['tubae', 'A trumpet shape', 'Forma a tromba'],
+  urchin: ['echino', 'A spiny body', 'Corpo spinoso'],
+  frond: ['plumi', 'A feathered frond', 'Fronda piumosa'],
+  spiral: ['spiri', 'A spiral', 'Forma a spirale'],
+  flora: ['flori', 'A flower', 'Fiore'],
+  drifter: ['pelagi', 'An ocean drifter', 'Forma pelagica'],
+  sporangia: ['spori', 'A spore case', 'Capsula di spore'],
+  velifer: ['veli', 'A veiled swimmer', 'Nuotatore dai lunghi veli'],
+  curler: ['cirri', 'A curled tail', 'Coda arricciata'],
 };
-const endings = {
-  rimmed: 'limbata', lined: 'striata', maze: 'sinuosa', chromatophore: 'punctata',
-  mottle: 'maculata', glass: 'vitrea', leopard: 'pardalis',
+const endings: Record<LiveryKind, Word> = {
+  rimmed: ['limbata', 'a distinct border', 'un bordo marcato'],
+  lined: ['striata', 'fine stripes', 'sottili striature'],
+  maze: ['sinuosa', 'winding lines', 'linee sinuose'],
+  chromatophore: ['punctata', 'dots of pigment', 'puntini di pigmento'],
+  mottle: ['maculata', 'mottled colouring', 'una livrea a chiazze'],
+  glass: ['vitrea', 'a glassy surface', 'una superficie vitrea'],
+  leopard: ['pardalis', 'leopard spots', 'macchie leopardate'],
 };
-const families: Record<string, string> = {
-  lantern: 'luciflora', tuft: 'roseofilosa', maw: 'unciniloba', sporangia: 'sporifera',
-  'medusa (smooth)': 'vitreocampa', 'sea angel': 'alipellucida', umbra: 'umbripoda',
-  'siphonophore (branched)': 'ramilucens', siphonophore: 'catenifera',
-  basket: 'reticulata', crinoid: 'plumicoma', knot: 'nodifera', ammonite: 'costispira',
+const fish: Record<FishForm, Word> = {
+  sail: ['velidorsa', 'The dorsal fin rises like a sail.', 'La pinna dorsale si alza come una vela.'],
+  wing: ['alipinna', 'The side fins spread like wings.', 'Le pinne laterali si aprono come ali.'],
+  ribbon: ['taeniura', 'The body tapers into a ribbon-like tail.', 'Il corpo si assottiglia in una coda a nastro.'],
+  moon: ['lunipinnis', 'The fins trace the curve of a moon.', 'Le pinne disegnano un profilo lunare.'],
 };
-export function specimenName(g: Genome, plan: PlanKind | MicroForm, family = '') {
-  const name = (word: string) => 'Ignota ' + word;
+const families: Record<string, Word> = {
+  lantern: ['luciflora', 'The flower resembles a lantern.', 'Il fiore ricorda una lanterna.'],
+  tuft: ['roseofilosa', 'The fine tuft recalls a brush of pink threads.', 'Il ciuffo ricorda un pennello di fili rosa.'],
+  maw: ['unciniloba', 'Hooked lobes frame the mouth.', 'Lobi a uncino incorniciano la bocca.'],
+  sporangia: ['sporifera', 'The stalks carry spore cases.', 'Gli steli portano capsule di spore.'],
+  'medusa (smooth)': ['vitreocampa', 'A smooth bell like blown glass.', 'Una campana liscia come vetro soffiato.'],
+  'sea angel': ['alipellucida', 'Translucent lobes resemble wings.', 'I lobi traslucidi ricordano ali.'],
+  umbra: ['umbripoda', 'The arms evoke fingers of shadow.', 'Le braccia ricordano dita d’ombra.'],
+  'siphonophore (branched)': ['ramilucens', 'The name evokes branches of light.', 'Il nome evoca rami di luce.'],
+  siphonophore: ['catenifera', 'The repeated units form a chain.', 'Gli elementi ripetuti formano una catena.'],
+  basket: ['reticulata', 'The branches form a net.', 'Le ramificazioni formano una rete.'],
+  crinoid: ['plumicoma', 'A crown of feathery arms.', 'Una chioma di braccia piumose.'],
+  knot: ['nodifera', 'The body loops into a knot.', 'Il corpo si avvolge in un nodo.'],
+  ammonite: ['costispira', 'Ribs follow the spiral shell.', 'Le coste seguono la spirale del guscio.'],
+};
+
+function epithet(g: Genome, plan: PlanKind | MicroForm, family: string): Word {
   const p = g.plan;
-  if (p.pisces) return name(({sail:'velidorsa', wing:'alipinna', ribbon:'taeniura', moon:'lunipinnis'})[fishForm(g)]);
+  if (p.pisces) return fish[fishForm(g)];
   switch (plan) {
-    case 'phage': return name(p.reach > .5 ? 'longicauda' : 'brevicauda');
-    case 'capsid': return name(p.skirt > .5 ? 'verticillata' : 'clavigera');
-    case 'spindle': return name(p.fringe > .5 ? 'bicaudata' : 'unicaudata');
-    case 'chain': return name(p.curve > .5 ? 'lunulata' : 'sinuosa');
-    case 'rod': return name(p.oddity > .55 ? 'constricta' : 'bacilliformis');
-    case 'helix': return name(p.fringe > .5 ? 'bicirrata' : 'unicirrata');
+    case 'phage': return p.reach > .5
+      ? ['longicauda', 'A long tail extends from the head.', 'Dal capo si estende una lunga coda.']
+      : ['brevicauda', 'A short tail sits below the head.', 'Sotto il capo spunta una coda corta.'];
+    case 'capsid': return p.skirt > .5
+      ? ['verticillata', 'Five buds circle each stalk tip.', 'Cinque gemme circondano ogni apice.']
+      : ['clavigera', 'Each stalk ends in a small club.', 'Ogni stelo termina con una piccola clava.'];
+    case 'spindle': {
+      const { paired, strands } = spindleTails(p);
+      return paired
+        ? ['bicaudata', `Two tails, one at each end of the spindle, with ${strands} filaments each.`,
+          `Due code di ${strands} filamenti ciascuna, una per estremità del fuso.`]
+        : ['unicaudata', `A single tail of ${strands} filaments grows from one end of the spindle.`,
+          `Una sola coda di ${strands} filamenti a un’estremità del fuso.`];
+    }
+    case 'chain': return p.curve > .5
+      ? ['lunulata', 'The chain forms a crescent.', 'La catena disegna una mezzaluna.']
+      : ['sinuosa', 'The chain bends in gentle waves.', 'La catena si piega in onde morbide.'];
+    case 'rod': return p.oddity > .55
+      ? ['constricta', 'A deep groove pinches the waist.', 'Un solco profondo stringe il corpo al centro.']
+      : ['bacilliformis', 'The body resembles a small rod.', 'Il corpo ha la forma di un bastoncino.'];
+    case 'helix': return p.fringe > .5
+      ? ['bicirrata', 'A tuft at each end of the helix.', 'Un ciuffo a ciascuna estremità della spirale.']
+      : ['unicirrata', 'A tuft at just one end of the helix.', 'Un solo ciuffo a un’estremità della spirale.'];
+    case 'corona': case 'lance': case 'lobe': {
+      const shapes: Record<typeof plan, Word> = {
+        corona: ['coroni', 'A crown', 'Corona'],
+        lance: ['lanceo', 'A lance shape', 'Forma a lancia'],
+        lobe: ['lobi', 'A lobed outline', 'Forma lobata'],
+      };
+      const [stem, en, it] = shapes[plan];
+      return p.reach > .55
+        ? [stem + 'crinita', en + ' fringed with long cilia.', it + ' con una frangia di lunghe ciglia.']
+        : [stem + 'ciliata', en + ' edged with short cilia.', it + ' orlata di ciglia corte.'];
+    }
+    case 'valve':
+      if (p.tall > .62) return ['convexoporosa', 'Pores cover a raised dome.', 'I pori ricoprono una cupola convessa.'];
+      return p.ribs > .6
+        ? ['microporosa', 'A dense array of tiny pores.', 'Una trama fitta di minuti pori.']
+        : ['discoporosa', 'Pores mark the face of the disc.', 'I pori punteggiano la superficie del disco.'];
   }
-  if (plan === 'corona' || plan === 'lance' || plan === 'lobe') {
-    return name(({corona:'coroni',lance:'lanceo',lobe:'lobi'})[plan] + (g.plan.reach > .55 ? 'crinita' : 'ciliata'));
-  }
-  if (plan === 'valve') {
-    return name((g.plan.tall > 0.62 ? 'convexo' : g.plan.ribs > 0.6 ? 'micro' : 'disco') + 'porosa');
-  }
-  // Prefer diagnostic proportions over the default family character. The
-  // thresholds describe the builder's range, never an arbitrary seed split.
+  // Diagnostic proportions take precedence over a shared family character.
   if (family === 'veiled') {
-    if (p.flare < 0.25) return name('tenuirostris');
-    if (p.count * 2.999 >= 2) return name('multivelata');
-    return name(p.skirt < 0.2 ? 'brevivelata' : 'velipardalis');
+    if (p.flare < .25) return ['tenuirostris', 'A slender snout.', 'Un muso sottile.'];
+    if (p.count * 2.999 >= 2) return ['multivelata', 'Six veils in each whorl.', 'Sei veli per ogni giro.'];
+    return p.skirt < .2
+      ? ['brevivelata', 'The veils are unusually short.', 'I veli sono particolarmente corti.']
+      : ['velipardalis', 'The veils recall a leopard’s coat.', 'Le macchie sui veli ricordano il mantello del leopardo.'];
   }
   if (family === 'medusa (smooth)') {
-    if (p.tall < 0.22) return name('planovitrea');
-    if (p.fringe >= 0.75) return name('multicirrata');
-    if (p.reach < 0.2) return name('brevicirrata');
+    if (p.tall < .22) return ['planovitrea', 'A shallow, glassy bell.', 'Una campana bassa e vitrea.'];
+    if (p.fringe >= .75) return ['multicirrata', 'Many tentacles line the bell.', 'Numerosi tentacoli orlano la campana.'];
+    if (p.reach < .2) return ['brevicirrata', 'Short tentacles fringe the bell.', 'Brevi tentacoli orlano la campana.'];
   }
-  if (family === 'lantern' && p.flare > 0.8) return name('latipetala');
-  if (family === 'tuft' && p.tall < 0.25) return name('parviflora');
-  if (family === 'maw' && p.tall < 0.2 && p.flare > 0.6) return name('brevifauce');
-  if (family.startsWith('radiolarian')) return name('stelliretis');
-  if (families[family]) return name(families[family]);
-  const stem = family === 'velifer' ? 'veli' : family === 'curler' ? 'cirri' : stems[plan];
-  return name(stem + endings[liveryKind(g.pattern)]);
+  if (family === 'lantern' && p.flare > .8) return ['latipetala', 'Broad petals.', 'Petali particolarmente larghi.'];
+  if (family === 'tuft' && p.tall < .25) return ['parviflora', 'A low, small bloom.', 'Un fiore piccolo e basso.'];
+  if (family === 'maw' && p.tall < .2 && p.flare > .6) return ['brevifauce', 'A short, wide throat.', 'Una gola corta e larga.'];
+  if (family.startsWith('radiolarian')) return ['stelliretis', 'A star-like lattice.', 'Un reticolo a forma di stella.'];
+  if (families[family]) return families[family];
+  const [stem, body, shapeIt] = stems[family === 'velifer' || family === 'curler' ? family : plan];
+  const [ending, pattern, patternIt] = endings[liveryKind(g.pattern)];
+  return [stem + ending, body + ' with ' + pattern + '.', shapeIt + ' con ' + patternIt + '.'];
+}
+
+export function specimenName(g: Genome, plan: PlanKind | MicroForm, family = '') {
+  return specimenLabel(g, plan, family).name;
+}
+
+const familyNames: Record<string, string> = { ...collections.aquatic, ...collections.terrestrial, ...collections.micro };
+
+export function specimenLabel(g: Genome, plan: PlanKind | MicroForm, family = '') {
+  const [word, meaning, meaningIt] = epithet(g, plan, family);
+  // A draw filter can be broader than the specimen, or belong to a different linked seed.
+  const group = family === 'umbra' ? 'umbra' : category(g);
+  return { name: 'Ignota ' + word, family: familyNames[group], meaning, meaningIt };
 }

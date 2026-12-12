@@ -1,4 +1,5 @@
 import './ui.css';
+import type { specimenLabel } from '../genome/names';
 import { LENSES, STOPS, lens, lensState, workingStop } from '../render/lens';
 
 /**
@@ -18,8 +19,7 @@ export interface Actions {
 }
 
 /** What the interface shows about the animal in view. */
-export interface Specimen {
-  name: string;
+export interface Specimen extends ReturnType<typeof specimenLabel> {
   seeds: readonly number[];
   night: boolean;
   habitat: import('../genome/genome').HabitatKind;
@@ -51,6 +51,23 @@ export function showLens() {
 }
 const kindOf = (seeds: readonly number[]) => (seeds.length === 1 ? `sp. ${seeds[0]}` : `hybr. ${seeds[0]} × ${seeds[1]}`);
 
+const italian = navigator.language.split('-')[0] === 'it';
+
+function openRecord(open: boolean) {
+  $('record').hidden = !open;
+  $('tag').setAttribute('aria-expanded', String(open));
+}
+
+function recordSpecimen(s: Specimen) {
+  const hybrid = s.seeds.length > 1;
+  $('meaning').textContent = italian ? s.meaningIt : s.meaning;
+  $('family-value').textContent = s.family;
+  const habitat = habitatWord(s.habitat);
+  $('habitat-value').textContent = habitat.charAt(0).toUpperCase() + habitat.slice(1);
+  $('specimen-key').textContent = italian ? (hybrid ? 'Ibrido' : 'Esemplare') : (hybrid ? 'Hybrid' : 'Specimen');
+  $('specimen-value').textContent = s.seeds.join(' × ');
+}
+
 export function setSpecimen(s: Specimen) {
   document.documentElement.classList.toggle('day', !s.night);
   const number = plateNumber(s.seeds);
@@ -62,6 +79,8 @@ export function setSpecimen(s: Specimen) {
   $('captionsub').textContent = `${kindOf(s.seeds)} · hab. ${habitatWord(s.habitat)}`;
   $('hab').textContent = habitatWord(s.habitat).toUpperCase();
   $('filter').classList.toggle('same', $('filter').textContent === ' · ' + $('hab').textContent);
+  // The same epithet can describe different specimens, even in succession.
+  recordSpecimen(s);
   const name = $('name');
   document.title = s.name + " · " + kindOf(s.seeds) + " · Vita Ignota";
   if (name.textContent === s.name) return;
@@ -121,8 +140,28 @@ export function initUi(actions: Actions) {
   };
   const nextFocal = () => setFocal(LENSES[(LENSES.findIndex((l) => l.focal === lens.focal) + 1) % LENSES.length].focal);
 
+  const tag = $('tag'), record = $('record'), label = $('label');
+  tag.title = italian ? 'Scheda dell’esemplare' : 'Specimen details';
+  if (italian) {
+    label.lang = 'it';
+    $('origin').textContent = 'Origine del nome';
+    $('genus-key').textContent = 'Genere';
+    $('genus-gloss').textContent = 'sconosciuta';
+    $('family-key').textContent = 'Famiglia';
+    $('habitat-key').textContent = 'Ambiente';
+    $('dismiss').setAttribute('aria-label', 'Chiudi');
+  }
+  tag.onclick = () => openRecord(!!record.hidden);
+  const dismiss = () => { openRecord(false); tag.focus({ preventScroll: true }); };
+  $('dismiss').onclick = dismiss;
+  const outside = (e: Event) => {
+    if (!record.hidden && !label.contains(e.target as Node)) openRecord(false);
+  };
+  document.addEventListener('focusin', outside);
+  document.addEventListener('pointerdown', outside);
   const sheet = $('sheet');
   const openSheet = (open: boolean) => {
+    if (open) openRecord(false);
     sheet.inert = !open;
     body.classList.toggle('sheet', open);
     sheet.setAttribute('aria-hidden', String(!open));
@@ -169,19 +208,22 @@ export function initUi(actions: Actions) {
     if (e.target instanceof HTMLSelectElement || e.metaKey || e.ctrlKey || e.altKey) return;
     const k = e.key.toLowerCase();
     if (body.classList.contains('sem') && ['f','[',']'].includes(k)) return;
+    if (k === 'escape' && !record.hidden) { dismiss(); return; }
+    if (k === ' ' && label.contains(e.target as Node)) return;
     if (k === ' ') { e.preventDefault(); actions.newSpecies(); }
     else if (k === 'x') actions.cross();
     else if (k === 's') still();
     else if (k === 'l' || k === 'c') void copy();
-    else if (k === 'h') body.classList.toggle('bare');
+    else if (k === 'h') {
+      openRecord(false);
+      body.classList.toggle('bare');
+    }
     else if (k === 'escape') openSheet(false);
     else if (k === '[') setStop(stopIndex - 1);
     else if (k === ']') setStop(stopIndex + 1);
     else if (k === 'f') nextFocal();
     else if (k === 'enter' && !(e.target instanceof HTMLButtonElement)) fullscreen();
   });
-  // Buttons keep the focus after a click: Space must make a species, not press them again.
-  document.querySelectorAll('button').forEach((b) => b.addEventListener('keydown', (e) => { if ((e as KeyboardEvent).key === ' ') e.preventDefault(); }));
 
   // A tap on the picture (not a drag): move the focus point there.
   const stage = $('stage');
@@ -189,7 +231,8 @@ export function initUi(actions: Actions) {
   let fingers = 0;
   stage.addEventListener('pointerdown', (e) => {
     fingers++;
-    down = fingers === 1 ? { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId } : null;
+    // Dismissing the record on the image must not move a manual focus point.
+    down = fingers === 1 && record.hidden ? { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId } : null;
   });
   const up = (e: PointerEvent) => {
     fingers = Math.max(0, fingers - 1);

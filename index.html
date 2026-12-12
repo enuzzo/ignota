@@ -109,7 +109,24 @@
     <div id="lensline">100 mm · f/8</div>
   </div>
 
-  <header id="label" class="chrome"><small id="kind"></small><h1 id="name">Ignota</h1></header>
+  <header id="label" class="chrome">
+    <small id="kind"></small>
+    <h1><button id="tag" aria-expanded="false" aria-controls="record">
+      <span id="name">Ignota</span>
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h9l9 9-8 8-10-10z"/><circle cx="8" cy="8.5" r="1.5"/></svg>
+    </button></h1>
+    <section id="record" aria-labelledby="origin" hidden>
+      <button id="dismiss" aria-label="Close"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19L19 5"/></svg></button>
+      <h2 id="origin">Name origin</h2>
+      <p id="meaning"></p>
+      <dl>
+        <dt id="genus-key">Genus</dt><dd><i>Ignota</i> · <span id="genus-gloss">unknown</span></dd>
+        <dt id="family-key">Family</dt><dd id="family-value"></dd>
+        <dt id="habitat-key">Habitat</dt><dd id="habitat-value"></dd>
+        <dt id="specimen-key">Specimen</dt><dd id="specimen-value"></dd>
+      </dl>
+    </section>
+  </header>
 
   <nav id="acts" class="chrome" aria-label="Controls">
     <button id="new" class="nov" aria-label="New creature" title="New creature (Space)"><kbd>New creature <i>Space</i></kbd><span class="g"><svg viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 3.5v4h-4"/><path d="M12 9v6M9 12h6"/></svg></span></button>

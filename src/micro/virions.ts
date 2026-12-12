@@ -1,4 +1,5 @@
 import { IcosahedronGeometry, Quaternion, Vector3 } from 'three/webgpu';
+import { spindleTails } from '../genome/collection';
 import type { Genome } from '../genome/genome';
 import { mixSeeds, unitAt } from '../genome/hash';
 import type { Tissue } from './tissue';
@@ -206,12 +207,12 @@ function spindle(s: Tissue, g: Genome, key: number) {
     const w = r * (.045+.021*unitAt(key,i,j));
     s.ball(shift(center(u),d,r*1.126),v(w,w,w*1.38),i%3 ? .85 : 2.04,8,5,d);
   }
+  const { paired, strands: count } = spindleTails(p);
   for (const sign of [-1,1]) {
     const n = axis.clone().multiplyScalar(sign);
     const c = center(sign);
     s.ball(c,v(.067,.067,.094),2.01,18,10,n);
-    if (sign>0 && p.fringe<=.5) continue;
-    const count = 3+Math.floor(p.oddity*5);
+    if (sign>0 && !paired) continue;
     for (let i=0; i<count; i++) {
       const a = tau*i/count + phase(sign);
       const span = (.48+.74*p.reach)*(.63+.37*unitAt(key,i,42+sign));

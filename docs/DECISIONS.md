@@ -436,3 +436,21 @@ the existing deployment permissions and archive checksum.
   Test a broad gust on peripheral vegetation first. Keep the approved cilia,
   fish and jellyfish clocks intact. A walk on unknown ground still needs real
   surface contacts, and the paired beat belongs to a free swimmer.
+
+### 2026-12-13 | Let the specimen name open its field label
+
+- Bind each coined epithet to its naming cue in the same branch. The name
+  can repeat while the specimen number, cross or filament count changes.
+  For Fusiformia, the mesh and name now read the same tuft rule. One tail
+  means a filament bundle at one pole. Two tails means a bundle at each pole.
+- Use the specimen's own collection and habitat, even when a shared link
+  disagrees with the draw filter. Keep both parent numbers in link order.
+  These are fictional collection names. The genus is always Ignota.
+- Keep the note off the image until the visitor opens the name. Use Italian
+  on Italian browsers and English elsewhere. Dismissing it on the image
+  leaves manual focus alone. Exported plates keep their existing caption.
+- Run `node tools/specimen-labels.mjs` for the previous name digest, all
+  33 leaf families, 392 crosses, the spindle threshold and strand counts.
+  For the browser check, open #2120000032 and reveal the label. Seek to
+  #2120000017 without reloading. The count changes from five to seven and
+  the name stays the same. #2120000020 has five filaments at each end.

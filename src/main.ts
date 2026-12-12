@@ -1,4 +1,4 @@
-import { specimenName } from './genome/names';
+import { specimenLabel } from './genome/names';
 import { microscope } from './micro/sem';
 import { micro as surface, setDetail } from './creature/micro';
 import { initBiome } from './ui/biome';
@@ -16,7 +16,7 @@ import { camera, fitShadow, initStage, isWebGPU, renderer, scene, setKeyTransmis
 import { SURFACES } from './render/ground';
 import { enterLand, land, LAND_VIEW, layMoss, leaveLand, refreshLand, setMossShare, updateLand } from './render/landStage';
 import { gardenStage } from './flora/garden';
-import { initUi, setSpecimen, showLens, showReticle } from './ui/ui';
+import { initUi, setSpecimen, showLens, showReticle, type Specimen } from './ui/ui';
 import { composePlate } from './ui/plate';
 import { setFlesh } from './creature/flesh';
 
@@ -36,7 +36,7 @@ const QUALITY: Record<Tier, { taps: number; blur: number; shadow: number; densit
 
 let micro: ReturnType<typeof microscope> | null = null;
 let current: Genome;
-let title = '';
+let specimen: Specimen;
 let focusAge = 2;
 let focusZoom = 1;
 const crop = new Vector2();
@@ -114,11 +114,11 @@ function show(genome: Genome, record = true) {
   document.getElementById('sheet')!.setAttribute('aria-hidden', 'true');
   if (microscopic) {
     micro = microscope(genome);
-    title = specimenName(genome, micro.plan);
-    setSpecimen({ name: title, seeds: genome.seeds, night: true, habitat: 'micro' });
+    specimen = { ...specimenLabel(genome, micro.plan), seeds: genome.seeds, night: true, habitat: 'micro' };
   } else {
     showMacro(genome);
   }
+  setSpecimen(specimen);
   if (record) {
     history.replaceState(null, '', toHash(genome));
     if (genome.seeds.length === 1 && seen[seen.length - 1] !== genome.seeds[0]) seen.push(genome.seeds[0]);
@@ -162,9 +162,8 @@ function showMacro(genome: Genome) {
   focusAge = 2;
   placeCamera();
   stageHabitat(genome);
-  title = specimenName(genome, creature.plan, creature.family);
-  setSpecimen({ name: title, seeds: genome.seeds, night: creature?.palette.night ?? true, habitat: genome.habitat.kind });
-
+  specimen = { ...specimenLabel(genome, creature.plan, creature.family), seeds: genome.seeds,
+    night: creature.palette.night, habitat: genome.habitat.kind };
 }
 
 /** Water or land for this creature: on land it stands upright on the ground, a little turned to the lens. */
@@ -295,7 +294,7 @@ function saveStill() {
   frame.width = renderer.domElement.width;
   frame.height = renderer.domElement.height;
   frame.getContext('2d')?.drawImage(renderer.domElement, 0, 0);
-  void composePlate(frame, { name: title, seeds: genome.seeds, night: creature?.palette.night ?? true, habitat: genome.habitat.kind }).then((blob) => {
+  void composePlate(frame, specimen).then((blob) => {
     if (!blob) return;
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
