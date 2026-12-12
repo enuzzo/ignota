@@ -190,17 +190,26 @@ function coatSkin(material: FleshMaterial, params: N, own: N, grad: N, root: N) 
 }
 
 /** Material of the body. Geometry attributes: `centre`, `along`, `part` (freedom, thickness). */
-export function bodyMaterial(medusa = false): FleshMaterial {
+export function bodyMaterial(form: 'body' | 'medusa' | 'curler' = 'body'): FleshMaterial {
+  const medusa = form === 'medusa', curler = form === 'curler';
   const material = flesh();
   const along = attribute('along', 'vec2') as N;
   const part = attribute('part', 'vec2') as N;
   const aux = attribute('aux', 'vec4') as N;
-  material.positionNode = bodyPoint(curlPoint(positionGeometry, attribute('centre', 'vec3'), aux), along.x, attribute('centre', 'vec3'), part.x);
+  const centre = attribute('centre', 'vec3') as N;
+  // Curler wings carry amplitude, lag and signed slope in the curl channels.
+  const rest = curler ? Fn(() => {
+    const phase = aux.z.sub((sway.stroke.x as N).mul(sway.finRatio));
+    const n = attribute('normal', 'vec3') as N;
+    normalLocal.assign(normalize(n.sub(vec3(0, 0, n.y.mul(aux.w).mul(sin(phase))))));
+    return positionGeometry.add(vec3(0, aux.y.mul(sin(phase)), 0));
+  })() : curlPoint(positionGeometry, centre, aux);
+  material.positionNode = bodyPoint(rest, along.x, centre, part.x);
   const mottle = mx_noise_float(positionGeometry.mul(9)).mul(0.5).add(0.5);
   const slow = drift(positionGeometry);
   // How far this point stands from its part's axis against the part's thickness: near 3 at a
   // bell's rim or a disc's edge, 1 on a tube. The livery reads margins from it.
-  const ratio = length((positionGeometry as N).sub(attribute('centre', 'vec3'))).div(max(part.y, 1e-3));
+  const ratio = curler ? aux.x.add(1) : length((positionGeometry as N).sub(centre)).div(max(part.y, 1e-3));
   const up = (attribute('normal', 'vec3') as N).y;
   // A broad bell stays near its maximum radius for a long way. Radius
   // alone paints a wide opaque belt. Use axial depth for its optical rim.
@@ -250,7 +259,7 @@ export function bodyMaterial(medusa = false): FleshMaterial {
     material.colorNode = (material.colorNode as N).mul(thickness.add(0.42));
   }
   // A gut or a lantern seen through the flesh: unclamped, so out of focus it opens into a disc.
-  material.emissiveNode = (look.lit as N).mul(aux.x).add(photophoreLight(positionGeometry, length(fwidth(positionGeometry))))
+  material.emissiveNode = (look.lit as N).mul(curler ? 0 : aux.x).add(photophoreLight(positionGeometry, length(fwidth(positionGeometry))))
     .add(frosted(worn, edge)).add((look.inner as N).mul(belly.mul(0.18)));
   return material;
 }

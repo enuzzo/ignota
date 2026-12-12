@@ -282,3 +282,21 @@ the existing deployment permissions and archive checksum.
   shows a body escape after stimulation. It does not measure eye anticipation.
   The timing, shared binocular drive and touch response here are artistic choices.
   Only heading is compensated. Roll, pitch and the operator's motion remain visible.
+
+### 2026-12-12 | Wings grown from the curler's flanks
+
+- The old fans began inside the trunk. From the side they presented a narrow
+  edge, with a straight line between two differently lit materials. Keep the
+  same seeded three or four pairs, but pull a broad shoulder and a tapering
+  series of lobes out of the existing skin grid. The first lobe now occupies
+  about a fifth of the spine. A shallow web carries the pigment and the two
+  bead rows onto the wings. Reserve the pale border for the free margin.
+- The [wing-like extensions of Clione](https://inverts.wallawalla.edu/Mollusca/Gastropoda/Opisthobranchia/Order_Gymnosomata/Clione_limacina.html)
+  informed the continuous root. The [musculature study](https://doi.org/10.1111/ivb.12103)
+  informed the change from a thick base to a thin blade. The scallops and
+  the swimming rhythm belong to this creature.
+- Resolve both tangents over each fold. Preserve enough cross section between
+  the two faces for the largest stroke after touch. The bead rows remain on
+  the shoulder while the lip flexes with a delay on the existing swim clock.
+  The curler material reuses four otherwise idle vertex channels. It adds no
+  mesh, render pass or frame readback. The back crest keeps its own sheet.

@@ -69,7 +69,8 @@ export interface Part {
   /**
    * Extra per-vertex values of the body mesh (attribute `aux`), at (u, around): light the flesh
    * gives off (a gut glowing through clear tissue), and a curl (weight along a tendril, then the
-   * distance from the y axis and the height of the point it curls about). Zero when absent.
+   * distance from the y axis and the height of the point it curls about). The curler material
+   * reads these as rim pigment, lift, delay and signed slope instead. Zero when absent.
    */
   aux?(u: number, around: number, out: number[]): void;
 }
@@ -471,7 +472,7 @@ export class Body {
 /**
  * The body mesh: every part's grid, merged. Attributes: position, normal, `centre` (the point
  * the flesh contracts towards), `along` (place along the creature, angle round the part),
- * `part` (freedom, thickness), `aux` (glow, curl weight, curl pivot: see Part.aux).
+ * `part` (freedom, thickness), `aux` (see Part.aux).
  */
 export function bodyMesh(body: Body): BufferGeometry {
   let count = 0, indices = 0;

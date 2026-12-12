@@ -225,3 +225,52 @@ physical phone measurements or evidence of a speedup.
 | WebGL2 | High | 4.6 / 5.6 | 4.5 / 5.6 |
 | WebGL2 | Medium | 4.0 / 4.7 | 3.9 / 4.7 |
 | WebGL2 | Low | 2.8 / 3.5 | 2.8 / 3.4 |
+
+## Curler flank wings, 2026-12-12
+
+- Compare to ecd97f5 at aquatic seed 7978538. Replay the same turn from
+  7.7 s through 13.56 s at 30 fps with a fixed mood draw of 0.1. Match the
+  framing, camera, lighting and focus target in each pair. Compare the wide
+  view, shoulder and overhead silhouette. Also inspect the reverse flank,
+  underside and specimens 9120 and 8493. Review footage stays local.
+- Early versions left a pale stripe along the root, near-identical triangular
+  tips or a tight notch. Widen the shoulder, give the leading paddle a distinct
+  profile and carry the bead rows onto the web. The last independent review
+  found no blocking attachment defect. A rhythm remains in the small scallops
+  and the leading wing covers part of the belly during the downstroke.
+- The original frill test alone now sees only the crest on the curler. Refit a
+  tree of triangle bounds at each pose. Test the crest against itself and the
+  folded skin against the whole body and crest, excluding shared vertices.
+  Verify the duplicated angular seam before treating the two copies as one.
+  Check paired lift, lag and opposite normal slopes. The intended crest root
+  inside the back and unrelated skin pairs are outside this test.
+- Run `node tools/swimmer.mjs --dense 7978538 9269111 9120 8493`.
+  Each had 901 sampled poses over 30 s including a tap at 4 s. No detected
+  crossings. Each curler included 10852 wing triangles out of 57768 total.
+  The ordinary swimmer 9269111 had 10728 frill triangles. Peak fin rates for
+  the first two seeds remained 0.2722 and 0.3253 Hz.
+- Run `node tools/swimmer.mjs 7978538 1001 9120 4156 2801 1179 7554 8493 4964 6324 9258 2072 9269111 456`.
+  All passed 61 poses each. The extra curlers sample extremes of fringe,
+  flare and coil count in both lobe counts among the first 10000 seeds.
+  These are samples, not proof for all poses or all seeds.
+- Typecheck and build passed, including 480 lantern poses. Gaze, pupil,
+  lens-macro, biomes, Umbra seams and 720 Umbra poses passed. On isolated
+  headless Chromium, checked WebGPU and WebGL2 at wide and eye scale for
+  7978538, 9269111 and 2000001685. A click or emulated tap retained manual
+  focus through another approach. No page or console errors.
+
+Run `npm run bench -- --seed 7978538`. At 1280 by 800 CSS pixels and
+device scale 1.5, all six cases held 59.9 median fps, 16.8 ms paced p99
+and full tier resolution, with zero errors before and after. Uncapped
+frame intervals in ms follow. Some CPU tests overlapped the second run.
+WebGL2 high and WebGPU low showed longer uncapped tails. These desktop
+measurements do not establish phone performance.
+
+| Backend | Tier | Before median / p95 | After median / p95 |
+| --- | --- | --- | --- |
+| WebGPU | High | 4.2 / 7.6 | 3.6 / 4.1 |
+| WebGPU | Medium | 3.1 / 7.7 | 2.8 / 5.4 |
+| WebGPU | Low | 1.7 / 2.0 | 1.7 / 4.9 |
+| WebGL2 | High | 4.5 / 5.5 | 4.9 / 9.4 |
+| WebGL2 | Medium | 3.9 / 4.5 | 3.9 / 4.7 |
+| WebGL2 | Low | 2.8 / 3.3 | 2.9 / 3.5 |

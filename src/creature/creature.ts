@@ -62,7 +62,7 @@ export interface Creature {
 }
 
 /** One shared material per kind: creatures differ by uniforms and attributes only. */
-let materials: { umbra?: Material; body: Material; bell: Material; coat: Material; frill: Material } | null = null;
+let materials: { curler?: Material; umbra?: Material; body: Material; bell: Material; coat: Material; frill: Material } | null = null;
 
 /**
  * One instanced mesh per element shape (kind and proportion), with a full and a light
@@ -138,7 +138,7 @@ export function buildCreature(genome: Genome): Creature {
     return buildGarden(genome, FLORA_FAMILIES[Math.min(Math.floor(planPlace(genome.plan, genome.habitat) * FLORA_FAMILIES.length), FLORA_FAMILIES.length - 1)]);
   }
   const started = performance.now();
-  materials ??= { body: bodyMaterial(), bell: bodyMaterial(true), coat: coatMaterial(), frill: frillMaterial() };
+  materials ??= { body: bodyMaterial(), bell: bodyMaterial('medusa'), coat: coatMaterial(), frill: frillMaterial() };
   const key = creatureKey(genome);
   const plan = buildPlan(genome, key);
   const palette = buildPalette(genome.palette, abyssal(genome) || plan.abyss === true, plan.livery === 'leopard');
@@ -158,7 +158,10 @@ export function buildCreature(genome: Genome): Creature {
 
   const space = new Group();
   const isUmbra = plan.family === 'umbra';
-  const body = new Mesh(bodyMesh(plan.body), isUmbra ? (materials.umbra ??= umbraMaterial()) : plan.family === 'medusa (smooth)' ? materials.bell : materials.body);
+  const skin = isUmbra ? (materials.umbra ??= umbraMaterial())
+    : plan.family === 'curler' ? (materials.curler ??= bodyMaterial('curler'))
+    : plan.family === 'medusa (smooth)' ? materials.bell : materials.body;
+  const body = new Mesh(bodyMesh(plan.body), skin);
   body.frustumCulled = false;
   body.castShadow = true;
   body.receiveShadow = true;

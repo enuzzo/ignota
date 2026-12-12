@@ -1,3 +1,4 @@
+import { curlerFins } from './curlerFins';
 import { umbra } from './umbra';
 import { Vector3 } from 'three/webgpu';
 import { abyssal, planOf, planPlace, type Genome, type LiveryKind, type PlanKind } from '../genome/genome';
@@ -2112,13 +2113,13 @@ function curler(genome: Genome, pk: number): Plan {
     return Math.max(R * through(CURLER_BODY, u) * (1 - tall * Math.cos(2 * around) + brow - socket - mouth + 0.28 * smooth(0.35, 0.8, low) * (1 - smooth(0.07, 0.12, u))), 0.012);
   };
   const part = tubePart({ role: 'body', points: pts, rows: 288, sides: 92, radius, free: () => 1, balls: 72 });
-  // tubePart approximates normals from the axial profile alone. The orbit
-  // also curves around the cheek. Resolve both tangents on the head.
+  const wingAt = curlerFins(part, 3 + Math.round(1.4 * unitAt(pk, 242, 0)), R, P.fringe);
+  // Resolve both tangents where the socket and wings curve around the tube.
   const sample = part.sample, a = newSample(), b = newSample();
   const axial = new Vector3(), azimuth = new Vector3();
   part.sample = (u, angle, out) => {
     sample(u, angle, out);
-    if (u > .01 && u < .165) {
+    if ((u > .01 && u < .165) || wingAt(u, angle) > 0) {
       sample(u - .0006, angle, a); sample(u + .0006, angle, b);
       axial.set(b.px - a.px, b.py - a.py, b.pz - a.pz);
       sample(u, angle - .008, a); sample(u, angle + .008, b);
@@ -2164,32 +2165,6 @@ function curler(genome: Genome, pk: number): Plan {
       part: 0, u: eyeU, count: 1, phase: sideAngle(.23, side), kind: 'bead', slot: 1, tone: 4, width: eyeW, length: eyeW, ragged: 0,
       axis: (at, o3) => { o3[0] = .18; o3[1] = .13; o3[2] = Math.sign(at.pz - at.cz); unitVec(o3); },
     });
-  }
-  // Fins along each flank, each rooted on an oblique fold of the side: a broad fan behind the
-  // head, then smaller flaps that lie closer to the body towards the coil.
-  const fins = 3 + Math.round(1.4 * unitAt(pk, 242, 0)), reach = R * (2.6 + 1.8 * P.fringe);
-  for (let i = 0; i < fins; i++) {
-    const f = i / (fins - 1), size = i === 0 ? 0.95 : 0.55 * (1 - 0.7 * f);
-    const u0 = 0.235 + 0.4 * f ** 1.1, span = (0.05 - 0.02 * f) * (i === 0 ? 1.3 : 1);
-    for (const side of [-1, 1]) {
-      const id = i * 2 + (side > 0 ? 1 : 0), m = 26;
-      const points: Vector3[] = [], outs: Vector3[] = [], width: number[] = [], gs: number[] = [], centres: Vector3[] = [];
-      for (let k = 0; k < m; k++) {
-        const t = k / (m - 1);
-        body.sample(0, u0 + span * t, sideAngle(0.15 - 0.55 * t, side), s);
-        const c = V(s.cx, s.cy, s.cz), nrm = V(s.px - s.cx, s.py - s.cy, s.pz - s.cz).normalize();
-        points.push(c.clone().addScaledVector(nrm, s.r * 0.9));
-        // A fan has parallel rays. Sweeping them by the steep, changing
-        // root normal instead sends neighbouring rays through one another.
-        outs.push(V(-.32, -.27, Math.sign(nrm.z)).normalize());
-        width.push(reach * size * (0.05 + 0.95 * Math.sin(Math.PI * t) ** 0.45) * (0.93 + 0.07 * Math.cos(TAU * 4 * t)));
-        gs.push(s.g); centres.push(c);
-      }
-      frills.push({
-        points, out: outs, width, closed: false, folds: i === 0 ? 2 : 1, swing: 0.075, phase: unitAt(pk, 244, id) * TAU, free: 1,
-        centre: V(0, 0, 0), g: 0.5, thick: 0.012 * R, gs, centres, ruling: 'fan',
-      });
-    }
   }
   // Two rows of small beads along the middle of each flank, shrinking towards the tail.
   const beads = 16 + Math.round(10 * unitAt(pk, 242, 1));
