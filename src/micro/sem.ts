@@ -4,11 +4,9 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { Genome } from '../genome/genome';
 import type { N } from '../tsl';
 import { renderer } from '../render/stage';
+import { microForm } from '../genome/collection';
+import { plankton } from './plankton';
 import { valve } from './valve';
-
-export const MICRO_PLANS = ['valve'] as const;
-const INSTRUMENTS = ['SEM'] as const;
-const SUBSTRATES = ['membrane'] as const;
 
 export function microscope(genome: Genome) {
   const scene = new Scene();
@@ -40,8 +38,14 @@ export function microscope(genome: Genome) {
   const hue = mix(vec3(0.32,0.60,0.68),vec3(0.69,0.75,0.77),signal.y);
   const silica = new MeshBasicNodeMaterial({side:DoubleSide,toneMapped:false});
   silica.colorNode = hue.mul(yieldSE).mul(uneven).mul(falloff).add(yieldSE.pow(3).mul(0.14)).mul(gain);
-  const shell = new Mesh(valve(genome),silica);
-  scene.add(shell);
+  const plan = microForm(genome);
+  const fossil = plan === 'valve';
+  const shell = fossil ? new Mesh(valve(genome),silica) : null;
+  if (shell) scene.add(shell);
+  const living = plankton(genome);
+  scene.add(living.root);
+  if (fossil) living.root.scale.setScalar(.125);
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 
   // The cribrum is recessed under the openings. Its finer mesh is resolved only at close range.
   const sieve = new MeshBasicNodeMaterial({toneMapped:false});
@@ -62,7 +66,7 @@ export function microscope(genome: Genome) {
   }
   sieve.opacityNode = float(1).sub(radius.smoothstep(0.995,1.001));
   sieve.alphaTest = 0.5;
-  scene.add(new Mesh(screen,sieve));
+  if (fossil) scene.add(new Mesh(screen,sieve));
 
   const substrate = new MeshBasicNodeMaterial({toneMapped:false});
   const warp = noise(3).mul(0.72);
@@ -74,7 +78,10 @@ export function microscope(genome: Genome) {
   substrate.colorNode = vec3(0.015,0.024,0.029).mul(texture).mul(pit.add(ridge.mul(0.44)))
     .mul(contact.mul(0.68).add(0.31)).mul(gain);
   const bed = new Mesh(new PlaneGeometry(40,40),substrate);
-  bed.position.z = -0.192;
+  if (!fossil) {
+    substrate.colorNode = vec3(.004,.012,.019).mul(uneven.mul(.8).add(.25)).mul(gain);
+  }
+  bed.position.z = fossil ? -.192 : -2.6;
   scene.add(bed);
   const diameter = 38 + Math.round(genome.plan.size*22);
   const bar = document.getElementById('scale')!;
@@ -93,7 +100,16 @@ export function microscope(genome: Genome) {
     ], {duration:1180, easing:'ease-out'});
   }
   function render(time: number) {
-    phase.value = Math.floor(time*24);
+    const t = reduce.matches ? 0 : time;
+    phase.value = Math.floor(t*24);
+    living.animate(t);
+    if (fossil) {
+      // The silica stays rigid. A much smaller grazer moves above its dome.
+      const a = .44*t + .26*Math.sin(1.2*t);
+      const d = .41 + .31*Math.cos(.8*t);
+      living.root.position.set(d*Math.cos(a),d*Math.sin(a),.104+(.09+.14*genome.plan.tall)*(1-d*d));
+      living.root.rotation.z += a;
+    }
     orbit.rotateSpeed = Math.min(1, 1 / camera.zoom);
     orbit.update();
     if (Math.abs(Math.log(camera.zoom/lastZoom)) > 0.25) {
@@ -108,7 +124,7 @@ export function microscope(genome: Genome) {
     const length = [20,10,5,2,1].find(n=>pixels*n<Math.min(innerWidth*0.27,150)) ?? 1;
     // Nominal magnification at a 100 mm print width.
     const mag = Math.round(100000*pixels/innerWidth/10)*10;
-    const text = INSTRUMENTS[0]+' · '+mag+'× · 5 kV';
+    const text = (fossil ? 'SEM' : 'DF')+' · '+mag+'×';
     const key = text + '/' + pixels;
     if(last!==key) {
       line.textContent=text;
@@ -118,11 +134,13 @@ export function microscope(genome: Genome) {
     }
     renderer.render(scene,camera);
   }
-  return { genome, scene, camera, render, focus, plan: MICRO_PLANS[0], substrate: SUBSTRATES[0],
+  return { genome, scene, camera, render, focus, plan, substrate: fossil ? 'membrane' : 'water',
     dispose() {
       sweep?.cancel();
       orbit.dispose();
-      for(const mesh of [shell,bed]) mesh.geometry.dispose();
+      living.dispose();
+      shell?.geometry.dispose();
+      bed.geometry.dispose();
       screen.dispose();
       for(const mat of [silica,sieve,substrate]) mat.dispose();
     }

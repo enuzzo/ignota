@@ -16,8 +16,11 @@ const families: Record<string, string> = {
   'siphonophore (branched)': 'ramilucens', siphonophore: 'catenifera',
   basket: 'reticulata', crinoid: 'plumicoma', knot: 'nodifera', ammonite: 'costispira',
 };
-export function specimenName(g: Genome, plan: PlanKind | 'valve', family = '') {
+export function specimenName(g: Genome, plan: PlanKind | 'valve' | 'corona' | 'lance' | 'lobe', family = '') {
   const name = (word: string) => 'Ignota ' + word;
+  if (plan === 'corona' || plan === 'lance' || plan === 'lobe') {
+    return name(({corona:'coroni',lance:'lanceo',lobe:'lobi'})[plan] + (g.plan.reach > .55 ? 'crinita' : 'ciliata'));
+  }
   if (plan === 'valve') {
     return name((g.plan.tall > 0.62 ? 'convexo' : g.plan.ribs > 0.6 ? 'micro' : 'disco') + 'porosa');
   }

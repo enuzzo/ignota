@@ -456,6 +456,7 @@ export const SEED_MAX = 9999999;
 
 // The old decoder accepted nine digits, including manually composed links.
 export const MICRO_FIRST = 1_000_000_000;
+export const LIVE_FIRST = 2_100_000_000;
 const UMBRA_FIRST = 2_000_000_000;
 export const MICRO_LAST = 1_999_999_999;
 export const BIOMES = ['aquatic', 'terrestrial', 'micro', 'both', 'all'] as const;
@@ -463,6 +464,7 @@ export type Biome = typeof BIOMES[number];
 
 export function newSeed(filter: Biome = 'both'): number {
   if (filter === 'micro' || (filter === 'all' && Math.random() < 1 / 3)) {
+    if (Math.random() < .86) return LIVE_FIRST + Math.floor(Math.random() * 10_000_000);
     return MICRO_FIRST + Math.floor(Math.random() * (MICRO_LAST - MICRO_FIRST + 1));
   }
   if (filter !== 'terrestrial' && Math.random() < .012) return UMBRA_FIRST + Math.floor(Math.random() * 10_000_000);
@@ -575,7 +577,7 @@ export function toHash(genome: Genome): string {
 /** Reads a link fragment; null if it names no creature. Accepts "x" or "×" between seeds. */
 export function fromHash(hash: string): Genome | null {
   const text = decodeURIComponent(hash.replace(/^#/, '')).trim();
-  const match = /^(\d{1,9}|1\d{9}|200\d{7})(?:\s*[x×]\s*(\d{1,9}|1\d{9}|200\d{7}))?$/i.exec(text);
+  const match = /^(\d{1,9}|1\d{9}|2[01]0\d{7})(?:\s*[x×]\s*(\d{1,9}|1\d{9}|2[01]0\d{7}))?$/i.exec(text);
   if (!match) return null;
   const a = Number(match[1]);
   if (match[2] === undefined) return fromSeed(a);

@@ -32,5 +32,20 @@ try {
     assert.match(name, /^Ignota [a-z]+$/);
     assert.equal(name, specimenName(fromHash(toHash(g)), plan, family));
   }
+  const { collections, category, draw } = await vite.ssrLoadModule('/src/genome/collection.ts');
+  for (const [biome, list] of Object.entries(collections)) {
+    for (const family of Object.keys(list)) {
+      for (let i=0; i<12; i++) {
+        const g = draw(biome, family);
+        assert.equal(g.habitat.kind,biome);
+        assert.ok(family === 'cephalopods' ? ['umbra','veiled'].includes(category(g)) : category(g) === family);
+        assert.deepEqual(fromHash(toHash(g)),g);
+      }
+    }
+  }
+  for (const seed of [2100000000,2109999999]) {
+    assert.deepEqual(fromHash(toHash(cross(seed,100405))),cross(seed,100405));
+  }
+  assert.equal(fromHash('#2110000000'),null);
   console.log('Links, crosses, five draw filters and deterministic epithets passed.');
 } finally { await vite.close(); }
