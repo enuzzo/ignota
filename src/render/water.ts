@@ -47,8 +47,7 @@ const up = sun.clone().cross(across).normalize();
  * one or two soft bright bands drifting slowly, never a fine net. Ridges of two slow noise fields
  * moving against each other make a net of soft lines.
  */
-export function caustics(): N {
-  const p = positionWorld as N;
+export function caustics(p: N = positionWorld): N {
   const u = p.dot(vec3(across.x, across.y, across.z)).div(water.cell);
   const v = p.dot(vec3(up.x, up.y, up.z)).div(water.cell);
   const t = (sway.time as N).mul(0.07);

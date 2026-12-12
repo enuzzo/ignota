@@ -39,6 +39,10 @@ export class Behaviour {
   private squeeze = 0;
   private speed = 0;
   private thrust = 0;
+  private swing = 0;
+  private swingRate = 0;
+  private drag = 0;
+  private dragRate = 0;
   private yaw = 0;
   private yawRate = 0;
   private yawKick = 0;
@@ -82,7 +86,7 @@ export class Behaviour {
       this.moodLeft = MOODS.startle.min + (MOODS.startle.max - MOODS.startle.min) * shy;
       // Turn away from the side that was touched.
       this.yawKick = (point.z >= 0 ? -1 : 1) * (0.6 + shy * 0.9);
-      this.squeeze = Math.max(this.squeeze, 0.5 * shy);
+      if (!sway.bell.value.x) this.squeeze = Math.max(this.squeeze, 0.5 * shy);
     }
   }
 
@@ -105,8 +109,13 @@ export class Behaviour {
     // Fade in from stillness at birth; a startle is followed at once, the rest unhurriedly.
     const wake = Math.min(1, this.born / 2.5);
     const follow = 1 - Math.exp(-dt / (this.mood === 'startle' ? 0.12 : 1.1));
-    this.rate += (mood.rate * move.rate - this.rate) * follow;
-    this.reach += (mood.reach * wake - this.reach) * follow;
+    const bell = sway.bell.value.x > 0.5;
+    // A slowly changing effort within a mood. Keep phase precision even for large field keys.
+    const phase = (move.field % 65536) * (Math.PI / 32768);
+    const effort = 1 + 0.14 * Math.sin(this.born * 0.61 + phase) + 0.07 * Math.sin(this.born * 1.37 + phase * 2);
+    const cadence = bell ? 0.22 + 0.32 * move.rate : move.rate;
+    this.rate += (mood.rate * cadence * effort - this.rate) * follow;
+    this.reach += (mood.reach * wake * (0.5 + 0.5 * effort) - this.reach) * follow;
 
     const jet = this.body.mode === 'jet' || (this.body.mode === 'swim' && move.gait === 'jet');
     const drifter = sessile || (this.body.mode === 'swim' && move.gait === 'drift');
@@ -115,24 +124,31 @@ export class Behaviour {
 
     // Reach of the stroke (world units) and depth of the contraction, by gait.
     // A bell has no side to side stroke: it travels along its own axis, apex first.
-    const bell = sway.bell.value.x > 0.5;
     const undulates = !sessile && !jet && !drifter;
     // An undulating swimmer's tail swings by St * slip * wavelength / 2 (Strouhal 0.3, slip 0.7:
     // docs/library/marine-locomotion.md A2), kept within 0.05 to 0.1 body lengths.
     const tail = Math.min(Math.max(0.105 / move.waves, 0.05), 0.1) * (0.6 + 0.4 * move.vigor);
     const strokeReach = sessile || bell ? 0 : this.reach * size * (jet ? 0.015 * move.vigor : drifter ? 0.025 * move.vigor : tail);
-    // Sessile animals only breathe.
-    const squeezeTarget = sessile ? 0.035 * wake : this.reach * move.vigor * (jet ? 0.2 : drifter ? 0.07 : 0.03);
+    // Rowing folds a broad, shallow bell mainly around its lip. Keep jet squeezing for the
+    // elongated nectophores. An inverted bell still pulses gently without travelling.
+    const squeezeTarget = bell ? Math.min(0.255, this.reach * (sessile ? 0.09 : 0.15 + move.vigor * 0.07))
+      : sessile ? 0.035 * wake : this.reach * move.vigor * (jet ? 0.2 : drifter ? 0.07 : 0.03);
     this.squeeze += (squeezeTarget - this.squeeze) * (1 - Math.exp(-dt / 0.5));
 
     // Thrust, 1 at cruise. A jet pushes while it closes; an undulation pushes all the time,
     // a little more at each end of the stroke.
     const cycle = this.pulseClock % 1;
-    const closing = cycle < 0.28 ? Math.sin((cycle / 0.28) * Math.PI) : 0;
+    const release = bell ? Math.min(0.98, 0.84 + Math.max(0, this.rate / cadence - 1) * 0.11) : 0.78;
+    // Peak thrust follows the contracting margin. A weaker second impulse comes from the
+    // stopping vortex as the cavity refills. Both pulses have zero value at the cycle wrap.
+    const closer = bell ? 0.34 : 0.28;
+    const closing = cycle < closer ? Math.sin((cycle / closer) * Math.PI) : 0;
+    const recovery = bell && cycle > 0.48 && cycle < release ?
+      0.24 * Math.sin((cycle - 0.48) * Math.PI / (release - 0.48)) ** 2 : 0;
     const raw = jet
-      ? this.reach * closing * 2.4
+      ? this.reach * (closing + recovery) * 2.4
       : this.reach * this.reach * (this.rate / move.rate) * (1 + 0.2 * Math.sin(this.strokePhase * 2));
-    this.thrust += (raw - this.thrust) * (1 - Math.exp(-dt / 0.45));
+    this.thrust += (raw - this.thrust) * (1 - Math.exp(-dt / (bell ? 0.22 : 0.45)));
 
     // Travel: thrust against the water's drag, which grows with the square of the speed.
     // An undulator's cruise follows its body wave: U = slip * frequency * wavelength, slip 0.7
@@ -142,6 +158,7 @@ export class Behaviour {
       : size * (drifter ? 0.05 : 0.14) * (0.6 + move.vigor * 0.6);
     const tau = 1.6;
     if (sessile) this.thrust = rooted ? 0 : 0.3;
+    const speedBefore = this.speed;
     this.speed += ((cruise * cruise * this.thrust - this.speed * Math.abs(this.speed)) / (cruise * tau)) * dt;
 
     // Heading: it wanders, banks into its turns, and is drawn back to face the lens's side.
@@ -153,7 +170,8 @@ export class Behaviour {
     this.yaw += this.yawRate * dt;
     this.pitch = Math.sin(time * 0.1 + move.field * 0.3) * (rooted ? 0.03 : 0.16) * move.restless;
     // A rooted animal is shot from a little above: it leans its crown towards the lens.
-    this.euler.set(rooted ? 0.32 : this.yawRate * -0.9, this.yaw, this.pitch);
+    const recoil = undulates ? 0.026 * this.reach * Math.sin(this.strokePhase + 0.4) : 0;
+    this.euler.set(rooted ? 0.32 : this.yawRate * -0.9, this.yaw - recoil * 0.4, this.pitch + recoil);
     this.quaternion.setFromEuler(this.euler);
 
     // The animal stays before the lens (the operator follows it); what shows its travel is
@@ -164,17 +182,40 @@ export class Behaviour {
     this.waterDrift.addScaledVector(this.heading, -this.speed * dt);
     fieldAt(this.waves, 0, 0, 0, time * 0.6, this.bob);
     const swell = sway.fieldAmp.value * (rooted ? 0 : 1.4);
-    this.position.set(this.bob.x * swell, this.bob.y * swell, this.bob.z * swell).addScaledVector(this.heading, (this.thrust - 1) * cruise * 0.12);
+    // A rower gains on the camera through the power stroke, then the camera catches
+    // up while the umbrella opens. Keep the full range inside the framing margin.
+    const gain = (this.thrust - 0.7) * cruise * 0.47;
+    const surge = bell ? Math.min(0.045 * size, gain) : (this.thrust - 1) * cruise * 0.12;
+    this.position.set(this.bob.x * swell, this.bob.y * swell, this.bob.z * swell).addScaledVector(this.heading, surge);
 
     // What the shaders see.
     this.tapAge += dt;
     sway.time.value = time;
     sway.fieldAmp.value = size * 0.018 * this.genome.habitat.current * (0.5 + 0.5 * wake);
-    sway.stroke.value.set(this.strokePhase, strokeReach, move.waves, 0);
-    sway.pulse.value.set(this.pulseClock, this.squeeze, jet ? 0.55 : 0.3, 0);
+    // The coat trails acceleration and turns. Semi-implicit steps no longer than 1/60 s,
+    // 0.72 Hz, damping ratio 0.65. One spring per axis for the entire animal.
+    const count = Math.ceil(dt * 60);
+    const acceleration = dt > 0 ? (this.speed - speedBefore) / (dt * size) : 0;
+    const w = 2 * Math.PI * 0.72;
+    for (let i = 0; i < count; i++) {
+      const h = dt / count;
+      this.swingRate += (w * w * (this.yawRate - this.swing) - 1.3 * w * this.swingRate) * h;
+      this.swing += this.swingRate * h;
+      this.dragRate += (w * w * (acceleration - this.drag) - 1.3 * w * this.dragRate) * h;
+      this.drag += this.dragRate * h;
+    }
+    const gust = Math.max(0, Math.cos(0.47 * this.born + phase)) ** 4;
+    const wind = wake * (0.72 + 0.68 * gust + 0.18 * Math.sin(0.77 * this.born + phase));
+    sway.stroke.value.set(this.strokePhase, strokeReach, move.waves, this.rate * Math.PI * (jet ? 1 : 1.4));
+    sway.pulse.value.set(this.pulseClock, this.squeeze, jet ? 0.55 : 0.3, release);
+    // The umbrella profile is built in plans.ts with height Rb * (0.5 + 0.5 * tall).
+    const height = (1 + 0.5 * this.genome.plan.size) * (0.5 + 0.5 * this.genome.plan.tall);
+    // Alternate pacemaker dominance, with the turn advancing one side of the bell.
+    const lead = 0.058 * Math.sin(this.born * 0.73 + phase) + this.yawRate * 0.16;
+    sway.response.value.set(wind, this.swing / size, 1 / height, Math.min(0.075, Math.max(-0.075, lead)));
     // The water going by, in creature space: against the travel, plus the turn.
-    const by = (-this.speed / Math.max(cruise, 1e-3)) * 0.35;
-    sway.flow.value.set(this.axis.x * by, this.axis.y * by, this.axis.z * by + this.yawRate * 0.5);
+    const by = -this.speed / size * 0.95 - this.drag * 0.45;
+    sway.flow.value.set(this.axis.x * by, this.axis.y * by, this.axis.z * by);
     sway.tap.value.set(this.tapAge, Math.max(0, 1 - this.tapAge / 3), 0, 0);
     // Touched, a sessile animal draws in fast, holds a moment, then opens again over seconds.
     const withdrawn = sessile && this.tapAge < 1.4;

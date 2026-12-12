@@ -343,3 +343,48 @@ legible without any new geometry. Cost: about 25 ops per mote, motes only; CPU O
 Order: J1 and J4 together (CPU, an hour), J5, then J2 (the visual win, needs a bench), then J3,
 then J6. Verify each with a strip of frames over two pulses at the default seed of a bell,
 on both backends.
+
+## 2026-12-12 implementation and validation
+
+The current shallow bells row. Their apex remains stable, the muscular dome lengthens
+before the flexible lip bends inward, and the leading side varies with steering. The
+scallops no longer rotate around the margin. Long tentacles respond to the difference
+between the present rim displacement and its value up to 0.34 cycle earlier. The lag
+increases along each strand. A faster cadence shortens the pause. A weaker thrust
+during refill models the second push described in S1. Elongated nectophores retain
+a separate whole-body squeezing action. The delay, steering and impulse gains are
+artistic estimates, not fluid simulation. See [flexible flap measurements, S10](https://doi.org/10.1371/journal.pone.0098310)
+and [in situ bell profiles, S11](https://doi.org/10.1371/journal.pone.0115220).
+
+Measured a central horizontal band of [Gh5046's moon jelly film](https://commons.wikimedia.org/wiki/File:Aurelia_aurita-Moon_jellyfish.ogv)
+(public domain). Sampled at 10 Hz from 11 s, luma above 60/255, y 200 to 369 in
+640 by 480 frames. The apparent span was 379 px near 11.65 s, 471 near 14.05 s
+and 360 near 14.95 s. That is about 24 percent narrowing in 0.9 s in one 3.3 s
+cycle. Perspective, drift and a second animal limit precision.
+
+The first attempt narrowed the outline but preserved a rigid dome. After review the
+relaxed umbrella spreads and flattens. Two offset lobes change in strength and a
+third harmonic breaks bilateral symmetry. The lip follows the power stroke and
+curves inward. Tentacles narrow toward their tips and the camera-relative surge
+has a larger excursion.
+
+For sp. 100049 in a 640 by 560 frame, mask the region x 12 to 627 and y 12 to 329
+at luma above 60/255. Erode by a 5 by 5 square to reject motes, adding the four
+pixels back to the measured width. The first complete contraction gave 524 to 459
+px on WebGPU and 524 to 461 px on WebGL2 before. Both backends now show 535 to
+420 px in 0.8 s. This is about 12 percent before and 21.5 percent after. The apex
+advanced 39 px in this stroke. The reference is nearly axial and the render is
+side-on. These are projected spans, not anatomical measurements. Material and
+framing revisions can also affect the silhouette.
+
+The diagnostic simulation took 1/60 s steps from birth. The baseline sampled the
+canvas every sixth step and occasionally repeated a presentation buffer. The new
+recording sampled the browser compositor every twelfth step from 3 to 10.8 s.
+Judge fluidity separately with the live benchmark. Local strips and measurements
+are in review/r3/motion.
+
+Other motion changes include a damped response to acceleration and yaw, stroke
+drag with phase lag, recoil in undulators, slow effort variation, and a smooth
+rise in current strength at birth. Snow now uses the full water drift, samples the
+animal's caustic field, and catches directional light with angle-dependent
+scattering and flake glints. No vortex ring particle model has been implemented.

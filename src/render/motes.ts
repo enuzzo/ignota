@@ -1,9 +1,11 @@
 import { Color, CustomBlending, InstancedBufferAttribute, Mesh, MeshBasicNodeMaterial, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, Scene, Vector3, ZeroFactor } from 'three/webgpu';
 import {
-  Fn, abs, attribute, cameraProjectionMatrix, cameraViewMatrix, clamp, cos, dot, exp, float, length, max, min, mix, mod, positionGeometry,
+  Fn, abs, attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, clamp, cos, dot, exp, float, length, max, min, mix, mod, positionGeometry,
   pow, screenSize, screenUV, sin, smoothstep, sqrt, step, uniform, varying, vec2, vec3, vec4,
 } from 'three/tsl';
 import type { N } from '../tsl';
+import { caustics } from './water';
+import { key, rim, studio } from './stage';
 
 /**
  * Marine snow, as a macro lens sees it: a fine haze of dust, some flecks, now and then a
@@ -54,6 +56,9 @@ interface MoteInputs {
 }
 
 export function buildMotes(inputs: MoteInputs) {
+  // Live references follow changes of light rig, including the land stage.
+  const source = uniform(key.position);
+  const back = uniform(rim.position);
   const uniforms = {
     /** Size of the box of water (full extents), and how far the water has carried it. */
     box: uniform(new Vector3(20, 14, 24)),
@@ -109,9 +114,12 @@ export function buildMotes(inputs: MoteInputs) {
   material.vertexNode = Fn(() => {
     const box = uniforms.box as N;
     const scale = (uniforms.reach as N).div(2.2);
-    // Sizes: dust by the hundred, flecks, and one flake in twenty.
-    const flake = step(0.955, r.w);
-    const size = mix(pow(r.x, 4).mul(0.034).add(0.008), r.x.mul(0.045).add(0.035), flake).mul(scale);
+    // A continuous truncated power law, density proportional to radius^-3.
+    // Radii in world units at unit scale, smoothly grading from dust to sinking flake.
+    const small = 0.0075, large = 0.09;
+    const radius = float(small).div(sqrt(float(1).sub(r.x.mul(1 - (small / large) ** 2))));
+    const flake = smoothstep(0.023, 0.045, radius);
+    const size = radius.mul(scale);
     const t = uniforms.time as N;
     const ph = r.y.mul(6.2831853);
     // Carried by the stream, sinking by size (a flake falls, dust hangs: about the square root
@@ -170,8 +178,19 @@ export function buildMotes(inputs: MoteInputs) {
     let strength = own.mul(own).div(drawn.mul(drawn)).mul(pow(sharp, 0.75)) as N;
     // A flake tumbles as it sinks and catches the light now and then.
     const turn = t.mul(r.y.mul(0.9).add(0.25)).add(r.x.mul(6.2831853));
-    const glint = pow(abs(sin(turn)), 3).mul(0.38).add(0.62);
-    strength = strength.mul(glint).mul(r.z.mul(0.6).add(0.4)).mul(mix(float(1), float(0.6), flake));
+    const sight = (cameraPosition as N).sub(p).normalize();
+    const light = (source as N).sub(p).normalize();
+    const cone = smoothstep(Math.cos(studio.keyAngle), 1, dot(light, (source as N).normalize()));
+    // Henyey-Greenstein relative to side scattering. Compress the forward peak for display.
+    const hg = (toward: N) => pow(float(1.3025).div(dot(toward, sight).mul(1.1).add(1.3025)), 1.5);
+    const scatter = hg(light).mul(caustics(p)).mul(cone).mul(0.62)
+      .add(hg((back as N).normalize()).mul(0.135)).add(0.22);
+    const normal = vec3(sin(rock).mul(cos(turn)), cos(rock), sin(rock).mul(sin(turn)));
+    const half = light.add(sight);
+    const spec = abs(dot(normal, half)).div(max(length(half), 1e-4));
+    const glint = pow(spec, 72).mul(flake).mul(cone).mul(3.5);
+    strength = strength.mul(min(scatter, 2.4).add(glint)).mul(r.z.mul(0.6).add(0.4))
+      .mul(mix(float(1), float(0.6), flake));
 
     const feather = max(float(1.1), drawn.mul(0.6).add(coc.mul(0.22)));
     const pad = disc.add(feather).add(1);
