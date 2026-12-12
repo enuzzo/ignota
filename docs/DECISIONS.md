@@ -237,3 +237,10 @@ not simulate independent retinal irradiance or claim measured species timing.
 - [Gery Parent, Sepia officinalis macro](https://commons.wikimedia.org/wiki/File:Sepia_officinalis_Linnaeus,_1758.jpg)
 - [Douglas et al., pupillary response](https://openaccess.city.ac.uk/id/eprint/2029/)
 - [The W-shaped pupil in cuttlefish](https://www.sciencedirect.com/science/article/pii/S0042698913000539)
+
+### 2026-12-12 | GitHub Actions runtime
+
+Both jobs passed on 83b449a. Pages reported forced Node 24 execution of older
+Node 20 actions. Use releases declaring Node 24 in CI and Pages, including the
+nested artifact upload. Retain Node 22 for the application build and preserve
+the existing deployment permissions and archive checksum.
