@@ -163,6 +163,11 @@ const strokeAngle = (u: N, delay: N = float(0)): N => u.mul(sway.stroke.z).mul(M
 /** The tail swings wider than the head. */
 const strokeEnvelope = (u: N): N => float(0.22).add(u.mul(u).mul(0.78));
 
+// Axial centres are common even on bodies with no curl. Give them a defined
+// direction before atan2, since a zero curl weight cannot cancel a NaN.
+export const azimuth = (p: N): N =>
+  atan(p.z, select(p.x.equal(0).and(p.z.equal(0)), float(1), p.x));
+
 /**
  * Where a point of the body is now. `p`: rest position, `u`: place along the body,
  * `centre`: the point it contracts towards, `free`: 0 where the body is anchored (a foot, a
@@ -188,7 +193,7 @@ export const bodyPoint = Fn(([rest, u, centre, free]: N[]) => {
   const depth = p.y.mul(flip).negate().mul(sway.response.z).clamp(0, 1);
   const flap = smoothstep(0.68, 1, depth);
   const margin = smoothstep(rim.mul(0.18), rim.mul(0.92), radial.length());
-  const theta = atan(p.z, p.x.add(1e-6));
+  const theta = azimuth(p);
   // A secondary, offset pair of lobes competes with the leading side. Modulating
   // their amplitudes instead of rotating the whole rim keeps the tissue attached.
   const lobes = cos(theta.mul(2).add(0.6)).mul(sin(sway.time.mul(1.23)))
@@ -217,7 +222,7 @@ export const bodyPoint = Fn(([rest, u, centre, free]: N[]) => {
  * runs round the animal and outwards. Applied to the rest position, before bodyPoint.
  */
 export const curlPoint = Fn(([rest, centre, aux]: N[]) => {
-  const az: N = atan(centre.z, centre.x);
+  const az = azimuth(centre);
   const ca: N = cos(az), sa: N = sin(az);
   const pivot = vec3(ca.mul(aux.z), aux.w, sa.mul(aux.z));
   const k = vec3(sa.negate(), 0, ca);

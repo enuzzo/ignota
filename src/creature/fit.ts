@@ -19,7 +19,9 @@ export interface Element {
   radius: number;
   /** Per-element variety (0..1) for the shader. */
   rand: number;
-  /** Stable random rank: lower tiers draw the elements with the lowest ranks. */
+  /** Explicitly placed by the body plan, independent of coat density. */
+  structural?: boolean;
+  /** Stable random rank for thinning the scattered coat. */
   rank: number;
   /** (pattern colour share, tip reach, stiffness, unused). */
   look: [number, number, number, number];

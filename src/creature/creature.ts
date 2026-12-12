@@ -56,7 +56,7 @@ export interface Creature {
   timings: Record<string, number>;
   /** Coat elements at full quality, carpet included once grown. */
   readonly instances: number;
-  /** Shows a share (0..1) of the coat: the quality tiers thin it out evenly. */
+  /** Shows a share (0..1) of the scattered coat, keeping the fitted organs. */
   setDensity(share: number): void;
   dispose(): void;
 }
@@ -67,15 +67,12 @@ let materials: { curler?: Material; umbra?: Material; body: Material; bell: Mate
 /**
  * One instanced mesh per element shape (kind and proportion), with a full and a light
  * geometry sharing the instance data: lower tiers draw the light one, and fewer instances.
- * Instances are sorted by their stable random rank, so any first part of the list is an even
- * thinning of the coat.
+ * Eyes and organs come first. Only the scattered coat thins by stable random rank.
  */
 function coatMesh(kind: ElementKind, variant: number, list: Element[]): Mesh {
-  // Keep both eyes on every tier, including a bead mesh shared with the
-  // curler's many decorative dots. Only the remaining instances may thin.
-  const eye = (e: Element) => e.look[0] === 4;
-  const sorted = [...list].sort((a, b) => Number(eye(b)) - Number(eye(a)) || a.rank - b.rank);
-  const required = list.filter(eye).length;
+  const priority = (e: Element) => e.look[0] === 4 ? 2 : e.structural ? 1 : 0;
+  const sorted = [...list].sort((a, b) => priority(b) - priority(a) || a.rank - b.rank);
+  const required = list.filter(priority).length;
   const n = sorted.length;
   // One interleaved buffer for all the fixed instance data: WebGPU allows only eight vertex
   // buffers per draw, and each separate attribute would take one.
@@ -231,7 +228,8 @@ export function buildCreature(genome: Genome): Creature {
    * so a close look is as round as the high tier however the tier thins the coat.
    */
   const fit = (mesh: Mesh) => {
-    mesh.count = Math.max(1, mesh.userData.required, Math.round((mesh.userData.full as number) * share));
+    const { required, full } = mesh.userData;
+    mesh.count = Math.max(1, required + Math.round((full - required) * share));
     const g = mesh.userData.geometries as { full: BufferGeometry; light: BufferGeometry };
     const px = (mesh.userData.radius as number) / Math.max(sway.pixel.value, 1e-9);
     mesh.userData.close = px > (mesh.userData.close ? 5 : 7);

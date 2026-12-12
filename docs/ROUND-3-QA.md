@@ -274,3 +274,90 @@ measurements do not establish phone performance.
 | WebGL2 | High | 4.5 / 5.5 | 4.9 / 9.4 |
 | WebGL2 | Medium | 3.9 / 4.5 | 3.9 / 4.7 |
 | WebGL2 | Low | 2.8 / 3.3 | 2.9 / 3.5 |
+
+## Marine anatomy at reduced quality, 2026-12-12
+
+Baseline 83f9a0d. Chrome on an M4 Max showed complete bodies in a live
+sequence of 16 aquatic specimens at high quality. On the same release at
+low quality, 151 lost one wing and one horn. The ring of 12 tentacles on
+7 fell to 5. These were draw counts, independent of asset loading.
+
+Run `node tools/marine.mjs` to repeat 1, 0.7, 0.42, 0.7 and 1 density
+at far, macro and far scales. The baseline failed on 151 at 0.7. All 779
+fitted ring organs and eyes across 17 specimens stayed in the draw range
+after the fix. All three root coordinates were checked against the active
+instance buffer. The scattered coat still thins, including the separate
+oral tuft under the bell of 7. This checks the fitted geometry. The
+collision pass can still omit a planned organ at every tier.
+
+### Vertex diagnostic
+
+To reproduce the angle probe in isolated Chrome, use this Playwright init
+script before navigation with the current three.js version. It clips
+vertices that evaluate atan2 at the origin, independently of the driver's
+math optimizations. Treat the result as a fault injection. The actual
+driver on the reported M1 has not been measured.
+
+```js
+await page.addInitScript(() => {
+  const create = GPUDevice.prototype.createShaderModule;
+  GPUDevice.prototype.createShaderModule = function (cfg) {
+    let code = cfg.code;
+    if (code.includes('@vertex') && code.includes('atan2(')) {
+      if (!code.includes('return varyings;') || !code.includes('varyings.builtinClipSpace')) {
+        throw Error('Unexpected vertex output');
+      }
+      code = code.replaceAll('atan2(', 'probeAngle(').replace('return varyings;',
+        'if(hitOrigin){varyings.builtinClipSpace = vec4<f32>(0.,0.,2.,1.);} return varyings;') + `
+        var<private> hitOrigin: bool;
+        fn probeAngle(y: f32, x: f32) -> f32 {
+          if(x==0.0 && y==0.0){hitOrigin = true;}
+          return atan2(y, x);
+        }`;
+    }
+    return create.call(this, { ...cfg, code });
+  };
+});
+```
+
+Open `?biome=aquatic&tier=high#7`, then 9 and 20. Confirm WebGPU via
+`window.__ignota.backend()`. On the baseline the two bells and the wall
+of the anemone disappear under the probe. On 7, 20800 of 23104 body
+triangles had all three centres on the vertical axis. Check the ordinary
+render alongside the probe and check 7978538 as an off-axis control.
+
+### Desktop measurements
+
+Run `npm run bench -- --seed 2707778`. At 1280 by 800 CSS pixels, DPR 1.5,
+all six cases sustained 59.9 median fps at tier scale 1 with paced p99
+16.8 ms and zero errors, both before and after. Uncapped intervals in ms
+on the same Mac follow.
+
+| Backend | Tier | Before median / p95 | After median / p95 |
+| --- | --- | --- | --- |
+| WebGPU | High | 8.7 / 11.1 | 8.7 / 11.6 |
+| WebGPU | Medium | 5.2 / 7.2 | 5.3 / 7.3 |
+| WebGPU | Low | 2.5 / 3.7 | 2.8 / 5.7 |
+| WebGL2 | High | 11.3 / 14.8 | 11.1 / 28.8 |
+| WebGL2 | Medium | 7.8 / 9.1 | 8.2 / 13.4 |
+| WebGL2 | Low | 4.3 / 5.7 | 4.5 / 7.5 |
+
+Two alternating repeats on uncapped high WebGL2 gave p95 of 18.5 and
+27.8 ms before, 19.4 and 27.9 ms after. The last case finished at
+1728 by 1080 instead of 1920 by 1200. The long tail varies in both
+builds. For dense rows on 72, 2 and 7978538, extra low tier comparisons
+at 1472 by 919 changed median time by at most 0.1 ms on either backend.
+These desktop measurements do not establish M1 or phone performance.
+
+### Regression checks
+
+- Typecheck and production build passed, including 480 lantern poses.
+  Gaze, pupil, lens-macro, biomes, Umbra seams and 720 Umbra poses passed.
+  Both 7978538 and 9269111 passed 901 sampled poses each with no detected
+  membrane crossings.
+- In isolated headless Chrome, visited the 17 cases from the density test
+  on low WebGPU, medium WebGL2 and high WebGPU with the diagnostic above.
+  No page or console errors. Inspected motion for 151 on low WebGL2 and
+  the simulated loss on 7, 9 and 20 alongside their corrected equivalents.
+  Motion can drift between captures. The dark forms behind the bell of 7
+  follow the tentacles through intact translucent tissue.

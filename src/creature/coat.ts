@@ -208,6 +208,7 @@ function setRing(ring: Ring, r: number, plan: Plan, key: number, tone: number[],
     x /= l; y /= l; z /= l;
     axis[0] = x; axis[1] = y; axis[2] = z;
     const placed = element(site, ring.kind, ring.width, length, ring.slot, ring.tone ?? tone[ring.slot] ?? 0, key, axis);
+    placed.structural = true;
     placed.motion = ring.motion ?? 0;
     out.push(placed);
   }

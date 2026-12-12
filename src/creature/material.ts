@@ -1,10 +1,10 @@
 import { Color, DoubleSide } from 'three/webgpu';
 import { FleshMaterial } from './flesh';
-import { Fn, If, abs, atan, attribute, cos, cross, dot, float, normalView, positionViewDirection, fwidth, length, max, min, mix, mx_noise_float, normalLocal, normalize, positionGeometry, select, sin, smoothstep, uniform, vec3, vec4, vertexStage } from 'three/tsl';
+import { Fn, If, abs, attribute, cos, cross, dot, float, normalView, positionViewDirection, fwidth, length, max, min, mix, mx_noise_float, normalLocal, normalize, positionGeometry, select, sin, smoothstep, uniform, vec3, vec4, vertexStage } from 'three/tsl';
 import { leopardAt, livery, liveryAt, pigment, setLivery, wear } from './livery';
 import { bend, crest, hollow, micro, pool, relief, setMicroPattern, slopeToView } from './micro';
 import { photophoreLight, setPhotophores } from './photophores';
-import { bodyPoint, curlPoint, elementPoint, sway } from '../motion/sway';
+import { azimuth, bodyPoint, curlPoint, elementPoint, sway } from '../motion/sway';
 import { underwater, water } from '../render/water';
 import type { PatternGene } from '../genome/genome';
 import type { Palette } from './palette';
@@ -439,7 +439,7 @@ export function frillMaterial(): FleshMaterial {
   const slow = drift(positionGeometry);
   // The frill's free edge reads as a margin; lines run across it, round the creature's axis.
   const p = positionGeometry as N;
-  const masks = liveryAt(p, atan(p.z, p.x), along.y.mul(1.7).add(1.2), float(0.5), pixel(p));
+  const masks = liveryAt(p, azimuth(p), along.y.mul(1.7).add(1.2), float(0.5), pixel(p));
   const base = wear(masks, look.skin, look.mark, look.tip);
   // Paler towards the free edge, where the sheet is thinnest.
   // Opaque sheets pale towards the free edge, where they are thinnest. Clear veils go the other

@@ -300,3 +300,21 @@ the existing deployment permissions and archive checksum.
   the shoulder while the lip flexes with a delay on the existing swim clock.
   The curler material reuses four otherwise idle vertex channels. It adds no
   mesh, render pass or frame readback. The back crest keeps its own sheet.
+
+### 2026-12-12 | Keep marine bodies and fitted organs intact
+
+- Many radial bodies contract towards points on the vertical axis. A shared
+  tendril transform evaluated the angle of those points even at zero curl
+  weight. [WGSL atan2](https://www.w3.org/TR/WGSL/#atan2-builtin) allows
+  unbounded error at the origin. A nonfinite angle can propagate through a
+  zero weight into the vertex position. Supply a positive horizontal axis
+  before evaluating the angle at exactly (0, 0). Use the same rule for bell
+  motion and frill colour, leaving every nonzero direction unbiased.
+- Density used to remove individual wings, horns and rim tentacles as if
+  they were grains. Keep eyes first, followed by the organs that survived
+  fitting in the plan's rings. Apply the existing density fraction to the
+  scattered remainder. Preserve the light mesh switch, resolution control,
+  seed mapping and collision pass. No extra draw call or device check.
+- Chrome on an M1 laptop prompted this investigation. The tier loss was
+  reproduced on the published build. The angle defect was isolated with a
+  shader probe. The original laptop's driver behaviour remains unverified.
