@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#111818" />
+    <title>Anatomia del moto · Vita Ignota</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle fill='%23111818' cx='16' cy='16' r='16'/%3E%3Ccircle fill='%23ffc378' cx='16' cy='16' r='6'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="./lab.css" />
+  </head>
+  <body>
+    <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="focus" viewBox="0 0 24 24">
+        <path d="M3 9V4h5m8 0h5v5m0 6v5h-5M8 20H3v-5" />
+        <circle cx="12" cy="12" r="4" />
+      </symbol>
+      <symbol id="prints" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="4" />
+        <circle cx="12" cy="12" r="9" />
+      </symbol>
+      <symbol id="gust" viewBox="0 0 24 24">
+        <path d="M2 8h11c4 0 3-6 0-5a2 2 0 0 0-2 2M2 12h17c4 0 4-6 0-6M5 16h10c4 0 4 6 0 5a2 2 0 0 1-2-2" />
+      </symbol>
+      <symbol id="path" viewBox="0 0 24 24">
+        <path d="M3 19C8 19 6 6 11 9s3 7 9-3" />
+        <circle cx="20" cy="5" r="2" />
+      </symbol>
+      <symbol id="cells" viewBox="0 0 24 24">
+        <ellipse cx="12" cy="12" rx="6" ry="10" transform="rotate(42 12 12)" />
+        <circle cx="11" cy="13" r="2" />
+      </symbol>
+      <symbol id="shape" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" />
+        <path fill="currentColor" d="M12 3a9 9 0 0 0 0 18z" />
+      </symbol>
+      <symbol id="home" viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 3 9" /></symbol>
+      <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="3.5" d="M8 5v14m8-14v14" /></symbol>
+      <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" d="M7 4v16l13-8z" /></symbol>
+    </svg>
+    <main>
+      <header>
+        <div class="top">
+          <span class="brand"
+            ><svg viewBox="0 0 30 30">
+              <circle cx="15" cy="15" r="12" />
+              <circle fill="currentColor" cx="15" cy="15" r="3" />
+              <ellipse cx="15" cy="15" rx="6" ry="14" transform="rotate(45 15 15)" />
+            </svg>
+            Vita Ignota</span
+          ><span class="division">Laboratorio</span> <span class="id">N° 2102206390</span
+          ><span id="api">···</span>
+        </div>
+        <div class="hero">
+          <h1>Anatomia <i>del moto</i></h1>
+          <button id="silhouette" aria-pressed="false">
+            <svg><use href="#shape" /></svg>Silhouette
+          </button>
+        </div>
+      </header>
+      <div class="plates">
+        <section>
+          <div class="cap">
+            <span>I.</span>
+            <h2>Sul terreno</h2>
+            <span class="meta" id="feet"></span>
+          </div>
+          <div class="frame earth">
+            <canvas id="land" aria-label="Insetto a sei zampe sul sasso, tre piante al vento"></canvas
+            ><canvas id="guides" aria-hidden="true"></canvas>
+          </div>
+          <div class="bar">
+            <button id="contact" aria-pressed="true">
+              <svg><use href="#prints" /></svg>Appoggi
+            </button>
+            <button id="wind" aria-pressed="true">
+              <svg><use href="#gust" /></svg>Vento
+            </button>
+            <button id="macro" aria-pressed="false">
+              <svg><use href="#focus" /></svg>Segui
+            </button>
+          </div>
+        </section>
+        <section>
+          <div class="cap">
+            <span>II.</span>
+            <h2>Al microscopio</h2>
+            <span class="meta" id="turn"></span>
+          </div>
+          <div class="frame glass">
+            <canvas
+              id="micro"
+              aria-label="Alga con due flagelli e tre batteri con le rispettive scie"
+            ></canvas>
+          </div>
+          <div class="bar">
+            <button id="trails" aria-pressed="true">
+              <svg><use href="#path" /></svg>Scie
+            </button>
+            <button id="agents" aria-pressed="true">
+              <svg><use href="#cells" /></svg>Organismi
+            </button>
+          </div>
+        </section>
+      </div>
+      <footer>
+        <div class="transport">
+          <button id="playback" aria-label="Pausa" disabled>
+            <svg><use href="#pause" /></svg>
+          </button>
+          <button id="restart" aria-label="Ricomincia" title="Ricomincia">
+            <svg><use href="#home" /></svg>
+          </button>
+        </div>
+        <output id="time">00,00 <span>/ 20 s</span></output>
+        <div class="ruler">
+          <input
+            type="range"
+            id="scrub"
+            min="0"
+            max="20"
+            value="0"
+            step="0.01"
+            aria-label="Tempo in secondi"
+          />
+        </div>
+        <div class="speeds" role="group" aria-label="Velocità">
+          <button id="slow" aria-pressed="false" title="Un quarto della velocità">0,25×</button
+          ><button id="real" aria-pressed="true" title="Velocità normale">1×</button>
+        </div>
+      </footer>
+      <p role="alert" hidden></p>
+    </main>
+    <script type="module" src="./lab.ts"></script>
+  </body>
+</html>

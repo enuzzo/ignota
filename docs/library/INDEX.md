@@ -15,6 +15,7 @@ number from it lands in code.
 
 | File | Topic | Owner of the code it touches |
 |---|---|---|
+| [procedural-motion.md](procedural-motion.md) | Planted feet, travelling gusts and free swimmers in a seekable 20 second test | tools/motion-lab |
 | [incidental-life.md](incidental-life.md) | Surface wear, attached grains, gusts and occasional visitors (proposal) | flora/materials.ts, creature/micro.ts, main.ts |
 | [micro-motion.md](micro-motion.md) | SEM valve and low Reynolds number motion for live preparations | micro/sem.ts, micro/valve.ts |
 | [jellyfish-swimming.md](jellyfish-swimming.md) | Bell pulsation, rowing vs jetting, vortex rings, tentacle drag | motion (Fable fauna session) |

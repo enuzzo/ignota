@@ -427,3 +427,12 @@ the existing deployment permissions and archive checksum.
   the tiny grazer on silica. Keep strand length, amplitude, neighbour
   lag and attachment to the moving surface intact. The body, inclusions,
   magnification and reduced motion retain their existing clocks.
+
+### 2026-12-13 | A seekable movement study
+
+- Keep the [20 second lab](library/procedural-motion.md) outside the production
+  entry point. Sample world-space footholds, delayed plant motion and four
+  independent tracks at the same time so a backward seek reproduces the pose.
+  Test a broad gust on peripheral vegetation first. Keep the approved cilia,
+  fish and jellyfish clocks intact. A walk on unknown ground still needs real
+  surface contacts, and the paired beat belongs to a free swimmer.
