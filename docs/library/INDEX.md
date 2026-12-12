@@ -15,6 +15,7 @@ number from it lands in code.
 
 | File | Topic | Owner of the code it touches |
 |---|---|---|
+| [micro-motion.md](micro-motion.md) | SEM valve and low Reynolds number motion for live preparations | micro/sem.ts, micro/valve.ts |
 | [jellyfish-swimming.md](jellyfish-swimming.md) | Bell pulsation, rowing vs jetting, vortex rings, tentacle drag | motion (Fable fauna session) |
 | [marine-locomotion.md](marine-locomotion.md) | Body waves (anguilliform to thunniform), ribbon fins, flatworm margins, ctenophore comb rows, secondary motion | motion, plans.ts, frill.ts |
 | [terrestrial-gaits.md](terrestrial-gaits.md) | Hexapod gaits, Cruse's rules, IK, myriapods, caterpillars, snails, worms, antennae | motion, plans.ts (new legs.ts) |

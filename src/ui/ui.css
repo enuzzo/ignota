@@ -173,3 +173,56 @@ body.sheet #sheet > * { opacity: 1; transition-delay: 0.25s; }
 #full .out { display: none; }
 body.full #full .in { display: none; }
 body.full #full .out { display: inline; }
+
+#biome {
+  position: absolute; top: 5px; right: 51px; display: flex; align-items: center;
+  height: 44px; white-space: nowrap; font-size: 0; padding: 0 12px;
+  background: #10141bd9; color: #f4f1ea; border: 1px solid #ffffff90;
+}
+#new kbd { display: none; }
+#biome select {
+  appearance: none; font: 14px var(--mono); border: none; color: inherit;
+  background: transparent; padding: 0 0 0 24px; height: 44px; cursor: pointer;
+}
+#biome option { color: CanvasText; background: Canvas; }
+#biome::after {
+  content: ''; position: absolute; left: 16px; width: 7px; height: 7px;
+  border: solid currentColor; border-width: 0 1px 1px 0; transform: translateY(-2px) rotate(45deg); pointer-events: none;
+}
+#biome.tag { background: var(--paper); color: var(--paper-ink); border: 0; }
+@media (max-width: 640px) {
+  #biome { top: -49px; right: auto; left: 0; }
+}
+@media (max-width: 380px) {
+  #acts { gap: 2px; }
+  #lens { gap: 2px; left: 12px; }
+  #lens i { margin-left: 3px; }
+}
+
+#scale, .sem #lens { display: none; }
+.sem #scale {
+  display: block; left: calc(var(--m) + 34px); bottom: var(--m);
+  text-align: center; font-size: 12px; white-space: nowrap; padding-bottom: 4px;
+  border-bottom: 3px solid currentColor; text-shadow: 0 1px 3px #000;
+}
+@media (max-width: 640px) {
+  .sem #scale { bottom: calc(var(--m) + 72px); left: calc(var(--m) + 10px); }
+}
+.sem { --soft: #f5f7fa; --faint: #ffffff80; }
+.sem #acts button:not(.nov) .g { background: #10141bb8; }
+.sem #readout, .sem #label { text-shadow: 0 1px 4px #000; }
+
+/* The finder stays legible over mixed terrain and through close focus. */
+:root.day #readout, :root.day #label, :root.day #lens {
+  color: #fffaf0; --ink: #fffaf0; --soft: #fffaf0; text-shadow: 0 1px 4px #000, 0 0 12px #161005bb;
+}
+:root.day #acts button:not(.nov) .g { background: #13171a88; color: #fffaf0; border-color: #ffffff65; }
+#name { font-style: italic; }
+#biome select { field-sizing: content; min-width: 10ch; }
+@media (max-width: 640px) {
+  #name { font-size: clamp(26px, 8vw, 36px); }
+  .sem #scale { bottom: calc(var(--m) + 121px); }
+}
+#kind:empty { display: none; }
+#acts button:not(.nov) .g { background: #10141b9c; color: #faf8ed; border-color: #ffffff70; }
+#label, #readout { text-shadow: 0 1px 5px #000a; }

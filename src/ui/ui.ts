@@ -22,14 +22,14 @@ export interface Specimen {
   name: string;
   seeds: readonly number[];
   night: boolean;
-  habitat: 'aquatic' | 'terrestrial';
+  habitat: import('../genome/genome').HabitatKind;
 }
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 export const plateNumber = (seeds: readonly number[]) => String(seeds[0]).padStart(6, '0');
 /** The habitat as a naturalist's label writes it. */
-export const habitatWord = (h: Specimen['habitat']) => (h === 'terrestrial' ? 'terrestris' : 'aquatica');
+export const habitatWord = (h: Specimen['habitat']) => h === 'micro' ? 'microscopica' : (h === 'terrestrial' ? 'terrestris' : 'aquatica');
 /** One decimal under ten, whole numbers above, as a lens barrel or a camera body prints them. */
 const fNumber = (n: number) => (n < 10 ? n.toFixed(1).replace(/\.0$/, '') : String(Math.round(n)));
 /**
@@ -46,7 +46,7 @@ export const lensLine = () => {
 /** Refreshes the lens line as the magnification changes (called every frame, writes only on change). */
 export function showLens() {
   const line = $('lensline');
-  const text = lensLine();
+  const text = lensState.m < 1 ? '' : lensLine().split(' · ').slice(2).join(' · ');
   if (line && line.textContent !== text) line.textContent = text;
 }
 const kindOf = (seeds: readonly number[]) => (seeds.length === 1 ? `sp. ${seeds[0]}` : `hybr. ${seeds[0]} × ${seeds[1]}`);
@@ -57,19 +57,20 @@ export function setSpecimen(s: Specimen) {
   $('number').textContent = number;
   $('plate').textContent = `TAB. ${s.seeds.join(' × ')}`;
   $('plateno').textContent = `N° ${number}`;
-  $('kind').textContent = kindOf(s.seeds);
+  $('kind').textContent = s.seeds.length > 1 ? kindOf(s.seeds) : '';
   $('caption').textContent = s.name;
   $('captionsub').textContent = `${kindOf(s.seeds)} · hab. ${habitatWord(s.habitat)}`;
   $('hab').textContent = habitatWord(s.habitat).toUpperCase();
   $('habitat').textContent = habitatWord(s.habitat);
   const name = $('name');
+  document.title = s.name + " · " + kindOf(s.seeds) + " · Vita Ignota";
   if (name.textContent === s.name) return;
   name.textContent = s.name;
   const label = $('label');
   label.classList.remove('fresh');
   void label.offsetWidth;
   label.classList.add('fresh');
-  document.title = `${s.name} · Vita Ignota`;
+
 }
 
 export function showReticle(x: number, y: number) {
@@ -164,8 +165,9 @@ export function initUi(actions: Actions) {
   document.addEventListener('webkitfullscreenchange', markFull);
 
   window.addEventListener('keydown', (e) => {
-    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.target instanceof HTMLSelectElement || e.metaKey || e.ctrlKey || e.altKey) return;
     const k = e.key.toLowerCase();
+    if (body.classList.contains('sem') && ['f','[',']'].includes(k)) return;
     if (k === ' ') { e.preventDefault(); actions.newSpecies(); }
     else if (k === 'x') actions.cross();
     else if (k === 's') still();

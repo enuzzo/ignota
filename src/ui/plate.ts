@@ -7,8 +7,15 @@ import { habitatWord, lensLine, plateNumber, type Specimen } from './ui';
 const PAPER = '#ebe5d6', INK = '#1d1b17', SOFT = 'rgba(29, 27, 23, 0.55)';
 
 export async function composePlate(picture: CanvasImageSource & { width: number; height: number }, s: Specimen): Promise<Blob | null> {
+  const instrument = s.habitat === 'micro' ? document.getElementById('lensline')!.textContent : lensLine();
   const w = picture.width, h = picture.height;
   const unit = Math.max(w, h) / 1000;
+  const narrow = w < h * 0.75;
+  // Capture the calibration before awaiting fonts. The user may already be
+  // looking at a different seed when the plate is ready.
+  const bar = document.getElementById('scale')!;
+  const span = bar.getBoundingClientRect().width * w / innerWidth;
+  const scale = bar.textContent ?? '';
   const side = Math.round(34 * unit), top = Math.round(70 * unit), foot = Math.round(150 * unit);
   const canvas = document.createElement('canvas');
   canvas.width = w + side * 2;
@@ -40,19 +47,31 @@ export async function composePlate(picture: CanvasImageSource & { width: number;
   spaced(`TAB. ${s.seeds.join(' × ')}`, side, headY, 'left', 1.8 * unit);
   spaced(`N° ${number}`, canvas.width - side, headY, 'right', 1.8 * unit);
   g.fillStyle = INK;
-  spaced('VITA IGNOTA', canvas.width / 2, headY, 'center', 4.4 * unit);
+  if (!narrow || s.seeds.length === 1) spaced('VITA IGNOTA', canvas.width / 2, headY, 'center', 4.4 * unit);
 
   g.font = italic(17);
   g.fillStyle = 'rgba(243, 239, 228, 0.92)';
-  g.fillText('Fig. 1', side + 18 * unit, top + h - 16 * unit);
+  if (s.habitat === 'micro') {
+    g.font = mono(13);
+    g.fillText(scale, side + 18 * unit, top + h - 27 * unit);
+    g.fillRect(side + 18 * unit, top + h - 19 * unit, span, 3 * unit);
+  } else {
+    g.fillText('Fig. 1', side + 18 * unit, top + h - 16 * unit);
+  }
 
   g.fillStyle = INK;
   g.font = italic(40);
-  g.fillText(s.name, side, top + h + 62 * unit);
+  g.fillText(s.name, side, top + h + 62 * unit, w);
   g.font = mono(11);
   g.fillStyle = SOFT;
   const kind = s.seeds.length === 1 ? `sp. ${s.seeds[0]}` : `hybr. ${s.seeds[0]} × ${s.seeds[1]}`;
-  spaced(`${kind} · hab. ${habitatWord(s.habitat)} · ${lensLine()}`, side, top + h + 98 * unit, 'left', 1.1 * unit);
+  const identity = `${kind} · hab. ${habitatWord(s.habitat)}`;
+  if (narrow) {
+    spaced(identity, side, top + h + 96 * unit, 'left', 0.6 * unit);
+    spaced(instrument, side, top + h + 119 * unit, 'left', 0.6 * unit);
+  } else {
+    spaced(`${identity} · ${instrument}`, side, top + h + 98 * unit, 'left', 1.1 * unit);
+  }
 
   return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.94));
 }

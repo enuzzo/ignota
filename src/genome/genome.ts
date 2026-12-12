@@ -9,7 +9,7 @@ import { drawFor, mixSeeds, type Draw } from './hash';
 export type CoverKind = 'tentacle' | 'club' | 'cilia' | 'frond';
 export type PatternKind = 'bands' | 'spots' | 'veins' | 'dip';
 export type Harmony = 'analogous' | 'complement' | 'triad' | 'mono';
-export type HabitatKind = 'aquatic' | 'terrestrial';
+export type HabitatKind = 'aquatic' | 'terrestrial' | 'micro';
 export type GaitKind = 'undulate' | 'jet' | 'drift';
 
 export interface BodyGene {
@@ -146,7 +146,7 @@ export const ABYSS_DAY = 0.22;
 
 /** Whether an animal wears the abyssal look (palette.ts): aquatic only. */
 export function abyssal(genome: Pick<Genome, 'palette' | 'habitat'>): boolean {
-  if (genome.habitat.kind === 'terrestrial') return false;
+  if (genome.habitat.kind !== 'aquatic') return false;
   return genome.palette.abyss < (genome.palette.night ? ABYSS_SHARE : ABYSS_DAY);
 }
 
@@ -394,7 +394,7 @@ const paletteGene = (d: Draw): PaletteGene => ({
 const habitatGene = (d: Draw, seed: number): HabitatGene => {
   const land = d.unit('land');
   return {
-    kind: seed > AQUATIC_SEEDS && land < LAND_SHARE ? 'terrestrial' : 'aquatic',
+    kind: seed >= MICRO_FIRST ? 'micro' : seed > AQUATIC_SEEDS && land < LAND_SHARE ? 'terrestrial' : 'aquatic',
     murk: d.range('murk', 0.25, 1),
     current: d.range('current', 0.4, 1),
     land,
@@ -453,8 +453,20 @@ const planGene = (d: Draw): PlanGene => ({
  */
 export const SEED_MAX = 9999999;
 
-export function newSeed(): number {
-  return 1 + Math.floor(Math.random() * SEED_MAX);
+// The old decoder accepted nine digits, including manually composed links.
+export const MICRO_FIRST = 1_000_000_000;
+export const MICRO_LAST = 1_999_999_999;
+export const BIOMES = ['aquatic', 'terrestrial', 'micro', 'both', 'all'] as const;
+export type Biome = typeof BIOMES[number];
+
+export function newSeed(filter: Biome = 'both'): number {
+  if (filter === 'micro' || (filter === 'all' && Math.random() < 1 / 3)) {
+    return MICRO_FIRST + Math.floor(Math.random() * (MICRO_LAST - MICRO_FIRST + 1));
+  }
+  for (;;) {
+    const seed = 1 + Math.floor(Math.random() * SEED_MAX);
+    if (filter === 'both' || filter === 'all' || habitatGene(drawFor(seed, 'habitat'), seed).kind === filter) return seed;
+  }
 }
 
 /** The species of a seed. */
@@ -551,7 +563,7 @@ export function toHash(genome: Genome): string {
 /** Reads a link fragment; null if it names no creature. Accepts "x" or "×" between seeds. */
 export function fromHash(hash: string): Genome | null {
   const text = decodeURIComponent(hash.replace(/^#/, '')).trim();
-  const match = /^(\d{1,9})(?:\s*[x×]\s*(\d{1,9}))?$/i.exec(text);
+  const match = /^(\d{1,9}|1\d{9})(?:\s*[x×]\s*(\d{1,9}|1\d{9}))?$/i.exec(text);
   if (!match) return null;
   const a = Number(match[1]);
   if (match[2] === undefined) return fromSeed(a);
