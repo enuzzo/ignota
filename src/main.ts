@@ -236,9 +236,16 @@ function measureFraming(direction: Vector3) {
   const width = aspect * height;
   // The rest outline misses the moving fin crest. Leave space for it
   // and the specimen label on a tall phone, without reducing macro reach.
-  const clearance = creature.family === 'umbra' && aspect < .8 ? .68 : .89;
+  const fish = creature.family === 'pisces';
+  let clearance = creature.family === 'umbra' && aspect < .8 ? .68 : .89;
+  if (fish) {
+    // Short windows put the habitat controls in a second column. Fit the
+    // snout inside their actual edge with a little room for a bank.
+    const edge = document.getElementById('biome')?.offsetLeft ?? innerWidth;
+    clearance = Math.max(.5, Math.min(.8, 2 * edge / innerWidth - 1.045));
+  }
   const roomX = Math.min(1.23, width * clearance);
-  const roomY = Math.min(1.21, height * 0.86);
+  const roomY = Math.min(1.21, height * (fish ? .76 : .86));
   const need = Math.max(2 * Math.max(-x0, x1) / roomX, 2 * Math.max(-y0, y1) / roomY, creature.size * 0.5);
   frameReach = (need * lens.fill) / 2;
 }

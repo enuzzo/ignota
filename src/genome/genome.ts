@@ -245,6 +245,7 @@ export const PLAN_FORMS: readonly [number, PlanKind][] = [
  */
 export interface PlanGene {
   umbra?: boolean;
+  pisces?: boolean;
   /** The donor's seed identifies the family table on crosses involving a 212 specimen. */
   microSeed?: number;
   /** Read against PLAN_FORMS. */
@@ -462,6 +463,7 @@ export const LIVE_FIRST = 2_100_000_000;
 export const MICROBE_FIRST = 2_120_000_000;
 export const isMicrobeSeed = (seed: number) => seed >= MICROBE_FIRST && seed < MICROBE_FIRST + 10_000_000;
 const UMBRA_FIRST = 2_000_000_000;
+export const PISCES_FIRST = 2_020_000_000;
 export const MICRO_LAST = 1_999_999_999;
 export const BIOMES = ['aquatic', 'terrestrial', 'micro', 'both', 'all'] as const;
 export type Biome = typeof BIOMES[number];
@@ -476,7 +478,11 @@ export function newSeed(filter: Biome = 'both'): number {
   if (filter !== 'terrestrial' && Math.random() < .012) return UMBRA_FIRST + Math.floor(Math.random() * 10_000_000);
   for (;;) {
     const seed = 1 + Math.floor(Math.random() * SEED_MAX);
-    if (filter === 'both' || filter === 'all' || habitatGene(drawFor(seed, 'habitat'), seed).kind === filter) return seed;
+    const kind = habitatGene(drawFor(seed, 'habitat'), seed).kind;
+    if (filter !== 'both' && filter !== 'all' && kind !== filter) continue;
+    // Replace only aquatic draws so the land and microscope shares stay intact.
+    if (kind === 'aquatic' && Math.random() < .07) return PISCES_FIRST + Math.floor(Math.random() * 10_000_000);
+    return seed;
   }
 }
 
@@ -491,7 +497,7 @@ export function fromSeed(seed: number): Genome {
     g.plan.umbra = true;
     return g;
   }
-  return {
+  const g: Genome = {
     seeds: [seed],
     body: bodyGene(drawFor(seed, 'body')),
     cover: coverGene(drawFor(seed, 'cover')),
@@ -502,6 +508,13 @@ export function fromSeed(seed: number): Genome {
     organs: organGene(drawFor(seed, 'organs')),
     plan: planGene(drawFor(seed, 'plan')),
   };
+  if (seed >= PISCES_FIRST && seed < PISCES_FIRST + 10_000_000) {
+    g.habitat.kind = 'aquatic';
+    g.plan.form = .105;
+    g.plan.pisces = true;
+    g.move.gait = 'undulate';
+  }
+  return g;
 }
 
 /** Blends the numeric fields of two genes at `t`; other fields come from the nearer parent. */
@@ -550,13 +563,17 @@ export function cross(a: number, b: number): Genome {
   // proportions may still blend.
   const habitat = inherit('habitat', ga.habitat, gb.habitat);
   const microCross = habitat.kind === 'micro' && (isMicrobeSeed(a) || isMicrobeSeed(b));
+  const fishCross = ga.plan.pisces || gb.plan.pisces;
   let donor = d.unit('plan') < 0.5 ? ga : gb;
-  // Only a microscopic parent has a family that can be expressed on a slide.
-  if (microCross && donor.habitat.kind !== 'micro') donor = ga.habitat.kind === 'micro' ? ga : gb;
+  // A family from a different habitat cannot be read against this plan table.
+  if ((microCross || fishCross) && donor.habitat.kind !== habitat.kind) donor = ga.habitat.kind === habitat.kind ? ga : gb;
   const planParent = donor.plan;
   // The family and its alteration come with the form, for the same reason.
   const plan = { ...inherit('plan.shape', ga.plan, gb.plan), form: planParent.form, family: planParent.family, umbra: planParent.umbra, oddity: planParent.oddity };
   if (microCross) plan.microSeed = donor.seeds[0];
+  if (fishCross) plan.pisces = planParent.pisces;
+  const move = inherit('move', ga.move, gb.move);
+  if (plan.pisces) move.gait = 'undulate';
   // The livery family and the organs' treatment come whole from one parent: a blended unit
   // would land on a third family.
   const pattern = inherit('pattern', ga.pattern, gb.pattern);
@@ -570,7 +587,7 @@ export function cross(a: number, b: number): Genome {
     pattern,
     palette,
     habitat,
-    move: inherit('move', ga.move, gb.move),
+    move,
     organs,
     plan,
   };
@@ -590,7 +607,7 @@ export function toHash(genome: Genome): string {
 export function fromHash(hash: string): Genome | null {
   const text = decodeURIComponent(hash.replace(/^#/, '')).trim();
   const seeds = text.split(/[x×]/i, 3).map(s => s.trim());
-  // Ten-digit IDs are reserved for valves, Umbra, plankton and microbes.
-  if (seeds.length > 2 || !seeds.every(s => /^(\d{1,9}|1\d{9}|2(?:00|10|12)\d{7})$/.test(s))) return null;
+  // Ten-digit IDs are reserved for valves, Umbra, Pisces, plankton and microbes.
+  if (seeds.length > 2 || !seeds.every(s => /^(\d{1,9}|1\d{9}|2(?:00|02|10|12)\d{7})$/.test(s))) return null;
   return seeds.length === 1 ? fromSeed(Number(seeds[0])) : cross(Number(seeds[0]), Number(seeds[1]));
 }

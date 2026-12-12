@@ -1,4 +1,11 @@
-import { fromSeed, isMicrobeSeed, newSeed, planOf, planPlace, MICRO_FIRST, MICRO_LAST, LIVE_FIRST, type Biome, type Genome } from './genome';
+import { fromSeed, isMicrobeSeed, newSeed, planOf, planPlace, MICRO_FIRST, MICRO_LAST, LIVE_FIRST, PISCES_FIRST, type Biome, type Genome } from './genome';
+
+// The four quarters of plan.family are frozen in link order for Pisces.
+const fishForms = ['sail', 'wing', 'ribbon', 'moon'] as const;
+export type FishForm = typeof fishForms[number];
+export function fishForm(g: Genome): FishForm {
+  return fishForms[Math.floor(g.plan.family * fishForms.length)];
+}
 
 // Each slot occupies a sixth of plan.family in the 212 namespace. Frozen in link order.
 const microbeForms = ['phage', 'capsid', 'spindle', 'chain', 'rod', 'helix'] as const;
@@ -9,7 +16,7 @@ export const collections = {
   aquatic: {
     cephalopods: 'Cephalopoda', umbra: 'Umbra', veiled: 'Velata', angel: 'Angelus', siphon: 'Siphonophora', radiolarian: 'Radiolaria',
     curler: 'Caudata', ammonite: 'Ammonita', knot: 'Nodus', serpulid: 'Serpula',
-    swimmer: 'Natantia', velifer: 'Velifera', tube: 'Actinia', bell: 'Medusae', trumpet: 'Tuba', urchin: 'Echinus',
+    swimmer: 'Natantia', velifer: 'Velifera', pisces: 'Pisces', tube: 'Actinia', bell: 'Medusae', trumpet: 'Tuba', urchin: 'Echinus',
     frond: 'Frondes', basket: 'Corbis', crinoid: 'Crinoidea',
   },
   terrestrial: { lantern: 'Luciflora', tuft: 'Plumosa', maw: 'Unciniloba', sporangia: 'Sporifera' },
@@ -35,7 +42,7 @@ export function category(g: Genome): string {
   const plan = planOf(g);
   switch (plan) {
     case 'flora': return ['lantern','lantern','tuft','tuft','lantern','tuft','maw','maw'][Math.floor(p*8)];
-    case 'swimmer': return p >= .2 && p < .5 ? 'velifer' : 'swimmer';
+    case 'swimmer': return g.plan.pisces ? 'pisces' : p >= .2 && p < .5 ? 'velifer' : 'swimmer';
     case 'drifter': return g.plan.umbra ? 'umbra' : f < .45 ? 'radiolarian' : f < .8 ? 'siphon' : f < .9 ? 'veiled' : 'angel';
     case 'spiral': return f < .3 ? 'curler' : f < .55 ? 'ammonite' : f < .8 ? 'knot' : 'serpulid';
     case 'frond': return f < .5 ? 'frond' : f < .75 ? 'basket' : 'crinoid';
@@ -50,6 +57,7 @@ export function draw(b: Biome, family: string) {
   if (!group) return fromSeed(newSeed(b));
   if (family === 'cephalopods') family = Math.random() < .5 ? 'umbra' : 'veiled';
   if (family === 'umbra') return fromSeed(2_000_000_000 + Math.floor(Math.random()*10_000_000));
+  if (family === 'pisces') return fromSeed(PISCES_FIRST + Math.floor(Math.random()*10_000_000));
   if (family === 'valve') return fromSeed(MICRO_FIRST + Math.floor(Math.random()*(MICRO_LAST-MICRO_FIRST+1)));
   for (;;) {
     const candidate = fromSeed(newSeed(group[0] as Biome));

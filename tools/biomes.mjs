@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'vite';
 const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
 try {
-  const { BIOMES, fromSeed, fromHash, toHash, newSeed, cross, MICRO_FIRST, MICRO_LAST } =
+  const { BIOMES, fromSeed, fromHash, toHash, newSeed, cross, planOf, MICRO_FIRST, MICRO_LAST } =
     await vite.ssrLoadModule('/src/genome/genome.ts');
   const { specimenName } = await vite.ssrLoadModule('/src/genome/names.ts');
   for (const seed of [0, 1, 100405, 999999, 1000000, 1000071, 9999999, 10000000, 999999999, MICRO_FIRST, MICRO_LAST]) {
@@ -32,7 +32,39 @@ try {
     assert.match(name, /^Ignota [a-z]+$/);
     assert.equal(name, specimenName(fromHash(toHash(g)), plan, family));
   }
-  const { collections, category, draw, microForm } = await vite.ssrLoadModule('/src/genome/collection.ts');
+  const { collections, category, draw, microForm, fishForm } = await vite.ssrLoadModule('/src/genome/collection.ts');
+  const fish = [
+    [2020000015, 'sail', 'velidorsa'], [2020000002, 'wing', 'alipinna'],
+    [2020000000, 'ribbon', 'taeniura'], [2020000006, 'moon', 'lunipinnis'],
+    [2029999999, 'moon', 'lunipinnis'],
+  ];
+  for (const [id, form, epithet] of fish) {
+    const g = fromHash('#' + id);
+    assert.deepEqual(g, fromSeed(id));
+    assert.equal(toHash(g), '#' + id);
+    assert.equal(g.habitat.kind, 'aquatic');
+    assert.equal(planOf(g), 'swimmer');
+    assert.equal(g.plan.pisces, true);
+    assert.equal(g.move.gait, 'undulate');
+    assert.equal(category(g), 'pisces');
+    assert.equal(fishForm(g), form);
+    assert.equal(specimenName(g, planOf(g), category(g)), 'Ignota ' + epithet);
+    // A crossed plan keeps its parent family's interpretation of the form unit.
+    for (const other of [...fish.map(([seed]) => seed), 100405, 2000001685, 1000010, MICRO_FIRST, 2100000003, 2120000002]) {
+      const mate = fromSeed(other);
+      for (const child of [cross(id, other), cross(other, id)]) {
+        assert.deepEqual(fromHash(toHash(child)), child);
+        const donor = child.plan.family === g.plan.family ? g : mate;
+        assert.equal(child.habitat.kind, donor.habitat.kind);
+        assert.equal(category(child), category(donor));
+        assert.equal(child.plan.pisces, donor.plan.pisces);
+        if (child.plan.pisces) {
+          assert.equal(fishForm(child), fishForm(donor));
+          assert.equal(child.move.gait, 'undulate');
+        }
+      }
+    }
+  }
   const forms = new Set();
   for (let i = 0; i < 1000; i++) forms.add(category(fromSeed(newSeed('micro'))));
   assert.deepEqual(forms, new Set(Object.keys(collections.micro)));
@@ -90,9 +122,9 @@ try {
     assert.deepEqual(fromHash(toHash(child)), child);
     assert.deepEqual(fromHash('#' + a + '%20%C3%97%20' + b), child);
   }
-  for (const id of [2110000000,2119999999,2130000000]) {
+  for (const id of [2010000000,2019999999,2030000000,2099999999,2110000000,2119999999,2130000000]) {
     assert.equal(fromHash('#' + id),null);
     assert.equal(fromHash('#2120000000x' + id),null);
   }
-  console.log('Links, crosses, five draw filters, ten microscope families and deterministic epithets passed.');
+  console.log('Links, crosses, five draw filters, four fish forms, ten microscope families and deterministic epithets passed.');
 } finally { await vite.close(); }

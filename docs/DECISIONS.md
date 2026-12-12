@@ -393,3 +393,28 @@ the existing deployment permissions and archive checksum.
   fixed interior point under zoom and reserve the portrait tool strip
   when framing the slide. Use 1, 2 or 5 times a power of ten for the
   scale bar. Sizes are illustrative. See [visual sources](library/micro-motion.md).
+
+### 2026-12-12 | Pisces, one skin from the snout to the fork
+
+- Reserve 2020000000 to 2029999999. Read the four quarters of plan.family
+  as sail, wing, ribbon and moon in that order. Give Pisces a 7% chance
+  on ordinary aquatic draws after the Umbra draw. Preserve existing links,
+  including the family table used by a hybrid. A fish inherits lateral
+  swimming with its body plan.
+- [Procedural Fish Modeling](https://graphics.csie.ntust.edu.tw/pub/ProceduralFish/index.html)
+  suggested separating the outline controls. The
+  [sailfin tang](https://www.georgiaaquarium.org/animal/sailfin-tang/)
+  informed the deep dorsal and anal profiles. Generate both contours,
+  the lateral spread and the tail from the genome. No fitted images,
+  reference meshes or external code are needed.
+- Sweep one closed section down the body. A broad fold lifts from
+  each shoulder, tapers to a fluted edge and falls back into the same
+  flank. Vary the thickness, colour and amplitude of the stroke across
+  that fold. The early fork doubled back on itself. Shear it by height
+  and weld the leading pole, longitude seam and trailing lips before
+  calculating normals. Only the eyes need separate geometry.
+- The snout points along +X. Drive the wave along Z, with a small lift
+  on Y and a cubic increase in amplitude towards the tail. Delay the
+  bank as the fish steers. A touch on the +Z flank turns the head away
+  with positive yaw. Reserve more space for mobile framing and leave
+  the tap focus and macro controls intact.

@@ -35,6 +35,14 @@ Open [Umbra](https://enuzzo.github.io/ignota/?biome=aquatic#2000001685) or
 Zoom toward the eye to see the pupil change with the passing light. Tap the
 animal for a brief startle response. A second tap repositions macro focus.
 
+Pisces occupies seeds 2020000000 through 2029999999. Watch the dorsal sail of
+[*Ignota velidorsa*](https://enuzzo.github.io/ignota/?biome=aquatic&family=pisces#2020000041),
+the broad wings of [*I. alipinna*](https://enuzzo.github.io/ignota/?biome=aquatic&family=pisces#2020000043),
+the undulating crest of [*I. taeniura*](https://enuzzo.github.io/ignota/?biome=aquatic&family=pisces#2020000021)
+and the round flanks of [*I. lunipinnis*](https://enuzzo.github.io/ignota/?biome=aquatic&family=pisces#2020000006).
+Each fin grows out of a fold in the same skin. All four links keep the
+Pisces filter active for the next draw.
+
 The microscope keeps the original silica valves (1000000000 to 1999999999).
 A fictional grazer now travels above each valve. Living specimens use
 2100000000 to 2109999999, with three dark-field forms,

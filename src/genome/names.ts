@@ -1,5 +1,5 @@
 import { liveryKind, type Genome, type PlanKind } from './genome';
-import type { MicroForm } from './collection';
+import { fishForm, type MicroForm } from './collection';
 
 // Botanical Latin and coined compounds. The stem describes the actual body the
 // builder selected. The ending describes its colour pattern or diagnostic feature.
@@ -20,6 +20,7 @@ const families: Record<string, string> = {
 export function specimenName(g: Genome, plan: PlanKind | MicroForm, family = '') {
   const name = (word: string) => 'Ignota ' + word;
   const p = g.plan;
+  if (p.pisces) return name(({sail:'velidorsa', wing:'alipinna', ribbon:'taeniura', moon:'lunipinnis'})[fishForm(g)]);
   switch (plan) {
     case 'phage': return name(p.reach > .5 ? 'longicauda' : 'brevicauda');
     case 'capsid': return name(p.skirt > .5 ? 'verticillata' : 'clavigera');

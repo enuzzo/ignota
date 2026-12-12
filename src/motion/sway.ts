@@ -16,8 +16,10 @@ export const sway = {
   gaze: uniform(new Vector4(1, 0, 1, 0)),
   /** Amplitude of the ambient field, world units. */
   fieldAmp: uniform(0.1),
-  /** Stroke: (phase in radians, amplitude in world units, waves along the body, rad/s). */
   finRatio: uniform(2.5),
+  /** A fish holds its head steady and drives the tail across local Z. */
+  lateral: uniform(0),
+  /** Stroke: (phase in radians, amplitude in world units, waves along the body, rad/s). */
   stroke: uniform(new Vector4(0, 0.1, 1, 0)),
   /** Contraction: (clock in cycles, squeeze 0..1, lag from head to tail in cycles, end of refill). */
   pulse: uniform(new Vector4(0, 0, 0.5, 0.78)),
@@ -89,6 +91,7 @@ export interface MotionSpec {
 
 /** Sets the plan motions of the creature on stage (all off when `spec` is absent). */
 export function setMotion(spec: MotionSpec = {}) {
+  sway.lateral.value = 0;
   const a = spec.axis ?? [0, 1, 0];
   const b = spec.beat;
   sway.beat.value.set(b?.rate ?? 0, b?.around ?? 0, b?.along ?? 0, b?.amp ?? 0);
@@ -160,8 +163,10 @@ const perpTo = (v: N, a: N): N => {
 /** Stroke angle at `u` along the body (0 head, 1 tail), optionally seen `delay` radians late. */
 const strokeAngle = (u: N, delay: N = float(0)): N => u.mul(sway.stroke.z).mul(Math.PI * 2).sub(sway.stroke.x).add(delay);
 
-/** The tail swings wider than the head. */
-const strokeEnvelope = (u: N): N => float(0.22).add(u.mul(u).mul(0.78));
+/** A short, stiff forebody keeps the eyes and mouth together. The deepest
+ * bend of a fish occurs behind its shoulders, approaching the tail. */
+const strokeEnvelope = (u: N): N => select(sway.lateral.greaterThan(.5),
+  u.mul(u).mul(u).mul(.94).add(.06), float(.22).add(u.mul(u).mul(.78)));
 
 // Axial centres are common even on bodies with no curl. Give them a defined
 // direction before atan2, since a zero curl weight cannot cancel a NaN.
@@ -183,7 +188,9 @@ export const bodyPoint = Fn(([rest, u, centre, free]: N[]) => {
   const drift = fieldNode(p, sway.time).mul(sway.fieldAmp).mul(float(0.45).add(u.mul(0.55)));
   const angle = strokeAngle(u);
   const reach = sway.stroke.y.mul(strokeEnvelope(u));
-  const stroke = SIDE.mul(sin(angle)).add(UP.mul(sin(angle.add(1.1)).mul(0.3))).mul(reach);
+  const swing = sin(angle), lift = sin(angle.add(1.1));
+  const stroke = select(sway.lateral.greaterThan(.5), vec3(0, lift.mul(.12), swing),
+    vec3(0, swing, lift.mul(.3))).mul(reach);
   const beat = pulseShape(fract(sway.pulse.x.sub(u.mul(sway.pulse.z)))).mul(sway.pulse.y);
   const squeeze = beat.add(sway.retract.mul(0.16));
   // The muscular dome folds in first. The passive lip follows it later, travelling
@@ -289,7 +296,7 @@ function elementLean({ local, root, axis, params }: ElementInputs, length: N, su
   // Lag in this convention adds phase, and drag opposes the root velocity.
   const frequency = sway.stroke.w;
   const spring = rod(frequency, w0);
-  const whip = SIDE.mul(cos(strokeAngle(u, late.mul(frequency).add(spring.lag))))
+  const whip = select(sway.lateral.greaterThan(.5), UP, SIDE).mul(cos(strokeAngle(u, late.mul(frequency).add(spring.lag))))
     .mul(sway.stroke.y.mul(strokeEnvelope(u)).mul(frequency).mul(spring.gain).mul(2.4).div(sway.bodyLength));
   const drag = sway.flow.add(vec3(root.z.negate(), 0, root.x).mul(sway.response.y)).mul(0.8);
   // A touch sends a ring outwards from where the finger landed, parting the coat as it passes.

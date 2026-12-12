@@ -540,3 +540,58 @@ and the same command with 2120000025. Both the attached chain and the
 rolling helix held median 59.9 fps at scale 1 on Retina and portrait
 with both renderers. Means ranged from 59.3 to 60 fps. No browser errors.
 The portrait measurements use the Mac GPU and do not predict device fps.
+
+### 2026-12-12 | Pisces
+
+The four review specimens are 2020000041 (sail), 2020000043 (wing),
+2020000021 (ribbon) and 2020000006 (moon). Each link in the field guide
+starts with the Pisces filter. The early fork allowed faces to cross.
+Driving the sweep by the height of the web and welding the two lips
+removed those crossings in the following sample.
+
+- `node tools/pisces.mjs --rest {2020000000..2020000128}` inspected
+  129 specimens. Each had a single closed, consistently wound body with
+  61,312 triangles. The eyes are separate. The fins, including both
+  faces of each pectoral, belong to the body.
+- `node tools/pisces.mjs --dense` replayed the four fish above and
+  2020000022 for 305 poses including rest, a tap at four seconds and
+  recovery. No crossing pairs in the sample. The check uses the built
+  mesh and a CPU reconstruction of the vertex displacement. It excludes
+  pairs sharing a vertex and purely coplanar overlap.
+- `node tools/pisces-motion.mjs` passed 35,280 poses at 30, 60 and
+  120 Hz, including glides, eye lead, both touch directions, a hold
+  and the return to an unrelated species. `node tools/biomes.mjs`
+  checked the family filter, link round trips, names and hybrids.
+  `node tools/gaze.mjs`, typecheck and the Pages build also passed,
+  including 480 poses in the existing petal test.
+- Compared flank to membrane shading across 13.5 seconds per fish at
+  1152 by 720. The earlier bright spur and heavy stippling at the base
+  were distracting. Reduced the highlights, thinned the outer skin
+  and inspected the bank from both sides of the broadside view. The
+  underside of the pink wing darkens in silhouette but stays joined.
+  In the 960 by 600 view the second toolbar covered the tip of the
+  snout. The initial framing now measures that toolbar on layout.
+
+Automatic quality, `npm run bench -- --auto --phone --seed <id>` on
+Apple M4 Max. Figures below are mean fps and the final resolution
+multiplier. Every row held 59.9 fps median, high tier, 16.8 ms p99
+and zero browser errors. The portrait frame uses the same Mac GPU.
+
+| Frame and backend | 7978538 at 21cdc32 | 7978538 with Pisces | 2020000041 final |
+|---|---|---|---|
+| Retina WebGPU | 60.0 / 1 | 59.8 / 1 | 60.0 / 1 |
+| Retina WebGL2 | 59.9 / 1 | 59.7 / 1 | 60.0 / 1 |
+| Portrait WebGPU | 60.0 / 1 | 60.0 / 1 | 60.0 / 1 |
+| Portrait WebGL2 | 59.8 / 1 | 59.7 / 0.9 | 60.0 / 1 |
+
+The post-change run on 7978538 preceded the fish-only toolbar correction.
+The pacer used 90% resolution for that portrait WebGL2 run. The fish
+stayed at full scale in all four cases before and after that correction.
+No physical M1 or iPhone measurements here.
+
+Isolated headless Chrome and WebKit rendered all four links on WebGPU
+and WebGL2 with no browser errors. Checked the 960 by 600 desktop
+composition in Chrome and the portrait layout in both engines. On
+Chrome, verified the tap reticle, pinch and wheel zoom, orbit, family
+picker, another draw within Pisces and a return to 7978538. The
+portrait check emulates a touch viewport on macOS.

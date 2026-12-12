@@ -547,3 +547,73 @@ export function umbraMaterial() {
   skin(m,relief(p,length(fwidth(p)),float(1)).mul(micro.close.mul(.55).add(.16)),s=>s,filmAt(cloudy));
   return m;
 }
+
+// The four fins and the caudal fan are regions of the same skin. The
+// thickness and the wave envelope both vanish smoothly into the flank.
+export function fishMaterial(): FleshMaterial {
+  const material = flesh();
+  const along = attribute('along', 'vec2') as N;
+  const part = attribute('part', 'vec2') as N;
+  const aux = attribute('aux', 'vec4') as N;
+  const centre = attribute('centre', 'vec3') as N;
+  const u = along.x, lat = along.y, membrane = aux.x;
+  const rest = Fn(() => {
+    const phase = u.mul(10.3).sub(sway.stroke.x).add(membrane.mul(1.4));
+    const flap: N = sin(phase).mul(aux.z);
+    const ripple: N = sin(phase.add(1.3)).mul(aux.w);
+    const n = attribute('normal', 'vec3') as N;
+    const slope = flap.mul(1.7).mul((positionGeometry as N).z.sign());
+    normalLocal.assign(normalize(n.sub(vec3(0, n.z.mul(ripple.mul(1.9)).mul(lat), n.y.mul(slope)))));
+    return positionGeometry.add(vec3(0, flap, ripple));
+  })();
+  material.positionNode = bodyPoint(rest, u, centre, part.x);
+  const p = positionGeometry as N;
+  const coarse = drift(positionGeometry);
+  const grain = mx_noise_float(p.mul(56)) as N;
+  const px = length(fwidth(p));
+  const facing = abs(dot(normalView, positionViewDirection));
+  const fresnel = float(1).sub(facing).pow(2);
+  const flank = float(1).sub(membrane);
+  const waist = smoothstep(.12,.33,u).mul(float(1).sub(smoothstep(.63,.8,u)));
+  // Irregular transverse bars break into two chains of pearl ocelli.
+  const high = p.y.mul(1.75);
+  const longitude = u.mul(9.6).add(high.mul(.56)).sub(high.mul(high).mul(.41)).add(coarse.mul(.32));
+  const stripe = cos(longitude.mul(6.283));
+  const bar = smoothstep(.1,.83,stripe).mul(waist);
+  const chain = waist.mul(smoothstep(.44,.582,u));
+  const eyelets = vec3(longitude.fract().sub(.5), high.add(.183).mul(1.62).add(coarse.mul(.16)), 0).length();
+  const ring = smoothstep(.12,.17,eyelets).mul(float(1).sub(smoothstep(.18,.239,eyelets))).mul(chain);
+  const bead = float(1).sub(smoothstep(.052,.112,eyelets)).mul(chain);
+  const scales = sin(u.mul(317).add(high.mul(4)).add(cos(high.mul(55).add(coarse.mul(12))).mul(.89)));
+  const shell = smoothstep(.73,.99,scales).mul(float(1).sub(smoothstep(.011,.038,px)));
+  const rays = cos(aux.y.mul(Math.PI*2));
+  const thread = smoothstep(.53,.97,rays).mul(float(1).sub(smoothstep(.24,.55,fwidth(aux.y))));
+  const rim = smoothstep(.957,.998,membrane);
+  const pearl = livery.pale as N;
+  const belly = smoothstep(.14,.94,lat.negate()).mul(.63);
+  const flankTone = mix(look.skin as N, look.mark as N, bar.mul(.51).add(belly).clamp(0,1));
+  const stars = smoothstep(.412,.626,mx_noise_float(p.mul(39).add(coarse))).mul(.5);
+  const spots = mix(flankTone, look.tip as N, ring.mul(.86).add(stars));
+  const glass = mix(look.mark as N, look.water as N, float(.46).add(membrane.mul(.37)));
+  const silk = mix(glass, look.tip as N, rim.mul(.57));
+  const pigment = mix(spots, silk, smoothstep(.035,.83,membrane));
+  const silver = thread.mul(membrane).mul(.31).add(bead.mul(flank)).add(shell.mul(waist).mul(flank).mul(.112));
+  const base = mix(pigment, pearl, silver.clamp(0,1));
+  const cheek = smoothstep(.057,.203,u).mul(float(1).sub(smoothstep(.197,.301,u)));
+  const flecks = smoothstep(.31,.62,grain).mul(cheek);
+  const tinge = mix(base, pearl, flecks.mul(.79));
+  material.colorNode = seeThrough(tinge, flank).mul(grain.mul(.22).add(coarse.mul(.27)).add(.88));
+  material.roughnessNode = coarse.mul(.14).add(.49);
+  material.radiusNode = part.y;
+  material.glowNode = (look.translucency as N).mul(membrane.mul(.84).add(.59));
+  material.aoNode = (attribute('shade', 'float') as N).mul(.85).add(.15);
+  const luminous = (look.tip as N).mul(rim.mul(.124).add(ring.mul(.12)))
+    .add(pearlescence(pearl, bead.mul(flank), membrane, thread, fresnel));
+  material.emissiveNode = luminous.add(photophoreLight(positionGeometry, px).mul(.46));
+  skin(material, relief(positionGeometry, px, float(1)).mul(.64), g => g, filmAt(coarse));
+  return material;
+}
+
+function pearlescence(pearl: N, bead: N, membrane: N, thread: N, fresnel: N) {
+  return pearl.mul(bead.mul(.85).add(thread.mul(membrane).mul(.122)).add(fresnel.mul(.085)));
+}

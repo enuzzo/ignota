@@ -49,10 +49,11 @@ export class Behaviour {
   private yaw = 0;
   private yawRate = 0;
   private yawKick = 0;
-  private pitch = 0;
+  private bank = 0;
   private tapAge = 99;
   private readonly gaze?: Gaze;
   private born = 0;
+  private readonly fish: boolean;
   private readonly baseYaw: number;
   private readonly heading = new Vector3();
   private readonly axis = new Vector3();
@@ -71,11 +72,12 @@ export class Behaviour {
       { mode: 'swim', size: genome.body.length },
     private readonly random: () => number = Math.random,
   ) {
+    this.fish = body.family === 'pisces';
     if (body.mode !== 'rooted' && body.landmarks?.length) {
       this.gaze = new Gaze(genome.seeds[0], body.family === 'curler');
     }
     // Seen three-quarters on, head towards the key light.
-    this.baseYaw = 0.5;
+    this.baseYaw = this.fish ? 0 : 0.5;
     this.yaw = this.baseYaw;
     // The pose it is born in, so the camera can frame it before the first frame.
     this.euler.set(body.mode === 'rooted' ? 0.32 : 0, this.yaw, 0);
@@ -92,9 +94,11 @@ export class Behaviour {
     if (shy > 0.25) {
       this.mood = 'startle';
       this.moodLeft = MOODS.startle.min + (MOODS.startle.max - MOODS.startle.min) * shy;
-      // Turn away from the side that was touched.
-      this.yawKick = (this.body.ribbonFins ? .48 : 1) * (point.z >= 0 ? -1 : 1) * (0.6 + shy * 0.9);
-      if (!sway.bell.value.x) this.squeeze = Math.max(this.squeeze, (this.body.ribbonFins ? .17 : .5) * shy);
+      // On a fish the head points along +X. A positive yaw turns it away
+      // from a touch on the +Z flank. The body bends without a sudden pinch.
+      const kick = this.fish ? -.48 : this.body.ribbonFins ? .48 : 1;
+      this.yawKick = kick * (point.z >= 0 ? -1 : 1) * (0.6 + shy * 0.9);
+      if (!this.fish && !sway.bell.value.x) this.squeeze = Math.max(this.squeeze, (this.body.ribbonFins ? .17 : .5) * shy);
     }
   }
 
@@ -115,23 +119,28 @@ export class Behaviour {
     if ((this.moodLeft -= dt) <= 0) this.nextMood();
     const mood = MOODS[this.mood];
     // Fade in from stillness at birth; a startle is followed at once, the rest unhurriedly.
-    const wake = Math.min(1, this.born / 2.5);
-    const follow = 1 - Math.exp(-dt / (this.mood === 'startle' ? 0.12 : 1.1));
+    const wake = Math.min(1, this.born / (this.fish ? 1.15 : 2.5));
+    const follow = 1 - Math.exp(-dt / (this.mood === 'startle' ? 0.12 : this.fish ? .68 : 1.1));
     const bell = sway.bell.value.x > 0.5;
     // A slowly changing effort within a mood. Keep phase precision even for large field keys.
     const phase = (move.field % 65536) * (Math.PI / 32768);
     const effort = 1 + 0.14 * Math.sin(this.born * 0.61 + phase) + 0.07 * Math.sin(this.born * 1.37 + phase * 2);
     // Long fins carry a slow travelling wave. Limit the effort of an escape too,
     // so it can accelerate smoothly without a sudden flutter of the membranes.
-    const finned = this.body.ribbonFins, curler = this.body.family === 'curler';
-    const cadence = bell ? 0.22 + 0.32 * move.rate : finned ? Math.min(.43, move.rate * .65) : move.rate;
+    const finned = this.fish || this.body.ribbonFins, curler = this.body.family === 'curler';
+    // About one lateral wave on the body. A cruise beat takes 2.3 to
+    // 3.2 seconds before modulation by effort and glides.
+    const waves = this.fish ? .5 + .3 * move.waves : move.waves;
+    const cadence = this.fish ? .31 + .45 * move.rate
+      : bell ? 0.22 + 0.32 * move.rate : finned ? Math.min(.43, move.rate * .65) : move.rate;
     const urgency = finned ? Math.min(1.42, mood.rate) : mood.rate;
-    sway.finRatio.value = finned ? .84 : 2.5;
+    sway.lateral.value = this.fish ? 1 : 0;
+    sway.finRatio.value = this.fish ? 1 : finned ? .84 : 2.5;
     this.rate += (urgency * cadence * effort - this.rate) * follow;
     this.reach += (mood.reach * wake * (0.5 + 0.5 * effort) - this.reach) * follow;
 
-    const jet = this.body.mode === 'jet' || (this.body.mode === 'swim' && move.gait === 'jet');
-    const drifter = sessile || (this.body.mode === 'swim' && move.gait === 'drift');
+    const jet = this.body.mode === 'jet' || (!this.fish && this.body.mode === 'swim' && move.gait === 'jet');
+    const drifter = sessile || (!this.fish && this.body.mode === 'swim' && move.gait === 'drift');
     this.strokePhase += dt * this.rate * Math.PI * 2 * (jet ? 0.5 : 0.7);
     this.pulseClock += dt * this.rate * (jet ? 1 : 0.5);
 
@@ -140,10 +149,11 @@ export class Behaviour {
     const undulates = !sessile && !jet && !drifter;
     // An undulating swimmer's tail swings by St * slip * wavelength / 2 (Strouhal 0.3, slip 0.7:
     // docs/library/marine-locomotion.md A2), kept within 0.05 to 0.1 body lengths.
-    const tail = Math.min(Math.max(0.105 / move.waves, 0.05), 0.1) * (0.6 + 0.4 * move.vigor);
+    const tail = this.fish ? .075 + .035 * move.vigor
+      : Math.min(Math.max(0.105 / waves, 0.05), 0.1) * (0.6 + 0.4 * move.vigor);
     // A transverse stroke along world Y would compress the inside of a
     // curved spine. Reduce the excursion as the resting curl increases.
-    const freedom = curler ? .55 : finned ? 1 / (1 + .7 * this.genome.body.curl ** 2) : 1;
+    const freedom = this.fish ? 1 : curler ? .55 : finned ? 1 / (1 + .7 * this.genome.body.curl ** 2) : 1;
     const strokeReach = sessile || bell ? 0 : this.reach * size * (jet ? 0.015 * move.vigor : drifter ? 0.025 * move.vigor : tail * freedom);
     // Rowing folds a broad, shallow bell mainly around its lip. Keep jet squeezing for the
     // elongated nectophores. An inverted bell still pulses gently without travelling.
@@ -170,7 +180,7 @@ export class Behaviour {
     // An undulator's cruise follows its body wave: U = slip * frequency * wavelength, slip 0.7
     // (the stroke runs at 0.7 of the gene's rate, and a wavelength is the body over its waves).
     const cruise = undulates
-      ? Math.max(0.7 * (0.7 * (finned ? cadence : move.rate)) * (size / move.waves), size * 0.08)
+      ? Math.max(0.7 * (0.7 * (finned ? cadence : move.rate)) * (size / waves), size * 0.08)
       : size * (drifter ? 0.05 : 0.14) * (0.6 + move.vigor * 0.6);
     const tau = 1.6;
     if (sessile) this.thrust = rooted ? 0 : 0.3;
@@ -180,15 +190,31 @@ export class Behaviour {
     // Heading: it wanders, banks into its turns, and is drawn back to face the lens's side.
     const wander = Math.sin(time * 0.12 + move.field) * 0.5 + Math.sin(time * 0.05 + move.field * 1.7) * 0.5;
     const pull = (this.baseYaw - this.yaw) * 0.25;
-    const intent = wander * move.restless * (rooted ? 0.04 : sessile ? 0.1 : 0.22) + pull;
+    let intent = wander * move.restless * (rooted ? 0.04 : sessile ? 0.1 : 0.22) + pull;
+    if (this.fish) {
+      // Follow a broad arc past the lens and let the bank relax on the
+      // glide. Steering reverses before the body so the eyes can lead.
+      const arc = this.born * (.35 + .12 * move.restless) + .22 * Math.sin(phase + this.born * .25);
+      const course = -.08 - .35 * Math.sin(arc) + .05 * Math.sin(.17 * this.born + phase);
+      intent = (course - this.yaw) * .62;
+    }
     const want = intent + this.yawKick;
     this.yawKick *= Math.exp(-dt / 0.5);
     this.yawRate += (want - this.yawRate) * (1 - Math.exp(-dt / 0.8));
     this.yaw += this.yawRate * dt;
-    this.pitch = Math.sin(time * 0.1 + move.field * 0.3) * (rooted ? 0.03 : 0.16) * move.restless;
-    // A rooted animal is shot from a little above: it leans its crown towards the lens.
     const recoil = undulates ? 0.026 * this.reach * Math.sin(this.strokePhase + 0.4) : 0;
-    this.euler.set(rooted ? 0.32 : this.yawRate * -0.9, this.yaw - recoil * 0.4, this.pitch + recoil);
+    if (this.fish) {
+      const pitch = .075 * Math.sin(.51 * this.born) + .032 * wake * Math.sin(.29 * this.born + phase);
+      const tailBeat = Math.sin(2 * Math.PI * waves * .88 - this.strokePhase);
+      // The damped response to the turn rounds off the bank on a tap.
+      const bank = -.23 * Math.tanh(4.5 * this.yawRate);
+      this.bank += (bank - this.bank) * (1 - Math.exp(-dt / .24));
+      this.euler.set(this.bank, this.yaw - .019 * this.reach * tailBeat, pitch + recoil * .24);
+    } else {
+      // A rooted animal is shot from a little above: it leans its crown towards the lens.
+      const pitch = Math.sin(time * 0.1 + move.field * 0.3) * (rooted ? 0.03 : 0.16) * move.restless;
+      this.euler.set(rooted ? 0.32 : this.yawRate * -0.9, this.yaw - recoil * 0.4, pitch + recoil);
+    }
     if (this.body.family === 'umbra') {
       const wave = umbraPhase(time);
       this.euler.x += .097 * Math.sin(wave - .8);
@@ -207,7 +233,7 @@ export class Behaviour {
     // A rower gains on the camera through the power stroke, then the camera catches
     // up while the umbrella opens. Keep the full range inside the framing margin.
     const gain = (this.thrust - 0.7) * cruise * 0.47;
-    const surge = bell ? Math.min(0.045 * size, gain) : (this.thrust - 1) * cruise * 0.12;
+    const surge = bell ? Math.min(0.045 * size, gain) : (this.thrust - 1) * cruise * (this.fish ? .05 : .12);
     this.position.set(this.bob.x * swell, this.bob.y * swell, this.bob.z * swell).addScaledVector(this.heading, surge);
 
     // What the shaders see.
@@ -234,7 +260,7 @@ export class Behaviour {
     }
     const gust = Math.max(0, Math.cos(0.47 * this.born + phase)) ** 4;
     const wind = wake * (0.72 + 0.68 * gust + 0.18 * Math.sin(0.77 * this.born + phase));
-    sway.stroke.value.set(this.strokePhase, strokeReach, move.waves, this.rate * Math.PI * (jet ? 1 : 1.4));
+    sway.stroke.value.set(this.strokePhase, strokeReach, waves, this.rate * Math.PI * (jet ? 1 : 1.4));
     sway.pulse.value.set(this.pulseClock, this.squeeze, jet ? 0.55 : 0.3, release);
     // The umbrella profile is built in plans.ts with height Rb * (0.5 + 0.5 * tall).
     const height = (1 + 0.5 * this.genome.plan.size) * (0.5 + 0.5 * this.genome.plan.tall);

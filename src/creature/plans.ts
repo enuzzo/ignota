@@ -1,3 +1,4 @@
+import { pisces } from './pisces';
 import { curlerFins } from './curlerFins';
 import { umbra } from './umbra';
 import { Vector3 } from 'three/webgpu';
@@ -2408,6 +2409,7 @@ export function buildPlan(genome: Genome, key: number): Plan {
     case 'drifter': return drifter(genome, pk);
     case 'sporangia': return sporangia(genome, pk);
     default: {
+      if (genome.plan.pisces) return pisces(genome);
       // 2026-12-11: the velifer took [0.2, 0.5) of the swimmer's slice.
       const place = planPlace(genome.plan);
       return place >= 0.2 && place < 0.5 ? velifer(genome, pk) : swimmer(genome, pk);

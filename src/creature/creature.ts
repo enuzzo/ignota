@@ -1,3 +1,4 @@
+import { closeFish, fishPalette } from './pisces';
 import { animateUmbra } from './umbra';
 import { Box3, BufferAttribute, type BufferGeometry, Group, InstancedBufferAttribute, InstancedInterleavedBuffer, InterleavedBufferAttribute, Mesh, type Material, Vector3 } from 'three/webgpu';
 import { abyssal, planOf, planPlace, type Genome, type PlanKind } from '../genome/genome';
@@ -9,7 +10,7 @@ import { ELEMENTS, elementGeometry, type ElementKind } from './elements';
 import type { Element } from './fit';
 import { frillGeometry } from './frill';
 import { planLivery } from './livery';
-import { umbraMaterial, bodyMaterial, clearFrost, coatMaterial, frillMaterial, setClear, setGlow, setLook } from './material';
+import { fishMaterial, umbraMaterial, bodyMaterial, clearFrost, coatMaterial, frillMaterial, setClear, setGlow, setLook } from './material';
 import { setDetail, setMicroPattern } from './micro';
 import { OcclusionField, type Capsule } from './occlusion';
 import { buildPalette, type Palette } from './palette';
@@ -62,7 +63,7 @@ export interface Creature {
 }
 
 /** One shared material per kind: creatures differ by uniforms and attributes only. */
-let materials: { curler?: Material; umbra?: Material; body: Material; bell: Material; coat: Material; cilia?: Material; frill: Material } | null = null;
+let materials: { fish?: Material; curler?: Material; umbra?: Material; body: Material; bell: Material; coat: Material; cilia?: Material; frill: Material } | null = null;
 
 // Three drops a shader when its last mesh is disposed. Keep at most one
 // detached mesh per shared surface material (four skins and the frill).
@@ -163,6 +164,8 @@ export function buildCreature(genome: Genome): Creature {
   const key = creatureKey(genome);
   const plan = buildPlan(genome, key);
   const palette = buildPalette(genome.palette, abyssal(genome) || plan.abyss === true, plan.livery === 'leopard');
+  const fish = plan.family === 'pisces';
+  if (fish) fishPalette(palette, genome);
   if (plan.family === 'umbra') {
     palette.skin.set('#36589e');
     palette.inner.set('#648acc');
@@ -179,10 +182,13 @@ export function buildCreature(genome: Genome): Creature {
 
   const space = new Group();
   const isUmbra = plan.family === 'umbra';
-  const skin = isUmbra ? (materials.umbra ??= umbraMaterial())
+  const skin = fish ? (materials.fish ??= fishMaterial())
+    : isUmbra ? (materials.umbra ??= umbraMaterial())
     : plan.family === 'curler' ? (materials.curler ??= bodyMaterial('curler'))
     : plan.family === 'medusa (smooth)' ? materials.bell : materials.body;
-  const body = surfaceMesh(bodyMesh(plan.body), skin);
+  const geometry = bodyMesh(plan.body);
+  if (fish) closeFish(geometry, plan.body.parts[0]);
+  const body = surfaceMesh(geometry, skin);
   body.frustumCulled = false;
   body.castShadow = true;
   body.receiveShadow = true;
