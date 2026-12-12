@@ -115,7 +115,7 @@ function showMacro(genome: Genome) {
   creature = buildCreature(genome);
   pupil = new Pupil();
   sway.foldedIris.value = creature.family === 'umbra' ? 1 : 0;
-  behaviour = new Behaviour(genome, creature.waves, { mode: creature.mode, size: creature.size, family: creature.family });
+  behaviour = new Behaviour(genome, creature.waves, { mode: creature.mode, size: creature.size, family: creature.family, ribbonFins: creature.ribbonFins });
   restPose.copy(behaviour.quaternion);
   scene.add(creature.group);
   setStudio(creature.palette);

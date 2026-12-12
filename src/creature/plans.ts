@@ -138,18 +138,18 @@ const LAYOUTS: Record<number, [number, number, number, number][]> = {
  * sheet strokes with the spine under it. All draws are keyed on the plan key: no gene moves.
  */
 interface VeilLine { around: number; from: number; to: number }
-function swimmerVeils(shape: ReturnType<typeof shapeBody>, pk: number, bend: number, organ: number): { frills: FrillSpec[]; lines: VeilLine[] } {
+function swimmerVeils(shape: ReturnType<typeof shapeBody>, pk: number, bend: number, organ: number, curl: number): { frills: FrillSpec[]; lines: VeilLine[] } {
   if (unitAt(pk, 200, 0) > 0.78) return { frills: [], lines: [] };
   let widest = 0;
   for (let i = 0; i <= 40; i++) widest = Math.max(widest, shape.radius(i / 40, 0));
-  const lush = unitAt(pk, 200, 1), sets: { around: number; gain: number; from: number; to: number; sweep: number }[] = [];
+  const lush = unitAt(pk, 200, 1), sets: { around: number; gain: number; from: number; to: number }[] = [];
   const dorsal = unitAt(pk, 201, 0) < 0.7, flanks = unitAt(pk, 201, 1) < 0.75, keel = unitAt(pk, 201, 2) < 0.3;
   const drop = 0.25 + 0.35 * unitAt(pk, 202, 0);
-  if (dorsal || !flanks) sets.push({ around: Math.PI / 2, gain: 1, from: 0.1 + 0.15 * unitAt(pk, 202, 1), to: 0.97, sweep: 0.45 + 0.4 * unitAt(pk, 202, 2) });
+  if (dorsal || !flanks) sets.push({ around: Math.PI / 2, gain: 1, from: 0.1 + 0.15 * unitAt(pk, 202, 1), to: 0.97 });
   if (flanks) for (const side of [0, 1]) {
-    sets.push({ around: side ? Math.PI + drop : -drop, gain: 1.15, from: 0.16 + 0.2 * unitAt(pk, 203, 0), to: 0.99, sweep: 0.7 + 0.45 * unitAt(pk, 203, 1) });
+    sets.push({ around: side ? Math.PI + drop : -drop, gain: 1.15, from: 0.16 + 0.2 * unitAt(pk, 203, 0), to: 0.99 });
   }
-  if (keel) sets.push({ around: -Math.PI / 2, gain: 0.7, from: 0.3, to: 0.95, sweep: 0.6 });
+  if (keel) sets.push({ around: -Math.PI / 2, gain: 0.7, from: 0.3, to: 0.95 });
   const n = 150, out: FrillSpec[] = [];
   sets.forEach((set, k) => {
     const points: Vector3[] = [], outs: Vector3[] = [], width: number[] = [], gs: number[] = [], centres: Vector3[] = [];
@@ -165,15 +165,19 @@ function swimmerVeils(shape: ReturnType<typeof shapeBody>, pk: number, bend: num
       const t = i / (n - 1), u = set.from + (set.to - set.from) * t;
       const f = shape.frame(u), r = shape.radius(u, set.around);
       const dir = f.side.clone().multiplyScalar(Math.cos(set.around)).addScaledVector(f.up, Math.sin(set.around));
-      // Swept back more and more towards the tail, where the sheet trails behind the animal.
-      const sweep = set.sweep * (0.5 + 0.8 * t);
+      // Each rib stays in its spinal cross-section. The swing is bounded to
+      // < 0.39 radians per side, even at an unusually deep pleat. The closest
+      // two roots (flank and keel) are always at least 0.97 radians apart.
       const rise = t < peak ? Math.sin((Math.PI / 2) * (t / peak)) ** 0.8 : 0.35 + 0.65 * Math.cos((Math.PI / 2) * ((t - peak) / (1 - peak + 1e-3)));
       const q = t * lobes + 0.35 * Math.sin(t * 5 + lph);
       const lobe = 1 - cut * (1 - Math.abs(Math.sin(Math.PI * q)) ** 0.6) * (0.6 + 0.4 * Math.sin(2.3 * Math.floor(q) + lph));
       // Low where it leaves the head, never wider than the body there can carry.
-      const w = Math.min(reach * (0.04 + 0.96 * rise) * lobe, 3.4 * r + 0.1 * reach);
+      // An offset surface folds over at the local radius of curvature (see
+      // shapeBody). Keep headroom there for both the pleat and the stroke.
+      const limit = .67 * shape.length / Math.max(.001, curl * (.4 + 1.2 * u));
+      const w = Math.min(reach * (0.04 + 0.96 * rise) * lobe, 3.4 * r + 0.1 * reach, Math.max(.24 * r, limit - .8 * r));
       points.push(f.point.clone().addScaledVector(dir, r * 0.8));
-      outs.push(dir.multiplyScalar(Math.cos(sweep)).addScaledVector(f.tangent, Math.sin(sweep)).normalize());
+      outs.push(dir);
       width.push(w); gs.push(u); centres.push(f.point);
       mean += w / n;
     }
@@ -181,7 +185,7 @@ function swimmerVeils(shape: ReturnType<typeof shapeBody>, pk: number, bend: num
     out.push({
       points, out: outs, width, closed: false, folds: Math.max(3, Math.round(run / (mean * (2.2 + 1.6 * unitAt(pk, 205, k % 3))))),
       swing: 0.1 + 0.1 * unitAt(pk, 206, k % 3), phase: unitAt(pk, 207, k) * TAU, free: 1, centre: V(0, 0, 0), g: 0.5,
-      thick: 0.012 * widest, gs, centres,
+      thick: 0.012 * widest, gs, centres, ruling: 'spinal',
     });
   });
   return { frills: out, lines: sets };
@@ -201,11 +205,11 @@ function swimmer(genome: Genome, pk: number): Plan {
   const ph = [0, 1, 2, 3].map((i) => unitAt(organs.borders, i, 3) * TAU);
   const crownEnd = 0.08 + 0.16 * (cover.crown > 0 ? cover.crown : 0.35);
   const z = [0, 0, 0, 0];
-  const veils = swimmerVeils(shape, pk, Math.abs(genome.body.curl) + Math.abs(genome.body.twist), cover.length * genome.body.length);
+  const veils = swimmerVeils(shape, pk, Math.abs(genome.body.curl) + Math.abs(genome.body.twist), cover.length * genome.body.length, Math.abs(genome.body.curl));
   const zones: Zone[] = slots.map((kind, slot) => ({ kind, slot }));
   // Bare skin in a corridor along each veil's root, so the sheet is seen from root to edge.
   const bare = zones.length;
-  if (veils.lines.length > 0) zones.push({ kind: null, slot: 0 });
+  if (veils.lines.length > 0) zones.push({ kind: null, slot: 0, carpet: false });
   return {
     kind: 'swimmer', mode: 'swim', body, rings: [], frills: veils.frills, room: false,
     budget: 1100 + 1300 * organs.density,
@@ -222,7 +226,7 @@ function swimmer(genome: Genome, pk: number): Plan {
       let clear = 0;
       for (const line of veils.lines) {
         const d = Math.abs(Math.atan2(Math.sin(around - line.around), Math.cos(around - line.around)));
-        clear = Math.max(clear, (1 - smooth(0.16, 0.34, d)) * smooth(line.from - 0.03, line.from + 0.04, u) * (1 - smooth(line.to - 0.03, line.to, u)));
+        clear = Math.max(clear, (1 - smooth(0.37, 0.56, d)) * smooth(line.from - 0.07, line.from, u) * (1 - smooth(line.to, line.to + 0.07, u)));
       }
       for (let k = 0; k < 4; k++) out[layout[k]] += z[k] * (1 - clear);
       if (clear > 0) out[bare] = clear;
@@ -2098,13 +2102,31 @@ function curler(genome: Genome, pk: number): Plan {
     const tall = 0.2 * smooth(0.2, 0.34, u) * (1 - smooth(0.5, 0.8, u)) - 0.24 * (1 - smooth(0.02, 0.11, u));
     const up = Math.max(0, Math.sign(back) * Math.sin(around)), sideways = Math.cos(around) ** 2;
     const brow = 0.1 * Math.exp(-(((u - 0.115) / 0.03) ** 2)) * up ** 2 * (0.4 + sideways);
-    const socket = 0.16 * Math.exp(-(((u - 0.1) / 0.018) ** 2)) * sideways ** 3;
+    // Seat the globe in a shallow cup with a raised, slightly heavier dorsal rim.
+    const orbit = Math.hypot((u - .1) * L * .82, (Math.sign(back) * Math.sin(around) - .23) * R * .8) / (.16 * R);
+    const socket = .099 * Math.exp(-orbit * orbit * 1.5)
+      - (.071 + .071 * up) * Math.exp(-(((orbit - 1.11) / .39) ** 2));
     // The mouth: a seam along each side of the snout, a little below the middle, ending under the eye.
     const low = -Math.sign(back) * Math.sin(around);
     const mouth = 0.16 * (1 - smooth(0.075, 0.105, u)) * smooth(0, 0.012, u) * Math.exp(-(((low - 0.3) / 0.11) ** 2));
     return Math.max(R * through(CURLER_BODY, u) * (1 - tall * Math.cos(2 * around) + brow - socket - mouth + 0.28 * smooth(0.35, 0.8, low) * (1 - smooth(0.07, 0.12, u))), 0.012);
   };
-  const part = tubePart({ role: 'body', points: pts, rows: 220, sides: 56, radius, free: () => 1, balls: 72 });
+  const part = tubePart({ role: 'body', points: pts, rows: 288, sides: 92, radius, free: () => 1, balls: 72 });
+  // tubePart approximates normals from the axial profile alone. The orbit
+  // also curves around the cheek. Resolve both tangents on the head.
+  const sample = part.sample, a = newSample(), b = newSample();
+  const axial = new Vector3(), azimuth = new Vector3();
+  part.sample = (u, angle, out) => {
+    sample(u, angle, out);
+    if (u > .01 && u < .165) {
+      sample(u - .0006, angle, a); sample(u + .0006, angle, b);
+      axial.set(b.px - a.px, b.py - a.py, b.pz - a.pz);
+      sample(u, angle - .008, a); sample(u, angle + .008, b);
+      azimuth.set(b.px - a.px, b.py - a.py, b.pz - a.pz).cross(axial).normalize();
+      out.nx = azimuth.x; out.ny = azimuth.y; out.nz = azimuth.z;
+    }
+    return out;
+  };
   const body = new Body([part], { origin: pts[0].clone(), dir: V(-1, 0, 0), length: L * 0.5 });
   const s = newSample();
   // Which way round the tube the back is: the side whose normal points up over the shoulders.
@@ -2122,7 +2144,7 @@ function curler(genome: Genome, pk: number): Plan {
       body.sample(0, u, back, s);
       const c = V(s.cx, s.cy, s.cz), nrm = V(s.px - s.cx, s.py - s.cy, s.pz - s.cz).normalize();
       points.push(c.clone().addScaledVector(nrm, s.r * 0.85));
-      outs.push(nrm.clone());
+      outs.push(V(-.1, 1, 0).normalize());
       const env = Math.sin((Math.PI * Math.min(t / 0.4, 1)) / 2) ** 1.2 * (1 - 0.9 * smooth(0.4, 1, t));
       const lobe = 0.58 + 0.42 * Math.abs(Math.sin(Math.PI * lobes * t ** 0.85 + cph)) ** 0.55;
       width.push(tallest * (0.04 + 0.96 * env * lobe));
@@ -2130,17 +2152,17 @@ function curler(genome: Genome, pk: number): Plan {
     }
     frills.push({
       points, out: outs, width, closed: false, folds: Math.round(lobes * 0.6), swing: 0.07, phase: cph, free: 1,
-      centre: V(0, 0, 0), g: 0.5, thick: 0.012 * R, gs, centres,
+      centre: V(0, 0, 0), g: 0.5, thick: 0.012 * R, gs, centres, ruling: 'fan',
     });
   }
 
   const rings: Ring[] = [];
   // An eye on each side of the head.
-  const eyeU = 0.1, eyeW = 0.4 * R * through(CURLER_BODY, eyeU);
+  const eyeU = 0.1, eyeW = 0.43 * R * through(CURLER_BODY, eyeU);
   for (const side of [-1, 1]) {
     rings.push({
-      part: 0, u: eyeU, count: 1, phase: sideAngle(0.3, side), kind: 'bead', slot: 1, tone: 4, width: eyeW, length: eyeW, ragged: 0,
-      axis: (at, o3) => { o3[0] = at.nx; o3[1] = at.ny; o3[2] = at.nz; },
+      part: 0, u: eyeU, count: 1, phase: sideAngle(.23, side), kind: 'bead', slot: 1, tone: 4, width: eyeW, length: eyeW, ragged: 0,
+      axis: (at, o3) => { o3[0] = .18; o3[1] = .13; o3[2] = Math.sign(at.pz - at.cz); unitVec(o3); },
     });
   }
   // Fins along each flank, each rooted on an oblique fold of the side: a broad fan behind the
@@ -2157,13 +2179,15 @@ function curler(genome: Genome, pk: number): Plan {
         body.sample(0, u0 + span * t, sideAngle(0.15 - 0.55 * t, side), s);
         const c = V(s.cx, s.cy, s.cz), nrm = V(s.px - s.cx, s.py - s.cy, s.pz - s.cz).normalize();
         points.push(c.clone().addScaledVector(nrm, s.r * 0.9));
-        outs.push(nrm.multiplyScalar(0.55 + 0.4 * (1 - f)).add(V(s.tx, s.ty - 0.55, s.tz).multiplyScalar(0.8)).normalize());
+        // A fan has parallel rays. Sweeping them by the steep, changing
+        // root normal instead sends neighbouring rays through one another.
+        outs.push(V(-.32, -.27, Math.sign(nrm.z)).normalize());
         width.push(reach * size * (0.05 + 0.95 * Math.sin(Math.PI * t) ** 0.45) * (0.93 + 0.07 * Math.cos(TAU * 4 * t)));
         gs.push(s.g); centres.push(c);
       }
       frills.push({
-        points, out: outs, width, closed: false, folds: i === 0 ? 5 : 3, swing: 0.1, phase: unitAt(pk, 244, id) * TAU, free: 1,
-        centre: V(0, 0, 0), g: 0.5, thick: 0.012 * R, gs, centres,
+        points, out: outs, width, closed: false, folds: i === 0 ? 2 : 1, swing: 0.075, phase: unitAt(pk, 244, id) * TAU, free: 1,
+        centre: V(0, 0, 0), g: 0.5, thick: 0.012 * R, gs, centres, ruling: 'fan',
       });
     }
   }
@@ -2175,7 +2199,7 @@ function curler(genome: Genome, pk: number): Plan {
       const w = R * 0.1 * (1 - 0.6 * f) * (row ? 0.7 : 1);
       for (const side of [-1, 1]) {
         rings.push({
-          part: 0, u, count: 1, phase: sideAngle(0.32 - 0.34 * row, side), kind: 'bead', slot: 0, tone: row ? 0.4 : 1.6, width: w, length: w, ragged: 0,
+          part: 0, u, count: 1, phase: sideAngle(.64 - .26 * row, side), kind: 'bead', slot: 0, tone: row ? 0.4 : 1.6, width: w, length: w, ragged: 0,
           axis: (at, o3) => { o3[0] = at.nx; o3[1] = at.ny; o3[2] = at.nz; },
         });
       }

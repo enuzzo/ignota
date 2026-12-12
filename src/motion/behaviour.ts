@@ -65,7 +65,7 @@ export class Behaviour {
   constructor(
     private readonly genome: Genome,
     private readonly waves: Wave[],
-    private readonly body: { family?: string; mode: 'swim' | 'jet' | 'drift' | 'rooted'; size: number } = { mode: 'swim', size: genome.body.length },
+    private readonly body: { family?: string; ribbonFins?: boolean; mode: 'swim' | 'jet' | 'drift' | 'rooted'; size: number } = { mode: 'swim', size: genome.body.length },
     private readonly random: () => number = Math.random,
   ) {
     // Seen three-quarters on, head towards the key light.
@@ -87,8 +87,8 @@ export class Behaviour {
       this.mood = 'startle';
       this.moodLeft = MOODS.startle.min + (MOODS.startle.max - MOODS.startle.min) * shy;
       // Turn away from the side that was touched.
-      this.yawKick = (point.z >= 0 ? -1 : 1) * (0.6 + shy * 0.9);
-      if (!sway.bell.value.x) this.squeeze = Math.max(this.squeeze, 0.5 * shy);
+      this.yawKick = (this.body.ribbonFins ? .48 : 1) * (point.z >= 0 ? -1 : 1) * (0.6 + shy * 0.9);
+      if (!sway.bell.value.x) this.squeeze = Math.max(this.squeeze, (this.body.ribbonFins ? .17 : .5) * shy);
     }
   }
 
@@ -115,8 +115,13 @@ export class Behaviour {
     // A slowly changing effort within a mood. Keep phase precision even for large field keys.
     const phase = (move.field % 65536) * (Math.PI / 32768);
     const effort = 1 + 0.14 * Math.sin(this.born * 0.61 + phase) + 0.07 * Math.sin(this.born * 1.37 + phase * 2);
-    const cadence = bell ? 0.22 + 0.32 * move.rate : move.rate;
-    this.rate += (mood.rate * cadence * effort - this.rate) * follow;
+    // Long fins carry a slow travelling wave. Limit the effort of an escape too,
+    // so it can accelerate smoothly without a sudden flutter of the membranes.
+    const finned = this.body.ribbonFins, curler = this.body.family === 'curler';
+    const cadence = bell ? 0.22 + 0.32 * move.rate : finned ? Math.min(.43, move.rate * .65) : move.rate;
+    const urgency = finned ? Math.min(1.42, mood.rate) : mood.rate;
+    sway.finRatio.value = finned ? .84 : 2.5;
+    this.rate += (urgency * cadence * effort - this.rate) * follow;
     this.reach += (mood.reach * wake * (0.5 + 0.5 * effort) - this.reach) * follow;
 
     const jet = this.body.mode === 'jet' || (this.body.mode === 'swim' && move.gait === 'jet');
@@ -130,7 +135,10 @@ export class Behaviour {
     // An undulating swimmer's tail swings by St * slip * wavelength / 2 (Strouhal 0.3, slip 0.7:
     // docs/library/marine-locomotion.md A2), kept within 0.05 to 0.1 body lengths.
     const tail = Math.min(Math.max(0.105 / move.waves, 0.05), 0.1) * (0.6 + 0.4 * move.vigor);
-    const strokeReach = sessile || bell ? 0 : this.reach * size * (jet ? 0.015 * move.vigor : drifter ? 0.025 * move.vigor : tail);
+    // A transverse stroke along world Y would compress the inside of a
+    // curved spine. Reduce the excursion as the resting curl increases.
+    const freedom = curler ? .55 : finned ? 1 / (1 + .7 * this.genome.body.curl ** 2) : 1;
+    const strokeReach = sessile || bell ? 0 : this.reach * size * (jet ? 0.015 * move.vigor : drifter ? 0.025 * move.vigor : tail * freedom);
     // Rowing folds a broad, shallow bell mainly around its lip. Keep jet squeezing for the
     // elongated nectophores. An inverted bell still pulses gently without travelling.
     const squeezeTarget = bell ? Math.min(0.255, this.reach * (sessile ? 0.09 : 0.15 + move.vigor * 0.07))
@@ -149,14 +157,14 @@ export class Behaviour {
       0.24 * Math.sin((cycle - 0.48) * Math.PI / (release - 0.48)) ** 2 : 0;
     const raw = jet
       ? this.reach * (closing + recovery) * 2.4
-      : this.reach * this.reach * (this.rate / move.rate) * (1 + 0.2 * Math.sin(this.strokePhase * 2));
+      : this.reach * this.reach * (this.rate / (finned ? cadence : move.rate)) * (1 + 0.2 * Math.sin(this.strokePhase * 2));
     this.thrust += (raw - this.thrust) * (1 - Math.exp(-dt / (bell ? 0.22 : 0.45)));
 
     // Travel: thrust against the water's drag, which grows with the square of the speed.
     // An undulator's cruise follows its body wave: U = slip * frequency * wavelength, slip 0.7
     // (the stroke runs at 0.7 of the gene's rate, and a wavelength is the body over its waves).
     const cruise = undulates
-      ? Math.max(0.7 * (0.7 * move.rate) * (size / move.waves), size * 0.08)
+      ? Math.max(0.7 * (0.7 * (finned ? cadence : move.rate)) * (size / move.waves), size * 0.08)
       : size * (drifter ? 0.05 : 0.14) * (0.6 + move.vigor * 0.6);
     const tau = 1.6;
     if (sessile) this.thrust = rooted ? 0 : 0.3;
@@ -207,8 +215,8 @@ export class Behaviour {
     const f = Math.max(0, Math.min(1, (clock - onset) / .155));
     const blend = f * f * (3 - 2 * f);
     const scan = (slot: number) => (1 - blend) * unitAt(seed, step, slot) + blend * unitAt(seed, step + 1, slot) - .5;
-    const pan = .42 * scan(811) - .085 * Math.tanh(this.yawRate * 3);
-    const tilt = .26 * scan(812) + .012 * Math.sin(time * 1.6);
+    const pan = (curler ? .62 : .42) * scan(811) - .085 * Math.tanh(this.yawRate * 3);
+    const tilt = (curler ? .37 : .26) * scan(812) + .012 * Math.sin(time * 1.6);
     sway.gaze.value.set(Math.cos(pan), Math.sin(pan), Math.cos(tilt), Math.sin(tilt));
     sway.fieldAmp.value = this.body.family === 'umbra' ? 0 : size * 0.018 * this.genome.habitat.current * (0.5 + 0.5 * wake);
     // The coat trails acceleration and turns. Semi-implicit steps no longer than 1/60 s,

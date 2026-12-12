@@ -30,6 +30,7 @@ export interface Creature {
   plan: PlanKind;
   /** The real family a plan drew on (plans.ts Plan.family), for review tools. */
   family?: string;
+  ribbonFins?: boolean;
   mode: MotionMode;
   /** Box of body and organs at rest, in `group` space (centred on its origin). */
   bounds: Box3;
@@ -254,6 +255,7 @@ export function buildCreature(genome: Genome): Creature {
     space,
     plan: plan.kind,
     family: plan.family,
+    ribbonFins: plan.frills.some(f => f.ruling),
     pose: isUmbra ? animateUmbra(body.geometry, genome) : undefined,
     landmarks: coat.elements.filter(e => e.look[0] === 4).map(e =>
       new Vector3().fromArray(e.root).addScaledVector(new Vector3().fromArray(e.axis), e.length * 0.55).sub(middle)),

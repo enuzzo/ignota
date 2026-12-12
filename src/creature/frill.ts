@@ -34,6 +34,8 @@ export interface FrillSpec {
    * each root point (its spine point), so the sheet strokes with the body under it. They
    * replace `g` and `centre`.
    */
+  /** Keep ribs from steering the fin. Fans use parallel rays along a fixed axis. */
+  ruling?: 'spinal' | 'fan';
   gs?: number[];
   centres?: Vector3[];
 }
@@ -68,7 +70,12 @@ export function frillGeometry(specs: FrillSpec[]): BufferGeometry {
     for (let i = 0; i < rows; i++) {
       const p = at(i), j = f.closed ? i % n : Math.min(i, n - 1);
       T.subVectors(at(f.closed ? i + 1 : Math.min(i + 1, n - 1)), at(f.closed ? (i - 1 + n) % n : Math.max(i - 1, 0))).normalize();
-      O.copy(f.out[j]).addScaledVector(T, -f.out[j].dot(T)).normalize();
+      O.copy(f.out[j]);
+      if (f.ruling === 'spinal' && f.centres) {
+        T.subVectors(f.centres[Math.min(j + 1, n - 1)], f.centres[Math.max(j - 1, 0)]).normalize();
+      }
+      if (f.ruling === 'fan') T.addScaledVector(O, -T.dot(O)).normalize();
+      else O.addScaledVector(T, -O.dot(T)).normalize();
       S.crossVectors(T, O).normalize();
       const t = arc[i] / total;
       const fade = f.closed ? 1 : smooth(0, 0.08, Math.min(t, 1 - t));

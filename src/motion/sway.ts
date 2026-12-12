@@ -17,6 +17,7 @@ export const sway = {
   /** Amplitude of the ambient field, world units. */
   fieldAmp: uniform(0.1),
   /** Stroke: (phase in radians, amplitude in world units, waves along the body, rad/s). */
+  finRatio: uniform(2.5),
   stroke: uniform(new Vector4(0, 0.1, 1, 0)),
   /** Contraction: (clock in cycles, squeeze 0..1, lag from head to tail in cycles, end of refill). */
   pulse: uniform(new Vector4(0, 0, 0.5, 0.78)),
