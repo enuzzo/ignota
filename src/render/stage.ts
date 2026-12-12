@@ -237,6 +237,12 @@ function setEnvironment(kind: 'studio' | 'water') {
 export const isWebGPU = () => (renderer.backend as unknown as { isWebGPUBackend?: boolean }).isWebGPUBackend === true;
 
 const AIM = new Vector3();
+let basePower = 0;
+
+/** A passing shadow over the eye and the surrounding tissue. */
+export function setKeyTransmission(transmission: number) {
+  key.intensity = basePower * transmission;
+}
 
 /** Puts the lights round a subject of the current size, and fits their shadows to it. */
 function placeRig() {
@@ -249,7 +255,8 @@ function placeRig() {
   key.target.position.set(0, 0, 0);
   // Same illuminance at the centre whatever the distance: the falloff is what changes.
   const shallow = !dark && habitat === 'aquatic';
-  key.intensity = studio.keyLight * (dark ? dark.key : 1) * (shallow ? water.key : 1) * distance * distance;
+  basePower = studio.keyLight * (dark ? dark.key : 1) * (shallow ? water.key : 1) * distance * distance;
+  setKeyTransmission(1);
   key.angle = studio.keyAngle;
   rim.position.copy(studio.backFrom).setLength(8 * s + subject.reach);
   rim.target.position.set(0, 0, 0);

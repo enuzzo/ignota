@@ -132,7 +132,9 @@ export function applyLens(camera: PerspectiveCamera, focus: number, framePixelsH
   const m = lens.focal / (s - lens.focal);
   const m0 = lens.focal / (sf - lens.focal);
   const framed = blurOneRadiusBehind(lens.stop) * (framePixelsHigh / 1000) * ((subject.framing + r) / r);
-  const literal = ((lens.focal / lens.stop) * m0 * framePixelsHigh) / height;
+  // The sensor footprint is a diameter. The gather and marine snow
+  // both consume a radius, including during the transition to macro.
+  const literal = ((lens.focal / lens.stop) * m0 * framePixelsHigh) / (2 * height);
   const towardLiteral = Math.max(1, literal / framed) ** (MACRO_SHARE * macroShare(m, m0));
   state.pixels = framePixelsHigh;
   state.m = m;

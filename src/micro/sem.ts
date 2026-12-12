@@ -20,7 +20,7 @@ export function microscope(genome: Genome) {
   orbit.minPolarAngle = 0.04;
   orbit.maxPolarAngle = 1.16;
   orbit.minZoom = 0.6;
-  orbit.maxZoom = 8;
+  orbit.maxZoom = 12;
   orbit.enableDamping = true;
   const phase = uniform(0);
   const pixel = screenCoordinate as N;
@@ -94,6 +94,7 @@ export function microscope(genome: Genome) {
   }
   function render(time: number) {
     phase.value = Math.floor(time*24);
+    orbit.rotateSpeed = Math.min(1, 1 / camera.zoom);
     orbit.update();
     if (Math.abs(Math.log(camera.zoom/lastZoom)) > 0.25) {
       lastZoom = camera.zoom;

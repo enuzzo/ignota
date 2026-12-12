@@ -11,6 +11,9 @@ import type { N } from '../tsl';
  */
 export const sway = {
   time: uniform(0),
+  pupil: uniform(.35),
+  foldedIris: uniform(0),
+  gaze: uniform(new Vector4(1, 0, 1, 0)),
   /** Amplitude of the ambient field, world units. */
   fieldAmp: uniform(0.1),
   /** Stroke: (phase in radians, amplitude in world units, waves along the body, rad/s). */

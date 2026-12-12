@@ -50,6 +50,7 @@ export const post = {
   occlusionReach: uniform(0.025),
   /** Share of the bilateral denoise applied (1 always; 0 only to compare behind ?debug). */
   denoise: uniform(1),
+  macro: uniform(0),
   diffusion: uniform(0),
 };
 
@@ -123,7 +124,7 @@ focusMaterial.fragmentNode = Fn(() => {
   const wanted = clamp(seen.sub(post.subjectDistance).div(FOCUS_RANGE), -1, 1);
   // Within a quarter of the depth of field the picture would not change: stay put.
   const target = select(found.and(abs(wanted.sub(state.x)).greaterThan(post.focusBand)), wanted, state.x);
-  const stiffness = float(4.5);
+  const stiffness = post.macro.mul(4.5).add(4.5);
   const accel = target.sub(state.x).mul(stiffness.mul(stiffness)).sub(state.y.mul(stiffness.mul(2)));
   const speed = state.y.add(accel.mul(post.dt));
   return vec4(state.x.add(speed.mul(post.dt)), speed, 0, 1);
@@ -141,7 +142,13 @@ const focusDistance = (): N => post.subjectDistance.add(post.focusPull).add(focu
  * distance `d` (world units): negative in front of the focus, positive behind. The thin
  * lens's shape, blur (d - s) / d, with the amplitude the lens sets (see lens.ts).
  */
-export const cocRadius = (d: N): N => lensUniforms.blur.mul(d.sub(focusDistance())).div(d);
+export const cocRadius = (d: N): N => {
+  const radius = lensUniforms.blur.mul(d.sub(focusDistance())).div(d);
+  // A shallow focus stack around the selected surface. Keep the full
+  // optical disc at depth so distant highlights retain their shape.
+  const keep = smoothstep(1, 13, abs(radius));
+  return radius.mul(float(1).sub(post.macro.mul(.78).mul(float(1).sub(keep))));
+};
 
 // ----- depth of field ---------------------------------------------------------------------
 
@@ -261,7 +268,11 @@ const denoiseAlong = (source: N, direction: [number, number], reach: number, sig
   const mean = sum.div(total);
   if (reach === 3) {
     const tissue = mix(centre.rgb, mean, vec3(1, 0.87, 0.72));
-    return vec4(mix(centre.rgb, mix(mean, tissue, post.diffusion), post.denoise), centre.a);
+    // Keep fine relief in the focal plane while preserving the full
+    // occlusion filter and the original diffusion in the blurred field.
+    const sharp = float(1).sub(smoothstep(.5,2.5,abs(cocRadius(centre.a))));
+    const amount = post.denoise.mul(float(1).sub(post.macro.mul(sharp).mul(.58)));
+    return vec4(mix(centre.rgb, mix(mean, tissue, post.diffusion), amount), centre.a);
   }
   return vec4(mix(centre.rgb, mean, post.denoise), centre.a);
 })()) as N;

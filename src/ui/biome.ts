@@ -4,7 +4,7 @@ const words = { aquatic: 'aquatica', terrestrial: 'terrestris', micro: 'microsco
 const key = 'ignota.biome';
 const valid = (value: string | null): value is Biome => BIOMES.some(b => b === value);
 
-export function initBiome() {
+export function initBiome(onSwitch: (next: Biome) => void) {
   const url = new URL(location.href);
   let saved: string | null = null;
   try { saved = localStorage.getItem(key); } catch { /* Private browsing. */ }
@@ -15,7 +15,7 @@ export function initBiome() {
   field.className = 'chrome';
   field.classList.toggle('tag', url.searchParams.get('finder') === 'tag');
   const select = document.createElement('select');
-  select.setAttribute('aria-label', 'Habitat of new species');
+  select.setAttribute('aria-label', 'Change habitat');
   for (const b of BIOMES) select.add(new Option(words[b], b));
   select.value = current;
   field.append('sp. nov.', select);
@@ -25,11 +25,18 @@ export function initBiome() {
     next.searchParams.set('biome', current);
     history.replaceState(history.state, '', next);
   }
+  const sheet = document.querySelector<HTMLSelectElement>('#habitat')!;
+  for (const b of BIOMES) sheet.add(new Option(words[b], b));
+  sheet.onchange = () => {
+    select.value = sheet.value;
+    select.dispatchEvent(new Event('change'));
+  };
   select.onchange = () => {
     if (!valid(select.value)) return;
     current = select.value;
     try { localStorage.setItem(key, current); } catch { /* The URL still works. */ }
     reflect();
+    onSwitch(current);
   };
   reflect();
   return () => current;

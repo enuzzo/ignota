@@ -61,7 +61,7 @@ export function setSpecimen(s: Specimen) {
   $('caption').textContent = s.name;
   $('captionsub').textContent = `${kindOf(s.seeds)} · hab. ${habitatWord(s.habitat)}`;
   $('hab').textContent = habitatWord(s.habitat).toUpperCase();
-  $('habitat').textContent = habitatWord(s.habitat);
+  $<HTMLSelectElement>('habitat').value = s.habitat;
   const name = $('name');
   document.title = s.name + " · " + kindOf(s.seeds) + " · Vita Ignota";
   if (name.textContent === s.name) return;

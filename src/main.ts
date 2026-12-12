@@ -1,16 +1,18 @@
 import { specimenName } from './genome/names';
 import { microscope } from './micro/sem';
+import { micro as surface, setDetail } from './creature/micro';
 import { initBiome } from './ui/biome';
 import { Quaternion, Vector2, Vector3 } from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { buildCreature, type Creature } from './creature/creature';
 import { cross, fromHash, fromSeed, label, newSeed, toHash, type Genome } from './genome/genome';
+import { Pupil } from './motion/pupil';
 import { Behaviour } from './motion/behaviour';
 import { setCurrent, sway } from './motion/sway';
 import { applyLens, depthOfField, framingDistance, lens, lensUniforms } from './render/lens';
 import { Pacer, TIERS, type Tier } from './render/pacer';
 import { FOCUS_RANGE, frameHeight, moteField, post, renderFrame, shapeAperture } from './render/pipeline';
-import { camera, fitShadow, initStage, isWebGPU, renderer, scene, setStudio } from './render/stage';
+import { camera, fitShadow, initStage, isWebGPU, renderer, scene, setKeyTransmission, setStudio } from './render/stage';
 import { SURFACES } from './render/ground';
 import { enterLand, land, LAND_VIEW, layMoss, leaveLand, refreshLand, setMossShare, updateLand } from './render/landStage';
 import { gardenStage } from './flora/garden';
@@ -38,11 +40,15 @@ let focusAge = 2;
 let focusZoom = 1;
 const crop = new Vector2();
 const anchor = new Vector2();
+const tapCrop = new Vector2();
+const tapOffset = new Vector2();
+let tapZoom = 1;
 const feature = new Vector3();
 let tracked: Vector3 | undefined;
 let manualFocus = false;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let creature: Creature | null = null;
+let pupil = new Pupil();
 let behaviour: Behaviour | null = null;
 let controls: OrbitControls;
 let pacer: Pacer;
@@ -64,6 +70,7 @@ function applyTier(next: Tier) {
   tier = next;
   post.diffusion.value = next === 'high' ? 1 : 0;
   const q = QUALITY[tier];
+  setDetail(q.density);
   shapeAperture(q.taps, lens.blades, lensUniforms.roundness.value);
   if (!land.active) moteField.setCount(q.motes * (creature ? 0.4 + creature.genome.habitat.murk * 0.6 : 1));
   if (creature) {
@@ -106,7 +113,9 @@ function show(genome: Genome, record = true) {
 
 function showMacro(genome: Genome) {
   creature = buildCreature(genome);
-  behaviour = new Behaviour(genome, creature.waves, { mode: creature.mode, size: creature.size });
+  pupil = new Pupil();
+  sway.foldedIris.value = creature.family === 'umbra' ? 1 : 0;
+  behaviour = new Behaviour(genome, creature.waves, { mode: creature.mode, size: creature.size, family: creature.family });
   restPose.copy(behaviour.quaternion);
   scene.add(creature.group);
   setStudio(creature.palette);
@@ -114,6 +123,7 @@ function showMacro(genome: Genome) {
   sway.flex.value = 0.35 + genome.move.vigor * 0.35;
   setCurrent(genome.seeds[0], creature.reach * 2, 0.6 + genome.habitat.current * 0.8, creature.meanLength);
   const q = QUALITY[tier];
+  setDetail(q.density);
   creature.setDensity(q.density);
   fitShadow(creature.reach, q.shadow);
   const reach = creature.reach;
@@ -123,6 +133,7 @@ function showMacro(genome: Genome) {
   moteField.uniforms.centre.value.set(0, 0, 0);
   motePrevious.copy(behaviour.position);
   moteField.uniforms.level.value = 0.55;
+  moteField.uniforms.deep.value = creature.family === 'umbra' ? 1 : 0;
   moteField.tint(creature.palette.backdrop);
   moteField.setCount(q.motes * (0.4 + genome.habitat.murk * 0.6));
   post.focusPoint.value.set(0.5, 0.5);
@@ -207,7 +218,10 @@ function measureFraming(direction: Vector3) {
   const aspect = innerWidth / innerHeight;
   const height = aspect >= 1 ? 1 : 1.5;
   const width = aspect * height;
-  const roomX = Math.min(1.23, width * 0.89);
+  // The rest outline misses the moving fin crest. Leave space for it
+  // and the specimen label on a tall phone, without reducing macro reach.
+  const clearance = creature.family === 'umbra' && aspect < .8 ? .68 : .89;
+  const roomX = Math.min(1.23, width * clearance);
   const roomY = Math.min(1.21, height * 0.86);
   const need = Math.max(2 * Math.max(-x0, x1) / roomX, 2 * Math.max(-y0, y1) / roomY, creature.size * 0.5);
   frameReach = (need * lens.fill) / 2;
@@ -221,7 +235,8 @@ function placeCamera() {
   measureFraming(direction.clone().normalize());
   const framing = framingDistance(frameReach);
   camera.position.copy(controls.target).addScaledVector(direction.normalize(), lens.focal / 10 + (framing - lens.focal / 10) * zoom);
-  controls.minDistance = lens.focal / 10 + Math.max(lens.focal * 0.005, (framing - lens.focal / 10) * 0.135);
+  const closeLimit = creature.family === 'umbra' && camera.aspect < .8 ? .071 : .092;
+  controls.minDistance = lens.focal / 10 + Math.max(lens.focal * 0.005, (framing - lens.focal / 10) * closeLimit);
   controls.maxDistance = framing * 2.4;
 }
 
@@ -233,8 +248,10 @@ function tap(x: number, y: number) {
   const w = window.innerWidth, h = window.innerHeight;
   post.focusPoint.value.set(x / w, y / h);
   manualFocus = true;
-  if (zoom >= 0.99) anchor.copy(post.focusPoint.value).subScalar(0.5);
-  else anchor.copy(crop).divideScalar(1 / zoom - 1);
+  // Keep the tapped point under the finger even on a second approach.
+  tapZoom = zoom;
+  tapCrop.copy(crop);
+  tapOffset.copy(post.focusPoint.value).subScalar(.5);
   showReticle(x, y);
   focusAge = 0;
   if (!creature || !behaviour) return;
@@ -243,6 +260,7 @@ function tap(x: number, y: number) {
   toCentre.copy(creature.group.position).sub(camera.position);
   hit.copy(camera.position).addScaledVector(ray, toCentre.dot(ray));
   if (hit.distanceTo(creature.group.position) > creature.reach * 0.75) return;
+  pupil.touch();
   behaviour.touch(creature.space.worldToLocal(hit.clone()));
 }
 
@@ -282,11 +300,20 @@ function step(frameDt: number) {
   // Close up every motion is magnified on screen: the orbit, the swell and the turns calm down
   // with the zoom, so the animal stays gentle at macro framing.
   const calm = Math.min(Math.max(zoom, 0.2), 1);
-  controls.autoRotateSpeed = orbit.speed * calm;
+  controls.autoRotateSpeed = reducedMotion.matches || manualFocus ? 0 : orbit.speed * calm * calm;
+  controls.rotateSpeed = .6 * calm;
+  controls.zoomSpeed = .42 * Math.max(.19, Math.min(1, zoom * 2.4));
   controls.update(dt);
   if (creature && behaviour) {
     creature.work(4);
     behaviour.update(dt, time);
+    creature.pose?.(time);
+    if (creature.plan !== 'flora' && creature.landmarks?.length) {
+      const light = reducedMotion.matches ? .4 :
+        pupil.light(time, creature.palette.night, creature.genome.pattern.grain * 6.28);
+      setKeyTransmission(.88 + .24 * light);
+      sway.pupil.value = pupil.update(dt, light);
+    }
     if (land.active) {
       creature.group.quaternion.copy(restPose);
       creature.group.position.set(0, 0, 0);
@@ -307,17 +334,19 @@ function step(frameDt: number) {
     moteField.uniforms.centre.value.copy(creature.group.position);
     const distance = camera.position.distanceTo(controls.target);
     zoom = (distance - lens.focal / 10) / (framingDistance(frameReach) - lens.focal / 10);
+    surface.close.value = Math.min(1, Math.max(0, (.54 - zoom) / .32));
+    post.macro.value = surface.close.value;
     post.subjectDistance.value = distance;
     updateLand(distance, camera, controls.target);
     // On land the near plane comes in to the blurred bank of floor halfway to the subject (fringe.ts).
     camera.near = Math.max(0.5, land.active ? Math.min(distance * 0.4, distance - creature.reach * 5) : distance - creature.reach * 5);
     camera.far = distance + creature.reach * 14;
-    applyLens(camera, distance, frameHeight(), { depth: creature.reach, framing: framingDistance(frameReach) });
+    applyLens(camera, distance, frameHeight(), { depth: creature.reach * (creature.family === 'umbra' ? 1.52 : 1), framing: framingDistance(frameReach) });
     // Select the near eye or lip once per approach. Project the feature before
     // applying a film shift, so previous shifts never feed back into tracking.
     const candidates = creature.landmarks;
     if (!manualFocus && candidates?.length) {
-      if (!tracked || zoom >= 0.98) {
+      if (!tracked || zoom >= 1) {
         let best = Infinity;
         for (const point of candidates) {
           const d = feature.copy(point).applyQuaternion(creature.group.quaternion)
@@ -330,12 +359,24 @@ function step(frameDt: number) {
           .add(creature.group.position).applyMatrix4(camera.matrixWorldInverse);
         const scale = -0.5 / (feature.z * Math.tan(camera.fov * Math.PI / 360));
         anchor.set(feature.x * scale / camera.aspect, -feature.y * scale).multiplyScalar(zoom);
-        post.focusPoint.value.copy(anchor).multiplyScalar(Math.min(1,zoom*zoom)).addScalar(0.5);
+        // At distances beyond framing the film is no longer shifted.
+        // The actual projected eye then lies at anchor / zoom.
+        post.focusPoint.value.copy(anchor).multiplyScalar(zoom < 1 ? zoom*zoom : 1/zoom).addScalar(0.5);
       }
     }
-    const shift = Math.max(0, 1 / zoom - (manualFocus ? 1 : zoom * zoom));
-    if (shift > 0 || crop.lengthSq() > 0) {
-      crop.copy(anchor).multiplyScalar(shift);
+    const shift = Math.max(0, 1 / zoom - zoom * zoom);
+    if (manualFocus) {
+      const ratio = tapZoom / zoom;
+      if (ratio >= 1) {
+        crop.copy(tapCrop).multiplyScalar(ratio).addScaledVector(tapOffset, ratio - 1);
+        post.focusPoint.value.copy(tapOffset).addScalar(.5);
+      } else {
+        // Release the film shift continuously when returning to the wide view.
+        crop.copy(tapCrop).multiplyScalar(Math.max(0, (1 - zoom) / Math.max(.001, 1 - tapZoom)));
+        post.focusPoint.value.copy(tapOffset).add(tapCrop).multiplyScalar(ratio).sub(crop).addScalar(.5);
+      }
+    } else crop.copy(anchor).multiplyScalar(shift);
+    if (crop.lengthSq() > 0 || camera.view?.enabled) {
       camera.setViewOffset(innerWidth, innerHeight, crop.x * innerWidth, crop.y * innerHeight, innerWidth, innerHeight);
     }
     // One short pull with a damped overshoot. Trigger on a meaningful change
@@ -347,7 +388,7 @@ function step(frameDt: number) {
     focusAge += frameDt;
     const pull = !reducedMotion.matches && focusAge < 1.3 ? Math.sin(6.4 * focusAge) * (1 - focusAge / 1.3) ** 2 : 0;
     post.focusPull.value = pull * Math.min(creature.reach * 0.85, depthOfField(distance) * 9);
-    post.focusStep.value = Math.max(0.004, Math.min(tracked || manualFocus ? 0.014 : 0.05, zoom * 0.03));
+    post.focusStep.value = Math.max(0.002, Math.min(tracked || manualFocus ? 0.014 : 0.05, zoom * 0.03));
     showLens();
     // The autofocus ignores changes smaller than a fifth of the depth of field: never a
     // fixed distance, which close up was wider than the sharp zone itself.
@@ -417,7 +458,7 @@ async function start() {
   applyTier(first);
   window.addEventListener('resize', resize);
 
-  const biome = initBiome();
+  const biome = initBiome(next => show(fromSeed(newSeed(next))));
   initUi({
     newSpecies: () => show(fromSeed(newSeed(biome()))),
     cross: () => {

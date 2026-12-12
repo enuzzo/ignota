@@ -30,7 +30,106 @@ The baseline uses the default seed. The repeat on 4821 predates the final eye an
 
 ## Remaining work
 
-- Wait for a verdict on the SEM before adding live microscopic families. The sensor sweep is a display effect. Only the macro lens uses the GPU depth autofocus.
-- Umbra stays behind its review switch. Its head transition, the veiled animal's pointed fins and orbital pigment, and the curler's jaw still need work. See REFERENCE-MATCH for the sampled gaps.
+- SEM approved in T03. Live microscopic families remain future work. The sensor sweep is a display effect. Only the macro lens uses the GPU depth autofocus.
+- Umbra now has a dedicated range in the private T04 build. Its head transition, the veiled animal's pointed fins and orbital pigment, and the curler's jaw still need work. See REFERENCE-MATCH for the sampled gaps.
 - The anemone has an open throat only. Improve the cleft shading, soil contact and variation in the hook profile. Revisit the other plants and moss independently.
 - The motion study covers a bell. There is no walking animal, planted-foot solver or full set of matched videos yet. Do not infer a pass for other gaits or a physical iPhone.
+
+## T04 follow-up, 2026-12-12
+
+Typecheck, production build, 480 lantern poses, tools/biomes.mjs and tools/umbra.mjs
+passed. Six Umbra seeds were tested for common rim positions, normals, thickness and
+deformation inputs. This does not rule out contact between moving tips.
+The isolated Chromium review checked the three revised subjects on WebGPU and forced
+WebGL2, plus touch emulation and video playback on the private host.
+
+The standard npm run bench baseline (#1685, veiled) and revised specimen (#2000001685,
+Umbra) both held 59.9 fps in all six desktop runs. These are different specimens, so the
+figures are budget checks only. Uncapped frame time in ms, median / p95:
+
+| Backend | Baseline high | New high | New medium | New low |
+| --- | --- | --- | --- | --- |
+| WebGPU | 6.4 / 9.6 | 3.4 / 6.5 | 2.5 / 5.6 | 1.4 / 4.4 |
+| WebGL2 | 8.5 / 11.0 | 4.4 / 7.8 | 4.0 / 7.5 | 3.1 / 5.7 |
+
+T04 review footage samples 150 frames per subject at 30 fps from controlled simulation
+steps. It is separate from the live performance measurement. No physical phone test.
+
+### 2026-12-12 | T05 Umbra
+
+Run `npm run bench -- --seed 2000001685`. Median / p95 uncapped frame gaps in ms
+for high, medium and low. All paced medians were 59.9 fps with zero errors.
+
+| Backend | T04 high | T05 high | T04 medium | T05 medium | T04 low | T05 low |
+| --- | --- | --- | --- | --- | --- | --- |
+| WebGPU | 4.6 / 9.0 | 2.7 / 6.8 | 2.7 / 7.0 | 1.9 / 5.1 | 1.5 / 3.7 | 1.1 / 2.7 |
+| WebGL2 | 4.2 / 5.3 | 3.6 / 4.6 | 3.7 / 6.6 | 3.3 / 4.3 | 3.0 / 5.5 | 2.2 / 3.5 |
+
+Run `node tools/umbra.mjs` for the shared rim and `node tools/umbra-motion.mjs`
+for arm sector clearance and fin ordering. Six specimens passed 120 sampled poses
+each after narrowing the moving region near the eyes and rounding the mouth.
+These checks cover Umbra only and cannot certify every possible animation.
+Typecheck, build, biome and petal tests passed. The comparison uses controlled
+30 fps playback. The touch viewport was simulated. Physical phones remain untested.
+
+### 2026-12-12 | T06 Umbra
+
+The same seed and benchmark as T05 gave 59.9 fps median across six cases,
+zero errors. Uncapped median / p95 in ms from high through low were
+2.8 / 8.7, 2.0 / 6.0, 1.2 / 3.7 on WebGPU and 4.2 / 7.5, 3.4 / 6.5,
+3.0 / 5.6 on WebGL2. The review browser also ran during parts of this test.
+Build, typecheck, shared rim and 720 sampled poses passed. The motion check now
+measures midline and edge excursions at 39 percent of mantle length.
+Tested simultaneous playback, zoom, comment export and the live private link
+with simulated touch in Chromium. No physical phone measurement.
+
+### 2026-12-12 | T07 Umbra
+
+Seed 2000001685, same benchmark as T06, 59.9 fps paced median in all cases.
+Uncapped median / p95 ms for high, medium and low were 2.7 / 7.8, 1.9 / 5.0,
+1.0 / 2.9 on WebGPU and 4.1 / 5.2, 3.2 / 4.2, 2.4 / 3.5 on WebGL2.
+No errors. No physical phone measurement. The build ran during part of the test.
+Typecheck, production build, petal and Umbra tests passed. At 39 percent of
+mantle length, check both spindle faces against both fin edges in 720 poses.
+The profile images differ by four simulation steps. The three-quarter lens
+study holds the same pose and changes camera distance with focal length.
+Run `node tools/lens-macro.mjs` for 246 optical cases. Checked real WebGPU and
+WebGL2 renders of the three lenses and macro views of seeds 2000001685,
+1000010 and 100405.
+
+### 2026-12-12 | V1 private field test and T08
+
+Seed 2000001685, same desktop bench as T07. Paced medians 59.9 fps with
+zero reported errors. Uncapped median / p95 in ms from high to low.
+
+| Backend | Eyes only | V1 macro and camera changes |
+| --- | --- | --- |
+| WebGPU | 2.8 / 9.1, 2.0 / 6.3, 1.0 / 3.7 | 2.7 / 6.9, 2.0 / 5.1, 1.1 / 2.7 |
+| WebGL2 | 4.2 / 7.4, 3.3 / 6.0, 2.7 / 4.6 | 3.6 / 4.6, 3.2 / 4.3, 2.2 / 3.6 |
+
+The final portrait-only framing adjustment followed the desktop run. Measured
+16.7 ms median and p95 over 94 frame intervals at 0.075 field width in a
+390 by 844 WebGL2 medium viewport on the Mac. Physical mobile performance and
+external connectivity from home remain untested. Build and timing runs partly
+overlapped. Do not infer a speedup from the difference.
+
+Checked live habitat changes, filter persistence, random draws, crosses,
+SEM, the settings sheet, lens changes, macro, touch refocus, JPEG download
+and the private comparison with comment export. Reviewed five portrait
+poses after correcting the fin crop. The two macro surfaces use procedural
+shading in rest space. The additional detail is not extra mesh geometry.
+
+### 2026-12-12 | Pupil response
+
+Run node tools/pupil.mjs for hold, light steps, startle recovery and frame
+rate independence. Typecheck, build, biome, lens, rim, motion and petal
+checks passed. Reviewed macro views of 100405 and 2000001685 on both backends.
+Desktop bench, seed 2000001685, median 59.9 fps and no errors in six cases.
+Uncapped median / p95 ms, high to low, after the iris changes.
+
+| Backend | High | Medium | Low |
+| --- | --- | --- | --- |
+| WebGPU | 2.9 / 9.0 | 2.0 / 5.4 | 1.1 / 3.4 |
+| WebGL2 | 3.9 / 6.6 | 3.4 / 6.5 | 2.1 / 3.7 |
+
+Build and timing partly overlapped. See the preceding V1 results for baseline.

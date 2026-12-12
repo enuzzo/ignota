@@ -52,6 +52,8 @@ export interface Part {
   /** Mesh grid: rows along u, sides around. */
   rows: number;
   sides: number;
+  /** Pigment longitude inherited from a parent surface at a branch. */
+  longitude?(angle: number): number;
   /** u of mesh row i (default: even). */
   rowU?(i: number, rows: number): number;
   /** Fills `out` except `part`; `g` only if `ownG`. */
@@ -490,7 +492,7 @@ export function bodyMesh(body: Body): BufferGeometry {
         position.set([s.px, s.py, s.pz], v * 3);
         normal.set([s.nx, s.ny, s.nz], v * 3);
         centre.set([s.cx, s.cy, s.cz], v * 3);
-        along.set([s.g, around], v * 2);
+        along.set([s.g, p.longitude?.(around) ?? around], v * 2);
         part.set([s.f, s.r], v * 2);
         if (p.aux) { p.aux(u, around, extra); aux.set(extra, v * 4); }
         v++;

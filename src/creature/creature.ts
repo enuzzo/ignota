@@ -1,3 +1,4 @@
+import { animateUmbra } from './umbra';
 import { Box3, BufferAttribute, type BufferGeometry, Group, InstancedBufferAttribute, InstancedInterleavedBuffer, InterleavedBufferAttribute, Mesh, type Material, Vector3 } from 'three/webgpu';
 import { abyssal, planOf, planPlace, type Genome, type PlanKind } from '../genome/genome';
 import { buildGarden, FLORA_FAMILIES } from '../flora/garden';
@@ -8,8 +9,8 @@ import { ELEMENTS, elementGeometry, type ElementKind } from './elements';
 import type { Element } from './fit';
 import { frillGeometry } from './frill';
 import { planLivery } from './livery';
-import { bodyMaterial, clearFrost, coatMaterial, frillMaterial, setClear, setGlow, setLook } from './material';
-import { setDetail } from './micro';
+import { umbraMaterial, bodyMaterial, clearFrost, coatMaterial, frillMaterial, setClear, setGlow, setLook } from './material';
+import { setDetail, setMicroPattern } from './micro';
 import { OcclusionField, type Capsule } from './occlusion';
 import { buildPalette, type Palette } from './palette';
 import { bodyMesh } from './parts';
@@ -43,6 +44,7 @@ export interface Creature {
   /** Total time spent on birth work (carpet, occlusion), ms, once it is done. */
   readonly bakedMs: number | undefined;
   /** Advances the birth work (carpet, then occlusion) for about `budgetMs` of this frame. */
+  pose?(seconds: number): void;
   work(budgetMs: number): void;
   /** Radius of the sphere that holds it, world units. */
   reach: number;
@@ -59,7 +61,7 @@ export interface Creature {
 }
 
 /** One shared material per kind: creatures differ by uniforms and attributes only. */
-let materials: { body: Material; bell: Material; coat: Material; frill: Material } | null = null;
+let materials: { umbra?: Material; body: Material; bell: Material; coat: Material; frill: Material } | null = null;
 
 /**
  * One instanced mesh per element shape (kind and proportion), with a full and a light
@@ -130,6 +132,8 @@ export function buildCreature(genome: Genome): Creature {
     // No bell, coil or organ beat of a marine plan may linger on the plants.
     setMotion();
     setGlow();
+    const { grain, speck, warp } = genome.pattern;
+    setMicroPattern(grain, speck, warp, false);
     return buildGarden(genome, FLORA_FAMILIES[Math.min(Math.floor(planPlace(genome.plan, genome.habitat) * FLORA_FAMILIES.length), FLORA_FAMILIES.length - 1)]);
   }
   const started = performance.now();
@@ -137,15 +141,23 @@ export function buildCreature(genome: Genome): Creature {
   const key = creatureKey(genome);
   const plan = buildPlan(genome, key);
   const palette = buildPalette(genome.palette, abyssal(genome) || plan.abyss === true, plan.livery === 'leopard');
+  if (plan.family === 'umbra') {
+    palette.skin.set('#36589e');
+    palette.inner.set('#648acc');
+    palette.mark.set('#5278b0');
+    palette.pale.set('#8caee0');
+    palette.tip.set('#c0d8ef');
+  }
   // A plan may dress every animal of it in a livery of its own (clear pelagic animals in glass).
   planLivery(plan.livery);
-  setLook(palette, genome.pattern);
+  setLook(palette, plan.family === 'umbra' ? { ...genome.pattern, stars: .63 + .33 * genome.pattern.stars } : genome.pattern);
   setGlow(plan.glow);
   setClear(plan.clear ?? 0, palette.backdrop);
   clearFrost(palette.night);
 
   const space = new Group();
-  const body = new Mesh(bodyMesh(plan.body), plan.family === 'medusa (smooth)' ? materials.bell : materials.body);
+  const isUmbra = plan.family === 'umbra';
+  const body = new Mesh(bodyMesh(plan.body), isUmbra ? (materials.umbra ??= umbraMaterial()) : plan.family === 'medusa (smooth)' ? materials.bell : materials.body);
   body.frustumCulled = false;
   body.castShadow = true;
   body.receiveShadow = true;
@@ -242,6 +254,7 @@ export function buildCreature(genome: Genome): Creature {
     space,
     plan: plan.kind,
     family: plan.family,
+    pose: isUmbra ? animateUmbra(body.geometry, genome) : undefined,
     landmarks: coat.elements.filter(e => e.look[0] === 4).map(e =>
       new Vector3().fromArray(e.root).addScaledVector(new Vector3().fromArray(e.axis), e.length * 0.55).sub(middle)),
     mode: plan.mode,

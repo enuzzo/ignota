@@ -134,3 +134,106 @@ One dated line per technical choice, with its reason. Newest last.
 - 2026-12-12: Replace the separate anemone fingers with a shared throat, wall and sixteen hooked lobes per bloom. Give the throat priority in the focus patch. V6 carries rose pigment through the lobe, softens leaf undersides, adds felt and varies the axes of the outer flowers. The desert has sharper fragments and contact at the buried foot. See flora-specs/trumpet-review.md.
 - 2026-12-12: The motion study uses relative width over a pulse and apex travel. Feed full relative drift to the marine snow, and share the shallow-water caustic field. A broad blue return under the upper water surface gives dark water depth without drawing bokeh circles. See library/jellyfish-swimming.md.
 - 2026-12-12: Project a near eye or a front hook shoulder in camera space, and shift the film gate toward it as the user zooms in. A tap overrides the automatic target. Shrink the focus tolerance for small subjects and cap extreme CoC slope to keep a band of detail visible. On a narrow export split the specimen and optical data across two lines. Copy the SEM scale at shutter time.
+
+### 2026-12-12 | Remote review
+
+Serve a separate /scegli/ reader with an authenticated AES-GCM snapshot of 39 review boards.
+The owner authorized the public encrypted release. Keep the key, source pages and original
+assets out of Git. Pin the archive checksum in the Pages job. The reader uses a scriptless
+frame, decrypts media on demand and keeps responses in browser storage under stable board
+and question codes. Only manual copy exports votes. The 151 lined plate in V04 was missing,
+so it uses the labelled before shot from V05. Remove the workflow step when retiring the archive.
+
+### 2026-12-12 | Board T03 owner decisions
+
+Keep graphite as the default finder. The SEM instrument is approved for future microscopic
+families. Retain the eye, anemone, smooth medusa and Umbra. Approval of those directions
+predates T04 and does not constitute acceptance of the revised models.
+
+- T04.01 gives Umbra its own aquatic seed block 2000000000 through 2009999999.
+  The preview link with ?umbra remains available. The original #1685 is still veiled.
+  Six arm bases divide one open rim. Each inherits the parent's longitudinal markings,
+  motion centre and thickness at the seam. The mantle has paired fins and recessed orbits.
+- T04.02 keeps the fused corolla, with pale hanging lobes bending about their stationary
+  bases. The distal tips transmit at most 22 percent of the background. The rosette has
+  19 longer outer leaves and 15 shorter, steeper inner leaves.
+- T04.03 rotates iris coordinates on a sphere under a fixed corneal reflection. Use short
+  turns and longer fixations. The timing and angles are art direction. The FAO cuttlefish
+  account describes a transparent membrane and eyelid fold, which do not imply a regular
+  blink. No eyelid animation. See [FAO, p. 57](https://tile.loc.gov/storage-services/master/gdc/gdcebookspublic/20/21/76/31/00/v1/2021763100v1/2021763100v1.pdf#page=71)
+  and [cephalopod visual behaviour](https://pmc.ncbi.nlm.nih.gov/articles/PMC10664291/).
+
+T04 is served on the private review host only. The public release is the encrypted
+39-board snapshot. The public Pages reader workflow is still pending authorization.
+
+### 2026-12-12 | T05 Umbra
+
+The owner kept T04 and requested a slower wave through the animal, lateral recessed
+eyes, brighter photophores and a pale oral disk fading into dark searching tips.
+Loft the tail, mantle and fin margins as one section at each axial station. Bend
+the centre as the margins lift and roll the animal on the same phase. Hold the
+orbits clear of the moving edge. Use rest coordinates for the luminous skin.
+The six arms explore separate sectors around a curved axis. They probe at
+different rates without selecting individual particles. Preserve T04 for comparison.
+
+### 2026-12-12 | T06 Umbra
+
+Keep T05's free edge and phase. Give the mantle a rounded spindle whose width
+is measured in body radii. Blend the midline's 10 percent recoil into the full
+lateral wave across the shoulders and preserve tail flexion. A slightly paler
+dorsal band keeps that volume visible as the specular highlight moves.
+
+### 2026-12-12 | T07 Umbra and optics
+
+The owner selected T06 Fuso and wanted the spindle to stand proud of both sides
+of the wave. Stretch the mantle toward the tail and deepen the section around
+43 percent of its length. Keep the taper near the sockets and both free edges.
+Use a cooler, softer layer of marine snow in Umbra's far water.
+
+Use the radius of the defocus disc in the macro blend. The former literal
+endpoint supplied a diameter to the radius-based gather. Keep the existing
+framed aperture response. Ease operator motion quadratically at high zoom,
+honour reduced motion for idle orbit and track the projected eye outside the
+framing distance even after the film shift reaches zero.
+
+### 2026-12-12 | Umbra T07 Mantello selected
+
+The owner selected T07 and left further emphasis optional. Keep the current
+section as the approved baseline. In profile the spindle already clears both
+moving margins, and a deeper section would risk rounding the taper again.
+
+### 2026-12-12 | V1 private field test
+
+The owner kept T07's mantle and asked for a small reduction of the eyes and
+orbital bulge. Set the two eye dimensions to 0.32 body radii from 0.34. Ease
+the surrounding tissue and retain the gaze, orbit coordinates and fin wave.
+
+A habitat change draws immediately, including the selector on the paper mount.
+The viewfinder stores the next draw filter. The mount shows the current habitat.
+An explicit seed still wins on navigation. Keep the field test on the private
+review host, with the earlier studios available for comparison.
+
+On approach, spend shader work where the estimated pixel footprint resolves
+the surface. Medium gains the pore band, high also gains finer pigment grain.
+Low keeps the existing fallback. Keep patterns in rest space. The macro pass
+reduces colour smoothing near focus and compresses small blur discs while
+preserving the large discs. This is an artistic focus-stack approximation.
+Slow the controls as magnification rises. Preserve a second tap's screen
+position through a further approach. Leave room for the moving mantle in
+portrait framing. SEM uses its own orthographic zoom up to 12x.
+
+### 2026-12-12 | V1 pupil and iris
+
+Use an original, restrained fold for Umbra and a circular pupil for the other
+eyed animals. The narrow bright margin follows the pupil. The outer limbus
+stays fixed. Sample finer filament and pigment fields only on eyes large enough
+to resolve them. Keep the corneal highlight driven by the rig.
+
+The light and pupil share a simulated passing shadow. The response is faster
+on constriction than dilation. A tap on the animal adds brief startle dilation.
+These are art-directed responses with a shared drive for both eyes. They do
+not simulate independent retinal irradiance or claim measured species timing.
+
+- [Gery Parent, Sepia officinalis macro](https://commons.wikimedia.org/wiki/File:Sepia_officinalis_Linnaeus,_1758.jpg)
+- [Douglas et al., pupillary response](https://openaccess.city.ac.uk/id/eprint/2029/)
+- [The W-shaped pupil in cuttlefish](https://www.sciencedirect.com/science/article/pii/S0042698913000539)

@@ -15,6 +15,7 @@ number from it lands in code.
 
 | File | Topic | Owner of the code it touches |
 |---|---|---|
+| [incidental-life.md](incidental-life.md) | Surface wear, attached grains, gusts and occasional visitors (proposal) | flora/materials.ts, creature/micro.ts, main.ts |
 | [micro-motion.md](micro-motion.md) | SEM valve and low Reynolds number motion for live preparations | micro/sem.ts, micro/valve.ts |
 | [jellyfish-swimming.md](jellyfish-swimming.md) | Bell pulsation, rowing vs jetting, vortex rings, tentacle drag | motion (Fable fauna session) |
 | [marine-locomotion.md](marine-locomotion.md) | Body waves (anguilliform to thunniform), ribbon fins, flatworm margins, ctenophore comb rows, secondary motion | motion, plans.ts, frill.ts |

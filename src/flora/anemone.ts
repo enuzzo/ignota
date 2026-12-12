@@ -21,8 +21,8 @@ function sample(points: number[][], t: number): number[] {
 
 const outside = [[.095,-1.64],[.115,-1.43],[.148,-1.15],[.185,-.84],[.227,-.54],[.269,-.29],[.32,-.1],[.344,-.025],[.344,0]];
 const inside = [[0,-.56],[.055,-.54],[.105,-.47],[.145,-.33],[.196,-.19],[.248,-.075],[.285,0]];
-const curl = [[.315,0,.114,.058],[.34,.049,.108,.074],[.379,.078,.094,.068],[.423,.084,.077,.055],
-  [.463,.065,.069,.055],[.485,.031,.052,.046],[.483,.003,.04,.037],[.478,-.005,.033,.029],[.47,-.013,0,0]];
+const curl = [[.315,0,.114,.058],[.34,.055,.112,.078],[.382,.09,.106,.081],[.43,.095,.094,.077],
+  [.48,.067,.084,.068],[.509,.022,.074,.061],[.514,-.028,.056,.049],[.507,-.064,.036,.035],[.497,-.077,0,0]];
 
 class Surface {
   xyz: number[] = [];
@@ -59,7 +59,7 @@ export function corolla(rand: Rand, flower: number, height: number, diameter: nu
   const phase = rand(flower, 135) * tau;
   const foot = new Color('#f2dab3'), mid = new Color('#f0bfad'), lip = new Color('#ea9090');
   const throat = new Color('#3c060e'), inner = new Color('#9c273e');
-  const shoulder = new Color('#f8959f'), ivory = new Color('#ffc0b1');
+  const shoulder = new Color('#ffb5ae'), ivory = new Color('#fff3dc');
   // In a vertical plane the normal of the centreline is its rotation-minimizing
   // frame. The entire funnel follows the same bend, including the hidden floor.
   function bend(x: number, y: number, z: number) {
@@ -119,8 +119,8 @@ export function corolla(rand: Rand, flower: number, height: number, diameter: nu
         const radial = .315 + stretch * (r - .315) + normal * Math.cos(turn);
         const h = rise * y - normal * Math.sin(turn) + Math.sin(3 * a + phase) * .016;
         const p = bend((ca * radial - sa * side) * diameter * 1.025, height + h * diameter, (sa * radial + ca * side) * diameter);
-        const c = lip.clone().lerp(shoulder, ease(t * 1.7)).lerp(ivory, ease((t - .46) * 1.75));
-        ring.push(surface.vertex(p, c, t, 0));
+        const c = lip.clone().lerp(shoulder, ease(t * 1.7)).lerp(ivory, ease((t - .23) * 1.5));
+        ring.push(surface.vertex(p, c, t, a + phase));
       }
       surface.connect(prev, ring);
       prev = ring;
@@ -134,20 +134,20 @@ export function corolla(rand: Rand, flower: number, height: number, diameter: nu
 export function rosetteGeometry(rand: Rand, diameter: number) {
   const surface = new Surface();
   const silver = new Color('#aaa999');
-  const widths = [[.25],[.55],[.92],[1],[.94],[.73],[.06]];
-  for (let i = 0; i < 26; i++) {
-    const inner = i >= 14;
-    const a = tau * (inner ? (i + .5) / 12 : i / 14) + (rand(i, 142) - .5) * .23;
+  const widths = [[.25],[.55],[.9],[1],[.88],[.55],[.06]];
+  for (let i = 0; i < 34; i++) {
+    const inner = i >= 19;
+    const a = tau * (inner ? (i - 19 + .5) / 15 : i / 19) + (rand(i, 142) - .5) * .082;
     const ca = Math.cos(a), sa = Math.sin(a);
-    const length = (inner ? .3 : .48) + rand(i, 143) * .23;
-    const width = (inner ? .12 : .14) + rand(i, 144) * .045;
-    const lift = (inner ? .36 : .05) + rand(i, 145) * .12;
+    const length = (inner ? .35 : .63) + rand(i, 143) * .16;
+    const width = (inner ? .182 : .225) + rand(i, 144) * .036;
+    const lift = (inner ? .417 : .059) + rand(i, 145) * .12;
     function blade(t: number, angle: number) {
       const w = sample(widths, t)[0];
-      const r = .29 + length * (inner ? t * (.43 + t * .46) : t * .94);
-      const x = .5 * width * w * Math.sin(angle) + .045 * Math.sin(a * 7) * t;
-      const h = -.038 + t * lift + ((.135 + .115 * rand(i, 151)) * Math.sin(t * Math.PI) - .04 * t) * (inner ? .77 : 1);
-      const y = h + w * (.045 * Math.cos(angle) + .006 * Math.sin(angle) ** 2) + .15 * x * t;
+      const r = inner ? .27 + length * t * (.52 + t * .41) : .24 + length * t;
+      const x = .5 * width * w * Math.sin(angle) + .019 * Math.sin(a * 7) * t;
+      const h = -.038 + t * lift + ((.116 + .081 * rand(i, 151)) * Math.sin(t * Math.PI) - .04 * t) * (inner ? .77 : 1);
+      const y = h + w * (.051 * Math.cos(angle) + .006 * Math.sin(angle) ** 2) + .15 * x * t;
       return new Vector3(r * ca - x * sa, y, r * sa + x * ca).multiplyScalar(diameter);
     }
     let prev: number[] = [];

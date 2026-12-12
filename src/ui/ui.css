@@ -122,6 +122,10 @@ body.sheet #sheet > * { opacity: 1; transition-delay: 0.25s; }
 #sheet .row .k { font: italic 15px var(--caption); color: var(--paper-soft); min-width: 42px; text-align: right; padding-right: 10px; }
 #sheet .row .u { color: var(--paper-soft); padding-left: 6px; }
 #sheet .row button { min-width: 40px; height: 34px; padding: 0 8px; color: var(--paper-ink); transition: background 0.15s, color 0.15s; }
+#sheet #habitat {
+  min-height: 36px; padding: 0 8px; border: 0; border-radius: 0;
+  background: var(--paper-ink); color: var(--paper); font: 14px var(--mono); cursor: pointer;
+}
 #sheet .row button:hover { background: rgba(29, 27, 23, 0.08); }
 #sheet .row button.on { background: var(--paper-ink); color: var(--paper); }
 #sheet .row button:disabled { opacity: 0.25; cursor: default; background: none; }

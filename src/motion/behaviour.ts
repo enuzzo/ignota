@@ -1,6 +1,8 @@
+import { umbraPhase } from '../creature/umbra';
 import { Euler, Quaternion, Vector3 } from 'three/webgpu';
 import type { Genome } from '../genome/genome';
 import { fieldAt, type Wave } from './field';
+import { unitAt } from '../genome/hash';
 import { sway } from './sway';
 
 /**
@@ -63,7 +65,7 @@ export class Behaviour {
   constructor(
     private readonly genome: Genome,
     private readonly waves: Wave[],
-    private readonly body: { mode: 'swim' | 'jet' | 'drift' | 'rooted'; size: number } = { mode: 'swim', size: genome.body.length },
+    private readonly body: { family?: string; mode: 'swim' | 'jet' | 'drift' | 'rooted'; size: number } = { mode: 'swim', size: genome.body.length },
     private readonly random: () => number = Math.random,
   ) {
     // Seen three-quarters on, head towards the key light.
@@ -172,6 +174,11 @@ export class Behaviour {
     // A rooted animal is shot from a little above: it leans its crown towards the lens.
     const recoil = undulates ? 0.026 * this.reach * Math.sin(this.strokePhase + 0.4) : 0;
     this.euler.set(rooted ? 0.32 : this.yawRate * -0.9, this.yaw - recoil * 0.4, this.pitch + recoil);
+    if (this.body.family === 'umbra') {
+      const wave = umbraPhase(time);
+      this.euler.x += .097 * Math.sin(wave - .8);
+      this.euler.z += .065 * Math.sin(wave - .32);
+    }
     this.quaternion.setFromEuler(this.euler);
 
     // The animal stays before the lens (the operator follows it); what shows its travel is
@@ -191,7 +198,19 @@ export class Behaviour {
     // What the shaders see.
     this.tapAge += dt;
     sway.time.value = time;
-    sway.fieldAmp.value = size * 0.018 * this.genome.habitat.current * (0.5 + 0.5 * wake);
+    // Bounded jitter of scan times keeps the previous and next event ordered.
+    // A short turn, then a much longer hold. No frame-count dependence.
+    const seed = this.genome.seeds[0];
+    const clock = time + 3 * move.restless;
+    const step = Math.floor(clock / 2.4);
+    const onset = 2.4 * step + .18 + 1.32 * unitAt(seed, step, 810);
+    const f = Math.max(0, Math.min(1, (clock - onset) / .155));
+    const blend = f * f * (3 - 2 * f);
+    const scan = (slot: number) => (1 - blend) * unitAt(seed, step, slot) + blend * unitAt(seed, step + 1, slot) - .5;
+    const pan = .42 * scan(811) - .085 * Math.tanh(this.yawRate * 3);
+    const tilt = .26 * scan(812) + .012 * Math.sin(time * 1.6);
+    sway.gaze.value.set(Math.cos(pan), Math.sin(pan), Math.cos(tilt), Math.sin(tilt));
+    sway.fieldAmp.value = this.body.family === 'umbra' ? 0 : size * 0.018 * this.genome.habitat.current * (0.5 + 0.5 * wake);
     // The coat trails acceleration and turns. Semi-implicit steps no longer than 1/60 s,
     // 0.72 Hz, damping ratio 0.65. One spring per axis for the entire animal.
     const count = Math.ceil(dt * 60);
@@ -222,6 +241,7 @@ export class Behaviour {
     // Out fast (a fifth of a second), back slowly (about three seconds to open; real anemones
     // take tens of seconds, MOTION-MATH.md, shortened so the viewer sees it reopen).
     this.retract += ((withdrawn ? 1 : 0) - this.retract) * (1 - Math.exp(-dt / (withdrawn ? 0.18 : 1.6)));
-    sway.retract.value = this.retract;
+    sway.retract.value = this.body.family === 'umbra' ? 0 : this.retract;
+    if (this.body.family === 'umbra') sway.pulse.value.y = 0;
   }
 }

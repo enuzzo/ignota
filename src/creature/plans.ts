@@ -1,3 +1,4 @@
+import { umbra } from './umbra';
 import { Vector3 } from 'three/webgpu';
 import { abyssal, planOf, planPlace, type Genome, type LiveryKind, type PlanKind } from '../genome/genome';
 import { unitAt } from '../genome/hash';
@@ -2014,61 +2015,9 @@ function veiled(genome: Genome, pk: number, oddity: Oddity): Plan {
   };
 }
 
-/**
- * A cirrate-inspired hybrid for reference 38. A mantle is a closed tube under
- * two undulating lateral webs. Each arm starts inside the same basal disc and
- * follows its own diminishing spiral. Preview only, no existing link changes.
- */
-function umbra(genome: Genome, pk: number): Plan {
-  const P = genome.plan, L = 3.5 + P.size, R = L * (0.1 + 0.025 * P.flare);
-  const centre = (t: number) => V(L * (0.18 * Math.sin(t * 2.7) - 0.16), L * (0.48 - 0.5 * t), 0);
-  const hood = tubePart({
-    role: 'body', points: Array.from({ length: 65 }, (_, i) => centre(i / 64)), rows: 90, sides: 60,
-    radius: (u, a) => R * (0.72 + 0.32 * Math.sin(4 * u) + 0.1 * Math.cos(a * 2))
-      * Math.sin(Math.PI * u) ** 0.53 + 0.002,
-    free: () => 1,
-  });
-  const parts = [hood], rings: Ring[] = [], frills: FrillSpec[] = [];
-  for (let k = 0; k < 8; k++) {
-    const a = TAU * k / 8, len = L * (0.29 + 0.3 * unitAt(pk, k, 601)), ph = unitAt(pk, k, 602) * TAU;
-    const points: Vector3[] = [];
-    for (let i = 0; i <= 48; i++) {
-      const t = i / 48, r = R * (0.12 + smooth(0, 0.32, t) * 0.27 + t * (0.32 + unitAt(pk, k, 603)));
-      points.push(centre(0.79).add(V(
-        Math.cos(a + t * 0.7) * r + t * R * (0.8 * Math.sin(ph + 4 * t) - 0.65 * t),
-        -len * t, Math.sin(a + t * 0.7) * r + 0.3 * R * Math.sin(t * 7 + ph) * t,
-      )));
-    }
-    parts.push(tubePart({ role: 'body', points, rows: 68, sides: 20, radius: u => R * (0.215 * (1 - u) ** 1.35 + 0.006), free: () => 1 }));
-  }
-  const body = new Body(parts, { origin: centre(0), dir: V(0, -1, 0), length: L });
-  for (const side of [-1, 1]) {
-    const points: Vector3[] = [], out: Vector3[] = [], width: number[] = [], gs: number[] = [], centres: Vector3[] = [];
-    const ph = unitAt(pk, 604, side) * TAU;
-    for (let i = 0; i <= 108; i++) {
-      const t = i / 108, u = 0.012 + t * 0.85;
-      const s = body.sample(0, u, aroundToward(hood, u, V(side, 0, -0.1)), newSample());
-      const c = V(s.cx, s.cy, s.cz);
-      points.push(c.clone().lerp(V(s.px, s.py, s.pz), 0.56));
-      out.push(V(side, 0, -0.42 + 0.28 * Math.sin(ph + 6 * t)).normalize());
-      width.push(R * (1.6 + 0.8 * P.skirt) * Math.sin(Math.PI * t) ** 0.56 * (0.93 + 0.1 * Math.sin(t * 19 + ph)));
-      gs.push(s.g); centres.push(c);
-    }
-    frills.push({ points, out, width, closed: false, folds: 3, swing: 0.21, phase: ph, free: 1,
-      centre: centre(0.4), g: 0.2, thick: R * 0.018, gs, centres });
-    rings.push({ part: 0, u: 0.72, count: 1, phase: aroundToward(hood, 0.72, V(side, 0, 1.4).normalize()),
-      kind: 'bead', slot: 1, tone: 4, width: 0.28 * R, length: 0.28 * R, ragged: 0,
-      axis: (a, v) => { v[0] = a.nx; v[1] = a.ny; v[2] = a.nz; } });
-  }
-  return {
-    kind: 'drifter', mode: 'drift', body, zones: [{ kind: null, slot: 0, carpet: false }],
-    zoneAt: (_s, _u, _a, out) => { out[0] = 1; }, rings, frills, budget: 200, room: false,
-    family: 'umbra', oddity: 'true', clear: 0.58, abyss: true, livery: 'glass',
-  };
-}
-
 function drifter(genome: Genome, pk: number): Plan {
-  if (genome.plan.family >= 0.88 && genome.plan.family < 0.9 && new URLSearchParams(globalThis.location?.search).has('umbra')) {
+  const preview = genome.plan.family >= 0.88 && genome.plan.family < 0.9 && new URLSearchParams(globalThis.location?.search).has('umbra');
+  if (genome.plan.umbra || preview) {
     return umbra(genome, pk);
   }
   const family = readTable(DRIFTER_FAMILIES, genome.plan.family);

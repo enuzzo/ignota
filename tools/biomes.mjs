@@ -12,7 +12,14 @@ try {
     assert.deepEqual(fromHash(toHash(g)), g);
     assert.deepEqual(fromHash(toHash(cross(seed, MICRO_FIRST))), cross(seed, MICRO_FIRST));
   }
-  for (const text of ['#2000000000', '#1x2000000000', '#-1', '#', '#xyz', '#1x23x4']) assert.equal(fromHash(text), null);
+  for (const seed of [2000000000, 2000001685, 2009999999]) {
+    const g = fromHash('#' + seed);
+    assert.equal(g.plan.umbra, true);
+    assert.equal(g.habitat.kind, 'aquatic');
+    assert.deepEqual(fromHash(toHash(cross(seed, 9))), cross(seed, 9));
+  }
+  assert.ok(!fromHash('#1685').plan.umbra);
+  for (const text of ['#2010000000', '#1x2010000000', '#-1', '#', '#xyz', '#1x23x4']) assert.equal(fromHash(text), null);
   for (const filter of BIOMES) {
     const seen = new Set();
     for (let i = 0; i < 1000; i++) seen.add(fromSeed(newSeed(filter)).habitat.kind);

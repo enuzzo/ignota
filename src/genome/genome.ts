@@ -244,6 +244,7 @@ export const PLAN_FORMS: readonly [number, PlanKind][] = [
  * frond) and a few proportions every plan reads in its own way. All units in 0..1.
  */
 export interface PlanGene {
+  umbra?: boolean;
   /** Read against PLAN_FORMS. */
   form: number;
   /** Overall size. */
@@ -455,6 +456,7 @@ export const SEED_MAX = 9999999;
 
 // The old decoder accepted nine digits, including manually composed links.
 export const MICRO_FIRST = 1_000_000_000;
+const UMBRA_FIRST = 2_000_000_000;
 export const MICRO_LAST = 1_999_999_999;
 export const BIOMES = ['aquatic', 'terrestrial', 'micro', 'both', 'all'] as const;
 export type Biome = typeof BIOMES[number];
@@ -463,6 +465,7 @@ export function newSeed(filter: Biome = 'both'): number {
   if (filter === 'micro' || (filter === 'all' && Math.random() < 1 / 3)) {
     return MICRO_FIRST + Math.floor(Math.random() * (MICRO_LAST - MICRO_FIRST + 1));
   }
+  if (filter !== 'terrestrial' && Math.random() < .012) return UMBRA_FIRST + Math.floor(Math.random() * 10_000_000);
   for (;;) {
     const seed = 1 + Math.floor(Math.random() * SEED_MAX);
     if (filter === 'both' || filter === 'all' || habitatGene(drawFor(seed, 'habitat'), seed).kind === filter) return seed;
@@ -471,6 +474,15 @@ export function newSeed(filter: Biome = 'both'): number {
 
 /** The species of a seed. */
 export function fromSeed(seed: number): Genome {
+  // A new namespace keeps every legacy nine-digit specimen intact.
+  if (seed >= UMBRA_FIRST && seed < UMBRA_FIRST + 10_000_000) {
+    const g = fromSeed(seed - UMBRA_FIRST);
+    g.seeds = [seed];
+    g.habitat.kind = 'aquatic';
+    g.plan.form = .18;
+    g.plan.umbra = true;
+    return g;
+  }
   return {
     seeds: [seed],
     body: bodyGene(drawFor(seed, 'body')),
@@ -530,7 +542,7 @@ export function cross(a: number, b: number): Genome {
   // proportions may still blend.
   const planParent = d.unit('plan') < 0.5 ? ga.plan : gb.plan;
   // The family and its alteration come with the form, for the same reason.
-  const plan = { ...inherit('plan.shape', ga.plan, gb.plan), form: planParent.form, family: planParent.family, oddity: planParent.oddity };
+  const plan = { ...inherit('plan.shape', ga.plan, gb.plan), form: planParent.form, family: planParent.family, umbra: planParent.umbra, oddity: planParent.oddity };
   // The livery family and the organs' treatment come whole from one parent: a blended unit
   // would land on a third family.
   const pattern = inherit('pattern', ga.pattern, gb.pattern);
@@ -563,7 +575,7 @@ export function toHash(genome: Genome): string {
 /** Reads a link fragment; null if it names no creature. Accepts "x" or "×" between seeds. */
 export function fromHash(hash: string): Genome | null {
   const text = decodeURIComponent(hash.replace(/^#/, '')).trim();
-  const match = /^(\d{1,9}|1\d{9})(?:\s*[x×]\s*(\d{1,9}|1\d{9}))?$/i.exec(text);
+  const match = /^(\d{1,9}|1\d{9}|200\d{7})(?:\s*[x×]\s*(\d{1,9}|1\d{9}|200\d{7}))?$/i.exec(text);
   if (!match) return null;
   const a = Number(match[1]);
   if (match[2] === undefined) return fromSeed(a);

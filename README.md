@@ -16,7 +16,8 @@ movement), so the same seed always gives the same animal, and every animal has a
 
 ## Field guide
 
-The selector beside the new species button filters future draws. Choose
+Changing the habitat beside the new species button or on the lens sheet draws
+a specimen immediately and sets the filter for future draws. Choose
 `aquatica`, `terrestris`, `microscopica`, `utraque` (land and water) or
 `omnis` (all three). A shared seed opens directly whatever the selector says.
 The URL uses `?biome=aquatic|terrestrial|micro|both|all`. A local selection
@@ -25,6 +26,11 @@ persists between visits. Check format compatibility with `node tools/biomes.mjs`
 The epithet describes anatomy, proportions or markings. For example,
 *Ignota velipardalis* has spotted veils and *Ignota unciniloba* has hooked
 lobes. Names can recur among similar specimens. Keep the seed when sharing.
+
+Open [Umbra](https://enuzzo.github.io/ignota/?biome=aquatic#2000001685) or
+[the spotted veil](https://enuzzo.github.io/ignota/?biome=aquatic#100405).
+Zoom toward the eye to see the pupil change with the passing light. Tap the
+animal for a brief startle response. A second tap repositions macro focus.
 
 The ten digit range from 1000000000 to 1999999999 is the microscope collection.
 Its first subject is a stationary silica valve. Tilt the stage, magnify and

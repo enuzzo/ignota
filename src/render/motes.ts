@@ -76,6 +76,7 @@ export function buildMotes(inputs: MoteInputs) {
     pale: uniform(0),
     /** Overall strength. */
     level: uniform(1),
+    deep: uniform(0),
   };
 
   // A fixed scatter with its own small generator: same motes every visit.
@@ -119,7 +120,10 @@ export function buildMotes(inputs: MoteInputs) {
     const small = 0.0075, large = 0.09;
     const radius = float(small).div(sqrt(float(1).sub(r.x.mul(1 - (small / large) ** 2))));
     const flake = smoothstep(0.023, 0.045, radius);
-    const size = radius.mul(scale);
+    // Sparse luminous aggregates behind the animal. They share the water
+    // velocity and lens focus of the fine particles.
+    const aggregate = smoothstep(.89,1,r.w).mul(uniforms.deep);
+    const size = radius.mul(scale).mul(aggregate.mul(1.5).add(1));
     const t = uniforms.time as N;
     const ph = r.y.mul(6.2831853);
     // Carried by the stream, sinking by size (a flake falls, dust hangs: about the square root
@@ -171,7 +175,9 @@ export function buildMotes(inputs: MoteInputs) {
     const own = size.mul(pxPerUnit);
     const drawn = max(own, 0.7);
     // Each has its own widest disc, so out of focus they still differ in size.
-    const coc = clamp(abs(inputs.cocRadius(max(z, 0.05))), 0, uniforms.maxBlur.mul(r.z.mul(0.4).add(0.12)));
+    const distant = smoothstep(range,range.add(scale.mul(3)),z).mul(uniforms.deep);
+    const coc = clamp(abs(inputs.cocRadius(max(z, 0.05))).mul(distant.mul(2.6).add(1)),
+      0, uniforms.maxBlur.mul(r.z.mul(0.4).add(0.12).add(distant.mul(.24))));
     const disc = sqrt(drawn.mul(drawn).add(coc.mul(coc)));
     const sharp = drawn.mul(drawn).div(disc.mul(disc));
     // Light shared over the disc, but not strictly, or every defocused one would vanish.
@@ -220,7 +226,8 @@ export function buildMotes(inputs: MoteInputs) {
   // Slightly warm to slightly cool, never coloured.
   const tone = mix(vec3(1, 0.95, 0.86), vec3(0.9, 0.96, 1), vLook.y);
   const bg = uniforms.backdrop as N, pale = uniforms.pale as N;
-  const lit = (mix as N)(tone.mul(0.62), mix(bg, vec3(1.3), 0.8).mul(tone), pale);
+  const tint = mix(tone, vec3(.24,.62,1), uniforms.deep.mul(.77));
+  const lit = (mix as N)(tint.mul(0.62), mix(bg, vec3(1.3), 0.8).mul(tone), pale);
   const colour = (mix as N)(lit, bg.mul(0.84), pale.mul(vLook.z));
   const a = alpha.mul(mix(float(1), float(0.9), pale));
   material.colorNode = colour.mul(a);

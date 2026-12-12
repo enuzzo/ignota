@@ -1,10 +1,10 @@
 import { Color, DoubleSide, MeshBasicNodeMaterial, MeshStandardNodeMaterial } from 'three/webgpu';
 import {
-  abs, attribute, mx_noise_vec3, normalLocal, normalize, transformNormalToView, dot, exp, float, floor, fract, frontFacing, hash, instanceIndex, length, mix, mx_noise_float, mx_worley_noise_float, normalView, pow,
+  abs, fwidth, attribute, mx_noise_vec3, normalLocal, normalize, transformNormalToView, dot, exp, float, floor, fract, frontFacing, hash, instanceIndex, length, mix, mx_noise_float, mx_worley_noise_float, normalView, pow,
   modelWorldMatrixInverse, positionGeometry, positionLocal, positionViewDirection, positionWorld, saturate, select, sin, smoothstep, uniform, uv, vec2, vec3, vec4,
 } from 'three/tsl';
 import { FleshMaterial } from '../creature/flesh';
-import { micro } from '../creature/micro';
+import { micro, relief, hollow, pool } from '../creature/micro';
 import type { N } from '../tsl';
 
 /** Where a fragment stands in the garden's own space, instance transform included. */
@@ -632,24 +632,38 @@ function corollaMaterial() {
   const m = new FleshMaterial();
   const tip = (uv() as N).x, wall = (uv() as N).y;
   const p = positionGeometry as N;
+  // The fused edge stays still. Phase travels around the lip, with a
+  // delayed return in each hanging tip. Wall vertices have tip weight zero.
+  const clock = flora.time as N;
+  const phase = wall.mul(3).sub(tip.mul(1.45));
+  const flex = sin(clock.mul(1.37).add(phase)).add(sin(clock.mul(.74).sub(wall.mul(2))).mul(.52));
+  const travel = tip.mul(tip).mul(.0033);
+  m.positionNode = (positionLocal as N).add(vec3(sin(phase.add(clock)).mul(.38), flex,
+    sin(clock.mul(.93).sub(phase)).mul(.6)).mul(travel));
   const grain = mx_noise_float(p.mul(1450));
   const fibres = mx_noise_float(p.mul(vec3(490, 27, 490)));
   // Small slopes break up the reflected highlight without moving the contour.
   const cells = (mx_noise_vec3 as N)(p.mul(970));
-  const rough = normalize((normalLocal as N).add(cells.mul(.16)));
+  const pores = relief(p,length(fwidth(p)),float(.7)).mul(micro.close);
+  const rough = normalize((normalLocal as N).add(cells.mul(.16)).sub(pores.yzw.mul(.25)));
   m.normalNode = (transformNormalToView as N)(rough);
   m.clearcoatNormalNode = m.normalNode;
   const flecks = smoothstep(.28, .55, grain).mul(.35);
   const wet = smoothstep(.0, .26, tip);
-  const dry = smoothstep(.0, .9, abs(wall));
+  // Keep the throat opaque and the grazing contour dense. Only a thin
+  // distal lobe transmits the scene behind it, retaining its focus depth.
+  m.transparent = true;
+  m.opacityNode = float(1).sub(smoothstep(.2, .94, tip).mul(.22).mul(abs(dot(normalView, positionViewDirection))));
+  const dry = smoothstep(.0, .9, abs(wall)).mul(float(1).sub(wet));
   m.colorNode = (attribute('pigment', 'vec3') as N).mul(fibres.mul(.29).add(1)).add(flecks.mul(wet)).add(edgeOn().mul(.08).mul(wet));
+  m.colorNode = pool(m.colorNode as N, hollow(pores.x));
   m.emissiveNode = (attribute('pigment','vec3') as N).mul(wet.mul(.17).add(.036)).mul(fibres.mul(.32).add(1));
   m.roughnessNode = float(.31).add(dry.mul(.16)).sub(wet.mul(.08)).add(grain.mul(.12));
   m.clearcoat = 1;
   m.clearcoatNode = float(.23).add(wet.mul(.55)).sub(dry.mul(.08));
   m.clearcoatRoughnessNode = float(.15).add(grain.mul(.09));
   m.radiusNode = mix(float(.005), float(.0015), smoothstep(.1, .82, tip));
-  m.glowNode = float(1.3).add(smoothstep(.25, .92, tip).mul(1.4));
+  m.glowNode = float(1.3).add(smoothstep(.25, .92, tip).mul(2.1));
   return m;
 }
 

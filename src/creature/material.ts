@@ -341,20 +341,48 @@ export function coatMaterial(): FleshMaterial {
   // iris and a dark limbus. Filter the fibres before their period drops below
   // two pixels. The corneal reflection comes from the actual studio.
   const eye = smoothstep(3.5, 3.9, own.x);
-  const local = positionGeometry as N;
-  const rEye = length(local.xz);
-  const keep = float(1).sub(smoothstep(0.055, 0.16, length(fwidth(local.xz))));
+  // Recover the unit sphere from bead() coordinates and rotate the iris
+  // beneath the cornea. The studio reflection stays on the outer surface.
+  const pEye = positionGeometry as N, gaze = sway.gaze as N;
+  const height = pEye.y.mul(2).sub(.64);
+  const meridian = height.mul(gaze.x).add(pEye.x.mul(gaze.y));
+  const local = vec3(pEye.x.mul(gaze.x).sub(height.mul(gaze.y)),
+    meridian.mul(gaze.z).add(pEye.z.mul(gaze.w)), pEye.z.mul(gaze.z).sub(meridian.mul(gaze.w)));
+  // Derivatives must be evaluated outside the per-instance branch.
+  const pixelEye = length(fwidth(local.xz));
+  const keep = float(1).sub(smoothstep(.055,.16,pixelEye));
   const eyeColour = Fn(() => {
-    const c = vec3(0.002, 0.004, 0.009).toVar();
+    const c = vec3(.002,.004,.009).toVar();
     If(own.x.greaterThan(3.5), () => {
-      const angle = atan(local.z, local.x);
-      const grain = mx_noise_float(local.mul(28)).mul(keep);
-      const stroma = mx_noise_float(normalize(vec3(local.x, 0.08, local.z)).mul(14).add(rEye.mul(2))).mul(keep);
-      const streak = sin(angle.mul(54).add(stroma.mul(4)).add(rEye.mul(3)))
-        .add(sin(angle.mul(93).sub(rEye.mul(4)).add(grain)).mul(0.6)).mul(keep);
-      const iris = smoothstep(0.39, 0.46, rEye.add(grain.mul(0.04))).mul(float(1).sub(smoothstep(0.8, 0.96, rEye)));
-      const colour = mix(vec3(0.47, 0.24, 0.064), mix(look.skin as N, livery.pale as N, 0.39), smoothstep(0.44, 0.76, rEye.add(stroma.mul(0.24)).add(grain.mul(0.14))));
-      c.assign(mix(c, colour.mul(streak.mul(0.12).add(0.44).add(stroma.mul(0.29)).add(grain.mul(0.29)).max(0.08)), iris));
+      const close = sway.pupil as N;
+      const fold = close.mul(sway.foldedIris);
+      const radius = length(local.xz);
+      const horizontal = float(.60).sub(close.mul(.34)).add(fold.mul(.24));
+      const vertical = float(.60).sub(close.mul(.34)).sub(fold.mul(.11));
+      const wave = cos(local.x.div(horizontal).clamp(-1,1).mul(5.1)).mul(.102).mul(fold);
+      const y = local.z.add(wave);
+      const aperture = length((vec3 as N)(local.x.div(horizontal),y.div(vertical),0)).sub(1).mul(vertical);
+      const aa = pixelEye.mul(.46).clamp(.009,.1);
+      const iris = smoothstep(aa.negate(),aa,aperture).mul(float(1).sub(smoothstep(.81,.96,radius)));
+      // The outer rim stays fixed while tissue gathers at the moving pupil.
+      const u = aperture.div(max(aperture.add(float(.93).sub(radius)),.04)).clamp(0,1);
+      const spoke = normalize(vec3(local.x,.035,local.z));
+      const stroma = mx_noise_float(spoke.mul(13).add(u.mul(1.8))).mul(keep);
+      const grain = mx_noise_float(local.mul(31)).mul(keep);
+      const fibre = mx_noise_float(spoke.mul(32).add(stroma.mul(1.2)).add(u.mul(2))).mul(keep);
+      const weave = float(0).toVar();
+      const resolved = float(1).sub(smoothstep(.009,.036,pixelEye)).mul(micro.detail);
+      If(resolved.greaterThan(.001), () => {
+        const filaments = mx_noise_float(spoke.mul(76).add(fibre.mul(1.6)).add(u.mul(4)));
+        const granules = mx_noise_float(local.mul(91).add(u.mul(3)));
+        weave.assign(filaments.mul(.32).add(granules.mul(.23)).mul(resolved));
+      });
+      const colour = mix(vec3(.47,.24,.064),mix(look.skin as N,livery.pale as N,.39),
+        smoothstep(.08,.68,u.add(stroma.mul(.28)).add(grain.mul(.13))));
+      const lip = float(1).sub(smoothstep(.008,.046,aperture));
+      const texture = stroma.mul(.31).add(grain.mul(.18)).add(fibre.mul(.32)).add(weave).add(.47).clamp(.08,1.34);
+      const rim = vec3(.64,.46,.21).mul(lip).mul(keep).mul(.39);
+      c.assign(mix(c,colour.mul(texture).add(rim),iris));
     });
     return c;
   })();
@@ -445,4 +473,36 @@ export function frillMaterial(): FleshMaterial {
   const sheer = (look.clear as N).mul(along.y.mul(0.3).add(0.6)).mul(float(1).sub(pigment(masks).mul(0.7)));
   material.opacityNode = float(1).sub(sheer.add(blade.mul(0.12)).min(0.63));
   return material;
+}
+
+/** A single hydrated mantle. Pigment and light organs use rest coordinates
+ * throughout the fin stroke. The pale oral tissue continues onto each arm. */
+export function umbraMaterial() {
+  const m = flesh();
+  const p = attribute('rest','vec3') as N, region = attribute('region','vec3') as N;
+  const wing = abs(region.y), tip = region.z;
+  const cloudy = mx_noise_float(p.mul(6)).mul(.17).add(mx_noise_float(p.mul(29)).mul(.055));
+  const pale = smoothstep(.59,1.04,region.x.add(cloudy.mul(.34))).mul(float(1).sub(smoothstep(.04,.68,tip)));
+  // A lighter dorsal band follows the spindle under the photophores.
+  const ridge = float(1).sub(smoothstep(.0,.116,wing)).mul(smoothstep(.04,.32,region.x))
+    .mul(float(1).sub(smoothstep(.62,.77,region.x)));
+  const shoulder = smoothstep(.025,.13,wing).mul(float(1).sub(smoothstep(.13,.4,wing)));
+  const mantle = mix(vec3(.028,.095,.306),vec3(.18,.35,.62),ridge)
+    .mul(float(1).sub(shoulder.mul(.28)));
+  const base = mix(mantle,vec3(.47,.67,.93),pale);
+  const ink = mix(base,vec3(.008,.031,.126),smoothstep(.16,.97,tip));
+  const skinTone = ink.mul(cloudy.add(.94)).mul(float(1).sub(wing.mul(.37)));
+  const facing = abs(dot(normalView,positionViewDirection));
+  m.colorNode = seeThrough(skinTone,pale.mul(.7));
+  m.roughnessNode = float(.57).add(cloudy.mul(.25));
+  m.radiusNode = float(.09).mul(float(1).sub(wing.mul(.95))).mul(float(1).sub(tip.mul(.9)));
+  m.glowNode = float(.72);
+  m.transparent = true;
+  m.opacityNode = float(1).sub(facing.mul(wing.mul(.48).add(tip.mul(.32))));
+  const q = p.mul(1.72);
+  const stars = photophoreLight(q,length(fwidth(q)).mul(.62)).mul(.84).mul(float(1).sub(tip.mul(.87)));
+  m.emissiveNode = stars.add(frosted(skinTone,wing).mul(.51)).add(skinTone.mul(.17));
+  m.aoNode = attribute('shade','float') as N;
+  skin(m,relief(p,length(fwidth(p)),float(1)).mul(micro.close.mul(.55).add(.16)),s=>s,filmAt(cloudy));
+  return m;
 }

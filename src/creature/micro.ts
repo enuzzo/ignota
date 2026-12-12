@@ -12,12 +12,13 @@ import type { N } from '../tsl';
  * at macro range). Each octave fades out once its features shrink under about two pixels, so a
  * full-frame animal stays clean and the relief appears as the lens closes in.
  *
- * Cost: one noise (8 hashes) per fragment on the medium tier, two on the high tier, none on low,
- * behind a uniform branch, so a tier change or a new creature compiles nothing.
+ * Low skips relief. Medium gains the pore layer on approach. High can also
+ * resolve a finer grain. Cull each band by its local pixel footprint.
  */
 export const micro = {
   /** What the tier affords: 1 two octaves and pores (high), 0.5 one octave (medium), 0 none (low). */
   detail: uniform(1),
+  close: uniform(0),
   /** Global gain shared with the flora shaders. */
   on: uniform(1),
   /** Feature size of the tubercles, world units: set per creature from its size and grain. */
@@ -94,7 +95,7 @@ const keep = (px: N, s: N): N => float(1).sub(smoothstep(0.3, 0.6, (px as N).div
 export const relief = Fn(([p, px, pores]: N[]) => {
   const out = vec4(0).toVar() as N;
   const level = micro.detail.mul(micro.on);
-  If(level.greaterThan(0.01), () => {
+  If(level.greaterThan(0.01).and(px.lessThan(micro.size.mul(.6))), () => {
     const s = micro.size;
     const f = float(1).div(s);
     // On a turned lattice, so value-noise peaks never line up with the model's axes (on the
@@ -110,13 +111,14 @@ export const relief = Fn(([p, px, pores]: N[]) => {
     const ddome = t1.mul(float(1).sub(t1)).mul(6).div(0.42);
     const h = dome.mul(0.45).add(n1.x.sub(0.5).mul(0.3)).mul(k1).toVar() as N;
     const g = g1.mul(ddome.mul(0.45).add(0.3)).mul(f).mul(k1).toVar() as N;
-    If(level.greaterThan(0.75), () => {
+    const poreGain = level.greaterThan(.75).select(float(1), micro.close);
+    If(poreGain.greaterThan(0).and(px.lessThan(s.mul(.222))), () => {
       // Pores: small pits at the peaks of a finer, turned octave, with their own fine wrinkle.
       const s2 = s.mul(0.37), f2 = float(1).div(s2);
       const q = p.mul(f2).add(vec3(17.1, 3.7, 9.2));
       const n2 = noised(C0.mul(q.x).add(C1.mul(q.y)).add(C2.mul(q.z)));
       const back = vec3(dot(C0, n2.yzw), dot(C1, n2.yzw), dot(C2, n2.yzw)).mul(f2);
-      const k2 = keep(px, s2).mul(pores);
+      const k2 = keep(px, s2).mul(pores).mul(poreGain);
       // Shallow round dimples, not cuts: only the very peaks of the octave (round there), and
       // their walls kept gentle, so a rim never turns into a dark dash. Their depth shows mostly
       // in colour (pigment pooled in them), as in real skin.
@@ -127,6 +129,19 @@ export const relief = Fn(([p, px, pores]: N[]) => {
       // Pits sink 0.7 (slope a fifth of that), the rest of the octave a soft 0.2 ripple.
       h.subAssign(pit.mul(0.7).sub(n2.x.sub(0.5).mul(0.2)).mul(k2));
       g.subAssign(back.mul(dpit.mul(0.14).sub(0.2)).mul(k2));
+    });
+    // Fine pigment granules nest in the shallows between larger folds.
+    // Use a different basis and offset so the three bands never repeat together.
+    const spacing = s.mul(.158);
+    If(level.greaterThan(.75).and(micro.close.greaterThan(0)).and(px.lessThan(spacing.mul(.6))), () => {
+      const q = p.div(spacing).add(vec3(2.17,19.33,7.89));
+      const n = noised(C1.mul(q.x).add(C2.mul(q.y)).add(C0.mul(q.z)));
+      const gain = keep(px,spacing).mul(micro.close).mul(pores);
+      const t = n.x.sub(.68).div(.29).clamp(0,1);
+      const pit = t.mul(t).mul(float(3).sub(t.mul(2)));
+      const slope = vec3(dot(C1,n.yzw),dot(C2,n.yzw),dot(C0,n.yzw));
+      h.subAssign(pit.mul(.54).sub(n.x.sub(.5).mul(.18)).mul(gain));
+      g.subAssign(slope.mul(t.mul(float(1).sub(t)).mul(1.3).sub(.09)).mul(gain).div(spacing));
     });
     // Slope: a height of a third of the feature size for unit relief, times the depth.
     out.assign(vec4(h, g.mul(micro.depth.mul(s).mul(0.33))));
