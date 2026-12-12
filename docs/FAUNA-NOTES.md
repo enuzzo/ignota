@@ -946,3 +946,30 @@ negative tropism (growth away from the light) for a cave creature.
 Every row is a handful of numbers drawn by `h(seed, gene, field)`: the counts above (6 x 2^k
 tentacles, 20 to 60 ribs per turn, 5 x 2^G arms, 2 to 8 whorls, Fibonacci parastichies) are the
 "real" anchors, and the Alterations are the places where a seed may step off them.
+
+## 2026-12-12. Umbra, veils and the smooth bell
+
+Umbra is an optional drifter preview in family [0.88, 0.9), enabled with `?umbra#1685`.
+Normal links still resolve to the veiled family. The [Smithsonian account of
+Grimpoteuthis](https://ocean.si.edu/ocean-life/invertebrates/grimpoteuthis-dumbo-octopus)
+distinguishes locomotion by fins, arm web and funnel. This imaginary relative enlarges
+the paired fins into pleated mantles, each up to 2.4 hood radii across. Eight tapered
+arms start inside the hood and follow separate curves. It currently drifts. The head
+junction still needs a softer transition and the arms need a common web.
+
+In the veiled drifter, a parameter on the sampled centreline is an arc fraction, whereas
+the old root positions came from point indices. The compressed posterior trunk made the
+two disagree enough to leave visible gaps. Sample each root from the very same tube as
+the body. Carry one fibre coordinate along the rib by accumulating distances between
+neighbours. This stays continuous on a bend, unlike the projection onto the current
+tangent. [Alben, Madden and Lauder](https://pmc.ncbi.nlm.nih.gov/articles/PMC2359861/)
+describe paired supports and an intervening membrane in ray-finned fishes. This is an
+analogy for bending and fibre direction, not a mechanical simulation.
+
+The smooth bell uses a separate transparent material writing depth for autofocus.
+Radial distance is a poor estimate of closeness to a bell margin as a large strip can
+share essentially one radius. Transmission now varies with facing, local density and
+the pulse. The bright cyan belt is gone, but transmitted oral organs still look rigid.
+The iris sits on a recessed globe, with a dark pupil, two spatial frequencies of radial
+fibres and a clear corneal highlight from the actual light rig. Its fine texture fades
+with pixel footprint. The close-up review still found the pigment around the orbit coarse.

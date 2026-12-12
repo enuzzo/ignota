@@ -14,6 +14,23 @@ movement), so the same seed always gives the same animal, and every animal has a
 - **lens ring**: focal length (60, 100, 180 mm macro) and aperture
 - **H**: hide everything but the creature
 
+## Field guide
+
+The selector beside the new species button filters future draws. Choose
+`aquatica`, `terrestris`, `microscopica`, `utraque` (land and water) or
+`omnis` (all three). A shared seed opens directly whatever the selector says.
+The URL uses `?biome=aquatic|terrestrial|micro|both|all`. A local selection
+persists between visits. Check format compatibility with `node tools/biomes.mjs`.
+
+The epithet describes anatomy, proportions or markings. For example,
+*Ignota velipardalis* has spotted veils and *Ignota unciniloba* has hooked
+lobes. Names can recur among similar specimens. Keep the seed when sharing.
+
+The ten digit range from 1000000000 to 1999999999 is the microscope collection.
+Its first subject is a stationary silica valve. Tilt the stage, magnify and
+save a calibrated plate. The SEM readout uses a nominal 100 mm print width.
+The scale bar is the size reference when the image is resized.
+
 ## Run
 
 ```bash

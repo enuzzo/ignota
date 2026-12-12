@@ -1,0 +1,10 @@
+# Trumpet anemone, 2026-12-12
+
+The local reference is review/specimen/spec-anemone.jpg. Use the top left clump and the open hero in the top right. The detailed reconstruction target is maw.txt. The contracted pose and prey are outside this open pose study.
+
+- One fused wall per bloom, 96 angular samples, 28 outer and 22 inner profile intervals. Each group of six outer and six inner edges becomes one elliptical hook. Neighbouring hooks share the two radial cleft edges. The profile is sampled in the normal frame of a planar curve with slope tan(lean) times normalized height to the power 1.25. This avoids the seam and floating finger roots of the earlier separate meshes.
+- Four independent, foot-anchored flowers. One mouth diameter is about 0.22 world units. A slow angular sway turns each flower intact. The mouth does not yet contract.
+- The throat descends 0.56 diameters. Pigment, roughness and scatter use depth and distance along the hook. The wet highlight breaks on small changes of normal. This is a visual approximation of surface microstructure, not a model of individual cells. Background reading on epidermal variation: [Petal Cellular Identities](https://pmc.ncbi.nlm.nih.gov/articles/PMC8579033/).
+- Two ranks of 14 and 12 blades carry 1742 tapered hair triangles. Fine hairs can vanish at ordinary viewing distances. Oblique overlaps can hide a rear blade except its tip.
+- A 37 degree key and a second light towards the front lift the dark side. The ground uses sharper bedding planes on a share of fragments, chips gathered along the shoulder of the scour field, and contact darkening measured at the bed rather than at the buried stone centre. The angular treatment is inspired by [Domokos et al. 2020](https://pmc.ncbi.nlm.nih.gov/articles/PMC7414180/), with art-directed proportions.
+- Baseline and full view checks in review/r3/flora. V2 failed independent review for dark tubes, needle tips, sparse leaves and flat ground. V5 addresses these points. The full comparison includes the camera changes of this round.
