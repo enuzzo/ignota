@@ -245,6 +245,8 @@ export const PLAN_FORMS: readonly [number, PlanKind][] = [
  */
 export interface PlanGene {
   umbra?: boolean;
+  /** The donor's seed identifies the family table on crosses involving a 212 specimen. */
+  microSeed?: number;
   /** Read against PLAN_FORMS. */
   form: number;
   /** Overall size. */
@@ -457,6 +459,8 @@ export const SEED_MAX = 9999999;
 // The old decoder accepted nine digits, including manually composed links.
 export const MICRO_FIRST = 1_000_000_000;
 export const LIVE_FIRST = 2_100_000_000;
+export const MICROBE_FIRST = 2_120_000_000;
+export const isMicrobeSeed = (seed: number) => seed >= MICROBE_FIRST && seed < MICROBE_FIRST + 10_000_000;
 const UMBRA_FIRST = 2_000_000_000;
 export const MICRO_LAST = 1_999_999_999;
 export const BIOMES = ['aquatic', 'terrestrial', 'micro', 'both', 'all'] as const;
@@ -464,7 +468,9 @@ export type Biome = typeof BIOMES[number];
 
 export function newSeed(filter: Biome = 'both'): number {
   if (filter === 'micro' || (filter === 'all' && Math.random() < 1 / 3)) {
-    if (Math.random() < .86) return LIVE_FIRST + Math.floor(Math.random() * 10_000_000);
+    const roll = Math.random();
+    if (roll < .62) return MICROBE_FIRST + Math.floor(Math.random() * 10_000_000);
+    if (roll < .90) return LIVE_FIRST + Math.floor(Math.random() * 10_000_000);
     return MICRO_FIRST + Math.floor(Math.random() * (MICRO_LAST - MICRO_FIRST + 1));
   }
   if (filter !== 'terrestrial' && Math.random() < .012) return UMBRA_FIRST + Math.floor(Math.random() * 10_000_000);
@@ -542,9 +548,15 @@ export function cross(a: number, b: number): Genome {
   }
   // The plan is inherited whole: a blended form unit would land on a third plan. Its
   // proportions may still blend.
-  const planParent = d.unit('plan') < 0.5 ? ga.plan : gb.plan;
+  const habitat = inherit('habitat', ga.habitat, gb.habitat);
+  const microCross = habitat.kind === 'micro' && (isMicrobeSeed(a) || isMicrobeSeed(b));
+  let donor = d.unit('plan') < 0.5 ? ga : gb;
+  // Only a microscopic parent has a family that can be expressed on a slide.
+  if (microCross && donor.habitat.kind !== 'micro') donor = ga.habitat.kind === 'micro' ? ga : gb;
+  const planParent = donor.plan;
   // The family and its alteration come with the form, for the same reason.
   const plan = { ...inherit('plan.shape', ga.plan, gb.plan), form: planParent.form, family: planParent.family, umbra: planParent.umbra, oddity: planParent.oddity };
+  if (microCross) plan.microSeed = donor.seeds[0];
   // The livery family and the organs' treatment come whole from one parent: a blended unit
   // would land on a third family.
   const pattern = inherit('pattern', ga.pattern, gb.pattern);
@@ -557,7 +569,7 @@ export function cross(a: number, b: number): Genome {
     cover,
     pattern,
     palette,
-    habitat: inherit('habitat', ga.habitat, gb.habitat),
+    habitat,
     move: inherit('move', ga.move, gb.move),
     organs,
     plan,
@@ -577,9 +589,8 @@ export function toHash(genome: Genome): string {
 /** Reads a link fragment; null if it names no creature. Accepts "x" or "×" between seeds. */
 export function fromHash(hash: string): Genome | null {
   const text = decodeURIComponent(hash.replace(/^#/, '')).trim();
-  const match = /^(\d{1,9}|1\d{9}|2[01]0\d{7})(?:\s*[x×]\s*(\d{1,9}|1\d{9}|2[01]0\d{7}))?$/i.exec(text);
-  if (!match) return null;
-  const a = Number(match[1]);
-  if (match[2] === undefined) return fromSeed(a);
-  return cross(a, Number(match[2]));
+  const seeds = text.split(/[x×]/i, 3).map(s => s.trim());
+  // Ten-digit IDs are reserved for valves, Umbra, plankton and microbes.
+  if (seeds.length > 2 || !seeds.every(s => /^(\d{1,9}|1\d{9}|2(?:00|10|12)\d{7})$/.test(s))) return null;
+  return seeds.length === 1 ? fromSeed(Number(seeds[0])) : cross(Number(seeds[0]), Number(seeds[1]));
 }

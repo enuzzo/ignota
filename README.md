@@ -41,7 +41,17 @@ A fictional grazer now travels above each valve. Living specimens use
 [Corona](https://enuzzo.github.io/ignota/?biome=micro&family=corona#2100000000),
 [Lancea](https://enuzzo.github.io/ignota/?biome=micro&family=lance#2100000002)
 and [Lobata](https://enuzzo.github.io/ignota/?biome=micro&family=lobe#2100000003).
-The magnification assumes a 100 mm print width. Use the scale bar after resizing.
+
+The six false-colour families in 2120000000 to 2129999999 are fictional.
+[Phagi](https://enuzzo.github.io/ignota/?biome=micro&family=phage#2120000000),
+[Catena](https://enuzzo.github.io/ignota/?biome=micro&family=chain#2120000001)
+and [Bacilli](https://enuzzo.github.io/ignota/?biome=micro&family=rod#2120000085)
+rest on a porous membrane.
+[Capsida](https://enuzzo.github.io/ignota/?biome=micro&family=capsid#2120000004)
+and [Fusiformia](https://enuzzo.github.io/ignota/?biome=micro&family=spindle#2120000006)
+drift in suspension, while [Spirilla](https://enuzzo.github.io/ignota/?biome=micro&family=helix#2120000022)
+roll slowly. Time slows further under magnification. The scale bar switches
+between micrometres and nanometres. Magnification assumes a 100 mm print width.
 
 ## Run
 

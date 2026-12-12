@@ -307,7 +307,11 @@ let held = false;
 function step(frameDt: number) {
   const dt = held ? 0 : frameDt;
   time += dt;
-  if (micro) return micro.render(time);
+  if (micro) {
+    const capture = wantStill;
+    wantStill = false;
+    return micro.render(dt, capture ? saveStill : undefined);
+  }
   orbit.idle += dt;
   // Bounded, non-repeating operator drift. The two frequencies integrate to
   // a few degrees instead of continuously circling the specimen.

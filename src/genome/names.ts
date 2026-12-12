@@ -1,4 +1,5 @@
 import { liveryKind, type Genome, type PlanKind } from './genome';
+import type { MicroForm } from './collection';
 
 // Botanical Latin and coined compounds. The stem describes the actual body the
 // builder selected. The ending describes its colour pattern or diagnostic feature.
@@ -16,8 +17,17 @@ const families: Record<string, string> = {
   'siphonophore (branched)': 'ramilucens', siphonophore: 'catenifera',
   basket: 'reticulata', crinoid: 'plumicoma', knot: 'nodifera', ammonite: 'costispira',
 };
-export function specimenName(g: Genome, plan: PlanKind | 'valve' | 'corona' | 'lance' | 'lobe', family = '') {
+export function specimenName(g: Genome, plan: PlanKind | MicroForm, family = '') {
   const name = (word: string) => 'Ignota ' + word;
+  const p = g.plan;
+  switch (plan) {
+    case 'phage': return name(p.reach > .5 ? 'longicauda' : 'brevicauda');
+    case 'capsid': return name(p.skirt > .5 ? 'verticillata' : 'clavigera');
+    case 'spindle': return name(p.fringe > .5 ? 'bicaudata' : 'unicaudata');
+    case 'chain': return name(p.curve > .5 ? 'lunulata' : 'sinuosa');
+    case 'rod': return name(p.oddity > .55 ? 'constricta' : 'bacilliformis');
+    case 'helix': return name(p.fringe > .5 ? 'bicirrata' : 'unicirrata');
+  }
   if (plan === 'corona' || plan === 'lance' || plan === 'lobe') {
     return name(({corona:'coroni',lance:'lanceo',lobe:'lobi'})[plan] + (g.plan.reach > .55 ? 'crinita' : 'ciliata'));
   }
@@ -26,7 +36,6 @@ export function specimenName(g: Genome, plan: PlanKind | 'valve' | 'corona' | 'l
   }
   // Prefer diagnostic proportions over the default family character. The
   // thresholds describe the builder's range, never an arbitrary seed split.
-  const p = g.plan;
   if (family === 'veiled') {
     if (p.flare < 0.25) return name('tenuirostris');
     if (p.count * 2.999 >= 2) return name('multivelata');

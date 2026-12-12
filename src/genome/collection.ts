@@ -1,4 +1,9 @@
-import { fromSeed, newSeed, planOf, planPlace, MICRO_FIRST, MICRO_LAST, LIVE_FIRST, type Biome, type Genome } from './genome';
+import { fromSeed, isMicrobeSeed, newSeed, planOf, planPlace, MICRO_FIRST, MICRO_LAST, LIVE_FIRST, type Biome, type Genome } from './genome';
+
+// Each slot occupies a sixth of plan.family in the 212 namespace. Frozen in link order.
+const microbeForms = ['phage', 'capsid', 'spindle', 'chain', 'rod', 'helix'] as const;
+export type NewMicroForm = typeof microbeForms[number];
+export type MicroForm = 'valve' | 'corona' | 'lance' | 'lobe' | NewMicroForm;
 
 export const collections = {
   aquatic: {
@@ -8,10 +13,18 @@ export const collections = {
     frond: 'Frondes', basket: 'Corbis', crinoid: 'Crinoidea',
   },
   terrestrial: { lantern: 'Luciflora', tuft: 'Plumosa', maw: 'Unciniloba', sporangia: 'Sporifera' },
-  micro: { valve: 'Silica', corona: 'Corona', lance: 'Lancea', lobe: 'Lobata' },
+  micro: {
+    valve: 'Silica', corona: 'Corona', lance: 'Lancea', lobe: 'Lobata',
+    phage: 'Phagi', capsid: 'Capsida', spindle: 'Fusiformia', chain: 'Catena', rod: 'Bacilli', helix: 'Spirilla',
+  } satisfies Record<MicroForm, string>,
 };
-export function microForm(g: Genome): 'valve' | 'corona' | 'lance' | 'lobe' {
-  if (!g.seeds.some(seed => seed >= LIVE_FIRST)) return 'valve';
+export function microForm(g: Genome): MicroForm {
+  // Older crosses always used the plankton table if either parent was plankton.
+  const seed = g.plan.microSeed ?? Math.max(...g.seeds);
+  if (isMicrobeSeed(seed)) {
+    return microbeForms[Math.floor(g.plan.family * microbeForms.length)];
+  }
+  if (seed < LIVE_FIRST) return 'valve';
   return g.plan.family < 1/3 ? 'corona' : g.plan.family < 2/3 ? 'lance' : 'lobe';
 }
 

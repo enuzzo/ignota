@@ -372,3 +372,24 @@ the existing deployment permissions and archive checksum.
   Keep depth testing and writing. Reject nearly empty margins to avoid
   giving invisible pixels to the focus and depth passes. No history
   buffer, extra scene pass or motion change.
+
+### 2026-12-12 | Give microscope families their own anatomy and support
+
+- Reserve 2120000000 through 2129999999. A draw in Microscopica gives
+  62% to the six new families, 28% to the three older plankton families
+  and 10% to silica. This keeps the ten forms close in frequency. The
+  two older ranges keep their shapes, epithets and palettes. A hybrid
+  involving a new microscopic plan carries its donor's family table.
+- Use one indexed surface collection per new specimen, with four OKLCH
+  pigment stops and the genome's full hue range. Bake crease shading
+  once from three pairs of axial depths. An oblique projection on the
+  film adds contact shading without a shadow pass every frame.
+- Place the rods, chains and phages on the porous film. Suspended
+  particles drift gently and the spiral cell rolls. Give older plankton
+  32% of their previous body speed, preserving half speed in the cilia.
+  Integrate time at the inverse square root of zoom above 1x. Freeze
+  the clock during reduced motion instead of resetting the specimen.
+- A close-up of a bent chain could land in empty space. Ease towards a
+  fixed interior point under zoom and reserve the portrait tool strip
+  when framing the slide. Use 1, 2 or 5 times a power of ten for the
+  scale bar. Sizes are illustrative. See [visual sources](library/micro-motion.md).

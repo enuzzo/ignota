@@ -43,3 +43,27 @@ outline, and an eight-legged walker needs planted contacts, not a swimming rig.
 2. Capture an actual live sequence and calibrate body lengths per second and
    beat phase against it before implementing a wet preparation.
 3. Check silhouettes from three angles and bench each geometry on both backends.
+
+## 2026-12-12 | The new slides
+
+The SEM treatment passed visual review in T03. All new slides are invented
+false-colour reconstructions. The time scale, magnification and stains are
+art direction. The moving subjects are not recordings from an electron
+microscope. The model does not estimate swimming speed or diffusion.
+
+- The [RCSB illustration of T4](https://pdb101.rcsb.org/sci-art/goodsell-gallery/bacteriophage-t4-infection)
+  suggests the relationship between a faceted head, a narrow stem and splayed
+  fibres. Our interpretation has a tilted lantern, a spiral collar and soft feet.
+- The [RCSB adenovirus model](https://pdb101.rcsb.org/motm/132) shows the
+  striking separation between the tiled shell and its long vertex fibres.
+  Here each tile becomes a scalloped cup. The twelve pentagons carry buds.
+- [Spindle-shaped archaeal viruses](https://pmc.ncbi.nlm.nih.gov/articles/PMC9018610/)
+  suggested another silhouette. The coloured bead rows and curling plumes
+  on one or both poles belong to the fiction.
+- [OpenStax on cell shapes and arrangements](https://openstax.org/books/microbiology/pages/3-3-unique-characteristics-of-prokaryotic-cells)
+  informs the three bacterial silhouettes. Give spherical daughters pleated
+  openings, let a bent rod trail uneven threads and roll a ridged helix.
+- [Bacterial adhesion at the single-cell level](https://pubmed.ncbi.nlm.nih.gov/30008468/)
+  distinguishes free cells from attached cells. A porous film with contact
+  shade makes support legible. Flecks at different depths give free specimens
+  parallax. Assignment of a particular fictional family to a slide is artistic.

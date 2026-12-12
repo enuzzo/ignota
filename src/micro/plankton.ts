@@ -107,7 +107,8 @@ export function plankton(g: Genome) {
   const key = g.seeds[0];
   const centres = Array.from({length:count}, () => new Vector3());
   const sizes = centres.map((_,i) => .007+.029*unitAt(key,i,50)**3);
-  function animate(t:number) {
+  function animate(seconds:number) {
+    const t = seconds * .32;
     pose(t);
     root.rotation.z = .34*sin(.42*t) + (kind==='corona' ? .18*t : .52);
     root.rotation.x = .22*sin(.73*t);
@@ -144,7 +145,7 @@ export function plankton(g: Genome) {
     for(let i=0;i<n;i++) {
       const a = tau*i/n, x = cos(a), y = sin(a);
       surface(a,0,t,r);
-      const phase = t*(6+3*p.curve)-a*(kind==='lance'?5:9);
+      const phase = seconds*.5*(6+3*p.curve)-a*(kind==='lance'?5:9);
       const length = (.085+.125*p.reach)*(.48+.52*unitAt(key,i,62))*(1+.3*cos(lobes*a));
       let px=r.x-.008*x, py=r.y-.008*y, pz=r.z;
       for(let j=0;j<=steps;j++) {

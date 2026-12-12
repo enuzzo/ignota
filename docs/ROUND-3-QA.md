@@ -490,3 +490,53 @@ establish a phone's frame rate.
 Typecheck, build, marine anatomy, gaze, pacer, macro lens, pupil and
 biome checks passed. Playwright WebKit also drew the published candidate
 at 585 by 1266 on both backends without console or page errors.
+
+### 2026-12-12 | Microscope families, film and suspension
+
+- `node tools/micro.mjs` builds 12 specimens per family. All 72 had
+  distinct meshes within each family, finite attributes and unit normals.
+  Rebuilding a representative of each family reproduced its geometry and
+  stain bytes. There were 6 to 10 occupied 30-degree hue bands per family.
+  The largest sample had 61,968 triangles. Tested 600 poses per specimen,
+  stationary roots and contact masks for supported forms, bounded travel for
+  the suspended ones, and ray hits at four angles on each close-up target.
+- `node tools/biomes.mjs` covers the new range, epithets, all family
+  filters and both orders of new and old microscope crosses. A phage and
+  a lobe once produced a helix by reading the wrong family table. The
+  regression case 2120000000x2100000003 now gives a lobe. A separate
+  comparison to f8940b7 found no change to genomes, categories or microscope
+  names across 16,384 legacy seeds and 16,384 crosses. `node tools/plankton.mjs`
+  checked 432 poses with a minimum gap of 0.00276 scene units.
+- Isolated Playwright, WebGPU and WebGL2. Chrome at 390 x 844 with touch
+  input passed all ten filters and redraws, hybrid links, orbit,
+  tap sweep, 0.6x to 12x scale bars, JPEG download, habitat changes and
+  reduced motion with no reset on resume. Inspected the centred printed
+  plate separately from the inset viewfinder. WebKit in an iPhone 13
+  profile rendered the six families, a valve and a lobe on both backends.
+- Reviewed 18 initial portrait specimens. The first framing hid tips under
+  the tool strip. Rechecked after reserving the strip and increasing the
+  film relief. Inspected details at 2.5x and checked 12x on 2120000036,
+  2120000046, 2120000049, 2120000081 and 2120000089. All five now show a
+  cell instead of the hole in the bend. Compared a six-second sequence of
+  2100000003 at 1.5 s intervals before and after the clock change. Checked
+  the drift, roll and fixed roots of 2120000004, 2120000025, 2120000085 and 2120000081 over the
+  same interval. Typecheck and the production build passed, including the
+  existing 480 lantern poses.
+
+`npm run bench -- --seed 2100000003 --phone`, f8940b7 and the revised
+microscope, before the final close-up and JPEG adjustments. Display-paced
+median 59.9 fps throughout, zero browser errors. Unpaced median intervals
+in ms, high / medium / low, on Apple M4 Max.
+
+| Frame | Backend | Before | After |
+|---|---|---|---|
+| Laptop | WebGPU | 2.2 / 2.2 / 2.3 | 2.3 / 2.3 / 2.2 |
+| Laptop | WebGL2 | 2.2 / 2.1 / 2.2 | 2.3 / 2.3 / 2.3 |
+| Phone | WebGPU | 2.2 / 2.2 / 2.2 | 2.3 / 2.3 / 2.3 |
+| Phone | WebGL2 | 2.2 / 2.1 / 2.3 | 2.2 / 2.3 / 2.3 |
+
+Automatic quality, `npm run bench -- --auto --phone --seed 2120000001`
+and the same command with 2120000025. Both the attached chain and the
+rolling helix held median 59.9 fps at scale 1 on Retina and portrait
+with both renderers. Means ranged from 59.3 to 60 fps. No browser errors.
+The portrait measurements use the Mac GPU and do not predict device fps.

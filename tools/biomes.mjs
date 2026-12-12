@@ -1,7 +1,7 @@
 // Regress the legacy URL namespace and selection without a browser or GPU.
 import assert from 'node:assert/strict';
 import { createServer } from 'vite';
-const vite = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' });
+const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
 try {
   const { BIOMES, fromSeed, fromHash, toHash, newSeed, cross, MICRO_FIRST, MICRO_LAST } =
     await vite.ssrLoadModule('/src/genome/genome.ts');
@@ -32,7 +32,10 @@ try {
     assert.match(name, /^Ignota [a-z]+$/);
     assert.equal(name, specimenName(fromHash(toHash(g)), plan, family));
   }
-  const { collections, category, draw } = await vite.ssrLoadModule('/src/genome/collection.ts');
+  const { collections, category, draw, microForm } = await vite.ssrLoadModule('/src/genome/collection.ts');
+  const forms = new Set();
+  for (let i = 0; i < 1000; i++) forms.add(category(fromSeed(newSeed('micro'))));
+  assert.deepEqual(forms, new Set(Object.keys(collections.micro)));
   for (const [biome, list] of Object.entries(collections)) {
     for (const family of Object.keys(list)) {
       for (let i=0; i<12; i++) {
@@ -46,6 +49,50 @@ try {
   for (const seed of [2100000000,2109999999]) {
     assert.deepEqual(fromHash(toHash(cross(seed,100405))),cross(seed,100405));
   }
-  assert.equal(fromHash('#2110000000'),null);
-  console.log('Links, crosses, five draw filters and deterministic epithets passed.');
+  // Freeze the older microscope links, including both orders of a cross.
+  for (const [hash, form, epithet] of [
+    ['#1000000000','valve','microporosa'], ['#2100000000','corona','coroniciliata'],
+    ['#2100000002','lance','lanceocrinita'], ['#2100000003','lobe','lobiciliata'],
+    ['#1000000000x1000000010','valve','convexoporosa'], ['#1000000010x1000000000','valve','discoporosa'],
+    ['#2100000002x2100000003','lobe','lobicrinita'], ['#2100000003x2100000002','lobe','lobiciliata'],
+    // A legacy valve x plankton link always reads the plankton table, even for a valve donor.
+    ['#1000000000x2100000000','lance','lanceociliata'], ['#2100000000x1000000000','corona','coroniciliata'],
+    ['#1000000000x2100000002','lance','lanceocrinita'], ['#2100000002x1000000000','lance','lanceociliata'],
+    ['#2120000000','phage','longicauda'], ['#2120000002','capsid','clavigera'],
+    ['#2120000006','spindle','bicaudata'], ['#2120000001','chain','lunulata'],
+    ['#2120000009','rod','constricta'], ['#2120000022','helix','bicirrata'],
+    ['#2129999999','rod','bacilliformis'],
+    ['#2120000000x2100000003','lobe','lobicrinita'], ['#2100000003x2120000000','phage','brevicauda'],
+    ['#1000000000x2120000003','valve','microporosa'], ['#2120000003x1000000000','phage','brevicauda'],
+    ['#100405x2120000002','capsid','verticillata'], ['#2120000002x100405','capsid','verticillata'],
+  ]) {
+    const g = fromHash(hash);
+    assert.equal(toHash(g), hash);
+    assert.equal(g.habitat.kind, 'micro');
+    assert.equal(microForm(g), form);
+    assert.equal(specimenName(g, form), 'Ignota ' + epithet);
+  }
+  // In new hybrids the family unit and the table interpreting it must travel together.
+  const modern = [2120000000,2120000002,2120000006,2120000001,2120000009,2120000022];
+  for (const a of modern) for (const b of [...modern,1000000000,2100000000,2100000002,2100000003]) {
+    for (const child of [cross(a,b), cross(b,a)]) {
+      const donor = child.seeds.map(fromSeed).find(parent => parent.plan.family === child.plan.family);
+      assert.ok(donor);
+      assert.equal(microForm(child), microForm(donor), toHash(child));
+    }
+  }
+  for (const [a, b, habitat] of [
+    [2120000000,2129999999,'micro'], [2120000000,2100000001,'micro'],
+    [100405,2120000001,'micro'], [2120000001,100405,'aquatic'],
+  ]) {
+    const child = cross(a,b);
+    assert.equal(child.habitat.kind, habitat);
+    assert.deepEqual(fromHash(toHash(child)), child);
+    assert.deepEqual(fromHash('#' + a + '%20%C3%97%20' + b), child);
+  }
+  for (const id of [2110000000,2119999999,2130000000]) {
+    assert.equal(fromHash('#' + id),null);
+    assert.equal(fromHash('#2120000000x' + id),null);
+  }
+  console.log('Links, crosses, five draw filters, ten microscope families and deterministic epithets passed.');
 } finally { await vite.close(); }
