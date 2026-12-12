@@ -66,10 +66,19 @@ const seen: number[] = [];
 
 const baseRatio = () => Math.min(window.devicePixelRatio || 1, QUALITY[tier].ratio);
 
+// The WebGL2 path spends most of its budget shading a dense bed twice
+// for the area lights and gathering defocused pixels. Keep the same glass,
+// circle radius, tissue detail and full resolution with fewer samples.
+const gardenGL = { ...QUALITY.high, shadow: 1536, taps: 32 };
+function quality() {
+  const dense = creature?.family === 'lantern' || creature?.family === 'tuft';
+  return tier === 'high' && dense && !isWebGPU() ? gardenGL : QUALITY[tier];
+}
+
 function applyTier(next: Tier) {
   tier = next;
   post.diffusion.value = next === 'high' ? 1 : 0;
-  const q = QUALITY[tier];
+  const q = quality();
   setDetail(q.density);
   shapeAperture(q.taps, lens.blades, lensUniforms.roundness.value);
   if (!land.active) moteField.setCount(q.motes * (creature ? 0.4 + creature.genome.habitat.murk * 0.6 : 1));
@@ -123,9 +132,10 @@ function showMacro(genome: Genome) {
   setFlesh(creature.palette.skin, creature.palette.inner, creature.reach);
   sway.flex.value = 0.35 + genome.move.vigor * 0.35;
   setCurrent(genome.seeds[0], creature.reach * 2, 0.6 + genome.habitat.current * 0.8, creature.meanLength);
-  const q = QUALITY[tier];
+  const q = quality();
   setDetail(q.density);
   creature.setDensity(q.density);
+  shapeAperture(q.taps, lens.blades, lensUniforms.roundness.value);
   fitShadow(creature.reach, q.shadow);
   const reach = creature.reach;
   moteField.uniforms.box.value.set(reach * 7.3, reach * 4.5, reach * 7.3);
@@ -155,7 +165,7 @@ function showMacro(genome: Genome) {
 /** Water or land for this creature: on land it stands upright on the ground, a little turned to the lens. */
 function stageHabitat(genome: Genome) {
   if (!creature || !behaviour) return;
-  const shadow = QUALITY[tier].shadow;
+  const shadow = quality().shadow;
   if (!onLand(genome)) {
     if (land.active) {
       leaveLand(creature.palette, creature.reach, shadow);
@@ -469,7 +479,7 @@ async function start() {
     },
     lensChanged: () => {
       applyLens(camera, post.subjectDistance.value, frameHeight());
-      shapeAperture(QUALITY[tier].taps, lens.blades, lensUniforms.roundness.value);
+      shapeAperture(quality().taps, lens.blades, lensUniforms.roundness.value);
       placeCamera();
     },
     still: () => { wantStill = true; },

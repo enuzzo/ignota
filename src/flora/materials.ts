@@ -1,6 +1,6 @@
 import { Color, DoubleSide, MeshBasicNodeMaterial, MeshStandardNodeMaterial } from 'three/webgpu';
 import {
-  abs, fwidth, attribute, mx_noise_vec3, normalLocal, normalize, transformNormalToView, dot, exp, float, floor, fract, frontFacing, hash, instanceIndex, length, mix, mx_noise_float, mx_worley_noise_float, normalView, pow,
+  Fn, If, abs, fwidth, attribute, mx_noise_vec3, normalLocal, normalize, transformNormalToView, dot, exp, float, floor, fract, frontFacing, hash, instanceIndex, length, mix, mx_noise_float, mx_worley_noise_float, normalView, pow,
   modelWorldMatrixInverse, positionGeometry, positionLocal, positionViewDirection, positionWorld, saturate, select, sin, smoothstep, uniform, uv, vec2, vec3, vec4,
 } from 'three/tsl';
 import { FleshMaterial } from '../creature/flesh';
@@ -107,10 +107,22 @@ const edgeOn = (): N => pow(float(1).sub(abs(dot(normalView, positionViewDirecti
  * for plant cells. Moving leaves use rest coordinates. The rigid stigma
  * uses one field across the crown and its many instanced papillae.
  */
+function plantRelief(p: N, amount: number): N {
+  // Derivatives must be evaluated before branching. At full framing the
+  // result used to be computed and then multiplied by zero.
+  const px = length(fwidth(p));
+  return Fn(() => {
+    const r = vec4(0).toVar() as N;
+    If(micro.close.greaterThan(0), () => {
+      r.assign(relief(p, px, float(amount)).mul(micro.close));
+    });
+    return r;
+  })();
+}
+
 function cuticle(m: FleshMaterial, scale: number, strength: number, fixed = false) {
   const p = (fixed ? gardenPos() : positionGeometry as N).mul(scale);
-  const px = length(fwidth(p));
-  const r = relief(p, px, float(.82)).mul(micro.close) as N;
+  const r = plantRelief(p, .82);
   const n = normalize(normalLocal) as N;
   const slope = r.yzw.sub(n.mul(dot(n, r.yzw)));
   const bent = normalize(n.sub(slope.mul(strength)));
@@ -679,7 +691,7 @@ function corollaMaterial() {
   const fibres = mx_noise_float(p.mul(vec3(490, 27, 490)));
   // Small slopes break up the reflected highlight without moving the contour.
   const cells = (mx_noise_vec3 as N)(p.mul(970));
-  const pores = relief(p,length(fwidth(p)),float(.7)).mul(micro.close);
+  const pores = plantRelief(p, .7);
   const rough = normalize((normalLocal as N).add(cells.mul(.16)).sub(pores.yzw.mul(.25)));
   m.normalNode = (transformNormalToView as N)(rough);
   m.clearcoatNormalNode = m.normalNode;

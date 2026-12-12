@@ -1,6 +1,6 @@
 import { Color, DoubleSide, MeshBasicNodeMaterial } from 'three/webgpu';
 import {
-  abs, max, exp, float, hash, instanceIndex, length, mix, modelWorldMatrixInverse, mx_fractal_noise_float, mx_noise_float, mx_worley_noise_float,
+  abs, attribute, max, exp, float, hash, instanceIndex, length, mix, modelWorldMatrixInverse, mx_fractal_noise_float, mx_noise_float, mx_worley_noise_float,
   mx_noise_vec3, normalGeometry, normalLocal, vertexStage, normalize, positionGeometry, transformNormalToView, positionWorld, saturate, smoothstep, uniform, uv, vec3, vec4,
 } from 'three/tsl';
 import { FleshMaterial } from '../creature/flesh';
@@ -128,10 +128,11 @@ function shootMaterial(): FleshMaterial {
   const dry = smoothstep(0.1, 0.7, (mx_noise_float as N)(p.mul(2.7)));
   // The garden (or the animals' moss) names its two mosses in flora.moss and flora.moss2; tips are paler.
   // Each shoot draws its own threshold: where zones meet, gold and emerald shoots mix one by one.
-  const dither = pick(5.3).sub(0.5).mul(0.3);
+  const shootTone = (salt: number): N => hash((attribute('shootRank', 'float') as N).mul(salt).add(.37));
+  const dither = shootTone(5.3).sub(0.5).mul(0.3);
   const zone = mossZone(dither, true);
   const moss = zoned(flora.moss as N, dither, true, zone), moss2 = zoned(flora.moss2 as N, dither, true, zone);
-  const body = mix(moss, moss2, dry.mul(0.6)).mul(pick(1.9).mul(0.35).add(0.7));
+  const body = mix(moss, moss2, dry.mul(0.6)).mul(shootTone(1.9).mul(0.35).add(0.7));
   // Tips paler and a touch yellower than the body, as new growth is.
   const tip = mix(moss.mul(1.3), moss2.mul(1.15), dry.mul(0.4)).add(vec3(0.008, 0.01, 0.002));
   // Dark at the foot (no light gets down into the carpet), green along the stem, pale lit tips.

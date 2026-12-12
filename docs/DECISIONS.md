@@ -252,3 +252,10 @@ the existing deployment permissions and archive checksum.
 - Keep land vegetation and stones in world space. Folded blades and fractured rocks sit at multiple radii, with the existing photographic plates at infinity. Remove the camera-attached bank and painted highlight discs.
 - Model the stigma as a continuous surface carrying tapered papillae. A common exclusion test keeps their envelopes separate, including the shoulder. The tissue shading and irregular sheen take cues from [stigma micrographs](https://pmc.ncbi.nlm.nih.gov/articles/PMC9894414/).
 - Construct ribbon fins in smooth spine coordinates. Protect clearance on the inside of a bend and slow the travelling pleat relative to the body. See [ribbon-fin propulsion](https://pubmed.ncbi.nlm.nih.gov/18931321/) for the motion principle. These fictional swimmers use a deliberately slower cadence. The curler keeps its round pupil, with a more recessed socket and a wider gaze.
+
+### 2026-12-12 | A close approach to a lantern
+
+- Use the top of the first bloom's stigma as the default macro target. Transform its point through the same frame as the rigid crown, then subtract the garden centre. The existing manual focus path still owns a tap or click.
+- Cull dense moss with conservative bounds per patch. Test the bounds at full density and preserve each original shoot rank for tint and tier selection. Keep the three original batches for the smaller dew beds because their droplet positions depend on the sequence of shoot tips.
+- Skip plant relief noise before the macro blend becomes visible. Keep the pigment, membrane and wet highlights active at every distance.
+- For WebGL2 high on lantern and tuft only, use 1536 shadow texels and 32 aperture samples. Keep the full disc radius, surface layers and specimen density. Select these settings on specimen, tier and lens changes. The 48 sample trial reached 95 percent of nominal resolution and the 32 sample trial reached full resolution in the paced test.

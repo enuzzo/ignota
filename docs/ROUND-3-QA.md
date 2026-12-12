@@ -157,3 +157,23 @@ three tiers on both backends for 9269111 and 2100000003. At high quality
 uncapped WebGPU / WebGL2 median frame times were 9.4 / 12.4 ms for the
 swimmer and 2.2 / 2.2 ms for the lobed cell. Some before runs overlapped
 other checks. Do not interpret them as evidence of a speedup.
+
+### 2026-12-12 | Garden macro and culling
+
+On 1972421 at 1120 by 780 in Chromium, high quality, the automatic approach
+at 0.102 field width pulled in the stigma with 340 of 19503 moss shoots
+submitted on each backend. Checked the return to full framing and a manual
+tap on the left petal, then a portrait pass on 1000003, 9704522, 1000010
+and 1972421. No browser errors. The portrait run emulates touch on a Mac.
+
+Run node tools/garden-view.mjs to check full-density bounds and stable
+shoot indices through 0.42, 1, 0.7 and 1 density. The tested beds had 108
+and 107 batches. Small dew beds retain their three original batches.
+
+Desktop bench 1972421. All tiers on both backends had 59.9 median fps.
+At high quality the paced WebGL2 size improved from 1536 by 960 to
+1920 by 1200. Paced p99 was 33.4 ms before and 33.3 ms after. WebGPU
+held 1920 by 1200 with a 16.8 ms p99. Uncapped high median / p95 ms
+were 12.5 / 14.3 on WebGPU and 12.5 / 27.3 on WebGL2 in the last run.
+Build work overlapped part of the run. These are individual measurements,
+not a guarantee that every frame fits its slot.

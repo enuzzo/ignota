@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Euler, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, PlaneGeometry, Quaternion, Vector3 } from 'three/webgpu';
+import { BufferAttribute, BufferGeometry, Euler, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, PlaneGeometry, Quaternion, Vector3 } from 'three/webgpu';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { soilMaterials } from '../render/soil';
 import { crustRelief, hollowRim } from '../render/terrain';
@@ -237,13 +237,32 @@ export function buildCarpet(rand: Rand, o: CarpetOptions, roots: Root[]): { part
       }
     });
     const geos = [shootGeometry(11, 1), frondGeometry(9), shootGeometry(14, 0.8)];
-    const per = [0, 1, 2].map((v) => instanced3(geos[v], mats.shoot, Math.ceil((shots.length - v) / 3)));
-    shots.forEach((sh, i) => {
-      tilt.copy(up).add(sh.lean).normalize();
-      q.setFromUnitVectors(up, tilt).multiply(new Quaternion().setFromAxisAngle(up, sh.yaw));
-      per[i % 3].setMatrixAt(Math.floor(i / 3), m.compose(sh.at, q, s.setScalar(sh.h)));
+    // Keep the small dew-bearing beds in their original three batches. Larger
+    // gardens need spatial batches so the lens can reject off-screen cushions.
+    const grid = o.shoots > 7000 ? 6 : 1;
+    const cell = (v: number) => Math.max(0, Math.min(grid-1, Math.floor((v/o.reach+1)*grid/2)));
+    const bins = Array.from({length:grid*grid*3}, () => [] as number[]);
+    shots.forEach(({at}, i) => bins[3*(grid*cell(at.z)+cell(at.x))+i%3].push(i));
+    bins.forEach((ids, bin) => {
+      if (!ids.length) return;
+      const geometry = geos[bin%3].clone();
+      // The original index controls the shoot's tint. Keep it through rebatching.
+      const ranks = Float32Array.from(ids, i => Math.floor(i/3));
+      geometry.setAttribute('shootRank', new InstancedBufferAttribute(ranks, 1));
+      const mesh = instanced3(geometry, mats.shoot, ids.length);
+      ids.forEach((id, index) => {
+        const sh = shots[id];
+        tilt.copy(up).add(sh.lean).normalize();
+        q.setFromUnitVectors(up, tilt).multiply(new Quaternion().setFromAxisAngle(up, sh.yaw));
+        mesh.setMatrixAt(index, m.compose(sh.at, q, s.setScalar(sh.h)));
+      });
+      // Bound every shoot before the pacer thins the bed. A later increase in
+      // density must never expose shoots outside a previously cached sphere.
+      mesh.computeBoundingSphere();
+      mesh.frustumCulled = true;
+      mesh.userData.fullCount = Math.ceil((shots.length-bin%3)/3);
+      parts.push({mesh, thin:true});
     });
-    for (const mesh of per) parts.push({ mesh, thin: true });
   }
 
   // Stones and grit. Stones half sunk, of every size (many small, few large), more of them round

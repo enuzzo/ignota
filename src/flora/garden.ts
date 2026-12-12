@@ -55,6 +55,7 @@ interface Part {
 }
 
 interface Built {
+  focus?: Vector3;
   parts: Part[];
   /** Static meshes (stems, ground). */
   still: Mesh[];
@@ -441,8 +442,10 @@ function lanterns(rand: Rand, genome: Genome): Built {
 
   // Static centre parts, written once.
   const bloomM = new Matrix4(), local = new Matrix4(), m = new Matrix4();
+  const focus = new Vector3(0, .38 * D, 0);
   blooms.forEach((b, j) => {
     frame(bloomM, b.top, b.axis, b.spin, b.scale);
+    if (j === 0) focus.applyMatrix4(bloomM);
     crown.setMatrixAt(j, bloomM);
     style.setMatrixAt(j, bloomM);
     receptacle.setMatrixAt(j, bloomM);
@@ -495,7 +498,7 @@ function lanterns(rand: Rand, genome: Genome): Built {
   flora.stalkTip.value = 0;
   // Teal moss, the heart's glow pooled warm on it (owner, soil review); the leaves stay cold blue above it.
   ground({ moss: oklch(0.56, 0.11, 165), moss2: oklch(0.46, 0.09, 180), stone: oklch(0.42, 0.015, 250), seta: oklch(0.45, 0.08, 190), pool: 1.6, poolReach: 0.45 });
-  return { parts, still: [still(mergeGeometries(stems), mats.wax)], outline, palette, roots, carpet: { shoots: 30000, reach: 2, height: 0.045, stones: 30, grit: 400, setae: 28 } };
+  return { parts, focus, still: [still(mergeGeometries(stems), mats.wax)], outline, palette, roots, carpet: { shoots: 30000, reach: 2, height: 0.045, stones: 30, grit: 400, setae: 28 } };
 }
 
 const smoothstep01 = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
@@ -1018,7 +1021,7 @@ export function buildGarden(genome: Genome, family: FloraFamily): Creature {
   const buildMs = born - started;
   let share = 1;
   const counts = parts.map((p) => p.mesh.count);
-  const landmarks: Vector3[] = [];
+  const landmarks: Vector3[] = built.focus ? [built.focus.clone().sub(middle)] : [];
   if (family === 'maw') {
     // Sample the shoulders of the hero hooks, on the actual posed flower.
     const flower = parts[0].mesh;
@@ -1060,7 +1063,17 @@ export function buildGarden(genome: Genome, family: FloraFamily): Creature {
       share = value;
       // Lower tiers draw fewer pebbles and beads; the plants themselves stay whole.
       parts.forEach((p, i) => {
-        if (p.thin) p.mesh.count = Math.max(1, Math.round(counts[i] * share));
+        if (!p.thin) return;
+        const rank = p.mesh.geometry.getAttribute('shootRank');
+        if (!rank) {
+          p.mesh.count = Math.max(1, Math.round(counts[i] * share));
+          return;
+        }
+        // The first N global shoots are the same irrespective of tile size.
+        const limit = Math.round(p.mesh.userData.fullCount * share);
+        let n = 0;
+        while (n < counts[i] && rank.getX(n) < limit) n++;
+        p.mesh.count = n;
       });
     },
     dispose() {
