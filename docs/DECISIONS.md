@@ -259,3 +259,26 @@ the existing deployment permissions and archive checksum.
 - Cull dense moss with conservative bounds per patch. Test the bounds at full density and preserve each original shoot rank for tint and tier selection. Keep the three original batches for the smaller dew beds because their droplet positions depend on the sequence of shoot tips.
 - Skip plant relief noise before the macro blend becomes visible. Keep the pigment, membrane and wet highlights active at every distance.
 - For WebGL2 high on lantern and tuft only, use 1536 shadow texels and 32 aperture samples. Keep the full disc radius, surface layers and specimen density. Select these settings on specimen, tier and lens changes. The 48 sample trial reached 95 percent of nominal resolution and the 32 sample trial reached full resolution in the paced test.
+
+### 2026-12-12 | Gaze through a turn
+
+- Use the change of sign of voluntary steering to cue a binocular glance before
+  the slower heading reverses. During fixation subtract a share of integrated
+  yaw from the eye bearing, scaled by the same pose blend as the camera.
+  Release part of the remaining lead gradually before resuming smaller searches.
+  Hash the pause and direction per specimen and event without consuming a mood draw.
+- The existing eye is a rigid sphere in a recessed socket. Its horizontal basis
+  is the surface normal crossed with body up, so positive bearing needs negative
+  shader pan on both sides. Both Umbra normals point partly towards positive Z.
+  A side test based on Z would be wrong. Keep sockets, pupil response, corneal
+  reflections and focus independent of the gaze. No new shader or pass.
+- A tap interrupts the glance, even on a drifting animal that cannot bolt.
+  Compensate the actual turn, attenuate the reflex near the edge of the orbit
+  and allow the escape to settle before the next search. Keep the touch impulse
+  out of the voluntary cue. Leave the original swim and steering equations intact.
+- The sequence follows [Easter et al., 1974](https://doi.org/10.1007/BF00696524).
+  [Dowell et al., Fig. 3](https://zfin.org/ZDB-FIG-241018-34) distinguishes
+  gaze shifts from gaze maintenance. [Kohashi and Oda, Fig. 1](https://pmc.ncbi.nlm.nih.gov/articles/PMC6671347/#F1)
+  shows a body escape after stimulation. It does not measure eye anticipation.
+  The timing, shared binocular drive and touch response here are artistic choices.
+  Only heading is compensated. Roll, pitch and the operator's motion remain visible.

@@ -125,7 +125,7 @@ function showMacro(genome: Genome) {
   creature = buildCreature(genome);
   pupil = new Pupil();
   sway.foldedIris.value = creature.family === 'umbra' ? 1 : 0;
-  behaviour = new Behaviour(genome, creature.waves, { mode: creature.mode, size: creature.size, family: creature.family, ribbonFins: creature.ribbonFins });
+  behaviour = new Behaviour(genome, creature.waves, creature);
   restPose.copy(behaviour.quaternion);
   scene.add(creature.group);
   setStudio(creature.palette);
@@ -317,7 +317,7 @@ function step(frameDt: number) {
   controls.update(dt);
   if (creature && behaviour) {
     creature.work(4);
-    behaviour.update(dt, time);
+    behaviour.update(dt, time, calm);
     creature.pose?.(time);
     if (creature.plan !== 'flora' && creature.landmarks?.length) {
       const light = reducedMotion.matches ? .4 :

@@ -177,3 +177,51 @@ held 1920 by 1200 with a 16.8 ms p99. Uncapped high median / p95 ms
 were 12.5 / 14.3 on WebGPU and 12.5 / 27.3 on WebGL2 in the last run.
 Build work overlapped part of the run. These are individual measurements,
 not a guarantee that every frame fits its slot.
+
+### 2026-12-12 | Round 12, anticipatory gaze
+
+Baseline 5a72b8c. Run `node tools/gaze.mjs` to replay 51 seconds per case,
+including both turn directions, full and macro pose blends, a frozen clock,
+interrupted glances and repeated taps on either side. The test reconstructs
+both sight lines from the actual instance axes and checks world azimuth
+against the same heads with fixed eyes. At shared times over 30, 60, 120 Hz
+and uneven intervals up to 50 ms, maximum horizontal disagreement against
+120 Hz was 0.220 degrees for 7978538 and 0.174 degrees for 2000001685.
+
+- Matched captures used a fixed mood draw of 0.1, steps of 1/60 s, wide field
+  and field widths 0.10 (curler) and 0.084 (Umbra Fuso). On the first frame
+  moving more than 0.05 degrees horizontally per step, the glance led the
+  first heading reversal by 0.60 s (8.68 vs 9.28) and 0.53 s (19.38 vs 19.92).
+  Reviewed both flanks of the curler, its return at 38.43 s and a tap at 4 s.
+  Body rotation and pupil drive matched across the paired clips. Eye motion
+  is subtle in the full view. Highlights, pupil dilation and the brief focus
+  pull on touch also appear in the baseline.
+- The first review found weak Umbra anticipation and excessive excursion under
+  rapid taps. Measured again after adding a relative lead, partial release and
+  bounded compensation through the rebound. The curler stayed below 14 degrees
+  in the same-side stress runs. A second independent review found no blocking
+  sign or motion defect. The pauses remain intentionally long.
+- Run `node tools/swimmer.mjs --dense 7978538 9269111`. No nonadjacent
+  membrane triangles crossed in 901 poses per animal, including touch and
+  recovery. Peak fin rates held at 0.2722 and 0.3253 Hz. The second animal
+  has no eyes and is a swimming control. The ordinary three-seed run and
+  720 Umbra poses also passed. Sampling does not certify all possible poses.
+- Typecheck, production build, petals, pupil, biomes, lens-macro and Umbra
+  rim checks passed. Checked all three animals on both backends in isolated
+  headless Chromium, including manual refocus through a further approach
+  with mouse and emulated touch. No console or page errors.
+
+Run `npm run bench -- --seed 7978538` at 1280 by 800, device scale 1.5.
+All six cases held 59.9 median fps with 16.8 ms paced p99, full tier
+resolution and zero errors in both runs. Uncapped median / p95 in ms follow.
+Some other checks overlapped the runs. These are desktop samples, not
+physical phone measurements or evidence of a speedup.
+
+| Backend | Tier | Before | After |
+| --- | --- | --- | --- |
+| WebGPU | High | 3.8 / 4.4 | 3.8 / 6.2 |
+| WebGPU | Medium | 2.9 / 3.3 | 2.9 / 3.4 |
+| WebGPU | Low | 1.7 / 2.0 | 1.7 / 2.0 |
+| WebGL2 | High | 4.6 / 5.6 | 4.5 / 5.6 |
+| WebGL2 | Medium | 4.0 / 4.7 | 3.9 / 4.7 |
+| WebGL2 | Low | 2.8 / 3.5 | 2.8 / 3.4 |

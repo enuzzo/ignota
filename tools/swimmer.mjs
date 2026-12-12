@@ -48,7 +48,10 @@ try {
   const {sway} = await load('motion/sway');
   const {Behaviour} = await load('motion/behaviour');
   const {fieldAt} = await load('motion/field');
-  const seeds = process.argv.length > 2 ? process.argv.slice(2).map(Number) : [9269111,7978538,456];
+  const args = process.argv.slice(2);
+  const dense = args.includes('--dense');
+  const ids = args.filter(arg => arg !== '--dense');
+  const seeds = ids.length ? ids.map(Number) : [9269111,7978538,456];
   for(const seed of seeds) {
     const g = fromSeed(seed), plan = buildCreature(g);
     assert.ok(plan.ribbonFins);
@@ -61,11 +64,11 @@ try {
     const motion = new Behaviour(g,waves,plan,()=>.1);
     const s = new Vector3(), c = new Vector3(), d = new Vector3();
     let failures = 0, peak = 0, poses = 0;
-    for(let step=0;step<=60*20;step++) {
+    for(let step=0;step<=60*(dense ? 30 : 20);step++) {
       if (step===240) motion.touch(new Vector3(0,0,1));
       const time = step/60;
       motion.update(1/60,time);
-      if (step % 20) continue;
+      if (step % (dense ? 2 : 20)) continue;
       const stroke = sway.stroke.value, pulse = sway.pulse.value;
       peak = Math.max(peak, stroke.w*sway.finRatio.value/(2*Math.PI));
       for(let i=0;i<points.length;i++) {

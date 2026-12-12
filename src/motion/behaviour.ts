@@ -1,8 +1,9 @@
 import { umbraPhase } from '../creature/umbra';
+import type { Creature } from '../creature/creature';
 import { Euler, Quaternion, Vector3 } from 'three/webgpu';
 import type { Genome } from '../genome/genome';
 import { fieldAt, type Wave } from './field';
-import { unitAt } from '../genome/hash';
+import { Gaze } from './gaze';
 import { sway } from './sway';
 
 /**
@@ -50,6 +51,7 @@ export class Behaviour {
   private yawKick = 0;
   private pitch = 0;
   private tapAge = 99;
+  private readonly gaze?: Gaze;
   private born = 0;
   private readonly baseYaw: number;
   private readonly heading = new Vector3();
@@ -65,9 +67,13 @@ export class Behaviour {
   constructor(
     private readonly genome: Genome,
     private readonly waves: Wave[],
-    private readonly body: { family?: string; ribbonFins?: boolean; mode: 'swim' | 'jet' | 'drift' | 'rooted'; size: number } = { mode: 'swim', size: genome.body.length },
+    private readonly body: Pick<Creature, 'family' | 'ribbonFins' | 'landmarks' | 'mode' | 'size'> =
+      { mode: 'swim', size: genome.body.length },
     private readonly random: () => number = Math.random,
   ) {
+    if (body.mode !== 'rooted' && body.landmarks?.length) {
+      this.gaze = new Gaze(genome.seeds[0], body.family === 'curler');
+    }
     // Seen three-quarters on, head towards the key light.
     this.baseYaw = 0.5;
     this.yaw = this.baseYaw;
@@ -102,7 +108,7 @@ export class Behaviour {
     this.moodLeft = m.min + (m.max - m.min) * this.random();
   }
 
-  update(dt: number, time: number) {
+  update(dt: number, time: number, calm = 1) {
     const move = this.genome.move, size = this.body.size * 0.85;
     const sessile = this.body.mode === 'rooted' || this.body.mode === 'drift', rooted = this.body.mode === 'rooted';
     this.born += dt;
@@ -174,7 +180,8 @@ export class Behaviour {
     // Heading: it wanders, banks into its turns, and is drawn back to face the lens's side.
     const wander = Math.sin(time * 0.12 + move.field) * 0.5 + Math.sin(time * 0.05 + move.field * 1.7) * 0.5;
     const pull = (this.baseYaw - this.yaw) * 0.25;
-    const want = wander * move.restless * (rooted ? 0.04 : sessile ? 0.1 : 0.22) + pull + this.yawKick;
+    const intent = wander * move.restless * (rooted ? 0.04 : sessile ? 0.1 : 0.22) + pull;
+    const want = intent + this.yawKick;
     this.yawKick *= Math.exp(-dt / 0.5);
     this.yawRate += (want - this.yawRate) * (1 - Math.exp(-dt / 0.8));
     this.yaw += this.yawRate * dt;
@@ -206,18 +213,12 @@ export class Behaviour {
     // What the shaders see.
     this.tapAge += dt;
     sway.time.value = time;
-    // Bounded jitter of scan times keeps the previous and next event ordered.
-    // A short turn, then a much longer hold. No frame-count dependence.
-    const seed = this.genome.seeds[0];
-    const clock = time + 3 * move.restless;
-    const step = Math.floor(clock / 2.4);
-    const onset = 2.4 * step + .18 + 1.32 * unitAt(seed, step, 810);
-    const f = Math.max(0, Math.min(1, (clock - onset) / .155));
-    const blend = f * f * (3 - 2 * f);
-    const scan = (slot: number) => (1 - blend) * unitAt(seed, step, slot) + blend * unitAt(seed, step + 1, slot) - .5;
-    const pan = (curler ? .62 : .42) * scan(811) - .085 * Math.tanh(this.yawRate * 3);
-    const tilt = (curler ? .37 : .26) * scan(812) + .012 * Math.sin(time * 1.6);
-    sway.gaze.value.set(Math.cos(pan), Math.sin(pan), Math.cos(tilt), Math.sin(tilt));
+    if (this.gaze) {
+      this.gaze.update(dt, intent, this.yawRate, calm, this.tapAge);
+      // On both sides the bead's local X is axis cross up, opposite positive yaw.
+      const { bearing, tilt } = this.gaze;
+      sway.gaze.value.set(Math.cos(bearing), -Math.sin(bearing), Math.cos(tilt), Math.sin(tilt));
+    } else sway.gaze.value.set(1, 0, 1, 0);
     sway.fieldAmp.value = this.body.family === 'umbra' ? 0 : size * 0.018 * this.genome.habitat.current * (0.5 + 0.5 * wake);
     // The coat trails acceleration and turns. Semi-implicit steps no longer than 1/60 s,
     // 0.72 Hz, damping ratio 0.65. One spring per axis for the entire animal.
