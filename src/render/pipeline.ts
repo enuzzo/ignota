@@ -147,7 +147,11 @@ export const cocRadius = (d: N): N => {
   // A shallow focus stack around the selected surface. Keep the full
   // optical disc at depth so distant highlights retain their shape.
   const keep = smoothstep(1, 13, abs(radius));
-  return radius.mul(float(1).sub(post.macro.mul(.78).mul(float(1).sub(keep))));
+  // Beyond the terrestrial subject, release the focus stack gradually
+  // so the distant canopy softens more than the bed at its feet.
+  const depth = d.sub(post.subjectDistance).mul(lensUniforms.inverseLandRadius);
+  const canopy = smoothstep(1.25, 4.2, depth).mul(3.5).add(1);
+  return radius.mul(float(1).sub(post.macro.mul(.78).mul(float(1).sub(keep)))).mul(canopy);
 };
 
 // ----- depth of field ---------------------------------------------------------------------

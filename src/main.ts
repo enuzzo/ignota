@@ -337,8 +337,7 @@ function step(frameDt: number) {
     surface.close.value = Math.min(1, Math.max(0, (.54 - zoom) / .32));
     post.macro.value = surface.close.value;
     post.subjectDistance.value = distance;
-    updateLand(distance, camera, controls.target);
-    // On land the near plane comes in to the blurred bank of floor halfway to the subject (fringe.ts).
+    updateLand(distance);
     camera.near = Math.max(0.5, land.active ? Math.min(distance * 0.4, distance - creature.reach * 5) : distance - creature.reach * 5);
     camera.far = distance + creature.reach * 14;
     applyLens(camera, distance, frameHeight(), { depth: creature.reach * (creature.family === 'umbra' ? 1.52 : 1), framing: framingDistance(frameReach) });

@@ -1,7 +1,7 @@
 import {
-  Box3, BufferAttribute, BufferGeometry, Euler, Group, IcosahedronGeometry, InstancedMesh, type Material, Matrix4, Mesh, Quaternion, Vector3,
+  Box3, BufferAttribute, BufferGeometry, Euler, Group, InstancedMesh, type Material, Matrix4, Mesh, Quaternion, Sphere, Vector3,
 } from 'three/webgpu';
-import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Genome } from '../genome/genome';
 import { unitAt } from '../genome/hash';
 import { drawWaves, setWaves } from '../motion/field';
@@ -14,11 +14,12 @@ import type { LandRig } from '../render/land';
 import forestPlate from './plates/forest.jpg';
 import nightPlate from './plates/night.jpg';
 import desertPlate from './plates/desert.jpg';
+import { papillaGeometry, stigma } from './stigma';
 import { corolla, rosetteGeometry } from './anemone';
 import { buildCarpet, type CarpetOptions, type Root } from './carpet';
 import type { Sheet } from './clash';
 import { flora, floraMaterials } from './materials';
-import { channel, filament, sheetPoint, slab, smoothLathe, smoothTube, type SlabShape } from './shapes';
+import { channel, filament, seamNormals, sheetPoint, slab, smoothLathe, smoothTube, type SlabShape } from './shapes';
 
 /**
  * A garden of alien flora (docs/ALIEN-FLORA.md): a few plants of one family rooted in a patch
@@ -232,6 +233,82 @@ function stemTo(root: Vector3, top: Vector3, bow: Vector3, r0: number, r1: numbe
 let TWIST = 0.4;
 export function setTwist(v: number) { TWIST = v; }
 
+export function lanternStamens(rand: Rand, D: number) {
+  // Anther: a flattened bean capsule, long axis along x, its upper lip at +y, held from below.
+  const antherGeo = smoothLathe([[0.0005, -0.5], [0.14, -0.49], [0.68, -0.38], [0.96, -0.19], [1, 0.06], [0.87, 0.28], [0.51, 0.44], [0.08, 0.5], [0.0005, 0.5]], 20, 26);
+  {
+    const pos = antherGeo.getAttribute('position') as BufferAttribute;
+    for (let n = 0; n < pos.count; n++) {
+      const x = pos.getX(n), y = pos.getY(n), z = pos.getZ(n);
+      // Long axis to x; flattened front to back; a shallow seam along the top.
+      const seam = 1 - .13 * Math.exp(-z * z / .027) * Math.max(x, 0);
+      // Swapping the long axis also requires flipping z to preserve winding.
+      pos.setXYZ(n, y, x * .42 * seam, -z * .3);
+    }
+    antherGeo.computeVertexNormals();
+    seamNormals(antherGeo, 26, 20);
+  }
+  // Stamens: 28 hair-thin filaments springing from round the style's foot in two loose rows, rising
+  // and fanning out to staggered heights; each its own curve, all merged into one mesh per bloom.
+  const stamenCount = 28;
+  const tall: [number, number][] = [[0.048, 0.018], [0.065, 0.081], [0.101, 0.174], [0.152, 0.281], [0.19, 0.383], [0.204, 0.464], [0.209, 0.513]];
+  const low: [number, number][] = [[0.032, 0.016], [0.051, 0.049], [0.085, 0.092], [0.127, 0.127], [0.153, 0.168], [0.159, 0.212], [0.16, 0.24]];
+  const threads: BufferGeometry[] = [];
+  const tips: Matrix4[] = [];
+  antherGeo.computeBoundingSphere();
+  const bounds: Sphere[] = [];
+  for (let k = 0; k < stamenCount; k++) {
+    const outerRow = k < 17;
+    const a0 = (outerRow ? k / 17 : (k - 17 + 0.5) / 11) * TAU + 0.25 * (rand(k, 60) - 0.5);
+    // Taller towards the back of the bloom, lower in front, as the spec's fan.
+    const hgt = Math.min(1, Math.max(0, 0.55 + 0.45 * Math.cos(a0 - Math.PI) * 0.6 + 0.5 * (rand(k, 61) - 0.5)));
+    const drift = (4 + 10 * rand(k, 62)) * (Math.PI / 180) * (rand(k, 63) < 0.5 ? -1 : 1);
+    const reach = outerRow ? 1 : 0.8;
+    const ctrl = tall.map(([r, y], q) => {
+      const [r2, y2] = low[q];
+      const f = q / (tall.length - 1);
+      const rr = (r2 + (r - r2) * hgt) * D * (q === 0 ? reach : 1), yy = (y2 + (y - y2) * hgt) * D;
+      const aa = a0 + drift * f;
+      return new Vector3(Math.cos(aa) * rr, yy, Math.sin(aa) * rr);
+    });
+    const len = (.024 + .01 * rand(k, 67)) * D;
+    const end = ctrl[ctrl.length - 1];
+    const dir = end.clone().sub(ctrl[ctrl.length - 2]).normalize();
+    const side = new Vector3(-Math.sin(a0), 0, Math.cos(a0)).applyAxisAngle(dir, (rand(k, 66) - .5) * 1.4);
+    const lift = side.clone().cross(dir).normalize();
+    const tip = new Matrix4().makeBasis(side, lift, side.clone().cross(lift)).scale(new Vector3(len, len, len));
+    tip.setPosition(end.clone().addScaledVector(lift, len * .22));
+    const sphere = antherGeo.boundingSphere!.clone().applyMatrix4(tip);
+    sphere.radius += .00075 * D;
+    // Move only conflicting capsules outward. Grow the filament with its
+    // capsule, keeping the terminal tangent and the attachment unchanged.
+    const out = new Vector3(end.x, 0, end.z).normalize();
+    let displacement = 0;
+    for (let i = 0; i < bounds.length; i++) {
+      const other = bounds[i];
+      const delta = sphere.center.clone().sub(other.center);
+      const projection = out.dot(delta);
+      const chord2 = (sphere.radius + other.radius) ** 2 - delta.lengthSq() + projection ** 2;
+      if (chord2 > 0 && Math.abs(displacement + projection) < Math.sqrt(chord2)) {
+        displacement = Math.sqrt(chord2) - projection + .0001 * D;
+        i = -1; // A shift may touch an earlier neighbour. Each exit is crossed at most once.
+      }
+    }
+    out.multiplyScalar(displacement);
+    sphere.center.add(out);
+    tip.setPosition(end.clone().add(out).addScaledVector(lift, len * .22));
+    ctrl.forEach((point, index) => point.addScaledVector(out, smoothstep01(index / (ctrl.length - 2))));
+    tips.push(tip);
+    bounds.push(sphere);
+    const width = (0.0016 + 0.0012 * rand(k, 64)) * D;
+    const g = smoothTube(ctrl, (t) => width * (1 - 0.35 * t) * (t > 0.97 ? 0.6 : 1), 22, 6);
+    const tone = new Float32Array(g.getAttribute('position').count).fill(rand(k, 65));
+    g.setAttribute('tone', new BufferAttribute(tone, 1));
+    threads.push(g);
+  }
+  return { threads, antherGeo, tips };
+}
+
 function lanterns(rand: Rand, genome: Genome): Built {
   const mats = floraMaterials();
   gardenStage.rig = 'N';
@@ -340,20 +417,7 @@ function lanterns(rand: Rand, genome: Genome): Built {
     return out.compose(at.set(Math.sin(yaw) * ring, -0.01 * D, Math.cos(yaw) * ring), qa, s4.setScalar(size));
   };
   // The centre. Bloom space: y along the axis, 0 at the bottom of the throat.
-  const crownGeo = smoothLathe([[0.0005, 0.262], [0.022, 0.27], [0.043, 0.278], [0.075, 0.299], [0.094, 0.325], [0.088, 0.35], [0.065, 0.369], [0.03, 0.378], [0.0005, 0.38]].map(([r, y]) => [r * D, y * D] as [number, number]), 26, 48);
-  // Oval 1.12:1 and 9 shallow lobes round the shoulder, fading out above it.
-  const lobes = 9, lobePhase = rand(6, 40) * TAU;
-  const shape = (x: number, y: number, z: number, out: Vector3) => {
-    const a = Math.atan2(z, x);
-    const w = 1 - smoothstep01((y / D - 0.33) / 0.04);
-    const k = (1 + 0.07 * w * Math.sin(lobes * a + lobePhase + 0.6 * Math.sin(3 * a))) ;
-    return out.set(x * k * 1.06, y - 0.006 * D * w * (0.5 + 0.5 * Math.sin(lobes * a + lobePhase)), z * k / 1.06);
-  };
-  {
-    const pos = crownGeo.getAttribute('position') as BufferAttribute, v = new Vector3();
-    for (let n = 0; n < pos.count; n++) { shape(pos.getX(n), pos.getY(n), pos.getZ(n), v); pos.setXYZ(n, v.x, v.y, v.z); }
-    crownGeo.computeVertexNormals();
-  }
+  const { crownGeo, papillae, grainsM } = stigma(rand, D);
   const styleGeo = smoothLathe([[0.019, 0.0], [0.027, 0.045], [0.04, 0.105], [0.047, 0.165], [0.059, 0.224], [0.055, 0.253], [0.035, 0.278]].map(([r, y]) => [r * D, y * D] as [number, number]), 18, 32, 10, 0.08);
   const receptacleGeo = smoothLathe([[0.004, -0.09], [0.018, -0.078], [0.033, -0.06], [0.053, -0.037], [0.065, -0.014], [0.05, 0.004]].map(([r, y]) => [r * D, y * D] as [number, number]), 12, 24);
   const crown = instanced(crownGeo, mats.crown, blooms.length);
@@ -364,88 +428,12 @@ function lanterns(rand: Rand, genome: Genome): Built {
   // the gel sheets tools/petals.mjs tests against every petal.
   const floorGeo = smoothLathe([[0.028 * D, -0.06 * D], [0.046 * D, -0.046 * D], [0.08 * D, -0.034 * D], [0.12 * D, -0.02 * D], [0.15 * D, -0.01 * D]], 10, 42);
   const throatFloor = instanced(floorGeo, mats.gel, blooms.length);
-  // Papillae over the dome and shoulder, a fringe past the rim; coarse grains on the underside.
-  // Placed along the crown's own profile, weighted by circumference, then pushed by the same lobes.
-  const profile: [number, number][] = [[0.022, 0.27], [0.043, 0.278], [0.075, 0.299], [0.094, 0.325], [0.088, 0.35], [0.065, 0.369], [0.03, 0.378], [0.0, 0.38]];
-  const onProfile = (s: number) => {
-    const f = s * (profile.length - 1), i0 = Math.min(Math.floor(f), profile.length - 2), u = f - i0;
-    const [r0, y0] = profile[i0], [r1, y1] = profile[i0 + 1];
-    return { r: (r0 + (r1 - r0) * u) * D, y: (y0 + (y1 - y0) * u) * D, dr: (r1 - r0), dy: (y1 - y0) };
-  };
-  const bead = (() => { const g = new IcosahedronGeometry(1, 1); g.deleteAttribute('normal'); g.deleteAttribute('uv'); const m = mergeVertices(g); m.computeVertexNormals(); return m; })();
-  const papillae: Matrix4[] = [], grainsM: Matrix4[] = [];
-  {
-    const golden = Math.PI * (3 - Math.sqrt(5)), v = new Vector3(), n = new Vector3(), qq = new Quaternion();
-    const place = (list: Matrix4[], count: number, s0: number, s1: number, size: number, flat: number, lean: number, salt: number) => {
-      for (let c = 0; c < count; c++) {
-        // Area-weighted draw along the profile: favour the wide shoulder over the narrow top.
-        let s = 0, p = onProfile(0);
-        for (let tries = 0; tries < 6; tries++) {
-          s = s0 + (s1 - s0) * rand(c, salt + tries);
-          p = onProfile(s);
-          if (rand(c, salt + 10 + tries) * 0.1 * D < p.r + 0.006 * D) break;
-        }
-        const a = c * golden + 0.3 * rand(c, salt + 20);
-        shape(Math.cos(a) * p.r, p.y, Math.sin(a) * p.r, v);
-        // The outward normal of the profile, turned round the axis.
-        n.set(p.dy * Math.cos(a), -p.dr, p.dy * Math.sin(a)).normalize();
-        n.lerp(new Vector3(Math.cos(a), 0, Math.sin(a)), lean).normalize();
-        qq.setFromUnitVectors(Y, n);
-        const sz = size * (0.6 + 0.8 * rand(c, salt + 30));
-        list.push(new Matrix4().compose(v.clone().addScaledVector(n, sz * 0.4), qq.clone(), new Vector3(sz, sz * flat, sz)));
-      }
-    };
-    place(papillae, 1000, 0.36, 1, 0.0026 * D, 1.4, 0, 300);
-    place(papillae, 110, 0.3, 0.42, 0.0019 * D, 1.6, 0.35, 340);
-    place(grainsM, 120, 0.0, 0.36, 0.0045 * D, 0.6, 0, 380);
-  }
+  const bead = papillaGeometry();
   const papilla = instanced(bead, mats.papilla, blooms.length * papillae.length, false);
   const grain = instanced(bead, mats.grain, blooms.length * grainsM.length, false);
-  // Stamens: 28 hair-thin filaments springing from round the style's foot in two loose rows, rising
-  // and fanning out to staggered heights; each its own curve, all merged into one mesh per bloom.
-  const stamenCount = 28;
-  const tall: [number, number][] = [[0.048, 0.018], [0.065, 0.081], [0.101, 0.174], [0.152, 0.281], [0.19, 0.383], [0.204, 0.464], [0.209, 0.513]];
-  const low: [number, number][] = [[0.032, 0.016], [0.051, 0.049], [0.085, 0.092], [0.127, 0.127], [0.153, 0.168], [0.159, 0.212], [0.16, 0.24]];
-  const threads: BufferGeometry[] = [];
-  const tips: { at: Vector3; dir: Vector3; side: Vector3 }[] = [];
-  for (let k = 0; k < stamenCount; k++) {
-    const outerRow = k < 17;
-    const a0 = (outerRow ? k / 17 : (k - 17 + 0.5) / 11) * TAU + 0.25 * (rand(k, 60) - 0.5);
-    // Taller towards the back of the bloom, lower in front, as the spec's fan.
-    const hgt = Math.min(1, Math.max(0, 0.55 + 0.45 * Math.cos(a0 - Math.PI) * 0.6 + 0.5 * (rand(k, 61) - 0.5)));
-    const drift = (4 + 10 * rand(k, 62)) * (Math.PI / 180) * (rand(k, 63) < 0.5 ? -1 : 1);
-    const reach = outerRow ? 1 : 0.8;
-    const ctrl = tall.map(([r, y], q) => {
-      const [r2, y2] = low[q];
-      const f = q / (tall.length - 1);
-      const rr = (r2 + (r - r2) * hgt) * D * (q === 0 ? reach : 1), yy = (y2 + (y - y2) * hgt) * D;
-      const aa = a0 + drift * f;
-      return new Vector3(Math.cos(aa) * rr, yy, Math.sin(aa) * rr);
-    });
-    const width = (0.0016 + 0.0012 * rand(k, 64)) * D;
-    const g = smoothTube(ctrl, (t) => width * (1 - 0.35 * t) * (t > 0.97 ? 0.6 : 1), 22, 6);
-    const tone = new Float32Array(g.getAttribute('position').count).fill(rand(k, 65));
-    g.setAttribute('tone', new BufferAttribute(tone, 1));
-    threads.push(g);
-    const end = ctrl[ctrl.length - 1], before = ctrl[ctrl.length - 2];
-    const dir = end.clone().sub(before).normalize();
-    // The anther lies across the filament, turned its own way.
-    const side = new Vector3(-Math.sin(a0), 0, Math.cos(a0)).applyAxisAngle(dir, (rand(k, 66) - 0.5) * 1.4);
-    tips.push({ at: end.clone(), dir, side });
-  }
+  const { threads, antherGeo, tips } = lanternStamens(rand, D);
+  const stamenCount = tips.length;
   const stamens = instanced(mergeGeometries(threads), mats.filament, blooms.length, false);
-  // Anther: a flattened bean capsule, long axis along x, its upper lip at +y, held from below.
-  const antherGeo = smoothLathe([[0.0005, -0.5], [0.14, -0.49], [0.68, -0.38], [0.96, -0.19], [1, 0.06], [0.87, 0.28], [0.51, 0.44], [0.08, 0.5], [0.0005, 0.5]], 12, 14);
-  {
-    const pos = antherGeo.getAttribute('position') as BufferAttribute;
-    for (let n = 0; n < pos.count; n++) {
-      const x = pos.getX(n), y = pos.getY(n), z = pos.getZ(n);
-      // Long axis to x; flattened front to back; a shallow seam along the top.
-      const seam = 1 - 0.07 * Math.exp(-((z * 1) ** 2) / 0.02) * (x > 0 ? 1 : 1);
-      pos.setXYZ(n, y, x * 0.42 * seam, z * 0.3);
-    }
-    antherGeo.computeVertexNormals();
-  }
   const anther = instanced(antherGeo, mats.antherCap, blooms.length * stamenCount, false);
   const sepalGeos = variants(sepalShape, 30, 10, 12);
   const sepalCount = 6;
@@ -453,7 +441,6 @@ function lanterns(rand: Rand, genome: Genome): Built {
 
   // Static centre parts, written once.
   const bloomM = new Matrix4(), local = new Matrix4(), m = new Matrix4();
-  const ax = new Vector3(), ay = new Vector3(), az = new Vector3();
   blooms.forEach((b, j) => {
     frame(bloomM, b.top, b.axis, b.spin, b.scale);
     crown.setMatrixAt(j, bloomM);
@@ -463,18 +450,7 @@ function lanterns(rand: Rand, genome: Genome): Built {
     stamens.setMatrixAt(j, bloomM);
     papillae.forEach((p, k) => papilla.setMatrixAt(j * papillae.length + k, m.multiplyMatrices(bloomM, p)));
     grainsM.forEach((p, k) => grain.setMatrixAt(j * grainsM.length + k, m.multiplyMatrices(bloomM, p)));
-    tips.forEach((tp, k) => {
-      ay.copy(tp.side).cross(tp.dir).normalize();
-      if (ay.dot(tp.dir) < 0) ay.negate();
-      ax.copy(tp.side).normalize();
-      az.crossVectors(ax, ay).normalize();
-      ay.crossVectors(az, ax).normalize();
-      const len = (0.024 + 0.01 * rand(k, 67)) * D;
-      local.makeBasis(ax.clone().multiplyScalar(len), ay.clone().multiplyScalar(len), az.clone().multiplyScalar(len));
-      // Held halfway along, from underneath: the capsule's centre sits a little above the tip.
-      local.setPosition(tp.at.clone().addScaledVector(ay, len * 0.22));
-      anther.setMatrixAt(j * stamenCount + k, m.multiplyMatrices(bloomM, local));
-    });
+    tips.forEach((tip, k) => anther.setMatrixAt(j * stamenCount + k, m.multiplyMatrices(bloomM, tip)));
     for (let k = 0; k < sepalCount; k++) {
       const yaw = (k / sepalCount) * TAU + 0.4 + 0.2 * rand(k + j * 7, 68);
       sepalW.set(j * sepalCount + k, m.multiplyMatrices(bloomM, poseMatrix(local, at.set(Math.sin(yaw) * 0.05 * D, -0.03 * D, Math.cos(yaw) * 0.05 * D), yaw, 2.0 + 0.3 * rand(k + j * 7, 69), 0.9 + 0.3 * rand(k + j * 7, 70))));

@@ -116,7 +116,7 @@ const poolLight = (): N => {
   const grey = c.dot(vec3(0.3, 0.55, 0.15));
   return max(mix(vec3(grey), c, 1.7), 0);
 };
-/** The glow pooled round the subject's foot, which stands at the world's origin (the fringe's own space is elsewhere). */
+/** The glow pooled round the subject's foot, which stands at the world's origin. */
 const poolAt = (_p: N): N => exp(length((positionWorld as N).xz).div((flora.poolReach as N).mul(1.1)).pow(2).negate()).mul(flora.pool);
 
 function shootMaterial(): FleshMaterial {

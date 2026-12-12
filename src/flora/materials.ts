@@ -102,6 +102,26 @@ const tone = (salt: number): N => hash(float(instanceIndex).mul(salt).add(0.37))
 /** Fresnel-like edge weight: 1 where the surface turns away from the eye. */
 const edgeOn = (): N => pow(float(1).sub(abs(dot(normalView, positionViewDirection))), 2.5);
 
+/**
+ * The same pixel-filtered ridges, pits and granules as animal skin, scaled
+ * for plant cells. Moving leaves use rest coordinates. The rigid stigma
+ * uses one field across the crown and its many instanced papillae.
+ */
+function cuticle(m: FleshMaterial, scale: number, strength: number, fixed = false) {
+  const p = (fixed ? gardenPos() : positionGeometry as N).mul(scale);
+  const px = length(fwidth(p));
+  const r = relief(p, px, float(.82)).mul(micro.close) as N;
+  const n = normalize(normalLocal) as N;
+  const slope = r.yzw.sub(n.mul(dot(n, r.yzw)));
+  const bent = normalize(n.sub(slope.mul(strength)));
+  const view = (transformNormalToView as N)(bent);
+  m.normalNode = m.side === DoubleSide ? select(frontFacing, view, view.negate()) : view;
+  m.clearcoatNormalNode = m.normalNode;
+  const variation = r.x.mul(strength);
+  m.colorNode = pool((m.colorNode as N).mul(variation.mul(.34).add(1)), hollow(r.x));
+  m.roughnessNode = (m.roughnessNode ?? float(m.roughness) as N).sub(variation.mul(.13)).clamp(.09, .94);
+}
+
 function gelMaterial(): FleshMaterial {
   const m = new FleshMaterial();
   m.side = DoubleSide;
@@ -144,6 +164,7 @@ function gelMaterial(): FleshMaterial {
     .add((vec3 as N)(flora.gel).mul((flora.gelGlow as N).mul(smoothstep(0.1, 1, v).mul(0.6).add(0.4)).mul(shade)))
     .add((vec3 as N)(flora.speck).mul(spores.mul(flora.speckPower)))
     .add((vec3 as N)(flora.rim).mul(rim.add(glitter).add(smoothstep(0.62, 1, v).mul(flora.tipGlow))));
+  cuticle(m, 2.5, .42);
   return m;
 }
 
@@ -173,6 +194,7 @@ function waxMaterial(): FleshMaterial {
   const inside = select(frontFacing, float(0), float(1));
   m.emissiveNode = (vec3 as N)(flora.maw).mul(inside.mul(smoothstep(0.2, 0.9, v)).mul(flora.mawPower).mul(0.4))
     .add((vec3 as N)(flora.rim).mul(edgeOn().mul(flora.rimPower).mul(0.4)));
+  cuticle(m, 2, .5);
   return m;
 }
 
@@ -239,6 +261,7 @@ function leafMaterial(shade = 1): FleshMaterial {
   m.radiusNode = float(0.01);
   m.glowNode = float(1);
   m.emissiveNode = (vec3 as N)(flora.rim).mul(smoothstep(0.7, 1, abs(x)).mul(0.6).add(side.mul(0.35)).add(midrib.mul(0.2)).add(0.1)).mul(flora.leafGlow);
+  cuticle(m, 2.2, .54);
   return m;
 }
 
@@ -411,16 +434,21 @@ function crownMaterial(): FleshMaterial {
   const folds = mx_noise_float((positionGeometry as N).mul(40)).mul(0.5).add(0.5);
   const low = mix(hex('#7a1f27'), hex('#a32b32'), folds);
   const body = mix(mix(low, hex('#f45648'), smoothstep(0.2, 0.55, v)), hex('#f98a9b'), smoothstep(0.62, 1, v));
-  m.colorNode = body.mul(0.85);
-  m.roughnessNode = mix(float(0.45), float(0.3), smoothstep(0.4, 1, v));
-  m.clearcoat = 0.3;
-  m.clearcoatRoughness = 0.25;
+  // Mottled blush and isolated films of exudate break up the specular lobe.
+  const pigment = mx_noise_float((positionGeometry as N).mul(vec3(128, 72, 128)));
+  const wet = smoothstep(-.12, .48, pigment).mul(smoothstep(.33, .82, v));
+  const skin = body.mul(pigment.mul(.24).add(.94)).mul(folds.mul(.3).add(.83));
+  m.colorNode = skin.mul(.86);
+  m.roughnessNode = mix(float(.48), float(.28), wet);
+  m.clearcoat = .3;
+  m.clearcoatRoughnessNode = mix(float(.36), float(.17), wet);
   m.sheen = 0.4;
   m.sheenRoughness = 0.4;
   m.radiusNode = float(0.02);
   m.glowNode = float(1.4);
   // A faint warmth of its own on the upper half and the folds under the rim, below the bloom threshold.
-  m.emissiveNode = keyLit(body, 0.42).add(hex('#f45648').mul(folds.mul(0.025)));
+  m.emissiveNode = keyLit(skin, 0.42).add(hex('#f45648').mul(folds.mul(0.025)));
+  cuticle(m, 4.7, 1, true);
   return m;
 }
 
@@ -437,23 +465,28 @@ function styleMaterial(): FleshMaterial {
   m.radiusNode = float(0.012);
   m.glowNode = float(1.2);
   m.emissiveNode = keyLit(body, 0.4).add(body.mul(rib.mul(0.2).add(0.25)));
+  cuticle(m, 3.8, .65, true);
   return m;
 }
 
-/** Papillae on the crown: wet pink-to-white beads, a few of them catching enough light to flare. */
+/** A stained root, then violet-pink flesh under a droplet of secretion. */
 function papillaMaterial(): FleshMaterial {
   const m = new FleshMaterial();
   const pick = hash(float(instanceIndex).mul(2.71));
-  const top = saturate((positionGeometry as N).y.mul(0.5).add(0.5));
-  const tone = mix(mix(hex('#e0473c'), hex('#ff7a6a'), smoothstep(0.1, 0.6, pick)), hex('#ffe4e6'), smoothstep(0.7, 0.92, pick));
-  m.colorNode = mix(tone.mul(0.7), tone, top);
-  m.roughness = 0.25;
+  const top = smoothstep(-.29, .94, (positionGeometry as N).y);
+  const blush = mix(hex('#ec5946'), hex('#ffacb2'), pick);
+  const pale = mix(blush, hex('#ffe9e9'), smoothstep(.57, .98, pick));
+  const tissue = mix(hex('#c73e45'), pale, top);
+  m.colorNode = tissue;
+  m.roughnessNode = mix(float(.46), float(.24), top);
   m.clearcoat = 1;
-  m.clearcoatRoughness = 0.08;
-  m.radiusNode = float(0.004);
-  m.glowNode = float(1.6);
-  const flare = smoothstep(0.93, 0.97, hash(float(instanceIndex).mul(7.7).add(0.2)));
-  m.emissiveNode = keyLit(tone, 0.5).add(tone.mul(flare.mul(top).mul(0.9)));
+  m.clearcoatNode = top.mul(pick.mul(.6).add(.31));
+  m.clearcoatRoughnessNode = mix(float(.28), float(.13), pick);
+  m.radiusNode = float(.002);
+  m.glowNode = float(1.35);
+  const flare = smoothstep(.94, .99, hash(float(instanceIndex).mul(7.7).add(.2)));
+  m.emissiveNode = keyLit(tissue, .5).add(pale.mul(flare.mul(top).mul(.58)));
+  cuticle(m, 9, .47, true);
   return m;
 }
 
@@ -467,6 +500,7 @@ function grainMaterial(): FleshMaterial {
   m.radiusNode = float(0.004);
   m.glowNode = float(1.4);
   m.emissiveNode = keyLit(m.colorNode as N, 0.4);
+  cuticle(m, 8, .8, true);
   return m;
 }
 
@@ -498,6 +532,7 @@ function antherCapMaterial(): FleshMaterial {
   m.radiusNode = float(0.004);
   m.glowNode = float(2);
   m.emissiveNode = keyLit(body, 0.45).add(body.mul(float(0.05).add(smoothstep(0.45, 0.95, y).mul(0.35))));
+  cuticle(m, 5.2, .76, true);
   return m;
 }
 

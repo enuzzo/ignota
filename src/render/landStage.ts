@@ -1,11 +1,12 @@
-import { PerspectiveCamera, Vector3 } from 'three/webgpu';
-import { buildFringe, type Fringe } from './fringe';
+import { Vector3 } from 'three/webgpu';
+import { understory } from './understory';
+import { lensUniforms } from './lens';
 import { fog, rangeFogFactor, uniform } from 'three/tsl';
 import type { Palette } from '../creature/palette';
 import { growMoss, type Moss } from './moss';
 import { buildGround, SURFACES, type Ground, type Surface } from './ground';
 import { setSoilLook } from './soil';
-import { LAND_RIGS, landBackdropNode, landHazeNode, setLandBackdrop, type LandRig } from './land';
+import { LAND_RIGS, landBackdropNode, setLandBackdrop, type LandRig } from './land';
 import { fill, fitShadow, key, scene, setHabitat, setStudio } from './stage';
 import type { N } from '../tsl';
 
@@ -27,7 +28,7 @@ let rigName: keyof typeof LAND_RIGS = forced ?? 'B';
 let savedKeyColour: number | null = null;
 let ground: Ground | null = null;
 let moss: Moss | null = null;
-let fringe: Fringe | null = null;
+let foliage: ReturnType<typeof understory> | null = null;
 let mossShare = 1;
 const fogRange = { near: uniform(10), far: uniform(40) };
 let reach = 2.2;
@@ -58,6 +59,7 @@ export function enterLand(palette: Palette, radius: number, lowest: number, surf
   // A subject may ask for its own light (glowing flora at night, desert maws in low sun).
   rigName = forced ?? rigFor ?? 'B';
   reach = radius;
+  lensUniforms.inverseLandRadius.value = 1 / Math.max(.01, radius);
   const r = rig();
   setStudio({ ...palette, night: false });
   setHabitat('terrestrial', {
@@ -68,28 +70,25 @@ export function enterLand(palette: Palette, radius: number, lowest: number, surf
   });
   key.color.set(r.keyColour);
   fitShadow(radius, shadowSize);
-  setLandBackdrop({ ...r, ...own?.backdrop });
-  // The haze is the backdrop itself, seen through the air: the far ground melts into exactly what
-  // lies behind it, with no line where the bed ends. A forest or rock backdrop (flora tuft, maw) is
-  // too dear to run on every fogged moss fragment (it halved the WebGL frame rate): there the haze
-  // is its gradient only, read at the same screen point.
-  const haze = own?.backdrop?.forest || own?.backdrop?.rocks || own?.backdrop?.plate ? landHazeNode() : landBackdropNode();
-  scene.fogNode = (fog as N)(haze, (rangeFogFactor as N)(fogRange.near, fogRange.far));
-
   if (ground) { scene.remove(ground.mesh); ground.dispose(); }
   const surface = own?.surface ?? SURFACES[Math.min(Math.floor(surfaceUnit * SURFACES.length), SURFACES.length - 1)];
+  const dry = surface === 'crust' || surface === 'sand';
+  const night = rigName === 'N' || rigName === 'C';
+  setLandBackdrop({ ...r, ...own?.backdrop }, dry, night);
+  scene.fogNode = (fog as N)(landBackdropNode(), (rangeFogFactor as N)(fogRange.near, fogRange.far));
+
   // The ground cover's look follows the floor: dry desert on crust and sand, forest moss elsewhere.
-  setSoilLook(surface === 'crust' || surface === 'sand' ? 'desert' : 'moss');
+  setSoilLook(dry ? 'desert' : 'moss');
   ground = buildGround(surface, radius * 7, seed, own?.relief ?? 1, own?.detail ?? 1);
   // A subject with its own ground cover sets the bed just under its feet (`sink`, world units).
   ground.mesh.position.y = own?.sink !== undefined ? lowest - own.sink : lowest + radius * 0.02;
   ground.setContact(0, 0, radius * 0.35);
   scene.add(ground.mesh);
-  // The blurred floor between the lens and the subject.
-  dropFringe();
-  fringe = buildFringe(seed, surface === 'crust' || surface === 'sand', radius * 1.2);
-  fringe.setShare(mossShare);
-  scene.add(fringe.group);
+  dropFoliage();
+  foliage = understory(seed, dry, night);
+  foliage.mesh.scale.setScalar(radius);
+  foliage.mesh.position.y = ground.mesh.position.y;
+  scene.add(foliage.mesh);
   refreshLand();
   return surface;
 }
@@ -97,7 +96,8 @@ export function enterLand(palette: Palette, radius: number, lowest: number, surf
 /** Back to water: the studio puts its own rig and backdrop back. */
 export function leaveLand(palette: Palette, radius: number, shadowSize: number) {
   dropMoss();
-  dropFringe();
+  dropFoliage();
+  lensUniforms.inverseLandRadius.value = 0;
   if (ground) { scene.remove(ground.mesh); ground.dispose(); ground = null; }
   setHabitat('aquatic');
   if (savedKeyColour !== null) key.color.setHex(savedKeyColour);
@@ -107,18 +107,17 @@ export function leaveLand(palette: Palette, radius: number, shadowSize: number) 
 }
 
 /** Each frame: the haze starts behind the animal and swallows the ground's far edge. */
-export function updateLand(cameraDistance: number, camera?: PerspectiveCamera, target?: Vector3) {
+export function updateLand(cameraDistance: number) {
   if (!ground) return;
   fogRange.near.value = cameraDistance + reach * 1.5;
   fogRange.far.value = cameraDistance + reach * 7;
-  if (fringe && camera && target) fringe.place(camera, target, ground.mesh.position.y);
 }
 
-function dropFringe() {
-  if (!fringe) return;
-  scene.remove(fringe.group);
-  fringe.dispose();
-  fringe = null;
+function dropFoliage() {
+  if (!foliage) return;
+  scene.remove(foliage.mesh);
+  foliage.dispose();
+  foliage = null;
 }
 
 /** The camera's usual direction on land: low, at the height of a beetle, a little above the ground. */
@@ -147,5 +146,4 @@ export function layMoss(seed: number, scale: number, footRadius: number, lowest:
 export function setMossShare(share: number) {
   mossShare = share;
   moss?.setShare(share);
-  fringe?.setShare(share);
 }

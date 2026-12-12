@@ -37,7 +37,7 @@ function grid(a: number, b: number, at: (s: number, t: number, out: Vector3) => 
 }
 
 /** Averages the normals of the first and last column of a wrapped grid, so no seam shows. */
-function seamNormals(g: BufferGeometry, a: number, b: number) {
+export function seamNormals(g: BufferGeometry, a: number, b: number) {
   const n = g.getAttribute('normal') as BufferAttribute;
   for (let j = 0; j <= b; j++) {
     const k0 = j * (a + 1), k1 = k0 + a;

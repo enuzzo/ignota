@@ -38,6 +38,8 @@ export const lensUniforms = {
    * distance (the thin lens's own shape, with its amplitude set by `applyLens`).
    */
   blur: uniform(40),
+  /** Inverse subject radius on land. Zero in water. */
+  inverseLandRadius: uniform(0),
   blades: uniform(9),
   /** 0 a clean polygon (stopped down), 1 a circle (wide open). */
   roundness: uniform(0.3),
