@@ -62,7 +62,7 @@ export interface Creature {
 }
 
 /** One shared material per kind: creatures differ by uniforms and attributes only. */
-let materials: { curler?: Material; umbra?: Material; body: Material; bell: Material; coat: Material; frill: Material } | null = null;
+let materials: { curler?: Material; umbra?: Material; body: Material; bell: Material; coat: Material; cilia?: Material; frill: Material } | null = null;
 
 // Three drops a shader when its last mesh is disposed. Keep at most one
 // detached mesh per shared surface material (four skins and the frill).
@@ -122,7 +122,8 @@ function coatMesh(kind: ElementKind, variant: number, list: Element[]): Mesh {
   };
   const full = elementGeometry(kind, variant, 'full'), light = elementGeometry(kind, variant, 'light');
   for (const geometry of [full, light]) for (const [name, attribute] of Object.entries(instanced)) geometry.setAttribute(name, attribute);
-  const mesh = new Mesh(full, materials!.coat);
+  const material = kind === 'cilia' ? (materials!.cilia ??= coatMaterial(true)) : materials!.coat;
+  const mesh = new Mesh(full, material);
   // A large element's radius (the 90th percentile): what decides how big the kind looks on screen.
   const radii = sorted.map((e) => e.radius).sort((a, b) => a - b);
   // At these projected radii the rim error of the light sphere is about

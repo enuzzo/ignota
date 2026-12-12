@@ -1,6 +1,6 @@
 import { Color, DoubleSide } from 'three/webgpu';
 import { FleshMaterial } from './flesh';
-import { Fn, If, abs, attribute, cos, cross, dot, float, normalView, positionViewDirection, fwidth, length, max, min, mix, mx_noise_float, normalLocal, normalize, positionGeometry, select, sin, smoothstep, uniform, vec3, vec4, vertexStage } from 'three/tsl';
+import { Fn, If, abs, attribute, cameraPosition, cos, cross, dot, float, normalView, positionViewDirection, fwidth, length, max, min, mix, modelWorldMatrixInverse, mx_noise_float, normalLocal, normalize, positionGeometry, select, sin, smoothstep, uniform, varying, vec3, vec4, vertexStage } from 'three/tsl';
 import { leopardAt, livery, liveryAt, pigment, setLivery, wear } from './livery';
 import { bend, crest, hollow, micro, pool, relief, setMicroPattern, slopeToView } from './micro';
 import { photophoreLight, setPhotophores } from './photophores';
@@ -11,9 +11,8 @@ import type { Palette } from './palette';
 import type { N } from '../tsl';
 
 /**
- * Flesh: a wet, translucent material. Two instances (body, coat) share their colours and
- * pattern through uniforms, so a new creature changes values, never shaders: "sp. nov."
- * compiles nothing.
+ * Flesh: a wet, translucent material. The body and coat materials share
+ * colours and patterns through uniforms, independent of the seed.
  */
 export const look = {
   skin: uniform(new Color()),
@@ -269,12 +268,12 @@ export function bodyMaterial(form: 'body' | 'medusa' | 'curler' = 'body'): Flesh
  * `iShade`, `iLook` (pattern colour share, tip reach, stiffness, unused). Vertex attribute
  * `form`: (painted shade, cavity depth in inner radii, lip, gradient root to tip).
  */
-export function coatMaterial(): FleshMaterial {
+export function coatMaterial(cilia = false): FleshMaterial {
   const material = flesh();
   const params = attribute('iParams', 'vec4') as N, along = attribute('iAlong', 'vec2') as N;
   const own = attribute('iLook', 'vec4') as N;
   const form = attribute('form', 'vec4') as N;
-  material.positionNode = Fn(() => {
+  const pose = () => {
     const placed = elementPoint({
       local: positionGeometry,
       localNormal: attribute('normal', 'vec3'),
@@ -286,8 +285,41 @@ export function coatMaterial(): FleshMaterial {
       free: own.w,
     });
     normalLocal.assign(placed.normal);
-    return placed.position;
-  })();
+    return placed;
+  };
+  material.positionNode = Fn(() => pose().position)();
+  if (cilia) {
+    // Keep the original taper in both shadow maps. In the camera only,
+    // extend the raster footprint across a fine hair, perpendicular to
+    // the viewing ray. Fade this out for end-on views and wide sections.
+    const strand = varying(vec3(0), 'vStrand') as N;
+    material.castShadowPositionNode = material.positionNode;
+    material.positionNode = Fn(() => {
+      const { position, spine, offset, tangent } = pose();
+      const eye = (modelWorldMatrixInverse as N).mul(vec4(cameraPosition, 1)).xyz;
+      const across = cross(tangent, (normalize as N)(eye.sub(spine)));
+      const slope = length(across);
+      const side = across.div(max(slope, 0.001));
+      const r = length(offset);
+      const radius = r.div(sway.pixel);
+      const transverse = dot(offset, side).div(max(r, 1e-8));
+      const filter = smoothstep(0.12, 0.42, slope).mul(float(1).sub(smoothstep(1.4, 2.6, radius)));
+      const pad = filter.mul(0.95);
+      strand.assign(vec3(transverse.mul(radius.add(pad)), radius, filter));
+      return position.add(side.mul(transverse.mul(pad).mul(sway.pixel)));
+    })();
+    // Integrate a smooth pixel footprint between the two edges. As the
+    // tip approaches zero width the edges cancel, even over bright water.
+    const d = abs(strand.x);
+    const cover = smoothstep(-0.85, 0.85, strand.y.sub(d)).sub(smoothstep(-0.85, 0.85, strand.y.negate().sub(d)));
+    // Retain some contrast after the lens and SMAA filter the strand a
+    // second time. Only the last fraction of a pixel needs compensation.
+    const fine = float(1).sub(smoothstep(0.08, 0.48, strand.y));
+    const weight = cover.add(cover.mul(float(1).sub(cover)).mul(fine));
+    material.transparent = true;
+    material.opacityNode = mix(float(1), weight, strand.z);
+    material.alphaTest = 0.015;
+  }
   const t = (positionGeometry as N).y;
   const grad = form.w;
   // Each organ wears the livery of the skin it grows from, more gently, then a treatment of

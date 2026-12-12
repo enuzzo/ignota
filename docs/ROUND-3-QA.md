@@ -429,3 +429,64 @@ the live renderer to low at scale 0.6. A 60 Hz trace restored high at
 full scale. On 7922304 the same 2639 grains switched from 224 triangles
 each to 624 in macro and back. Checked click focus, switches between
 habitats and return to water with no browser errors or warnings.
+
+## Cilium flicker on 9761212, 2026-12-12
+
+Chrome on M4 Max, baseline 59dd432. Reproduced broken blue tips on the
+published aquatic knot, both at 390 by 844 CSS pixels with mobile and
+touch emulation and at 1280 by 800 desktop. Checked WebGPU and WebGL2.
+No physical phone was used.
+
+For a controlled test, run `node tools/cilia.mjs http://localhost:5173/`
+against the running site with Chrome installed. Hold after 84 steps at
+60 Hz. Exclude film grain and controls. Capture the upper tips over 16
+successive poses, one simulation step apart. Use a 206 by 59 region at
+(185, 340) in the 585 by 1266 drawing buffer. Count pixel changes of
+at least 25 levels of eight-bit luma between successive frames. Check
+the excess luma above 88 as well, so fading the tips away cannot pass.
+These are local changes in a moving image, including genuine motion.
+
+A separate sweep held the pose fixed and moved the projection by 0.10
+pixels horizontally and 0.06 vertically per step for 12 steps. Counts
+of changes at the same threshold follow, measured on native-resolution
+crops of the upper tips. The desktop crop was 380 by 105 and the low
+tier crop 158 by 45. Only compare within a row and backend.
+
+| View | WebGPU before / after | WebGL2 before / after |
+| --- | --- | --- |
+| Phone, medium | 932 / 35 | 955 / 37 |
+| Phone, low | 722 / 0 | 797 / 3 |
+| Desktop, high | 822 / 112 | 839 / 109 |
+
+The original, first filter and corrected filter drew 320 / 533 / 762
+cilia at low / medium / high. Reviewed the two close views at 0.49
+and 0.21 field width. Checked additional coats on 173, 303, 130 and
+260, a return via 7978538 and touch focus on both backends. The first
+filter subdued tip light too far. The final curve restores some of the
+contrast while retaining a fine taper.
+
+The automated Chrome replay rejected the original build. WebGPU jumps
+fell from 2494 to 231, WebGL2 from 2598 to 279. Mean excess luma per
+frame fell from 19842 to 13316 and 20435 to 13697 respectively, partly
+because the brightest flashes are gone. The tips are softer in portrait.
+
+Run `npm run bench -- --seed 9761212 --phone`. All twelve paced cases
+held 59.9 median fps before and after, zero browser errors. Mean fps
+afterwards ranged from 59.6 to 60.0. The baseline phone WebGL2 high
+paced case used scale 0.9. All other paced cases used full scale.
+Uncapped median frame intervals in ms, high / medium / low, follow.
+
+| View | Backend | Before | After |
+| --- | --- | --- | --- |
+| Phone | WebGPU | 4.2 / 2.1 / 1.2 | 4.3 / 2.2 / 1.2 |
+| Phone | WebGL2 | 5.6 / 3.1 / 2.6 | 5.5 / 3.1 / 2.7 |
+| Laptop | WebGPU | 8.0 / 4.1 / 1.6 | 8.9 / 4.6 / 1.8 |
+| Laptop | WebGL2 | 10.9 / 6.5 / 2.9 | 11.1 / 6.7 / 3.0 |
+
+The largest increase was desktop WebGPU high, with p95 up from 10.6
+to 12.6 ms. The mobile viewport uses the Mac GPU. These timings cannot
+establish a phone's frame rate.
+
+Typecheck, build, marine anatomy, gaze, pacer, macro lens, pupil and
+biome checks passed. Playwright WebKit also drew the published candidate
+at 585 by 1266 on both backends without console or page errors.

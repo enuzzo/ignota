@@ -31,7 +31,7 @@ export const sway = {
   /** How loose the coat is (0 stiff, 1 limp), and the body length. */
   flex: uniform(0.6),
   bodyLength: uniform(4),
-  /** World size of one pixel at the subject: nothing is drawn thinner than about a pixel. */
+  /** World size of one drawing pixel at the subject. */
   pixel: uniform(0.005),
   /** The current: travelling waves through the water, (wave vector xyz, rate rad/s). */
   current: uniformArray([new Vector4(), new Vector4(), new Vector4(), new Vector4()], 'vec4'),
@@ -349,7 +349,7 @@ function elementLean({ local, root, axis, params }: ElementInputs, length: N, su
  * root felt a little earlier, so a wave travels from root to tip and long elements trail and
  * curl instead of tilting like sticks.
  */
-export function elementPoint(input: ElementInputs): { position: N; normal: N } {
+export function elementPoint(input: ElementInputs): { position: N; normal: N; spine: N; offset: N; tangent: N } {
   const { local, localNormal, root, axis, centre, params } = input;
   const supple = float(1).sub(input.stiff ?? float(0));
   const free = input.free ?? float(1);
@@ -393,8 +393,9 @@ export function elementPoint(input: ElementInputs): { position: N; normal: N } {
     .mul(sin(t.mul(streamer.mul(1.5).add(4.2)).sub(sway.time.mul(0.9)).add(rand.mul(6.28))).mul(t).mul(length.mul(0.09)).mul(longness));
   const spine = rootNow.add(axis.mul(length.mul(t))).add(lean.mul(t.mul(t).mul(float(3).sub(t)).mul(0.5))).add(bow).add(snake);
   const normalRest = normalize(b1.mul(localNormal.x).add(b2.mul(localNormal.z)).add(axis.mul(localNormal.y.mul(radius).div(length))));
+  const offset = turn(section.mul(float(1).sub(streamer.mul(t).mul(0.62))), axis, tangent);
   return {
-    position: spine.add(turn(section.mul(float(1).sub(streamer.mul(t).mul(0.62))), axis, tangent)),
+    position: spine.add(offset), spine, offset, tangent,
     normal: normalize(turn(normalRest, axis, tangent)),
   };
 }

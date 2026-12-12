@@ -350,3 +350,25 @@ the existing deployment permissions and archive checksum.
   Skip scatter work on plans with no eligible zones.
 - Use `?fps` for the existing frame readout without the tuning panel.
   It measures the local browser only. No telemetry is sent.
+
+### 2026-12-12 | Filter hair tips on the moving animal
+
+- On 9761212 the pale tips of the cilia broke into dots, particularly in
+  portrait. A minimum radius at the root cannot protect a taper. In the
+  last tenth of its length a typical strand was under half a drawing
+  pixel wide on the phone view. A pixel may miss it entirely before
+  depth of field or SMAA gets a chance to filter it.
+- Give cilia their own shared material. Expand only across the projected
+  hair in the camera pass, by up to 0.95 drawing pixels per side. Keep
+  the original shadow positions. Interpolate signed distance across the
+  hair and unexpanded radius. Subtract two smooth edge responses to
+  approximate pixel coverage. The general filtering principle is
+  described in [Fast Prefiltered Lines](https://developer.nvidia.com/gpugems/gpugems2/part-iii-high-quality-rendering/chapter-22-fast-prefiltered-lines).
+  Here the input is a bent three-dimensional surface with a varying
+  radius. Fade the filter out on wide sections and end-on views.
+- Use eight sides on light cilia. Four could lose nearly a third of
+  their width as the section rotated. Compensate the faintest tips
+  below 0.48 px radius for the second filtering by the lens and SMAA.
+  Keep depth testing and writing. Reject nearly empty margins to avoid
+  giving invisible pixels to the focus and depth passes. No history
+  buffer, extra scene pass or motion change.

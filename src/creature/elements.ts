@@ -515,7 +515,8 @@ export function elementGeometry(kind: ElementKind, variant: number, detail: Deta
     case 'lappet': return lappet(aspect, detail);
     case 'flask': return flask(aspect, detail);
     case 'plume': return plume(aspect, detail);
-    case 'cilia': return fromRadius(cilia, pick(detail, 5, 3), sidesFor(detail, 8, 4));
+    // Eight sides keep the projected width within 8% as a fine hair rotates.
+    case 'cilia': return fromRadius(cilia, pick(detail, 5, 3), sidesFor(detail, 8, 8));
     case 'frond': return fromRadius(frond, pick(detail, 14, 8), sidesFor(detail, 16, 8), 0.22);
   }
 }
