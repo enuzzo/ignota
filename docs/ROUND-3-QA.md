@@ -133,3 +133,27 @@ Uncapped median / p95 ms, high to low, after the iris changes.
 | WebGL2 | 3.9 / 6.6 | 3.4 / 6.5 | 2.1 / 3.7 |
 
 Build and timing partly overlapped. See the preceding V1 results for baseline.
+
+### 2026-12-12 | Living collections
+
+- Rendered 9269111, 7978538, 1972421, 9704522, 1000000000, 2100000000,
+  2100000002 and 2100000003 in Chromium on WebGPU and forced WebGL2. Checked
+  the full view and a close approach. The curler eye has a shaded socket.
+  Tap the crown before zooming for the close view of the stigma.
+- The loading screen was inspected with the module download suspended. Checked
+  habitat icons, family selection, Space and the settings sheet with mouse
+  and emulated touch. No physical phone timing result is available.
+- Run node tools/swimmer.mjs for two owner examples and a high curvature
+  stress case. No nonadjacent fin triangles crossed in 61 poses per animal.
+  This samples time and does not test all individual coat filaments.
+- Run node tools/papillae.mjs for 64 builds and node tools/plankton.mjs
+  for 432 poses. Minimum tested separations in local coordinates were
+  0.000243 for the stigma and 0.00313 for the inclusions.
+- Typecheck, build (480 petal poses), biomes, lens-macro, pupil and
+  umbra-motion passed. The live namespace preserves old microscope links.
+
+Desktop bench, 1280 by 800 viewport. Median paced fps 59.9 across the
+three tiers on both backends for 9269111 and 2100000003. At high quality
+uncapped WebGPU / WebGL2 median frame times were 9.4 / 12.4 ms for the
+swimmer and 2.2 / 2.2 ms for the lobed cell. Some before runs overlapped
+other checks. Do not interpret them as evidence of a speedup.

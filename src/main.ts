@@ -5,7 +5,7 @@ import { initBiome } from './ui/biome';
 import { Quaternion, Vector2, Vector3 } from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { buildCreature, type Creature } from './creature/creature';
-import { cross, fromHash, fromSeed, label, newSeed, toHash, type Genome } from './genome/genome';
+import { cross, fromHash, label, newSeed, toHash, type Genome } from './genome/genome';
 import { Pupil } from './motion/pupil';
 import { Behaviour } from './motion/behaviour';
 import { setCurrent, sway } from './motion/sway';
@@ -96,10 +96,11 @@ function show(genome: Genome, record = true) {
   controls.enabled = !microscopic;
   document.body.classList.toggle('sem', microscopic);
   document.body.classList.remove('sheet');
+  document.getElementById('sheet')!.inert = true;
   document.getElementById('sheet')!.setAttribute('aria-hidden', 'true');
   if (microscopic) {
     micro = microscope(genome);
-    title = specimenName(genome, 'valve');
+    title = specimenName(genome, micro.plan);
     setSpecimen({ name: title, seeds: genome.seeds, night: true, habitat: 'micro' });
   } else {
     showMacro(genome);
@@ -457,9 +458,9 @@ async function start() {
   applyTier(first);
   window.addEventListener('resize', resize);
 
-  const biome = initBiome(next => show(fromSeed(newSeed(next))));
+  const drawSpecimen = initBiome(show);
   initUi({
-    newSpecies: () => show(fromSeed(newSeed(biome()))),
+    newSpecies: () => show(drawSpecimen()),
     cross: () => {
       const a = current.seeds[0];
       // With the species seen before this one; a stranger if there is none.
@@ -482,13 +483,16 @@ async function start() {
     if (genome && toHash(genome) !== toHash(current)) show(genome);
   });
 
-  show(fromHash(location.hash) ?? fromSeed(newSeed(biome())));
+  show(fromHash(location.hash) ?? drawSpecimen());
   if (debug) {
     debugBox.hidden = false;
     void import('./ui/debug').then((m) => m.initDebug());
   }
-  document.getElementById('stage')!.classList.add('live');
-  requestAnimationFrame(frame);
+  requestAnimationFrame(now => {
+    frame(now);
+    document.getElementById('stage')!.classList.add('live');
+    document.getElementById('genesis')?.dispatchEvent(new Event('ready'));
+  });
 
   // What `npm run bench` reads.
   (window as unknown as { __ignota: unknown }).__ignota = {
@@ -498,7 +502,7 @@ async function start() {
     bakedMs: () => creature?.bakedMs,
     build: () => creature && { ms: creature.buildMs, stages: creature.timings, instances: creature.instances },
     plan: () => micro?.plan ?? creature?.plan,
-    family: () => creature?.family,
+    family: () => micro?.plan ?? creature?.family,
     retract: () => sway.retract.value,
     hold: (on: boolean) => { held = on; },
     /** Field width relative to framing (stills and A/B tools). */
@@ -510,6 +514,7 @@ async function start() {
 }
 
 start().catch((error) => {
+  window.dispatchEvent(new ErrorEvent('error', { error }));
   console.error(error);
   document.body.dataset.error = String(error);
 });

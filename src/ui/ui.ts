@@ -61,7 +61,7 @@ export function setSpecimen(s: Specimen) {
   $('caption').textContent = s.name;
   $('captionsub').textContent = `${kindOf(s.seeds)} · hab. ${habitatWord(s.habitat)}`;
   $('hab').textContent = habitatWord(s.habitat).toUpperCase();
-  $<HTMLSelectElement>('habitat').value = s.habitat;
+  $('filter').classList.toggle('same', $('filter').textContent === ' · ' + $('hab').textContent);
   const name = $('name');
   document.title = s.name + " · " + kindOf(s.seeds) + " · Vita Ignota";
   if (name.textContent === s.name) return;
@@ -123,6 +123,7 @@ export function initUi(actions: Actions) {
 
   const sheet = $('sheet');
   const openSheet = (open: boolean) => {
+    sheet.inert = !open;
     body.classList.toggle('sheet', open);
     sheet.setAttribute('aria-hidden', String(!open));
   };

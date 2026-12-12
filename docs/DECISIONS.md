@@ -244,3 +244,11 @@ Both jobs passed on 83b449a. Pages reported forced Node 24 execution of older
 Node 20 actions. Use releases declaring Node 24 in CI and Pages, including the
 nested artifact upload. Retain Node 22 for the application build and preserve
 the existing deployment permissions and archive checksum.
+
+### 2026-12-12 | First light and habitat selection
+
+- The inline helix is available before the application module. A successful first frame dismisses it. There is no estimated percentage or artificial delay. A held touch previews a habitat label. The branch button scopes subsequent draws by family, keeping the filter in the URL and the genotype in the fragment. A cross still uses the two parents.
+- Preserve every older microscope ID. The new 2100000000 through 2109999999 namespace uses three living forms and a dark-field interpretation. Legacy valves stay rigid with a small moving visitor. This is a fictional composite. A real SEM would not film this swimming scene. The phase lag along the fringe is inspired by [Paramecium imaging](https://pubmed.ncbi.nlm.nih.gov/3356046/). The frequency and pigmentation are artistic choices.
+- Keep land vegetation and stones in world space. Folded blades and fractured rocks sit at multiple radii, with the existing photographic plates at infinity. Remove the camera-attached bank and painted highlight discs.
+- Model the stigma as a continuous surface carrying tapered papillae. A common exclusion test keeps their envelopes separate, including the shoulder. The tissue shading and irregular sheen take cues from [stigma micrographs](https://pmc.ncbi.nlm.nih.gov/articles/PMC9894414/).
+- Construct ribbon fins in smooth spine coordinates. Protect clearance on the inside of a bend and slow the travelling pleat relative to the body. See [ribbon-fin propulsion](https://pubmed.ncbi.nlm.nih.gov/18931321/) for the motion principle. These fictional swimmers use a deliberately slower cadence. The curler keeps its round pupil, with a more recessed socket and a wider gaze.

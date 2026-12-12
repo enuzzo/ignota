@@ -16,12 +16,15 @@ movement), so the same seed always gives the same animal, and every animal has a
 
 ## Field guide
 
-Changing the habitat beside the new species button or on the lens sheet draws
+Choosing a habitat from the icon strip or the lens sheet draws
 a specimen immediately and sets the filter for future draws. Choose
 `aquatica`, `terrestris`, `microscopica`, `utraque` (land and water) or
 `omnis` (all three). A shared seed opens directly whatever the selector says.
 The URL uses `?biome=aquatic|terrestrial|micro|both|all`. A local selection
-persists between visits. Check format compatibility with `node tools/biomes.mjs`.
+persists between visits. Hover or hold an icon for its label. Use the branch
+icon to limit the next draws to one family. Choose **All families** to clear
+that restriction. Try [Cephalopoda](https://enuzzo.github.io/ignota/?biome=aquatic&family=cephalopods#2000001685).
+Check format compatibility with `node tools/biomes.mjs`.
 
 The epithet describes anatomy, proportions or markings. For example,
 *Ignota velipardalis* has spotted veils and *Ignota unciniloba* has hooked
@@ -32,10 +35,13 @@ Open [Umbra](https://enuzzo.github.io/ignota/?biome=aquatic#2000001685) or
 Zoom toward the eye to see the pupil change with the passing light. Tap the
 animal for a brief startle response. A second tap repositions macro focus.
 
-The ten digit range from 1000000000 to 1999999999 is the microscope collection.
-Its first subject is a stationary silica valve. Tilt the stage, magnify and
-save a calibrated plate. The SEM readout uses a nominal 100 mm print width.
-The scale bar is the size reference when the image is resized.
+The microscope keeps the original silica valves (1000000000 to 1999999999).
+A fictional grazer now travels above each valve. Living specimens use
+2100000000 to 2109999999, with three dark-field forms,
+[Corona](https://enuzzo.github.io/ignota/?biome=micro&family=corona#2100000000),
+[Lancea](https://enuzzo.github.io/ignota/?biome=micro&family=lance#2100000002)
+and [Lobata](https://enuzzo.github.io/ignota/?biome=micro&family=lobe#2100000003).
+The magnification assumes a 100 mm print width. Use the scale bar after resizing.
 
 ## Run
 

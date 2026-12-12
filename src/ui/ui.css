@@ -18,7 +18,7 @@
   --m: max(28px, env(safe-area-inset-top));
   --sheet-top: 60px;
   --sheet-side: 30px;
-  --sheet-foot: 150px;
+  --sheet-foot: 160px;
   color-scheme: dark;
 }
 :root.day {
@@ -122,10 +122,6 @@ body.sheet #sheet > * { opacity: 1; transition-delay: 0.25s; }
 #sheet .row .k { font: italic 15px var(--caption); color: var(--paper-soft); min-width: 42px; text-align: right; padding-right: 10px; }
 #sheet .row .u { color: var(--paper-soft); padding-left: 6px; }
 #sheet .row button { min-width: 40px; height: 34px; padding: 0 8px; color: var(--paper-ink); transition: background 0.15s, color 0.15s; }
-#sheet #habitat {
-  min-height: 36px; padding: 0 8px; border: 0; border-radius: 0;
-  background: var(--paper-ink); color: var(--paper); font: 14px var(--mono); cursor: pointer;
-}
 #sheet .row button:hover { background: rgba(29, 27, 23, 0.08); }
 #sheet .row button.on { background: var(--paper-ink); color: var(--paper); }
 #sheet .row button:disabled { opacity: 0.25; cursor: default; background: none; }
@@ -178,25 +174,6 @@ body.sheet #sheet > * { opacity: 1; transition-delay: 0.25s; }
 body.full #full .in { display: none; }
 body.full #full .out { display: inline; }
 
-#biome {
-  position: absolute; top: 5px; right: 51px; display: flex; align-items: center;
-  height: 44px; white-space: nowrap; font-size: 0; padding: 0 12px;
-  background: #10141bd9; color: #f4f1ea; border: 1px solid #ffffff90;
-}
-#new kbd { display: none; }
-#biome select {
-  appearance: none; font: 14px var(--mono); border: none; color: inherit;
-  background: transparent; padding: 0 0 0 24px; height: 44px; cursor: pointer;
-}
-#biome option { color: CanvasText; background: Canvas; }
-#biome::after {
-  content: ''; position: absolute; left: 16px; width: 7px; height: 7px;
-  border: solid currentColor; border-width: 0 1px 1px 0; transform: translateY(-2px) rotate(45deg); pointer-events: none;
-}
-#biome.tag { background: var(--paper); color: var(--paper-ink); border: 0; }
-@media (max-width: 640px) {
-  #biome { top: -49px; right: auto; left: 0; }
-}
 @media (max-width: 380px) {
   #acts { gap: 2px; }
   #lens { gap: 2px; left: 12px; }
@@ -222,7 +199,7 @@ body.full #full .out { display: inline; }
 }
 :root.day #acts button:not(.nov) .g { background: #13171a88; color: #fffaf0; border-color: #ffffff65; }
 #name { font-style: italic; }
-#biome select { field-sizing: content; min-width: 10ch; }
+
 @media (max-width: 640px) {
   #name { font-size: clamp(26px, 8vw, 36px); }
   .sem #scale { bottom: calc(var(--m) + 121px); }
@@ -230,3 +207,78 @@ body.full #full .out { display: inline; }
 #kind:empty { display: none; }
 #acts button:not(.nov) .g { background: #10141b9c; color: #faf8ed; border-color: #ffffff70; }
 #label, #readout { text-shadow: 0 1px 5px #000a; }
+
+/* Separate the draw filter from the five photographic actions. */
+#biome {
+  right: var(--m); top: calc(50% - 247px); display: flex; flex-direction: column;
+  background: #10141bcc; color: #faf8ed; box-shadow: inset 0 0 0 1px #ffffff4d;
+  z-index: 3; backdrop-filter: blur(12px);
+}
+#acts { top: calc(50% + 165px); }
+#acts kbd { position: absolute; right: 60px; white-space: nowrap; pointer-events: none; }
+#acts button { padding: 0; }
+#biome > button, #sheet #habitat button { display: grid; place-items: center; position: relative; width: 44px; height: 44px; }
+#habitat { display: flex; }
+#biome svg, #habitat svg { width: 21px; height: 21px; stroke: currentColor; fill: none; stroke-width: 1.45; stroke-linecap: round; stroke-linejoin: round; }
+#biome [data-id=family] { box-shadow: inset 0 1px #ffffff55; }
+#biome button[aria-pressed=true], #biome button[aria-expanded=true] { color: #ff987b; background: #ff71422b; }
+#biome > button[aria-pressed=true]::before { content: ''; position: absolute; inset: 11px auto 11px 0; width: 2px; background: currentColor; }
+#sheet #habitat button[aria-pressed=true] { color: var(--paper); background: var(--paper-ink); }
+#biome button span, #habitat button span {
+  position: absolute; pointer-events: none; right: 54px; background: #10141bf2; color: #fffaf0;
+  padding: 9px 12px; font: 11px var(--mono); white-space: nowrap; opacity: 0; visibility: hidden;
+}
+#habitat button span { right: 0; bottom: 100%; z-index: 1; }
+#habitat button:nth-child(-n+3) span { left: 0; right: auto; }
+@media (hover: hover) {
+  #biome button:hover { background: #ffffff24; }
+  #biome button:hover span, #habitat button:hover span { opacity: 1; visibility: visible; }
+}
+:is(#biome,#habitat) button:is(:focus-visible,.peek) span { opacity: 1; visibility: visible; }
+#families:not([hidden]) {
+  position: absolute; right: 54px; top: 0; background: #0f151bf5; border: 1px solid #ffffff38;
+  display: grid; grid-template-columns: 1fr 1fr; padding: 8px; width: min(258px, 100vw - 88px);
+  max-height: min(65dvh, 512px); overflow: auto; touch-action: pan-y; overscroll-behavior: contain;
+}
+#families button { text-align: left; padding: 0 8px; font: 13px var(--mono); min-height: 39px; }
+#families small, #families button:first-child { grid-column: 1 / -1; }
+#families small { padding: 12px 8px 6px; color: #adb7be; border-top: 1px solid #ffffff28; font-size: 10px; text-transform: uppercase; letter-spacing: .16em; }
+#biome:has(#families:not([hidden])) button span { display: none; }
+#filter { color: #fffaf0; }
+@media (max-width: 640px) {
+  #acts { top: auto; }
+  #biome { top: calc(50% - 132px); right: calc(var(--m) + 6px); }
+  #families:not([hidden]) { top: 50%; transform: translateY(-50%); }
+  #readout { letter-spacing: 0; }
+  #filter { font-size: 9px; }
+}
+@media (min-width: 641px) and (max-height: 690px) {
+  #biome { top: calc(50% - 115px); right: calc(var(--m) + 62px); }
+  #acts { top: calc(50% + 17px); }
+  #families:not([hidden]) { max-height: 70dvh; }
+  #acts kbd { right: 120px; }
+  #label { right: calc(var(--m) + 125px); top: 48px; }
+}
+@media (max-height: 480px) {
+  #biome { top: calc(50% - 132px); }
+  #acts { top: 50%; }
+  #families:not([hidden]) { max-height: 250px; }
+}
+@media (max-width: 640px) and (max-height: 480px) {
+  #acts { top: auto; }
+  #biome { top: 8px; flex-direction: row; }
+  #biome button span { top: 50px; right: 0; }
+  #families:not([hidden]) { top: 48px; transform: none; right: 0; max-height: calc(100dvh - 135px); }
+  #label { top: 56px; }
+}
+@media (min-width: 641px) { #filter.same { display: none; } }
+@media (max-width: 345px) {
+  #families button { padding: 0 4px; font-size: 12px; }
+  #lens { font-size: 10px; left: 8px; }
+  #lens b { font-size: 19px; }
+  #acts { right: 12px; }
+}
+@media (min-width: 641px) and (max-width: 900px) {
+  #readout { max-width: 43vw; }
+  #label { max-width: 44vw; }
+}
