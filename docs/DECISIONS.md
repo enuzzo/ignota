@@ -418,3 +418,12 @@ the existing deployment permissions and archive checksum.
   bank as the fish steers. A touch on the +Z flank turns the head away
   with positive yaw. Reserve more space for mobile framing and leave
   the tap focus and macro controls intact.
+
+### 2026-12-12 | A quieter ciliary wave
+
+- Reduce the shared angular rate of the plankton fringe by 20%. The
+  beat of 2102206390 now takes 2.06 s at default zoom, up from 1.65 s.
+  Apply the same ratio to Corona, Lancea, Lobata, their hybrids and
+  the tiny grazer on silica. Keep strand length, amplitude, neighbour
+  lag and attachment to the moving surface intact. The body, inclusions,
+  magnification and reduced motion retain their existing clocks.

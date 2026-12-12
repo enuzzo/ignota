@@ -595,3 +595,22 @@ composition in Chrome and the portrait layout in both engines. On
 Chrome, verified the tap reticle, pinch and wheel zoom, orbit, family
 picker, another draw within Pisces and a return to 7978538. The
 portrait check emulates a touch viewport on macOS.
+
+### 2026-12-12 | Cilia on 2102206390 and related forms
+
+- `node tools/plankton.mjs` now checks a tip relative to its moving root
+  at half and full beat. All 14 specimens passed, including the reported
+  seed and the grazer on 1000000000. The inclusion gap stayed positive.
+- Compared 31 samples per specimen with 225437a on 2102206390,
+  2100000000, 2100000002, 2100000003, 1000000000 and
+  2100000002x2100000003. Positions of the body, inclusions and roots
+  matched at equal time. Relative strand positions matched the earlier
+  animation at 80% time to within 0.0000002 model units.
+- `npm run bench -- --auto --phone --seed 2102206390` on M4 Max, Retina
+  and portrait, WebGPU and WebGL2. Median 59.9 fps before and after,
+  high tier at scale 1. Means 59.7 to 60 before and 59.9 to 60 after,
+  p99 16.8 ms throughout, zero browser errors. Typecheck and build passed.
+- Inspected an 8.1 second side-by-side replay of 2102206390, with equal
+  camera, zoom and simulation steps. Checked the single-seed specimens
+  above and 2120000085 in isolated Chrome and portrait WebKit, on
+  WebGPU and WebGL2. No console errors.
