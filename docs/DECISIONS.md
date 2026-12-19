@@ -502,3 +502,10 @@ the existing deployment permissions and archive checksum.
   their strokes in the recording accent. Keep the tile dark with a thin
   neutral border. Show Random and Space on hover or keyboard focus.
   The habitat and family filters still apply to every draw.
+
+### 2026-12-19 | Pages release checks
+
+Pages rebuilds the site and adds the encrypted review plates on the runner.
+Fetch the complete history and run Gitleaks on all refs and the assembled
+dist directory immediately before upload. Pin the scanner and verify its
+archive checksum. Any scan failure or finding stops the deployment.
