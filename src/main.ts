@@ -1,3 +1,4 @@
+import { aquariumLink } from './aquarium/catalog';
 import { specimenLabel } from './genome/names';
 import { microscope } from './micro/sem';
 import { micro as surface, setDetail } from './creature/micro';
@@ -94,6 +95,9 @@ function applyTier(next: Tier) {
   renderer.setPixelRatio(baseRatio() * (pacer?.state.scale ?? 1));
 }
 
+const syncTank = query.has('aquarium') ? null : aquariumLink(() => current);
+window.addEventListener('pageshow', event => { if (event.persisted) syncTank?.(); });
+
 function show(genome: Genome, record = true) {
   if (creature) {
     scene.remove(creature.group);
@@ -121,6 +125,7 @@ function show(genome: Genome, record = true) {
     showMacro(genome);
   }
   setSpecimen(specimen);
+  syncTank?.();
   if (record) {
     history.replaceState(null, '', toHash(genome));
     if (genome.seeds.length === 1 && seen[seen.length - 1] !== genome.seeds[0]) seen.push(genome.seeds[0]);
@@ -338,7 +343,7 @@ function step(frameDt: number) {
   if (creature && behaviour) {
     creature.work(4);
     behaviour.update(dt, time, calm);
-    creature.pose?.(time);
+    creature.pose?.(time, behaviour.turnRate);
     if (creature.plan !== 'flora' && creature.landmarks?.length) {
       const light = reducedMotion.matches ? .4 :
         pupil.light(time, creature.palette.night, creature.genome.pattern.grain * 6.28);
@@ -546,7 +551,13 @@ async function start() {
   };
 }
 
-start().catch((error) => {
+function begin() {
+  if (!query.has('aquarium')) return start();
+  if (query.has('gallery') || query.has('atlas')) return import('./aquarium/atlas').then(m => m.openIndex());
+  return import('./aquarium/tank').then(m => m.aquarium());
+}
+
+begin().catch((error) => {
   window.dispatchEvent(new ErrorEvent('error', { error }));
   console.error(error);
   document.body.dataset.error = String(error);

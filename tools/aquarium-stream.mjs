@@ -1,0 +1,90 @@
+// Time-domain checks for the planted aquariums. Use actual hardscape and
+// population geometry on the CPU, independent of rendering backend and frame rate.
+import { createServer } from 'vite';
+import assert from 'node:assert/strict';
+import { Vector3 } from 'three/webgpu';
+
+globalThis.location = new URL('http://localhost/?aquarium');
+const server = await createServer({server:{middlewareMode:true,hmr:false,ws:false},appType:'custom'});
+const percentile = (values, q) => values.sort((a,b)=>a-b)[Math.floor(q*values.length)];
+try {
+  const {stream} = await server.ssrLoadModule('/src/aquarium/nature/stream.ts');
+  const {garden} = await server.ssrLoadModule('/src/aquarium/nature/garden.ts');
+  const span = Number(process.argv[2] || 90);
+  const report = [];
+  for (const layout of ['iwagumi','ryuboku','sanzon']) {
+    const {group, terrain, front} = garden(layout);
+    const kind = layout === 'iwagumi' ? 'cardinal':layout === 'sanzon' ? 'ember':'rummy';
+    group.traverse((o)=>{
+      if (!o.geometry) return;
+      for (const a of Object.values(o.geometry.attributes)) {
+        const array = a.isInterleavedBufferAttribute?a.data.array:a.array;
+        assert.ok(array.every(Number.isFinite), o.name+' has a nonfinite vertex');
+      }
+    });
+    for (const n of [29,300]) {
+      const {fish,update} = stream(4821,kind,terrain,front);
+      const low = stream(4821,kind,terrain,front);
+      const samples=[], speeds=[], bearings=[], alignments=[], spreads=[], ms=[], lastTurn=[];
+      const centroid = new Vector3(), polarization = new Vector3();
+      let contacts=0, rock=0, behind=0, closest=1, turn=0, heading=1, maxYaw=0, maxPitch=0;
+      const lastYaw=new Float32Array(n);
+      for(let t=0;t<60*span;t++){
+        const start=performance.now();
+        update(1/60,n,'high',1);
+        ms.push(performance.now()-start);
+        if (t < 120) {
+          low.update(1/60,n,'low',9);
+          assert.ok(fish.every((f,i)=>f.group.position.equals(low.fish[i].group.position)));
+        }
+        if(t%6)continue;
+        centroid.setScalar(0); polarization.setScalar(0);
+        const size=Math.min(n,44);
+        for(let i=0;i<n;i++){
+          const f=fish[i],p=f.group.position;
+          assert.ok(f.group.visible && Number.isFinite(p.x+p.y+p.z+f.yaw+f.pitch+f.bend));
+          if (t) maxYaw=Math.max(maxYaw,Math.abs(f.yaw-lastYaw[i])*10);
+          lastYaw[i]=f.yaw;
+          if(t<120)continue;
+          maxPitch=Math.max(maxPitch,Math.abs(f.pitch));
+          if(i<size) {
+            centroid.add(p);
+            polarization.addScaledVector(f.velocity,1/Math.max(.000001,f.cruise));
+          }
+          const height = terrain(p.x,p.z);
+          if(p.y<height)rock++;
+          for(const dir of [-1,1]){
+            const x=p.x+dir*f.length*.42*Math.cos(f.yaw),z=p.z-dir*f.length*.42*Math.sin(f.yaw);
+            const y=p.y+dir*f.length*.42*Math.sin(f.pitch);
+            if(y<terrain(x,z))behind++;
+          }
+          let min=Infinity;
+          for(let j=0;j<n;j++)if(i!==j)min=Math.min(min,p.distanceToSquared(fish[j].group.position));
+          const gap=Math.sqrt(min)/f.length;
+          if(gap<.5)contacts++;
+          closest = Math.min(closest,gap);
+          speeds.push(f.cruise/f.length);
+          samples.push(gap);
+        }
+        if(t<120)continue;
+        centroid.multiplyScalar(1/size);
+        if(polarization.x*heading<-.67*size) {
+          lastTurn.push(t/60);
+          heading*=-1;
+          turn++;
+        }
+        alignments.push(polarization.length()/size);
+        bearings.push(centroid.x);
+        let spread=0;
+        for (let i=0;i<size;i++)spread+=fish[i].group.position.distanceToSquared(centroid);
+        spreads.push(Math.sqrt(spread/size));
+      }
+      report.push({layout,n,observations:samples.length,contacts,rock,behind,closest:closest.toFixed(3),
+        turn,horizontal:[Math.min(...bearings),Math.max(...bearings)].map(x=>x.toFixed(2)).join(' '),
+        speed:[.05,.5,.95].map(q=>percentile(speeds,q).toFixed(2)).join(' '),spacing:percentile(samples,.5).toFixed(2),
+        polarization:percentile(alignments,.5).toFixed(2),radius:percentile(spreads,.5).toFixed(2),
+        yaw:maxYaw.toFixed(2),pitch:maxPitch.toFixed(2),cpu95:percentile(ms,.95).toFixed(2)});
+    }
+  }
+  console.table(report);
+} finally { await server.close(); }

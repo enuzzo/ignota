@@ -39,6 +39,7 @@ export const post = {
   focusBand: uniform(0.01),
   focusStep: uniform(0.05),
   focusPull: uniform(0),
+  trackedDepth: uniform(0),
   aspect: uniform(1.6),
   grain: uniform(0.014),
   vignette: uniform(0.22),
@@ -133,7 +134,8 @@ const focusQuad = new QuadMesh(focusMaterial);
 let focusFlip = 0;
 
 /** Focus distance in world units, as the shaders see it. */
-const focusDistance = (): N => post.subjectDistance.add(post.focusPull).add(focusState.sample(vec2(0.5)).x.mul(FOCUS_RANGE));
+const focusDistance = (): N => select(post.trackedDepth.greaterThan(0), post.trackedDepth,
+  post.subjectDistance.add(post.focusPull).add(focusState.sample(vec2(0.5)).x.mul(FOCUS_RANGE)));
 
 // ----- circle of confusion ----------------------------------------------------------------
 
@@ -285,7 +287,9 @@ const denoiseAlong = (source: N, direction: [number, number], reach: number, sig
   return vec4(mix(centre.rgb, mean, post.denoise), centre.a);
 })()) as N;
 
-const denoised = denoiseAlong(denoiseAlong(withDistance, [1, 0], 3, 1.6), [0, 1], 3, 1.6);
+// The reef bakes its shadows. Keep fish scales and corallites sharp and
+// leave the two shadow noise filters out of the aquarium render graph.
+const denoised = new URLSearchParams(location.search).has('aquarium') ? colour : denoiseAlong(denoiseAlong(withDistance, [1, 0], 3, 1.6), [0, 1], 3, 1.6);
 const occlusionX = denoiseAlong(occlusionMap, [1, 0], 6, 3.2);
 const occlusionSoft = denoiseAlong(occlusionX, [0, 1], 6, 3.2);
 
@@ -533,7 +537,7 @@ export const moteField = motes;
 const size = new Vector2();
 
 /** Draws one frame. `dt` in seconds. */
-export function renderFrame(dt: number) {
+export function renderFrame(dt: number, aoSamples?: number) {
   renderer.getDrawingBufferSize(size);
   post.texel.value.set(1 / size.x, 1 / size.y);
   tileTexel.value.set(1 / Math.floor(size.x / TILE), 1 / Math.floor(size.y / TILE));
@@ -542,7 +546,7 @@ export function renderFrame(dt: number) {
   post.far.value = camera.far;
   post.tanHalf.value = Math.tan((camera.fov * Math.PI) / 360);
   const map = lamps.key.size.value as number;
-  setOcclusion(OCCLUSION_TAPS[map >= 2048 ? 0 : map >= 1024 ? 1 : 2]);
+  setOcclusion(aoSamples ?? OCCLUSION_TAPS[map >= 2048 ? 0 : map >= 1024 ? 1 : 2]);
   post.dt.value = Math.min(dt, 1 / 20);
   post.frame.value = (post.frame.value + 1) % 1024;
 

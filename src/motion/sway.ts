@@ -23,6 +23,8 @@ export const sway = {
   stroke: uniform(new Vector4(0, 0.1, 1, 0)),
   /** Contraction: (clock in cycles, squeeze 0..1, lag from head to tail in cycles, end of refill). */
   pulse: uniform(new Vector4(0, 0, 0.5, 0.78)),
+  /** Velata: mantle, middle and tip contraction, enabled. */
+  veil: uniform(new Vector4(0, 0, 0, 0)),
   /** Current gain, rotational drag per unit, inverse bell height, steering phase. */
   response: uniform(new Vector4(0, 0, 1, 0)),
   /** Water moving past the body, creature space, world units per second. */
@@ -92,6 +94,7 @@ export interface MotionSpec {
 /** Sets the plan motions of the creature on stage (all off when `spec` is absent). */
 export function setMotion(spec: MotionSpec = {}) {
   sway.lateral.value = 0;
+  sway.veil.value.set(0, 0, 0, 0);
   const a = spec.axis ?? [0, 1, 0];
   const b = spec.beat;
   sway.beat.value.set(b?.rate ?? 0, b?.around ?? 0, b?.along ?? 0, b?.amp ?? 0);
@@ -217,7 +220,15 @@ export const bodyPoint = Fn(([rest, u, centre, free]: N[]) => {
   const extension: N = depth.mul(rim).mul(float(0.22).sub(row.mul(1.44)));
   const roll = smoothstep(0.8, 1, depth).mul(pull).mul(margin).mul(rim).mul(0.59);
   const bellMove = radialIn.add(vec3(0, extension.add(roll).add(scallop).mul(flip), 0));
-  const contract = select(sway.bell.x.greaterThan(0.5), bellMove, p.sub(centre).mul(squeeze.negate()));
+  const contract = select(sway.bell.x.greaterThan(0.5), bellMove, p.sub(centre).mul(squeeze.negate())).toVar();
+  If(sway.veil.w.greaterThan(.5), () => {
+    // The rostrum stays rigid. At each root the mantle, both halves of the
+    // leaf and its midrib all see the same station and contract together.
+    const { x, y, z } = sway.veil;
+    const close = x.mul(smoothstep(.24, .41, u)).add(y.sub(x).mul(smoothstep(.45, .72, u)))
+      .add(z.sub(y).mul(smoothstep(.72, 1, u)));
+    contract.addAssign(p.sub(centre).mul(vec3(.105, -1, -1)).mul(close));
+  });
   return rest.add(p.sub(rest).add(drift.add(stroke).add(contract).mul(free)));
 });
 

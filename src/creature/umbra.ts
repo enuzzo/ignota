@@ -1,12 +1,14 @@
 import { Vector3, BufferAttribute, DynamicDrawUsage, type BufferGeometry } from 'three/webgpu';
 import type { Genome } from '../genome/genome';
 import { unitAt } from '../genome/hash';
+import { jet, jetTime } from '../motion/jet';
 import { Body, newSample, smooth, type Part } from './parts';
 import type { Plan, Ring } from './plans';
 
 const tau = 2 * Math.PI;
 const across = new Vector3(.89, .456, 0).normalize();
 const axis = new Vector3(across.y, -across.x, 0);
+export const umbraForward = axis.clone().negate();
 const rows = 104, sides = 96, armRows = 54, armSides = 32;
 const bell = (x: number) => Math.exp(-x * x);
 const orbit = .39;
@@ -176,36 +178,58 @@ export function animateUmbra(mesh: BufferGeometry, genome: Genome) {
   }
   const lateral = Float32Array.from({length:sides+1}, (_,j) =>
     smooth(.23,.95,Math.abs(Math.cos(tau*j/sides))));
-  return (time:number) => {
+  // The rhythmic, small swimming wave rides on a slower roll of the whole
+  // skirt. Use the same clock across a fin so a changing rate cannot shear
+  // it. A positive turn brings the +across margin inside the aquarium turn.
+  const finHz=.84+.52*genome.move.rate;
+  return (time:number, yawRate=0) => {
     const phase=umbraPhase(time);
+    const clock=jetTime(time, genome.move);
+    const turn=Math.tanh(yawRate*.72);
+    const finPhase=tau*(finHz*time+.079*Math.sin(.58*time+genome.plan.lean*tau));
     for(let i=0;i<rows*.78;i++) {
       const u=i/rows, wave=phase+u*13.2;
       const flex=R*(1-smooth(.48,.77,u));
       const stiffness=.9*smooth(.02,.24,u);
       const bend=flex*(.21+.52*(1-u)**3)*Math.sin(wave-.8);
       const heave=-flex*.36*Math.sin(wave-.54);
-      const left=Math.sin(wave-.34)*.98, right=Math.sin(wave+.34);
+      const ripple=finPhase-tau*u/(.775*1.22);
+      const left=.74*Math.sin(wave-.34)*.98+.26*Math.sin(ripple+.42*turn)*(1+.17*turn);
+      const right=.74*Math.sin(wave+.34)+.26*Math.sin(ripple-.42*turn)*(1-.17*turn);
+      // The paired margins unfurl just before ejection and fold against the
+      // spindle as the mantle closes. Keep the keel and the eye sockets fixed.
+      const t=clock-.16*u, stroke=jet(t);
+      const close=(.164*stroke.squeeze-.042*stroke.intake)
+        * smooth(.01,.19,u)*(1-smooth(.53,.77,u));
+      const flutter=1-.53*stroke.coast;
+      const first=3*i*(sides+1), opposite=first+3*sides/2;
+      const mx=(base[first]+base[opposite])*.5, my=(base[first+1]+base[opposite+1])*.5;
       for(let j=0;j<=sides;j++) {
         const v=3*(i*(sides+1)+j), weight=profile[v+1];
-        // Keep the original travelling wave at both free edges and the
-        // tail. Only a small recoil reaches the load-bearing midline.
+        const breadth=(base[v]-mx)*across.x+(base[v+1]-my)*across.y;
         const carry = 1 - stiffness * (1 - lateral[j]);
-        const fold=carry*(bend+R*.33*weight*Math.cos(wave+weight*.41));
+        const fold=carry*(bend+R*.33*weight*Math.cos(wave+weight*.41)*flutter)-close*breadth;
         p[v]=base[v]+across.x*fold;
         p[v+1]=base[v+1]+across.y*fold;
-        p[v+2]=base[v+2]+carry*(heave+R*1.22*weight*weight*(weight<0?left:right));
+        p[v+2]=base[v+2]+carry*(heave+R*1.22*weight*weight*(weight<0?left:right)*flutter);
       }
     }
     normals(0,rows,sides);
     for(let k=0;k<6;k++) {
       const a=tau*(k+.5)/6, ca=Math.cos(a), sa=Math.sin(a);
       const start=tip+block*k;
+      const inside=Math.max(0,ca*turn);
       for(let i=1;i<=armRows;i++) {
         const t=i/armRows, sweep=time*(.68+.041*k)+2.4*k-3.4*t;
         // A shared downstream bend plus a radial reach. Each arm stays on
         // its own side of both sector planes, even at maximum lateral probe.
-        const reach=R*t*t*(.66+.72*Math.sin(sweep));
-        const feel=R*t*t*.29*Math.sin(sweep*1.35+.8);
+        // Drag gathers the bundle from the base out. The two long feelers
+        // trail through the glide and resume probing after the shorter arms.
+        const late=clock-t*(k===1 || k===2 ? .61 : .36);
+        const drag=jet(late);
+        const loosen=(1-.87*drag.coast)*(1-.55*inside);
+        const reach=R*t*t*((.66+.72*Math.sin(sweep))*loosen+.14*drag.intake+.14*jet(late-.99).drive);
+        const feel=R*t*t*.29*Math.sin(sweep*1.35+.8)*loosen;
         const x=ca*reach-sa*feel, z=sa*reach+ca*feel;
         for(let j=0;j<=armSides;j++) {
           const v=3*(start+i*(armSides+1)+j);

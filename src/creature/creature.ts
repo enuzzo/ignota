@@ -46,7 +46,7 @@ export interface Creature {
   /** Total time spent on birth work (carpet, occlusion), ms, once it is done. */
   readonly bakedMs: number | undefined;
   /** Advances the birth work (carpet, then occlusion) for about `budgetMs` of this frame. */
-  pose?(seconds: number): void;
+  pose?(seconds: number, yawRate?: number): void;
   work(budgetMs: number): void;
   /** Radius of the sphere that holds it, world units. */
   reach: number;

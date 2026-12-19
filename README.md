@@ -5,6 +5,11 @@ subjects: sharp where the lens is focused, melting into bokeh everywhere else.
 
 Live: https://enuzzo.github.io/ignota/
 
+[Aquarium](https://enuzzo.github.io/ignota/?aquarium&gallery) |
+[Swim in Ryuboku](https://enuzzo.github.io/ignota/?aquarium&scape=ryuboku&pov) |
+[Field plates](https://enuzzo.github.io/ignota/?aquarium&atlas) |
+[Controls and simulation notes](docs/AQUARIUM.md)
+
 Every creature is born from a deterministic genome (body, covering, pattern, palette, habitat,
 movement), so the same seed always gives the same animal, and every animal has a link.
 

@@ -1,9 +1,10 @@
-import { umbraPhase } from '../creature/umbra';
+import { umbraForward, umbraPhase } from '../creature/umbra';
 import type { Creature } from '../creature/creature';
 import { Euler, Quaternion, Vector3 } from 'three/webgpu';
 import type { Genome } from '../genome/genome';
 import { fieldAt, type Wave } from './field';
 import { Gaze } from './gaze';
+import { jet as jetStroke, jetTime } from './jet';
 import { sway } from './sway';
 
 /**
@@ -48,6 +49,7 @@ export class Behaviour {
   private dragRate = 0;
   private yaw = 0;
   private yawRate = 0;
+  get turnRate() { return this.yawRate; }
   private yawKick = 0;
   private bank = 0;
   private tapAge = 99;
@@ -114,6 +116,9 @@ export class Behaviour {
 
   update(dt: number, time: number, calm = 1) {
     const move = this.genome.move, size = this.body.size * 0.85;
+    const umbra = this.body.family === 'umbra', veiled = this.body.family === 'veiled';
+    const clock = umbra || veiled ? jetTime(time, move) : 0;
+    const pulse = umbra || veiled ? jetStroke(clock) : null;
     const sessile = this.body.mode === 'rooted' || this.body.mode === 'drift', rooted = this.body.mode === 'rooted';
     this.born += dt;
     if ((this.moodLeft -= dt) <= 0) this.nextMood();
@@ -185,7 +190,13 @@ export class Behaviour {
     const tau = 1.6;
     if (sessile) this.thrust = rooted ? 0 : 0.3;
     const speedBefore = this.speed;
-    this.speed += ((cruise * cruise * this.thrust - this.speed * Math.abs(this.speed)) / (cruise * tau)) * dt;
+    if (pulse) {
+      // Quiet fin propulsion between jets. Water keeps streaming past the
+      // animal through the glide while the mantle is already taking water in.
+      this.speed = size * (.021 + (.13 + .08 * move.vigor) * pulse.coast);
+    } else {
+      this.speed += ((cruise * cruise * this.thrust - this.speed * Math.abs(this.speed)) / (cruise * tau)) * dt;
+    }
 
     // Heading: it wanders, banks into its turns, and is drawn back to face the lens's side.
     const wander = Math.sin(time * 0.12 + move.field) * 0.5 + Math.sin(time * 0.05 + move.field * 1.7) * 0.5;
@@ -215,16 +226,21 @@ export class Behaviour {
       const pitch = Math.sin(time * 0.1 + move.field * 0.3) * (rooted ? 0.03 : 0.16) * move.restless;
       this.euler.set(rooted ? 0.32 : this.yawRate * -0.9, this.yaw - recoil * 0.4, pitch + recoil);
     }
-    if (this.body.family === 'umbra') {
+    if (umbra) {
       const wave = umbraPhase(time);
       this.euler.x += .097 * Math.sin(wave - .8);
       this.euler.z += .065 * Math.sin(wave - .32);
+    }
+    if (pulse) {
+      this.euler.x *= 1 - .56 * pulse.coast;
+      this.euler.z += .058 * pulse.squeeze - .038 * jetStroke(clock - .42).coast;
     }
     this.quaternion.setFromEuler(this.euler);
 
     // The animal stays before the lens (the operator follows it); what shows its travel is
     // the water going by, a slight surge at each stroke, and the swell that carries it.
     if (bell) this.axis.set(sway.beatAxis.value.x, sway.beatAxis.value.y, sway.beatAxis.value.z).multiplyScalar(Math.sign(sway.bell.value.y) || 1).normalize();
+    else if (umbra) this.axis.copy(umbraForward);
     else this.axis.set(1, 0, 0);
     this.heading.copy(this.axis).applyQuaternion(this.quaternion);
     this.waterDrift.addScaledVector(this.heading, -this.speed * dt);
@@ -233,7 +249,8 @@ export class Behaviour {
     // A rower gains on the camera through the power stroke, then the camera catches
     // up while the umbrella opens. Keep the full range inside the framing margin.
     const gain = (this.thrust - 0.7) * cruise * 0.47;
-    const surge = bell ? Math.min(0.045 * size, gain) : (this.thrust - 1) * cruise * (this.fish ? .05 : .12);
+    const surge = pulse ? size * (.052 * jetStroke(clock - .16).coast - .008 * jetStroke(clock + .24).drive)
+      : bell ? Math.min(0.045 * size, gain) : (this.thrust - 1) * cruise * (this.fish ? .05 : .12);
     this.position.set(this.bob.x * swell, this.bob.y * swell, this.bob.z * swell).addScaledVector(this.heading, surge);
 
     // What the shaders see.
@@ -245,7 +262,7 @@ export class Behaviour {
       const { bearing, tilt } = this.gaze;
       sway.gaze.value.set(Math.cos(bearing), -Math.sin(bearing), Math.cos(tilt), Math.sin(tilt));
     } else sway.gaze.value.set(1, 0, 1, 0);
-    sway.fieldAmp.value = this.body.family === 'umbra' ? 0 : size * 0.018 * this.genome.habitat.current * (0.5 + 0.5 * wake);
+    sway.fieldAmp.value = umbra ? 0 : size * 0.018 * this.genome.habitat.current * (0.5 + 0.5 * wake);
     // The coat trails acceleration and turns. Semi-implicit steps no longer than 1/60 s,
     // 0.72 Hz, damping ratio 0.65. One spring per axis for the entire animal.
     const count = Math.ceil(dt * 60);
@@ -276,7 +293,16 @@ export class Behaviour {
     // Out fast (a fifth of a second), back slowly (about three seconds to open; real anemones
     // take tens of seconds, MOTION-MATH.md, shortened so the viewer sees it reopen).
     this.retract += ((withdrawn ? 1 : 0) - this.retract) * (1 - Math.exp(-dt / (withdrawn ? 0.18 : 1.6)));
-    sway.retract.value = this.body.family === 'umbra' ? 0 : this.retract;
-    if (this.body.family === 'umbra') sway.pulse.value.y = 0;
+    sway.retract.value = umbra ? 0 : this.retract;
+    if (pulse) sway.pulse.value.y = 0;
+    if (veiled && pulse) {
+      // Three samples of the same jet travel from the shoulder to the free
+      // tips. The fan narrows on the glide and flares as the water catches up.
+      const tip = jetStroke(clock - .57);
+      sway.veil.value.set(.19 * pulse.squeeze - .045 * jetStroke(clock + .34).squeeze,
+        .27 * jetStroke(clock - .24).coast, .35 * tip.coast - .08 * jetStroke(clock - 1.36).squeeze, 1);
+      sway.stroke.value.y = size * .016 * (.6 + pulse.coast);
+      sway.stroke.value.z = .79;
+    } else sway.veil.value.set(0, 0, 0, 0);
   }
 }

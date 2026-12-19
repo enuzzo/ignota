@@ -509,3 +509,31 @@ Pages rebuilds the site and adds the encrypted review plates on the runner.
 Fetch the complete history and run Gitleaks on all refs and the assembled
 dist directory immediately before upload. Pin the scanner and verify its
 archive checksum. Any scan failure or finding stops the deployment.
+
+### 2026-12-19 | Aquarium, anatomy and schools
+
+- Keep the standalone specimen at the original URL. Add a lazy aquarium renderer
+  under `?aquarium`, with a portable brood seed and up to six explicit resident
+  genomes. Loading someone else's tank does not replace the local collection.
+- Start from four documented external anatomies. The owner's first macro review
+  showed that stretching a flank to make every fin produced poor silhouettes.
+  Loft the flank independently, hinge paired fins behind the operculum and
+  preserve the orbit, shoulder and tail stalk across mesh densities.
+- Give six individual fish articulated spines. Simulate up to 294 small fish
+  with local attention, anticipation and three batched draws. Preserve movement
+  through zoom and quality changes. Use high-tier reflection passes only for
+  the large fish and residents. Keep the smear-free macro pipeline.
+
+### 2026-12-19 | Freshwater aquascapes and swimming
+
+- Make Iwagumi the first tank. Give Ryuboku, Sanzon and the reef separate local
+  populations. Preserve legacy reef links. Render gallery and field plates with
+  the production camera and link back to the same live subjects.
+- Start each freshwater layout with a single identifiable species. Give every
+  tetra an arc-length spine and batch the poses into a texture. The same animal
+  participates in the school, tracking view and first-person navigation.
+- Let the eye follow a fish before taking control. Map propulsion to WASD,
+  arrows or the left thumb and gaze to the mouse or right thumb. Resolve
+  contact against the terrain and occupied hardscape before moving the eye.
+- Record the [implementation, sources and checks](AQUARIUM.md), including the
+  differences between measured tank behaviour and live animal studies.

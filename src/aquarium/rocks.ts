@@ -1,0 +1,374 @@
+import {
+  BufferGeometry,
+  DataTexture,
+  Float32BufferAttribute,
+  Group,
+  IcosahedronGeometry,
+  LinearFilter,
+  LinearMipmapLinearFilter,
+  Mesh,
+  MeshBasicNodeMaterial,
+  RepeatWrapping,
+  Vector3,
+} from 'three/webgpu';
+import { attribute, normalWorld, positionLocal, texture, vec3 } from 'three/tsl';
+import { unitAt } from '../genome/hash';
+import type { N } from '../tsl';
+import { illuminate } from './light';
+
+const { cos, floor, max, min, sin, sqrt } = Math;
+const clamp = (x: number) => min(1, max(0, x));
+const ease = (x: number) => x * x * (3 - 2 * x);
+
+// Centre of the crown (x, y, z), horizontal radii, depth from crown to waist.
+// The summits are the sockets for the colonies. The foot stones fill the
+// spaces under them and stop short of the front pane to leave a sand channel.
+type Stone = [number, number, number, number, number, number];
+const shelves: Stone[] = [
+  [-2.6, -0.42, -1.08, 1.16, 0.86, 0.85],
+  [-3.9, -0.92, -0.72, 0.8, 0.79, 0.75],
+  [-0.59, -0.75, -1.19, 0.84, 0.83, 0.85],
+  [2.39, -0.62, -0.97, 1.27, 0.97, 0.85],
+  [3.92, -1.58, -0.51, 0.97, 0.94, 0.66],
+  [-2.7, -1.89, 0.36, 0.91, 0.52, 0.52],
+  [2.93, -2.08, 0.42, 0.62, 0.57, 0.44],
+  [1.5, -2.28, 0.67, 0.99, 0.8, 0.36],
+  [-3.76, -1.92, 0.56, 0.68, 0.47, 0.43],
+  [-0.93, -2.14, 0.69, 0.64, 0.38, 0.38],
+  [0.29, -2.27, 0.85, 0.42, 0.45, 0.27],
+  [3.85, -2.13, 0.48, 0.51, 0.48, 0.4],
+  [-2.18, -0.95, 0.22, 0.75, 0.51, 0.66],
+  [-0.36, -1.48, 0.13, 0.62, 0.45, 0.54],
+  [1.1, -1.25, 0.1, 0.65, 0.6, 0.63],
+  [2.61, -1.08, 0.05, 0.64, 0.52, 0.64],
+];
+const foot: Stone[] = [
+  [-4.28, -1.62, -0.34, 0.79, 0.9, 0.7],
+  [-3.1, -1.2, -0.38, 1.25, 0.8, 0.98],
+  [-1.7, -0.98, -0.95, 0.79, 0.97, 0.98],
+  [-0.2, -1.16, -1.23, 1.2, 0.82, 0.99],
+  [1.35, -0.94, -1.25, 1, 0.78, 0.97],
+  [2.87, -1.12, -0.65, 1.01, 0.96, 0.93],
+  [-4.47, -2.18, 0.56, 0.55, 0.56, 0.32],
+  [-3.04, -2.28, 0.86, 0.54, 0.51, 0.31],
+  [-1.58, -2.02, 0.94, 0.92, 0.48, 0.39],
+  [-1.09, -1.65, 0.14, 0.82, 0.6, 0.64],
+  [-0.13, -1.99, 0.13, 0.68, 0.68, 0.43],
+  [0.71, -1.84, -0.23, 0.83, 0.83, 0.66],
+  [1.86, -1.63, -0.01, 0.92, 0.8, 0.63],
+  [2.65, -2.14, 0.84, 0.58, 0.61, 0.35],
+  [3.34, -1.68, -0.04, 0.66, 0.58, 0.56],
+  [4.33, -2.22, 0.82, 0.55, 0.39, 0.34],
+  [4.69, -2.08, -0.36, 0.48, 0.63, 0.43],
+  [-2.25, -1.67, 0.09, 0.82, 0.55, 0.67],
+  [3.23, -2.12, 0.82, 0.65, 0.51, 0.4],
+  [-3.91, -1.52, -0.18, 0.64, 0.52, 0.67],
+];
+const stones = [...shelves, ...foot];
+
+// A small tile of stationary noise, sampled at independent scales for the
+// silhouette, the coralline algae on the limestone, and the carbonate grit.
+const size = 256;
+const noise = Float32Array.from({ length: size * size }, (_, i) => unitAt(901, i) * 2 - 1);
+const sample = (u: number, v: number) => noise[(u & 255) + ((v & 255) << 8)];
+function field(u: number, v: number) {
+  const i = floor(u),
+    j = floor(v),
+    a = ease(u - i),
+    b = ease(v - j);
+  return (1 - b) * ((1 - a) * sample(i, j) + a * sample(i + 1, j)) + b * ((1 - a) * sample(i, j + 1) + a * sample(i + 1, j + 1));
+}
+function relief(x: number, y: number, z: number, k: number) {
+  return field(x + y * 0.71, z + k) + field(y - 0.36 * z, x - k) * 0.6;
+}
+
+function bed(x: number, z: number) {
+  return -2.615 + 0.038 * field(x * 1.8, z * 2.1) + 0.014 * field(x * 6, z * 6) + 0.007 * sin(z * 19 + 1.7 * sin(x * 4));
+}
+
+// Bake contact and a wider cool penumbra once. A shelf casts the shade
+// of the colony that grows from it as well as the shade of its own mass.
+function exposure(x: number, y: number, z: number, self = -1) {
+  let direct = 1,
+    fill = 1;
+  for (let i = 0; i < stones.length; ++i) {
+    const [cx, top, cz, w, d, h] = stones[i];
+    const dx = (x - cx) / w,
+      dz = (z - cz) / d;
+    const r = dx * dx + dz * dz;
+    if (r > 5 || top + 0.39 < y) continue;
+    if (i < shelves.length) {
+      const dy = (y - top) / h;
+      fill *= 1 - 0.64 * clamp(1 - r * 0.88 - dy * dy * 0.75);
+    }
+    if (i === self) continue;
+    const dy = (y - top + h) / h;
+    const gap = max(0, sqrt(r + dy * dy) - 0.94);
+    direct = min(direct, 0.13 + 0.87 * ease(clamp(gap * 1.95)));
+    fill *= 1 - 0.31 * clamp(1 - r * 0.26) * clamp(0.62 - dy * 0.5);
+  }
+  return direct * max(0.2, fill);
+}
+
+class Surface {
+  p: number[] = [];
+  rgb: number[] = [];
+  faces: number[] = [];
+
+  vertex(x: number, y: number, z: number, r: number, g: number, b: number) {
+    this.p.push(x, y, z);
+    this.rgb.push(r, g, b);
+    return this.p.length / 3 - 1;
+  }
+
+  geometry() {
+    const geo = new BufferGeometry();
+    geo.setAttribute('position', new Float32BufferAttribute(this.p, 3));
+    geo.setAttribute('mineral', new Float32BufferAttribute(this.rgb, 3));
+    geo.setIndex(this.faces);
+    geo.computeVertexNormals();
+    return geo;
+  }
+}
+
+function limestone() {
+  const body = new Surface();
+  const templates = [new IcosahedronGeometry(1, 8), new IcosahedronGeometry(1, 6)];
+  stones.forEach(([cx, top, cz, w, d, h], index) => {
+    const unit = templates[index < shelves.length ? 0 : 1].getAttribute('position');
+    const ids = new Map<number, number>();
+    for (let j = 0; j < unit.count; j++) {
+      const u = unit.getX(j),
+        v = unit.getY(j),
+        t = unit.getZ(j);
+      const key = Math.round(1000 * u) + 2048 * Math.round(1000 * v) + 4194304 * Math.round(1000 * t);
+      let id = ids.get(key);
+      if (id === undefined) {
+        const swell = relief(2 * u, 2 * v, 2 * t, 43 * index);
+        const knobs = relief(6 * u, 6 * v, 6 * t, 17 * index);
+        const pits = relief(11 * u, 11 * v, 11 * t, 13 * index);
+        const scale = 1 + swell * 0.17 + knobs * 0.095 + pits * 0.068;
+        const x = cx + w * (scale * u + 0.082 * knobs * (1 - v));
+        const z = cz + d * (scale * t + 0.072 * swell * (1 - v));
+        const y = max(-2.69, top - h + h * v * (1 + (scale - 1) * clamp((1 - v) * 7)));
+        const cream = clamp(0.41 + relief(x * 5, y * 5, z * 5, 71) * 0.55 + knobs * 0.2);
+        const pink = clamp(0.46 + relief(x * 3, y * 3, z * 3, 13) * 0.77);
+        const light =
+          exposure(x, y, z, index) *
+          (0.58 + cream * 0.75) *
+          clamp((y + 2.66) * 3.5 + 0.28) *
+          clamp(0.68 + (scale - 1) * 1.5 + v * 0.24);
+        id = body.vertex(
+          x,
+          y,
+          z,
+          (0.122 + 0.106 * pink) * light,
+          (0.084 + 0.045 * cream) * light,
+          (0.189 + 0.075 * cream + 0.025 * pink) * light
+        );
+        ids.set(key, id);
+      }
+      body.faces.push(id);
+    }
+  });
+  templates.forEach((t) => t.dispose());
+  return body;
+}
+
+// A spatial index on the actual triangles keeps every colony rooted even
+// on a steep shoulder, and is also available to the swimmers.
+let terrain: ReturnType<typeof mapTerrain> | undefined;
+function mapTerrain() {
+  const body = limestone();
+  const bins = new Map<number, number[]>();
+  const { p, faces } = body;
+  for (let i = 0; i < faces.length; i += 3) {
+    const a = faces[i] * 3,
+      b = faces[i + 1] * 3,
+      c = faces[i + 2] * 3;
+    const x0 = floor(8 * min(p[a], p[b], p[c])),
+      x1 = floor(8 * max(p[a], p[b], p[c]));
+    const z0 = floor(8 * min(p[a + 2], p[b + 2], p[c + 2])),
+      z1 = floor(8 * max(p[a + 2], p[b + 2], p[c + 2]));
+    for (let z = z0; z <= z1; z++)
+      for (let x = x0; x <= x1; x++) {
+        const key = x + z * 128;
+        if (!bins.has(key)) bins.set(key, []);
+        bins.get(key)!.push(a, b, c);
+      }
+  }
+  return { body, bins };
+}
+
+export function rockHeight(x: number, z: number): number {
+  const { body, bins } = (terrain ??= mapTerrain());
+  const p = body.p,
+    bin = bins.get(floor(x * 8) + floor(z * 8) * 128);
+  let y = bed(x, z);
+  if (bin)
+    for (let i = 0; i < bin.length; i += 3) {
+      const a = bin[i],
+        b = bin[i + 1],
+        c = bin[i + 2];
+      const dx = x - p[a],
+        dz = z - p[a + 2];
+      const ux = p[b] - p[a],
+        uz = p[b + 2] - p[a + 2],
+        vx = p[c] - p[a],
+        vz = p[c + 2] - p[a + 2];
+      const det = ux * vz - uz * vx;
+      if (det >= 0) continue;
+      const u = (dx * vz - dz * vx) / det,
+        v = (dz * ux - dx * uz) / det;
+      if (u >= 0 && v >= 0 && u + v <= 1) y = max(y, (1 - u - v) * p[a + 1] + u * p[b + 1] + v * p[c + 1]);
+    }
+  return y;
+}
+
+function sediment() {
+  const sand = new Surface();
+  const nx = 132,
+    nz = 56;
+  for (let k = 0; k <= nz + 1; k++)
+    for (let i = 0; i <= nx; i++) {
+      const x = (i * 12) / nx - 6,
+        z = (min(k, nz) * 5) / nz - 2.5;
+      const apron = k > nz;
+      const y = apron ? -2.7 : bed(x, z);
+      const light = exposure(x, y, z) * (apron ? 0.47 : 1) * (0.94 + field(x * 3, z * 4) * 0.06);
+      const a = sand.vertex(x, y, z, 0.62 * light, 0.61 * light, 0.58 * light + 0.024 * (1 - light));
+      if (i && k) sand.faces.push(a - nx - 2, a - 1, a, a - nx - 2, a, a - nx - 1);
+    }
+  // Small broken shells and grains of basalt, each with its own silhouette.
+  for (let k = 0; k < 1250; k++) {
+    const x = unitAt(12, k) * 11.93 - 5.965,
+      z = unitAt(21, k) * 4.93 - 2.465;
+    if (rockHeight(x, z) > -2.51) continue;
+    const y = bed(x, z),
+      radius = 0.007 + unitAt(22, k) ** 2 * 0.023;
+    const tone = unitAt(23, k);
+    const b = (tone < 0.39 ? 0.058 : 0.35 + tone * 0.53) * exposure(x, y, z);
+    const a = sand.vertex(x + radius * 0.21, y + radius * 0.85, z, b, b, b);
+    for (let j = 0; j < 5; j++) {
+      const angle = (j * 2 * Math.PI) / 5 + k,
+        r = radius * (0.67 + 0.75 * unitAt(73, k, j));
+      sand.vertex(x + r * cos(angle), y - 0.006, z + r * sin(angle), b * 0.42, b * 0.45, b * 0.47);
+      sand.faces.push(a, a + 1 + ((j + 1) % 5), a + 1 + j);
+    }
+  }
+  return sand.geometry();
+}
+
+// Two bytes of tangent slopes, one of mineral value, one of pore depth.
+// Mipmaps filter the fine relief when the camera pulls back to the full tank.
+function grain(rock: boolean) {
+  const pixels = new Uint8Array(size * size * 4);
+  const relief = new Float32Array(noise.length);
+  for (let j = 0; j < size; j++)
+    for (let i = 0; i < size; i++) {
+      const k = j * size + i;
+      const f = noise[k] * 0.2 + 0.38 * field(i * 0.5, j * 0.5) + 0.6 * field(i * 0.25, j * 0.25);
+      const v = rock
+        ? 0.58 * field(i * 0.0625, j * 0.0625) + 0.55 * field(i * 0.125, j * 0.125) + f * 0.56
+        : noise[k] * 0.66 + f * 0.31;
+      const pit = rock ? ease(clamp((-f - 0.32) * 3.7)) : ease(clamp((v - 0.44) * 3.8));
+      relief[k] = v + (rock ? -0.63 : 0.15) * pit;
+      pixels[k * 4 + 2] = 255 * clamp(0.5 + 0.425 * v);
+      pixels[k * 4 + 3] = 255 * pit;
+    }
+  for (let j = 0; j < size; j++)
+    for (let i = 0; i < size; i++) {
+      const k = j * size + i;
+      pixels[k * 4] = 255 * clamp(0.5 + (relief[j * size + ((i - 1) & 255)] - relief[j * size + ((i + 1) & 255)]) * 0.52);
+      pixels[k * 4 + 1] = 255 * clamp(0.5 + (relief[((j - 1) & 255) * size + i] - relief[((j + 1) & 255) * size + i]) * 0.52);
+    }
+  const tile = new DataTexture(pixels, size, size);
+  tile.wrapS = tile.wrapT = RepeatWrapping;
+  tile.magFilter = LinearFilter;
+  tile.minFilter = LinearMipmapLinearFilter;
+  tile.generateMipmaps = tile.needsUpdate = true;
+  return tile;
+}
+
+function mineral(rock: boolean) {
+  const mat = new MeshBasicNodeMaterial();
+  const tile = grain(rock);
+  const n: N = normalWorld,
+    p: N = positionLocal.mul(rock ? 0.85 : 1.38);
+  const weights = n.mul(n);
+  const xy: N = texture(tile, p.xy),
+    xz: N = texture(tile, p.xz),
+    zy: N = texture(tile, p.zy);
+  const s = xy.mul(weights.z).add(xz.mul(weights.y)).add(zy.mul(weights.x));
+  const base: N = attribute('mineral', 'vec3');
+  const value = rock ? s.b.mul(1.32).add(0.37).mul(s.a.mul(-0.77).add(1)) : s.b.mul(0.66).add(0.66).add(s.a.mul(0.33));
+  const slope = vec3(
+    xy.r.sub(0.5).mul(weights.z).add(xz.r.sub(0.5).mul(weights.y)),
+    xy.g.sub(0.5).mul(weights.z).add(zy.g.sub(0.5).mul(weights.x)),
+    zy.r.sub(0.5).mul(weights.x).add(xz.g.sub(0.5).mul(weights.y))
+  );
+  mat.colorNode = illuminate(base.mul(value), n.add(slope.mul(rock ? 1.34 : 0.42)).normalize(), true);
+  mat.addEventListener('dispose', () => tile.dispose());
+  return mat;
+}
+
+// Small mats of fluorescent button polyps at the water-facing edge of
+// a shelf. Their oral discs tilt towards the water column as they open.
+function polyps() {
+  const buttons = new Surface();
+  const centres = [
+    [-4.39, 0.69],
+    [-1.76, 1.03],
+    [3.19, 0.96],
+    [4.4, 0.92],
+    [-0.73, 0.86],
+  ];
+  centres.forEach(([cx, cz], k) => {
+    for (let j = 0; j < 33; j++) {
+      const phase = 2.4 * j + k,
+        spread = sqrt(j) * 0.063;
+      const x = cx + spread * cos(phase),
+        z = cz + spread * sin(phase) * 0.7;
+      const y = rockHeight(x, z);
+      if (y < -2.47 || y > -1.66) continue;
+      const axis = new Vector3(3 * (x - cx), 1, 0.67 + 2 * (z - cz)).normalize();
+      const tangent = new Vector3(0, 0, 1).cross(axis).normalize();
+      const bitangent = axis.clone().cross(tangent);
+      const radius = 0.034 + 0.033 * unitAt(81, k, j);
+      const light = 0.65 + 0.49 * unitAt(62, k, j);
+      const centre = buttons.vertex(x + axis.x * 0.048, y + axis.y * 0.048, z + axis.z * 0.048, 0.35, 0.57, 0.23);
+      const sides = 10;
+      for (let ring = 0; ring < 3; ring++)
+        for (let l = 0; l < sides; l++) {
+          const angle = (2 * Math.PI * l) / sides;
+          const r = radius * [0.48, 1, 0.51][ring];
+          const point = new Vector3(x, y, z)
+            .addScaledVector(axis, [0.059, 0.067, -0.041][ring])
+            .addScaledVector(tangent, r * cos(angle))
+            .addScaledVector(bitangent, r * sin(angle));
+          buttons.vertex(
+            point.x,
+            point.y,
+            point.z,
+            light * [0.017, 0.17, 0.012][ring],
+            light * [0.078, 0.42, 0.033][ring],
+            light * [0.045, 0.17, 0.044][ring]
+          );
+          const a = centre + 1 + ring * sides + l,
+            b = centre + 1 + ring * sides + ((l + 1) % sides);
+          if (!ring) buttons.faces.push(centre, a, b);
+          else buttons.faces.push(a - sides, a, b, a - sides, b, b - sides);
+        }
+    }
+  });
+  const material = new MeshBasicNodeMaterial();
+  material.colorNode = illuminate(attribute('mineral', 'vec3'), normalWorld, true);
+  return new Mesh(buttons.geometry(), material);
+}
+
+export function makeRocks(): Group {
+  const bank = new Group();
+  const { body } = (terrain ??= mapTerrain());
+  bank.add(new Mesh(body.geometry(), mineral(true)), new Mesh(sediment(), mineral(false)), polyps());
+  return bank;
+}

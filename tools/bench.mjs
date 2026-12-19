@@ -3,11 +3,15 @@
 //   npm run bench                 all tiers, WebGPU and WebGL2, 1280x800 at pixel ratio 1.5
 //   npm run bench -- --seed 77    another species
 //   npm run bench -- --phone      also a 390x844 portrait frame at pixel ratio 3
+//   npm run bench -- --fish 300   aquarium at the requested fish count
+//   npm run bench -- --fish 300 --scape ryuboku   select a specific planted tank
+//   npm run bench -- --fish 300 --auto --tour    follow the macro tour on both backends
+//   npm run bench -- --fish 300 --pov --scape ryuboku  ride a fish inside the tank
 //   npm run bench -- --auto       unforced 1440x900 Retina run, paced only
 //
 // For each case it reports the frame rate the page holds on its own (display-paced, the pacer
 // free to lower the resolution) and, from a second run with the display's pacing off, the
-// true cost of a frame. Stills go to bench-out/. Needs `npx playwright-core install chromium`.
+// uncapped frame intervals. Stills go to bench-out/. Needs `npx playwright-core install chromium`.
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -19,7 +23,13 @@ const flag = (name) => args.includes(`--${name}`);
 const value = (name, fallback) => (args.includes(`--${name}`) ? args[args.indexOf(`--${name}`) + 1] : fallback);
 const seed = value('seed', '4821');
 const port = Number(value('port', 4179));
-const out = 'bench-out';
+const fish = flag('fish') ? Number(value('fish', 18)) : undefined;
+const scape = value('scape', 'iwagumi');
+if (!['iwagumi','ryuboku','sanzon','reef'].includes(scape)) throw new Error('Invalid --scape');
+if (fish !== undefined && (!Number.isInteger(fish) || fish < 0 || fish > 300)) throw new Error('Expected --fish 0..300');
+if (flag('tour') && fish === undefined) throw new Error('The tour requires --fish');
+if (flag('pov') && (!fish || flag('tour'))) throw new Error('--pov requires fish and a separate run from --tour');
+const out = fish !== undefined ? 'bench-out/aquarium-' + scape + '-' + fish + (flag('tour') ? '-tour' : flag('pov') ? '-pov':'') : 'bench-out';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const auto = flag('auto');
@@ -58,9 +68,9 @@ mkdirSync(out, { recursive: true });
 const executablePath = chromiumPath();
 const server = await serve();
 // The full Chromium in new headless mode: it draws on the real GPU (the headless shell does not).
-const GPU_FLAGS = ['--enable-unsafe-webgpu', '--enable-gpu', '--use-angle=metal', '--ignore-gpu-blocklist', '--headless=new'];
+const GPU_FLAGS = ['--enable-unsafe-webgpu', '--enable-gpu', '--use-angle=metal', '--ignore-gpu-blocklist', '--headless=new', '--use-mock-keychain'];
 // Second run with the display's pacing switched off: frames are drawn as fast as CPU and GPU
-// allow, which gives the true cost of a frame (a GPU "work done" callback returns early).
+// allow. This measures browser throughput, including CPU work, not a GPU timestamp.
 const UNCAPPED = ['--disable-gpu-vsync', '--disable-frame-rate-limit'];
 
 /** Gaps between the frames the page draws by itself over `ms` milliseconds. */
@@ -92,12 +102,28 @@ try {
             page.on('pageerror', (e) => errors.push(String(e)));
             page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
             const params = new URLSearchParams();
+            if (fish !== undefined) {
+              params.set('aquarium', '');
+              params.set('scape', scape);
+              params.set('fish', String(fish));
+              params.set('spawn', seed);
+              if (flag('pov')) params.set('pov','');
+            }
             if (!auto) params.set('tier', tier);
             if (backend === 'webgl2') params.set('webgl', '');
             await page.goto(`http://localhost:${port}/?${params}#${seed}`);
             await page.waitForFunction(() => window.__ignota !== undefined, null, { timeout: 20000 });
             await sleep(auto ? 4500 : 2500);
-            const gaps = await watch(page, auto ? 10000 : 5000);
+            if (fish !== undefined) {
+              const population = await page.evaluate(() => {
+                const { shoal, school } = window.__ignota;
+                return [...shoal.fish, ...school.fish].filter(f => f.group.visible).length;
+              });
+              if (population !== fish) throw new Error(`Expected ${fish} fish, got ${population}`);
+            }
+            if (flag('pov') && !await page.evaluate(()=>window.__ignota.view.pilot.active)) throw new Error('Not in the water');
+            if (flag('tour')) await page.evaluate(() => document.querySelector('#tour').click());
+            const gaps = await watch(page, flag('tour') ? 49000 : auto ? 10000 : 5000);
             const state = await page.evaluate(() => ({ ...window.__ignota.pacer.state, backend: window.__ignota.backend(), size: window.__ignota.size() }));
             if (state.backend !== backend) throw new Error(`Requested ${backend}, got ${state.backend}`);
             const row = rows.get(id) ?? { frame: frame.name, backend: state.backend, tier: state.tier, pixels: state.size };
@@ -129,4 +155,5 @@ try {
 }
 const table = [...rows.values()];
 console.table(table);
-writeFileSync(`${out}/bench.json`, JSON.stringify({ seed, date: new Date().toISOString(), rows: table }, null, 2));
+writeFileSync(`${out}/bench.json`, JSON.stringify({ seed, fish, scape, pov: flag('pov'), tour: flag('tour'), date: new Date().toISOString(), rows: table }, null, 2));
+if (table.some(row => row.errors)) process.exitCode = 1;

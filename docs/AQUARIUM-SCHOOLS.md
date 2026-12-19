@@ -1,0 +1,123 @@
+# What makes a school look alive
+
+Research notes, 2026-12-19. The aquarium contains imaginary species. These observations
+give us comparisons for their movements. The design suggestions and checks below are
+proposals. The cited experiments measured living fish under different conditions, and
+none of the papers validates the aquarium simulation. BL means one body length.
+
+## Shape in three dimensions
+
+[Ko et al., Scientific Reports, 2025](https://www.nature.com/articles/s41598-025-06150-2)
+tracked giant danios in a circulating channel. In their ten-hour experiment at 2.4 BL/s,
+the mean height of a school of six after acclimation was about 1.2 BL from highest to
+lowest nose. About a quarter of nearby pairs were within 0.25 BL vertically. Their
+vertical separation distribution peaked near half a BL, with the fish ahead usually
+lower. A planar diamond appeared in fewer than one frame in a thousand. In separate
+trials from 1.6 to 5.6 BL/s, faster flow stretched the school along its direction of
+travel. See figures 3 through 6. A fish holding station in a channel swims relative to
+the water even when it barely moves on camera.
+
+[Escobedo et al., PLOS Computational Biology, 2026](https://doi.org/10.1371/journal.pcbi.1014544)
+reconstructed interactions of pairs of rummy-nose tetras in a bowl. Neighbours often
+swam at almost the same depth. Their model separated horizontal acceleration along
+and across the heading from vertical damping, depth preference and vertical attraction.
+Real fish also coordinated with a virtual partner, with some differences in speed and
+responsiveness. See figures 1 and 2 and the model reconstruction. These were pairs,
+with different lighting, boundaries and flow conditions from the danio experiment.
+
+**Use in the reef.** Let each species have a preferred height band. Keep modest
+separation above and below, with slower changes in pitch than yaw. For a fast group
+in open water, allow the leading fish to descend and the trailing group to stretch.
+Leave room for small, quiet pairs to level out. A vertical offset works as a weak bias.
+Making it a fixed slot would prevent individuals from overtaking and changing roles.
+In the scene, Y is vertical. Z is distance towards the viewing pane.
+
+## Which fish responds to which
+
+[Pita et al., PeerJ, 2015](https://doi.org/10.7717/peerj.1113) measured five adult
+zebrafish and nine golden shiners. The full horizontal blind sector at the rear was
+about 21 and 25 degrees respectively. Total horizontal coverage was about 339 and
+335 degrees. These are measurements with the eyes in the resting position. They
+describe what could be seen, and give no direct measure of attention.
+
+[Wu et al., Communications Biology, 2024](https://www.nature.com/articles/s42003-024-07322-y)
+used two views of a pair of goldfish in a flow tank to reconstruct body pose, gaze
+and the image of the other fish on the retina. During following, neighbours tended
+to occupy central parts of the retinal view. The very small sample and filtered
+leader-follower configurations limit generalization. This illustrates why head
+direction alone is only an estimate of gaze.
+
+[Strandburg-Peshkin et al., Current Biology, 2013](https://doi.org/10.1016/j.cub.2013.07.059)
+tracked groups of 70 golden shiners during events initiated by trained fish. A model
+using apparent angular area on the retina explained the spread of responses best
+among their alternatives. Both visual and Voronoi models outperformed fixed-radius
+and fixed-neighbour-count models. See figure 1. This experiment concerned transmission
+of a cue in a group with informed individuals.
+
+[Jiang et al., PLOS Computational Biology, 2017](https://doi.org/10.1371/journal.pcbi.1005822)
+used delayed heading correlations in groups of two and five rummy-nose tetras during
+U-turns. Usually only one or two neighbours at a time strongly influenced a fish.
+Distance rank alone did poorly at identifying them. The analysis infers influence
+from trajectories. It does not measure the fish's visual field or neural delay.
+
+**Use in the reef.** Test all nearby bodies for collision risk. Separately rank
+potential turn cues by apparent side area, range, bearing and occlusion. For a cheap
+estimate, project a body onto a plane perpendicular to the sightline and divide its
+area by squared distance. Cap this estimate at close range. Reduce the score behind
+an intervening, nearer fish with a similar bearing and elevation. Retain one or two
+salient neighbours briefly to avoid switching focus every frame. This approximates
+visual attention without reconstructing a retina. It is reasonable to downweight
+turn cues from behind while still sensing fish at the flanks.
+
+## Braking, steering and passing on a turn
+
+[Katz et al., PNAS, 2011](https://doi.org/10.1073/pnas.1107583108) found golden
+shiner pairs often held a distance of 1.5 to 2 BL, rarely below 1 or above 4 BL.
+The focal fish braked behind a close neighbour and accelerated ahead of one too
+close behind. At longer range these responses reversed. Sideways displacement drove
+turning. Speed changes travelled both ways, while directional changes tended to
+travel from front to rear. The study found no clear evidence for direct copying of
+body orientation in this species. See figures 1 and 2 and the correlation analysis.
+
+[Calovi et al., PLOS Computational Biology, 2018](https://doi.org/10.1371/journal.pcbi.1005933)
+found evidence for both alignment and attraction in rummy-nose tetras in shallow
+circular tanks. Alignment mattered most for neighbours ahead and to the side.
+Attraction mattered relatively more at longer range. The interval between kicks
+averaged roughly half a second in these trials with one or two fish. A kick changes
+speed and heading, then the fish coasts. A kick interval is a different measurement
+from a tail-beat period or an interval between successive fish turning.
+
+[Lecheval et al., Proceedings B, 2018](https://doi.org/10.1098/rspb.2018.0251)
+observed spontaneous collective reversals in rummy-nose tetras in a ring. The group
+slowed before turning, reached minimum speed near the midpoint, then accelerated.
+Initiators commonly came from the front. Turns then progressed roughly linearly
+towards the rear, with average intervals of 0.28 s between successive fish in groups
+of five and 0.19 s in groups of twenty. Faster groups tended to have shorter intervals.
+See figures 1 and 3 and supplementary figure S9. These are event-level intervals in a
+two-direction arena. Using them as a fixed neural response latency for all cruise
+corrections would conflate different processes.
+
+**Use in the reef.** Resolve longitudinal error through speed and lateral error through
+yaw. Let the speed of a nearby follower affect the fish in front. Allow a tetra-like
+species stronger explicit alignment and intermittent propulsion. Give individuals
+independent kick timing. On a reversal, the first fish to turn can be whichever
+approaches the margin first. Brake and progressively let the others commit, then
+reaccelerate as they align. Avoid applying the same turn phase to every fish.
+
+## Checks on simulated trajectories
+
+1. Record positions and velocities in world space at fixed time intervals. Include
+   offscreen individuals. Repeat a seed with the same population at different zoom
+   levels to detect motion coupled to the lens or render quality.
+2. For each species and speed band, compare nearest-neighbour distance in BL, vertical
+   extent and mean heading agreement. For mixed sizes, state whether BL uses the
+   focal fish or the pair mean. Plot neighbours in body coordinates to reveal rigid
+   slots, intersections and artificial lines invisible in a head-on view.
+3. For each collective reversal, define the travel axis before braking. Sort the first
+   sustained reversals of the velocity component along that axis. Measure the
+   intervals, position of the initiator, group-speed minimum and time to recover.
+   Exclude isolated tail flicks and very low-speed heading noise.
+4. Review a side view and a view from above for boundary clipping, collisions and
+   prolonged parallel motion at identical spacing. Compare distributions across
+   repeated runs. The numerical results above are study-specific reference points,
+   so a different species or group size can reasonably occupy a different range.

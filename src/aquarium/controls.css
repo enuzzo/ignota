@@ -1,0 +1,71 @@
+.aquarium { background: #05070a; --safe: max(12px, env(safe-area-inset-bottom)); }
+#waterline, #animal, #population {
+  position: fixed; color: #faf8ee; background: #080f18df;
+  backdrop-filter: blur(18px); border: 1px solid #cbecff42;
+}
+#waterline, #animal {
+  left: 50%; transform: translateX(-50%); transition: opacity .6s;
+  align-items: center; white-space: nowrap;
+}
+#waterline { display: flex; bottom: var(--safe); padding: 0 6px; border-radius: 4px; }
+#waterline button, #population button, #animal:not([hidden]) {
+  display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; gap: 8px;
+}
+#waterline button:first-child { padding: 0 14px 0 8px; }
+#waterline em, #animal em, #population button:not(:has(svg)) { font: italic 22px var(--serif); }
+#waterline svg, #animal svg, #population svg {
+  width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.55; stroke-linecap: round; stroke-linejoin: round;
+}
+#waterline output, #population { font-size: 12px; }
+#waterline #fish-control { padding: 0 12px; border-inline: 1px solid #ffffff33; }
+#waterline button[aria-expanded=true], .aquarium button[aria-pressed=true], .aquarium button:hover { color: #ff916b; }
+#animal { top: max(14px, env(safe-area-inset-top)); padding: 0 16px; border-radius: 4px; }
+#population {
+  left: 50%; transform: translateX(-50%); width: min(325px, 96vw); bottom: calc(var(--safe) + 54px);
+  padding: 14px 16px 6px; border-radius: 4px; max-height: calc(100dvh - var(--safe) - 72px); overflow: auto;
+  overscroll-behavior: contain; touch-action: pan-y; z-index: 3;
+}
+#population > div { display: flex; justify-content: space-between; align-items: center; }
+#population span, #population label { font-size: 11px; text-transform: uppercase; letter-spacing: .16em; margin-right: auto; }
+#population output { color: #b1c9d1; }
+#population #tiers { margin: 8px 0; border: 1px solid #ffffff30; }
+#population #tiers button { flex: 1; font: 12px var(--mono); }
+#population #tiers button[aria-pressed=true] { background: #ff784328; }
+#population #quantity { margin: 2px -8px 9px; }
+#population input { width: 100%; accent-color: #ff845f; min-width: 0; height: 38px; touch-action: none; }
+#population #stock { border-bottom: 1px solid #fff3; }
+#population button:disabled { opacity: .3; }
+.immersed :is(#waterline,#animal) { opacity: 0; pointer-events: none; }
+.aquarium #debug { top: 8px; bottom: auto; left: 8px; pointer-events: none; }
+@media (max-width: 490px) {
+  #waterline button:first-child { padding: 0; }
+  #waterline em { display: none; }
+  #waterline #fish-control { padding: 0 7px; gap: 4px; }
+  #waterline { padding: 0; }
+}
+
+#animal { padding: 0 6px; }
+#animal button:not([hidden]) { display:flex; align-items:center; justify-content:center; gap:10px; padding:0 10px; min-height:44px; min-width:44px; }
+#animal button+button { border-inline-start:1px solid #ffffff33; }
+#animal em { max-width:calc(100vw - 125px); white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
+#waterline button:disabled { opacity:.31; cursor:default; }
+.submerged #waterline { display:none; }
+.submerged #stage canvas { cursor:crosshair !important; }
+#swim-pad { display:none; }
+#swim-pad.active { display:block; position:fixed; pointer-events:none; width:99px; height:99px; border-radius:50%; border:1px solid #fff9; background:#09161739; transform:translate(-50%,-50%); box-shadow:0 0 32px #0002; }
+#swim-pad i { position:absolute; inset:32px; border-radius:50%; background:#fff9; border:1px solid #fffe; }
+
+#waterline #aquariums { padding-inline:10px 12px; }
+#waterline #index-control { margin-right: 4px; }
+#waterline #fish-control { gap: 6px; }
+#population #tank-options { justify-content:space-evenly; border-top:1px solid #fff3; }
+@media(max-width:615px) {
+ #waterline { padding: 0; }
+ #waterline em { display: none; }
+ #waterline #aquariums,#waterline button:first-child { padding: 0; }
+ #waterline #fish-control { padding-inline:6px; }
+ #waterline #index-control { margin: 0; }
+}
+@media(max-width:320px) {
+ #waterline #fish-control output { display:none; }
+}

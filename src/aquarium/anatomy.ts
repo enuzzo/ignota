@@ -1,0 +1,374 @@
+import { BufferGeometry, Float32BufferAttribute, Vector3 } from 'three/webgpu';
+import { fishForm } from '../genome/collection';
+import type { Genome } from '../genome/genome';
+
+const { sin, cos, abs, sqrt, PI, min, max } = Math;
+const TAU = PI * 2;
+const bell = (q: number) => Math.exp(-q * q);
+const step = (a: number, b: number, x: number) => {
+  const t = min(1, max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+// Snout, supraorbital ridge, shoulder, viscera, lateral muscle and caudal peduncle.
+// The three lofts below are independent. Coordinates run aft in body lengths.
+const at = [0, 0.012, 0.04, 0.09, 0.15, 0.22, 0.32, 0.43, 0.55, 0.66, 0.73, 0.785, 0.817];
+const forms = {
+  ember: {
+    upper: [-9, 7, 32, 65, 89, 109, 122, 119, 92, 67, 48, 41, 34],
+    lower: [-9, -35, -61, -91, -108, -115, -115, -107, -87, -54, -39, -32, -27],
+    girth: [0, 12, 24, 39, 51, 62, 68, 58, 47, 29, 19, 11, 4],
+    eye: [.088,.003,.036],
+    hinge: .201,
+  },
+  rummy: {
+    upper: [-6, 16, 36, 59, 77, 89, 93, 92, 75, 56, 44, 39, 35],
+    lower: [-6, -24, -42, -57, -67, -79, -86, -78, -65, -43, -31, -29, -27],
+    girth: [0, 14, 24, 33, 38, 43, 46, 44, 36, 24, 14, 9, 3],
+    eye: [.089,.014,.029],
+    hinge: .177,
+  },
+  cardinal: {
+    upper: [-9, 7, 35, 59, 76, 92, 103, 105, 82, 62, 46, 41, 37],
+    lower: [-9, -23, -44, -66, -81, -94, -109, -105, -87, -58, -40, -35, -31],
+    girth: [0, 13, 23, 35, 45, 51, 56, 51, 39, 26, 15, 11, 4],
+    eye: [.094,.01,.033],
+    hinge: .194,
+  },
+  moon: {
+    upper: [-35, -18, 21, 81, 133, 165, 181, 179, 151, 105, 69, 58, 51],
+    lower: [-35, -61, -95, -132, -157, -175, -182, -171, -132, -79, -46, -42, -37],
+    girth: [0, 20, 31, 45, 58, 65, 68, 65, 52, 32, 21, 14, 3],
+    eye: [0.142, 0.062, 0.028],
+    hinge: 0.251,
+  },
+  sail: {
+    upper: [-33, -6, 31, 79, 118, 144, 157, 153, 136, 103, 76, 71, 64],
+    lower: [-33, -65, -99, -129, -151, -165, -167, -151, -114, -74, -53, -49, -45],
+    girth: [0, 19, 36, 59, 78, 90, 91, 81, 58, 37, 27, 17, 4],
+    eye: [0.111, 0.032, 0.031],
+    hinge: 0.236,
+  },
+  wing: {
+    upper: [4, 16, 35, 68, 92, 112, 125, 124, 102, 71, 47, 39, 34],
+    lower: [4, -19, -49, -84, -116, -136, -141, -127, -97, -59, -39, -36, -30],
+    girth: [0, 16, 30, 49, 61, 71, 74, 65, 51, 32, 20, 12, 3],
+    eye: [0.107, 0.032, 0.026],
+    hinge: 0.216,
+  },
+  ribbon: {
+    upper: [8, 18, 27, 51, 71, 86, 92, 90, 78, 53, 33, 29, 28],
+    lower: [8, -8, -28, -57, -81, -95, -99, -88, -64, -42, -31, -27, -24],
+    girth: [0, 11, 22, 32, 42, 49, 52, 46, 37, 24, 15, 10, 3],
+    eye: [0.106, 0.023, 0.021],
+    hinge: 0.199,
+  },
+};
+
+// Interpolate monotone intervals without bulges at the peduncle or crown.
+function loft(values: number[], u: number) {
+  const n = at.length - 1;
+  let i = 0;
+  while (i < n - 1 && u > at[i + 1]) i++;
+  const slope = (k: number) => (values[k + 1] - values[k]) / (at[k + 1] - at[k]);
+  const tangent = (k: number) => {
+    if (!k || k === n) return slope(k ? n - 1 : 0);
+    const a = slope(k - 1),
+      b = slope(k);
+    return a * b <= 0 ? 0 : (2 * a * b) / (a + b);
+  };
+  const d = at[i + 1] - at[i],
+    t = min(1, max(0, (u - at[i]) / d));
+  const f = t * t * (3 - 2 * t);
+  return 0.001 * (values[i] * (1 - f) + values[i + 1] * f + d * t * (1 - t) * ((1 - t) * tangent(i) - t * tangent(i + 1)));
+}
+
+export type Tetra = 'cardinal' | 'rummy' | 'ember';
+export function proportions(g: Genome, tetra?: Tetra) {
+  const form = forms[tetra ?? fishForm(g)],
+    plan = g.plan;
+  const height = 0.93 + 0.16 * plan.tall,
+    width = 0.89 + 0.23 * plan.flare;
+  const [x, y, r] = form.eye;
+  return {
+    form,
+    height,
+    width,
+    eyeX: x + 0.013 * (plan.curve - 0.5),
+    eyeY: y * height,
+    radius: r * (0.89 + 0.18 * plan.count),
+    lip: 0.001 * form.upper[0] * height,
+  };
+}
+
+export function silhouette(g: Genome, level: 'macro' | 'near' | 'mid' | 'far' = 'macro', tetra?: Tetra) {
+  const kind = tetra ?? fishForm(g),
+    plan = g.plan;
+  const moon = kind === 'moon',
+    sail = kind === 'sail',
+    wing = kind === 'wing',
+    ribbon = kind === 'ribbon';
+  const { form, height, width, eyeX, eyeY, radius, lip } = proportions(g, tetra);
+  const macro = level === 'macro',
+    near = level === 'near',
+    far = level === 'far',
+    detail = macro || near;
+  const res = (a: number, b: number, c: number, d: number) => (macro ? a : near ? b : far ? d : c);
+  const position: number[] = [],
+    along: number[] = [],
+    aux: number[] = [],
+    organ: number[] = [],
+    index: number[] = [];
+  const seams: number[] = [];
+  // Each patch shares a skeleton. Webs have two faces and zero thickness.
+  function grid(m: number, n: number, sample: (s: number, t: number) => void, web = true) {
+    const base = position.length / 3;
+    for (let i = 0; i <= m; i++) {
+      if (!web) seams.push(base + i * (n + 1), base + i * (n + 1) + n);
+      for (let j = 0; j <= n; j++) {
+        sample(i / m, j / n);
+        if (!i || !j) continue;
+        const d = base + i * (n + 1) + j,
+          a = d - n - 2,
+          b = a + 1,
+          c = d - 1;
+        index.push(a, b, c, b, d, c);
+      }
+    }
+  }
+  function vertex(
+    u: number,
+    y: number,
+    z: number,
+    h: number,
+    x: number,
+    b: number,
+    region: number,
+    film = 0,
+    ray = 0,
+    flap = 0,
+    flutter = 0
+  ) {
+    position.push(0.5 - u, y, z);
+    along.push(min(1, u), h);
+    aux.push(film, ray, flap, flutter);
+    organ.push(x, b, region);
+  }
+  function section(u: number) {
+    const high = loft(form.upper, u) * height,
+      low = loft(form.lower, u) * height;
+    return { high, low, axis: (high + low) / 2, depth: (high - low) / 2, breadth: loft(form.girth, u) * width };
+  }
+  const gillEdge = (h: number) => form.hinge + 0.023 * h - 0.093 * h * h + 0.004 * sin(7 * h);
+  const jawLine = (u: number) => lip - u * (wing || ribbon || tetra ? 0.27 : 0.06) + u * u * 1.67;
+  const widthAt = (u: number, y: number, h: number, breadth: number) => {
+    const orbit = Math.hypot(u - eyeX, y - eyeY) / radius;
+    const brow = radius * (0.15 * bell((orbit - 1.055) / 0.23) - 0.21 * bell(orbit / 0.92));
+    const jaw = bell((y - jawLine(u)) / 0.004) * (1 - step(0.023, 0.068, u));
+    const plate = bell((u - gillEdge(h)) / 0.007) * (1 - h * h);
+    return max(0.0002, breadth * (1 - 0.148 * jaw - 0.064 * plate) + brow);
+  };
+  const rows = res(126, 72, 28, 15),
+    sides = res(56, 32, 16, 10);
+  grid(
+    rows,
+    sides,
+    (s, t) => {
+      const u = 0.817 * (0.42 * s + 0.58 * (0.5 - 0.5 * cos(PI * s)));
+      const { axis, depth, breadth } = section(u);
+      const h = sin(t * TAU),
+        y = axis + h * depth;
+      const z = cos(t * TAU) * widthAt(u, y, h, breadth);
+      const mouth = y - jawLine(u);
+      const gape = bell(mouth / 0.0044) * (1 - step(0.006, 0.032, u));
+      // Taper the overlap with the caudal membrane along the lateral line.
+      const tip = step(.761, .817, u) * h * h * .023;
+      vertex(u + 0.0048 * gape - tip, y, z, h, u - gillEdge(h), mouth, 0);
+    },
+    false
+  );
+  // The orbit is set into the cheek, angled out and towards the nose.
+  const orbit = section(eyeX),
+    eyeH = (eyeY - orbit.axis) / orbit.depth;
+  const eyeZ = orbit.breadth * sqrt(1 - eyeH * eyeH) - radius * 0.22;
+  for (const side of [-1, 1]) {
+    grid(
+      res(11, 8, 5, 3),
+      res(32, 20, 10, 6),
+      (s, t) => {
+        const a = s * PI * 0.66,
+          b = t * TAU * side;
+        const x = sin(a) * cos(b),
+          y = sin(a) * sin(b),
+          z = 0.8 * cos(a);
+        vertex(
+          eyeX - radius * (x + 0.135 * z),
+          eyeY + radius * (y + 0.117 * z),
+          side * (eyeZ + radius * (z - 0.135 * x - 0.117 * y)),
+          eyeH,
+          x,
+          y,
+          1
+        );
+      },
+      false
+    );
+    if (detail) {
+      // The operculum overlaps a recessed seam. Its free edge breathes
+      // independently of the cranium, tapering into the throat.
+      grid(res(12, 7, 0, 0), res(34, 16, 0, 0), (s, t) => {
+        const h = (2 * t - 1) * 0.79,
+          u = gillEdge(h) - 0.059 * (1 - s);
+        const { axis, depth, breadth } = section(u);
+        const y = axis + h * depth;
+        const mask = sin(PI * t) * s * s;
+        const z = sqrt(1 - h * h) * widthAt(u, y, h, breadth) + mask * 0.0075 - 0.0017 * (1 - s);
+        vertex(u, y, side * z, h, u - gillEdge(h), y - jawLine(u), 0, 0, 0, 0, mask);
+      });
+    }
+  }
+
+  // Each ray starts slightly inside its attachment. The distal margin is
+  // scalloped and can trail beyond the last muscle segment.
+  function web(u: number, y: number, z: number, h: number, s: number, t: number, region: number, rays: number, flap = 0) {
+    const ray = s * rays + 0.067 * sin(s * TAU * 2 + t * 1.4)
+      + (tetra ? .147 * sin(PI*t) * sin(4.7*s + .91*region) : 0);
+    const flute = detail ? 0.0011 * cos(TAU * ray) * t : 0;
+    const wave = t * t * (region === 4 ? 0.034 : region > 4 ? 0.01 : 0.018);
+    vertex(u, y, z + flute, h, s, t, region, t, ray, flap, wave);
+  }
+  const opaque = index.length;
+  const rays = (moon ? 28 : sail ? 24 : wing ? 25 : 20) + Math.floor((moon ? 2 : sail ? 4 : 3) * plan.ribs);
+  for (const d of [1, -1]) {
+    const dorsal = d > 0;
+    if (tetra) {
+      const ember = tetra === 'ember';
+      const start = dorsal ? (tetra === 'rummy' ? .393 : .422) : ember ? .475 : .502, end = dorsal ? .52 : ember ? .705 : .686;
+      grid(res(42, 26, 12, 6), res(7, 5, 3, 2), (s, t) => {
+        const u = start + (end - start) * s;
+        const edge = dorsal ? section(u).high : section(u).low;
+        const span=dorsal?(ember?.118:.102)*(1-.94*s**1.51):
+          (ember?.107:.071)*(.94-.79*step(.059,.57,s)+.11*sin(PI*s));
+        const peak = span * (.73+.27*step(0,.133,s)) * (1-step(.94,1,s));
+        const turn = dorsal ? (ember?.103:.114)*(1 - s**2.04) + .03*sin(PI*s)
+          : (.061+.025 * (1-s))*(1-s**2.21)+.014*sin(PI*s);
+        const y = edge + d * ((peak - s*.01)*t - (1-t)*.013);
+        web(u + t*turn + .007 * sin(t * PI), y, .001 * sin(s*9), d, s, t, dorsal ? 2 : 3, dorsal ? 10 : ember ? 17 : 16);
+      });
+      if (dorsal && !far) {
+        // A small, rayless adipose fin behind the dorsal.
+        grid(res(13,9,5,0), 3, (s,t) => {
+          const u = .688 + .044 * s;
+          const edge = section(u).high;
+          vertex(u + .019*t, edge + .024 * sin(PI*s)**.62 * t - .006*(1-t),0,1,s,t,7,t);
+        });
+      }
+      continue;
+    }
+    const start = dorsal ? (ribbon ? 0.25 : 0.19) : sail ? 0.456 : moon ? 0.34 : 0.412;
+    const end = moon ? 0.757 : 0.737;
+    grid(res(92, 47, 16, 7), res(8, 5, 3, 1), (s, t) => {
+      const base = start + (end - start) * s;
+      const { high, low } = section(base);
+      const edge = dorsal ? high : low;
+      const blade = step(0, dorsal ? 0.22 : 0.3, s) * (1 - step(0.624, 1, s));
+      const first = bell((s - 0.252) / 0.181),
+        second = bell((s - 0.702) / 0.206);
+      const spine = bell((s - 0.16) / 0.029) * (0.051 + plan.reach * 0.082);
+      const plume =
+        (0.51 * bell((s - 0.45) / 0.012) + 0.74 * bell((s - 0.545) / 0.014) + bell((s - 0.636) / 0.018)) *
+        (0.043 + 0.041 * plan.reach);
+      const growth = moon
+        ? 0.056 + 0.007 * second
+        : sail && dorsal
+          ? 0.012 + 0.065 * first + 0.086 * second
+          : sail
+            ? 0.074
+            : wing
+              ? 0.021 + 0.023 * second
+              : dorsal
+                ? 0.031 + 0.018 * first
+                : 0.038;
+      const crest = dorsal ? (wing ? spine : ribbon ? plume : 0) : 0;
+      const peak = growth * blade * (0.91 + plan.skirt * 0.19) + crest;
+      const rayCount = dorsal ? rays : moon ? 25 : sail ? 14 : wing ? 10 : 15;
+      const serration = detail ? (0.0016 * cos(TAU * s * rayCount) - 0.0008) * blade : 0;
+      // The outermost rays curve back over the narrow stalk, then round
+      // into the trailing edge. A longer first ray carries the membrane.
+      const sweep = (dorsal ? 0.101 : 0.078) * step(0, 0.56, s) * (1 - step(0.81, 1, s));
+      const u = base + t * (sweep + crest * (wing ? 1.24 : 1.65)) + 0.011 * sin(t * PI) * blade;
+      const y = edge + d * ((peak + serration) * t - (1 - t) * 0.014);
+      web(u, y, 0.003 * sin(5 * s) * t, d, s, t, dorsal ? 2 : 3, rayCount);
+    });
+  }
+
+  // The opposing lobes share a mobile base on the narrow peduncle.
+  const scythe = wing || ribbon || !!tetra;
+  grid(res(70, 36, 14, 8), res(12, 7, 4, 2), (s, t) => {
+    const v = 2 * s - 1,
+      av = abs(v),
+      spread = sin(1.43 * v);
+    const shape = tetra ? (tetra === 'rummy' ? .877 + .147 * av ** 1.24 - .034 * av ** 10
+      : tetra==='ember' ? .871 + .181 * av ** 1.64 - .082 * av ** 9
+      : .917 + .101 * av ** 1.86 - .034 * av ** 8) : moon
+      ? 0.985 + 0.024 * av ** 4
+      : sail
+        ? 0.91 + 0.092 * sqrt(max(0, 1 - v * v)) - 0.061 * av ** 6
+        : 0.929 + (0.082 + 0.03 * plan.lean) * av ** 2.45 + 0.008 * v;
+    const length = shape + (detail ? 0.0018 * cos(TAU * 17 * s) : 0);
+    const u = 0.769 + (length - 0.769) * t;
+    const root = section(0.79);
+    const lobe = (tetra === 'ember' ? .117 : tetra === 'rummy' ? .106 : tetra ? .106 : moon ? 0.122 : sail ? 0.117 : wing ? 0.145 : 0.109) * (0.91 + 0.17 * plan.fringe);
+    const y =
+      root.axis * (1 - 0.55 * t) + v * root.depth * 0.76 * (1 - t) + spread * t * lobe * (scythe ? 0.75 + 0.32 * av : sail ? 1.09 : 1);
+    web(u, y, 0, v, s, t, 4, tetra ? 18 : moon ? 16 : 17);
+  });
+
+  for (const side of [-1, 1]) {
+    // A crescent of leading rays opens into a fan behind each gill cover.
+    grid(res(44, 23, 10, 5), res(10, 6, 3, 2), (s, t) => {
+      const a = (s - 0.55) * (sail ? 1.86 : 1.17),
+        edge = 0.92 + 0.14 * sin(PI * s) - 0.14 * (1 - s) ** 2;
+      const base = form.hinge + 0.019 + 0.017 * (1 - s);
+      const root = section(base);
+      const span = (sail ? 0.166 : wing ? 0.163 : moon ? 0.13 : 0.126) * (0.94 + 0.13 * plan.fringe);
+      const reach = span * t * edge;
+      const u = base + reach * (0.95 * cos(a) + 0.035 * sin(t * PI));
+      const y = root.axis - (tetra ? .034 : .014) + 0.038 * (s - 0.5) + reach * (0.73 * sin(a) - 0.136 + 0.085 * sin(t * PI));
+      const z = root.breadth - 0.005 + reach * (0.344 + 0.138 * sin(PI * t) + 0.053 * sin(4 * s));
+      web(u, y, z * side, -0.14, s, t, 5, tetra ? 11 : sail ? 17 : 16, reach * 0.236);
+    });
+    if (!far)
+      grid(res(19, 10, 6, 0), res(6, 4, 2, 0), (s, t) => {
+          const base = tetra ? .386 + .043 * s : 0.304 + 0.066 * s,
+          { low, depth, axis } = section(base);
+        const length = (tetra ? .091 : 0.087 + plan.reach * 0.048) * (1 - 0.58 * s);
+        const u = base + t * (length + 0.015 * sin(PI * s));
+        const y = low + 0.014 - t * length * (moon ? 0.44 : 0.79) * (0.75 + 0.24 * sin(PI * s));
+        web(u, y, side * (0.018 + 0.034 * t), max(-1, (y - axis) / depth), s, t, 6, 8, t * 0.009);
+      });
+  }
+
+  const geometry = new BufferGeometry();
+  geometry.setIndex(index);
+  if (tetra) {
+    geometry.addGroup(0,opaque,0);
+    geometry.addGroup(opaque,index.length - opaque,1);
+  }
+  geometry.setAttribute('position', new Float32BufferAttribute(position, 3));
+  geometry.setAttribute('along', new Float32BufferAttribute(along, 2));
+  geometry.setAttribute('aux', new Float32BufferAttribute(aux, 4));
+  geometry.setAttribute('organ', new Float32BufferAttribute(organ, 3));
+  geometry.computeVertexNormals();
+  const normal = geometry.attributes.normal,
+    v = new Vector3(),
+    w = new Vector3();
+  for (let i = 0; i < seams.length; i += 2) {
+    const a = seams[i],
+      b = seams[i + 1];
+    v.fromBufferAttribute(normal, a).add(w.fromBufferAttribute(normal, b)).normalize();
+    normal.setXYZ(a, v.x, v.y, v.z);
+    normal.setXYZ(b, v.x, v.y, v.z);
+  }
+  return geometry;
+}
