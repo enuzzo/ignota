@@ -640,3 +640,41 @@ portrait check emulates a touch viewport on macOS.
   Retina WebGPU 59.9 / 59.9, WebGL2 59.7 / 59.8. Phone viewport WebGPU
   59.9 / 59.9, WebGL2 59.7 / 60.0. No errors in either run. The small
   differences are within run variation. No physical phone or M1 measurement.
+
+### 2026-12-15 | Random button and land parallax
+
+- Compared abbc603 and the local build on #1000018 at 960x600. Held the
+  plant pose and used identical orbit angles. For the shift measurement,
+  hid foreground meshes in the test page and matched the RGB crops of
+  lossless screenshots at -0.5 and +0.5 degrees. The best horizontal
+  match moved from 138 to 11 CSS pixels on WebGPU and 137 to 11 on
+  WebGL2. The new background moved by 10 or 11 pixels per degree across
+  the blended edges, the azimuth wrap and the rear view. One full orbit
+  returned to the same position on both backends.
+- Ran `npm run bench -- --seed 1000018` at 1280x800, DPR 1.5, on both
+  revisions in isolated directories. Median paced rate was 59.9 fps in
+  every row, zero console errors. Mean paced rates and the final scale
+  varied substantially across runs.
+
+| Backend | Tier | Original mean fps / scale | New mean fps / scale |
+| --- | --- | --- | --- |
+| WebGPU | High | 59.8 / 0.7 | 57.0 / 0.7 |
+| WebGPU | Medium | 60.0 / 1.0 | 60.0 / 1.0 |
+| WebGPU | Low | 60.0 / 1.0 | 60.0 / 1.0 |
+| WebGL2 | High | 59.2 / 0.6 | 49.6 / 0.6 |
+| WebGL2 | Medium | 57.8 / 0.8 | 57.0 / 0.6 |
+| WebGL2 | Low | 60.0 / 1.0 | 60.0 / 1.0 |
+
+- A separate paired test under changing load ran the old and new builds
+  in the same isolated Chromium at the same viewport. After five seconds
+  of automatic pacing, mean rates over the next five seconds were
+  60.0 / 60.0 fps on WebGPU and 48.0 / 53.8 on WebGL2 (old / new).
+  Forced high also varied, 56.2 / 37.8 on WebGPU and 24.1 / 25.2 on
+  WebGL2. Do not infer a stable frame budget or a causal speed difference
+  from these runs. No changes to the pacer, tier settings or scene density.
+- Browser smoke covered land families #1000002, #1000071, #1000010,
+  #1000018 and a transition through water #4821. Checked the random
+  action by mouse, touch and Space under the terrestrial tuft filter.
+  Verified button and lens separation from 320px through 844px widths.
+  No physical phone measurements. Strict typecheck, build with
+  `IGNOTA_BASE=/ignota/`, 480 petal poses and `node tools/biomes.mjs` passed.

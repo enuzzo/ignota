@@ -483,3 +483,22 @@ the existing deployment permissions and archive checksum.
   In the browser compare #2120000032 and #2120000017. Both are Fusigemma
   unicaudata. The first has five filaments and 14 ribs of 16 beads each.
   #2120000000x2120000006 shows Phagi and Fusiformia as its parents.
+
+### 2026-12-15 | Terrestrial camera and the random draw
+
+- The owner selected A (orange arrows only) for Random and B (slow
+  background) for terrestrial motion in the side-by-side review.
+- The same photo used to fold into eight alternating sectors. Near the
+  opening view, a small turn could sweep a bright patch across most of
+  the frame. Split photographic framing from camera motion. The inverse
+  lens projection still controls magnification and film shift. One full
+  orbit now moves through one continuous strip. Blend the outer eighths
+  once at load time to keep a single texture lookup in both sky and haze.
+  The plate follows 14% of the change in camera elevation. The floor fade
+  still uses the actual world ray. Leave the 3D understory, orbit controls
+  and automatic drift alone.
+- Put the random draw first in the finder and before the filters in tab
+  order. On the owner's review, use upright shuffle arrows with only
+  their strokes in the recording accent. Keep the tile dark with a thin
+  neutral border. Show Random and Space on hover or keyboard focus.
+  The habitat and family filters still apply to every draw.

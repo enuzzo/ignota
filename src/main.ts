@@ -195,7 +195,10 @@ function stageHabitat(genome: Genome) {
   const moss = (SURFACES as readonly string[]).indexOf('moss');
   const surfaceUnit = named >= 0 ? (named + 0.5) / SURFACES.length : own >= 0 ? (own + 0.5) / SURFACES.length : (moss + 0.5) / SURFACES.length;
   // Animals stand in the one moss of the land (render/moss.ts); the bed under it keeps a trace of its relief.
-  enterLand(creature.palette, creature.reach, lowest, surfaceUnit, genome.seeds[0], shadow, garden?.rig, garden ? { backdrop: garden.backdrop, relief: garden.relief, detail: garden.detail, sink: garden.sink, surface: named >= 0 ? undefined : garden.surface } : { relief: 0.05, detail: 0.05, sink: creature.reach * 0.004 });
+  enterLand(creature.palette, creature.reach, lowest, surfaceUnit, genome.seeds[0], shadow, garden?.rig, garden ? {
+    view: garden.view, backdrop: garden.backdrop, relief: garden.relief, detail: garden.detail,
+    sink: garden.sink, surface: named >= 0 ? undefined : garden.surface,
+  } : { relief: 0.05, detail: 0.05, sink: creature.reach * 0.004 });
   if (!garden) {
     let foot = 0;
     for (const p of creature.outline) if (p.y < lowest + creature.reach * 0.06) foot = Math.max(foot, Math.hypot(p.x, p.z));
@@ -365,7 +368,7 @@ function step(frameDt: number) {
     surface.close.value = Math.min(1, Math.max(0, (.54 - zoom) / .32));
     post.macro.value = surface.close.value;
     post.subjectDistance.value = distance;
-    updateLand(distance);
+    if (land.active) updateLand(distance, controls.getAzimuthalAngle(), controls.getPolarAngle());
     camera.near = Math.max(0.5, land.active ? Math.min(distance * 0.4, distance - creature.reach * 5) : distance - creature.reach * 5);
     camera.far = distance + creature.reach * 14;
     applyLens(camera, distance, frameHeight(), { depth: creature.reach * (creature.family === 'umbra' ? 1.52 : 1), framing: framingDistance(frameReach) });

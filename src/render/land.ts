@@ -1,4 +1,4 @@
-import { Color, SRGBColorSpace, Texture, TextureLoader, Vector3 } from 'three/webgpu';
+import { Color, RepeatWrapping, SRGBColorSpace, Texture, TextureLoader, Vector2, Vector3 } from 'three/webgpu';
 import { cameraProjectionMatrixInverse, cameraWorldMatrix, float, mix, screenUV, smoothstep, texture, uniform, vec2, vec4 } from 'three/tsl';
 import forestPlate from '../flora/plates/forest.jpg';
 import desertPlate from '../flora/plates/desert.jpg';
@@ -86,35 +86,68 @@ export const LAND_RIGS: Record<'A' | 'B' | 'C' | 'N' | 'D', LandRig> = {
 const floorTint = uniform(new Color());
 const skyTint = uniform(new Color());
 const daylight = uniform(0);
-const lift = uniform(0);
+const plateCentre = uniform(new Vector2());
+const period = 7 / 8;
+const tiltShare = .14;
+let horizon = 0;
+let heading = 0;
 const plateMap = texture(new Texture());
 const plates = new Map<string, Texture>();
 
-export function setLandBackdrop(rig: LandRig, dry: boolean, night: boolean) {
+// The photographs are not panoramas. Blend the final eighth over the
+// first once, before mip generation, so even fogged surfaces need one tap.
+function closePanorama(plate: Texture) {
+  const photo = plate.image as HTMLImageElement;
+  const strip = document.createElement('canvas');
+  strip.width = Math.round(photo.width * period);
+  strip.height = photo.height;
+  const ctx = strip.getContext('2d');
+  if (!ctx) return;
+  const fade = ctx.createLinearGradient(0, 0, photo.width - strip.width, 0);
+  fade.addColorStop(0, '#000');
+  fade.addColorStop(1, 'transparent');
+  ctx.drawImage(photo, -strip.width, 0);
+  ctx.globalCompositeOperation = 'destination-in';
+  ctx.fillStyle = fade;
+  ctx.fillRect(0, 0, strip.width, strip.height);
+  ctx.globalCompositeOperation = 'destination-over';
+  ctx.drawImage(photo, 0, 0);
+  plate.image = strip;
+}
+
+export function setLandBackdrop(rig: LandRig, dry: boolean, night: boolean, view: Vector3) {
   const url = rig.plate ?? (dry ? desertPlate : night ? nightPlate : forestPlate);
   let plate = plates.get(url);
   if (!plate) {
-    plate = new TextureLoader().load(url);
+    plate = new TextureLoader().load(url, closePanorama);
+    plate.wrapS = RepeatWrapping;
     plate.colorSpace = SRGBColorSpace;
     plates.set(url, plate);
   }
   plateMap.value = plate;
-  lift.value = rig.plateLift ?? 0;
+  // Keep the opening crop for each garden, including the lower desert view.
+  heading = Math.atan2(view.x, view.z);
+  horizon = 1.06 - (rig.plateLift ?? 0) - 2.12 * (1 - tiltShare) * view.y / view.length();
   floorTint.value.set(rig.low);
   skyTint.value.set(rig.high);
   daylight.value = !dry && !night ? 1 : 0;
 }
 
-// Reconstruct a ray in world space for both the background sphere and the
-// ground haze. Sampling by elevation and azimuth also follows film shifts
-// and changes of focal length. Eight reflected sectors close the panorama.
+// One continuous lap per orbit. Use absolute angles so returning to a view
+// always restores the same crop, even after several turns or a seed change.
+export function aimLandBackdrop(azimuth: number, polar: number) {
+  plateCentre.value.set(.512 / period + (azimuth - heading) / (2 * Math.PI),
+    horizon - 2.12 * tiltShare * Math.cos(polar));
+}
+
+// The lens controls the crop, independently of the orbit. The real world
+// ray still governs the fade to the floor in both the sky and the ground fog.
 export function landBackdropNode(): N {
   const uv = screenUV as N;
-  const view = (cameraProjectionMatrixInverse as N).mul(vec4(uv.x.mul(2).sub(1), float(1).sub(uv.y.mul(2)), 1, 1));
-  const ray = (cameraWorldMatrix as N).mul(vec4(view.xyz, 0)).xyz.normalize();
-  const angle = ray.x.atan(ray.z);
-  const across = angle.mul(4).sub(1.14).sin().mul(.46).add(.5);
-  const height = ray.y.mul(2.12).add(1.06).sub(lift).clamp(.03, .97);
+  const view = (cameraProjectionMatrixInverse as N).mul(vec4(uv.x.mul(2).sub(1), float(1).sub(uv.y.mul(2)), 1, 1)).xyz.normalize();
+  const ray = (cameraWorldMatrix as N).mul(vec4(view, 0));
+  const across = plateCentre.x.sub(view.x.mul(2));
+  const height = plateCentre.y.add(view.y.mul(2.12)).clamp(.03, .97);
   const image = (plateMap as N).sample(vec2(across, height)).level(3.8).rgb;
   // Daylight through the same trees, preserving the leaf gaps in the photo.
   const sun = image.g.mul(1.8).add(image.b.mul(.8)).add(.035);

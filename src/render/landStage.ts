@@ -6,7 +6,7 @@ import type { Palette } from '../creature/palette';
 import { growMoss, type Moss } from './moss';
 import { buildGround, SURFACES, type Ground, type Surface } from './ground';
 import { setSoilLook } from './soil';
-import { LAND_RIGS, landBackdropNode, setLandBackdrop, type LandRig } from './land';
+import { LAND_RIGS, aimLandBackdrop, landBackdropNode, setLandBackdrop, type LandRig } from './land';
 import { fill, fitShadow, key, scene, setHabitat, setStudio } from './stage';
 import type { N } from '../tsl';
 
@@ -53,7 +53,7 @@ export function refreshLand() {
  * Puts the set on land for a creature of radius `radius` whose lowest point at rest is at
  * `lowest` (group space, upright). `surfaceUnit` picks the ground; `key` seeds its relief.
  */
-export function enterLand(palette: Palette, radius: number, lowest: number, surfaceUnit: number, seed: number, shadowSize: number, rigFor?: keyof typeof LAND_RIGS, own?: { backdrop?: Partial<LandRig>; relief?: number; detail?: number; sink?: number; surface?: Surface }): Surface {
+export function enterLand(palette: Palette, radius: number, lowest: number, surfaceUnit: number, seed: number, shadowSize: number, rigFor?: keyof typeof LAND_RIGS, own?: { view?: Vector3; backdrop?: Partial<LandRig>; relief?: number; detail?: number; sink?: number; surface?: Surface }): Surface {
   if (savedKeyColour === null) savedKeyColour = key.color.getHex();
   dropMoss();
   // A subject may ask for its own light (glowing flora at night, desert maws in low sun).
@@ -74,7 +74,7 @@ export function enterLand(palette: Palette, radius: number, lowest: number, surf
   const surface = own?.surface ?? SURFACES[Math.min(Math.floor(surfaceUnit * SURFACES.length), SURFACES.length - 1)];
   const dry = surface === 'crust' || surface === 'sand';
   const night = rigName === 'N' || rigName === 'C';
-  setLandBackdrop({ ...r, ...own?.backdrop }, dry, night);
+  setLandBackdrop({ ...r, ...own?.backdrop }, dry, night, own?.view ?? LAND_VIEW);
   scene.fogNode = (fog as N)(landBackdropNode(), (rangeFogFactor as N)(fogRange.near, fogRange.far));
 
   // The ground cover's look follows the floor: dry desert on crust and sand, forest moss elsewhere.
@@ -107,8 +107,8 @@ export function leaveLand(palette: Palette, radius: number, shadowSize: number) 
 }
 
 /** Each frame: the haze starts behind the animal and swallows the ground's far edge. */
-export function updateLand(cameraDistance: number) {
-  if (!ground) return;
+export function updateLand(cameraDistance: number, azimuth: number, polar: number) {
+  aimLandBackdrop(azimuth, polar);
   fogRange.near.value = cameraDistance + reach * 1.5;
   fogRange.far.value = cameraDistance + reach * 7;
 }
