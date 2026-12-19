@@ -6,33 +6,33 @@ export const layouts = ['iwagumi', 'ryuboku', 'sanzon', 'reef'] as const;
 export type Layout = (typeof layouts)[number];
 export type Fresh = Exclude<Layout, 'reef'>;
 export function layoutOf(query: URLSearchParams): Layout {
-  const old = !query.has('scape') && (query.has('stock') || ['spawn','fish','light'].every(k=>query.has(k)));
-  return layouts.find((id) => query.get('scape') === id) ?? (old?'reef':'iwagumi');
+  const old = !query.has('scape') && (query.has('stock') || ['spawn', 'fish', 'light'].every((k) => query.has(k)));
+  return layouts.find((id) => query.get('scape') === id) ?? (old ? 'reef' : 'iwagumi');
 }
-const fields = ['fish', 'stock', 'light', 'spawn', 'scape'];
-const lensFields = ['tour','follow','pov','focus','atlas','gallery'];
+const fields = ['fish', 'stock', 'light', 'spawn', 'scape', 'bg'];
+const lensFields = ['tour', 'follow', 'pov', 'focus', 'atlas', 'gallery', 'view', 'screens'];
 
-function stored(layout?:Layout) {
+function stored(layout?: Layout) {
   try {
     const last = new URLSearchParams(localStorage.getItem(storageNamespace) ?? '');
-    if(!layout || layoutOf(last)===layout)return last;
-    return new URLSearchParams(localStorage.getItem(storageNamespace+'.'+layout) ?? '');
+    if (!layout || layoutOf(last) === layout) return last;
+    return new URLSearchParams(localStorage.getItem(storageNamespace + '.' + layout) ?? '');
   } catch {
     return new URLSearchParams();
   }
 }
 
-export function changeLayout(from:URL,layout:Layout) {
-  const url=new URL(from);
-  for(const field of lensFields)url.searchParams.delete(field);
-  if(layoutOf(from.searchParams)!==layout) {
-    const saved=stored(layout);
-    for(const field of fields) {
+export function changeLayout(from: URL, layout: Layout) {
+  const url = new URL(from);
+  for (const field of lensFields) url.searchParams.delete(field);
+  if (layoutOf(from.searchParams) !== layout) {
+    const saved = stored(layout);
+    for (const field of fields) {
       url.searchParams.delete(field);
-      if(saved.has(field)) url.searchParams.set(field,saved.get(field)!);
+      if (saved.has(field)) url.searchParams.set(field, saved.get(field)!);
     }
   }
-  url.searchParams.set('scape',layout);
+  url.searchParams.set('scape', layout);
   return url;
 }
 
@@ -42,10 +42,10 @@ export function tankURL(add?: Genome) {
   const url = new URL(location.href);
   url.searchParams.set('aquarium', '');
   if (!fields.some((f) => url.searchParams.has(f))) {
-    const saved=stored();
+    const saved = stored();
     for (const field of fields) if (saved.has(field)) url.searchParams.set(field, saved.get(field)!);
   }
-  url.searchParams.set('scape',layoutOf(url.searchParams));
+  url.searchParams.set('scape', layoutOf(url.searchParams));
   if (add?.habitat.kind === 'aquatic') {
     const animals = readStock(url.searchParams);
     const names = animals.map((g) => toHash(g).slice(1));
@@ -71,9 +71,9 @@ export function saveTank(url: URL) {
   const state = new URLSearchParams();
   for (const field of fields) if (url.searchParams.has(field)) state.set(field, url.searchParams.get(field)!);
   try {
-    const last=stored();
-    if(last.has('stock'))localStorage.setItem(storageNamespace+'.'+layoutOf(last),last.toString());
-    localStorage.setItem(storageNamespace+'.'+layoutOf(state),state.toString());
+    const last = stored();
+    if (last.has('stock')) localStorage.setItem(storageNamespace + '.' + layoutOf(last), last.toString());
+    localStorage.setItem(storageNamespace + '.' + layoutOf(state), state.toString());
     localStorage.setItem(storageNamespace, state.toString());
   } catch {
     /* URL remains authoritative. */
@@ -83,7 +83,7 @@ export function saveTank(url: URL) {
 export function specimenURL(genome?: Genome) {
   const url = new URL(location.href);
   url.searchParams.delete('aquarium');
-  for(const field of lensFields)url.searchParams.delete(field);
+  for (const field of lensFields) url.searchParams.delete(field);
   if (genome) url.hash = toHash(genome);
   return url;
 }
@@ -91,7 +91,15 @@ export function specimenURL(genome?: Genome) {
 export function aquariumLink(current: () => Genome) {
   const enter = document.getElementById('enter-tank')!;
   const add = document.getElementById('stock-tank') as HTMLButtonElement;
-  enter.onclick = () => location.assign(tankURL());
+  const italian = navigator.language.startsWith('it');
+  const title = italian ? 'Acquari' : 'Aquariums';
+  enter.querySelector('span')!.textContent = enter.title = title;
+  enter.parentElement!.setAttribute('aria-label', title);
+  enter.onclick = () => {
+    const gallery = tankURL();
+    gallery.searchParams.set('gallery', '');
+    location.assign(gallery);
+  };
   add.onclick = () => {
     const url = tankURL(current());
     saveTank(url);
@@ -102,6 +110,13 @@ export function aquariumLink(current: () => Genome) {
     const animals = readStock(tankURL().searchParams);
     add.hidden = g.habitat.kind !== 'aquatic' || animals.some((a) => toHash(g) === toHash(a));
     add.disabled = animals.length >= slots;
-    add.title = add.disabled ? 'Aquarium full' : 'Add to aquarium';
+    add.title = add.disabled
+      ? italian
+        ? 'Vasca piena'
+        : 'Aquarium full'
+      : italian
+        ? 'Aggiungi alla vasca'
+        : 'Add to aquarium';
+    add.setAttribute('aria-label', add.title);
   };
 }

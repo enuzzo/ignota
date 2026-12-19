@@ -6,76 +6,118 @@ import { join } from 'node:path';
 import { chromium } from 'playwright-core';
 
 const url = new URL(process.argv[2] || 'http://localhost:4286/');
-const only=new Set(process.argv.slice(3));
-if(!['localhost','127.0.0.1','[::1]'].includes(url.hostname))throw new Error('Expected local Vite dev server');
-const wanted=id=>!only.size||only.has(id);
-const output='public/aquarium';
-const clones=()=>{
-  const path=join(tmpdir(),'../X');
-  return existsSync(path)?readdirSync(path).filter(n=>n.includes('code_sign_clone')):[];
+const only = new Set(process.argv.slice(3));
+if (!['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) throw new Error('Expected local Vite dev server');
+const wanted = (id) => !only.size || only.has(id);
+const output = 'public/aquarium';
+const clones = () => {
+  const path = join(tmpdir(), '../X');
+  return existsSync(path) ? readdirSync(path).filter((n) => n.includes('code_sign_clone')) : [];
 };
-const before=clones();
-function chromiumPath(){
-  const own=chromium.executablePath();
-  if(existsSync(own))return own;
-  const cache=join(homedir(),'Library/Caches/ms-playwright');
-  return readdirSync(cache).filter(n=>/^chromium-\d+$/.test(n)).sort().reverse().map(n=>join(cache,n,
-  'chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing')).find(p=>existsSync(p));
+const before = clones();
+function chromiumPath() {
+  const own = chromium.executablePath();
+  if (existsSync(own)) return own;
+  const cache = join(homedir(), 'Library/Caches/ms-playwright');
+  return readdirSync(cache)
+    .filter((n) => /^chromium-\d+$/.test(n))
+    .sort()
+    .reverse()
+    .map((n) => join(cache, n, 'chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing'))
+    .find((p) => existsSync(p));
 }
-mkdirSync(output,{recursive:true});
-const browser=await chromium.launch({headless:true,executablePath:chromiumPath(),
-  args:['--headless=new','--use-mock-keychain','--enable-unsafe-webgpu','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']});
+mkdirSync(output, { recursive: true });
+const browser = await chromium.launch({
+  headless: true,
+  executablePath: chromiumPath(),
+  args: [
+    '--headless=new',
+    '--use-mock-keychain',
+    '--enable-unsafe-webgpu',
+    '--enable-gpu',
+    '--use-angle=metal',
+    '--ignore-gpu-blocklist',
+  ],
+});
 try {
-  const page=await browser.newPage({viewport:{width:1280,height:640},reducedMotion:'reduce'});
+  const page = await browser.newPage({ viewport: { width: 1280, height: 640 }, reducedMotion: 'reduce' });
   let failure;
-  page.on('pageerror',e=>{failure=e});
-  page.on('console',m=>{if(m.type()==='error')failure=Error(m.text())});
-  const wait=ms=>page.waitForTimeout(ms);
-  const frames=new Map();
-  const shoot=async(id,timeout)=>{
+  page.on('pageerror', (e) => {
+    failure = e;
+  });
+  page.on('console', (m) => {
+    if (m.type() === 'error') failure = Error(m.text());
+  });
+  const wait = (ms) => page.waitForTimeout(ms);
+  const frames = new Map();
+  const shoot = async (id, timeout, quality = 93) => {
     await wait(timeout);
-    if(failure)throw failure;
-    const data=await page.screenshot({type:'jpeg',quality:93});
-    if(data.length<2300)throw new Error('Empty plate '+id);
-    frames.set(id,data);
-    console.log(id,(data.length/1024).toFixed(1)+' KiB');
+    if (failure) throw failure;
+    const data = await page.screenshot({ type: 'jpeg', quality });
+    if (data.length < 2300) throw new Error('Empty plate ' + id);
+    frames.set(id, data);
+    console.log(id, (data.length / 1024).toFixed(1) + ' KiB');
   };
-  await page.goto(new URL('?aquarium&scape=iwagumi',url).href,{waitUntil:'domcontentloaded'});
-  await page.waitForFunction(()=>window.__ignota?.view,null,{timeout:18000});
-  const plates=await page.evaluate(async()=> (await import('/src/aquarium/plates.ts')).plates);
-  for(const layout of ['iwagumi','ryuboku','sanzon','reef']){
-    const list=plates.filter(p=>p.layout===layout&&wanted(p.id));
-    if(!list.length&&!wanted(layout))continue;
-    await page.setViewportSize({width:1280,height:640});
-    const load=async(extra='')=>{
-      await page.goto(new URL('?aquarium&scape='+layout+'&tier=high'+extra,url).href,{waitUntil:'domcontentloaded'});
-      await page.waitForFunction(()=>window.__ignota?.view,null,{timeout:18000});
-      await page.addStyleTag({content:'#waterline,#animal,#debug{display:none!important}'});
+  await page.goto(new URL('?aquarium&scape=iwagumi', url).href, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => window.__ignota?.view, null, { timeout: 18000 });
+  const plates = await page.evaluate(async () => (await import('/src/aquarium/plates.ts')).plates);
+  const screens = await page.evaluate(async () => (await import('/src/aquarium/screens.ts')).screenNames);
+  for (const layout of ['iwagumi', 'ryuboku', 'sanzon', 'reef']) {
+    const list = plates.filter((p) => p.layout === layout && wanted(p.id));
+    if (!list.length && !wanted(layout) && !wanted('screens')) continue;
+    await page.setViewportSize({ width: 1280, height: 640 });
+    const load = async (extra = '') => {
+      await page.goto(new URL('?aquarium&scape=' + layout + '&tier=high' + extra, url).href, { waitUntil: 'domcontentloaded' });
+      await page.waitForFunction(() => window.__ignota?.view, null, { timeout: 18000 });
+      await page.addStyleTag({ content: '#waterline,#animal,#debug{display:none!important}' });
       await wait(1180);
     };
     await load();
-    if(wanted(layout)) await shoot(layout,350);
-    if(!list.length)continue;
-    await page.setViewportSize({width:576,height:360});
-    if(list.some(p=>p.at)) {
-      await page.evaluate(()=>{
-        const amount=document.getElementById('fish-count');
-        amount.value='0';
-        amount.dispatchEvent(new Event('input'));
-      });
-      for(const p of list)if(p.at){
-        await page.evaluate(at=>window.__ignota.view.examine(...at),p.at);
-        await shoot(p.id,1130);
+    if (wanted(layout)) await shoot(layout, 350);
+    if (wanted('screens')) {
+      await page.setViewportSize({ width: 864, height: 432 });
+      // Pause only the photographer's clock, after the opening shot.
+      // All seven frames share pose, position, aperture and illumination.
+      const clock = await page.evaluateHandle(() => window.__ignota.pacer.tick);
+      try {
+        await page.evaluate(() => {
+          window.__ignota.pacer.tick = () => 0;
+        });
+        for (const id of screens) {
+          await page.evaluate((id) => document.querySelector('[data-bg="' + id + '"]').click(), id);
+          await shoot(layout + '-' + id, 132, 89);
+        }
+      } finally {
+        await page.evaluate((tick) => {
+          window.__ignota.pacer.tick = tick;
+          document.querySelector('[data-bg="natural"]').click();
+        }, clock);
+        await clock.dispose();
       }
     }
-    for(const p of list)if(!p.at){
-      await load('&fish=1&follow=1');
-      await shoot(p.id,260);
+    if (!list.length) continue;
+    await page.setViewportSize({ width: 576, height: 360 });
+    if (list.some((p) => p.at)) {
+      await page.evaluate(() => {
+        const amount = document.getElementById('fish-count');
+        amount.value = '0';
+        amount.dispatchEvent(new Event('input'));
+      });
+      for (const p of list)
+        if (p.at) {
+          await page.evaluate((at) => window.__ignota.view.examine(...at), p.at);
+          await shoot(p.id, 1130);
+        }
     }
+    for (const p of list)
+      if (!p.at) {
+        await load('&fish=1&follow=1');
+        await shoot(p.id, 260);
+      }
   }
-  for(const [id,data] of frames) writeFileSync(join(output,id+'.jpg'),data);
+  for (const [id, data] of frames) writeFileSync(join(output, id + '.jpg'), data);
 } finally {
   await browser.close();
-  const extra=clones().filter(s=>!before.includes(s));
-  if(extra.length)console.warn('New code_sign_clone:',extra);
+  const extra = clones().filter((s) => !before.includes(s));
+  if (extra.length) console.warn('New code_sign_clone:', extra);
 }

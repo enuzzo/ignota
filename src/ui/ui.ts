@@ -247,7 +247,7 @@ export function initUi(actions: Actions) {
     const k = e.key.toLowerCase();
     if (body.classList.contains('sem') && ['f','[',']'].includes(k)) return;
     if (k === 'escape' && !record.hidden) { dismiss(); return; }
-    if (k === ' ' && label.contains(e.target as Node)) return;
+    if (k === ' ' && (label.contains(e.target as Node) || $('tank-entry').contains(e.target as Node))) return;
     if (k === ' ') { e.preventDefault(); actions.newSpecies(); }
     else if (k === 'x') actions.cross();
     else if (k === 's') still();

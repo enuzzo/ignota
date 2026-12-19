@@ -1,4 +1,5 @@
 import { aquariumLink } from './aquarium/catalog';
+import { built, reveal } from './ui/genesis';
 import { specimenLabel } from './genome/names';
 import { microscope } from './micro/sem';
 import { micro as surface, setDetail } from './creature/micro';
@@ -472,6 +473,7 @@ function resize() {
 
 async function start() {
   await initStage(document.getElementById('stage')!);
+  built('renderer');
   controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.dampingFactor = 0.07;
@@ -523,13 +525,16 @@ async function start() {
     if (genome && toHash(genome) !== toHash(current)) show(genome);
   });
 
+  built('habitat');
   show(fromHash(location.hash) ?? drawSpecimen());
+  built('bodies');
   if (debug || fpsOnly) debugBox.hidden = false;
   if (debug) void import('./ui/debug').then((m) => m.initDebug());
   requestAnimationFrame(now => {
+    built('camera');
     frame(now);
     document.getElementById('stage')!.classList.add('live');
-    document.getElementById('genesis')?.dispatchEvent(new Event('ready'));
+    reveal();
   });
 
   // What `npm run bench` reads.
@@ -552,8 +557,9 @@ async function start() {
 }
 
 function begin() {
+  built('modules');
   if (!query.has('aquarium')) return start();
-  if (query.has('gallery') || query.has('atlas')) return import('./aquarium/atlas').then(m => m.openIndex());
+  if (query.has('gallery') || query.has('atlas') || query.has('screens')) return import('./aquarium/atlas').then(m => m.openIndex());
   return import('./aquarium/tank').then(m => m.aquarium());
 }
 

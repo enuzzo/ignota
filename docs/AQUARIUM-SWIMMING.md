@@ -18,4 +18,8 @@ For seed 4821 each of six genomes ran at 0.4, 1.0 and 1.6 BL/s for 30 s at 120 H
 
 Nine free-swimming trials used all six fish with no extra residents for 240 s each. Seeds 4821, 77 and 109 ran at 60 Hz, seeds 3150, 91783232, 8026408 and 902 at 30 Hz, and seeds 124875 and 111 at 120 Hz. Trial means were 0.33 to 0.36 BL/s during turns above 1.5 rad/s and 0.72 to 0.76 BL/s on straight runs below 0.3 rad/s excluding holds. Fish spent 4.2% to 7.1% of samples below 0.1 BL/s. Minimum centre separation was 0.388 world units. In the three 60 Hz trials all spine nodes stayed inside the side, front and back panes.
 
-These kinematic checks exclude the smaller instanced schools, which use an analytic GPU approximation. They do not establish mesh clearance for every fin or simulate wakes and fluid forces.
+These kinematic checks exclude the smaller reef schools, which use an analytic GPU approximation. They do not establish mesh clearance for every fin or simulate wakes and fluid forces.
+
+## Freshwater spines
+
+The planted tanks use a third method. Every fish, including a distant one, retains a swimming phase and a sequence of turns. A separate [24-segment construction](../src/aquarium/nature/spine.ts) walks a unit tangent along the body. The instanced renderer reads positions and rotations from a pose texture. This preserves length through changes in curvature. The [stream tests](../tools/aquarium-stream.mjs) measure the school independently from the reef trials. See the [freshwater notes](AQUARIUM-NATURE.md) for the distinction between animal observations and simulation parameters.

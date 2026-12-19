@@ -1,5 +1,6 @@
 import { type BufferGeometry, Group, Mesh, NeutralToneMapping, Vector2, Vector3 } from 'three/webgpu';
 import { camera, isWebGPU, renderer, scene } from '../render/stage';
+import { built, reveal } from '../ui/genesis';
 import { moteField, post, print, renderFrame, shapeAperture } from '../render/pipeline';
 import { Pacer, TIERS, type Tier } from '../render/pacer';
 import { shadows } from './penumbra';
@@ -13,7 +14,9 @@ import { stream } from './nature/stream';
 import { makeSchool } from './school';
 import { makeShoal } from './shoal';
 import { glass, waterColumn } from './glass';
-import { findPlate,tours,type Plate } from './plates';
+import { screenOf } from './screens';
+import { setScreen } from './backdrop';
+import { findPlate, tours, type Plate } from './plates';
 import { controls } from './controls';
 import { seconds, lamp, sea } from './light';
 import { viewfinder, type Animal } from './view';
@@ -23,6 +26,7 @@ export async function aquarium() {
   document.body.classList.add('aquarium');
   for (const el of document.querySelectorAll('.chrome,#sheet')) el.remove();
   await renderer.init();
+  built('renderer');
   renderer.toneMapping = NeutralToneMapping;
   const stage = document.getElementById('stage')!;
   const canvas = renderer.domElement;
@@ -33,45 +37,52 @@ export async function aquarium() {
   query.set('scape', layout);
   const fresh = layout !== 'reef';
   const distance = fresh ? 42 : 15;
-  const lighting = fresh ? [
-    [new Vector3(1,1,1),new Vector3(1,1,1)],
-    [new Vector3(1.29,.89,.56),new Vector3(1.56,.78,.38)],
-    [new Vector3(.17,.31,.52),new Vector3(.012,.054,.089)],
-  ] : [
-    [new Vector3(1, 1, 1), new Vector3(0.009, 0.132, 0.318)],
-    [new Vector3(1.24, 0.83, 0.53), new Vector3(0.149, 0.196, 0.157)],
-    [new Vector3(0.093, 0.22, 0.76), new Vector3(0.006, 0.025, 0.147)],
-  ];
+  const lighting = fresh
+    ? [
+        [new Vector3(1, 1, 1), new Vector3(1, 1, 1)],
+        [new Vector3(1.29, 0.89, 0.56), new Vector3(1.56, 0.78, 0.38)],
+        [new Vector3(0.17, 0.31, 0.52), new Vector3(0.012, 0.054, 0.089)],
+      ]
+    : [
+        [new Vector3(1, 1, 1), new Vector3(0.009, 0.132, 0.318)],
+        [new Vector3(1.24, 0.83, 0.53), new Vector3(0.149, 0.196, 0.157)],
+        [new Vector3(0.093, 0.22, 0.76), new Vector3(0.006, 0.025, 0.147)],
+      ];
   let light = Number(query.get('light'));
   if (!Number.isInteger(light) || !lighting[light]) light = 0;
   const seed = Number(query.get('spawn') ?? 4821) >>> 0;
-  waterColumn(layout);
+  const rear = waterColumn(layout);
   const nature = fresh ? garden(layout) : null;
   const reef = nature ? null : makeCoral();
   if (nature) scene.add(nature.group);
   else scene.add(makeRocks(), reef!);
-  let corals:ReturnType<typeof enclosure> | undefined;
-  const habitat=nature ?? {
-    bed:rockHeight,
-    gap(x:number,y:number,z:number,radius:number) {
-      if(!corals) {
-        const substrate:BufferGeometry[]=[];
-        for(const o of reef!.children)if(o instanceof Mesh && o.geometry.index)substrate.push(o.geometry);
-        corals=enclosure(substrate);
+  built('habitat');
+  let corals: ReturnType<typeof enclosure> | undefined;
+  const habitat = nature ?? {
+    bed: rockHeight,
+    gap(x: number, y: number, z: number, radius: number) {
+      if (!corals) {
+        const substrate: BufferGeometry[] = [];
+        for (const o of reef!.children) if (o instanceof Mesh && o.geometry.index) substrate.push(o.geometry);
+        corals = enclosure(substrate);
       }
-      return corals.gap(x,y,z,radius);
-    }
+      return corals.gap(x, y, z, radius);
+    },
   };
-  const shoal = fresh ? {group:new Group(), fish:[] as Animal[],update:()=>{}} : makeShoal(seed);
+  const shoal = fresh ? { group: new Group(), fish: [] as Animal[], update: () => {} } : makeShoal(seed);
   const species = layout === 'iwagumi' ? 'cardinal' : layout === 'sanzon' ? 'ember' : 'rummy';
   const school = nature ? stream(seed, species, nature.terrain, nature.front) : makeSchool(seed);
   const initial = layout === 'sanzon' ? 18 : layout === 'ryuboku' ? 24 : fresh ? 29 : 18;
   let count = Math.max(0, Math.min(300, Math.floor(Number(query.get('fish') ?? initial) || 0)));
-  const residents = readStock(query).map((g,i)=>inhabitant(g,i,nature?.terrain));
+  const residents = readStock(query).map((g, i) => inhabitant(g, i, nature?.terrain));
   const large = [...shoal.fish, ...residents];
+  built('bodies');
   lamp.value.copy(lighting[0][0]);
   sea.value.copy(lighting[0][1]);
-  const reflect = glass(large, distance,layout);
+  const backdrop = screenOf(query.get('bg'));
+  setScreen(backdrop);
+  const reflect = glass(large, distance, layout, rear);
+  if (backdrop === 'natural') query.delete('bg');
   lamp.value.copy(lighting[light][0]);
   sea.value.copy(lighting[light][1]);
   for (const r of residents) scene.add(r.group);
@@ -81,11 +92,13 @@ export async function aquarium() {
     camera,
     canvas,
     () => population,
-    (a,inside,manual,plate) => {
-      ui.select(a,inside,manual,plate);
-      if(plate)query.set('focus',plate.id);
+    (a, inside, manual, plate) => {
+      ui.select(a, inside, manual, plate);
+      if (plate) query.set('focus', plate.id);
       else query.delete('focus');
-      if (inside) query.set('pov','');
+      if (view.mode === 'free' || view.mode === 'orbit') query.set('view', view.mode);
+      else query.delete('view');
+      if (inside && view.mode === 'pov') query.set('pov', '');
       else query.delete('pov');
       if (a) query.set('follow', String(population.indexOf(a) + 1));
       else query.delete('follow');
@@ -100,7 +113,9 @@ export async function aquarium() {
   const resize = () => {
     const { tier, scale } = pacer.state;
     const optical = fresh && tier === 'high' ? Math.min(1.52, Math.sqrt(2_800_000 / (innerWidth * innerHeight))) : 1;
-    renderer.setPixelRatio(Math.min(Math.max(optical,devicePixelRatio), tier === 'high' ? 1.6 : tier === 'medium' ? 1.3 : 1) * scale);
+    renderer.setPixelRatio(
+      Math.min(Math.max(optical, devicePixelRatio), tier === 'high' ? 1.6 : tier === 'medium' ? 1.3 : 1) * scale
+    );
     renderer.setSize(innerWidth, innerHeight);
   };
   function quality(tier: Tier) {
@@ -120,14 +135,14 @@ export async function aquarium() {
   quality(pacer.state.tier);
   let next = Infinity,
     shot = 0;
-  function show(plate?:Plate) {
-    if(!plate)return view.reset();
-    if(plate.at) view.examine(...plate.at,plate);
-    else if(count>0) view.follow(school.fish[0]);
+  function show(plate?: Plate) {
+    if (!plate) return view.reset();
+    if (plate.at) view.examine(...plate.at, plate);
+    else if (count > 0) view.follow(school.fish[0]);
   }
   const tour = [
     () => view.reset(),
-    ...tours[layout].map(id=>()=>show(findPlate(id))),
+    ...tours[layout].map((id) => () => show(findPlate(id))),
     () => {
       const fish = population.find((a) => a.group.visible);
       if (fish) view.follow(fish);
@@ -135,9 +150,9 @@ export async function aquarium() {
     },
     () => {
       if (residents.length) view.follow(residents[0]);
-      else if(fresh && count>1) view.follow(school.fish[Math.floor(count*.47)]);
-      else if(fresh)view.reset();
-      else view.examine(-2.7,-1.33,.65,1.45);
+      else if (fresh && count > 1) view.follow(school.fish[Math.floor(count * 0.47)]);
+      else if (fresh) view.reset();
+      else view.examine(-2.7, -1.33, 0.65, 1.45);
     },
   ];
   const ui = controls(
@@ -149,7 +164,8 @@ export async function aquarium() {
     light,
     (n) => {
       count = n;
-      if (view.tracking && !residents.some((r) => r === view.tracking) && population.indexOf(view.tracking) >= count) view.reset();
+      if (view.tracking && !residents.some((r) => r === view.tracking) && population.indexOf(view.tracking) >= count)
+        view.reset();
     },
     changeTier,
     (i) => (light = i),
@@ -162,22 +178,23 @@ export async function aquarium() {
     },
     show
   );
+  const perspective = query.get('view');
   const focal = findPlate(query.get('focus'));
-  if(!query.has('tour')&&focal?.layout===layout)show(focal);
+  if (!query.has('tour') && focal?.layout === layout) show(focal);
   const board = query.has('pov') && !query.has('tour');
   const selected = Number(query.get('follow')) - 1;
   if (!query.has('tour') && population[selected] && (selected < count || selected >= 300)) view.follow(population[selected]);
   pacer.grace(950);
-  post.grain.value = fresh ? .006 : .009;
+  post.grain.value = fresh ? 0.006 : 0.009;
   post.vignette.value = fresh ? 0.071 : 0.16;
   post.occlusion.value = 1.7;
   post.occlusionReach.value = 0.18 / distance;
   print.contrast.value = fresh ? 1.11 : 1.19;
-  if (fresh) print.saturation.value = .894;
+  if (fresh) print.saturation.value = 0.894;
   print.black.value = fresh ? -0.009 : -0.017;
   print.aberration.value = fresh ? 0.00021 : 0.00054;
   moteField.uniforms.box.value.set(12, 5.4, 5);
-  moteField.uniforms.level.value = fresh ? .17 : 0.42;
+  moteField.uniforms.level.value = fresh ? 0.17 : 0.42;
   moteField.uniforms.reach.value = 0.61;
   window.addEventListener('resize', resize);
   document.addEventListener('visibilitychange', () => pacer.grace());
@@ -196,26 +213,31 @@ export async function aquarium() {
     }
     moteField.uniforms.time.value = seconds.value;
     view.navigate(dt);
-    const pilot=view.pilot;
-    for (const r of residents) r.update(dt,pilot);
+    const pilot = view.pilot;
+    for (const r of residents) r.update(dt, pilot);
     shoal.fish.forEach((a, i) => (a.group.visible = i < count));
-    shoal.update(dt, residents,pilot);
+    shoal.update(dt, residents, pilot);
     view.update(dt);
     nature?.focus(pilot.active ? 1 : view.zoom, pacer.state.tier);
     if (!fresh) coralDetail(camera);
-    school.update(dt, count - shoal.fish.length, pacer.state.tier, pilot.active?3.6:view.zoom, camera, large,pilot);
+    school.update(dt, count - shoal.fish.length, pacer.state.tier, pilot.active ? 3.6 : view.zoom, camera, large, pilot);
     shadows(population);
-    reflect(pacer.state.tier === 'high',pilot.active);
-    if(pilot.active)nature?.focus(4.6,pacer.state.tier);
-    const borrowed=pilot.target?.group;
-    if(borrowed)borrowed.visible=false;
+    reflect(pacer.state.tier === 'high', pilot.active, view.mode === 'orbit');
+    if (pilot.active) nature?.focus(4.6, pacer.state.tier);
+    const borrowed = pilot.target?.group;
+    if (borrowed) borrowed.visible = false;
     renderFrame(dt, pacer.state.tier === 'high' ? 10 : pacer.state.tier === 'medium' ? 6 : 0);
-    if(borrowed)borrowed.visible=true;
+    if (borrowed) borrowed.visible = true;
     if (!debug.hidden) debug.textContent = pacer.state.fps.toFixed(1) + ' fps ' + pacer.state.tier;
     requestAnimationFrame(frame);
   }
+  built('camera');
   frame(performance.now());
-  if(board) view.dive();
+  if (board) view.dive();
+  else if (!query.has('tour')) {
+    if (perspective === 'orbit') view.rotate();
+    if (perspective === 'free') view.explore();
+  }
   Object.assign(window, {
     __ignota: {
       get pacer() {
@@ -225,7 +247,8 @@ export async function aquarium() {
       shoal,
       school,
       residents,
-      nature, layout,
+      nature,
+      layout,
       scene: () => scene,
       camera: () => camera,
       backend: () => (isWebGPU() ? 'webgpu' : 'webgl2'),
@@ -233,5 +256,5 @@ export async function aquarium() {
     },
   });
   stage.classList.add('live');
-  document.getElementById('genesis')?.dispatchEvent(new Event('ready'));
+  reveal();
 }

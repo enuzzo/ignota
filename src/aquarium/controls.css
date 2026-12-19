@@ -50,7 +50,6 @@
 #animal em { max-width:calc(100vw - 125px); white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
 #waterline button:disabled { opacity:.31; cursor:default; }
 .submerged #waterline { display:none; }
-.submerged #stage canvas { cursor:crosshair !important; }
 #swim-pad { display:none; }
 #swim-pad.active { display:block; position:fixed; pointer-events:none; width:99px; height:99px; border-radius:50%; border:1px solid #fff9; background:#09161739; transform:translate(-50%,-50%); box-shadow:0 0 32px #0002; }
 #swim-pad i { position:absolute; inset:32px; border-radius:50%; background:#fff9; border:1px solid #fffe; }
@@ -68,4 +67,51 @@
 }
 @media(max-width:320px) {
  #waterline #fish-control output { display:none; }
+}
+
+#optics {
+  position: fixed; z-index: 3; left: 50%; transform: translateX(-50%);
+  bottom: calc(var(--safe) + 54px); color: #faf8ee;
+  max-height: calc(100dvh - var(--safe) - 86px); overflow: auto; overscroll-behavior: contain;
+  width: min(344px,calc(100vw - 16px)); background: #080f18eb; backdrop-filter: blur(20px);
+  border: 1px solid #cbecff42; border-radius: 5px; padding: 9px 12px;
+}
+#optics :is(div,label) { display:flex; justify-content:space-between; align-items:center; gap:4px; }
+#optics :is(span,output) { font: 11px var(--mono); }
+#optics output { color:#c4dbdf; }
+#optics > div:nth-child(2) { padding: 0 0 0 7px; }
+#optics > div:nth-child(2) output { margin-left: auto; }
+#optics #backdrops { width:44px; }
+#optics #backdrops svg { width:17px; }
+#optics button { display:flex; align-items:center; justify-content:center; min-height:44px; }
+#optics button:disabled { opacity:.4; cursor:default; }
+#optics svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.48; stroke-linecap:round; stroke-linejoin:round; }
+#optics .modes { border-bottom:1px solid #fff3; padding-bottom:8px; }
+#optics .modes button { flex:1; flex-direction:column; gap:5px; height:59px; border-radius:3px; }
+#optics .modes button[aria-pressed=true] { background:#ff78431a; }
+#optics .papers { gap:0; }
+#optics .papers button { position:relative; flex:1; }
+#optics .papers button::before {
+  content:''; position:absolute; inset:5px 4px; border:1px solid #ffffff52; border-radius:3px; background:var(--back);
+}
+#optics .papers button[aria-pressed=true]::before { outline:1px solid currentColor; outline-offset:2px; }
+#optics .papers svg { position:relative; opacity:0; color:white; filter:drop-shadow(0 1px 2px #000c); }
+#optics .papers button[aria-pressed=true] svg { opacity:1; }
+#optics label { padding:5px 7px; }
+#optics input { min-width:0; width:50%; height:38px; accent-color:#ff845f; touch-action:none; }
+#optics .lens-zoom { border-top:1px solid #fff3; }
+#optics .lens-zoom button { flex:1; }
+#optics .lens-zoom output { min-width:64px; text-align:center; }
+.submerged #optics { top:calc(max(14px,env(safe-area-inset-top)) + 54px); bottom:auto; }
+.submerged #stage canvas { cursor: grab !important; }
+.submerged #stage canvas.looking { cursor:grabbing !important; }
+.submerged #animal em { max-width:calc(100vw - 173px); }
+#waterline button[aria-pressed=true],#animal button[aria-expanded=true] { color:#ff916b; }
+@media(max-width:680px) {
+  #waterline em { display:none; }
+  #waterline #aquariums { padding-inline:0; }
+}
+@media(max-width:365px) {
+  #waterline #fish-control output { display:none; }
+  #waterline #fish-control { padding-inline:0; }
 }

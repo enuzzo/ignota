@@ -7,6 +7,7 @@
 //   npm run bench -- --fish 300 --scape ryuboku   select a specific planted tank
 //   npm run bench -- --fish 300 --auto --tour    follow the macro tour on both backends
 //   npm run bench -- --fish 300 --pov --scape ryuboku  ride a fish inside the tank
+//   npm run bench -- --fish 300 --view orbit --bg midnight --auto   exterior optics
 //   npm run bench -- --auto       unforced 1440x900 Retina run, paced only
 //
 // For each case it reports the frame rate the page holds on its own (display-paced, the pacer
@@ -25,11 +26,18 @@ const seed = value('seed', '4821');
 const port = Number(value('port', 4179));
 const fish = flag('fish') ? Number(value('fish', 18)) : undefined;
 const scape = value('scape', 'iwagumi');
+const view = value('view', 'front');
+const bg = value('bg', 'natural');
+if (!['front','orbit','free'].includes(view)) throw new Error('Expected --view front, orbit or free');
+if (!['natural','midnight','pelagic','opal','jade','tea','basalt'].includes(bg)) throw new Error('Invalid --bg');
+if (view !== 'front' && (flag('tour') || flag('pov'))) throw new Error('Choose either --view, --tour or --pov');
+if ((flag('view') || flag('bg')) && fish === undefined) throw new Error('Aquarium options require --fish');
 if (!['iwagumi','ryuboku','sanzon','reef'].includes(scape)) throw new Error('Invalid --scape');
 if (fish !== undefined && (!Number.isInteger(fish) || fish < 0 || fish > 300)) throw new Error('Expected --fish 0..300');
 if (flag('tour') && fish === undefined) throw new Error('The tour requires --fish');
 if (flag('pov') && (!fish || flag('tour'))) throw new Error('--pov requires fish and a separate run from --tour');
-const out = fish !== undefined ? 'bench-out/aquarium-' + scape + '-' + fish + (flag('tour') ? '-tour' : flag('pov') ? '-pov':'') : 'bench-out';
+const suffix = flag('tour') ? 'tour' : flag('pov') ? 'pov' : view;
+const out = fish !== undefined ? `bench-out/aquarium-${scape}-${fish}-${suffix}-${bg}` : 'bench-out';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const auto = flag('auto');
@@ -107,6 +115,8 @@ try {
               params.set('scape', scape);
               params.set('fish', String(fish));
               params.set('spawn', seed);
+              if (bg!=='natural') params.set('bg',bg);
+              if (view!=='front') params.set('view',view);
               if (flag('pov')) params.set('pov','');
             }
             if (!auto) params.set('tier', tier);
@@ -121,7 +131,12 @@ try {
               });
               if (population !== fish) throw new Error(`Expected ${fish} fish, got ${population}`);
             }
-            if (flag('pov') && !await page.evaluate(()=>window.__ignota.view.pilot.active)) throw new Error('Not in the water');
+            if (fish !== undefined) {
+              const camera = await page.evaluate(()=>window.__ignota.view.mode);
+              if (camera !== (flag('pov') ? 'pov' : view)) throw new Error('Unexpected camera: '+camera);
+              const screen = await page.locator('[data-bg][aria-pressed=true]').getAttribute('data-bg');
+              if (screen !== bg) throw new Error('Unexpected background: '+screen);
+            }
             if (flag('tour')) await page.evaluate(() => document.querySelector('#tour').click());
             const gaps = await watch(page, flag('tour') ? 49000 : auto ? 10000 : 5000);
             const state = await page.evaluate(() => ({ ...window.__ignota.pacer.state, backend: window.__ignota.backend(), size: window.__ignota.size() }));

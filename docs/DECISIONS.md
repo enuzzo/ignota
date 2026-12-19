@@ -537,3 +537,21 @@ archive checksum. Any scan failure or finding stops the deployment.
   contact against the terrain and occupied hardscape before moving the eye.
 - Record the [implementation, sources and checks](AQUARIUM.md), including the
   differences between measured tank behaviour and live animal studies.
+
+### 2026-12-20 | Entering a tank and photographing it
+
+- Keep Aquariums next to the specimen even for a terrestrial species. Entering a
+  layout and adding the current genome are separate actions.
+- Draw a rotating helix on a worker while the renderer starts. The dial advances
+  at initialization milestones and completes with the first rendered frame.
+  Fall back to the main thread and respect reduced motion.
+- Separate four cameras. Keep the front lens for macro photography, expose
+  an exterior orbit, and allow a free dive even in an empty tank. A pointer
+  at the edge used to keep steering. Integrate drag displacement instead.
+  Isolate the horizon from the animal's roll and remember the subject on exit.
+- Keep the lamp independent of the backing. Compare seven screens against
+  a single paused simulation. Refresh reflected plates only on a screen
+  change and compute the wetted ray length to the nearest glass boundary.
+- Break the flat sand edge with clusters of irregular graded pebbles,
+  occlusion under each deposit and a separate layer of fine grains. Keep
+  the open river course visible from the top as well as through the front.

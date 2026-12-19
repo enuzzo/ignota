@@ -1,13 +1,16 @@
 # Aquarium
 
-2026-12-19. Launch with `npm run dev` and open `/?aquarium`. The specimen finder stays at the root. Its aquarium button opens the tank. The adjacent plus adds the current aquatic genome. The bottom fish control sets the number of fish (0 through 300), recombines them, changes the quality setting and manages six additional aquatic residents. Each resident can be followed or removed. The selected label opens its original specimen link.
+Launch with `npm run dev` and open `/?aquarium`. The specimen finder stays at the root. Its Aquariums button opens four photographic layouts. The adjacent plus adds the current aquatic genome to the active tank. The bottom fish control sets the number of fish (0 through 300), recombines them, changes the quality setting and manages six additional aquatic residents. Each resident can be followed or removed. The selected resident label opens its original specimen link.
 
-The URL records the fish count, brood seed, resident IDs and light. An explicit population wins over local storage. Editing the population or lighting saves it locally. Opening a link for viewing leaves the saved population intact. The optional tier belongs to the URL. A tank link restores the genomes and lighting. It starts a fresh simulation.
+The URL records the layout, fish count, brood seed, resident IDs, light and backdrop. An explicit population wins over local storage. Editing the population, backdrop or lighting saves it locally for the current layout. Opening a link for viewing leaves the saved population intact. The optional tier, subject and camera mode belong to the URL. Each visit starts a fresh simulation. Camera position and time are transient.
 
 | View | Query |
 | --- | --- |
 | Four live layouts | `?aquarium&gallery` |
 | Field plates | `?aquarium&atlas` |
+| Backdrops, matched exposures | `?aquarium&scape=ryuboku&screens` |
+| Midnight paper and orbit | `?aquarium&scape=ryuboku&view=orbit&bg=midnight` |
+| Free camera with no fish | `?aquarium&scape=iwagumi&fish=0&view=free` |
 | Cardinal school | `?aquarium&scape=iwagumi&follow=1` |
 | Swim in the wood | `?aquarium&scape=ryuboku&fish=73&pov` |
 | Ember tetras | `?aquarium&scape=sanzon` |
@@ -18,9 +21,23 @@ The URL records the fish count, brood seed, resident IDs and light. An explicit 
 | Macro tour | `?aquarium&scape=reef&fish=18&tour` |
 | Empty reef at night on the fallback | `?aquarium&scape=reef&fish=0&stock=&light=2&webgl` |
 
-Tap a swimmer to follow it or tap a reef feature to magnify. Drag to explore, pinch or use the wheel to change the magnification. The frame control restores the full view. Portrait displays initially crop to a full-height section. The tour alternates macro subjects and the whole tank. The camera shifts the film plane while keeping its projection centre fixed in front of the glass.
+## Cameras and controls
 
-Choose a fish and use the eye or F to ride along. Moving the mouse or dragging on the right looks around. WASD and arrow keys take over propulsion. Look up or down while moving forward to change depth. On touch screens, steer with the left thumb and look with the right. Space hands the fish back to its school. Esc or F leaves the fish and 0 restores the wide view.
+The cube opens the camera and backdrop controls. A wheel, trackpad, pinch, + or - works in all four modes. The menu includes zoom controls and a saved sensitivity for looking around underwater. The grid beside the backdrop name opens seven photographs of one frozen frame. Background choices are `natural`, `midnight`, `pelagic`, `opal`, `jade`, `tea` and `basalt`. A separate lamp selects daylight, dusk or night.
+
+| Key | View | Mouse or touch |
+| --- | --- | --- |
+| 0 | Front | Tap a fish to follow or a detail to magnify. Drag the enlarged image to pan. A drag at the wide setting starts an orbit. |
+| O | Orbit | Drag around the tank. Use a second finger, Shift or the secondary mouse button to pan. Tap a fish for a moving pivot. |
+| V | Free | Drag to look. Move independently, even in an empty tank. Press V or Esc again to return. |
+| F | Fish | Use the selected animal or choose a swimming observer. Drag to look without taking over. Esc or F returns to tracking. |
+| I | Field plates | Select a living subject in the gallery. A tap on a plate label in the tank reopens the index. |
+
+Underwater, WASD or the arrows control propulsion and lateral movement. Q dives and E rises. Looking up or down while moving forward also changes depth. The left thumb drives and the right thumb looks. Pinch on the right to zoom. In a fish, Space exchanges control with the school. The viewing direction holds when the pointer reaches a screen edge. Turn rate, lens and velocity are damped in seconds. The camera retains a level horizon through a fish's banking turns. The free camera clips each small step against the terrain, glass and a solid occupancy field. It can slide along obstructions. Plant tips can brush through the lens.
+
+The front camera shifts the film plane with its projection centre fixed. Portrait initially crops to a full-height section. The orbit camera fits all eight corners, orbits a movable pivot and zooms optically once further approach would enter the glass. Underwater, visible panels get a reflected moving camera. The surface mixes the reflection with light entering the critical cone. The own fish is hidden only for the final eye view. The tour alternates macro subjects and the whole tank.
+
+See [aquascapes and the field index](AQUARIUM-NATURE.md) for planting, mineral and freshwater species references.
 
 ## From observed fish to the four reef body plans
 
@@ -53,7 +70,9 @@ Across 36 complete pods, 74 reversals sustained by all eight fish passed the lon
 
 The water light field accumulates refracted rays in a tiled density and slope texture. Moving samples of the slopes displace the caustics. Direct light, attenuation by wavelength and a depth-dependent blue fill shade the reef and animals. A 192 by 96 four-channel field receives soft projected shadows at four heights. The side glass and surface sample fixed narrow reef reflections. High quality adds live reflected images of the six large fish and additional residents. The small instanced schools do not enter those three extra passes. The surface is a wave mesh. Full fluid dynamics, refraction of each view ray and secondary bounces are outside this approximation.
 
-The small fish share three instanced draws. Culling and geometry density change with the lens while offscreen fish keep swimming. The tank retains GPU autofocus, depth of field and colour processing. It omits two shadow denoise passes. Quality starts at high and the pacer lowers resolution before changing tier. Forced tiers lock the tier only. No frame skipping or in-loop GPU readback is used.
+The small reef fish share three instanced draws. Freshwater schools batch the pose of each member into a spine texture. Culling and geometry density change with the lens while offscreen fish keep swimming. The tank retains GPU autofocus, depth of field and colour processing. It omits two shadow denoise passes. Quality starts at high and the pacer lowers resolution before changing tier. Forced tiers lock the tier only. No frame skipping or in-loop GPU readback is used.
+
+Changing the backing re-exposes the three narrow reflected plates once. The moving exterior view uses a separate thin shell with low-iron edges and a disturbed reflection of two overhead emitters. Extinction is computed from the line segment inside water. The free camera adds a three-sample estimate of scattered light in the water column. The environment and caustics are approximations for real-time rendering.
 
 ## Frame checks
 
@@ -67,6 +86,20 @@ Local Apple M4 Max, Playwright Chromium headless with Metal, 2026-12-19. The two
 | Tank, 300, medium | 1664 x 1040 | 1.7 / 3.5 | 2.4 / 3.5 |
 | Tank, 300, low | 1280 x 800 | 1.4 / 1.7 | 1.6 / 2.5 |
 
-Run `npm run bench` for the specimen, `npm run bench -- --fish 300` for the tank and `npm run bench -- --fish 300 --auto --tour` for a 49-second camera sweep per backend. The count excludes resident slots. The default tank includes Umbra as an extra resident. A physical base M2 and a phone remain unmeasured.
+Run `npm run bench` for the specimen, `npm run bench -- --fish 300` for Iwagumi and `npm run bench -- --fish 300 --scape reef --auto --tour` for a 49-second camera sweep per backend. The count excludes resident slots. The reef includes Umbra by default. A physical base M2 and a phone remain unmeasured.
 
 In the final 49-second tour, each backend held the high tier at 2304 x 1440 with scale 1.0, 60 mean fps, a 16.8 ms p99 paced interval and zero reported late frames or console errors. The measurement excludes initial loading and compilation. It does not predict sustained thermal behaviour.
+
+### Camera pass, 2026-12-20
+
+Run `node tools/aquarium-navigation.mjs http://localhost:4286/` to exercise the splash, specimen entry, paired backdrop photographs, filterable field index, camera controls, handoff to a swimmer, isolated browser storage and touch gestures. The test uses the real canvases and checks the active backend. Touch events and viewport changes are simulated.
+
+On the same M4 Max, the planted Ryuboku tank with 300 swimmers gave these results in the forced-tier bench. Browser frame intervals are measured in a second uncapped run. The two high-tier baselines before the camera work were 2.9 / 3.6 ms and 3.9 / 4.8 ms.
+
+| Tier | Pixels | WebGPU median / p95, ms | WebGL2 median / p95, ms | Paced mean, both |
+| --- | --- | --- | --- | --- |
+| High | 1945 x 1216 | 2.9 / 3.6 | 3.6 / 4.8 | 60 fps |
+| Medium | 1664 x 1040 | 2.1 / 2.6 | 3.0 / 3.7 | 60 fps |
+| Low | 1280 x 800 | 1.4 / 1.9 | 1.7 / 3.1 | 60 fps |
+
+Unforced runs measured 10 seconds after 4.5 seconds of warmup. At 2304 x 1440 and 300 fish, the three separate Ryuboku runs (`--pov`, `--view orbit --bg midnight`, `--view free --bg midnight`) each held 60 mean fps and 0% late frames for both backends. Front views of Iwagumi, Sanzon and Corallium averaged 59.9 to 60 fps with 0 to 0.2% late. The original specimen at 2160 x 1350 averaged 59.9 WebGPU and 59.7 WebGL2. All runs stayed high with scale 1.0 and zero console errors. Results exclude shader compilation on first switching modes and are specific to this computer.

@@ -6,6 +6,9 @@ subjects: sharp where the lens is focused, melting into bokeh everywhere else.
 Live: https://enuzzo.github.io/ignota/
 
 [Aquarium](https://enuzzo.github.io/ignota/?aquarium&gallery) |
+[Orbit](https://enuzzo.github.io/ignota/?aquarium&scape=ryuboku&view=orbit&bg=midnight) |
+[Free camera](https://enuzzo.github.io/ignota/?aquarium&scape=iwagumi&view=free) |
+[Backdrops](https://enuzzo.github.io/ignota/?aquarium&scape=ryuboku&screens) |
 [Swim in Ryuboku](https://enuzzo.github.io/ignota/?aquarium&scape=ryuboku&pov) |
 [Field plates](https://enuzzo.github.io/ignota/?aquarium&atlas) |
 [Controls and simulation notes](docs/AQUARIUM.md)

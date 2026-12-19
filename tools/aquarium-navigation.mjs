@@ -1,0 +1,316 @@
+// End-to-end browser checks for the specimen, gallery and living aquarium.
+// Use an isolated Chromium with a temporary profile. Playwright owns the
+// profile and sends Browser.close on shutdown, including failed test runs.
+import assert from 'node:assert/strict';
+import { readdirSync, existsSync } from 'node:fs';
+import { tmpdir, homedir } from 'node:os';
+import { join } from 'node:path';
+import { chromium } from 'playwright-core';
+
+const base = new URL(process.argv[2] || 'http://localhost:4286/');
+const clones = () => {
+  const path = join(tmpdir(), '../X');
+  return existsSync(path) ? readdirSync(path).filter((n) => n.includes('code_sign_clone')) : [];
+};
+const before = clones();
+function chromiumPath() {
+  const own = chromium.executablePath();
+  if (existsSync(own)) return own;
+  const cache = join(homedir(), 'Library/Caches/ms-playwright');
+  if (!existsSync(cache)) throw Error('No Playwright Chromium installation found');
+  return readdirSync(cache)
+    .filter((n) => /^chromium-\d+$/.test(n))
+    .sort()
+    .reverse()
+    .map((n) => join(cache, n, 'chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing'))
+    .find((p) => existsSync(p));
+}
+
+const errors = [];
+const browser = await chromium.launch({
+  headless: true,
+  executablePath: chromiumPath(),
+  args: [
+    '--headless=new',
+    '--use-mock-keychain',
+    '--enable-unsafe-webgpu',
+    '--enable-gpu',
+    '--use-angle=metal',
+    '--ignore-gpu-blocklist',
+  ],
+});
+const distance = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
+async function exercise(backend, touch) {
+  const viewport = touch ? { width: 390, height: 844 } : { width: 1130, height: 675 };
+  const page = await browser.newPage({ viewport, isMobile: touch, hasTouch: touch, locale: 'it-IT' });
+  page.setDefaultTimeout(13000);
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text());
+  });
+  await page.addInitScript(() => {
+    window.levels = [];
+    window.addEventListener(
+      'progress',
+      (event) => {
+        if (event.target?.id === 'genesis') window.levels.push(event.detail);
+      },
+      true
+    );
+    window.addEventListener(
+      'ready',
+      (event) => {
+        if (event.target?.id === 'genesis') window.levels.push(100);
+      },
+      true
+    );
+  });
+  const wait = (ms) => page.waitForTimeout(ms);
+  const click = async (selector) => (touch ? page.locator(selector).tap() : page.locator(selector).click());
+  const key = (code) => page.keyboard.press(code);
+  const hold = async (code, time = 460) => {
+    await page.keyboard.down(code);
+    await wait(time);
+    await page.keyboard.up(code);
+    await wait(230);
+  };
+  const go = async (query) => {
+    const u = new URL(query, base);
+    if (backend === 'webgl2') u.searchParams.set('webgl', '');
+    await page.goto(u.href, { waitUntil: 'domcontentloaded' });
+  };
+  const ready = async (type) => {
+    await page.waitForFunction(
+      (type) => window.__ignota && !document.getElementById('genesis') && !!window.__ignota.view === (type === 'tank'),
+      type
+    );
+    const status = await page.evaluate(() => [window.__ignota.backend(), window.levels]);
+    assert.equal(status[0], backend);
+    assert.equal(status[1].at(-1), 100);
+    assert(status[1].length >= 3 && status[1].every((v, i, a) => !i || v >= a[i - 1]));
+  };
+  const mode = async (value) => page.waitForFunction((m) => window.__ignota?.view?.mode === m, value);
+  const state = async () =>
+    page.evaluate(() => {
+      const a = window.__ignota,
+        c = a.camera(),
+        p = a.view.pilot;
+      return {
+        mode: a.view.mode,
+        forward: p.forward,
+        manual: p.manual,
+        heading: p.heading,
+        pitch: p.inclination,
+        pos: c.position.toArray(),
+        angle: c.quaternion.toArray(),
+        fov: c.fov,
+        zoom: a.view.zoom,
+        follow: new URL(location.href).searchParams.get('follow'),
+        riders: a.residents.length,
+      };
+    });
+  const library = async (pageName, n) => {
+    const dialog = page.locator('#aquatic-atlas[open][data-page="' + pageName + '"]');
+    await dialog.waitFor();
+    const plates = dialog.locator('.print');
+    assert.equal(await plates.count(), n);
+    await plates.evaluateAll((cards) => Promise.all(cards.map((b) => b.querySelector('img').decode())));
+    if (pageName !== 'atlas') assert.equal(await dialog.locator('h1').textContent(), 'SCEGLI');
+  };
+  const drag = async (sx, sy, x, y) => {
+    await page.mouse.move(sx, sy);
+    await page.mouse.down();
+    await page.mouse.move(x, y, { steps: 13 });
+    await page.mouse.up();
+    await wait(660);
+  };
+
+  try {
+    if (touch) {
+      await go('?aquarium&scape=ryuboku&pov&fish=300');
+      await ready('tank');
+      await mode('pov');
+      const ds = await page.context().newCDPSession(page);
+      const act = async (type, ...touchPoints) => ds.send('Input.dispatchTouchEvent', { type, touchPoints });
+      const finger = (id, x, y) => ({ id, x, y, force: 1, radiusX: 5, radiusY: 5 });
+      const left = finger(1, 87, 570),
+        right = finger(2, 337, 371);
+      const before = await state();
+      await act('touchStart', left);
+      await act('touchStart', left, right);
+      for (let i = 1; i <= 10; i++)
+        await act('touchMove', finger(1, left.x + i * 2, left.y - i * 6), finger(2, right.x - i * 6, right.y - i * 5));
+      await wait(440);
+      const steering = await state();
+      assert(steering.forward > 0.5 && steering.manual && distance(steering.pos, before.pos) > 0.12);
+      assert(steering.pitch > before.pitch + 0.08);
+      await act('touchEnd');
+      assert.equal((await state()).forward, 0);
+      await click('#schooling');
+      assert(!(await state()).manual);
+      await click('#inside-camera-menu');
+      await click('[data-mode="free"]');
+      await mode('free');
+      const fov = (await state()).fov;
+      await act('touchStart', finger(3, 222, 390));
+      await act('touchStart', finger(3, 222, 390), finger(4, 277, 390));
+      for (let i = 1; i <= 8; i++) await act('touchMove', finger(3, 222 - i * 3, 390), finger(4, 277 + i * 10, 390));
+      await act('touchEnd');
+      await wait(420);
+      assert((await state()).fov < fov * 0.7);
+      await click('#animal button:first-child');
+      await mode('front');
+      await click('#whole');
+      for (const width of [320, 375, 393, 430, 545, 810]) {
+        await page.setViewportSize({ width, height: 844 });
+        await page.waitForFunction(() => {
+          const items = [...document.querySelectorAll('#waterline button')].map((b) => b.getBoundingClientRect());
+          return (
+            items.length && items.every((r) => r.left >= 0 && r.right <= innerWidth + 0.5 && r.width >= 40 && r.height >= 40)
+          );
+        });
+      }
+      console.log(backend, 'two thumbs, pinch, touch controls, toolbar at six widths');
+      return;
+    }
+    await go('?biome=aquatic#100405');
+    await ready('specimen');
+    assert.equal(await page.locator('#enter-tank span').textContent(), 'Acquari');
+    assert(await page.locator('#stock-tank').isVisible());
+    await click('#enter-tank');
+    await library('gallery', 4);
+    await click('.print[data-id=ryuboku]');
+    await ready('tank');
+    assert.equal((await state()).riders, 0);
+    await click('#camera-menu');
+    await click('#backdrops');
+    await library('screens', 7);
+    await click('.print[data-id=midnight]');
+    assert.equal(new URL(page.url()).searchParams.get('bg'), 'midnight');
+    await click('#camera-menu');
+    await click('[data-mode=orbit]');
+    await mode('orbit');
+    await wait(730);
+    const angled = await state();
+    await drag(695, 334, 356, 425);
+    const moved = await state();
+    assert(distance(moved.angle, angled.angle) > 0.1);
+    await page.mouse.wheel(0, -280);
+    await wait(530);
+    assert((await state()).zoom > 1.45);
+    const dolly = await state();
+    await page.keyboard.down('Shift');
+    await drag(430, 320, 604, 340);
+    await page.keyboard.up('Shift');
+    assert(distance((await state()).pos, dolly.pos) > 0.3);
+    await key('v');
+    await mode('free');
+    const entering = await state();
+    await hold('w');
+    assert(distance((await state()).pos, entering.pos) > 0.1);
+    await drag(750, 366, 443, 286);
+    const looking = await state();
+    await page.mouse.move(2, 2);
+    await wait(470);
+    const still = await state();
+    assert(Math.abs(still.heading - looking.heading) < 0.002);
+    assert(Math.abs(still.pitch - looking.pitch) < 0.002);
+    await click('#inside-camera-menu');
+    await click('#backdrops');
+    await library('screens', 7);
+    const idle = await state();
+    await hold('ArrowRight', 260);
+    assert(distance(idle.pos, (await state()).pos) < 0.002);
+    await key('Escape');
+    await page.locator('#aquatic-atlas').waitFor({ state: 'detached' });
+    await mode('free');
+    await key('0');
+    await mode('front');
+    await wait(900);
+    const spot = await page.evaluate(() => {
+      const a = window.__ignota;
+      const position = a.school.fish
+        .find((f) => f.group.visible)
+        .group.position.clone()
+        .project(a.camera());
+      return [innerWidth * 0.5 * (position.x + 1), innerHeight * 0.5 * (1 - position.y)];
+    });
+    await page.mouse.click(...spot);
+    await page.waitForFunction(() => window.__ignota.view.tracking);
+    const picked = (await state()).follow;
+    assert(picked);
+    await key('v');
+    await mode('free');
+    await key('Escape');
+    await mode('front');
+    assert.equal((await state()).follow, picked);
+    await click('#onboard');
+    await mode('pov');
+    await wait(360);
+    const ride = await state();
+    await page.mouse.move(535, 283);
+    await page.mouse.wheel(0, -270);
+    await drag(535, 283, 320, 341);
+    const look = await state();
+    assert(look.fov < ride.fov * 0.85 && !look.manual, JSON.stringify({ride, look}));
+    await page.mouse.move(1127, 290);
+    await wait(480);
+    assert(Math.abs((await state()).heading - look.heading) < 0.002);
+    await hold('ArrowLeft');
+    assert((await state()).manual);
+    await key('Space');
+    assert(!(await state()).manual);
+    await key('Escape');
+    assert.equal((await state()).follow, picked);
+    await key('0');
+    await click('#index-control');
+    await library('atlas', 24);
+    await click('nav [data-id=bed]');
+    await click('.print[data-id=quartz]');
+    assert.equal(new URL(page.url()).searchParams.get('focus'), 'quartz');
+    await key('0');
+    await click('#waterline button:first-child');
+    await ready('specimen');
+    await click('#stock-tank');
+    await ready('tank');
+    assert.equal((await state()).riders, 1);
+    assert.equal(new URL(page.url()).searchParams.get('stock'), '100405');
+    await click('#aquariums');
+    await library('gallery', 4);
+    await click('.print[data-id=iwagumi]');
+    await ready('tank');
+    await click('#aquariums');
+    await library('gallery', 4);
+    await click('.print[data-id=ryuboku]');
+    await ready('tank');
+    assert.equal((await state()).riders, 1);
+    assert.equal(new URL(page.url()).searchParams.get('bg'), 'midnight');
+    await go('?aquarium&scape=reef&fish=0&stock=&view=orbit');
+    await ready('tank');
+    assert(await page.locator('#fish-view').isDisabled());
+    await key('f');
+    await mode('orbit');
+    await key('v');
+    await mode('free');
+    await hold('q', 390);
+    const down = await state();
+    await hold('e', 500);
+    assert((await state()).pos[1] > down.pos[1] + 0.08);
+    console.log(backend, 'splash, gallery, screens, orbit, free, follow, POV, atlas, residents, empty reef');
+  } finally {
+    await page.close();
+  }
+}
+
+try {
+  for (const backend of ['webgpu', 'webgl2']) {
+    if (process.argv[3] && process.argv[3] !== backend) continue;
+    for (const touch of [false, true]) await exercise(backend, touch);
+  }
+} finally {
+  await browser.close();
+  const extra = clones().filter((n) => !before.includes(n));
+  if (extra.length) console.warn('New code_sign_clone:', extra);
+  if (errors.length) console.error(errors.slice(0, 3));
+}
+assert.deepEqual(errors, []);

@@ -14,20 +14,15 @@
     #genesis {
       position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center;
       background: radial-gradient(ellipse at 50% 44%, #12272c, #0a1116 42%, #070a0e 80%);
-      color: #9ac5c4; flex-direction: column; transition: opacity .68s ease;
+      color: #9ac5c4; flex-direction: column; transition: opacity .48s ease .14s;
     }
     #genesis.ready { opacity: 0; pointer-events: none; }
-    #genesis svg { width: min(76vw, 48vh, 320px); height: auto; overflow: visible; }
+    #dial { width: min(76vw, 48vh, 320px); position: relative; aspect-ratio: 1; }
+    #dial svg, #helix { position: absolute; inset: 0; width: 100%; height: 100%; }
     #genesis span { font: italic clamp(26px, 4vh, 36px) Georgia, serif; color: #f2e8d6; margin: 3vh 0 16px; }
     #genesis small { font: 10px monospace; letter-spacing: .42em; padding-left: .42em; }
     #genesis button { margin-top: 16px; color: inherit; background: transparent; padding: 12px 24px; border: 1px solid; }
-    #helix { animation: coil 5s linear infinite; }
-    #orbit { animation: precess 22s linear infinite; }
-    @keyframes coil { to { transform: translateY(-120px); } }
-    @keyframes precess { from { transform: rotate(35deg); } to { transform: rotate(395deg); } }
-    #genesis.failed g { animation: none; }
     @media (prefers-reduced-motion: reduce) {
-      #genesis g { animation: none; }
       #genesis { transition: none; }
     }
   </style>
@@ -35,67 +30,156 @@
 <body>
   <!-- Keep first paint independent of the renderer, network fonts and module downloads. -->
   <div id="genesis" role="status">
-    <svg viewBox="-150 -150 300 300" aria-hidden="true" fill="none" stroke="currentColor" stroke-width=".75">
-      <defs>
-        <linearGradient id="fade" x2="0" y2="1">
-          <stop stop-color="white" stop-opacity="0"/>
-          <stop offset=".19" stop-color="white"/>
-          <stop offset=".81" stop-color="white"/>
-          <stop offset="1" stop-color="white" stop-opacity="0"/>
-        </linearGradient>
-        <mask id="window" maskUnits="userSpaceOnUse" x="-55" y="-120" width="110" height="240">
-          <rect x="-55" y="-120" width="110" height="240" fill="url(#fade)" stroke="none"/>
-        </mask>
-      </defs>
-      <circle r="104" opacity=".24"/>
-      <circle r="110" stroke-dasharray="1 4.4" opacity=".45"/>
-      <circle r="79" opacity=".12"/>
-      <path d="M-137 0h72m130 0h72M0-147v26m0 242v26" opacity=".48"/>
-      <path d="M-110 0l6-4 6 4-6 4zM98 0l6-4 6 4-6 4zM-4-132l4-7 4 7m-8 0h8M-4 132l4 7 4-7z"/>
-      <g id="orbit" stroke="#edcfa0">
-        <circle cy="-104" r="4" fill="#101b20"/><circle cy="104" r="2" fill="#edcfa0"/>
-        <path d="M-54-96a110 110 0 0 1 108 0M-54 96a110 110 0 0 0 108 0"/>
-      </g>
-      <g mask="url(#window)"><g id="helix" stroke="none"></g></g>
-    </svg>
-    <span>Building life…</span>
+    <div id="dial" role="progressbar" aria-labelledby="genesis-label" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <svg viewBox="-150 -150 300 300" aria-hidden="true" fill="none" stroke="currentColor" stroke-width=".8">
+        <circle r="108" stroke-width="1.4" opacity=".25"/>
+        <circle r="116" pathLength="120" stroke-dasharray=".18 .82" stroke-width="3.4" opacity=".55"/>
+        <circle r="81" opacity=".11"/>
+        <path d="M-138 0h72m132 0h72M0-144v19m0 250v19" opacity=".45"/>
+        <path d="M-126 0l-5-3-5 3 5 3zM126 0l5-3 5 3-5 3zM-4-134l4 7 4-7zm0 268 4-7 4 7z"/>
+      </svg>
+      <canvas id="helix" width="640" height="640" aria-hidden="true"></canvas>
+    </div>
+    <span id="genesis-label">Building life…</span>
     <small>VITA IGNOTA</small>
     <button hidden onclick="location.reload()">Retry</button>
   </div>
   <script>
     (() => {
       const loader = document.getElementById('genesis');
-      const helix = document.getElementById('helix');
-      // One extra pitch makes the translation seamless. Depth controls bead size and light.
-      let beads = '';
-      for (let i = -40; i < 80; i++) {
-        const angle = i * Math.PI / 20;
-        const x = 33 * Math.sin(angle);
-        const y = i * 3;
-        if (i % 4 === 0) {
-          for (let n = -5; n <= 5; n++) {
-            beads += `<circle cx="${(x*n/6).toFixed(2)}" cy="${y}" r=".65" fill="#f7dfbb" opacity=".42"/>`;
+      const dial = document.getElementById('dial');
+      const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+      let canvas = document.getElementById('helix');
+      let progress = 6, worker, source, local, finished = false;
+
+      // Independent of three.js. Each base pair stays at its axial position.
+      // Rotate its ends in depth, then project and light the nearer strand.
+      function animate(canvas, initial) {
+        const c = canvas.getContext('2d');
+        const tau = 2 * Math.PI, top = -tau / 4;
+        const ink = ['#a6fff1', '#ffe0ac'];
+        const start = performance.now();
+        let now = start, target = 0, value = 0, frame = 0, still = false;
+        c.setTransform(canvas.width / 300, 0, 0, canvas.height / 300, canvas.width / 2, canvas.height / 2);
+        c.lineCap = 'round';
+        function point(x, y, r, color, alpha) {
+          c.globalAlpha = alpha;
+          c.fillStyle = color;
+          c.beginPath();
+          c.arc(x, y, r, 0, tau);
+          c.fill();
+        }
+        function draw(t) {
+          c.clearRect(-150, -150, 300, 300);
+          const dt = Math.max(0, t - now);
+          now = t;
+          // Only interpolate completed stages. A stalled request leaves the arc in place.
+          value = still ? target : value + (target - value) * (1 - Math.exp(-dt / (target === 100 ? 46 : 130)));
+          if (target - value < .15) value = target;
+          const end = top + tau * value / 100;
+          c.globalAlpha = 1;
+          c.lineWidth = 1.85;
+          c.strokeStyle = '#ff8965';
+          c.beginPath();
+          c.arc(0, 0, 108, top, end);
+          c.stroke();
+          const x = 108 * Math.cos(end), y = 108 * Math.sin(end);
+          point(x, y, 7, '#ff7856', .14);
+          point(x, y, 3.2, '#ff8965', 1);
+          point(x, y, 1.6, '#fff0d3', 1);
+          const phase = still ? .72 : .72 + (t - start) * tau / 3100;
+          for (let i = -36; i <= 36; i++) {
+            const y = i * 2.88, a = phase + i * tau / 42;
+            const fade = Math.min(1, (36 - Math.abs(i)) / 8);
+            const u = Math.sin(a), v = Math.cos(a);
+            if (i % 4 === 0) {
+              for (let j = -6; j <= 6; j++) {
+                const k = j / 7, depth = v * k, scale = 1 / (1 - .075 * depth);
+                point(35*u*k*scale, y*scale, .75 + .21*depth, '#f2eee1', (.5+.19*depth)*fade*Math.abs(u));
+              }
+            }
+            for (let j = 0; j < 2; j++) {
+              const side = (v < 0) === (j === 0) ? 1 : -1;
+              const d = .5 + .5 * v * side, scale = 1 / (1 - .075 * v * side);
+              const bx = 35 * u * side * scale, by = y * scale;
+              const r = .92 + 1.13 * d, color = ink[+(side < 0)];
+              point(bx, by, r * 2.2, color, .065 * d * fade);
+              point(bx, by, r, color, (.22 + .77*d) * fade);
+              point(bx - .41, by - .62, .67, '#fff', .87 * d * fade);
+            }
           }
+          frame = still ? 0 : requestAnimationFrame(draw);
         }
-        for (const side of [-1, 1]) {
-          const depth = (1 + side * Math.cos(angle)) / 2;
-          const radius = (.78 + 1.05 * depth).toFixed(2);
-          const tint = side > 0 ? '#adfff2' : '#ffe2b8';
-          beads += `<circle cx="${(x*side).toFixed(2)}" cy="${y}" r="${radius}" fill="${tint}" opacity="${(.26+.74*depth).toFixed(2)}"/>`;
+        function update(state) {
+          cancelAnimationFrame(frame);
+          if (state.stop) return;
+          target = state.progress;
+          still = state.reduce;
+          draw(performance.now());
         }
+        update(initial);
+        return update;
       }
-      helix.innerHTML = beads;
+
+      function sync() {
+        dial.setAttribute('aria-valuenow', String(progress));
+        const state = { progress, reduce: reduce.matches };
+        if (worker) worker.postMessage(state);
+        else local?.(state);
+      }
+      function stop() {
+        worker?.terminate();
+        if (source) URL.revokeObjectURL(source);
+        local?.({ stop: true });
+        reduce.removeEventListener('change', sync);
+      }
+      function fallback() {
+        if (finished || local) return;
+        worker?.terminate();
+        worker = null;
+        const fresh = canvas.cloneNode();
+        canvas.replaceWith(fresh);
+        canvas = fresh;
+        local = animate(canvas, { progress, reduce: reduce.matches });
+      }
+      // Keep painting while a shader compiles or the hardscape is triangulated.
+      try {
+        if (!canvas.transferControlToOffscreen) fallback();
+        else {
+          const script = 'onmessage = e => { const update = (' + animate + ')(e.data.canvas,e.data); onmessage = e => update(e.data); }';
+          source = URL.createObjectURL(new Blob([script], { type: 'text/javascript' }));
+          worker = new Worker(source);
+          worker.onerror = e => { e.preventDefault(); fallback(); };
+          const surface = canvas.transferControlToOffscreen();
+          worker.postMessage({ canvas: surface, progress, reduce: reduce.matches }, [surface]);
+        }
+      } catch { fallback(); }
+      reduce.addEventListener('change', sync);
+      sync();
       function failed(event) {
-        if (event.target !== window && event.target.tagName !== 'SCRIPT') return;
+        if (finished || (event.target !== window && event.target?.tagName !== 'SCRIPT')) return;
+        finished = true;
+        stop();
         loader.querySelector('span').textContent = 'Unable to start';
         loader.querySelector('button').hidden = false;
+        dial.removeAttribute('role');
+        dial.removeAttribute('aria-valuenow');
         loader.classList.add('failed');
       }
       window.addEventListener('error', failed, true);
+      loader.addEventListener('progress', event => {
+        if (finished) return;
+        progress = Math.max(progress, Math.min(99, event.detail));
+        sync();
+      });
       loader.addEventListener('ready', () => {
+        if (finished) return;
+        finished = true;
+        progress = 100;
+        sync();
         window.removeEventListener('error', failed, true);
         loader.classList.add('ready');
-        setTimeout(() => loader.remove(), 740);
+        setTimeout(() => { stop(); loader.remove(); }, reduce.matches ? 0 : 660);
       }, { once: true });
     })();
   </script>
@@ -168,10 +252,14 @@
     <button id="link" aria-label="Copy link" title="Copy link to this creature (L)"><kbd>Copy link <i>L</i></kbd><span class="g"><svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></span></button>
   </nav>
 
-  <nav id="tank-entry" class="chrome" aria-label="Aquarium">
-    <button id="enter-tank" title="Aquarium" aria-label="Aquarium">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h20v12l-2 2H4l-2-2zM2 9q2.5-2 5 0t5 0 5 0 5 0M8 14q4-4 8 0-4 4-8 0l-2-1v2Z"/></svg>
-      <span>Aquarium</span>
+  <nav id="tank-entry" class="chrome" aria-label="Aquariums">
+    <button id="enter-tank" title="Aquariums">
+      <svg viewBox="0 0 30 26" aria-hidden="true">
+        <path d="M2 3v18.5h26V3M6 23.5h18M2 6c4-3.5 8 3.5 13 0s9 3.5 13 0"/>
+        <path class="swimmer" d="M10.5 14c4.5-5.8 10.3-3.4 12.5 0-2.2 3.4-8 5.8-12.5 0L7 17v-6z"/>
+        <circle cx="19.5" cy="13.5" r=".9" fill="currentColor" stroke="none"/>
+      </svg>
+      <span>Aquariums</span>
     </button>
     <button id="stock-tank" hidden aria-label="Add to aquarium">+</button>
   </nav>

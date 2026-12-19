@@ -239,6 +239,17 @@ function sediment() {
       const a = sand.vertex(x, y, z, 0.62 * light, 0.61 * light, 0.58 * light + 0.024 * (1 - light));
       if (i && k) sand.faces.push(a - nx - 2, a - 1, a, a - nx - 2, a, a - nx - 1);
     }
+  // Close the soil apron on the other three panes for the rotating view.
+  for (const side of [-1,0,1]) {
+    const n=side?nz:nx;
+    for (let i=0;i<=n;i++) {
+      const x=side?side*6:6-i*12/n, z=side?side*(2.5-5*i/n):-2.5;
+      const light=.24*exposure(x,bed(x,z),z);
+      const a=sand.vertex(x,bed(x,z),z,light,light*.978,light*.921);
+      sand.vertex(x,-2.708,z,.024,.021,.018);
+      if(i)sand.faces.push(a-2,a-1,a,a-1,a+1,a);
+    }
+  }
   // Small broken shells and grains of basalt, each with its own silhouette.
   for (let k = 0; k < 1250; k++) {
     const x = unitAt(12, k) * 11.93 - 5.965,

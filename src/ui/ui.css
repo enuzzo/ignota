@@ -393,13 +393,15 @@ body.full #full .out { display: inline; }
 }
 #tank-entry button { min-width: 44px; height: 44px; }
 #enter-tank { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 11px; }
-#enter-tank svg { width: 21px; fill: none; stroke: currentColor; stroke-width: 1.35; stroke-linejoin: round; }
-#enter-tank span { font-size: 11px; }
+#enter-tank svg { width: 27px; fill: none; stroke: currentColor; stroke-width: 1.45; stroke-linejoin: round; stroke-linecap: round; }
+#enter-tank .swimmer { stroke: #ff8561; }
+#enter-tank span { font-size: 12px; }
 #stock-tank { border-left: 1px solid #ffffff47; color: #ff987b; font-size: 21px; }
 #stock-tank:disabled { opacity: .45; }
 #tank-entry button:hover { background: #fff2; }
 @media (max-width: 900px) {
   #tank-entry { flex-direction: column; }
-  #enter-tank span { display: none; }
-  #stock-tank { border-left: none; border-top: 1px solid #ffffff47; }
+  #enter-tank { flex-direction: column; gap: 2px; height: 55px; padding: 0 6px; }
+  #enter-tank span { font-size: 10px; }
+  #stock-tank { width: 100%; border-left: none; border-top: 1px solid #ffffff47; }
 }

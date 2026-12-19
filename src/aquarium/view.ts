@@ -1,4 +1,5 @@
-import { Group, MathUtils, PerspectiveCamera, Vector2, Vector3 } from 'three/webgpu';
+import { Box3, Group, MathUtils, PerspectiveCamera, Ray, Vector2, Vector3 } from 'three/webgpu';
+import { Turntable } from './orbit';
 import { Pilot, swimInput, type Habitat } from './pilot';
 import type { Plate } from './plates';
 import type { Genome } from '../genome/genome';
@@ -18,8 +19,8 @@ export function viewfinder(
   camera: PerspectiveCamera,
   canvas: HTMLCanvasElement,
   population: () => Animal[],
-  select: (target?: Animal, inside?: boolean, manual?: boolean, plate?:Plate) => void,
-  habitat:Habitat,
+  select: (target?: Animal, inside?: boolean, manual?: boolean, plate?: Plate) => void,
+  habitat: Habitat,
   distance = 15
 ) {
   const front = distance - 2.5;
@@ -30,78 +31,149 @@ export function viewfinder(
     screen = new Vector3();
   let zoom = aspect() < 1 ? height() / 6.8 : 1,
     target = zoom;
-  let tracking: Animal | undefined, subject:Plate|undefined;
-  const maximum = () => height() / .365;
+  let tracking: Animal | undefined, subject: Plate | undefined;
+  const maximum = () => height() / 0.365;
   const pilot = new Pilot(habitat);
-  const forward = new Vector3(), eye = new Vector3();
-  const input = swimInput(canvas,pilot,manual=>select(tracking,true,manual));
-  function surface() {
-    if(!pilot.active)return;
+  const orbit = new Turntable();
+  let bookmark: { animal?: Animal; plate?: Plate } | undefined;
+  const mode = () => (pilot.free ? 'free' : pilot.active ? 'pov' : orbit.active ? 'orbit' : 'front');
+  const forward = new Vector3(),
+    eye = new Vector3();
+  const input = swimInput(canvas, pilot, (manual) => select(tracking, true, manual));
+  function aboard() {
+    fingers.clear();
+    start = undefined;
+    camera.clearViewOffset();
+    camera.near = 0.014;
+    camera.far = 19;
+    post.subjectDistance.value = 2.8;
+    post.occlusionReach.value = 0.042;
+    select(tracking, true, pilot.manual);
+  }
+  function explore() {
+    if (pilot.free) return;
+    const origin = new Vector3(0, 0.17, 2.29);
+    let yaw = Math.PI / 2,
+      pitch = -0.104;
+    if (pilot.active || orbit.active) {
+      camera.getWorldDirection(forward);
+      const box = new Box3(new Vector3(-5.8, -2.2, -2.29), new Vector3(5.8, 2.44, 2.29));
+      const from = pilot.active ? camera.position : new Ray(camera.position, forward).intersectBox(box, new Vector3());
+      if (from && from.y > habitat.bed(from.x, from.z) + 0.094 && habitat.gap(from.x, from.y, from.z, 0.09) > 0.084) {
+        origin.copy(from);
+        yaw = Math.atan2(-forward.z, forward.x);
+        pitch = Math.asin(clamp(forward.y, -1, 1));
+      }
+    }
     input.clear();
-    pilot.board();
-    camera.position.set(0,0,distance);
-    camera.rotation.set(0,0,0);
-    camera.near=distance-5; camera.far=distance+6;
-    post.subjectDistance.value=distance;
-    post.occlusionReach.value=.18/distance;
+    bookmark = { animal: tracking, plate: subject };
+    tracking = undefined;
+    subject = undefined;
+    pilot.explore(origin, yaw, pitch);
+    aboard();
+  }
+  function rotate(posed = true) {
+    surface();
+    if (orbit.active) return;
+    orbit.start(distance, centre.x, centre.y, zoom, posed);
+    if (tracking) orbit.focus(tracking.group.position, target);
+    subject = undefined;
+    canvas.style.cursor = 'grab';
     select(tracking);
+  }
+  function flatten() {
+    if (!orbit.active) return;
+    orbit.active = false;
+    camera.position.set(0, 0, distance);
+    camera.rotation.set(0, 0, 0);
+    camera.near = distance - 5;
+    camera.far = distance + 6;
+    post.subjectDistance.value = distance;
+    post.occlusionReach.value = 0.18 / distance;
+    canvas.style.cursor = '';
+    select(tracking);
+  }
+  function surface() {
+    if (!pilot.active) return;
+    input.clear();
+    if (pilot.free && bookmark) {
+      tracking = bookmark.animal?.group.visible ? bookmark.animal : undefined;
+      subject = bookmark.plate;
+      bookmark = undefined;
+    }
+    pilot.board();
+    camera.position.set(0, 0, distance);
+    camera.rotation.set(0, 0, 0);
+    camera.near = distance - 5;
+    camera.far = distance + 6;
+    post.subjectDistance.value = distance;
+    post.occlusionReach.value = 0.18 / distance;
+    select(tracking, false, false, subject);
   }
   function lookout() {
     // For a quick dive choose a trailing fish looking into the school.
     // A specimen explicitly selected by the owner always has priority.
-    let score=-Infinity, observer:Animal|undefined;
-    for(const a of population()) {
-      if(!a.group.visible || !a.genome.plan.pisces)continue;
-      const p=a.group.position;
-      const facing=Math.cos(a.group.rotation.y);
-      const value=p.z - .83*facing*p.x +.68*p.y-.29*Math.abs(p.y-.71);
-      if(value>score){score=value;observer=a}
+    let score = -Infinity,
+      observer: Animal | undefined;
+    for (const a of population()) {
+      if (!a.group.visible || !a.genome.plan.pisces) continue;
+      const p = a.group.position;
+      const facing = Math.cos(a.group.rotation.y);
+      const value = p.z - 0.83 * facing * p.x + 0.68 * p.y - 0.29 * Math.abs(p.y - 0.71);
+      if (value > score) {
+        score = value;
+        observer = a;
+      }
     }
     return observer;
   }
-  function dive(animal?:Animal) {
-    if(pilot.active) { surface(); return; }
+  function dive(animal?: Animal) {
+    if (pilot.active) {
+      surface();
+      return;
+    }
     const fish = animal ?? (tracking?.genome.plan.pisces ? tracking : lookout());
-    if(!fish || !fish.genome.plan.pisces || !fish.group.visible)return;
-    if(fish!==tracking)follow(fish);
+    if (!fish || !fish.genome.plan.pisces || !fish.group.visible) return;
+    if (fish !== tracking) follow(fish);
     pilot.board(fish);
-    pilot.elevation=-.138;
-    camera.clearViewOffset();
-    camera.near=.014;
-    camera.far=19;
-    post.subjectDistance.value=2.8;
-    post.occlusionReach.value=.042;
-    select(fish,true,false);
+    aboard();
   }
   function release() {
-    if(!pilot.active)return;
+    if (!pilot.active || pilot.free) return;
     input.clear();
-    if(pilot.manual) pilot.school();
+    if (pilot.manual) pilot.school();
     else pilot.take();
-    select(tracking,true,pilot.manual);
+    select(tracking, true, pilot.manual);
   }
-  function swimmingEye(dt:number) {
-    const g=pilot.target!.group;
-    const aspectRatio=aspect();
-    const yaw=pilot.heading, pitch=pilot.inclination;
-    const h=Math.cos(pitch);
-    forward.set(h*Math.cos(yaw),Math.sin(pitch),-h*Math.sin(yaw));
-    eye.set(.341,.026,0).multiplyScalar(g.scale.x).applyQuaternion(g.quaternion).add(g.position);
-    eye.x=clamp(eye.x,-5.94,5.94);
-    eye.z=clamp(eye.z,-2.44,2.44);
-    eye.y=clamp(eye.y,-2.45,2.61);
+  function swimmingEye(dt: number) {
+    const g = pilot.target?.group;
+    const aspectRatio = aspect();
+    const yaw = pilot.heading,
+      pitch = pilot.inclination;
+    const h = Math.cos(pitch);
+    forward.set(h * Math.cos(yaw), Math.sin(pitch), -h * Math.sin(yaw));
+    if (g) {
+      const c = Math.cos(pilot.pitch);
+      eye
+        .set(c * Math.cos(pilot.yaw), Math.sin(pilot.pitch) + 0.054, -c * Math.sin(pilot.yaw))
+        .multiplyScalar(g.scale.x * 0.31)
+        .add(g.position);
+    } else eye.copy(pilot.position);
+    eye.x = clamp(eye.x, -5.94, 5.94);
+    eye.z = clamp(eye.z, -2.44, 2.44);
+    eye.y = clamp(eye.y, -2.45, 2.61);
     camera.position.copy(eye);
     camera.lookAt(eye.add(forward));
-    if(!reduced.matches)camera.rotateZ(pilot.roll*.29);
-    camera.fov=clamp(77-18*(aspectRatio-1),58,89);
-    camera.aspect=aspectRatio;
+    const field = clamp(73 - 16 * (aspectRatio - 1), 54, 84);
+    camera.fov = (2 * Math.atan(Math.tan((Math.PI * field) / 360) / pilot.lens) * 180) / Math.PI;
+    camera.aspect = aspectRatio;
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
-    post.trackedDepth.value=1.1;
-    post.macro.value=0;
-    lensUniforms.blur.value=frameHeight()*.00125;
-    post.maxRadius.value=Math.min(16,frameHeight()*.015);
-    zoom+= (target-zoom)*(1-Math.exp(-dt*9));
+    post.trackedDepth.value = pilot.free ? 0 : 1.1;
+    post.macro.value = 0;
+    lensUniforms.blur.value = frameHeight() * 0.00125;
+    post.maxRadius.value = Math.min(16, frameHeight() * 0.015);
+    zoom += (target - zoom) * (1 - Math.exp(-dt * 9));
   }
   let lastAspect = aspect(),
     lastHeight = height();
@@ -114,19 +186,21 @@ export function viewfinder(
   function track(animal?: Animal) {
     surface();
     if (tracking !== animal || subject) select(animal);
-    subject=undefined;
+    subject = undefined;
     tracking = animal;
   }
   function reset() {
     track();
+    flatten();
     target = 1;
     goal.set(0, 0);
   }
   function magnify(factor: number, x = innerWidth / 2, y = innerHeight / 2) {
-    if(pilot.active)return;
+    if (pilot.active) return pilot.magnify(factor);
+    if (orbit.active) return orbit.magnify(factor, x, y, !!tracking);
     const next = clamp(target * factor, 1, maximum());
     if (next === 1) return reset();
-    if(subject && !tracking && (x!==innerWidth/2||y!==innerHeight/2))track();
+    if (subject && !tracking && (x !== innerWidth / 2 || y !== innerHeight / 2)) track();
     const shift = (height() * (1 / target - 1 / next)) / innerHeight;
     if (!tracking) goal.set(goal.x + (x - innerWidth / 2) * shift, goal.y - (y - innerHeight / 2) * shift);
     target = next;
@@ -139,7 +213,10 @@ export function viewfinder(
       if (!a.group.visible) continue;
       const p = a.group.position;
       screen.copy(p).project(camera);
-      const r = ((((a.group.scale.x * front) / (distance - p.z)) * zoom) / height()) * innerHeight;
+      if (screen.z > 1 || screen.z < -1) continue;
+      const r = orbit.active
+        ? (a.group.scale.x * innerHeight) / (2 * Math.tan((camera.fov * Math.PI) / 360) * camera.position.distanceTo(p))
+        : ((((a.group.scale.x * front) / (distance - p.z)) * zoom) / height()) * innerHeight;
       const dx = (screen.x + 1) * innerWidth * 0.5 - x,
         dy = (1 - screen.y) * innerHeight * 0.5 - y;
       const score = Math.hypot(dx / Math.max(15, 0.53 * r), dy / Math.max(15, 0.31 * r));
@@ -154,12 +231,14 @@ export function viewfinder(
     track(animal);
     const span = animal.genome.plan.pisces ? Math.max(0.89, 1.18 / aspect()) : 1.54 / Math.min(1, aspect());
     target = clamp(height() / (animal.group.scale.x * span), 1.2, maximum());
+    if (orbit.active) orbit.focus(animal.group.position, target);
   }
   function tap(x: number, y: number) {
     const animal = pick(x, y);
     if (animal && animal !== tracking) return follow(animal);
     if (tracking) return reset();
     track();
+    if (orbit.active) return magnify(1.8, x, y);
     const scale = height() / zoom / innerHeight;
     goal.set(centre.x + (x - innerWidth / 2) * scale, centre.y - (y - innerHeight / 2) * scale);
     target = clamp(Math.max(height() / 2.4, zoom * 1.85), 1, maximum());
@@ -167,30 +246,46 @@ export function viewfinder(
   }
   const fingers = new Map<number, Vector2>();
   let start: Vector2 | undefined;
+  let panning = false;
   const pinch = () => {
     const [a, b] = fingers.values();
     return Math.max(1, a.distanceTo(b));
   };
   canvas.onpointerdown = (e) => {
+    panning = e.button !== 0 || e.shiftKey || e.altKey;
     canvas.setPointerCapture(e.pointerId);
     fingers.set(e.pointerId, new Vector2(e.clientX, e.clientY));
-    start = fingers.size === 1 ? new Vector2(e.clientX, e.clientY) : undefined;
+    start = fingers.size === 1 && !panning ? new Vector2(e.clientX, e.clientY) : undefined;
   };
   canvas.onpointermove = (e) => {
     const last = fingers.get(e.pointerId);
     const x = e.clientX,
       y = e.clientY;
     if (!last) {
-      canvas.style.cursor = pick(x, y) ? 'pointer' : zoom > 1.01 ? 'grab' : 'zoom-in';
+      canvas.style.cursor = pick(x, y) ? 'pointer' : orbit.active || zoom > 1.01 ? 'grab' : 'zoom-in';
       return;
     }
     if (fingers.size === 2) {
       const distance = pinch();
+      if (orbit.active) {
+        if (tracking) track();
+        orbit.pan((x - last.x) * 0.5, (y - last.y) * 0.5);
+      }
       last.set(x, y);
       const [a, b] = fingers.values();
       magnify(pinch() / distance, (a.x + b.x) / 2, (a.y + b.y) / 2);
     } else if (fingers.size === 1 && (!start || Math.hypot(x - start.x, y - start.y) > 5)) {
       start = undefined;
+      if (!orbit.active && !tracking && target <= 1.01 && !panning) rotate(false);
+      if (orbit.active) {
+        if (panning) {
+          if (tracking) track();
+          orbit.pan(x - last.x, y - last.y);
+        } else orbit.rotate(x - last.x, y - last.y);
+        canvas.style.cursor = 'grabbing';
+        last.set(x, y);
+        return;
+      }
       track();
       const scale = height() / target / innerHeight;
       goal.x -= (x - last.x) * scale;
@@ -200,6 +295,7 @@ export function viewfinder(
     }
   };
   canvas.onpointerup = (e) => {
+    if (orbit.active) canvas.style.cursor = 'grab';
     fingers.delete(e.pointerId);
     if (start) tap(e.clientX, e.clientY);
     start = undefined;
@@ -208,11 +304,17 @@ export function viewfinder(
     fingers.delete(e.pointerId);
     start = undefined;
   };
+  canvas.onlostpointercapture = canvas.onpointercancel;
+  canvas.oncontextmenu = (e) => e.preventDefault();
   canvas.addEventListener(
     'wheel',
     (e) => {
       e.preventDefault();
-      magnify(Math.exp(-clamp(e.deltaY * (e.deltaMode ? 16 : 1) * (e.ctrlKey ? 0.012 : 0.0028), -0.52, 0.52)), e.clientX, e.clientY);
+      magnify(
+        Math.exp(-clamp(e.deltaY * (e.deltaMode ? 16 : 1) * (e.ctrlKey ? 0.012 : 0.0028), -0.52, 0.52)),
+        e.clientX,
+        e.clientY
+      );
     },
     { passive: false }
   );
@@ -228,20 +330,25 @@ export function viewfinder(
     reset,
     follow,
     dive,
+    rotate,
+    explore,
+    get mode() {
+      return mode();
+    },
     release,
     surface,
     pilot,
-    navigate(dt:number) {
-      if(!pilot.active)return;
-      if(!pilot.target?.group.visible) return reset();
-      input.step(dt);
-      pilot.step(dt,population());
+    navigate(dt: number) {
+      if (!pilot.active) return;
+      if (!pilot.free && !pilot.target?.group.visible) return reset();
+      pilot.step(dt, population());
     },
     magnify,
-    examine(x: number, y: number, z: number, span: number, plate?:Plate) {
+    examine(x: number, y: number, z: number, span: number, plate?: Plate) {
       track();
-      subject=plate;
-      if(plate)select(undefined,false,false,plate);
+      flatten();
+      subject = plate;
+      if (plate) select(undefined, false, false, plate);
       goal.set(x, y).multiplyScalar(front / (distance - z));
       target = clamp(height() / span, 1, maximum());
       constrain(goal, target);
@@ -253,7 +360,11 @@ export function viewfinder(
       return zoom;
     },
     update(dt: number) {
-      if(pilot.active)return swimmingEye(dt);
+      if (pilot.active) return swimmingEye(dt);
+      if (orbit.active) {
+        zoom = orbit.update(camera, dt, height(), reduced.matches, tracking?.group.position);
+        return;
+      }
       const h = height(),
         k = reduced.matches ? 1 : 1 - Math.exp(-dt * 9);
       if (lastAspect !== aspect()) {

@@ -1,5 +1,5 @@
 import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, Vector3 } from 'three/webgpu';
-import { float, positionWorld, smoothstep, texture, uniform, vec2, vec3 } from 'three/tsl';
+import { cameraPosition, float, positionWorld, smoothstep, texture, uniform, vec2, vec3 } from 'three/tsl';
 import { shadeAt } from './penumbra';
 import type { N } from '../tsl';
 
@@ -72,6 +72,16 @@ function focusMap() {
 
 export const ripples = focusMap();
 const t = seconds as N;
+
+// Clip the segment from this point to the eye at its first water boundary.
+// This is independent of lens extension, even when looking down from above.
+export function wetDistance(p: N): N {
+  const toEye = (cameraPosition as N).sub(p);
+  const edge = vec3(6, 2.7, 2.5).sub(p.mul(toEye.sign())).max(0);
+  const exit = edge.div(toEye.abs().max(.00001));
+  return exit.x.min(exit.y).min(exit.z).min(1).mul(toEye.length());
+}
+
 export function shimmer(uv: N): N {
   const a = ripples.sample(uv.add(t.mul(vec2(0.018, -0.023))));
   const b = ripples.sample(
@@ -103,7 +113,7 @@ export function illuminate(base: N, normal: N, receiver = false): N {
   const radiance = vec3(0.19, 0.238, 0.365)
     .add(direct.mul(vec3(1.19, 1.14, 1.09)))
     .add(rim.mul(vec3(0.42, 0.54, 0.69)));
-  const path = float(2.5).sub(p.z).max(0);
+  const path = wetDistance(p);
   const transmission = path.mul(vec3(-0.083, -0.037, -0.019)).exp();
   const scatter = path.mul(0.014).mul(smoothstep(-2.8, 2.7, p.y).add(0.26));
   const sheen = normal
