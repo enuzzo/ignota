@@ -1,18 +1,4 @@
-import {
-  Box3,
-  Color,
-  DoubleSide,
-  Frustum,
-  Group,
-  HalfFloatType,
-  Matrix4,
-  Mesh,
-  MeshBasicNodeMaterial,
-  PerspectiveCamera,
-  PlaneGeometry,
-  RenderTarget,
-  Vector3,
-} from 'three/webgpu';
+import { Color, DoubleSide, Frustum, Group, Matrix4, Mesh, MeshBasicNodeMaterial, PlaneGeometry } from 'three/webgpu';
 import {
   abs,
   cameraPosition,
@@ -23,21 +9,23 @@ import {
   normalize,
   positionWorld,
   reflect,
+  refract,
   screenUV,
   smoothstep,
-  texture,
   uniform,
   vec2,
   vec3,
 } from 'three/tsl';
 import { camera, renderer, scene } from '../render/stage';
-import { lamp, ripples, seconds } from './light';
+import { lamp } from './light';
+import { reflection } from './mirrors';
+import { slopeField, studio } from './interface';
+import { irradiance } from './irradiance';
 import type { N } from '../tsl';
 import type { Layout } from './catalog';
 import { waterTint } from './backdrop';
 
-const t: N = seconds,
-  p: N = positionWorld;
+const p: N = positionWorld;
 const waterColour = (layout: Layout) =>
   waterTint(
     layout === 'reef' ? vec3(0.016, 0.187, 0.34) : layout === 'sanzon' ? vec3(0.018, 0.094, 0.092) : vec3(0.217, 0.461, 0.463)
@@ -52,15 +40,25 @@ export function column(layout: Layout) {
   const length = v.length();
   const shaft = (s: number) => {
     const q = v.mul(s).add(cameraPosition);
-    const uv = q.xz.sub(q.y.mul(vec2(-0.136, 0.192))).mul(0.15);
-    const trace = ripples.sample(uv.add(t.mul(vec2(0.013, -0.012))));
-    return trace.r
-      .mul(0.49)
-      .add(trace.b.mul(0.62))
+    const trace = irradiance(q);
+    return trace
+      .mul(0.48)
+      .add(0.52)
       .mul(smoothstep(-3, 2.63, q.y).mul(0.61).add(0.49));
   };
   const beam = shaft(0.211).add(shaft(0.493)).add(shaft(0.783));
-  const fogColour = waterColour(layout).mul(beam.mul(0.362).add(0.284)).mul(lamp);
+  // Forward scattering peaks when the eye turns toward the light.
+  const cosine = normalize(v).dot(vec3(-0.126, 0.987, 0.096));
+  const phase = float(1.123).sub(cosine.mul(0.702)).max(0.16).pow(-1.5);
+  const fogColour = waterColour(layout)
+    .mul(beam.mul(0.19).add(0.36))
+    .mul(lamp)
+    .add(
+      lamp
+        .mul(vec3(0.014, 0.023, 0.025))
+        .mul(phase)
+        .mul(beam)
+    );
   const density = length
     .sub(0.16)
     .max(0)
@@ -68,45 +66,6 @@ export function column(layout: Layout) {
     .exp()
     .oneMinus();
   scene.fogNode = fog(fogColour, density.mul(immersion));
-}
-
-type Axis = 'x' | 'y' | 'z';
-
-// Plane mirrors have a moving virtual viewpoint. For each visible
-// pane, reflect the eye, its gaze and up vector. The image has opposite
-// parity so only the horizontal texture coordinate is reversed.
-function reflection(axis: Axis, position: number) {
-  const eye = new PerspectiveCamera();
-  const target = new RenderTarget(2, 2, { type: HalfFloatType });
-  const hit = new Box3(new Vector3(-6, -2.7, -2.5), new Vector3(6, 2.7, 2.5));
-  hit.min[axis] = position - 0.024;
-  hit.max[axis] = position + 0.024;
-  const gaze = new Vector3();
-  const map = texture(target.texture) as N;
-  return {
-    sample(uv: N) {
-      return map.sample(uv);
-    },
-    draw(frustum: Frustum, high: boolean) {
-      if (!frustum.intersectsBox(hit)) return;
-      const size = high ? 497 : 294;
-      target.setSize(Math.round(size * Math.sqrt(camera.aspect)), Math.round(size / Math.sqrt(camera.aspect)));
-      eye.aspect = camera.aspect;
-      eye.fov = camera.fov;
-      eye.near = 0.015;
-      eye.far = 29;
-      eye.updateProjectionMatrix();
-      eye.position.copy(camera.position);
-      eye.position[axis] = 2 * position - eye.position[axis];
-      eye.up.set(0, 1, 0).applyQuaternion(camera.quaternion);
-      eye.up[axis] *= -1;
-      camera.getWorldDirection(gaze);
-      gaze[axis] *= -1;
-      eye.lookAt(gaze.add(eye.position));
-      renderer.setRenderTarget(target);
-      renderer.render(scene, eye);
-    },
-  };
 }
 
 export function interior(layout: Layout) {
@@ -171,29 +130,17 @@ export function interior(layout: Layout) {
   }
   // Beyond the critical angle the underside is a mirror. Through
   // Snell's window the fish sees a pair of diffused light bars.
-  const rip = ripples.sample(p.xz.mul(0.213).add(t.mul(vec2(-0.012, 0.021)))).gb.sub(0.5);
-  const swell = ripples
-    .sample(
-      p.zx
-        .mul(0.423)
-        .add(t.mul(vec2(0.038, 0.021)))
-        .add(rip.mul(0.115))
-    )
-    .bg.sub(0.5);
-  const normal = normalize(vec3(rip.x.add(swell.x).mul(0.197), -1, rip.y.add(swell.y).mul(0.234)));
+  const slope = slopeField(p.xz);
+  const normal = normalize(vec3(slope.x, -1, slope.y));
   const sight = abs(dot(toward, normal));
   const roof = reflection('y', 2.7);
   mirrors.push(roof);
   const reflected = roof.sample(uv.add(normal.xz.mul(0.32)));
   const mirror = reflected.rgb.add(beyond(reflect(toward, normal)).mul(reflected.a.oneMinus()));
-  const distorted = p.xz.add(normal.xz.mul(2.41)).add(toward.xz.mul(1.38));
-  const bars = abs(distorted.y).sub(0.654);
-  const lampImage = mask(distorted.x, 4.17, 0.685).mul(
-    mask(bars, 0.164, 0.18)
-      .mul(1.88)
-      .add(mask(bars, 0.24, 1.35).mul(0.53))
-  );
-  const dome = vec3(0.483, 0.731, 0.84).add(lampImage);
+  const through: N = refract(toward, normal, 1.333);
+  const dome = studio(through, p, 0.083)
+    .add(lamp.mul(vec3(0.225, 0.343, 0.375)))
+    .mul(1.136);
   const sky = mix(mirror.mul(0.862).add(water.mul(lamp).mul(0.13)), dome.mul(lamp), air(sight));
   pane(12.04, 5.04, 0, 2.698, 0, Math.PI / 2, 0, sky);
   scene.add(group);

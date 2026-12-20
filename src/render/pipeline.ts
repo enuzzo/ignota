@@ -425,7 +425,8 @@ const smoothed = Fn(() => {
 
 // ----- motes, grade -----------------------------------------------------------------------
 
-const motes = buildMotes({ sceneDepth: depth, distanceFromDepth, cocRadius });
+export const particulateOptics={ sceneDepth: depth, distanceFromDepth, cocRadius };
+const motes=buildMotes(particulateOptics);
 // No depth buffer: motes never depth-test, they read the scene's depth themselves.
 const motesPass = pass(motes.scene, camera, { depthBuffer: false });
 const motesColour = motesPass.getTextureNode('output') as N;

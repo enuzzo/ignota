@@ -115,3 +115,10 @@
   #waterline #fish-control output { display:none; }
   #waterline #fish-control { padding-inline:0; }
 }
+
+#population .grazer { border-top: 1px solid #fff2; margin-right: -8px; }
+#population .grazer button:first-child { flex:1; justify-content:flex-start; padding-left: 0; }
+#population .grazer button:first-child svg { width:23px; height:23px; }
+#population .grazer span { letter-spacing:.108em; }
+#population .grazer output { min-width:23px; text-align:center; }
+#population #stock-snails { border-bottom:1px solid #fff2; margin-bottom:13px; }

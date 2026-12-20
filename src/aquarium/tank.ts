@@ -1,8 +1,13 @@
 import { type BufferGeometry, Group, Mesh, NeutralToneMapping, Vector2, Vector3 } from 'three/webgpu';
 import { camera, isWebGPU, renderer, scene } from '../render/stage';
 import { built, reveal } from '../ui/genesis';
-import { moteField, post, print, renderFrame, shapeAperture } from '../render/pipeline';
+import { colony } from './grazers/colony';
+import { suspension } from './suspension';
+import { post, print, renderFrame, shapeAperture } from '../render/pipeline';
 import { Pacer, TIERS, type Tier } from '../render/pacer';
+import { pump } from './current';
+import { causticProjector } from './irradiance';
+import { slopeField } from './interface';
 import { shadows } from './penumbra';
 import { enclosure } from './nature/canopy';
 import { rockHeight, makeRocks } from './rocks';
@@ -14,6 +19,7 @@ import { stream } from './nature/stream';
 import { makeSchool } from './school';
 import { makeShoal } from './shoal';
 import { glass, waterColumn } from './glass';
+import { filtration, fittings } from './filtration';
 import { screenOf } from './screens';
 import { setScreen } from './backdrop';
 import { findPlate, tours, type Plate } from './plates';
@@ -56,9 +62,10 @@ export async function aquarium() {
   const reef = nature ? null : makeCoral();
   if (nature) scene.add(nature.group);
   else scene.add(makeRocks(), reef!);
+  scene.add(filtration(fresh));
   built('habitat');
   let corals: ReturnType<typeof enclosure> | undefined;
-  const habitat = nature ?? {
+  const substrate = nature ?? {
     bed: rockHeight,
     gap(x: number, y: number, z: number, radius: number) {
       if (!corals) {
@@ -69,6 +76,13 @@ export async function aquarium() {
       return corals.gap(x, y, z, radius);
     },
   };
+  const habitat = {
+    bed: substrate.bed,
+    gap(x: number, y: number, z: number, radius: number) {
+      return Math.min(substrate.gap(x, y, z, radius), fittings(x, y, z, fresh));
+    },
+  };
+  const flow = pump(substrate, !fresh);
   const shoal = fresh ? { group: new Group(), fish: [] as Animal[], update: () => {} } : makeShoal(seed);
   const species = layout === 'iwagumi' ? 'cardinal' : layout === 'sanzon' ? 'ember' : 'rummy';
   const school = nature ? stream(seed, species, nature.terrain, nature.front) : makeSchool(seed);
@@ -81,12 +95,16 @@ export async function aquarium() {
   sea.value.copy(lighting[0][1]);
   const backdrop = screenOf(query.get('bg'));
   setScreen(backdrop);
+  const expose = causticProjector(renderer, slopeField);
+  expose('high');
   const reflect = glass(large, distance, layout, rear);
   if (backdrop === 'natural') query.delete('bg');
   lamp.value.copy(lighting[light][0]);
   sea.value.copy(lighting[light][1]);
   for (const r of residents) scene.add(r.group);
   scene.add(shoal.group, school.group);
+  const grazers = nature && layout !== 'reef' ? colony(layout, nature, query, seed) : undefined;
+  if (grazers) scene.add(grazers.group);
   const population: Animal[] = [...shoal.fish, ...school.fish, ...residents];
   const view = viewfinder(
     camera,
@@ -94,6 +112,8 @@ export async function aquarium() {
     () => population,
     (a, inside, manual, plate) => {
       ui.select(a, inside, manual, plate);
+      if (plate?.micro && view.moving) query.set('individual', String(view.moving.index + 1));
+      else query.delete('individual');
       if (plate) query.set('focus', plate.id);
       else query.delete('focus');
       if (view.mode === 'free' || view.mode === 'orbit') query.set('view', view.mode);
@@ -105,7 +125,8 @@ export async function aquarium() {
       if (!query.has('tour')) history.replaceState(null, '', url);
     },
     habitat,
-    distance
+    distance,
+    () => grazers?.visible ?? []
   );
   const forced = query.get('tier') as Tier;
   if (!TIERS.includes(forced)) query.delete('tier');
@@ -122,7 +143,6 @@ export async function aquarium() {
     resize();
     nature?.quality(tier);
     shapeAperture(tier === 'high' ? 32 : tier === 'medium' ? 20 : 12, 9, 0.72);
-    moteField.setCount(tier === 'low' ? 220 : 600);
   }
   let pacer = new Pacer({ setScale: resize, setTier: quality }, TIERS.includes(forced) ? forced : 'high');
   pacer.locked = TIERS.includes(forced);
@@ -135,8 +155,13 @@ export async function aquarium() {
   quality(pacer.state.tier);
   let next = Infinity,
     shot = 0;
-  function show(plate?: Plate) {
+  function show(plate?: Plate, index = 0) {
     if (!plate) return view.reset();
+    if (plate.micro) {
+      const target = grazers?.get(plate.micro, index);
+      if (target) view.inspect(target);
+      return;
+    }
     if (plate.at) view.examine(...plate.at, plate);
     else if (count > 0) view.follow(school.fish[0]);
   }
@@ -176,11 +201,14 @@ export async function aquarium() {
       else query.delete('tour');
       history.replaceState(null, '', url);
     },
-    show
+    show,
+    grazers
   );
   const perspective = query.get('view');
   const focal = findPlate(query.get('focus'));
-  if (!query.has('tour') && focal?.layout === layout) show(focal);
+  if (!query.has('tour') && (focal?.layout === layout || (focal?.micro && grazers))) {
+    show(focal, Math.floor(Number(query.get('individual'))) - 1);
+  }
   const board = query.has('pov') && !query.has('tour');
   const selected = Number(query.get('follow')) - 1;
   if (!query.has('tour') && population[selected] && (selected < count || selected >= 300)) view.follow(population[selected]);
@@ -193,9 +221,7 @@ export async function aquarium() {
   if (fresh) print.saturation.value = 0.894;
   print.black.value = fresh ? -0.009 : -0.017;
   print.aberration.value = fresh ? 0.00021 : 0.00054;
-  moteField.uniforms.box.value.set(12, 5.4, 5);
-  moteField.uniforms.level.value = fresh ? 0.17 : 0.42;
-  moteField.uniforms.reach.value = 0.61;
+  const particles = suspension(seed, !fresh, flow, nature?.floor ?? rockHeight);
   window.addEventListener('resize', resize);
   document.addEventListener('visibilitychange', () => pacer.grace());
   const debug = document.getElementById('debug')!;
@@ -211,19 +237,23 @@ export async function aquarium() {
       shot = (shot + 1) % tour.length;
       next = seconds.value + 6.8;
     }
-    moteField.uniforms.time.value = seconds.value;
     view.navigate(dt);
     const pilot = view.pilot;
     for (const r of residents) r.update(dt, pilot);
     shoal.fish.forEach((a, i) => (a.group.visible = i < count));
     shoal.update(dt, residents, pilot);
+    grazers?.advance(dt);
     view.update(dt);
+    grazers?.draw(camera);
     nature?.focus(pilot.active ? 1 : view.zoom, pacer.state.tier);
     if (!fresh) coralDetail(camera);
     school.update(dt, count - shoal.fish.length, pacer.state.tier, pilot.active ? 3.6 : view.zoom, camera, large, pilot);
+    flow.update(dt, seconds.value, population);
+    particles.update(dt, seconds.value, pacer.state.tier);
     shadows(population);
+    expose(pacer.state.tier);
     reflect(pacer.state.tier === 'high', pilot.active, view.mode === 'orbit');
-    if (pilot.active) nature?.focus(4.6, pacer.state.tier);
+    if (pilot.active) nature?.focus(4.6, pacer.state.tier, camera.position);
     const borrowed = pilot.target?.group;
     if (borrowed) borrowed.visible = false;
     renderFrame(dt, pacer.state.tier === 'high' ? 10 : pacer.state.tier === 'medium' ? 6 : 0);
@@ -248,6 +278,9 @@ export async function aquarium() {
       school,
       residents,
       nature,
+      grazers,
+      show,
+      flow,
       layout,
       scene: () => scene,
       camera: () => camera,

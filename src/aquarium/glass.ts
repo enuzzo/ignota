@@ -3,18 +3,19 @@ import {
   DoubleSide,
   HalfFloatType,
   Mesh,
-  MeshBasicMaterial,
   MeshBasicNodeMaterial,
   PerspectiveCamera,
   PlaneGeometry,
   RenderTarget,
 } from 'three/webgpu';
-import { float, mix, positionGeometry, positionWorld, sin, smoothstep, texture, uniform, vec2, vec3 } from 'three/tsl';
-import { renderer, scene } from '../render/stage';
+import { float, mix, positionGeometry, positionWorld, smoothstep, texture, uniform, vec2, vec3 } from 'three/tsl';
+import { camera, renderer, scene } from '../render/stage';
 import type { N } from '../tsl';
 import { lamp, ripples, sea, seconds } from './light';
 import type { Animal } from './view';
 import { interior, column } from './inside';
+import { rimless } from './rimless';
+import { level, slopeField, undulation } from './interface';
 import { currentScreen, paper, showcase, surfaceLight, waterTint } from './backdrop';
 import type { Layout } from './catalog';
 
@@ -31,6 +32,20 @@ function pane(width: number, height: number, x: number, y: number, z: number, co
 
 export function waterColumn(layout: Layout) {
   column(layout);
+  function frosted(light: N) {
+    const sheet = pane(12.004, level * 2, 0, 0, -2.5, light, 1, 192);
+    const q: N = positionGeometry;
+    sheet.material.positionNode = q.add(
+      vec3(
+        0,
+        undulation(vec2(q.x, -2.5))
+          .add(0.002)
+          .mul(q.y.add(level).div(2 * level)),
+        0
+      )
+    );
+    return sheet;
+  }
   scene.background = new Color('#090b0f');
   if (layout === 'sanzon') {
     scene.background = new Color('#060708');
@@ -38,7 +53,7 @@ export function waterColumn(layout: Layout) {
     const gradient = p.y.sub(2.74).mul(0.879).exp().mul(edge);
     const flicker = ripples.sample(vec2(p.x.mul(0.153).add(t.mul(0.011)), p.y.mul(0.04))).r;
     const colour = vec3(0.002, 0.005, 0.005).add(vec3(0.021, 0.061, 0.081).mul(gradient).mul(flicker.mul(0.31).add(0.94)));
-    return pane(12.03, 5.52, 0, 0, -2.505, paper(colour.mul(sea)));
+    return frosted(paper(colour.mul(sea)));
   }
   if (layout !== 'reef') {
     scene.background = new Color('#070808');
@@ -59,7 +74,7 @@ export function waterColumn(layout: Layout) {
       .mul(falloff);
     const edge = ripples.sample(vec2(p.x.mul(0.074).add(t.mul(0.007)), p.y.mul(0.02))).g;
     const colour = panel.mul(gradient.mul(edge.sub(0.54)).mul(0.096).add(1));
-    return pane(12.03, 5.52, 0, 0, -2.505, paper(colour.mul(sea)));
+    return frosted(paper(colour.mul(sea)));
   }
   // Moving shafts spread towards the bottom, where fine bands disappear.
   const depth = float(2.72).sub(p.y),
@@ -70,7 +85,7 @@ export function waterColumn(layout: Layout) {
   const ray = shaft(0.135, 0.021).mul(0.8).add(shaft(0.32, -0.016).mul(0.37)).add(shaft(0.71, 0.025).mul(0.23));
   const flux = ray.mul(1.32).add(0.14).mul(field.mul(0.48).add(0.52));
   const light = depth.mul(-0.53).exp().mul(flux).mul(1.22).add(0.065);
-  return pane(12.02, 5.6, 0, 0, -2.505, paper(sea.mul(light).add(vec3(0.002, 0.004, 0.012))));
+  return frosted(paper(sea.mul(light).add(vec3(0.002, 0.004, 0.012))));
 }
 
 // The eye stays in front of the pane. Capture the narrow strips of reef
@@ -141,14 +156,31 @@ export function glass(animals: Animal[], distance: number, layout: Layout, rear:
         : ref.mul(tint).add(sea.mul(topWash.add(0.078)));
     const wash = waterTint(sea).mul(0.38).add(lamp.mul(0.027));
     const reflected = mix(ref.mul(vec3(0.762, 0.87, 0.853)).add(wash.mul(0.065)), wash, smoothstep(1.83, 2.356, film.y));
-    pane(5, 5.47, 6 * sign, 0, 0, surfaceLight(slip, reflected)).rotation.y = Math.PI / 2;
+    const skyColour = dark ? sea.mul(vec3(0.014, 0.037, 0.047)) : fresh ? sea.mul(vec3(0.31, 0.474, 0.466)) : wash;
+    const haze = smoothstep(0.712, 1.721, film.y).mul(0.535);
+    const sides = surfaceLight(mix(slip, skyColour, haze), mix(reflected, wash, haze));
+    const side = pane(5.003, 5.4, 5.999 * sign, 0, 0, sides, 1, 84);
+    side.rotation.y = Math.PI / 2;
+    const sheet: N = positionGeometry;
+    side.material.positionNode = sheet.add(
+      vec3(
+        0,
+        undulation(vec2(6 * sign, sheet.x.negate()))
+          .add(0.003)
+          .mul(sheet.y.add(level).div(2 * level)),
+        0
+      )
+    );
   }
   const swell = ripples
     .sample(p.xz.mul(0.32).add(t.mul(vec2(0.016, -0.03))))
     .gb.sub(0.5)
     .add(ripples.sample(p.zx.mul(0.47).add(t.mul(vec2(-0.04, 0.021)))).gb.sub(0.5));
+  const slope = slopeField(p.xz);
   const mirror = top.sample(
-    vec2(film.x.div(12).add(0.5), float(2.7).sub(film.y).div(height)).add(swell.mul(vec2(0.033, 0.48)))
+    vec2(film.x.div(12).add(0.5), float(2.7).sub(film.y).div(height))
+      .add(swell.mul(vec2(0.021, 0.198)))
+      .add(slope.mul(vec2(0.152, 1.698)))
   );
   const crest = smoothstep(2.45, 2.501, p.z).mul(0.24);
   const eddy = ripples.sample(
@@ -164,8 +196,8 @@ export function glass(animals: Animal[], distance: number, layout: Layout, rear:
   const sky = dark
     ? reflectionLight.mul(0.115).add(mirror.mul(0.34)).add(crest.mul(lamp).mul(0.705))
     : fresh
-      ? mix(mirror, reflectionLight, smoothstep(4.88, 5.49, film.x.abs()).mul(0.39).add(0.61)).add(
-          sea.mul(swell.y.mul(0.81).add(0.065).add(crest.mul(1.89)))
+      ? mix(mirror, reflectionLight, smoothstep(4.88, 5.49, film.x.abs()).mul(0.286).add(0.296)).add(
+          sea.mul(slope.y.mul(0.87).add(0.033).add(crest.mul(0.884)))
         )
       : sea.mul(swell.y.mul(0.53).add(0.46).add(crest)).add(mirror.mul(0.58));
   const chop = eddy.r.mul(0.54).add(eddy.g.mul(0.67)).add(swell.y.mul(0.79));
@@ -175,78 +207,26 @@ export function glass(animals: Animal[], distance: number, layout: Layout, rear:
     .add(waterTint(sea).mul(0.32).mul(lamp))
     .add(raking.mul(0.54))
     .add(lamp.mul(crest.mul(1.11)));
-  const surface = pane(12, 5, 0, 2.7, 0, surfaceLight(sky, daylightSky).add(crest.mul(0.24)), 44, 112);
+  const glimmer = slope.x.add(slope.y).abs().mul(2.86).pow(3).min(0.61);
+  const surface = pane(
+    12.004,
+    5.003,
+    0,
+    level,
+    0,
+    surfaceLight(sky, daylightSky).mul(slope.y.mul(2.71).add(0.957).max(0.2)).add(glimmer.mul(lamp)).add(crest.mul(0.16)),
+    84,
+    192
+  );
   const q = positionGeometry as N;
-  const lift = sin(q.x.mul(3).add(q.y.mul(4)).add(t.mul(1.43)))
-    .mul(0.019)
-    .add(sin(q.x.mul(5).sub(q.y.mul(2)).sub(t.mul(1.93))).mul(0.009));
-  surface.material.positionNode = q.add(vec3(0, 0, fresh ? lift.mul(0.42) : lift));
+  surface.material.positionNode = q.add(vec3(0, 0, undulation(vec2(q.x, q.y.negate()))));
   surface.rotation.x = -Math.PI / 2;
-
-  // Blackened metal lip, edge of the low-iron glass and walnut jambs.
-  function edge(w: number, h: number, x: number, y: number, colour: number) {
-    const trim = new Mesh(new PlaneGeometry(w, h), new MeshBasicMaterial({ color: colour }));
-    trim.position.set(x, y, 2.511);
-    scene.add(trim);
-  }
-  for (const sign of [-1, 1]) {
-    if (fresh) {
-      edge(0.04, 5.55, 6.019 * sign, 0.026, 0x275451);
-      edge(0.009, 5.52, 5.997 * sign, 0.037, 0xa4ddd0);
-      edge(0.008, 5.5, 6.042 * sign, 0.04, 0x658780);
-      if (sign < 0) {
-        edge(12.08, 0.019, 0, -2.709, 0x789e90);
-        edge(12.08, 0.034, 0, -2.735, 0x11241d);
-        edge(12.08, 0.008, 0, 2.792, 0x8baea0);
-        edge(12.08, 0.007, 0, 2.705, 0x45655e);
-      }
-      continue;
-    }
-    edge(0.041, 5.57, 6.017 * sign, 0.04, 0x47878b);
-    edge(0.014, 5.61, 6.044 * sign, 0.04, 0x082128);
-    edge(0.006, 5.59, 5.996 * sign, 0.04, 0x94c1c1);
-    const a = p.x.abs().sub(6.055);
-    const whorl = sin(p.y.mul(1.7).add(p.x.mul(8.6))).mul(0.003);
-    const fibres = sin(a.add(whorl).mul(194))
-      .mul(0.09)
-      .add(sin(a.add(whorl.mul(0.65)).mul(490)).mul(0.06));
-    const edgeLight = float(1)
-      .sub(smoothstep(0.002, 0.025, a))
-      .mul(0.92)
-      .add(
-        float(1)
-          .sub(smoothstep(0.09, 0.24, a))
-          .mul(0.65)
-      )
-      .add(0.24);
-    pane(0.26, 6.3, sign * 6.185, 0, 2.5, vec3(0.214, 0.094, 0.048).mul(fibres.add(0.95)).mul(edgeLight));
-    if (sign < 0) {
-      edge(12.13, 0.037, 0, -2.714, 0x39606a);
-      edge(12.13, 0.079, 0, -2.77, 0x070910);
-      edge(12.13, 0.018, 0, -2.81, 0x796449);
-      edge(12.13, 0.27, 0, -2.954, 0x0a0e14);
-    } else {
-      edge(12.1, 0.011, 0, 2.88, 0x44606a);
-    }
-    const x = p.x.abs().sub(2.14);
-    const led = float(1).sub(smoothstep(1.13, 1.15, x.abs()));
-    const bloom = x.mul(0.65).abs().pow(2).negate().exp().mul(p.y.sub(2.965).abs().mul(-22).exp());
-    if (sign > 0)
-      pane(
-        12,
-        0.19,
-        0,
-        3,
-        2.514,
-        mix(
-          vec3(0.004, 0.006, 0.01),
-          lamp.mul(vec3(0.7, 1.1, 1.3)),
-          led.mul(float(1).sub(smoothstep(0.021, 0.028, p.y.sub(2.965).abs()))).add(bloom.mul(0.09))
-        )
-      );
-  }
-  const clear = new Color();
+  surface.position.y = level;
+  surface.name = 'Wet mirror';
   const exterior = scene.children.slice(start);
+  const frame = rimless();
+  scene.add(frame);
+  const clear = new Color();
   let inside: ReturnType<typeof interior> | undefined;
   let previous = 'front';
   let surround: ReturnType<typeof showcase> | undefined;
@@ -257,9 +237,10 @@ export function glass(animals: Animal[], distance: number, layout: Layout, rear:
       for (const obj of exterior) obj.visible = next === 'front';
       if (orbit && !surround) {
         surround = showcase(layout);
-        scene.add(surround);
+        scene.add(surround.group);
       }
-      if (surround) surround.visible = next === 'orbit';
+      if (surround) surround.group.visible = next === 'orbit';
+      frame.visible = !submerged;
       rear.visible = next !== 'orbit';
       if (submerged && !inside) inside = interior(layout);
       if (!submerged) inside?.(false, high);
@@ -268,7 +249,19 @@ export function glass(animals: Animal[], distance: number, layout: Layout, rear:
       inside?.(true, high);
       return;
     }
-    if (orbit) return;
+    if (orbit && surround) {
+      surround.open.visible = camera.position.y > level - 0.046;
+      surround.under.visible = camera.position.y < level + 0.046;
+      if (surround.under.visible) {
+        frame.visible = false;
+        try {
+          surround.capture(high);
+        } finally {
+          frame.visible = true;
+        }
+      }
+      return;
+    }
     if (baked !== currentScreen) {
       // A new screen changes all three reflected plates. Exclude moving
       // specimens, the frame and the other mirrors from this exposure.

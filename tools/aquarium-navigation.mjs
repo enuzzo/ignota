@@ -86,6 +86,12 @@ async function exercise(backend, touch) {
     );
     const status = await page.evaluate(() => [window.__ignota.backend(), window.levels]);
     assert.equal(status[0], backend);
+    // Initial shader compilation can outlast the toolbar's inactivity timer.
+    if (type === 'tank') {
+      if (!touch) await page.mouse.move(4, 4);
+      else if (await page.locator('body.immersed').count()) await page.touchscreen.tap(4, 4);
+      await page.locator('body:not(.immersed)').waitFor();
+    }
     assert.equal(status[1].at(-1), 100);
     assert(status[1].length >= 3 && status[1].every((v, i, a) => !i || v >= a[i - 1]));
   };
@@ -264,7 +270,23 @@ async function exercise(backend, touch) {
     assert.equal((await state()).follow, picked);
     await key('0');
     await click('#index-control');
-    await library('atlas', 24);
+    await library('atlas', 26);
+    await click('nav [data-id=fauna]');
+    await click('.print[data-id=crystal-red]');
+    await mode('orbit');
+    assert.equal(new URL(page.url()).searchParams.get('focus'), 'crystal-red');
+    assert.equal(await page.evaluate(() => window.__ignota.view.moving?.kind), 'shrimp');
+    await click('#fish-control');
+    await click('#stock-shrimp button:last-child');
+    assert.equal(await page.locator('#stock-shrimp output').textContent(), '9');
+    await click('#stock-shrimp button:first-child');
+    assert.equal(new URL(page.url()).searchParams.get('individual'), '2');
+    await click('#fish-control');
+    await click('#stock-snails button:first-child');
+    assert.equal(new URL(page.url()).searchParams.get('focus'), 'planorbella');
+    await key('0');
+    await click('#index-control');
+    await library('atlas', 26);
     await click('nav [data-id=bed]');
     await click('.print[data-id=quartz]');
     assert.equal(new URL(page.url()).searchParams.get('focus'), 'quartz');
@@ -288,6 +310,7 @@ async function exercise(backend, touch) {
     await go('?aquarium&scape=reef&fish=0&stock=&view=orbit');
     await ready('tank');
     assert(await page.locator('#fish-view').isDisabled());
+    assert.equal(await page.locator('#stock-shrimp, #stock-snails').count(), 0);
     await key('f');
     await mode('orbit');
     await key('v');

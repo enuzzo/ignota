@@ -555,3 +555,9 @@ archive checksum. Any scan failure or finding stops the deployment.
 - Break the flat sand edge with clusters of irregular graded pebbles,
   occlusion under each deposit and a separate layer of fine grains. Keep
   the open river course visible from the top as well as through the front.
+
+### 2026-12-20 | Circulation, glass and grazing animals
+
+- Keep 25.6 mm of air between the mean water level and the polished rim of the 12 mm panes. Use one surface slope field for reflected views and refracted light. The [ADA tank](https://www.adana.co.jp/en/contents/products/na_tank/detail01.html), [surface skimmer](https://www.adana.co.jp/en/contents/products/na_filter/detail02.html) and [glass pipes](https://www.adana.co.jp/en/contents/products/na_filter/detail04.html) informed the proportions of the custom tank.
+- Share local water velocities between particles, rooted plants, moss and tentacles. Vary the leverage, phase and delay by tissue to preserve attachment points and avoid a uniform sway.
+- Keep shrimp and snails specific to the three freshwater tanks. Let the population controls and index follow an individual. Both silhouettes remain provisional pending the [photographic anatomy pass](AQUARIUM-GRAZERS.md).

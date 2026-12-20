@@ -6,6 +6,7 @@ import { unitAt } from '../../genome/hash';
 import { Relief, Surface, abs, hill, min, max, noise, sin, step, sqrt } from './field';
 import { daylight, grain, tile } from './daylight';
 import { alluvium } from './alluvium';
+import { silica } from './silica';
 import type { Bed } from './stone';
 
 export function channel(x: number, z: number) {
@@ -70,49 +71,7 @@ function gravel() {
   });
 }
 
-// A fine silicate bed has filled interstices, angular flakes, occasional
-// dark grains and pale quartz faces. Rasterise several layers once, then
-// use mip derivatives to integrate them when seen from the far glass.
-function quartzLight(uv: N, grit: N) {
-  const size = 512,
-    field = new Uint8Array(size * size);
-  for (let i = 0; i < field.length; i++) field[i] = 73 + unitAt(748, i) * 97;
-  for (let k = 0; k < 30400; k++) {
-    const r = (f: number) => unitAt(302389, k, f);
-    const x = r(1) * size,
-      z = r(2) * size,
-      a = r(3) * Math.PI;
-    const u = sin(a),
-      v = Math.cos(a);
-    const breadth = 1.13 + 3.14 * r(4) ** 1.64,
-      step = breadth * (0.48 + 0.5 * r(5));
-    const edge = (r(6) - 0.5) * 0.48;
-    const albedo = r(7) < 0.024 ? 0.22 + 0.17 * r(8) : 0.656 + 0.54 * r(8);
-    const facet = (r(9) - 0.5) * 0.36;
-    for (let j = Math.floor(z - breadth); j <= z + breadth; j++)
-      for (let i = Math.floor(x - breadth); i <= x + breadth; i++) {
-        const dx = i - x,
-          dz = j - z;
-        const tx = (dx * u + dz * v) / breadth,
-          ty = (dx * v - dz * u) / step;
-        const h = 1 - tx * tx - ty * ty;
-        if (h < 0 || tx + ty > 1.02 + edge || ty - 0.76 * tx > 0.926 - edge) continue;
-        const l = 0.39 + 0.41 * sqrt(h) + (0.29 * (dz - dx * 0.31)) / breadth + (ty > edge ? facet : 0);
-        const offset = (i & 511) + (j & 511) * 512;
-        field[offset] = min(255, max(0, 169 * (l * albedo + 0.087 * unitAt(35330, k, offset))));
-      }
-  }
-  const map = tile(size, (x, y, i, data) => {
-    data[i] = field[x + y * size];
-  });
-  const warped = uv.add(grit.gr.sub(0.5).mul(0.018));
-  const a = map.sample(warped.mul(1.63)).r;
-  const b = map.sample(vec2(uv.x.sub(uv.y.mul(0.76)), uv.y.add(uv.x.mul(0.76))).mul(2.19)).r;
-  return a.mul(0.83).add(b.mul(0.58)).add(grit.r.mul(0.36)).add(0.156);
-}
-
 export function ground(layout: Fresh, bed: Bed, relief: Relief) {
-  const gravelBed = layout === 'ryuboku' ? alluvium(bed, relief, channel) : undefined;
   const floor = new Surface();
   const vertex = (x: number, z: number, drop: number) => {
     const top = bed(x, z),
@@ -120,7 +79,31 @@ export function ground(layout: Fresh, bed: Bed, relief: Relief) {
     floor.position.push(x, y, z);
     floor.traits.push(layout !== 'ryuboku' ? 1 : step(-0.02, 0.21, channel(x, z)), top - y, noise(x, z), 1);
   };
-  floor.grid(276, 120, (s, t) => vertex((s - 0.5) * 12, 2.5 - t * 5, 0));
+  const cols = 276,
+    rows = 120;
+  floor.grid(cols, rows, (s, t) => vertex((s - 0.5) * 12, 2.5 - t * 5, 0));
+  // The sand mesh is piecewise linear. Land each small grain on its
+  // actual triangle. Evaluating the procedural hill between vertices
+  // instead could suspend a chip above a convex patch.
+  const triangle: Bed = (x, z) => {
+    const u = min(cols - 0.00001, max(0, ((x + 6) * cols) / 12));
+    const v = min(rows - 0.00001, max(0, ((2.5 - z) * rows) / 5));
+    const i = Math.floor(u),
+      j = Math.floor(v),
+      a = u - i,
+      b = v - j;
+    const k = 3 * (i + j * (cols + 1)),
+      row = 3 * (cols + 1),
+      p = floor.position;
+    const left = p[k + 1],
+      right = p[k + 4],
+      inner = p[k + row + 1],
+      diagonal = p[k + row + 4];
+    return a + b < 1
+      ? left + (right - left) * a + (inner - left) * b
+      : diagonal + (inner - diagonal) * (1 - a) + (right - diagonal) * (1 - b);
+  };
+  const gravelBed = layout === 'ryuboku' ? alluvium(triangle, relief, channel) : undefined;
   floor.grid(276, 3, (s, t) => vertex((s - 0.5) * 12, 2.5, 1 - t));
   floor.grid(276, 3, (s, t) => vertex((0.5 - s) * 12, -2.5, 1 - t));
   for (const side of [-1, 1]) floor.grid(120, 3, (s, t) => vertex(side * 6, side * (0.5 - s) * 5, 1 - t));
@@ -133,6 +116,7 @@ export function ground(layout: Fresh, bed: Bed, relief: Relief) {
   const wall: N = float(1).sub(smoothstep(0.018, 0.23, n.y.abs()));
   const uv = vec2(mix(p.x, p.z, wall.mul(n.x.abs())), mix(p.z.negate(), p.y, wall));
   const pellets = gravel();
+  pellets.value.anisotropy = 4;
   const loam = pellets.sample(uv.mul(1.18));
   const grit = grain(uv.mul(1.23));
   const seed = loam.r.mul(0.65).add(0.2).mul(loam.b.mul(0.76).add(0.24)).mul(loam.g.add(0.41));
@@ -140,9 +124,9 @@ export function ground(layout: Fresh, bed: Bed, relief: Relief) {
   const carpet = vec3(0.064, 0.164, 0.011).mul(grit.r.pow(2).mul(2.3).add(0.24));
   const turf = smoothstep(0.12, 0.36, float(2.5).sub(p.z).add(grit.g.mul(0.27)));
   const earth = mix(soil, carpet, float(1).sub(wall).mul(a.x).mul(turf).mul(0.72));
-  const gritLight = layout === 'ryuboku' ? quartzLight(uv, grit) : float(1);
+  const sand = layout === 'ryuboku' ? silica(uv, grit) : vec3(1);
   const contact = gravelBed ? mix(gravelBed.shadow, 1, wall) : float(1);
-  const quartz = vec3(0.62, 0.528, 0.407).mul(gritLight).mul(grit.g.mul(0.46).add(0.76)).mul(contact);
+  const quartz = sand.mul(grit.g.mul(0.276).add(0.862)).mul(contact);
   const base = mix(quartz, earth, a.x).mul(grit.a.mul(0.4).add(0.8));
   const shade = a.w.mul(float(1).sub(smoothstep(0.012, 0.38, a.y).mul(0.74)));
   const rim = soil.mul(wall).mul(a.x).mul(0.68).mul(shade.mul(0.69).add(0.31));
@@ -150,5 +134,5 @@ export function ground(layout: Fresh, bed: Bed, relief: Relief) {
   const mesh = new Mesh(geo, mat);
   mesh.name = 'Substrate';
   if (gravelBed) mesh.add(gravelBed.mesh);
-  return mesh;
+  return { mesh, surface: triangle };
 }

@@ -2,6 +2,7 @@ import { DoubleSide, Mesh, MeshBasicNodeMaterial, Vector3 } from 'three/webgpu';
 import { attribute, float, mix, normalWorld, normalize, positionWorld, smoothstep, vec2, vec3 } from 'three/tsl';
 import { unitAt } from '../../genome/hash';
 import type { N } from '../../tsl';
+import { periphyton } from './periphyton';
 import type { Fresh } from '../catalog';
 import { daylight, grain } from './daylight';
 import { Relief, Surface, PI, abs, cos, max, min, noise, sin, sqrt } from './field';
@@ -117,7 +118,8 @@ export function rockery(layout: Fresh, bed: Bed, relief: Relief) {
   const mineral = field.r.mul(.71).add(rough.r.mul(.69)).add(fleck.r.mul(.61));
   const outcrop = film.mul(mineral.pow(2.76)).mul(seam).add(calcite.mul(vec3(.697,.661,.59))).mul(attr.z.pow(1.53));
   const skirt = smoothstep(-2.3,-.76,p.y).mul(.29).add(.71);
-  stone.colorNode = daylight(outcrop.mul(skirt), attr.w.mul(.72).add(.42), incidence).add(mica.mul(attr.w).mul(skirt));
+  const patina=periphyton(outcrop,p,ridge,field,attr.w);
+  stone.colorNode = daylight(patina.mul(skirt), attr.w.mul(.72).add(.42), incidence).add(mica.mul(attr.w).mul(skirt));
   const mesh = new Mesh(geo,stone);
   mesh.name = 'Ryuoh';
   return mesh;

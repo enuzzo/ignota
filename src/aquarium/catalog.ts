@@ -9,8 +9,8 @@ export function layoutOf(query: URLSearchParams): Layout {
   const old = !query.has('scape') && (query.has('stock') || ['spawn', 'fish', 'light'].every((k) => query.has(k)));
   return layouts.find((id) => query.get('scape') === id) ?? (old ? 'reef' : 'iwagumi');
 }
-const fields = ['fish', 'stock', 'light', 'spawn', 'scape', 'bg'];
-const lensFields = ['tour', 'follow', 'pov', 'focus', 'atlas', 'gallery', 'view', 'screens'];
+const fields = ['fish', 'stock', 'light', 'spawn', 'scape', 'bg', 'shrimp', 'snails'];
+const lensFields = ['tour', 'follow', 'pov', 'focus', 'atlas', 'gallery', 'view', 'screens', 'individual'];
 
 function stored(layout?: Layout) {
   try {

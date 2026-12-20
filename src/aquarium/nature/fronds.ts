@@ -1,8 +1,9 @@
 import { DoubleSide, Float32BufferAttribute, Mesh, MeshBasicNodeMaterial, Vector3 } from 'three/webgpu';
-import { attribute, float, fwidth, mix, normalWorld, positionGeometry, sin as wave, smoothstep, vec2, vec3 } from 'three/tsl';
+import { attribute, float, fwidth, mix, normalWorld, positionGeometry, sin as wave, smoothstep, varying, vec2, vec3 } from 'three/tsl';
 import type { N } from '../../tsl';
+import { withinPanes } from './planting';
 import { unitAt } from '../../genome/hash';
-import { seconds } from '../light';
+import { current, vibration } from '../current';
 import { daylight, grain } from './daylight';
 import { Surface, PI, abs, cos, sin, step, max, min } from './field';
 import type { Bed } from './stone';
@@ -20,13 +21,14 @@ const tau = 2*PI;
 export class Herbarium {
   readonly patch = new Surface();
   readonly tint:number[] = [];
+  readonly support:number[] = [];
   readonly v = new Vector3();
   readonly point = new Vector3();
   readonly cross = new Vector3();
   readonly flat = new Vector3();
 
   leaf(base: Vector3, a:number, zenith:number, span:number, width:number, arch:number,
-    colour: RGB, light:number, phase:number, age:number, habit:Habit|'rotala'|'petiole', offset = 0) {
+    colour: RGB, light:number, phase:number, age:number, habit:Habit|'rotala'|'petiole', offset = 0, plant?:[number,number,number,number,number]) {
     const small = habit==='rotala', stem=habit==='petiole';
     const broad=habit==='nana', wavy=habit==='wendtii';
     const narrow=habit==='trident';
@@ -34,7 +36,7 @@ export class Herbarium {
     const rows = stem ? 3 : small ? 4 : narrow ? 13 : 18;
     const ribs = stem ? 1 : small || narrow ? 2 : 6;
     const twist = broad ? .42 : .71;
-    const sway = stem ? 0 : (.018+.035*age);
+    const sway = stem ? 0 : (broad?.213:narrow?.591:wavy?.517:small?.733:.446)*(.51+.68*age);
     const sx=cos(a), sz=sin(a);
     this.patch.grid(ribs,rows,(s,t)=>{
       const m = max(0,(t-petiole)/(1-petiole));
@@ -58,6 +60,12 @@ export class Herbarium {
       this.patch.position.push(this.v.x,this.v.y,this.v.z);
       this.patch.traits.push(q,m,phase,light*(.29+.71*step(0,.86,t)));
       this.tint.push(...colour,sway*(span*t*t+offset));
+      if(plant){
+        // Each lateral starts at the same displaced node as its parent.
+        const [px,pz,floor,start,end]=plant;
+        const h=start+(end-start)*t;
+        this.support.push(px,floor+h*.72,pz,.156*h*h/(1+.174*h));
+      }else this.support.push(this.v.x,this.v.y,this.v.z,0);
     });
   }
 
@@ -122,12 +130,12 @@ export class Herbarium {
         if(k) {
           const delta=node.clone().sub(base);
           this.leaf(base,Math.atan2(delta.z,delta.x),Math.acos(delta.y/delta.length()),delta.length()+.003,
-            .006,.002,leaf,shade,phase,1,'petiole');
+            .006,.002,leaf,shade,phase,1,'petiole',0,[px,pz,floor,base.y-floor,rise]);
         }
         base.copy(node);
         for(let j=0;j<2;j++) {
           this.leaf(node,axis+j*PI,.39+.79*(1-t)+.18*r(k+67),size,size*.117,
-            .19+.55*r(k+88),leaf,shade,phase,1,'rotala');
+            .19+.55*r(k+88),leaf,shade,phase+k*.71+j*3.19,1,'rotala',0,[px,pz,floor,rise,rise]);
         }
       }
     }
@@ -136,17 +144,27 @@ export class Herbarium {
   mesh() {
     const geo = this.patch.geometry();
     geo.setAttribute('folium',new Float32BufferAttribute(this.tint,4));
+    geo.setAttribute('support',new Float32BufferAttribute(this.support,4));
+    const support:N=attribute('support','vec4');
     const p:N = positionGeometry, a:N = attribute('traits','vec4'), tint:N = attribute('folium','vec4');
     const mat = new MeshBasicNodeMaterial({side:DoubleSide});
-    const bend = wave((seconds as N).mul(.713).add(p.z.mul(2.12)).add(p.x.mul(2.48)).sub(p.y.mul(1.68)));
-    mat.positionNode = p.add(vec3(.85,-.116,.37).mul(bend).mul(tint.w));
+    const stalk=current(support.xyz), flow=current(p,false);
+    const phase=a.z.add(wave(a.z.mul(3.71)));
+    const twist=vibration(flow,phase,a.y,2.38,2.764);
+    const flex=flow.mul(.451).add(stalk.mul(.549));
+    const elastic=stalk.mul(support.w).add(flex.mul(tint.w));
+    const curl=tint.w.mul(twist);
+    const hinge=vec3(wave(phase).mul(.183),a.x.mul(.712).add(.29),wave(phase.add(1.571)).mul(.37));
+    const fall=elastic.xz.dot(elastic.xz).mul(.32);
+    mat.positionNode=withinPanes(p.add(elastic.mul(vec3(1,.481,1))).add(hinge.mul(curl)).sub(vec3(0,fall,0)));
     const u=a.x.abs(),v=a.y;
     const noise = grain(vec2(a.x.mul(.116).add(a.z),v.mul(.284)));
     const ribs = float(1).sub(smoothstep(.022,.074,u));
     const diagonal = v.mul(11).sub(u.mul(1.81)).add(noise.g.mul(.104));
     const detail = float(1).sub(smoothstep(.21,.76,fwidth(diagonal)));
     const vein = float(1).sub(smoothstep(.025,.096,diagonal.fract().sub(.5).abs())).mul(detail);
-    const n:N = normalWorld;
+    const tilt=vec3(flex.x.negate(),twist,flex.z.negate()).mul(tint.w.mul(2.6));
+    const n:N = (normalWorld as N).add(varying(tilt)).normalize();
     const front = n.dot(vec3(-.52,.76,.396));
     const back = n.dot(vec3(.35,.86,-.373));
     const light = front.max(0).add(back.abs().mul(.57)).mul(.88).add(.116);

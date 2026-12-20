@@ -2,12 +2,16 @@
 
 Launch with `npm run dev` and open `/?aquarium`. The specimen finder stays at the root. Its Aquariums button opens four photographic layouts. The adjacent plus adds the current aquatic genome to the active tank. The bottom fish control sets the number of fish (0 through 300), recombines them, changes the quality setting and manages six additional aquatic residents. Each resident can be followed or removed. The selected resident label opens its original specimen link.
 
-The URL records the layout, fish count, brood seed, resident IDs, light and backdrop. An explicit population wins over local storage. Editing the population, backdrop or lighting saves it locally for the current layout. Opening a link for viewing leaves the saved population intact. The optional tier, subject and camera mode belong to the URL. Each visit starts a fresh simulation. Camera position and time are transient.
+Freshwater tanks start with eight Crystal Red shrimp and four ramshorn snails. The population panel changes their counts independently (0 to 24 and 0 to 12). Press the animal label to cycle between individuals. The [modelling notes](AQUARIUM-GRAZERS.md) track the remaining anatomy work.
+
+The URL records the layout, fish count, shrimp and snail counts, brood seed, resident IDs, light and backdrop. An explicit population wins over local storage. Editing the population, backdrop or lighting saves it locally for the current layout. Opening a link for viewing leaves the saved population intact. The optional tier, subject and camera mode belong to the URL. Each visit starts a fresh simulation. Camera position and time are transient.
 
 | View | Query |
 | --- | --- |
 | Four live layouts | `?aquarium&gallery` |
 | Field plates | `?aquarium&atlas` |
+| Shrimp on the sand | `?aquarium&scape=ryuboku&focus=crystal-red` |
+| Second snail | `?aquarium&scape=ryuboku&focus=planorbella&individual=2` |
 | Backdrops, matched exposures | `?aquarium&scape=ryuboku&screens` |
 | Midnight paper and orbit | `?aquarium&scape=ryuboku&view=orbit&bg=midnight` |
 | Free camera with no fish | `?aquarium&scape=iwagumi&fish=0&view=free` |
@@ -68,7 +72,7 @@ Across 36 complete pods, 74 reversals sustained by all eight fish passed the lon
 
 ## Rendering
 
-The water light field accumulates refracted rays in a tiled density and slope texture. Moving samples of the slopes displace the caustics. Direct light, attenuation by wavelength and a depth-dependent blue fill shade the reef and animals. A 192 by 96 four-channel field receives soft projected shadows at four heights. The side glass and surface sample fixed narrow reef reflections. High quality adds live reflected images of the six large fish and additional residents. The small instanced schools do not enter those three extra passes. The surface is a wave mesh. Full fluid dynamics, refraction of each view ray and secondary bounces are outside this approximation.
+A ray grid refracts light through the same moving slope field used by the surface. Its footprint drives three irradiance samples packed into the colour channels at depths of 118, 317 and 519 mm. Materials interpolate the result in light space. Direct light, attenuation by wavelength and a depth-dependent blue fill shade the reef and animals. A 192 by 96 four-channel field receives soft projected shadows at four heights. The side glass and surface sample fixed narrow reef reflections. High quality adds live reflected images of the six large fish and additional residents. The small instanced schools do not enter those three extra passes. The surface is a wave mesh. Full fluid dynamics, refraction of each view ray and secondary bounces are outside this approximation.
 
 The small reef fish share three instanced draws. Freshwater schools batch the pose of each member into a spine texture. Culling and geometry density change with the lens while offscreen fish keep swimming. The tank retains GPU autofocus, depth of field and colour processing. It omits two shadow denoise passes. Quality starts at high and the pacer lowers resolution before changing tier. Forced tiers lock the tier only. No frame skipping or in-loop GPU readback is used.
 
@@ -103,3 +107,11 @@ On the same M4 Max, the planted Ryuboku tank with 300 swimmers gave these result
 | Low | 1280 x 800 | 1.4 / 1.9 | 1.7 / 3.1 | 60 fps |
 
 Unforced runs measured 10 seconds after 4.5 seconds of warmup. At 2304 x 1440 and 300 fish, the three separate Ryuboku runs (`--pov`, `--view orbit --bg midnight`, `--view free --bg midnight`) each held 60 mean fps and 0% late frames for both backends. Front views of Iwagumi, Sanzon and Corallium averaged 59.9 to 60 fps with 0 to 0.2% late. The original specimen at 2160 x 1350 averaged 59.9 WebGPU and 59.7 WebGL2. All runs stayed high with scale 1.0 and zero console errors. Results exclude shader compilation on first switching modes and are specific to this computer.
+
+### Water, planting and freshwater grazers, 2026-12-20
+
+The return, skimmer and solid layout define a 48 x 22 x 20 staggered velocity grid. A pressure projection runs at setup for three flow modes. Their time-dependent sum and decaying fish wakes drive suspended particles, stems, leaves, moss and the reef. The short delayed response varies by growth form. The mesh, film of light, local currents and bottom detail approximate different scales of the water. Surface waves are prescribed separately from bulk circulation.
+
+[Ultra-Water](https://github.com/IanCadle/Ultra-Water) informed the study of projected light and suspended particles. [Nachat's Aquarium](https://cda-social.github.io/aquarium/my-tank.html) informed the study of movement by plant type. These are independent implementations. Further references include [vegetation bending in flow](https://dspace.mit.edu/entities/publication/1a8d145b-fca7-41b1-90ca-c127f9aad631) and [tentacle motion](https://pmc.ncbi.nlm.nih.gov/articles/PMC7329047/).
+
+The release check used `npm run bench -- --scape ryuboku --fish 300` on the same M4 Max with the default grazers. All six cases averaged 60 fps, with 0% late frames and zero reported errors. Uncapped browser median / p95 intervals were 2.6 / 5.9, 2.2 / 3.6 and 2.1 / 2.6 ms in WebGPU and 4.2 / 5.7, 3.1 / 4.3 and 2.1 / 3.1 ms in WebGL2, in high, medium, low order at the resolutions above. With `--scape reef --fish 300 --auto` at 2304 x 1440 high, WebGPU averaged 59.9 fps (0.2% late) and WebGL2 60 fps (0% late). Neither run measures a base M2 or a physical phone.

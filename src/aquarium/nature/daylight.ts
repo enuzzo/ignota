@@ -1,5 +1,5 @@
 import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping } from 'three/webgpu';
-import { float, positionWorld, texture, vec2, vec3 } from 'three/tsl';
+import { float, positionWorld, texture, vec3 } from 'three/tsl';
 import type { N } from '../../tsl';
 import { lamp, sea, shimmer, wetDistance } from '../light';
 import { shadeAt } from '../penumbra';
@@ -57,7 +57,7 @@ export function daylight(colour: N, sky: N, incidence: N, caustic = 0.48): N {
   const p: N = positionWorld;
   const path = wetDistance(p);
   const beam = p.x.mul(0.119).pow2().mul(-0.43).exp();
-  const flux = shimmer(p.xz.sub(vec2(-0.09, 0.16).mul(p.y)).mul(0.219));
+  const flux = shimmer(p);
   const light = flux
     .sub(0.318)
     .mul(caustic)

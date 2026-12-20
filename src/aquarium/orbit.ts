@@ -23,9 +23,17 @@ export class Turntable {
   private across = new Vector3();
   private up = new Vector3();
   private span = 6.36;
+  private plate = false;
+  get centre() {
+    return this.pivot;
+  }
+  private get limit() {
+    return this.plate ? Math.min(196, 74 * Math.max(1, innerHeight / innerWidth)) : 42;
+  }
 
   start(distance: number, x: number, y: number, zoom: number, posed: boolean) {
     this.active = true;
+    this.plate = false;
     this.radius = distance;
     this.azimuth = this.yaw = this.pitch = this.altitude = 0;
     this.scale = this.magnification = zoom;
@@ -55,7 +63,7 @@ export class Turntable {
 
   magnify(factor: number, x: number, y: number, pin: boolean) {
     const previous = this.magnification;
-    this.magnification = clamp(previous * factor, 0.56, 42);
+    this.magnification = clamp(previous * factor, 0.56, this.limit);
     const offset = 1 - previous / this.magnification;
     if (!pin) this.pan((innerWidth * 0.5 - x) * offset, (innerHeight * 0.5 - y) * offset);
   }
@@ -63,6 +71,14 @@ export class Turntable {
   focus(point: Vector3, zoom: number) {
     this.goal.copy(point);
     this.magnification = clamp(zoom, 0.56, 42);
+  }
+
+  station(x: number, y: number, z: number, yaw: number, pitch: number, zoom: number) {
+    this.plate = true;
+    this.azimuth = this.yaw + Math.atan2(sin(yaw - this.yaw), cos(yaw - this.yaw));
+    this.altitude = pitch;
+    this.goal.set(x, y, z);
+    this.magnification = clamp(zoom, 0.56, this.limit);
   }
 
   update(camera: PerspectiveCamera, dt: number, height: number, reduce: boolean, subject?: Vector3) {
@@ -79,8 +95,10 @@ export class Turntable {
       .set(sin(this.yaw) * cp, sin(this.pitch), cos(this.yaw) * cp)
       .multiplyScalar(d)
       .add(this.pivot);
-    camera.near = 0.15;
-    camera.far = 80;
+    // Keep depth precision at the silicone joints and lip. The sphere encloses the fittings too.
+    const reach = this.pivot.length() + 7.65;
+    camera.near = max(0.15, d - reach);
+    camera.far = d + reach;
     camera.clearViewOffset();
     camera.aspect = innerWidth / innerHeight;
     // Fit all eight projected corners before optical zoom and pan.
@@ -89,13 +107,19 @@ export class Turntable {
       cy = cos(this.yaw),
       sp = sin(this.pitch);
     let half = (height * 0.5) / (d - 2.5);
-    for (const x of [-6.02, 6.02])
-      for (const z of [-2.52, 2.52])
-        for (const y of [-2.72, 2.72]) {
+    for (const x of [-6.167, 6.167])
+      for (const z of [-2.83, 2.668])
+        for (const y of [-2.97, 3.219]) {
           const depth = x * sy + z * cy;
           const extent = max(Math.abs(x * cy - z * sy) / camera.aspect, Math.abs(y * cp - depth * sp));
           half = max(half, (extent * 1.087) / (d - cp * depth - y * sp));
         }
+    // A field plate specifies the height at the specimen, independent
+    // of the width of the tank when one looks down on it.
+    if (this.plate) {
+      const blend = clamp((this.scale - 1) / 3, 0, 1);
+      half += ((height * 0.5) / d - half) * blend;
+    }
     this.span = (2 * half * d) / this.scale;
     camera.fov = (2 * atan(half / this.scale) * 180) / Math.PI;
     camera.lookAt(this.pivot);
@@ -106,7 +130,7 @@ export class Turntable {
     post.occlusionReach.value = 0.18 / d;
     post.trackedDepth.value = subject ? d : 0;
     post.macro.value = macro;
-    lensUniforms.blur.value = frameHeight() * 0.001 * (d / 15) * (2 + macro * 166);
+    lensUniforms.blur.value = frameHeight() * 0.001 * (d / 15) * (2 + macro * 180 + max(0, 6.36 / this.span - 5) * 44);
     post.maxRadius.value = min(26, frameHeight() * 0.024);
     return this.scale;
   }

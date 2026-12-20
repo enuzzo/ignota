@@ -1,5 +1,6 @@
 import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, Vector3 } from 'three/webgpu';
-import { cameraPosition, float, positionWorld, smoothstep, texture, uniform, vec2, vec3 } from 'three/tsl';
+import { cameraPosition, float, positionWorld, smoothstep, texture, uniform, vec3 } from 'three/tsl';
+import { irradiance } from './irradiance';
 import { shadeAt } from './penumbra';
 import type { N } from '../tsl';
 
@@ -71,7 +72,7 @@ function focusMap() {
 }
 
 export const ripples = focusMap();
-const t = seconds as N;
+
 
 // Clip the segment from this point to the eye at its first water boundary.
 // This is independent of lens extension, even when looking down from above.
@@ -82,25 +83,15 @@ export function wetDistance(p: N): N {
   return exit.x.min(exit.y).min(exit.z).min(1).mul(toEye.length());
 }
 
-export function shimmer(uv: N): N {
-  const a = ripples.sample(uv.add(t.mul(vec2(0.018, -0.023))));
-  const b = ripples.sample(
-    uv.yx
-      .mul(1.37)
-      .add(t.mul(vec2(0.042, 0.013)))
-      .add(a.gb.sub(0.5).mul(0.091))
-  );
-  const c = ripples.sample(uv.add(t.mul(vec2(0.018, -0.023))).add(b.gb.sub(0.5).mul(0.13)));
-  return b.r.mul(0.66).add(c.r);
+export function shimmer(p:N):N{
+  return irradiance(p).sub(1).mul(.327).add(.318);
 }
 
 // The two light bars send down overlapping cones. Only light passing
 // through water is attenuated, regardless of the lens extension.
 export function illuminate(base: N, normal: N, receiver = false): N {
   const p = positionWorld as N;
-  const below = float(2.7).sub(p.y);
-  const uv = p.xz.add(below.mul(vec2(-0.16, 0.19))).mul(0.255);
-  const light = shimmer(uv);
+  const light = shimmer(p);
   const incidence = normal
     .dot(vec3(-0.31, 0.825, 0.468))
     .mul(0.77)

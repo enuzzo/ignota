@@ -43,7 +43,9 @@ export function library(url: URL, start: Page, show?: (plate?: Plate) => void, a
   const grid = panel.querySelector<HTMLDivElement>('.plates')!;
   let filter: Section | 'all' = 'all';
   function choose(id: Layout, plate?: Plate) {
-    if (id === layout && show && !(plate?.section === 'fish' && url.searchParams.get('fish') === '0')) {
+    if (plate?.micro && layout!=='reef') id=layout;
+    const absent=plate?.micro && url.searchParams.get(plate.micro)==='0';
+    if (id === layout && show && !absent && !(plate?.section === 'fish' && url.searchParams.get('fish') === '0')) {
       panel.close();
       show(plate);
       return;
@@ -52,7 +54,8 @@ export function library(url: URL, start: Page, show?: (plate?: Plate) => void, a
     // Inspecting a plate is a visit. It should never stock a user's
     // empty tank or change a saved choice of light or population.
     if (plate) {
-      if (plate.at) dest.searchParams.set('focus', plate.id);
+      if(plate.micro&&dest.searchParams.get(plate.micro)==='0')dest.searchParams.set(plate.micro,'1');
+      if (plate.at||plate.micro) dest.searchParams.set('focus', plate.id);
       else {
         if (dest.searchParams.get('fish') === '0') dest.searchParams.set('fish', '1');
         dest.searchParams.set('follow', '1');

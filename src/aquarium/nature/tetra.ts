@@ -145,7 +145,7 @@ export function characin(material: MeshBasicNodeMaterial, kind: Tetra, orbit: N,
       .add(normal.dot(vec3(.158,.509,.845)).max(0).pow(23).mul(.109));
     const lens = normal.dot(vec3(-.13,.584,.799)).max(0).pow(39).mul(.068);
     const fluid: N = positionWorld;
-    const light = shimmer(fluid.xz.sub(fluid.y.mul(vec2(-.09,.16))).mul(.219)).mul(.38).add(.902);
+    const light = shimmer(fluid).mul(.38).add(.902);
     const sky = (normalWorld as N).dot(vec3(-.283,.806,.518)).mul(.666).add(.593).max(.153);
     const radiance = mix(mix(skin,filaments,web),cornea,eye).mul(sky)
       .add(mix(reflection.mul(float(1).sub(shadow)).mul(float(1).sub(web)).add(lens),glint,eye));

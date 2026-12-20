@@ -1,4 +1,5 @@
 import type { Layout } from './catalog';
+import type { Kind } from './grazers/walk';
 import type { Tetra } from './anatomy';
 
 export const titles: Record<Layout,string> = {iwagumi:'Iwagumi', ryuboku:'Ryuboku', sanzon:'Sanzon', reef:'Corallium'};
@@ -12,6 +13,7 @@ export const sections = {
   algae:['Algae','Alghe'],
   bed:['Materials','Materiali'],
   fish:['Fish','Pesci'],
+  fauna:['Invertebrates','Invertebrati'],
   coral:['Corals','Coralli']
 } as const;
 export type Section=keyof typeof sections;
@@ -23,13 +25,15 @@ export interface Plate {
   name:string;
   detail:[string,string];
   at?:Station;
+  angle?:[yaw:number,pitch:number];
+  micro?:Kind;
 }
 
 // These are optical targets in tank coordinates. The same stations drive
 // the index, the automatic tour, share links and the photographs.
 export const plates:Plate[] = [
   {id:'mini', layout:'sanzon', section:'flora',name:"Eleocharis pusilla 'Mini'",detail:['Dwarf hairgrass','Prato basso'],at:[-.89,-1.74,.96,.76]},
-  {id:'monte-carlo',layout:'ryuboku',section:'flora',name:"Micranthemum tweediei 'Monte Carlo'",detail:['Creeping carpet','Tappeto strisciante'],at:[.654,-1.43,-1.13,.522]},
+  {id:'monte-carlo',layout:'ryuboku',section:'flora',name:"Micranthemum tweediei 'Monte Carlo'",detail:['Creeping carpet','Tappeto strisciante'],at:[-3.126,-2.23,1.93,.309],angle:[.105,.748]},
   {id:'vivipara',layout:'iwagumi',section:'flora',name:'Eleocharis vivipara',detail:['Umbrella hairgrass','Fondo alto'],at:[-4.73,-.45,-1.79,1.36]},
   {id:'riccia',layout:'iwagumi',section:'flora',name:'Riccia fluitans',detail:['Liverwort','Epatica'],at:[-3.86,-1.336,.659,.52]},
   {id:'taxiphyllum',layout:'ryuboku',section:'flora',name:'Taxiphyllum barbieri',detail:['Java moss','Muschio di Giava'],at:[-.599,1.044,-.54,.628]},
@@ -42,10 +46,12 @@ export const plates:Plate[] = [
   {id:'hakkai',layout:'sanzon',section:'bed',name:'Hakkai',detail:['Water-worn stone','Pietra levigata'],at:[2.42,-.007,.136,2.78]},
   {id:'root',layout:'ryuboku',section:'bed',name:'Ryuboku',detail:['Driftwood','Legno sommerso'],at:[-1.44,.325,-.215,1.567]},
   {id:'aquasoil',layout:'sanzon',section:'bed',name:'Aqua Soil',detail:['Granular substrate','Fondo granulare'],at:[-1.847,-2.407,2.499,.51]},
-  {id:'quartz',layout:'ryuboku',section:'bed',name:'SiO₂',detail:['Quartz sand','Sabbia di quarzo'],at:[.788,-2.135,1.64,.59]},
+  {id:'quartz',layout:'ryuboku',section:'bed',name:'SiO₂',detail:['Quartz sand','Sabbia di quarzo'],at:[1.475,-2.16,.569,.321],angle:[-.29,.407]},
   {id:'cardinal',layout:'iwagumi',section:'fish',name:fishNames.cardinal,detail:['Cardinal tetra','Cardinale']},
   {id:'rummy',layout:'ryuboku',section:'fish',name:fishNames.rummy,detail:['Firehead tetra','Tetra testa rossa']},
   {id:'ember',layout:'sanzon',section:'fish',name:fishNames.ember,detail:['Ember tetra','Tetra ambrato']},
+  {id:'crystal-red',layout:'ryuboku',section:'fauna',name:"Caridina 'Crystal Red'",detail:['Bee shrimp','Gamberetto ape'],micro:'shrimp'},
+  {id:'planorbella',layout:'ryuboku',section:'fauna',name:'Planorbella duryi',detail:['Ramshorn snail','Chiocciola d’acqua dolce'],micro:'snails'},
   {id:'acropora',layout:'reef',section:'coral',name:'Acropora sp.',detail:['Corymbose branches','Rami a corimbo'],at:[-2.6,.26,-1.08,.94]},
   {id:'table',layout:'reef',section:'coral',name:'Acropora sp.',detail:['Table coral','Corallo tabulare'],at:[2.393,.154,-.965,1.41]},
   {id:'folia',layout:'reef',section:'coral',name:'Montipora sp.',detail:['Foliose colony','Colonia laminare'],at:[-2.69,-1.301,.65,1.357]},

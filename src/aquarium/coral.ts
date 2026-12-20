@@ -17,9 +17,23 @@ import {
   RepeatWrapping,
   Vector3,
 } from 'three/webgpu';
-import { attribute, normalWorld, positionGeometry, positionLocal, sin as wave, texture, uniform, vec3 } from 'three/tsl';
+import {
+  attribute,
+  float,
+  mix,
+  normalWorld,
+  positionGeometry,
+  positionLocal,
+  sin as wave,
+  smoothstep,
+  texture,
+  uniform,
+  uv,
+  vec3,
+} from 'three/tsl';
 import { unitAt } from '../genome/hash';
 import type { N } from '../tsl';
+import { current, vibration } from './current';
 import { illuminate, seconds } from './light';
 import { rockHeight } from './rocks';
 
@@ -67,7 +81,10 @@ function relief(surface: Surface) {
         0.33 * grain;
     } else {
       const stripes = 8 * tau * u + 0.6 * sin(tau * v);
-      y = surface === 'ribs' ? 0.36 * cos(stripes) + 0.082 * cos(2 * stripes) + 0.21 * grain : 0.068 * sin(2 * stripes) + 0.16 * grain;
+      y =
+        surface === 'ribs'
+          ? 0.36 * cos(stripes) + 0.082 * cos(2 * stripes) + 0.21 * grain
+          : 0.068 * sin(2 * stripes) + 0.16 * grain;
     }
     h[i] = y;
     data[4 * i + 2] = Math.min(255, Math.max(8, 119 + 155 * y));
@@ -95,8 +112,10 @@ class Colony {
   private uv: number[] = [];
   private faces: number[] = [];
   private seam: number[] = [];
+  private columns: number[] = [];
 
-  vertex(p: Vector3, c: Color, light: number, u: number, v: number, flex = 0) {
+  vertex(p: Vector3, c: Color, light: number, u: number, v: number, flex = 0, attachment?: Vector3, seed = 0) {
+    if (attachment) this.columns.push(attachment.x, attachment.y, attachment.z, seed);
     this.xyz.push(p.x, p.y, p.z);
     this.pigment.push(c.r * light, c.g * light, c.b * light, flex);
     this.uv.push(u, v);
@@ -121,6 +140,7 @@ class Colony {
     geo.setAttribute('position', new Float32BufferAttribute(this.xyz, 3));
     geo.setAttribute('pigment', new Float32BufferAttribute(this.pigment, 4));
     geo.setAttribute('uv', new Float32BufferAttribute(this.uv, 2));
+    if (this.columns.length) geo.setAttribute('column', new Float32BufferAttribute(this.columns, 4));
     geo.setIndex(this.faces);
     geo.computeVertexNormals();
     const normals = geo.getAttribute('normal');
@@ -140,10 +160,46 @@ class Colony {
     const geo = this.geometry();
     const mat = new MeshBasicNodeMaterial({ side: DoubleSide });
     const color = attribute('pigment', 'vec4') as N;
-    if (surface === 'skin' || surface === 'fan') {
-      const p = positionGeometry as N;
-      const t = (seconds as N).mul(1.41).add(p.x.mul(3.2)).add(p.z.mul(2.9));
-      mat.positionNode = p.add(vec3(wave(t), wave(t.mul(1.7)).mul(0.19), wave(t.mul(0.83)).mul(0.43)).mul(color.w));
+    const p = positionGeometry as N;
+    if (surface === 'skin') {
+      // A tentacle bends under load and can shorten of its own accord.
+      // Adjacent columns share the same surge, not their contraction clocks.
+      const start: N = attribute('column', 'vec4');
+      const phase = start.w.abs(),
+        long = smoothstep(0, 0.019, start.w);
+      const height = (uv() as N).y.div(0.64).clamp(0, 1);
+      const arm = p.sub(start.xyz),
+        tip = height.pow2();
+      const station = start.xyz.add(vec3(0, arm.y.mul(0.72).add(0.084), 0));
+      const fast = current(station, false),
+        slow = current(station);
+      const beat = vibration(fast, phase, height, 2.832, 3.967);
+      const wake = mix(fast, slow, height.mul(0.794));
+      const clock = (seconds as N).mul(wave(phase.mul(1.98)).mul(0.109).add(0.427)).add(phase.mul(2.21));
+      const gather = wave(clock.add(height.mul(0.48)))
+        .max(0)
+        .pow(13);
+      const reflex = fast.sub(slow).length().sub(0.116).max(0).mul(1.86).min(0.283);
+      const retreat = gather.mul(mix(0.143, 0.213, long)).add(reflex);
+      const sideways = vec3(wave(phase), 0, wave(phase.add(1.57)));
+      const turn = wave(clock.mul(3.01).sub(height.mul(4.81))).mul(0.101);
+      const curl = sideways.mul(beat.mul(0.987).add(turn).add(gather.mul(0.26)));
+      const swing = wake
+        .mul(vec3(5.95, 0.77, 5.95))
+        .add(curl)
+        .mul(color.w);
+      const lift = swing.xz.dot(swing.xz).mul(0.666).div(arm.y.max(0.081));
+      const retract = vec3(arm.x.mul(-0.101), arm.y, arm.z.mul(-0.101)).mul(retreat).mul(height);
+      mat.positionNode = p
+        .add(swing)
+        .sub(retract)
+        .sub(vec3(0, lift, 0))
+        .add(sideways.mul(tip).mul(beat).mul(long).mul(0.105));
+    } else if (surface === 'fan') {
+      // Bending is continuous across a fork and grows from its holdfast.
+      const flow = current(p);
+      const sweep = flow.mul(vec3(4.031, 1.134, 5.147));
+      mat.positionNode = p.add(sweep.mul(color.w));
     }
     if (surface === 'fan') {
       mat.colorNode = illuminate(color.rgb, normalWorld, true);
@@ -189,10 +245,12 @@ function polyps(limit: number, cream: Color) {
     .add(at.z.mul(27))
     .add((seconds as N).mul(2.9));
   const bud = attribute('pigment', 'vec4') as N;
-  const breeze = vec3(wave(phase), 0, wave(phase.mul(0.63)))
-    .mul(bud.x.sub(0.44).pow2())
-    .mul(0.017);
-  mat.positionNode = (positionLocal as N).sub(at).add(breeze).mul(extension).add(at);
+  const height = (uv() as N).y;
+  const flow = current(at, false);
+  const flutter = vec3(wave(phase), 0, wave(phase.mul(0.63))).mul(0.008);
+  const breeze = flow.mul(0.064).add(flutter).mul(height.pow2());
+  const feeding = float(1).sub(wave(phase.mul(0.2)).max(0).pow(15).mul(0.32));
+  mat.positionNode = (positionLocal as N).sub(at).add(breeze).mul(extension).mul(feeding).add(at);
   mat.colorNode = illuminate(bud.rgb.add(0.24), normalWorld, true);
   const mesh = new InstancedMesh(geo, mat, limit);
   mesh.count = 0;
@@ -344,7 +402,8 @@ function brain(bed: Colony, x: number, z: number, radius: number, base: string, 
     const sx = cos(a) * cos(b),
       sy = sin(b),
       sz = sin(a) * cos(b);
-    const folds = 19 * sy + 4.4 * sin(4 * sx + 2 * sz + x) + 2.75 * cos(6 * sy - 4 * sz + x) + 1.8 * sin(8 * sx + 7 * sy + 5 * sz);
+    const folds =
+      19 * sy + 4.4 * sin(4 * sx + 2 * sz + x) + 2.75 * cos(6 * sy - 4 * sz + x) + 1.8 * sin(8 * sx + 7 * sy + 5 * sz);
     const ridge = 0.5 + 0.5 * cos(folds);
     const r = radius * (0.84 + 0.052 * cos(4 * sx + 2 * sy) + 0.149 * sqrt(0.13 + ridge));
     p.set(root.x + sx * r, root.y + radius * 0.46 + sy * r * 0.8, root.z + sz * r);
@@ -369,7 +428,11 @@ function fingers(bed: Colony, x: number, z: number, span: number, height: number
     const length = height * (1.14 - 0.41 * d * d) * (0.75 + 0.37 * r(0));
     const width = span * (0.063 + 0.047 * r(1));
     const axis = (t: number) =>
-      p.set(root.x + dx * (1 - (1 - t) ** 3) + 0.065 * t * sin(t * 5 + i), root.y + length * t, root.z + dz * (1 - (1 - t) ** 2));
+      p.set(
+        root.x + dx * (1 - (1 - t) ** 3) + 0.065 * t * sin(t * 5 + i),
+        root.y + length * t,
+        root.z + dz * (1 - (1 - t) ** 2)
+      );
     bed.rings(6, 6, (row, b, u) => {
       const t = [0, 0.17, 0.39, 0.63, 0.84, 0.96, 1][row];
       const rad = width * [1.45, 1.34, 1.07, 0.89, 0.97, 0.71, 0.055][row];
@@ -414,7 +477,9 @@ function tuft(bed: Colony, x: number, z: number, span: number, base: string, top
     const width = span * (long ? 0.052 : 0.086) * (0.76 + 0.43 * unitAt(seed, i, 1));
     const h = span * (long ? 1.06 : 0.94) * (1 - 0.32 * d * d) * (0.75 + 0.31 * unitAt(seed, i, 2));
     const hue = pale.clone().lerp(dark, 0.32 * unitAt(seed, i, 3));
-    bed.rings(profile.length - 1, long ? 7 : 8, (row, b, u) => {
+    const start = point(root.x + dx * (long ? 0.58 : 0.16), root.y, root.z + dz * (long ? 0.58 : 0.16));
+    const phase = (long ? 1 : -1) * (0.137 + tau * unitAt(seed, i, 8));
+    bed.rings(profile.length - 1, long ? 11 : 8, (row, b, u) => {
       const t = long ? [0, 0.24, 0.52, 0.72, 0.81, 0.88, 0.95, 0.984, 1][row] : [0, 0.49, 0.76, 0.91, 0.981, 1, 0.94][row];
       const f = long ? 0.58 + 0.46 * t * t : 0.16 + 0.82 * t * (1.65 - 0.65 * t);
       const w = width * profile[row] * (1 + 0.076 * cos(b * 4 + row));
@@ -424,7 +489,16 @@ function tuft(bed: Colony, x: number, z: number, span: number, base: string, top
         root.z + dz * f + w * sin(b) + 0.039 * t * cos(i + 4 * t)
       );
       tint.copy(dark).lerp(hue, t ** (long ? 2 : 4));
-      bed.vertex(p, tint, !long && row === 6 ? 0.19 : 0.16 + 0.94 * t, u * 2, t * 0.64, t * t * (long ? 0.107 : 0.019));
+      bed.vertex(
+        p,
+        tint,
+        !long && row === 6 ? 0.19 : 0.16 + 0.94 * t,
+        u * 2,
+        t * 0.64,
+        t * t * (long ? 0.143 : 0.027),
+        start,
+        phase
+      );
     });
   }
 }

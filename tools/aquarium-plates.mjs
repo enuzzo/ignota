@@ -105,12 +105,15 @@ try {
       });
       for (const p of list)
         if (p.at) {
-          await page.evaluate((at) => window.__ignota.view.examine(...at), p.at);
+          await page.evaluate((p) => window.__ignota.show(p), p);
           await shoot(p.id, 1130);
         }
     }
     for (const p of list)
-      if (!p.at) {
+      if (p.micro) {
+        await load('&fish=0&focus=' + p.id);
+        await shoot(p.id, 330);
+      } else if (!p.at) {
         await load('&fish=1&follow=1');
         await shoot(p.id, 260);
       }

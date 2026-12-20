@@ -1,7 +1,8 @@
 import { Box3, Group, MathUtils, PerspectiveCamera, Ray, Vector2, Vector3 } from 'three/webgpu';
 import { Turntable } from './orbit';
 import { Pilot, swimInput, type Habitat } from './pilot';
-import type { Plate } from './plates';
+import { plates, type Plate } from './plates';
+import type { Target } from './grazers/walk';
 import type { Genome } from '../genome/genome';
 import { lensUniforms } from '../render/lens';
 import { frameHeight, post } from '../render/pipeline';
@@ -21,7 +22,8 @@ export function viewfinder(
   population: () => Animal[],
   select: (target?: Animal, inside?: boolean, manual?: boolean, plate?: Plate) => void,
   habitat: Habitat,
-  distance = 15
+  distance = 15,
+  grazers: () => Target[] = () => []
 ) {
   const front = distance - 2.5;
   const aspect = () => innerWidth / innerHeight;
@@ -31,11 +33,11 @@ export function viewfinder(
     screen = new Vector3();
   let zoom = aspect() < 1 ? height() / 6.8 : 1,
     target = zoom;
-  let tracking: Animal | undefined, subject: Plate | undefined;
+  let tracking: Animal | undefined, subject: Plate | undefined, moving: Target | undefined;
   const maximum = () => height() / 0.365;
   const pilot = new Pilot(habitat);
   const orbit = new Turntable();
-  let bookmark: { animal?: Animal; plate?: Plate } | undefined;
+  let bookmark: { animal?: Animal; plate?: Plate; moving?: Target } | undefined;
   const mode = () => (pilot.free ? 'free' : pilot.active ? 'pov' : orbit.active ? 'orbit' : 'front');
   const forward = new Vector3(),
     eye = new Vector3();
@@ -66,7 +68,8 @@ export function viewfinder(
       }
     }
     input.clear();
-    bookmark = { animal: tracking, plate: subject };
+    bookmark = { animal: tracking, plate: subject, moving };
+    moving = undefined;
     tracking = undefined;
     subject = undefined;
     pilot.explore(origin, yaw, pitch);
@@ -98,7 +101,8 @@ export function viewfinder(
     input.clear();
     if (pilot.free && bookmark) {
       tracking = bookmark.animal?.group.visible ? bookmark.animal : undefined;
-      subject = bookmark.plate;
+      moving = bookmark.moving && grazers().includes(bookmark.moving) ? bookmark.moving : undefined;
+      subject = bookmark.moving && !moving ? undefined : bookmark.plate;
       bookmark = undefined;
     }
     pilot.board();
@@ -185,19 +189,26 @@ export function viewfinder(
   }
   function track(animal?: Animal) {
     surface();
+    moving = undefined;
     if (tracking !== animal || subject) select(animal);
     subject = undefined;
     tracking = animal;
   }
   function reset() {
     track();
+    if (orbit.active) {
+      const aim = orbit.centre;
+      centre.set(aim.x, aim.y).multiplyScalar(front / (distance - aim.z));
+      zoom = Math.min(zoom, 4.1);
+      constrain(centre, zoom);
+    }
     flatten();
     target = 1;
     goal.set(0, 0);
   }
   function magnify(factor: number, x = innerWidth / 2, y = innerHeight / 2) {
     if (pilot.active) return pilot.magnify(factor);
-    if (orbit.active) return orbit.magnify(factor, x, y, !!tracking);
+    if (orbit.active) return orbit.magnify(factor, x, y, !!tracking || !!moving);
     const next = clamp(target * factor, 1, maximum());
     if (next === 1) return reset();
     if (subject && !tracking && (x !== innerWidth / 2 || y !== innerHeight / 2)) track();
@@ -227,6 +238,33 @@ export function viewfinder(
     }
     return hit;
   }
+  function grazerAt(x: number, y: number) {
+    let score = Infinity,
+      hit: Target | undefined;
+    for (const o of grazers()) {
+      screen.copy(o.position).project(camera);
+      if (screen.z > 1 || screen.z < -1) continue;
+      const r =
+        (o.length * innerHeight) / (2 * Math.tan((camera.fov * Math.PI) / 360) * camera.position.distanceTo(o.position));
+      const delta =
+        Math.hypot((screen.x + 1) * innerWidth * 0.5 - x, (1 - screen.y) * innerHeight * 0.5 - y) / Math.max(11, 0.51 * r);
+      if (delta <= 1 && delta < score) {
+        score = delta;
+        hit = o;
+      }
+    }
+    return hit;
+  }
+  function inspect(o: Target) {
+    track();
+    if (!orbit.active) orbit.start(distance, centre.x, centre.y, zoom, false);
+    const p = o.position;
+    const span = o.span * Math.max(1, (o.kind === 'shrimp' ? 1.432 : 1.16) / aspect());
+    orbit.station(p.x, p.y, p.z, o.yaw, o.pitch, height() / span);
+    moving = o;
+    subject = plates.find((p) => p.micro === o.kind);
+    select(undefined, false, false, subject);
+  }
   function follow(animal: Animal) {
     track(animal);
     const span = animal.genome.plan.pisces ? Math.max(0.89, 1.18 / aspect()) : 1.54 / Math.min(1, aspect());
@@ -236,7 +274,9 @@ export function viewfinder(
   function tap(x: number, y: number) {
     const animal = pick(x, y);
     if (animal && animal !== tracking) return follow(animal);
-    if (tracking) return reset();
+    const small = grazerAt(x, y);
+    if (small && small !== moving) return inspect(small);
+    if (tracking || moving) return reset();
     track();
     if (orbit.active) return magnify(1.8, x, y);
     const scale = height() / zoom / innerHeight;
@@ -262,13 +302,13 @@ export function viewfinder(
     const x = e.clientX,
       y = e.clientY;
     if (!last) {
-      canvas.style.cursor = pick(x, y) ? 'pointer' : orbit.active || zoom > 1.01 ? 'grab' : 'zoom-in';
+      canvas.style.cursor = pick(x, y) || grazerAt(x, y) ? 'pointer' : orbit.active || zoom > 1.01 ? 'grab' : 'zoom-in';
       return;
     }
     if (fingers.size === 2) {
       const distance = pinch();
       if (orbit.active) {
-        if (tracking) track();
+        if (tracking || moving) track();
         orbit.pan((x - last.x) * 0.5, (y - last.y) * 0.5);
       }
       last.set(x, y);
@@ -279,7 +319,7 @@ export function viewfinder(
       if (!orbit.active && !tracking && target <= 1.01 && !panning) rotate(false);
       if (orbit.active) {
         if (panning) {
-          if (tracking) track();
+          if (tracking || moving) track();
           orbit.pan(x - last.x, y - last.y);
         } else orbit.rotate(x - last.x, y - last.y);
         canvas.style.cursor = 'grabbing';
@@ -344,8 +384,19 @@ export function viewfinder(
       pilot.step(dt, population());
     },
     magnify,
+    inspect,
+    get moving() {
+      return moving;
+    },
     examine(x: number, y: number, z: number, span: number, plate?: Plate) {
       track();
+      if (plate?.angle) {
+        if (!orbit.active) orbit.start(distance, centre.x, centre.y, zoom, false);
+        orbit.station(x, y, z, ...plate.angle, height() / span);
+        subject = plate;
+        select(undefined, false, false, plate);
+        return;
+      }
       flatten();
       subject = plate;
       if (plate) select(undefined, false, false, plate);
@@ -362,7 +413,7 @@ export function viewfinder(
     update(dt: number) {
       if (pilot.active) return swimmingEye(dt);
       if (orbit.active) {
-        zoom = orbit.update(camera, dt, height(), reduced.matches, tracking?.group.position);
+        zoom = orbit.update(camera, dt, height(), reduced.matches, tracking?.group.position ?? moving?.position);
         return;
       }
       const h = height(),

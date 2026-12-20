@@ -4,6 +4,7 @@ import { category, draw } from '../genome/collection';
 import { specimenName } from '../genome/names';
 import type { Pacer, Tier } from '../render/pacer';
 import { layoutOf, saveTank, slots, specimenURL } from './catalog';
+import { limits, type colony } from './grazers/colony';
 import { library } from './atlas';
 import { fishNames, titles, type Plate } from './plates';
 import { setScreen } from './backdrop';
@@ -11,6 +12,10 @@ import { screenNames, screenOf, screens, type Screen } from './screens';
 import type { Animal, viewfinder } from './view';
 
 const icons = {
+  shrimp:
+    'M17 5c-6-2-14 0-14 6s6 6 9 5c3-1 4 0 5 3l-6 .7 1-3.7M3 11l12-1 3-4.9-6 .1M8 5.1l1 5m-3-3.6 1.1 4.2M17 6c3-3 5-2 5-2m-6 5c3-1 5 0 6 1m-10 .4-1 2.2m-1.9-2.2-1 2.2M14.3 6.7h.2',
+  snails:
+    'M13 16c3-6-2-13-8-9-4 3-2 9 2 9 5 0 4-7 .9-6-1.6.6-1.4 2.6-.1 2.8M6 16l-4 2v1h18c3-2 1-5-.1-6.2l1.3-4m-7.6 7L17 13l-.8-3.6M21 9h.1M16.2 9h.1',
   cube: 'M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10',
   compass: 'M12 2v3m0 14v3M2 12h3m14 0h3M21 12a9 9 0 1 0-18 0 9 9 0 0 0 18 0ZM8 16l2-6 6-2-2 6z',
   adjust: 'M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0M17 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0',
@@ -51,7 +56,8 @@ export function controls(
   setTier: (tier: Tier | 'auto') => void,
   illuminate: (i: number) => void,
   tour: (active: boolean) => void,
-  show: (p?: Plate) => void
+  show: (p?: Plate) => void,
+  grazers?: ReturnType<typeof colony>
 ) {
   const q = url.searchParams;
   const bar = document.createElement('nav');
@@ -376,6 +382,63 @@ export function controls(
   const row = input.parentElement!;
   row.prepend(action('minus', tr('Remove a fish', 'Togli un pesce'), () => change(count - 1), row));
   action('plus', tr('Add a fish', 'Aggiungi un pesce'), () => change(count + 1), row);
+  if (grazers) {
+    let previous = row;
+    for (const kind of ['shrimp', 'snails'] as const) {
+      const shrimp = kind === 'shrimp';
+      const group = document.createElement('div');
+      group.id = 'stock-' + kind;
+      group.className = 'grazer';
+      previous.after(group);
+      previous = group;
+      const label = shrimp ? tr('Shrimp', 'Gamberetti') : tr('Snails', 'Chiocciole');
+      const focus = action(
+        kind,
+        tr('Find', 'Trova') + ' ' + label.toLowerCase(),
+        () => {
+          const selected = view.moving;
+          const i = selected?.kind === kind ? (selected.index + 1) % grazers.count(kind) : 0;
+          const o = grazers.get(kind, i);
+          if (!o) return;
+          toggle(false);
+          open(false);
+          view.inspect(o);
+        },
+        group
+      );
+      focus.innerHTML += '<span>' + label + '</span>';
+      const refresh = () => {
+        const n = grazers.count(kind);
+        focus.disabled = minus.disabled = n === 0;
+        plus.disabled = n === limits[kind];
+        display.textContent = String(n);
+        q.set(kind, String(n));
+      };
+      function set(increment: number) {
+        if (!grazers) return;
+        grazers.change(kind, grazers.count(kind) + increment);
+        refresh();
+        if (view.moving?.kind === kind && view.moving.index >= grazers.count(kind)) view.reset();
+        edit(kind, String(grazers.count(kind)));
+      }
+      const minus = action(
+        'minus',
+        shrimp ? tr('Remove a shrimp', 'Togli un gamberetto') : tr('Remove a snail', 'Togli una chiocciola'),
+        () => set(-1),
+        group
+      );
+      const display = document.createElement('output');
+      display.setAttribute('aria-label', label);
+      group.append(display);
+      const plus = action(
+        'plus',
+        shrimp ? tr('Add a shrimp', 'Aggiungi un gamberetto') : tr('Add a snail', 'Aggiungi una chiocciola'),
+        () => set(1),
+        group
+      );
+      refresh();
+    }
+  }
   const tierBox = panel.querySelector<HTMLElement>('#tiers')!;
   function reflectTier() {
     for (const el of tierBox.children) el.setAttribute('aria-pressed', String(el.id === (q.get('tier') || 'auto')));
