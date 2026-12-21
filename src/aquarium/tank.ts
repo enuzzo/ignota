@@ -1,3 +1,5 @@
+import { communityStock, defaultCount, strain } from './species';
+import { Relief } from './nature/field';
 import { nocturne } from './nature/nocturne';
 import { type BufferGeometry, Group, Mesh, NeutralToneMapping, Vector2, Vector3 } from 'three/webgpu';
 import { camera, isWebGPU, renderer, scene } from '../render/stage';
@@ -10,7 +12,7 @@ import { pump } from './current';
 import { causticProjector } from './irradiance';
 import { slopeField } from './interface';
 import { shadows } from './penumbra';
-import { enclosure } from './nature/canopy';
+import { skylight } from './nature/canopy';
 import { rockHeight, makeRocks } from './rocks';
 import { makeCoral, coralDetail } from './coral';
 import { inhabitant } from './residents';
@@ -74,18 +76,11 @@ export async function aquarium() {
   else scene.add(makeRocks(), reef!);
   scene.add(filtration(fresh));
   built('habitat');
-  let corals: ReturnType<typeof enclosure> | undefined;
-  const substrate = nature ?? {
-    bed: rockHeight,
-    gap(x: number, y: number, z: number, radius: number) {
-      if (!corals) {
-        const substrate: BufferGeometry[] = [];
-        for (const o of reef!.children) if (o instanceof Mesh && o.geometry.index) substrate.push(o.geometry);
-        corals = enclosure(substrate);
-      }
-      return corals.gap(x, y, z, radius);
-    },
-  };
+  const colonies: BufferGeometry[] = [];
+  if (reef) for (const o of reef.children) {
+    if (o instanceof Mesh && o.geometry.index) colonies.push(o.geometry);
+  }
+  const substrate = nature ?? { bed:rockHeight, gap:skylight(colonies,[]) };
   const habitat = {
     bed: substrate.bed,
     gap(x: number, y: number, z: number, radius: number) {
@@ -93,10 +88,22 @@ export async function aquarium() {
     },
   };
   const flow = pump(substrate, !fresh);
-  const shoal = fresh ? { group: new Group(), fish: [] as Animal[], update: () => {} } : makeShoal(seed);
+  const chosen=strain(query);
+  const pelagic=!fresh && query.get('species')==='pelagic';
+  if (!chosen && !pelagic) query.delete('species');
+  const shoal = fresh || chosen ? { group: new Group(), fish: [] as Animal[], update: () => {} } : makeShoal(seed);
   const species = layout === 'iwagumi' ? 'cardinal' : layout === 'sanzon' ? 'ember' : 'rummy';
-  const school = nature ? stream(seed, species, nature.terrain, nature.front) : makeSchool(seed);
-  const initial = layout === 'sanzon' ? 36 : layout === 'ryuboku' ? 48 : fresh ? 60 : 42;
+  function community(){
+    const stock=alien||chosen ? [] : communityStock(layout);
+    if(nature) return stream(seed,species,nature.terrain,nature.front,chosen,stock);
+    if(pelagic) return makeSchool(seed);
+    const relief=new Relief();
+    for (const geometry of colonies) relief.raster(geometry);
+    const front=relief.front();
+    return stream(seed,'rummy',(x,z)=>Math.max(rockHeight(x,z),relief.top(x,z)),front,chosen,stock);
+  }
+  const school=community();
+  const initial = defaultCount[layout];
   let count = Math.max(0, Math.min(300, Math.floor(Number(query.get('fish') ?? initial) || 0)));
   const residents = readStock(query).map((g, i) => inhabitant(g, i, nature?.terrain));
   const large = [...shoal.fish, ...residents];

@@ -1,3 +1,4 @@
+import type { Species } from './species';
 import {
   DoubleSide,
   Color,
@@ -93,7 +94,12 @@ const below = (hi: N, lo: N, x: N): N => float(1).sub(smoothstep(lo, hi, x));
 // The motion study can isolate each contribution on the actual mesh.
 export const swimWeights = uniform(new Vector4(1, 1, 1, 1));
 
-export function fishSkin(g: Genome, phase: N, breath: N, batch: boolean, swim: N, tetra?: Tetra) {
+// Distances are in body lengths. Lag and roll are in radians.
+const cruisingWave = { onset: .205, lag: 4.35, displacement: .166, roll: .167 };
+const petitellaWave = { onset: .16, lag: 5.18, displacement: .186, roll: .182 };
+type WaveShape = typeof cruisingWave & { reference?: boolean };
+
+export function fishSkin(g: Genome, phase: N, breath: N, batch: boolean, swim: N, tetra?: Tetra, waveShape: WaveShape = tetra === 'rummy' ? petitellaWave : cruisingWave, specimen?: Species) {
   const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: true, side: DoubleSide });
   m.forceSinglePass = true;
   const along: N = attribute('along', 'vec2'),
@@ -108,7 +114,7 @@ export function fishSkin(g: Genome, phase: N, breath: N, batch: boolean, swim: N
   const warm = kind === 'sail',
     lunar = kind === 'moon';
   const h0 = g.palette.hue;
-  const { eyeX, eyeY, radius } = proportions(g,tetra);
+  const { eyeX, eyeY, radius } = proportions(g,tetra,specimen);
   const skin: N = uniform(oklch(lunar ? 0.515 : warm ? 0.658 : 0.713, 0.2, h0));
   const edge: N = uniform(oklch(lunar ? 0.696 : 0.82, 0.137, h0 + (lunar ? -33 : 18)));
   const tip: N = uniform(lunar ? oklch(0.885, 0.174, h0 - 167) : warm ? oklch(0.74, 0.194, h0 + 8) : pigment.tip);
@@ -138,18 +144,24 @@ export function fishSkin(g: Genome, phase: N, breath: N, batch: boolean, swim: N
     // The margins start to open before the middle. A phase gradient
     // along each ray cups the web and feathers it on the return stroke.
     const chord = organ.x.sub(.5).mul(2);
-    const cycle = phase.w.add(bank.mul(.83)).sub(film.mul(.98))
+    const cycle = phase.w.add(bank.mul(.83))
+      .add(side.mul(specimen?.zone==='hover' ? 1.33 : specimen?.zone==='surface' ? 0 : .38)).sub(film.mul(.98))
       .add(chord.pow2().mul(.67)).add(chord.mul(.38));
     const outward = sin(cycle).mul(.5).add(.5);
-    const spread = outward.mul(reach).mul(bank.mul(.34).add(1));
-    const open = spread.mul(1.04).sub(tetra ? .21 : .16);
-    const finAngle = phase.w.mul(.63).sub(u.mul(9.5)).sub(film.mul(2.3));
+    const recoil = specimen?.id==='hatchet' ? sweep.abs().mul(.21) : 0;
+    const spread = outward.mul(reach).mul(bank.mul(.34).add(1)).add(recoil);
+    const row = specimen?.rowing ?? 1;
+    const open = spread.mul(specimen?.id==='hatchet' ? .41 : .98*row)
+      .sub(specimen?.id==='hatchet' ? .08 : tetra ? .21*row : .16);
+    const trailing = specimen?.id==='betta' || specimen?.id==='guppy';
+    const finAngle = phase.w.mul(trailing ? .46 : .63).sub(u.mul(trailing ? 13 : 9.5)).sub(film.mul(trailing ? 3.5 : 2.3));
     const sway = sin(finAngle);
     const median = region(2).sub(region(3));
-    const yaw = paddle.mul(open).add(ventral.mul(sway.mul(.21))).mul(side);
-    const pitch = paddle.mul(cos(cycle).mul(reach).mul(.47)
+    const thread = specimen?.id==='angel'||specimen?.id==='honey';
+    const yaw = paddle.mul(open).add(ventral.mul(sway.mul(thread ? .085 : .21))).mul(side);
+    const pitch = paddle.mul(cos(cycle).mul(reach).mul(specimen?.id==='hatchet' ? .216 : .47)
       .add(chord.mul(spread.sub(.5)).mul(.31)))
-      .add(median.mul(sway.mul(.11).sub(reach.mul(.24)).add(.23)))
+      .add(median.mul(sway.mul(specimen?.zone==='hover' ? .184 : .11).sub(reach.mul(.24)).add(.23)))
       .add(ventral.mul(cos(finAngle).mul(.19)));
     const cy=cos(yaw), sy=sin(yaw), cp=cos(pitch), sp=sin(pitch);
     const rotateRay=(v:N)=>{
@@ -185,35 +197,50 @@ export function fishSkin(g: Genome, phase: N, breath: N, batch: boolean, swim: N
     const station=bind.add(float(-.5).sub(p.x).max(0).mul(tail));
     const bodyAxis=station.oneMinus();
     const strength=swim.x;
+    const released = waveShape.reference;
     const beat=cos(phase.x).mul(strength);
-    const pivot=beat.mul(.098).mul(swimWeights.y);
+    const pivot=beat.mul(released ? .098 : .055).mul(swimWeights.y);
     const ca=cos(pivot),sa=sin(pivot);
-    const offset=local.z.sub(beat.mul(.024).mul(swimWeights.x));
+    const offset=local.z.sub(beat.mul(released ? .024 : .015).mul(swimWeights.x));
     const axial=local.x.mul(ca).sub(offset.mul(sa));
     const lateral=offset.mul(ca).add(local.x.mul(sa));
-    const wave=cos(phase.x.add(bodyAxis)).mul(strength);
-    const mask=smoothstep(.26,1.04,station);
+    // Increase the delay behind the shoulder without accelerating the
+    // beat, moving the snout farther or restarting the stroke on turns.
+    const { onset, lag, displacement, roll } = waveShape;
+    const angle=phase.x.add(bodyAxis.mul(lag));
+    const wave=cos(angle).mul(strength);
+    const end = released ? 1.04 : 1.19;
+    const mask=smoothstep(onset,end,station);
     const height=local.y;
-    const amplitude=swimWeights.z.mul(.174);
-    const span=lateral.add(wave.mul(mask).mul(amplitude));
-    const twist=wave.mul(.21).mul(swimWeights.w);
+    const amplitude=swimWeights.z.mul(displacement);
+    // Carry the specular frame through pivot, longitudinal shear, twist
+    // and steering. Use the derivative of the same smoothstep as the mask.
+    const width=end-onset;
+    const ramp=station.sub(onset).div(width).clamp(0,1);
+    const slope=ramp.mul(ramp.oneMinus()).mul(6/width).mul(wave)
+      .sub(sin(angle).mul(lag).mul(strength).mul(mask)).mul(amplitude);
+    // Project the two half-interval chords onto X to compensate for
+    // lateral travel. The tail follows the last bend through the fork.
+    const half = station.add(onset).mul(.5);
+    const rise = wave.mul(mask).mul(amplitude);
+    const mid = cos(phase.x.add(half.oneMinus().mul(lag))).mul(strength)
+      .mul(smoothstep(onset,end,half)).mul(amplitude);
+    const shortening = released ? float(0) : mid.pow2().add(rise.sub(mid).pow2())
+      .div(station.sub(onset).max(.05)).mul(1.13);
+    const twist=wave.mul(roll).mul(swimWeights.w);
     const ct=mix(float(1),cos(twist),mask), st=sin(twist).mul(mask);
-    const z=span.mul(ct).add(height.mul(st));
-    const y=height.mul(ct).sub(span.mul(st));
+    const transverse=released ? lateral.add(rise) : lateral;
+    const z=transverse.mul(ct).add(height.mul(st)).add(released ? 0 : rise);
+    const y=height.mul(ct).sub(transverse.mul(st));
 
     // Superimpose a steering arc, independent of tail timing. The
     // shoulder initiates the turn, the distal part follows with lag.
     const arc=station.sub(.38);
     const turn=arc.mul(mix(phase.z,swim.y,mask)).mul(.98);
     const c=cos(turn),s=sin(turn);
-    const dx=axial.sub(.12);
+    const dx=axial.add(shortening).sub(.12);
     const pos=vec3(dx.mul(c).add(z.mul(s)).add(.12),y,z.mul(c).sub(dx.mul(s)));
 
-    // Carry the specular frame through pivot, longitudinal shear, twist
-    // and steering. Use the derivative of the same smoothstep as the mask.
-    const ramp=station.sub(.26).div(.78).clamp(0,1);
-    const slope=ramp.mul(ramp.oneMinus()).mul(6/.78).mul(wave)
-      .sub(sin(phase.x.add(bodyAxis)).mul(strength).mul(mask)).mul(amplitude);
     const nz=n.z.mul(ca).add(n.x.mul(sa)).sub(lean);
     const nx=n.x.mul(ca).sub(n.z.mul(sa)).add(nz.mul(slope));
     const tz=nz.mul(ct).add(n.y.mul(st));
@@ -229,7 +256,7 @@ export function fishSkin(g: Genome, phase: N, breath: N, batch: boolean, swim: N
     return rotate(pos).mul(root.w).add(root.xyz);
   })();
 
-  if (tetra) return characin(m,tetra,orbit,freckles);
+  if (tetra) return characin(m,tetra,orbit,freckles,specimen);
 
   // Sub-pixel ribs fade into their local mean as the camera pulls back.
   const ribDetail = below(0.61, 0.16, fwidth(aux.y));

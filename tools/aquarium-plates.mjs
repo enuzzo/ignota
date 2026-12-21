@@ -64,9 +64,21 @@ try {
   await page.waitForFunction(() => window.__ignota?.view, null, { timeout: 18000 });
   const plates = await page.evaluate(async () => (await import('/src/aquarium/plates.ts')).plates);
   const screens = await page.evaluate(async () => (await import('/src/aquarium/screens.ts')).screenNames);
+  const portraits=plates.filter(p=>!alien && p.species && (wanted(p.id)||only.has('--portraits')));
+  if(portraits.length){
+    await page.setViewportSize({width:640,height:400});
+    // Use a blank same-origin document to avoid a second animation loop.
+    await page.route('**/portrait.html',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><body></body>'}));
+    await page.goto(new URL('portrait.html',url).href);
+    await page.evaluate(async()=>{window.renderSpecies=await (await import('/tools/aquarium-studio.js')).studio()});
+    for(const p of portraits){
+      await page.evaluate(id=>window.renderSpecies(id),p.species);
+      await shoot(p.id,65);
+    }
+  }
   for (const layout of ['iwagumi', 'ryuboku', 'sanzon', 'reef']) {
     if (alien && layout === 'reef') continue;
-    const list = alien ? [] : plates.filter((p) => p.layout === layout && wanted(p.id));
+    const list = alien ? [] : plates.filter((p) => !p.species && p.layout === layout && wanted(p.id));
     if (!list.length && !wanted(layout) && !wanted('screens')) continue;
     await page.setViewportSize({ width: 1280, height: 640 });
     const load = async (extra = '') => {

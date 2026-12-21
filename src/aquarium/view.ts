@@ -12,6 +12,7 @@ export interface Animal {
   group: Group;
   genome: Genome;
   kind?: number | import('./anatomy').Tetra;
+  specimen?: import('./species').Species;
 }
 
 const clamp = MathUtils.clamp;
@@ -268,7 +269,9 @@ export function viewfinder(
   }
   function follow(animal: Animal) {
     track(animal);
-    const span = night && typeof animal.kind==='string'
+    const study=animal.specimen;
+    const span = study ? Math.max(1.02, (study.form.upper[6]-study.form.lower[6]+study.fins[2]+study.fins[4])*.00152,
+      (study.id==='sword'?1.75:1.31)/aspect()) : night && typeof animal.kind==='string'
       ? Math.max(animal.kind==='cardinal'?1.26:1.06,1.69/aspect())
       : animal.genome.plan.pisces ? Math.max(.89,1.18/aspect()) : 1.54/Math.min(1,aspect());
     target = clamp(height() / (animal.group.scale.x * span), 1.2, maximum());

@@ -10,7 +10,7 @@ export function layoutOf(query: URLSearchParams): Layout {
   return layouts.find((id) => query.get('scape') === id) ?? (old ? 'reef' : 'iwagumi');
 }
 export const variants = { iwagumi: 'Selene', ryuboku: 'Nemea', sanzon: 'Vespera' };
-const fields = ['alien', 'fish', 'stock', 'light', 'spawn', 'scape', 'bg', 'shrimp', 'snails'];
+const fields = ['alien', 'species', 'fish', 'stock', 'light', 'spawn', 'scape', 'bg', 'shrimp', 'snails'];
 const lensFields = ['tour', 'follow', 'pov', 'focus', 'atlas', 'gallery', 'view', 'screens', 'individual'];
 
 const key = (layout: Layout, alien: boolean) => storageNamespace + '.' + layout + (alien ? '.alien' : '');

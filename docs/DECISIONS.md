@@ -596,3 +596,16 @@ archive checksum. Any scan failure or finding stops the deployment.
 - Replace the segmented burst playback with the four local motions from the official Godot tutorial in Three.js TSL. The owner found the repeated straight resets abrupt even when measured tail amplitudes were plausible. Preserve independent fin control, ramp changes in effort, integrate phase and filter steering. Keep the previous rig only for offline trace comparisons.
 - Remove the fixed side photographs and immersed vertical mirrors. They projected the planted bank onto the glass at oblique angles. Vertical panes now share the selected colour, while the water surface retains its reflection.
 - On M4 Max before and after, 300 fish at 2304x1440, auto quality high at scale 1, 60 mean fps and 0% late on WebGPU and WebGL2 in both the rotating Nemea tank and reef. Worst frame 16.8 ms. Mobile and M2 devices remain untested.
+
+### 2026-12-21 | A longer delay along the spine and submerged foliage
+
+- Keep frequency, snout translation and pivot unchanged. Increase the longitudinal delay from 1 to 1.65 radians per body length, start the bend just behind the gills and increase full wave displacement from 0.174 to 0.19. The comparison uses the same model, clock and heading to isolate the change.
+- Replace bells, buds and their halo sprites in all three nocturnal tanks. Shape the light along submerged ribbons, plates and branching axes. Give Vespera continuous dorsal and anal membranes to remove the radial outline even on the fish.
+- On M4 Max before and after, 300 fish at 2304x1440 high and scale 1 gave 60 mean fps, 0% late and 16.8 ms worst on WebGPU and WebGL2 in rotating Nemea and the reef. M2 and physical mobile devices remain untested.
+
+### 2026-12-21 | Mixed schools and fish portraits
+
+- Start Iwagumi at 96 fish, Ryuboku at 84, Sanzon at 72 and Corallium at 90. Keep Sanzon more open and reserve room for larger angelfish in Ryuboku. Preserve explicit counts and saved community choices. Nocturnal variants retain their own lineages.
+- Use one instanced batch per school profile. Stable slots preserve phase and individual identity during population edits. Species-specific depth and rowing profiles allow surface, midwater and bottom fish to share a solver. Sample terrain at both ends as well as the centre to protect fish crossing steep slopes.
+- Reduce rigid head motion, increase phase delay through the trunk and compensate projected length during flexion. Recess the orbital rim into the cheek at each mesh density so the eye follows the tapered head in oblique views.
+- M4 Max, 300 fish at 2304x1440 high, scale 1, rotating Ryuboku, Nemea and Corallium. WebGPU and WebGL2 each measured 60 mean fps, 59.9 median fps, 0% late and 16.8 ms at the 99th percentile. Earlier Nemea and Corallium runs measured 60 mean fps, 0% late and the same 99th percentile. Physical mobile and M2 performance remain unverified.

@@ -125,3 +125,8 @@
 
 #whole span { font: 12px var(--mono); margin-right: 9px; }
 @media (max-width: 719px) { #whole span { display: none; } }
+#population #species {
+  width: 100%; min-height: 40px; margin: 0 0 12px; padding: 0 8px;
+  color-scheme: dark; background: #0c1921; color: inherit;
+  border: 1px solid #ffffff40; border-radius: 4px; font: italic 18px var(--serif);
+}

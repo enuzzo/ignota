@@ -1,3 +1,4 @@
+import { freshwater, marine } from './species';
 import './controls.css';
 import { label, planOf, toHash } from '../genome/genome';
 import { category, draw } from '../genome/collection';
@@ -62,7 +63,7 @@ export function controls(
   const q = url.searchParams;
   const species = q.has('alien') ? nocturnalFish : fishNames;
   const name = (a: Animal) =>
-    typeof a.kind === 'string' ? species[a.kind] : specimenName(a.genome, planOf(a.genome), category(a.genome));
+    typeof a.kind === 'string' ? a.specimen?.name ?? species[a.kind] : specimenName(a.genome, planOf(a.genome), category(a.genome));
   const bar = document.createElement('nav');
   bar.id = 'waterline';
   bar.setAttribute('aria-label', 'Aquarium');
@@ -369,6 +370,25 @@ export function controls(
     <div><span>${quality}</span><output id="rate"></output></div>
     <div id="tiers" role="group" aria-label="${quality}"></div>
     <div id="stock"><span>Aquatica</span></div>`;
+  if(!q.has('alien')) {
+    const picker=document.createElement('select');
+    picker.id='species';
+    picker.setAttribute('aria-label',tr('Fish species','Specie di pesce'));
+    picker.add(new Option(tr('Mixed school','Branco misto'),''));
+    for(const f of scape==='reef'?marine:freshwater) picker.add(new Option(it?f.common:f.name,f.id));
+    if(scape==='reef') picker.add(new Option('Ignota spp.','pelagic'));
+    picker.value=q.get('species') ?? '';
+    picker.onchange=()=>{
+      const tracked = Number(q.get('follow'));
+      for (const key of ['follow','pov','focus','tour','individual']) q.delete(key);
+      if (tracked > 0 && tracked <= count) q.set('follow',String(tracked));
+      if(picker.value) q.set('species',picker.value);
+      else q.delete('species');
+      saveTank(url);
+      location.replace(url);
+    };
+    panel.prepend(picker);
+  }
   const input = panel.querySelector('input')!;
   const total = panel.querySelector<HTMLElement>('#total')!;
   function amount(n: number) {
@@ -572,7 +592,7 @@ export function controls(
       cameraMenu(false);
       return;
     }
-    if (e.target instanceof HTMLInputElement && e.key !== 'Escape') return;
+    if ((e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) && e.key !== 'Escape') return;
     if (e.code === 'Space' && e.target instanceof HTMLButtonElement && e.target.matches(':focus-visible')) return;
     if (e.code === 'KeyR') {
       if (!e.repeat) switchTo('front');

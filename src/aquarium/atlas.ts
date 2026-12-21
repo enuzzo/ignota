@@ -45,10 +45,19 @@ export function library(url: URL, start: Page, show?: (plate?: Plate) => void, a
   const grid = panel.querySelector<HTMLDivElement>('.plates')!;
   let filter: Section | 'all' = 'all';
   function choose(id: Layout, plate?: Plate) {
+    if (plate?.species) {
+      const dest = changeLayout(url,id!=='reef' && layout!=='reef' ? layout : id,false);
+      dest.searchParams.set('species',plate.species);
+      dest.searchParams.set('fish','1');
+      dest.searchParams.set('follow','1');
+      location.assign(dest);
+      return;
+    }
     if (plate?.micro && layout!=='reef') id=layout;
     const absent=plate?.micro && url.searchParams.get(plate.micro)==='0';
-    const nocturnal = id !== 'reef' && (plate ? alien : evolved);
-    if (id === layout && nocturnal === alien && show && !absent && !(plate?.section === 'fish' && url.searchParams.get('fish') === '0')) {
+    const ownFish = plate?.section === 'fish';
+    const nocturnal = !ownFish && id !== 'reef' && (plate ? alien : evolved);
+    if (id === layout && nocturnal === alien && show && !absent && !(ownFish && url.searchParams.has('species')) && !(plate?.section === 'fish' && url.searchParams.get('fish') === '0')) {
       panel.close();
       show(plate);
       return;
@@ -57,6 +66,7 @@ export function library(url: URL, start: Page, show?: (plate?: Plate) => void, a
     // Inspecting a plate is a visit. It should never stock a user's
     // empty tank or change a saved choice of light or population.
     if (plate) {
+      if(ownFish) dest.searchParams.delete('species');
       if(plate.micro&&dest.searchParams.get(plate.micro)==='0')dest.searchParams.set(plate.micro,'1');
       if (plate.at||plate.micro) dest.searchParams.set('focus', plate.id);
       else {

@@ -1,3 +1,4 @@
+import type { Species } from './species';
 import {
   Frustum,
   Group,
@@ -33,15 +34,15 @@ const stride = 14;
 
 // One pose upload per species. The shared attribute layout keeps all
 // three levels in one shader, even during a continuous zoom gesture.
-export function species(seed: number, index: number, group: Group, tetra?: Tetra) {
+export function species(seed: number, index: number, group: Group, tetra?: Tetra, specimen?: Species) {
   const genome = breed(seed, 30 + index, tetra ? { form: 'ribbon', hue: tetra === 'cardinal' ? 195 : 32 } : stock[index]);
   const breath = uniform(new Vector4());
-  const material = fishSkin(genome, attribute('fishPulse', 'vec4'), breath, true, attribute('fishSwim','vec2'), tetra);
+  const material = fishSkin(genome, attribute('fishPulse', 'vec4'), breath, true, attribute('fishSwim','vec2'), tetra, specimen?.wave, specimen);
   const record = tetra ? 18 : stride;
   const poses = new InstancedInterleavedBuffer(new Float32Array(record * (tetra ? 300 : perSpecies)), record, 1);
   const densities = tetra?['near','mid','far','macro'] as const:['near','mid','far'] as const;
   const meshes = densities.map((level) => {
-    const geo = silhouette(genome, level, tetra);
+    const geo = silhouette(genome, level, tetra, specimen);
     geo.setAttribute('fishCentre', new InterleavedBufferAttribute(poses, 4, 0));
     geo.setAttribute('fishRotation', new InterleavedBufferAttribute(poses, 4, 4));
     geo.setAttribute('fishPulse', new InterleavedBufferAttribute(poses, 4, 8));

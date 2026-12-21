@@ -1,3 +1,4 @@
+import type { Species } from '../species';
 import { Group, Vector3, Sphere, Frustum, Matrix4, type Camera } from 'three/webgpu';
 import { unitAt } from '../../genome/hash';
 import type { Tier } from '../../render/pacer';
@@ -15,23 +16,23 @@ const limit = (x:number,k:number) => min(k,max(-k,x));
 const positive = (x:number) => max(0,x);
 const tau = 2*PI;
 
-function member(seed: number, id: number, strain: ReturnType<typeof species>, kind: Tetra, rank:number, swarm:number) {
+function member(seed: number, id: number, strain: ReturnType<typeof species>, kind: Tetra, rank:number, swarm:number, specimen?:Species) {
   const r = (j:number) => unitAt(seed + 524,id,j);
   const size = night ? {ember:.35,cardinal:.48,rummy:.57} : {ember:.271,cardinal:.361,rummy:.412};
-  const length = size[kind] * (.8 + .31*r(0));
+  const length = (specimen?.size ?? size[kind]) * (.8 + .31*r(0));
   const group = new Group();
   group.rotation.order = 'YZX';
   group.scale.setScalar(length);
   group.visible = false;
   return {
-    group, genome:strain.genome, kind, length, rank, swarm, id,
+    group, genome:strain.genome, specimen, kind, length, rank, swarm, id,
     velocity:new Vector3(), desire:new Vector3(), pressure:new Vector3(), slip:new Vector3(),
     phase:r(2)*tau, elapsed:r(3)*.59, kick:0, interval:.65, intensity:.81, drive:.3, fin:r(7)*tau,
     clock:new SwimClock(r(6)*tau),
-    tempo:(.93+.14*r(4))*(kind==='ember'?1.1:kind==='cardinal'?.94:1)*(night?.83:1),
+    tempo:(.93+.14*r(4))*(specimen?.tempo ?? (kind==='ember'?1.1:kind==='cardinal'?.94:.81))*(night?.83:1),
     cruise:.5, axial:.4, dart:0, bank:0, rise:0, rate:0, command:0, scull:.5, yaw:0, pitch:0, bend:0, curl:0, roll:0,
     first:-1, second:-1, watch:-1, score:0, runnerUp:0,
-    pace:(.82 + .38*r(8)) * (kind==='rummy'?1.16:kind==='ember'?.87:1), sociable:.53+.47*r(9), latency:.035 + .23*r(10),
+    pace:(.82 + .38*r(8)) * (specimen?.cruise ?? (kind==='rummy'?.94:kind==='ember'?.87:1)), sociable:.53+.47*r(9), latency:.035 + .23*r(10),
     lateral:r(11)-.5, vertical:r(12)-.5,
     depth:.72*r(0)+.28*r(13), hue:r(14), reflectance:r(15), iris:r(16),
   };
@@ -82,7 +83,7 @@ function intention(s: Pod, time:number, dt:number) {
 // Rank candidates by angular area, bearing and persistence of attention.
 // A fish can respond to a close follower, but it mostly watches ahead.
 function notice(f: Member, other: Member, x:number,y:number,z:number,d:number) {
-  if (other.kind !== f.kind || d > f.length*5.2) return;
+  if (other.rank !== f.rank || d > f.length*5.2) return;
   const gaze = (x*f.velocity.x+y*f.velocity.y+z*f.velocity.z) / (d*f.cruise + .0001);
   if (gaze < -.969) return;
   const aspect = abs(x*other.velocity.x+y*other.velocity.y+z*other.velocity.z)/(d*other.cruise+.0001);
@@ -189,6 +190,28 @@ function swim(f: Member,s: Pod,bed:Bed, time:number, dt:number,seed:number) {
   wish.z += positive(-1.82-nose)*2.89 - positive(nose-2.06)*3.9;
   wish.y += positive(-1.38-p.y-.28*v.y)*3.6 - positive(p.y+.34*v.y-2.16)*3.4;
   wish.x -= sign(p.x)*positive(abs(ahead)-5.18)*4.2;
+  const model=f.specimen;
+  if (model) {
+    const pulse=sin(time*.97+f.phase);
+    const surface=model.zone==='surface';
+    const search=model.zone==='bottom'||model.zone==='graze';
+    if (surface) {
+      // Keep the straight dorsal contour just below the meniscus.
+      wish.y=2.3*(2.235+.064*breeze+.076*f.vertical-p.y)-.46*v.y;
+      wish.x*=.77+.32*thrust;
+    } else if(search) {
+      const floor=max(bed(p.x,p.z),bed(ahead,nose));
+      const lift=model.id==='cory' ? 1.08*step(-.12,.83,sin(.55*time+s.phase)) : 0;
+      const reach=f.length*(model.zone==='graze'?.119:.2);
+      const target=min(1.6,floor+reach+.055+.037*pulse+lift);
+      wish.y=limit(2.63*(target-p.y)-.42*v.y,1.02);
+      wish.x*=.28+.63*thrust+.31*lift;
+      wish.z+=positive(1.27-p.z)*1.61;
+    } else if(model.zone==='hover') {
+      wish.multiplyScalar(.32+.52*thrust+.19*(1+pulse));
+      wish.y+=.056*sin(f.phase+time*1.37);
+    }
+  }
 }
 
 function integrate(f: Member, dt:number, pilot?:Pilot){
@@ -246,24 +269,29 @@ function integrate(f: Member, dt:number, pilot?:Pilot){
   const brake=positive(f.cruise-f.desire.length());
   const opening=min(1,.22+.55*(1-f.drive)+.15*(1-step(.37,1.28,f.axial))+.51*abs(f.bend)+.8*brake);
   f.scull+=(opening-f.scull)*(1-exp(-dt*10));
-  f.fin+=dt*(10.6+3.7*f.pace+4.6*abs(f.bend)+1.3*sin(f.phase+f.fin*.143));
+  const row=f.specimen?.rowing ?? 1;
+  f.fin+=dt*((8.7+3.7*f.pace)*row+4.6*abs(f.bend)+1.3*sin(f.phase+f.fin*.143));
 
 }
 
-export function stream(seed: number, kind:Tetra, bed:Bed, front:Bed) {
+export function stream(seed: number, kind:Tetra, bed:Bed, front:Bed, specimen?:Species, community:Species[]=[]) {
   const group = new Group();
-  // A dominant school and two smaller shoals remain stable as the
-  // population slider moves. Their steering fields are independent.
-  const kinds:Tetra[]=[kind,...(['cardinal','rummy','ember'] as const).filter(k=>k!==kind)];
+  // Each species navigates its own lane, but all see one another for
+  // separation. Keep individual slots stable when the count changes.
+  const core:Tetra[]=[kind,...(['cardinal','rummy','ember'] as const).filter(k=>k!==kind)];
+  const models:(Species|undefined)[]=specimen ? [specimen] :
+    community.length===6 ? community : [undefined,undefined,undefined,...community];
+  const kinds:Tetra[]=models.map((f,i)=>f?'rummy':core[i]);
   const ranks=[0,0,0,1,0,2,0,1,0,0,2,0];
-  const numbers=[0,0,0];
-  const batches=kinds.map(k=>species(seed,k==='ember'?7:k==='rummy'?6:4,group,k));
+  if(community.length) ranks.push(3,4,0,3,4,5,0,3,0,4,3,0);
+  const numbers=models.map(()=>0);
+  const batches=kinds.map((k,i)=>species(seed,k==='ember'?7:k==='rummy'?6:4,group,k,models[i]));
   const pods:Pod[]=[];
   const fish=Array.from({length:capacity},(_,i)=>{
-    const rank=ranks[i%ranks.length];
-    const swarm=rank+3*floor(numbers[rank]++/perPod);
+    const rank=specimen ? 0 : ranks[i%ranks.length];
+    const swarm=rank+models.length*floor(numbers[rank]++/perPod);
     pods[swarm]??=shoal(seed,swarm);
-    return member(seed,i,batches[rank],kinds[rank],rank,swarm);
+    return member(seed,i,batches[rank],kinds[rank],rank,swarm,models[rank]);
   });
   const activePods=pods.filter(Boolean);
   if(kind==='ember') {
@@ -279,13 +307,17 @@ export function stream(seed: number, kind:Tetra, bed:Bed, front:Bed) {
   function spawn(f: Member,s:Pod) {
     const r = (j:number)=>unitAt(seed+741,f.id,j);
     const p = f.group.position;
+    const specimen=f.specimen;
     let best = -1;
     // Best-candidate initial packing, discarded after the first step.
     for (let k=0;k<14;k++){
       const x = limit(s.centre.x+(r(3*k)-.5)*3.7,5.3);
       const taper = 1-.22*abs(s.centre.x-x);
-      const y = limit(s.centre.y + (r(3*k+1)-.5)*1.38*taper-.119*(x-s.centre.x),2.04);
-      const z = max(-1.73,min(2.06,s.centre.z + (r(3*k+2)-.5)*1.29*taper));
+      let y = limit(s.centre.y + (r(3*k+1)-.5)*1.38*taper-.119*(x-s.centre.x),2.04);
+      const bottom=specimen?.zone==='bottom'||specimen?.zone==='graze';
+      const z = max(bottom?1.01:-1.73,min(2.06,(bottom?1.58:s.centre.z) + (r(3*k+2)-.5)*1.29*taper));
+      if (specimen?.zone==='surface') y=2.21+.18*(r(3*k+1)-.5);
+      if (bottom) y=bed(x,z)+.19+.31*r(3*k+1);
       if (y < bed(x,z)+.15 || z < front(x,y)) continue;
       let gap = 10;
       for(let j=0;j<f.id;j++) {
@@ -297,6 +329,7 @@ export function stream(seed: number, kind:Tetra, bed:Bed, front:Bed) {
     }
     if(best < 0) p.set(s.centre.x,1.25,1.92);
     f.yaw = s.bearing===1 ? 0 : PI;
+    f.group.rotation.set(0,f.yaw,0);
     f.velocity.set(.48*f.pace*s.bearing,.042*sin(f.phase),.064*cos(f.phase));
     f.group.visible = true;
   }
@@ -343,6 +376,17 @@ export function stream(seed: number, kind:Tetra, bed:Bed, front:Bed) {
         f.desire.z+=warning*(1.53-min(0,f.desire.z));
         f.desire.y+=.19*warning;
         f.desire.x*=1-.57*warning;
+      }
+      const specimen=f.specimen;
+      if(specimen){
+        const reach=f.length*(specimen.id==='angel'?.73:specimen.id==='discus'?.43:.28);
+        // Check both ends and look ahead over uneven gravel. The head
+        // starts to rise before the barbels reach the next ridge.
+        const height = max(bed(p.x,p.z),bed(p.x+dx,p.z+dz)-dy,bed(p.x-dx,p.z-dz)+dy);
+        const next = bed(p.x+dx+.28*v.x,p.z+dz+.28*v.z)-dy;
+        f.desire.y+=min(.8,positive(next+reach+.04-p.y)*3.1);
+        f.desire.y+=positive(height+reach+.035-p.y)*4-positive(p.y+reach-2.44)*5;
+        f.slip.y+=positive(height+reach-p.y)*9-positive(p.y+reach-2.48)*6;
       }
       f.desire.clampLength(0,1.29);
     }

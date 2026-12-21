@@ -1,0 +1,51 @@
+# Aquarium field studies, 2026-12-21
+
+The [species profiles](../src/aquarium/species.ts) define eighteen freshwater and twelve marine additions. This is a curated selection for visual and behavioural variety. Species names link to identification and natural history references. The last two columns describe the intended silhouettes and animation cues in Ignota. Proportions, colour morphs, fin timing and vertical preferences are artistic estimates. These studies do not establish a popularity ranking, husbandry compatibility or measured kinematics for all thirty species.
+
+The transverse and longitudinal sections in [The Zebrafish, figures 2.1A and 2.1B](https://assets.cambridge.org/97811076/21343/excerpt/9781107621343_excerpt.pdf#page=6) provide a qualitative reference for how the orbit sits within the head. The [mesh generator](../src/aquarium/anatomy.ts) evaluates the local cheek under each eye vertex and recesses the outer rim. The centre projects 0.187 model eye radii above the reference cheek. This is a rendering choice. A single teleost atlas cannot supply species-specific orbital measurements.
+
+## Freshwater
+
+| Species | URL species key | Profile cue | Swim direction |
+| --- | --- | --- | --- |
+| [Carnegiella strigata](https://www.seriouslyfish.com/species/carnegiella-strigata) | `hatchet` | Low back, deep marbled keel and long high pectorals | Near-surface track with shallow axial excursions |
+| [Pterophyllum scalare](https://www.fishbase.org/summary/Pterophyllum-scalare.html) | `angel` | Tall dorsal and anal sails, ventral threads | Slow suspended turns and strong pectoral strokes |
+| [Gastrodermus pygmaeus](https://www.scotcat.com/factsheets/gastrodermus_pygmaeus.htm) | `cory` | Short broad head, low mouth and longitudinal stripe | Rise above the bed between passes |
+| [Poecilia reticulata](https://www.fishbase.org/physiology/Poecilia_reticulata) | `guppy` | Small trunk, wide delta caudal | Flexible fan trailing the peduncle |
+| [Betta splendens](https://www.fishbase.org/summary/Betta_splendens.html) | `betta` | Extended anal membrane and broad rounded caudal | Slow turns with active paired fins |
+| [Danio rerio](https://www.fishbase.org/physiology/Danio_rerio) | `danio` | Narrow striped trunk, rear dorsal | Quick strokes with a strong posterior delay |
+| [Trigonostigma heteromorpha](https://www.fishbase.se/Fieldguide/FieldGuideSummary.php?c_code=764&genusname=Trigonostigma&speciesname=heteromorpha) | `rasbora` | Copper flank and dark triangular wedge | Midwater cruising with a forked tail |
+| [Puntigrus tetrazona](https://www.fishbase.org/summary/4766) | `barb` | High striped shoulder, short deep peduncle | Brisk strokes and rapid group changes |
+| [Poecilia sphenops](https://www.nparks.gov.sg/florafaunaweb/fauna/8/1/8182) | `molly` | Upturned mouth, dark rounded flank | Broad steady tail beats |
+| [Xiphophorus maculatus](https://www.fishbase.org/summary/3232) | `platy` | Deep orange trunk and rounded tail | Moderate cadence and short axial delay |
+| [Xiphophorus hellerii](https://www.fishbase.org/FieldGuide/FieldGuideSummary.php?GenusName=Xiphophorus&SpeciesName=hellerii&print=&sps=) | `sword` | Narrow bright flank and elongated lower caudal ray | Trailing filament on the outside of a turn |
+| [Trichogaster chuna](https://www.seriouslyfish.com/species/trichogaster-chuna) | `honey` | Honey flank and long pelvic feelers | Slow rowing with fine caudal corrections |
+| [Symphysodon aequifasciatus](https://www.fishbase.org/Summary/Symphysodon-aequifasciatus) | `discus` | Circular profile, long median fins | Smallest axial amplitude of the freshwater series |
+| [Mikrogeophagus ramirezi](https://www.seriouslyfish.com/species/mikrogeophagus-ramirezi) | `ram` | High anterior dorsal, blue and gold flank | Short hovering turns with pectoral assistance |
+| [Chromobotia macracanthus](https://www.seriouslyfish.com/species/chromobotia-macracanthus) | `loach` | Downturned mouth, curved back and dark bands | Deep travelling bends near the bed |
+| [Ancistrus cirrhosus](https://www.fishbase.org/summary/23347) | `bristle` | Broad snout, wide paired fins and tall dorsal | Slow passages over relief |
+| [Otocinclus vittatus](https://www.fishbase.org/summary/50462) | `oto` | Low head and dark side stripe | Short substrate passes and flexible tail |
+| [Melanotaenia boesemani](https://rainbowfish.angfa.org.au/rainbowfish_species/northern_bh/melanotaenia_boesemani.html) | `boesemani` | Tall two-tone flank, double dorsal outline | Sustained open-water passes |
+
+## Marine
+
+| Species | URL species key | Profile cue | Swim direction |
+| --- | --- | --- | --- |
+| [Amphiprion ocellaris](https://australian.museum/learn/animals/fishes/western-clown-anemonefish-amphiprion-ocellaris-cuvier-1830/) | `clown` | Rounded tail and three pale bars | Brisk beats between hovering turns |
+| [Paracanthurus hepatus](https://australian.museum/learn/animals/fishes/blue-tang-paracanthurus-hepatus/) | `regal` | Compressed blue flank with dark palette | Faster cruise with moderate body flex |
+| [Zebrasoma flavescens](https://nas.er.usgs.gov/queries/FactSheet.aspx?speciesID=2304) | `yellow` | Projecting mouth and high yellow sails | Paired fins assist a low-amplitude wave |
+| [Chromis viridis](https://fishesofaustralia.net.au/home/species/329) | `chromis` | Narrow fork and blue-green scales | Schooling passes with a fast fork |
+| [Gramma loreto](https://watlfish.com/species/grammatidae/archives/2012/06/03/gramma-loreto/) | `gramma` | Violet head and yellow rear half | Short hovering passes |
+| [Pterapogon kauderni](https://www.aquariumindustries.com.au/wp-content/uploads/2015/03/Banggai-Cardinal.pdf#page=1) | `banggai` | Large orbit, extended dorsal rays and caudal fork | Slow trim with active pectorals |
+| [Nemateleotris magnifica](https://fishesofaustralia.net.au/home/species/2943) | `fire` | Slender pale trunk, tall anterior dorsal ray | Hover with a pronounced delay into the red tail |
+| [Labroides dimidiatus](https://fishesofaustralia.net.au/home/species/250) | `cleaner` | Narrow tapered body, dark lateral stripe | Long axial wave and active pectorals |
+| [Pseudocheilinus hexataenia](https://fishesofaustralia.net.au/home/species/266) | `sixline` | Low continuous fins and fine longitudinal lines | Frequent paired strokes, shallow body bends |
+| [Chrysiptera parasema](https://www.tfhmagazine.com/articles/saltwater/chrysiptera-parasema) | `damsel` | Compact blue trunk and yellow tail | Short, quick caudal strokes |
+| [Zebrasoma xanthurum](https://nas.er.usgs.gov/queries/factsheet.aspx?speciesid=2305) | `purple` | Deep purple flank and yellow caudal | Sustained cruise with modest tail excursion |
+| [Synchiropus splendidus](https://www.aquariumofpacific.org/onlinelearningcenter/species/mandarin_goby) | `mandarin` | Wide head, raised eyes and large paired fins | Pectoral-led movement just above the bottom |
+
+## Reproduction
+
+The fish panel selects a community or one species. The atlas opens a single tracked animal. Use `?aquarium&scape=ryuboku&species=hatchet&fish=1&follow=1` for a surface pass, `?aquarium&scape=reef&species=chromis&fish=96` for a marine school. The [swimming notes](AQUARIUM-SWIMMING.md) distinguish observations from animation choices.
+
+Run `node tools/aquarium-species.mjs` for profile selection, mesh attributes, fin anchors, swim clocks and a surface versus bottom check. Use `node tools/aquarium-plates.mjs http://localhost:4286/ --portraits` to render the species plates from the development server.

@@ -10,6 +10,7 @@ const percentile = (values, q) => values.sort((a,b)=>a-b)[Math.floor(q*values.le
 try {
   const {stream} = await server.ssrLoadModule('/src/aquarium/nature/stream.ts');
   const {garden} = await server.ssrLoadModule('/src/aquarium/nature/garden.ts');
+  const {communityStock,defaultCount}=await server.ssrLoadModule('/src/aquarium/species.ts');
   const span = Number(process.argv[2] || 90);
   const report = [];
   for (const layout of ['iwagumi','ryuboku','sanzon']) {
@@ -24,11 +25,12 @@ try {
         assert.ok(array.every(Number.isFinite), o.name+' has a nonfinite vertex');
       }
     });
-    for (const n of [{iwagumi:60,ryuboku:48,sanzon:36}[layout],300]) {
-      const {fish,update} = stream(4821,kind,terrain,front);
-      const low = stream(4821,kind,terrain,front);
+    const stock=process.argv.includes('--alien')?[]:communityStock(layout);
+    for (const n of [defaultCount[layout],300]) {
+      const {fish,update} = stream(4821,kind,terrain,front,undefined,stock);
+      const low = stream(4821,kind,terrain,front,undefined,stock);
       assert.equal(fish[0].kind,kind);
-      assert.equal(new Set(fish.slice(0,n).map(f=>f.kind)).size,3);
+      assert.equal(new Set(fish.slice(0,n).map(f=>f.specimen?.id??f.kind)).size,3+stock.length);
       const primary=fish.slice(0,n).filter(f=>f.swarm===0);
       const size=primary.length;
       const samples=[], speeds=[], bearings=[], alignments=[], spreads=[], ms=[], lastTurn=[];
@@ -88,7 +90,7 @@ try {
         for (const f of primary)spread+=f.group.position.distanceToSquared(centroid);
         spreads.push(Math.sqrt(spread/size));
       }
-      assert.ok(rock === 0 && contacts <= samples.length*.001);
+      assert.ok(rock === 0 && contacts <= samples.length*.001,JSON.stringify({layout,n,rock,contacts,behind}));
       assert.ok(maxYaw<=7.21 && percentile(alignments,.5)>.6);
       assert.ok(percentile(speeds,.95)-percentile(speeds,.05)>.75);
       report.push({layout,n,observations:samples.length,contacts,rock,behind,closest:closest.toFixed(3),

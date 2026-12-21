@@ -1,6 +1,6 @@
 # Natural history of the planted tanks
 
-The [live index](https://enuzzo.github.io/ignota/?aquarium&atlas) contains twenty-six photographic stations. Images come from the renderer. Selecting one aims the camera at a coordinate or follows a live animal. The freshwater shrimp and snail are modelled from live photographs. See the [photographic references and modelling notes](AQUARIUM-GRAZERS.md). A label is an identification of the reference form. The geometry is a procedural study. The aquaria are visual compositions, with no claim about compatibility, water chemistry or stocking density.
+The [field index](../src/aquarium/plates.ts) contains 56 photographic stations, including 30 new fish portraits. Images come from the renderer. Selecting one aims the camera at a coordinate or follows a live animal. The freshwater shrimp and snail are modelled from live photographs. See the [photographic references and modelling notes](AQUARIUM-GRAZERS.md). A label is an identification of the reference form. The geometry is a procedural study. The aquaria are visual compositions, with no claim about compatibility, water chemistry or stocking density.
 
 ## Composition and light
 
@@ -38,7 +38,17 @@ The surveyed forms are Ryuoh, Hakkai, Ryuboku timber, [granulated planted substr
 
 The [fin mechanics literature](https://sites.harvard.edu/glauder/files/2022/03/Lauder-Madden-2007.pdf) motivates flexible ray-supported webs. [Experimental burst decisions](https://pmc.ncbi.nlm.nih.gov/articles/PMC5783427/) and [small-group interaction studies](https://pmc.ncbi.nlm.nih.gov/articles/PMC7661294/) concern related fish under controlled conditions. The school here is an animation model, with original timing, attention weights and a three-dimensional avoidance field.
 
-In the [freshwater stream](../src/aquarium/nature/stream.ts), cohorts of up to 44 track their members' centre, front and direction. Approaching the glass initiates a turn with a delayed response along the group. Neighbour response weights the best two candidates and handles short-range pressure separately. Demand modulates swimming effort. A continuous phase drives the [four local motions](AQUARIUM-SWIMMING.md) in the vertex shader. Effort, phase, heading and delayed steering persist when the lens changes. The three species use separately shaped bodies. They share the swimming solver.
+In the [freshwater stream](../src/aquarium/nature/stream.ts), cohorts of up to 44 track their members' centre, front and direction. Approaching the glass initiates a turn with a delayed response along the group. Neighbour response weights the best two candidates and handles short-range pressure separately. Demand modulates swimming effort. A continuous phase drives the [four local motions](AQUARIUM-SWIMMING.md) in the vertex shader. Effort, phase, heading and delayed steering persist when the lens changes. The species use separately shaped bodies. They share the swimming solver.
+
+## Freshwater shape studies, 2026-12-21
+
+These three reference forms are now part of the Ryuboku community. The table records their design targets. See the [complete species list](AQUARIUM-SPECIES.md) for the other studies and the limits of the simulation.
+
+| Reference | Anatomy to preserve | First motion test |
+| --- | --- | --- |
+| [Carnegiella strigata](https://www.seriouslyfish.com/species/carnegiella-strigata) | Deep, muscular pectoral girdle, extreme ventral keel, small pelvic fins. Keep the upper profile close to the surface. | Test the clearance of the pectorals under the meniscus during a turn. Reserve the abrupt bilateral stroke for escape. |
+| [Pterophyllum scalare](https://www.fishbase.org/physiology/Pterophyllum_scalare) | Compressed disc with long dorsal and anal rays and vertical bars. Keep a thin silhouette head-on. | [FishBase lists labriform swimming](https://www.fishbase.org/physiology/SwimTypeSummary.php?speccode=4717). Test a slow pivot driven by the two pectorals with little caudal effort. Include the tall fins in the clearance test. |
+| [Gastrodermus pygmaeus](https://www.scotcat.com/factsheets/gastrodermus_pygmaeus.htm) | Paired rows of scutes, slender barbels and a dark stripe extending along the flank. | Alternate short substrate searches with [midwater schooling](https://www.seriouslyfish.com/species/gastrodermus-pygmaeus). Resolve barbel contact against the local relief before pitching down. |
 
 ## Nocturnal descendants
 
@@ -46,9 +56,9 @@ All three lineages share a tank. The primary lineage takes eight of every twelve
 
 - *Ignota selene* has a deep, compressed trunk, opposed sails and a narrow stalk supporting a deeply forked caudal fin.
 - *Ignota nemea* has a long snout, two dorsal membranes, paired ventral filaments and an asymmetric tail.
-- *Ignota vespera* has an enlarged orbit, a deep forward abdomen, six dorsal lobes, four anal lobes and a three-part tail.
+- *Ignota vespera* has an enlarged orbit, a deep forward abdomen, a continuous swept dorsal fin, a shorter anal keel and a three-part tail.
 
-The curved stone layers contribute to the same height, exposure and clearance maps as the planted layouts. The maps conservatively treat overhangs as filled underneath. The open whorl is a visual aperture, not a tunnel for the school. Whorled blades share their insertion with the calyx stem. Their greater free length increases deflection in the current.
+The curved stone layers contribute to the same height, exposure and clearance maps as the planted layouts. The maps conservatively treat overhangs as filled underneath. The open whorl is a visual aperture, not a tunnel for the school. [Thalli](../src/aquarium/nature/thalli.ts) carry the light in the tissue. Selene has overlapping low sheets with transverse ridges. Nemea has long, twisted ribbons. Vespera has flattened branching axes with lateral shoots inspired by the branching habit of [Riccardia](https://tropica.com/products/riccardia-chamedryfolia-003d-tc). Each fork shares the parent displacement at its attachment. The three forms differ in flexural response and travel through the same velocity field as the carpet.
 
 ## Marine index
 

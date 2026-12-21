@@ -9,15 +9,18 @@ let volume:Data3DTexture;
 // Bake transmittance once, in the volume of water. This gives a shadow
 // to an overhang and lets a fish enter the shade. It costs one filtered
 // texture sample at run time, and no readback or per-frame shadow pass.
-export function canopy(p:N):N {
+function lightVolume() {
   if(!volume) {
     volume=new Data3DTexture(new Uint8Array(area*h),w,d,h);
     volume.format=RedFormat;
     volume.minFilter=volume.magFilter=LinearFilter;
     volume.needsUpdate=true;
   }
+  return volume;
+}
+export function canopy(p:N):N {
   const uv=p.xzy.mul(vec3(1/12,1/5,unit/h)).add(vec3(.5,.5,.5+1.16/h));
-  return (texture3D as N)(volume,uv).r;
+  return (texture3D as N)(lightVolume(),uv).r;
 }
 
 // A shared voxel grid for light transport and navigation. The grid
@@ -97,6 +100,7 @@ export function skylight(hard:BufferGeometry[], leaves:BufferGeometry[]) {
       }
     }
   }
+  const volume=lightVolume();
   const image=volume.image.data as Uint8Array;
   for(let i=0;i<store.length;i++) image[i]=round(255*min(1,store[i]));
   volume.needsUpdate=true;

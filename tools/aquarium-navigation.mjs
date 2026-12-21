@@ -298,7 +298,7 @@ async function exercise(backend, touch) {
     assert.equal((await state()).follow, picked);
     await key('0');
     await click('#index-control');
-    await library('atlas', 26);
+    await library('atlas', 56);
     await click('nav [data-id=fauna]');
     await click('.print[data-id=crystal-red]');
     await mode('orbit');
@@ -314,7 +314,7 @@ async function exercise(backend, touch) {
     assert.equal(new URL(page.url()).searchParams.get('focus'), 'planorbella');
     await key('0');
     await click('#index-control');
-    await library('atlas', 26);
+    await library('atlas', 56);
     await click('nav [data-id=bed]');
     await click('.print[data-id=quartz]');
     assert.equal(new URL(page.url()).searchParams.get('focus'), 'quartz');
@@ -355,6 +355,18 @@ async function exercise(backend, touch) {
     assert.equal((await state()).riders, 1);
     assert.equal(new URL(page.url()).searchParams.get('bg'), 'midnight');
     assert(!new URL(page.url()).searchParams.has('alien'));
+    await go('?aquarium&scape=ryuboku&fish=84');
+    await ready('tank');
+    await click('#index-control');
+    await click('#aquatic-atlas nav [data-id=fish]');
+    await click('.print[data-id=species-angel]');
+    await page.waitForURL(/species=angel/);
+    await ready('tank');
+    await click('#fish-control');
+    await page.selectOption('#species', 'cory');
+    await page.waitForURL(/species=cory/);
+    await ready('tank');
+    assert.equal(await page.evaluate(() => __ignota.view.tracking?.specimen?.id), 'cory');
     await go('?aquarium&scape=reef&fish=0&stock=&view=orbit');
     await ready('tank');
     assert(await page.locator('#fish-view').isDisabled());

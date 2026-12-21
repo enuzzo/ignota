@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 // Frame-time bench: headless Chrome (real GPU), every quality tier on both backends.
 //
 //   npm run bench                 all tiers, WebGPU and WebGL2, 1280x800 at pixel ratio 1.5
@@ -28,6 +29,8 @@ const seed = value('seed', '4821');
 const port = Number(value('port', 4179));
 const fish = flag('fish') ? Number(value('fish', 18)) : undefined;
 const scape = value('scape', 'iwagumi');
+const species = value('species', '');
+if(species && (!/^[a-z]+$/.test(species) || fish === undefined || flag('alien'))) throw Error('Expected --fish and a natural species id');
 const view = value('view', 'front');
 const bg = value('bg', 'natural');
 if (!['front','orbit','free'].includes(view)) throw new Error('Expected --view front, orbit or free');
@@ -44,7 +47,7 @@ if (flag('macro') && (!['crystal-red','planorbella'].includes(macro) || scape ==
 if (flag('alien') && (fish === undefined || scape === 'reef')) throw new Error('--alien needs a freshwater tank with --fish');
 if (flag('spin') && view !== 'orbit') throw new Error('--spin requires --view orbit');
 const suffix = flag('spin') ? 'spin' : macro || (flag('tour') ? 'tour' : flag('pov') ? 'pov' : view);
-const out = fish !== undefined ? `bench-out/aquarium-${scape}${flag('alien') ? '-alien' : ''}-${fish}-${suffix}-${bg}` : 'bench-out';
+const out = fish !== undefined ? `bench-out/aquarium-${scape}${species ? '-'+species : ''}${flag('alien') ? '-alien' : ''}-${fish}-${suffix}-${bg}` : 'bench-out';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const auto = flag('auto');
@@ -139,6 +142,7 @@ try {
               if (flag('alien')) params.set('alien', '');
               params.set('scape', scape);
               params.set('fish', String(fish));
+              if(species) params.set('species',species);
               params.set('spawn', seed);
               if (macro) params.set('focus', macro);
               if (bg!=='natural') params.set('bg',bg);
@@ -160,6 +164,7 @@ try {
               if (state.kind !== expected || state.scale < state.limit * .99) throw new Error('Unexpected macro state ' + JSON.stringify(state));
             }
             if (fish !== undefined) {
+              if(species) assert.equal(await page.evaluate(()=>window.__ignota.school.fish[0].specimen?.id),species);
               const population = await page.evaluate(() => {
                 const { shoal, school } = window.__ignota;
                 return [...shoal.fish, ...school.fish].filter(f => f.group.visible).length;
@@ -210,5 +215,5 @@ try {
 }
 const table = [...rows.values()];
 console.table(table);
-writeFileSync(`${out}/bench.json`, JSON.stringify({ seed, fish, scape, spin: flag('spin'), alien: flag('alien'), pov: flag('pov'), tour: flag('tour'), date: new Date().toISOString(), rows: table }, null, 2));
+writeFileSync(`${out}/bench.json`, JSON.stringify({ seed, fish, scape, species, spin: flag('spin'), alien: flag('alien'), pov: flag('pov'), tour: flag('tour'), date: new Date().toISOString(), rows: table }, null, 2));
 if (table.some(row => row.errors)) process.exitCode = 1;

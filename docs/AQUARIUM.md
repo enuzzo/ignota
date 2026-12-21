@@ -4,7 +4,7 @@ Launch with `npm run dev` and open `/?aquarium`. The specimen finder stays at th
 
 Freshwater tanks start with eight Crystal Red shrimp and four ramshorn snails. The population panel changes their counts independently (0 to 24 and 0 to 12). Press the animal label to cycle between individuals. The [modelling notes](AQUARIUM-GRAZERS.md) track the remaining anatomy work.
 
-The URL records the layout, variant, fish count, shrimp and snail counts, brood seed, resident IDs, light and backdrop. An explicit population wins over local storage. Editing the population, backdrop or lighting saves it locally for the current layout. Opening a link for viewing leaves the saved population intact. The optional tier, subject and camera mode belong to the URL. Each visit starts a fresh simulation. Camera position and time are transient.
+The URL records the layout, variant, species, fish count, shrimp and snail counts, brood seed, resident IDs, light and backdrop. An explicit population wins over local storage. Editing the population, backdrop or lighting saves it locally for the current layout. Opening a link for viewing leaves the saved population intact. The optional tier, subject and camera mode belong to the URL. Each visit starts a fresh simulation. Camera position and time are transient.
 
 | View | Query |
 | --- | --- |
@@ -27,9 +27,22 @@ The URL records the layout, variant, fish count, shrimp and snail counts, brood 
 | Macro tour | `?aquarium&scape=reef&fish=18&tour` |
 | Empty reef at night on the fallback | `?aquarium&scape=reef&fish=0&stock=&light=2&webgl` |
 
+## Communities and individual fish
+
+| Layout | Starting fish | Main and accompanying groups |
+| --- | ---: | --- |
+| Iwagumi | 96 | Cardinals, fireheads and embers with zebrafish, Otocinclus and honey gouramis |
+| Ryuboku | 84 | Fireheads, cardinals and embers with hatchets, pygmy catfish and angelfish |
+| Sanzon | 72 | Embers, cardinals and fireheads with harlequins, pygmy catfish and rams |
+| Corallium | 90 | Six original crosses plus chromis, damselfish, Banggai cardinals, clownfish, firefish and yellow tangs |
+
+Each nocturnal variant inherits the starting count of its planted counterpart. Explicit counts and saved populations take precedence, including zero. Additional residents, snails and shrimp are independent. The first twelve fish in a planted community preserve the original tetra order. Subsequent slots mix in the companions without reassigning existing individuals when the count changes. Fish respond to their own group and avoid other groups at close range.
+
+The [field guide](AQUARIUM-SPECIES.md) lists thirty additional profiles. Choose one in the fish panel or inspect it in the atlas. A species selection replaces the swimming population and leaves additional residents in place. The original procedural reef school remains available as `?aquarium&scape=reef&species=pelagic`. To observe a single surface swimmer use `?aquarium&scape=ryuboku&species=hatchet&fish=1&follow=1`.
+
 ## Freshwater variants
 
-The gallery has two shelves, Earth and Ignota. The latter holds Selene (Iwagumi), Nemea (Ryuboku) and Vespera (Sanzon). The planting maps and the open swimming lanes anchor the three compositions. Selene has nested mineral sails, Nemea has ribs among the roots and Vespera has an open stone whorl. Each planted tank carries three species. At default settings, individuals 1, 4 and 6 represent the three groups. Try `?aquarium&scape=ryuboku&alien&follow=4`. The calyces share the circulating velocity field with the carpet. Their cups, buds and scattered light bend together. Emission follows the mineral seams, leaf structure, shell pigment and fin rays. The original field index records the natural ancestors. Each variant has its own saved population, lamp and backdrop. The reef has no nocturnal variant.
+The gallery has two shelves, Earth and Ignota. The latter holds Selene (Iwagumi), Nemea (Ryuboku) and Vespera (Sanzon). The planting maps and the open swimming lanes anchor the three compositions. Selene has nested mineral sails, Nemea has ribs among the roots and Vespera has an open stone whorl. Each nocturnal tank carries three lineages. At default settings, individuals 1, 4 and 6 represent the three groups. Try `?aquarium&scape=ryuboku&alien&follow=4`. Overlapping sheets, twisted ribbons and branching thalli share the circulating velocity field with the carpet. Their veins and margins emit light directly from the moving tissue. Emission follows the mineral seams, leaf structure, shell pigment and fin rays. The original field index records the natural ancestors. Each variant has its own saved population, lamp and backdrop. The reef has no nocturnal variant.
 
 Run `node tools/aquarium-plates.mjs http://localhost:4286/ --alien` against the development server to photograph the three variants and their screens. Run `npm run bench -- --auto --scape ryuboku --fish 300 --alien --view orbit --spin` to measure a continuous drag across the waterline.
 
@@ -84,7 +97,7 @@ Across 36 complete pods, 73 reversals sustained by all eight fish passed the lon
 
 A ray grid refracts light through the same moving slope field used by the surface. Its footprint drives three irradiance samples packed into the colour channels at depths of 118, 317 and 519 mm. Materials interpolate the result in light space. Direct light, attenuation by wavelength and a depth-dependent blue fill shade the reef and animals. A 192 by 96 four-channel field receives soft projected shadows at four heights. Only the water surface reflects the scene. High quality adds live reflected images of the six large fish and additional residents. The small instanced schools do not enter that extra pass. The surface is a wave mesh. Full fluid dynamics, refraction of each view ray and secondary bounces are outside this approximation.
 
-The small reef fish share three instanced draws. Small fish send their phase, amplitude, fin and steering state through instance attributes. Culling and geometry density change with the lens while offscreen fish keep swimming. The tank retains GPU autofocus, depth of field and colour processing. It omits two shadow denoise passes. Quality starts at high and the pacer lowers resolution before changing tier. Forced tiers lock the tier only. No frame skipping or in-loop GPU readback is used.
+The legacy pelagic reef school shares three instanced draws. Each additional species in a community has its own instanced batch. Small fish send their phase, amplitude, fin and steering state through instance attributes. Culling and geometry density change with the lens while offscreen fish keep swimming. The tank retains GPU autofocus, depth of field and colour processing. It omits two shadow denoise passes. Quality starts at high and the pacer lowers resolution before changing tier. Forced tiers lock the tier only. No frame skipping or in-loop GPU readback is used.
 
 Changing the backing re-exposes the surface reflection once. The moving exterior view uses a separate thin shell with low-iron edges and a disturbed reflection of two overhead emitters. Extinction is computed from the line segment inside water. The free camera adds a three-sample estimate of scattered light in the water column. The environment and caustics are approximations for real-time rendering.
 

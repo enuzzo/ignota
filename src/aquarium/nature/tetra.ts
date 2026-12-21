@@ -1,3 +1,5 @@
+import { livery } from '../livery';
+import type { Species } from '../species';
 import { night } from './nocturne';
 import type { MeshBasicNodeMaterial } from 'three/webgpu';
 import { Fn, abs, attribute, dot, float, fract, fwidth, length, mix, normalView, normalWorld,
@@ -12,7 +14,7 @@ const below = (lo: N, hi: N, x: N): N => float(1).sub(smoothstep(lo,hi,x));
 
 // Separate the reflecting iridophore layer, the underlying red pigment
 // and the exposed, almost colourless, fin membranes.
-export function characin(material: MeshBasicNodeMaterial, kind: Tetra, orbit: N, flecks: N) {
+export function characin(material: MeshBasicNodeMaterial, kind: Tetra, orbit: N, flecks: N, specimen?: Species) {
   const cardinal = kind === 'cardinal', ember = kind === 'ember';
   const organ: N = attribute('organ', 'vec3'), aux: N = attribute('aux', 'vec4'), along: N = attribute('along','vec2');
   const u = along.x, h = along.y, t = aux.x;
@@ -38,7 +40,8 @@ export function characin(material: MeshBasicNodeMaterial, kind: Tetra, orbit: N,
   const spineLine = p.y.sub(.006).sub(u.sub(.34).mul(.013)).add(field.r.sub(.5).mul(.006));
   const thin = smoothstep(.389,.68,u).mul(below(.781,.85,u)).mul(below(.002,.01,abs(spineLine)).oneMinus());
   const transmission = thin.mul(ember?.31:cardinal?.049:.32).add(cardinal?0:.046);
-  material.opacityNode = mix(float(1).sub(transmission.mul(region(0))),finOpacity.min(.987),web);
+  const coverage = specimen ? finOpacity.add(region(5).oneMinus().mul(.24)).add(region(6).mul(.16)) : finOpacity;
+  material.opacityNode = mix(specimen ? float(1) : float(1).sub(transmission.mul(region(0))),coverage.min(.987),web);
 
   material.colorNode = Fn(() => {
     const normal: N = normalView;
@@ -62,7 +65,10 @@ export function characin(material: MeshBasicNodeMaterial, kind: Tetra, orbit: N,
     const cheek = below(.149,.243,u).mul(below(-.14,.36,h));
     const crimson = mix(vec3(.296,.0012,.005),vec3(1.302,.016,.019),field.r.mul(.31).add(facing.mul(.49)).add(traits.y.mul(.17)));
     let body: N, fins: N, reflection: N;
-    if (cardinal) {
+    const coat = specimen && livery(specimen,u,p.y,h,t,region,dust,flash,prism);
+    if (coat) {
+      ({body,fins,reflection}=coat);
+    } else if (cardinal) {
       // The band starts on the snout and ends before the peduncle. It
       // follows the myomeres, narrowing as the flank turns away.
       const centre = u.sub(.365);
@@ -145,11 +151,11 @@ export function characin(material: MeshBasicNodeMaterial, kind: Tetra, orbit: N,
     const skin = mix(body.mul(rough),dark,shadow)
       .add(fold.mul(.052)).add(lid.mul(.095)).add(jaw.mul(vec3(.207,.139,.083))).add(scale.mul(flash.mul(.123))).add(field.b.mul(.037));
     const membrane = fins.mul(ridge.mul(.353).add(.649)).add(rim.mul(.052)).add(ridge.mul(.167)).add(flash.mul(.086));
-    const filaments=mix(membrane,vec3(1.23,.73,.11),region(3).mul(below(.12,.42,organ.x)).mul(ember?.71:0));
+    const filaments=mix(membrane,vec3(1.23,.73,.11),region(3).mul(below(.12,.42,organ.x)).mul(ember&&!specimen?.71:0));
     const iris = organ.xy.add(vec2(traits.w.sub(.5).mul(.086),traits.y.sub(.5).mul(.049)));
     const r = length(iris);
     const fibres = irisFibres(iris,r,dust);
-    const hue = cardinal ? mix(vec3(.28,.28,.16),vec3(.034,.848,.729),smoothstep(.042,.501,iris.y))
+    const hue = coat ? coat.iris : cardinal ? mix(vec3(.28,.28,.16),vec3(.034,.848,.729),smoothstep(.042,.501,iris.y))
       : ember ? mix(vec3(.651,.478,.211),vec3(1.462,.461,.063),smoothstep(-.39,.214,iris.y))
         : mix(vec3(.563,.037,.019),vec3(1.623,.043,.013),smoothstep(-.32,.35,iris.y));
     const ring = smoothstep(.565,.604,r.add(traits.w.sub(.5).mul(.096))).mul(below(.862,.967,r));

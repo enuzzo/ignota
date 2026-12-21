@@ -1,3 +1,4 @@
+import { freshwater, marine } from './species';
 import type { Layout } from './catalog';
 import type { Kind } from './grazers/walk';
 import type { Tetra } from './anatomy';
@@ -27,6 +28,7 @@ export interface Plate {
   at?:Station;
   angle?:[yaw:number,pitch:number];
   micro?:Kind;
+  species?:string;
 }
 
 // These are optical targets in tank coordinates. The same stations drive
@@ -50,6 +52,10 @@ export const plates:Plate[] = [
   {id:'cardinal',layout:'iwagumi',section:'fish',name:fishNames.cardinal,detail:['Cardinal tetra','Cardinale']},
   {id:'rummy',layout:'ryuboku',section:'fish',name:fishNames.rummy,detail:['Firehead tetra','Tetra testa rossa']},
   {id:'ember',layout:'sanzon',section:'fish',name:fishNames.ember,detail:['Ember tetra','Tetra ambrato']},
+  ...[...freshwater,...marine].map((f):Plate=>({
+    id:'species-'+f.id, species:f.id, layout:marine.includes(f)?'reef':'ryuboku', section:'fish',name:f.name,
+    detail: [marine.includes(f)?'Marine':'Freshwater',f.common],
+  })),
   {id:'crystal-red',layout:'ryuboku',section:'fauna',name:"Caridina 'Crystal Red'",detail:['Bee shrimp','Gamberetto ape'],micro:'shrimp'},
   {id:'planorbella',layout:'ryuboku',section:'fauna',name:'Planorbella duryi',detail:['Ramshorn snail','Chiocciola d’acqua dolce'],micro:'snails'},
   {id:'acropora',layout:'reef',section:'coral',name:'Acropora sp.',detail:['Corymbose branches','Rami a corimbo'],at:[-2.6,.26,-1.08,.94]},
