@@ -1,6 +1,6 @@
 import './atlas.css';
 import { built, reveal } from '../ui/genesis';
-import { changeLayout, layoutOf, layouts, saveTank, tankURL, type Layout } from './catalog';
+import { variants, changeLayout, layoutOf, layouts, saveTank, tankURL, type Layout } from './catalog';
 import { fishNames, plates, sections, titles, type Section, type Plate } from './plates';
 
 import { screenNames, screenOf, screens, type Screen } from './screens';
@@ -22,6 +22,8 @@ const number = (i: number) => String(i + 1).padStart(2, '0');
 // When used at the glass the same book sits above the running scene.
 export function library(url: URL, start: Page, show?: (plate?: Plate) => void, applyScreen?: (id: Screen) => void) {
   const layout = layoutOf(url.searchParams);
+  const alien = layout !== 'reef' && url.searchParams.has('alien');
+  let evolved = alien;
   const direct = !show && !applyScreen;
   const italian = navigator.language.startsWith('it') || direct;
   const locale = Number(italian);
@@ -45,12 +47,13 @@ export function library(url: URL, start: Page, show?: (plate?: Plate) => void, a
   function choose(id: Layout, plate?: Plate) {
     if (plate?.micro && layout!=='reef') id=layout;
     const absent=plate?.micro && url.searchParams.get(plate.micro)==='0';
-    if (id === layout && show && !absent && !(plate?.section === 'fish' && url.searchParams.get('fish') === '0')) {
+    const nocturnal = id !== 'reef' && (plate ? alien : evolved);
+    if (id === layout && nocturnal === alien && show && !absent && !(plate?.section === 'fish' && url.searchParams.get('fish') === '0')) {
       panel.close();
       show(plate);
       return;
     }
-    const dest = changeLayout(url, id);
+    const dest = changeLayout(url, id, nocturnal);
     // Inspecting a plate is a visit. It should never stock a user's
     // empty tank or change a saved choice of light or population.
     if (plate) {
@@ -67,11 +70,12 @@ export function library(url: URL, start: Page, show?: (plate?: Plate) => void, a
     const b = document.createElement('button');
     b.className = 'print';
     b.dataset.id = plate?.id ?? id;
-    b.setAttribute('aria-label', plate ? plate.name + ' · ' + plate.detail[locale] : titles[id]);
-    if (!plate && id === layout && !direct) b.setAttribute('aria-current', 'true');
-    const photo = screen ? id + '-' + screen : (plate?.id ?? id);
-    const label = plate?.name ?? titles[id];
-    const detail = plate ? plate.detail[locale] : caption[id];
+    const variant = !plate && id !== 'reef' && (screen ? alien : evolved);
+    const label = variant ? variants[id] : plate?.name ?? titles[id];
+    b.setAttribute('aria-label', plate ? plate.name + ' · ' + plate.detail[locale] : label);
+    if (!plate && id === layout && variant === alien && !direct) b.setAttribute('aria-current', 'true');
+    const photo = (variant ? 'alien-' : '') + (screen && (!variant || screen !== 'natural') ? id + '-' + screen : (plate?.id ?? id));
+    const detail = variant ? titles[id] : plate ? plate.detail[locale] : caption[id];
     b.innerHTML = `<img src="${base + photo}.jpg" alt="" draggable="false" width="${plate ? 512 : 1280}" height="${plate ? 320 : 640}"/>
       <span class="legend"><small>${number(i)}</small>
       <span><em>${label}</em><span>${detail}</span></span>${arrow}</span>`;
@@ -86,7 +90,7 @@ export function library(url: URL, start: Page, show?: (plate?: Plate) => void, a
     next.hidden = page === 'screens';
     next.textContent = tanks ? (italian ? 'Indice naturale' : 'Natural history') : italian ? 'Vasche' : 'Aquariums';
     next.onclick = () => render(tanks ? 'atlas' : 'gallery');
-    nav.hidden = page !== 'atlas';
+    nav.hidden = page === 'screens';
     nav.replaceChildren();
     panel.scrollTop = 0;
     if (page === 'screens') {
@@ -98,7 +102,7 @@ export function library(url: URL, start: Page, show?: (plate?: Plate) => void, a
           b.setAttribute('aria-label', label);
           b.setAttribute('aria-current', String(screenOf(url.searchParams.get('bg')) === id));
           b.querySelector('em')!.textContent = label;
-          b.querySelector('.legend span span')!.textContent = titles[layout];
+          b.querySelector('.legend span span')!.textContent = alien ? variants[layout] : titles[layout];
           b.onclick = () => {
             if (applyScreen) {
               panel.close();
@@ -114,8 +118,21 @@ export function library(url: URL, start: Page, show?: (plate?: Plate) => void, a
           return b;
         })
       );
-    } else if (tanks) grid.replaceChildren(...layouts.map((id, i) => card(id, i)));
-    else {
+    } else if (tanks) {
+      const shelf = (on: boolean) => {
+        evolved = on;
+        for (const b of nav.querySelectorAll('button')) b.setAttribute('aria-pressed', String((b.dataset.id === 'alien') === on));
+        grid.replaceChildren(...layouts.filter(id => !on || id !== 'reef').map((id, i) => card(id, i)));
+      };
+      for (const on of [false, true]) {
+        const b = document.createElement('button');
+        b.textContent = on ? 'Ignota' : italian ? 'Terra' : 'Earth';
+        b.dataset.id = on ? 'alien' : 'earth';
+        b.onclick = () => shelf(on);
+        nav.append(b);
+      }
+      shelf(evolved);
+    } else {
       const apply = (key: Section | 'all') => {
         filter = key;
         for (const b of nav.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.id === key));

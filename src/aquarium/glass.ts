@@ -230,7 +230,7 @@ export function glass(animals: Animal[], distance: number, layout: Layout, rear:
   let inside: ReturnType<typeof interior> | undefined;
   let previous = 'front';
   let surround: ReturnType<typeof showcase> | undefined;
-  return (high: boolean, submerged = false, orbit = false) => {
+  return (high: boolean, submerged = false, orbit = false, warm = false) => {
     const next = submerged ? 'inside' : orbit ? 'orbit' : 'front';
     if (previous !== next) {
       previous = next;
@@ -250,8 +250,8 @@ export function glass(animals: Animal[], distance: number, layout: Layout, rear:
       return;
     }
     if (orbit && surround) {
-      surround.open.visible = camera.position.y > level - 0.046;
-      surround.under.visible = camera.position.y < level + 0.046;
+      surround.open.visible = warm || camera.position.y > level - 0.046;
+      surround.under.visible = warm || camera.position.y < level + 0.046;
       if (surround.under.visible) {
         frame.visible = false;
         try {

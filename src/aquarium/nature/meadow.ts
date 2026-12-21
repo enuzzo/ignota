@@ -1,3 +1,4 @@
+import { night, colonyLight } from './nocturne';
 import { type Vector3, DoubleSide, Group, MeshBasicNodeMaterial } from 'three/webgpu';
 import { attribute, float, mix, positionGeometry, sin as wave, smoothstep, vec3 } from 'three/tsl';
 import { unitAt } from '../../genome/hash';
@@ -75,6 +76,10 @@ function carpet(name: Habit, records: number[], shadow = false) {
           .mul(green.y.add(0.47))
       )
     : colour;
+  if (night) {
+    const tips = smoothstep(tall ? 0.81 : 0.64, 1, h).mul(smoothstep(0.54, 0.99, g.y));
+    mat.colorNode = colour.add(colonyLight(tips.mul(tall ? 0.54 : 1.15)));
+  }
   return planting(name, records, mat, distant, full, ['root', 'gesture', 'green'], tall ? 1.23 : 0.39);
 }
 

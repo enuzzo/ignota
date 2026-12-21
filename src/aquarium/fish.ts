@@ -40,6 +40,7 @@ import {
 } from 'three/tsl';
 import { proportions, silhouette, type Tetra } from './anatomy';
 import { joints } from './nature/spine';
+import { circuli, irisFibres } from './integument';
 import { characin } from './nature/tetra';
 export { silhouette } from './anatomy';
 import { fishPalette } from '../creature/pisces';
@@ -328,7 +329,7 @@ export function fishSkin(g: Genome, phase: N, breath: N, batch = false, spine?: 
       .mul(mask)
       .mul(smoothstep(0.67, 0.99, cos(col.mul(6.283))))
       .mul(detail);
-    const fine = flank.mul(patch.mul(0.365).add(dust.mul(0.271)).add(0.99).sub(shade).sub(pores.mul(0.37)));
+    const fine = flank.mul(patch.mul(0.365).add(dust.mul(0.271)).add(0.99).sub(shade).sub(pores.mul(0.37)).add(circuli(u,lobe,66,dust).mul(detail)));
     const tone = mix(fine, shadow, dark);
     const sheen = nacre.add(fleck).add(cover.mul(0.097)).add(lip.mul(0.134)).add(brow.mul(0.059));
     const bodyColor = mix(tone, mix(pearl, edge, 0.53), sheen);
@@ -350,9 +351,7 @@ export function fishSkin(g: Genome, phase: N, breath: N, batch = false, spine?: 
 
     const iris = organ.xy.sub(vec2(breath.y, breath.z));
     const radius = length(iris);
-    const fibre = sin(iris.y.div(radius.max(0.01)).mul(93))
-      .mul(0.17)
-      .add(0.68);
+    const fibre = irisFibres(iris,radius,dust);
     const ring = smoothstep(0.54, 0.602, radius).mul(below(0.952, 0.824, radius));
     const bronze = mix(tip, skin, 0.57).mul(fibre).mul(iris.y.mul(-0.35).add(0.43));
     const stroma = mix(vec3(0.001, 0.001, 0.004), bronze, ring);

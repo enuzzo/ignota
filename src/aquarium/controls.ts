@@ -3,7 +3,7 @@ import { label, planOf, toHash } from '../genome/genome';
 import { category, draw } from '../genome/collection';
 import { specimenName } from '../genome/names';
 import type { Pacer, Tier } from '../render/pacer';
-import { layoutOf, saveTank, slots, specimenURL } from './catalog';
+import { variants, layoutOf, saveTank, slots, specimenURL } from './catalog';
 import { limits, type colony } from './grazers/colony';
 import { library } from './atlas';
 import { fishNames, titles, type Plate } from './plates';
@@ -26,6 +26,7 @@ const icons = {
   light: 'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0',
   dusk: 'M3 15h18M6 19h12M7 15a5 5 0 0 1 10 0M12 4v2M3 8l2 2m14 0 2-2',
   night: 'M20 14a9 9 0 0 1-10-11 9 9 0 1 0 10 11Z',
+  reset: 'M4 10a8.3 8.3 0 1 1 1 6M4 4v6h6',
   frame: 'M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5M8 12h8',
   full: 'M4 9V4h5M4 4l5 5m6-5h5v5m0-5-5 5m5 6v5h-5m5 0-5-5m-6 5H4v-5m0 5 5-5',
   fish: 'M3 12C8 5 14 6 18 11l4-3v8l-4-3C14 18 8 19 3 12ZM8 12h.2',
@@ -41,8 +42,7 @@ const icons = {
 const svg = (key: keyof typeof icons) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[key]}"/></svg>`;
 const it = navigator.language.startsWith('it');
 const tr = (en: string, italian: string) => (it ? italian : en);
-const name = (a: Animal) =>
-  typeof a.kind === 'string' ? fishNames[a.kind] : specimenName(a.genome, planOf(a.genome), category(a.genome));
+const nocturnalFish = { cardinal: 'Ignota selene', rummy: 'Ignota nemea', ember: 'Ignota vespera' };
 const id = (g: Animal['genome']) => toHash(g).slice(1);
 
 export function controls(
@@ -60,6 +60,9 @@ export function controls(
   grazers?: ReturnType<typeof colony>
 ) {
   const q = url.searchParams;
+  const species = q.has('alien') ? nocturnalFish : fishNames;
+  const name = (a: Animal) =>
+    typeof a.kind === 'string' ? species[a.kind] : specimenName(a.genome, planOf(a.genome), category(a.genome));
   const bar = document.createElement('nav');
   bar.id = 'waterline';
   bar.setAttribute('aria-label', 'Aquarium');
@@ -99,7 +102,9 @@ export function controls(
   }
   const album = action('album', tr('Aquariums', 'Vasche'), () => browse('gallery'));
   album.id = 'aquariums';
-  album.innerHTML += '<em>' + titles[layoutOf(q)] + '</em>';
+  const scape = layoutOf(q);
+  const tankName = scape !== 'reef' && q.has('alien') ? variants[scape] : titles[scape];
+  album.innerHTML += '<em>' + tankName + '</em>';
   const atlas = action('leaf', tr('Natural history', 'Indice naturale'), () => browse('atlas'));
   atlas.id = 'index-control';
   const pop = action('fish', tr('Population and quality', 'Popolazione e qualità'), () => open(!!panel.hidden));
@@ -143,11 +148,11 @@ export function controls(
       open(false);
     }
   }
-  const whole = action('frame', tr('Whole tank', 'Vasca intera'), () => {
-    toggle(false);
-    view.reset();
-  });
+  const resetLabel = tr('Reset camera (R)', 'Reimposta camera (R)');
+  const whole = action('reset', resetLabel, () => switchTo('front'));
   whole.id = 'whole';
+  whole.setAttribute('aria-keyshortcuts', 'R 0');
+  whole.innerHTML += '<span>Reset</span>';
   const link = action('link', tr('Copy aquarium link', 'Copia link alla vasca'), async () => {
     try {
       await navigator.clipboard.writeText(url.href);
@@ -202,6 +207,7 @@ export function controls(
   const auto = action('fish', tr('Swim with the school (Space)', 'Nuoto automatico (Spazio)'), () => view.release(), tag);
   auto.id = 'schooling';
   const adjust = action('adjust', lens.title, () => cameraMenu(!!optics.hidden), tag);
+  const surfaceReset = action('reset', resetLabel, () => switchTo('front'), tag);
   adjust.id = 'inside-camera-menu';
   adjust.setAttribute('aria-controls', optics.id);
   tag.id = 'animal';
@@ -324,7 +330,7 @@ export function controls(
   function select(a?: Animal, inside = false, manual = false, plate?: Plate) {
     document.body.classList.toggle('submerged', inside);
     tag.hidden = !a && !plate && !inside;
-    adjust.hidden = !inside;
+    surfaceReset.hidden = adjust.hidden = !inside;
     reflectMode();
     if (view.pilot.free) {
       dive.hidden = true;
@@ -568,6 +574,10 @@ export function controls(
     }
     if (e.target instanceof HTMLInputElement && e.key !== 'Escape') return;
     if (e.code === 'Space' && e.target instanceof HTMLButtonElement && e.target.matches(':focus-visible')) return;
+    if (e.code === 'KeyR') {
+      if (!e.repeat) switchTo('front');
+      return;
+    }
     if (!e.repeat && e.code === 'KeyO') {
       switchTo('orbit');
       return;

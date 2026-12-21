@@ -9,29 +9,35 @@ export function layoutOf(query: URLSearchParams): Layout {
   const old = !query.has('scape') && (query.has('stock') || ['spawn', 'fish', 'light'].every((k) => query.has(k)));
   return layouts.find((id) => query.get('scape') === id) ?? (old ? 'reef' : 'iwagumi');
 }
-const fields = ['fish', 'stock', 'light', 'spawn', 'scape', 'bg', 'shrimp', 'snails'];
+export const variants = { iwagumi: 'Selene', ryuboku: 'Nemea', sanzon: 'Vespera' };
+const fields = ['alien', 'fish', 'stock', 'light', 'spawn', 'scape', 'bg', 'shrimp', 'snails'];
 const lensFields = ['tour', 'follow', 'pov', 'focus', 'atlas', 'gallery', 'view', 'screens', 'individual'];
 
-function stored(layout?: Layout) {
+const key = (layout: Layout, alien: boolean) => storageNamespace + '.' + layout + (alien ? '.alien' : '');
+const keyOf = (state: URLSearchParams) => key(layoutOf(state), state.has('alien'));
+function stored(layout?: Layout, alien = false) {
   try {
     const last = new URLSearchParams(localStorage.getItem(storageNamespace) ?? '');
-    if (!layout || layoutOf(last) === layout) return last;
-    return new URLSearchParams(localStorage.getItem(storageNamespace + '.' + layout) ?? '');
+    if (!layout || keyOf(last) === key(layout, alien)) return last;
+    return new URLSearchParams(localStorage.getItem(key(layout, alien)) ?? '');
   } catch {
     return new URLSearchParams();
   }
 }
 
-export function changeLayout(from: URL, layout: Layout) {
+export function changeLayout(from: URL, layout: Layout, alien = from.searchParams.has('alien')) {
+  if (layout === 'reef') alien = false;
   const url = new URL(from);
   for (const field of lensFields) url.searchParams.delete(field);
-  if (layoutOf(from.searchParams) !== layout) {
-    const saved = stored(layout);
+  if (keyOf(from.searchParams) !== key(layout, alien)) {
+    const saved = stored(layout, alien);
     for (const field of fields) {
       url.searchParams.delete(field);
       if (saved.has(field)) url.searchParams.set(field, saved.get(field)!);
     }
   }
+  if (alien) url.searchParams.set('alien', '');
+  else url.searchParams.delete('alien');
   url.searchParams.set('scape', layout);
   return url;
 }
@@ -72,8 +78,8 @@ export function saveTank(url: URL) {
   for (const field of fields) if (url.searchParams.has(field)) state.set(field, url.searchParams.get(field)!);
   try {
     const last = stored();
-    if (last.has('stock')) localStorage.setItem(storageNamespace + '.' + layoutOf(last), last.toString());
-    localStorage.setItem(storageNamespace + '.' + layoutOf(state), state.toString());
+    if (last.has('stock')) localStorage.setItem(keyOf(last), last.toString());
+    localStorage.setItem(keyOf(state), state.toString());
     localStorage.setItem(storageNamespace, state.toString());
   } catch {
     /* URL remains authoritative. */

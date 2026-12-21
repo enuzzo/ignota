@@ -1,3 +1,4 @@
+import { nocturne } from './nature/nocturne';
 import { type BufferGeometry, Group, Mesh, NeutralToneMapping, Vector2, Vector3 } from 'three/webgpu';
 import { camera, isWebGPU, renderer, scene } from '../render/stage';
 import { built, reveal } from '../ui/genesis';
@@ -42,8 +43,17 @@ export async function aquarium() {
   const layout = layoutOf(query);
   query.set('scape', layout);
   const fresh = layout !== 'reef';
+  const alien = fresh && query.has('alien');
+  if (!fresh) query.delete('alien');
+  nocturne(alien ? layout : undefined);
   const distance = fresh ? 42 : 15;
-  const lighting = fresh
+  const lighting = alien
+    ? [
+        [new Vector3(0.185, 0.42, 0.79), new Vector3(0.042, 0.21, 0.37)],
+        [new Vector3(0.64, 0.36, 0.61), new Vector3(0.28, 0.14, 0.32)],
+        [new Vector3(0.078, 0.16, 0.39), new Vector3(0.012, 0.064, 0.16)],
+      ]
+    : fresh
     ? [
         [new Vector3(1, 1, 1), new Vector3(1, 1, 1)],
         [new Vector3(1.29, 0.89, 0.56), new Vector3(1.56, 0.78, 0.38)],
@@ -103,7 +113,9 @@ export async function aquarium() {
   sea.value.copy(lighting[light][1]);
   for (const r of residents) scene.add(r.group);
   scene.add(shoal.group, school.group);
-  const grazers = nature && layout !== 'reef' ? colony(layout, nature, query, seed) : undefined;
+  const study = (import.meta.env.DEV || import.meta.env.MODE === 'study') && fresh && query.has('hybrid');
+  const graft = study ? await import('./grazers/transfer').then(m => m.loadGraft()) : undefined;
+  const grazers = nature && layout !== 'reef' ? colony(layout, nature, query, seed, graft) : undefined;
   if (grazers) scene.add(grazers.group);
   const population: Animal[] = [...shoal.fish, ...school.fish, ...residents];
   const view = viewfinder(
@@ -218,7 +230,7 @@ export async function aquarium() {
   post.occlusion.value = 1.7;
   post.occlusionReach.value = 0.18 / distance;
   print.contrast.value = fresh ? 1.11 : 1.19;
-  if (fresh) print.saturation.value = 0.894;
+  if (fresh) print.saturation.value = alien ? 1.035 : 0.894;
   print.black.value = fresh ? -0.009 : -0.017;
   print.aberration.value = fresh ? 0.00021 : 0.00054;
   const particles = suspension(seed, !fresh, flow, nature?.floor ?? rockHeight);
@@ -226,6 +238,7 @@ export async function aquarium() {
   document.addEventListener('visibilitychange', () => pacer.grace());
   const debug = document.getElementById('debug')!;
   debug.hidden = !(query.has('fps') || query.has('debug'));
+  let firstExposure = true;
   function frame(now: number) {
     const dt = pacer.tick(now);
     seconds.value += dt;
@@ -252,11 +265,19 @@ export async function aquarium() {
     particles.update(dt, seconds.value, pacer.state.tier);
     shadows(population);
     expose(pacer.state.tier);
+    const samples = pacer.state.tier === 'high' ? 10 : pacer.state.tier === 'medium' ? 6 : 0;
+    // Compile both faces of the moving surface and allocate the mirror while
+    // the splash still covers the stage. A first drag must never do this work.
+    if (firstExposure) {
+      firstExposure = false;
+      reflect(pacer.state.tier === 'high', false, true, true);
+      renderFrame(0, samples);
+    }
     reflect(pacer.state.tier === 'high', pilot.active, view.mode === 'orbit');
     if (pilot.active) nature?.focus(4.6, pacer.state.tier, camera.position);
     const borrowed = pilot.target?.group;
     if (borrowed) borrowed.visible = false;
-    renderFrame(dt, pacer.state.tier === 'high' ? 10 : pacer.state.tier === 'medium' ? 6 : 0);
+    renderFrame(dt, samples);
     if (borrowed) borrowed.visible = true;
     if (!debug.hidden) debug.textContent = pacer.state.fps.toFixed(1) + ' fps ' + pacer.state.tier;
     requestAnimationFrame(frame);

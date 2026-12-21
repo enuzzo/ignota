@@ -71,3 +71,11 @@
 @media (max-width: 379px) {
   #aquatic-atlas[data-page="atlas"] .plates { grid-template-columns: 1fr; }
 }
+
+@media (min-width: 681px) {
+  #aquatic-atlas[data-page="gallery"] .print:nth-child(3):last-child {
+    grid-column: 1 / -1;
+    width: calc(50% - 1.2vw);
+    justify-self: center;
+  }
+}

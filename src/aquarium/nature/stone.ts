@@ -1,3 +1,4 @@
+import { night, colonyLight } from './nocturne';
 import { DoubleSide, Mesh, MeshBasicNodeMaterial, Vector3 } from 'three/webgpu';
 import { attribute, float, mix, normalWorld, normalize, positionWorld, smoothstep, vec2, vec3 } from 'three/tsl';
 import { unitAt } from '../../genome/hash';
@@ -120,6 +121,7 @@ export function rockery(layout: Fresh, bed: Bed, relief: Relief) {
   const skirt = smoothstep(-2.3,-.76,p.y).mul(.29).add(.71);
   const patina=periphyton(outcrop,p,ridge,field,attr.w);
   stone.colorNode = daylight(patina.mul(skirt), attr.w.mul(.72).add(.42), incidence).add(mica.mul(attr.w).mul(skirt));
+  if (night) stone.colorNode = (stone.colorNode as N).add(colonyLight(calcite.mul(attr.z).mul(.64)));
   const mesh = new Mesh(geo,stone);
   mesh.name = 'Ryuoh';
   return mesh;

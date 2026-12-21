@@ -1,3 +1,4 @@
+import { night } from './nature/nocturne';
 import { BufferGeometry, Float32BufferAttribute, Vector3 } from 'three/webgpu';
 import { fishForm } from '../genome/collection';
 import type { Genome } from '../genome/genome';
@@ -253,7 +254,8 @@ export function silhouette(g: Genome, level: 'macro' | 'near' | 'mid' | 'far' = 
         const turn = dorsal ? (ember?.103:.114)*(1 - s**2.04) + .03*sin(PI*s)
           : (.061+.025 * (1-s))*(1-s**2.21)+.014*sin(PI*s);
         const y = edge + d * ((peak - s*.01)*t - (1-t)*.013);
-        web(u + t*turn + .007 * sin(t * PI), y, .001 * sin(s*9), d, s, t, dorsal ? 2 : 3, dorsal ? 10 : ember ? 17 : 16);
+        const streamer = night && dorsal ? (1 - s) ** 3 * t ** 2 : 0;
+        web(u + .105 * streamer + t*turn + .007 * sin(t * PI), y + .098 * streamer, .001 * sin(s*9), d, s, t, dorsal ? 2 : 3, dorsal ? 10 : ember ? 17 : 16);
       });
       if (dorsal && !far) {
         // A small, rayless adipose fin behind the dorsal.
@@ -315,7 +317,8 @@ export function silhouette(g: Genome, level: 'macro' | 'near' | 'mid' | 'far' = 
       : sail
         ? 0.91 + 0.092 * sqrt(max(0, 1 - v * v)) - 0.061 * av ** 6
         : 0.929 + (0.082 + 0.03 * plan.lean) * av ** 2.45 + 0.008 * v;
-    const length = shape + (detail ? 0.0018 * cos(TAU * 17 * s) : 0);
+    const filament = night && tetra ? av ** 9 * (v > 0 ? .192 : tetra === 'ember' ? .178 : .091) : 0;
+    const length = shape + filament + (detail ? 0.0018 * cos(TAU * 17 * s) : 0);
     const u = 0.769 + (length - 0.769) * t;
     const root = section(0.79);
     const lobe = (tetra === 'ember' ? .117 : tetra === 'rummy' ? .106 : tetra ? .106 : moon ? 0.122 : sail ? 0.117 : wing ? 0.145 : 0.109) * (0.91 + 0.17 * plan.fringe);

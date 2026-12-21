@@ -1,3 +1,4 @@
+import { night, colonyLight } from './nocturne';
 import { DoubleSide, Float32BufferAttribute, Mesh, MeshBasicNodeMaterial, Vector3 } from 'three/webgpu';
 import { attribute, float, fwidth, mix, normalWorld, positionGeometry, sin as wave, smoothstep, varying, vec2, vec3 } from 'three/tsl';
 import type { N } from '../../tsl';
@@ -173,6 +174,11 @@ export class Herbarium {
     const pigment = tint.rgb.mul(noise.g.mul(.49).add(noise.r.mul(.33)).add(.576)).mul(u.mul(.18).add(.87));
     const fabric = mix(pigment,vec3(.487,.654,.151),ribs.mul(.275).add(vein.mul(.109)).add(edge)).add(spec);
     mat.colorNode = daylight(fabric,a.w,light,.351);
+    if (night) {
+      const pulse = smoothstep(.21,.92,wave(a.z.mul(19))).mul(.84).add(.04);
+      const flare = ribs.mul(.47).add(vein.mul(.39)).add(edge.mul(3.1)).mul(v.add(.21)).mul(pulse).mul(1.76);
+      mat.colorNode = (mat.colorNode as N).add(colonyLight(flare, mix(vec3(.087,1.58,.99),vec3(2.4,.12,.71),smoothstep(.17,.36,tint.r))));
+    }
     const mesh = new Mesh(geo,mat);
     mesh.name='Epiphytes and stems';
     return mesh;

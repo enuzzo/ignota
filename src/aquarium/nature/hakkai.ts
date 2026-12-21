@@ -1,3 +1,4 @@
+import { night, colonyLight } from './nocturne';
 import { DoubleSide, Mesh, MeshBasicNodeMaterial } from 'three/webgpu';
 import { attribute, float, mix, normalWorld, normalize, positionWorld, smoothstep, vec2, vec3 } from 'three/tsl';
 import type { N } from '../../tsl';
@@ -70,6 +71,7 @@ export function sanzon(bed:Bed, relief:Relief) {
   const edge=n.dot(vec3(.58,.714,-.37)).max(0).pow(3).mul(.164);
   const mat=new MeshBasicNodeMaterial({side:DoubleSide});
   mat.colorNode=daylight(colour.add(glint).add(edge),a.w.mul(a.z).mul(.81).add(.264),key,.73);
+  if (night) mat.colorNode = (mat.colorNode as N).add(colonyLight(ore.mul(hard).mul(.83)));
   const mesh=new Mesh(geo,mat);
   mesh.name='Hakkai';
   return mesh;

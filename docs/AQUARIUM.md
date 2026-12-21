@@ -1,18 +1,20 @@
 # Aquarium
 
-Launch with `npm run dev` and open `/?aquarium`. The specimen finder stays at the root. Its Aquariums button opens four photographic layouts. The adjacent plus adds the current aquatic genome to the active tank. The bottom fish control sets the number of fish (0 through 300), recombines them, changes the quality setting and manages six additional aquatic residents. Each resident can be followed or removed. The selected resident label opens its original specimen link.
+Launch with `npm run dev` and open `/?aquarium`. The specimen finder stays at the root. Its Aquariums button opens four natural layouts and three freshwater variants. The adjacent plus adds the current aquatic genome to the active tank. The bottom fish control sets the number of fish (0 through 300), recombines them, changes the quality setting and manages six additional aquatic residents. Each resident can be followed or removed. The selected resident label opens its original specimen link.
 
 Freshwater tanks start with eight Crystal Red shrimp and four ramshorn snails. The population panel changes their counts independently (0 to 24 and 0 to 12). Press the animal label to cycle between individuals. The [modelling notes](AQUARIUM-GRAZERS.md) track the remaining anatomy work.
 
-The URL records the layout, fish count, shrimp and snail counts, brood seed, resident IDs, light and backdrop. An explicit population wins over local storage. Editing the population, backdrop or lighting saves it locally for the current layout. Opening a link for viewing leaves the saved population intact. The optional tier, subject and camera mode belong to the URL. Each visit starts a fresh simulation. Camera position and time are transient.
+The URL records the layout, variant, fish count, shrimp and snail counts, brood seed, resident IDs, light and backdrop. An explicit population wins over local storage. Editing the population, backdrop or lighting saves it locally for the current layout. Opening a link for viewing leaves the saved population intact. The optional tier, subject and camera mode belong to the URL. Each visit starts a fresh simulation. Camera position and time are transient.
 
 | View | Query |
 | --- | --- |
-| Four live layouts | `?aquarium&gallery` |
+| Aquarium gallery | `?aquarium&gallery` |
 | Field plates | `?aquarium&atlas` |
 | Shrimp on the sand | `?aquarium&scape=ryuboku&focus=crystal-red` |
 | Second snail | `?aquarium&scape=ryuboku&focus=planorbella&individual=2` |
 | Backdrops, matched exposures | `?aquarium&scape=ryuboku&screens` |
+| Nocturnal gallery | `?aquarium&gallery&alien` |
+| Nemea, free orbit | `?aquarium&scape=ryuboku&alien&view=orbit` |
 | Midnight paper and orbit | `?aquarium&scape=ryuboku&view=orbit&bg=midnight` |
 | Free camera with no fish | `?aquarium&scape=iwagumi&fish=0&view=free` |
 | Cardinal school | `?aquarium&scape=iwagumi&follow=1` |
@@ -25,13 +27,19 @@ The URL records the layout, fish count, shrimp and snail counts, brood seed, res
 | Macro tour | `?aquarium&scape=reef&fish=18&tour` |
 | Empty reef at night on the fallback | `?aquarium&scape=reef&fish=0&stock=&light=2&webgl` |
 
+## Freshwater variants
+
+The gallery has two shelves, Earth and Ignota. The latter holds Selene (Iwagumi), Nemea (Ryuboku) and Vespera (Sanzon). Each preserves the base relief, planting map and school dynamics. The calyces share the circulating velocity field with the carpet. Their cups, buds and scattered light bend together. Emission follows the mineral seams, leaf structure, shell pigment and fin rays. The original field index records the natural ancestors. Each variant has its own saved population, lamp and backdrop. The reef has no nocturnal variant.
+
+Run `node tools/aquarium-plates.mjs http://localhost:4286/ --alien` against the development server to photograph the three variants and their screens. Run `npm run bench -- --auto --scape ryuboku --fish 300 --alien --view orbit --spin` to measure a continuous drag across the waterline.
+
 ## Cameras and controls
 
 The cube opens the camera and backdrop controls. A wheel, trackpad, pinch, + or - works in all four modes. The menu includes zoom controls and a saved sensitivity for looking around underwater. The grid beside the backdrop name opens seven photographs of one frozen frame. Background choices are `natural`, `midnight`, `pelagic`, `opal`, `jade`, `tea` and `basalt`. A separate lamp selects daylight, dusk or night.
 
 | Key | View | Mouse or touch |
 | --- | --- | --- |
-| 0 | Front | Tap a fish to follow or a detail to magnify. Drag the enlarged image to pan. A drag at the wide setting starts an orbit. |
+| R, 0 | Reset to front | Tap a fish to follow or a detail to magnify. Drag the enlarged image to pan. A drag at the wide setting starts an orbit. |
 | O | Orbit | Drag around the tank. Use a second finger, Shift or the secondary mouse button to pan. Tap a fish for a moving pivot. |
 | V | Free | Drag to look. Move independently, even in an empty tank. Press V or Esc again to return. |
 | F | Fish | Use the selected animal or choose a swimming observer. Drag to look without taking over. Esc or F returns to tracking. |
@@ -39,7 +47,7 @@ The cube opens the camera and backdrop controls. A wheel, trackpad, pinch, + or 
 
 Underwater, WASD or the arrows control propulsion and lateral movement. Q dives and E rises. Looking up or down while moving forward also changes depth. The left thumb drives and the right thumb looks. Pinch on the right to zoom. In a fish, Space exchanges control with the school. The viewing direction holds when the pointer reaches a screen edge. Turn rate, lens and velocity are damped in seconds. The camera retains a level horizon through a fish's banking turns. The free camera clips each small step against the terrain, glass and a solid occupancy field. It can slide along obstructions. Plant tips can brush through the lens.
 
-The front camera shifts the film plane with its projection centre fixed. Portrait initially crops to a full-height section. The orbit camera fits all eight corners, orbits a movable pivot and zooms optically once further approach would enter the glass. Underwater, visible panels get a reflected moving camera. The surface mixes the reflection with light entering the critical cone. The own fish is hidden only for the final eye view. The tour alternates macro subjects and the whole tank.
+The front camera shifts the film plane with its projection centre fixed. Portrait initially crops to a full-height section. The orbit camera fits the cylinder swept by the tank at each elevation. Its field of view stays constant through horizontal turns at a fixed pivot and magnification. Drag angles use critically damped motion with no detents. The camera zooms optically once further approach would enter the glass. The circular arrow or R clears both the moving pivot and the zoom, including from inside the tank. Underwater, visible panels get a reflected moving camera. The surface mixes the reflection with light entering the critical cone. The own fish is hidden only for the final eye view. The tour alternates macro subjects and the whole tank.
 
 See [aquascapes and the field index](AQUARIUM-NATURE.md) for planting, mineral and freshwater species references.
 
@@ -115,3 +123,11 @@ The return, skimmer and solid layout define a 48 x 22 x 20 staggered velocity gr
 [Ultra-Water](https://github.com/IanCadle/Ultra-Water) informed the study of projected light and suspended particles. [Nachat's Aquarium](https://cda-social.github.io/aquarium/my-tank.html) informed the study of movement by plant type. These are independent implementations. Further references include [vegetation bending in flow](https://dspace.mit.edu/entities/publication/1a8d145b-fca7-41b1-90ca-c127f9aad631) and [tentacle motion](https://pmc.ncbi.nlm.nih.gov/articles/PMC7329047/).
 
 The release check used `npm run bench -- --scape ryuboku --fish 300` on the same M4 Max with the default grazers. All six cases averaged 60 fps, with 0% late frames and zero reported errors. Uncapped browser median / p95 intervals were 2.6 / 5.9, 2.2 / 3.6 and 2.1 / 2.6 ms in WebGPU and 4.2 / 5.7, 3.1 / 4.3 and 2.1 / 3.1 ms in WebGL2, in high, medium, low order at the resolutions above. With `--scape reef --fish 300 --auto` at 2304 x 1440 high, WebGPU averaged 59.9 fps (0.2% late) and WebGL2 60 fps (0% late). Neither run measures a base M2 or a physical phone.
+
+## Nice to have
+
+- Feeding. Drop a pinch of food at a chosen point with a click or a tap. Let the particles drift and sink in the existing current. Nearby fish should notice, turn, intercept a particle at the mouth and return to the school. Limit the portions and reuse consumed particles. Check this with 300 fish, including free and fish cameras.
+
+### 2026-12-20 | Orbit regression
+
+On Apple M4 Max, the paced 1440 x 900 Chromium run (2304 x 1440 render buffer, high, scale 1) with 300 fish measured 60 mean fps, 16.8 ms p99 and 0% late frames on WebGPU and WebGL2. This held for stationary Ryuboku before and after the camera changes and for a moving Nemea run with `--alien --spin`. The latter drags continuously for ten seconds through more than one revolution and across the waterline. This is a desktop result. Mobile navigation tests emulate touch and viewport sizes only.

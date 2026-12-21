@@ -5,9 +5,11 @@
 //   npm run bench -- --phone      also a 390x844 portrait frame at pixel ratio 3
 //   npm run bench -- --fish 300   aquarium at the requested fish count
 //   npm run bench -- --fish 300 --scape ryuboku   select a specific planted tank
+//   npm run bench -- --fish 300 --scape ryuboku --macro crystal-red --auto   maximum tracked zoom
 //   npm run bench -- --fish 300 --auto --tour    follow the macro tour on both backends
 //   npm run bench -- --fish 300 --pov --scape ryuboku  ride a fish inside the tank
 //   npm run bench -- --fish 300 --view orbit --bg midnight --auto   exterior optics
+//   npm run bench -- --auto --fish 300 --scape ryuboku --alien --view orbit --spin
 //   npm run bench -- --auto       unforced 1440x900 Retina run, paced only
 //
 // For each case it reports the frame rate the page holds on its own (display-paced, the pacer
@@ -36,8 +38,13 @@ if (!['iwagumi','ryuboku','sanzon','reef'].includes(scape)) throw new Error('Inv
 if (fish !== undefined && (!Number.isInteger(fish) || fish < 0 || fish > 300)) throw new Error('Expected --fish 0..300');
 if (flag('tour') && fish === undefined) throw new Error('The tour requires --fish');
 if (flag('pov') && (!fish || flag('tour'))) throw new Error('--pov requires fish and a separate run from --tour');
-const suffix = flag('tour') ? 'tour' : flag('pov') ? 'pov' : view;
-const out = fish !== undefined ? `bench-out/aquarium-${scape}-${fish}-${suffix}-${bg}` : 'bench-out';
+const macro = value('macro', '');
+if (flag('macro') && (!['crystal-red','planorbella'].includes(macro) || scape === 'reef' || fish === undefined ||
+  flag('view') || flag('tour') || flag('pov'))) throw new Error('--macro needs a freshwater tank with --fish and a grazer id');
+if (flag('alien') && (fish === undefined || scape === 'reef')) throw new Error('--alien needs a freshwater tank with --fish');
+if (flag('spin') && view !== 'orbit') throw new Error('--spin requires --view orbit');
+const suffix = flag('spin') ? 'spin' : macro || (flag('tour') ? 'tour' : flag('pov') ? 'pov' : view);
+const out = fish !== undefined ? `bench-out/aquarium-${scape}${flag('alien') ? '-alien' : ''}-${fish}-${suffix}-${bg}` : 'bench-out';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const auto = flag('auto');
@@ -82,18 +89,35 @@ const GPU_FLAGS = ['--enable-unsafe-webgpu', '--enable-gpu', '--use-angle=metal'
 const UNCAPPED = ['--disable-gpu-vsync', '--disable-frame-rate-limit'];
 
 /** Gaps between the frames the page draws by itself over `ms` milliseconds. */
-const watch = (page, ms) => page.evaluate((span) => new Promise((resolve) => {
+const watch = (page, ms) => page.evaluate(([span, spin]) => new Promise((resolve, reject) => {
   const gaps = [];
   let last = 0;
   const start = performance.now();
+  // Exercise the same drag path as the user while traversing both faces of the water.
+  const canvas = document.querySelector('#stage canvas');
+  let yaw = 0, travelled = 0;
+  const drag = (t) => canvas.dispatchEvent(new PointerEvent('pointermove', {
+    pointerId: 1, pointerType: 'mouse', button: -1, buttons: 1,
+    clientX: innerWidth * .75 - t * .51, clientY: innerHeight * (.45 + .139 * Math.sin(t * .002)),
+  }));
   const tick = (now) => {
+    if (spin) {
+      drag(now - start);
+      const p = window.__ignota.camera().position;
+      const next = Math.atan2(p.x, p.z);
+      travelled += Math.atan2(Math.sin(next - yaw), Math.cos(next - yaw));
+      yaw = next;
+    }
     if (last) gaps.push(now - last);
     last = now;
     if (now - start < span) requestAnimationFrame(tick);
-    else resolve(gaps);
+    else {
+      if (spin && travelled < 2 * Math.PI) return reject(new Error('Incomplete orbit'));
+      resolve(gaps);
+    }
   };
   requestAnimationFrame(tick);
-}), ms);
+}), [ms, flag('spin')]);
 
 const rows = new Map();
 try {
@@ -112,9 +136,11 @@ try {
             const params = new URLSearchParams();
             if (fish !== undefined) {
               params.set('aquarium', '');
+              if (flag('alien')) params.set('alien', '');
               params.set('scape', scape);
               params.set('fish', String(fish));
               params.set('spawn', seed);
+              if (macro) params.set('focus', macro);
               if (bg!=='natural') params.set('bg',bg);
               if (view!=='front') params.set('view',view);
               if (flag('pov')) params.set('pov','');
@@ -123,7 +149,16 @@ try {
             if (backend === 'webgl2') params.set('webgl', '');
             await page.goto(`http://localhost:${port}/?${params}#${seed}`);
             await page.waitForFunction(() => window.__ignota !== undefined, null, { timeout: 20000 });
+            if (macro) await page.evaluate(() => window.__ignota.view.magnify(100));
             await sleep(auto ? 4500 : 2500);
+            if (macro) {
+              const expected = macro === 'crystal-red' ? 'shrimp' : 'snails';
+              const state = await page.evaluate(() => {
+                const { moving, zoom } = window.__ignota.view;
+                return { kind: moving?.kind, scale: zoom, limit: Math.min(196, 74 * Math.max(1, innerHeight / innerWidth)) };
+              });
+              if (state.kind !== expected || state.scale < state.limit * .99) throw new Error('Unexpected macro state ' + JSON.stringify(state));
+            }
             if (fish !== undefined) {
               const population = await page.evaluate(() => {
                 const { shoal, school } = window.__ignota;
@@ -133,12 +168,17 @@ try {
             }
             if (fish !== undefined) {
               const camera = await page.evaluate(()=>window.__ignota.view.mode);
-              if (camera !== (flag('pov') ? 'pov' : view)) throw new Error('Unexpected camera: '+camera);
+              if (camera !== (macro ? 'orbit' : flag('pov') ? 'pov' : view)) throw new Error('Unexpected camera: '+camera);
               const screen = await page.locator('[data-bg][aria-pressed=true]').getAttribute('data-bg');
               if (screen !== bg) throw new Error('Unexpected background: '+screen);
             }
             if (flag('tour')) await page.evaluate(() => document.querySelector('#tour').click());
+            if (flag('spin')) {
+              await page.mouse.move(frame.width * .75, frame.height * .45);
+              await page.mouse.down();
+            }
             const gaps = await watch(page, flag('tour') ? 49000 : auto ? 10000 : 5000);
+            if (flag('spin')) await page.mouse.up();
             const state = await page.evaluate(() => ({ ...window.__ignota.pacer.state, backend: window.__ignota.backend(), size: window.__ignota.size() }));
             if (state.backend !== backend) throw new Error(`Requested ${backend}, got ${state.backend}`);
             const row = rows.get(id) ?? { frame: frame.name, backend: state.backend, tier: state.tier, pixels: state.size };
@@ -170,5 +210,5 @@ try {
 }
 const table = [...rows.values()];
 console.table(table);
-writeFileSync(`${out}/bench.json`, JSON.stringify({ seed, fish, scape, pov: flag('pov'), tour: flag('tour'), date: new Date().toISOString(), rows: table }, null, 2));
+writeFileSync(`${out}/bench.json`, JSON.stringify({ seed, fish, scape, spin: flag('spin'), alien: flag('alien'), pov: flag('pov'), tour: flag('tour'), date: new Date().toISOString(), rows: table }, null, 2));
 if (table.some(row => row.errors)) process.exitCode = 1;

@@ -8,6 +8,7 @@ export interface Target {
   kind: Kind;
   index: number;
   position: Vector3;
+  head: Vector3;
   length: number;
   yaw: number;
   pitch: number;
@@ -154,20 +155,20 @@ export class Grazer implements GrazerPose, Target {
     this.forward.normalize();
     this.up.normalize();
     this.right.crossVectors(this.forward, this.up).normalize();
-    this.point.addScaledVector(this.up, this.shrimp ? 0.0021 : 0.00037);
+    this.point.addScaledVector(this.up, this.shrimp ? 0.00063 : 0.00037);
     this.position
       .copy(this.point)
       .addScaledVector(this.up, this.length * (this.shrimp ? 0.171 : 0.412))
       .addScaledVector(this.forward, this.length * (this.shrimp ? 0.041 : 0.039));
     this.head
       .copy(this.point)
-      .addScaledVector(this.forward, this.length * 0.305)
-      .addScaledVector(this.up, this.length * 0.156);
+      .addScaledVector(this.forward, this.length * (this.shrimp ? 0.265 : 0.33))
+      .addScaledVector(this.up, this.length * (this.shrimp ? 0.179 : 0.236));
     if (dt > 0) {
       const stride = this.point.distanceTo(this.last) / this.length;
       const pace = min(1, Math.sqrt((stride / dt) * 7.41));
       this.pace += (pace - this.pace) * (1 - exp(-12 * dt));
-      this.gait += this.shrimp ? (stride * 2 * PI) / (0.234 * max(0.164, this.pace)) : stride * 17.3 + dt * 0.86;
+      this.gait += this.shrimp ? (stride * 2 * PI) / (0.144 * max(0.164, this.pace)) : stride * 17.3 + dt * 0.86;
       this.forage += dt * (10.73 + 3.481 * sin(t * 0.751) + 1.753 * cos(t * 2.98)) * (1 - 0.37 * this.pace);
     }
     this.last.copy(this.point);

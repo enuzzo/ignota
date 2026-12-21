@@ -7,6 +7,8 @@ import { chromium } from 'playwright-core';
 
 const url = new URL(process.argv[2] || 'http://localhost:4286/');
 const only = new Set(process.argv.slice(3));
+const alien = only.delete('--alien');
+const prefix = alien ? 'alien-' : '';
 if (!['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) throw new Error('Expected local Vite dev server');
 const wanted = (id) => !only.size || only.has(id);
 const output = 'public/aquarium';
@@ -63,17 +65,18 @@ try {
   const plates = await page.evaluate(async () => (await import('/src/aquarium/plates.ts')).plates);
   const screens = await page.evaluate(async () => (await import('/src/aquarium/screens.ts')).screenNames);
   for (const layout of ['iwagumi', 'ryuboku', 'sanzon', 'reef']) {
-    const list = plates.filter((p) => p.layout === layout && wanted(p.id));
+    if (alien && layout === 'reef') continue;
+    const list = alien ? [] : plates.filter((p) => p.layout === layout && wanted(p.id));
     if (!list.length && !wanted(layout) && !wanted('screens')) continue;
     await page.setViewportSize({ width: 1280, height: 640 });
     const load = async (extra = '') => {
-      await page.goto(new URL('?aquarium&scape=' + layout + '&tier=high' + extra, url).href, { waitUntil: 'domcontentloaded' });
+      await page.goto(new URL('?aquarium&scape=' + layout + '&tier=high' + (alien ? '&alien' : '') + extra, url).href, { waitUntil: 'domcontentloaded' });
       await page.waitForFunction(() => window.__ignota?.view, null, { timeout: 18000 });
       await page.addStyleTag({ content: '#waterline,#animal,#debug{display:none!important}' });
       await wait(1180);
     };
     await load();
-    if (wanted(layout)) await shoot(layout, 350);
+    if (wanted(layout)) await shoot(prefix + layout, 350);
     if (wanted('screens')) {
       await page.setViewportSize({ width: 864, height: 432 });
       // Pause only the photographer's clock, after the opening shot.
@@ -85,7 +88,7 @@ try {
         });
         for (const id of screens) {
           await page.evaluate((id) => document.querySelector('[data-bg="' + id + '"]').click(), id);
-          await shoot(layout + '-' + id, 132, 89);
+          if (!alien || id !== 'natural') await shoot(prefix + layout + '-' + id, 132, 89);
         }
       } finally {
         await page.evaluate((tick) => {

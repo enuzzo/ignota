@@ -1,3 +1,5 @@
+import { night } from './nocturne';
+import { calyces } from './calyx';
 import { Group, type Vector3 } from 'three/webgpu';
 import type { Tier } from '../../render/pacer';
 import type { Fresh } from '../catalog';
@@ -32,6 +34,7 @@ export function garden(layout: Fresh) {
   const sediment = ground(layout, bed, relief);
   group.add(sediment.mesh, stones, plants.group);
   const terrain = (x: number, z: number) => Math.max(bed(x, z), relief.top(x, z));
+  if (night) group.add(calyces(layout, terrain));
   const edge = relief.front();
   function front(x: number, y: number) {
     // Include the skimmer, return bell and intake in the upstream test.

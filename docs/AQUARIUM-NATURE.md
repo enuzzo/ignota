@@ -1,6 +1,6 @@
 # Natural history of the planted tanks
 
-The [live index](https://enuzzo.github.io/ignota/?aquarium&atlas) contains twenty-six photographic stations. Images come from the renderer. Selecting one aims the camera at a coordinate or follows a live animal. The freshwater shrimp and snail are provisional. See the [photographic references and modelling notes](AQUARIUM-GRAZERS.md). A label is an identification of the reference form. The geometry is a procedural study. The aquaria are visual compositions, with no claim about compatibility, water chemistry or stocking density.
+The [live index](https://enuzzo.github.io/ignota/?aquarium&atlas) contains twenty-six photographic stations. Images come from the renderer. Selecting one aims the camera at a coordinate or follows a live animal. The freshwater shrimp and snail are modelled from live photographs. See the [photographic references and modelling notes](AQUARIUM-GRAZERS.md). A label is an identification of the reference form. The geometry is a procedural study. The aquaria are visual compositions, with no claim about compatibility, water chemistry or stocking density.
 
 ## Composition and light
 

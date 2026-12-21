@@ -1,3 +1,4 @@
+import { night } from './nocturne';
 import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping } from 'three/webgpu';
 import { float, positionWorld, texture, vec3 } from 'three/tsl';
 import type { N } from '../../tsl';
@@ -73,5 +74,12 @@ export function daylight(colour: N, sky: N, incidence: N, caustic = 0.48): N {
   const absorption = vec3(-0.039, -0.015, -0.024).mul(path).exp();
   // The longest rays travel along the tank. Bound in-scatter at depth.
   const mist = vec3(0.057, 0.103, 0.091).mul(path.pow2().mul(-0.019).exp().oneMinus());
+  if (night) {
+    // Reflect blue light from leaf tissue, retain warm mineral inclusions.
+    const pool = p.x.sub(p.y.mul(0.42)).sub(night === 'ryuboku' ? 1.04 : 0).mul(0.49).pow2().negate().exp();
+    colour = vec3(colour.r.mul(0.93).add(colour.b.mul(0.34)), colour.g.mul(0.81),
+      colour.b.mul(0.61).add(colour.g.mul(night === 'sanzon' ? 0.74 : 0.33)).add(colour.r.mul(0.27)))
+      .mul(pool.mul(0.76).add(0.77));
+  }
   return colour.mul(cast).mul(absorption).mul(lamp).add(mist.mul(sea));
 }

@@ -18,6 +18,29 @@ try {
     const {fish} = stream(seed,kind,()=>-2.7,()=>-2.5);
     stock.push({genome:fish[0].genome,tetra:kind});
   }
+  const { nocturne } = await vite.ssrLoadModule('/src/aquarium/nature/nocturne.ts');
+  const layouts = { cardinal: 'iwagumi', rummy: 'ryuboku', ember: 'sanzon' };
+  for (const {genome, tetra} of stock.filter(entry => entry.tetra)) {
+    for (const level of ['macro', 'near', 'mid', 'far']) {
+      const day = silhouette(genome, level, tetra);
+      nocturne(layouts[tetra]);
+      const variant = silhouette(genome, level, tetra);
+      nocturne();
+      const {position, organ, along} = variant.attributes;
+      assert.equal(position.count, day.attributes.position.count);
+      assert(position.array.every(Number.isFinite));
+      let extension = 0;
+      for (let i = 0; i < position.count; i++) {
+        const part = organ.getZ(i);
+        if (part === 4) extension = Math.max(extension, day.attributes.position.getX(i) - position.getX(i));
+        if (part < 2) assert.equal(position.getX(i), day.attributes.position.getX(i));
+        assert(along.getX(i) >= 0 && along.getX(i) <= 1);
+      }
+      assert(extension > .15);
+      day.dispose();
+      variant.dispose();
+    }
+  }
   const profiles = [];
   for (const { genome,tetra } of stock) {
     const id = tetra || toHash(genome);

@@ -1,3 +1,4 @@
+import { night, colonyLight } from './nocturne';
 import { DoubleSide, MeshBasicNodeMaterial } from 'three/webgpu';
 import {
   attribute,
@@ -160,5 +161,6 @@ export function creepingMat(records: number[]) {
     .mul(speck.g.mul(0.369).add(0.825))
     .mul(shelter);
   material.colorNode = daylight(tint, shade, key, 0.58).add(lamp.mul(gleam.mul(shade)));
+  if (night) material.colorNode = (material.colorNode as N).add(colonyLight(leaf.mul(pore.add(b.x.abs().pow(6).mul(0.63))).mul(shade)));
   return planting('Micranthemum tweediei', records, material, shoot(false), shoot(true), ['root', 'gesture', 'green'], 0.195);
 }

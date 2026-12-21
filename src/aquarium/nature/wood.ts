@@ -1,3 +1,4 @@
+import { night, colonyLight } from './nocturne';
 import { CatmullRomCurve3, DoubleSide, Mesh, MeshBasicNodeMaterial, Vector3 } from 'three/webgpu';
 import { attribute, cameraPosition, mix, normalWorld, normalize, positionWorld, smoothstep, vec2, vec3 } from 'three/tsl';
 import type { N } from '../../tsl';
@@ -346,6 +347,10 @@ export function driftwood(relief: Relief) {
   const base = rot.mul(fibre).mul(attr.z.pow(1.74)).add(glint);
   const mat = new MeshBasicNodeMaterial({ side: DoubleSide });
   mat.colorNode = daylight(base, attr.w.mul(0.43).add(0.62), sky, 0.51);
+  if (night) {
+    const sap = smoothstep(.67,.92,warp).mul(smoothstep(.42,.76,stains.r)).mul(attr.z);
+    mat.colorNode = (mat.colorNode as N).add(colonyLight(sap, vec3(.09,1.25,.89)));
+  }
   const mesh = new Mesh(geo, mat);
   mesh.name = 'Branch wood';
   return mesh;

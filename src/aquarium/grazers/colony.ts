@@ -2,7 +2,7 @@ import { Frustum, Group, Matrix4, Sphere, type PerspectiveCamera } from 'three/w
 import type { Fresh } from '../catalog';
 import type { garden } from '../nature/garden';
 import { unitAt } from '../../genome/hash';
-import { batch } from './batch';
+import { batch, type Graft } from './batch';
 import { caridina } from './caridina';
 import { planorbella } from './planorbella';
 import { grazingSites } from './substrate';
@@ -12,7 +12,7 @@ import { Grazer, type Kind } from './walk';
 export const limits = { shrimp: 24, snails: 12 };
 const defaults = { shrimp: 8, snails: 4 };
 
-export function colony(layout: Fresh, nature: ReturnType<typeof garden>, query: URLSearchParams, seed: number) {
+export function colony(layout: Fresh, nature: ReturnType<typeof garden>, query: URLSearchParams, seed: number, graft?: Graft) {
   const group = new Group();
   group.name = 'Freshwater grazers';
   const shade = contacts(limits.shrimp + limits.snails);
@@ -23,8 +23,8 @@ export function colony(layout: Fresh, nature: ReturnType<typeof garden>, query: 
   function species(kind: Kind) {
     const shrimp = kind === 'shrimp',
       build = shrimp ? caridina : planorbella;
-    const coarse = batch(build(false), limits[kind], shrimp),
-      fine = batch(build(true), limits[kind], shrimp);
+    const coarse = batch(build(false), limits[kind], shrimp, graft),
+      fine = batch(build(true), limits[kind], shrimp, graft);
     group.add(coarse.mesh, fine.mesh);
     const animals: Grazer[] = [];
     function place(i: number) {

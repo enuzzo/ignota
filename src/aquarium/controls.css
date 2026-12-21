@@ -105,7 +105,7 @@
 .submerged #optics { top:calc(max(14px,env(safe-area-inset-top)) + 54px); bottom:auto; }
 .submerged #stage canvas { cursor: grab !important; }
 .submerged #stage canvas.looking { cursor:grabbing !important; }
-.submerged #animal em { max-width:calc(100vw - 173px); }
+.submerged #animal em { max-width:calc(100vw - 222px); }
 #waterline button[aria-pressed=true],#animal button[aria-expanded=true] { color:#ff916b; }
 @media(max-width:680px) {
   #waterline em { display:none; }
@@ -122,3 +122,6 @@
 #population .grazer span { letter-spacing:.108em; }
 #population .grazer output { min-width:23px; text-align:center; }
 #population #stock-snails { border-bottom:1px solid #fff2; margin-bottom:13px; }
+
+#whole span { font: 12px var(--mono); margin-right: 9px; }
+@media (max-width: 719px) { #whole span { display: none; } }

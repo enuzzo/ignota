@@ -1,3 +1,4 @@
+import { night } from './nature/nocturne';
 import { BackSide, PlaneGeometry, Color, Group, Mesh, MeshBasicNodeMaterial } from 'three/webgpu';
 import {
   cameraPosition,
@@ -35,7 +36,7 @@ const p: N = positionWorld,
 
 export function waterTint(original: N): N {
   return mix(
-    original,
+    night ? vec3(0.024, 0.126, 0.236) : original,
     mix(nadir, zenith, 0.54)
       .mul(0.72)
       .add(vec3(0.006, 0.014, 0.018)),
@@ -56,6 +57,16 @@ export function paper(original: N, facet = 1): N {
   const shafts = ripple.sub(0.51).mul(0.232).add(returnLight.sub(0.52).mul(0.146));
   const diffusion = falloff.mul(0.47).add(0.73).mul(shafts.mul(vertical).add(1));
   const print = mix(nadir, zenith, vertical).mul(diffusion).mul(lamp).mul(facet);
+  if (night) {
+    const lateral = p.x.add(p.z.mul(0.21)).sub(night === 'ryuboku' ? 1.71 : 0.14);
+    const arc = lateral.sub(p.y.mul(0.32)).mul(0.316);
+    const pool = arc.pow2().mul(-1).exp().mul(vertical.mul(0.91).add(0.18));
+    const beam = ripples.sample(vec2(arc.mul(.54).add(t.mul(.007)), p.y.mul(.033).sub(t.mul(.01)))).r;
+    const streaks = shafts.mul(3.4).add(beam.mul(.37)).add(.69).mul(pool);
+    const halo = night === 'sanzon' ? vec3(0.41, 0.133, 0.423)
+      : night === 'iwagumi' ? vec3(0.069, 0.66, 0.65) : vec3(0.024, 0.435, 0.494);
+    original = vec3(0.011, 0.021, 0.059).add(halo.mul(streaks)).mul(lamp).mul(facet);
+  }
   return mix(original, print, weight);
 }
 

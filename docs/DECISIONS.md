@@ -561,3 +561,18 @@ archive checksum. Any scan failure or finding stops the deployment.
 - Keep 25.6 mm of air between the mean water level and the polished rim of the 12 mm panes. Use one surface slope field for reflected views and refracted light. The [ADA tank](https://www.adana.co.jp/en/contents/products/na_tank/detail01.html), [surface skimmer](https://www.adana.co.jp/en/contents/products/na_filter/detail02.html) and [glass pipes](https://www.adana.co.jp/en/contents/products/na_filter/detail04.html) informed the proportions of the custom tank.
 - Share local water velocities between particles, rooted plants, moss and tentacles. Vary the leverage, phase and delay by tissue to preserve attachment points and avoid a uniform sway.
 - Keep shrimp and snails specific to the three freshwater tanks. Let the population controls and index follow an individual. Both silhouettes remain provisional pending the [photographic anatomy pass](AQUARIUM-GRAZERS.md).
+
+### 2026-12-20 | Macro view of freshwater grazers
+
+- Rebuild the [two grazers](AQUARIUM-GRAZERS.md) against live views and the shell aperture. Use a two-link solve for the walking pairs. Keep the shell rigid while the foot moves. A tracked pinch now leads towards the head without losing the individual.
+- Use angular fibres in the iris and fine growth ridges following the scale curves on both fish materials. Fade these marks with the pixel footprint. The [reflecting zebrafish iris study](https://pmc.ncbi.nlm.nih.gov/articles/PMC6097150/) and [ichthyology manual](https://www.chikyu.ac.jp/CAPABILITY/img/books/LaboratoryManualOnFundamental_Ichthyology.pdf#page=20) are comparative references. The shaders approximate their appearance.
+
+### 2026-12-20 | Local FLiTo transfer study
+
+- Keep the default aquarium and the two unmodified models available alongside the experiment. Treat the reconstructed back of each animal as an estimate. Use the two projected depth fields for small changes to the shell and carapace only, and blend donor pigment before applying the tank light.
+- Keep FLiTo outputs and derivatives in the local review directory. The stock production build excludes the transfer module and both atlases. The study preserves the two mesh resolutions, articulated limbs, continuous foot, and existing draw batches. See [study notes](AQUARIUM-GRAZERS.md).
+
+### 2026-12-20 | Continuous orbit and freshwater nocturnes
+
+- Keep yaw unwrapped and fit a swept cylinder so the corners never drive the zoom during a horizontal turn. Ease the entry distance, damp angular velocity in seconds and reserve the front pose for explicit reset. Prepare both faces of the water and the reflection pass under the splash to avoid first-use stalls.
+- Give each freshwater composition an optional `alien` variant and an independent storage key. Keep the source genome stable and change only the expression of fin geometry and pigment in the tank. Use two shared draws for moving calyces and depth-tested haloes, keeping light local without a full-frame bloom pass.

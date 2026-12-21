@@ -1,3 +1,4 @@
+import { night, colonyLight } from './nocturne';
 import { DoubleSide, type Object3D, MeshBasicNodeMaterial, Vector3, type BufferGeometry } from 'three/webgpu';
 import { attribute, mix, positionGeometry, sin as wave, smoothstep, vec2, vec3 } from 'three/tsl';
 import { unitAt } from '../../genome/hash';
@@ -186,6 +187,10 @@ export function bryophytes(rock: BufferGeometry, relief: Relief, wood?: BufferGe
         .mul(cut.x.mul(0.14).add(1))
         .add(vec3(0.102, 0.136, 0.032).mul(lip).mul(height));
       mat.colorNode = daylight(green, age, light, 0.62);
+    }
+    if (night) {
+      const spark = smoothstep(0.81, 1, height).mul(smoothstep(0.67, 0.98, wave(tone.y.mul(51))));
+      mat.colorNode = (mat.colorNode as N).add(colonyLight(spark.mul(1.45)));
     }
     return planting(
       moss ? 'Taxiphyllum barbieri' : 'Riccia fluitans',

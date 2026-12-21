@@ -1,3 +1,4 @@
+import { night } from './nature/nocturne';
 import {
   CustomBlending,
   DynamicDrawUsage,
@@ -129,7 +130,8 @@ export function suspension(seed: number, marine: boolean, flow: ReturnType<typeo
     .mul(lamp);
   const warm = mix(float(0.19), float(0.976), fibre);
   const alpha = density.mul(visible).mul(varying(amount.mul(path.mul(-0.075).exp())));
-  material.colorNode = varying(light).mul(alpha);
+  const motes = night ? light.add(vec3(0.18, 1.51, 2.64).mul(smoothstep(0.81, 0.98, a.z)).mul(glint.add(0.56))) : light;
+  material.colorNode = varying(motes).mul(alpha);
   material.opacityNode = alpha.mul(warm);
 
   const mesh = new Mesh(shape, material);

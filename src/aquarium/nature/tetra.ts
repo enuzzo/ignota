@@ -1,9 +1,11 @@
+import { night } from './nocturne';
 import type { MeshBasicNodeMaterial } from 'three/webgpu';
 import { Fn, abs, attribute, dot, float, fract, fwidth, length, mix, normalView, normalWorld,
   positionGeometry, positionViewDirection, positionWorld, sin, smoothstep, vec2, vec3 } from 'three/tsl';
 import type { N } from '../../tsl';
 import type { Tetra } from '../anatomy';
 import { lamp, shimmer } from '../light';
+import { circuli, irisFibres } from '../integument';
 import { canopy } from './canopy';
 
 const below = (lo: N, hi: N, x: N): N => float(1).sub(smoothstep(lo,hi,x));
@@ -127,14 +129,14 @@ export function characin(material: MeshBasicNodeMaterial, kind: Tetra, orbit: N,
     const nostril = below(.73,1.32,length(vec2(u.sub(.035).mul(265),p.y.sub(.023).mul(398))));
     const socket = length(vec2(u.sub(orbit.x),p.y.sub(orbit.y))).div(orbit.z);
     const shadow = mouth.add(gill.mul(.71)).add(nostril.mul(.91)).add(below(.95,1.18,socket)).clamp(0,1);
-    const rough = field.r.mul(.33).add(.821).add(dust.mul(.42)).sub(scale.mul(.196));
+    const rough = field.r.mul(.33).add(.821).add(dust.mul(.42)).sub(scale.mul(.196)).add(circuli(u,seam,39,dust).mul(scales));
     const skin = mix(body.mul(rough),dark,shadow)
       .add(fold.mul(.052)).add(lid.mul(.095)).add(jaw.mul(vec3(.207,.139,.083))).add(scale.mul(flash.mul(.123))).add(field.b.mul(.037));
     const membrane = fins.mul(ridge.mul(.353).add(.649)).add(rim.mul(.052)).add(ridge.mul(.167)).add(flash.mul(.086));
     const filaments=mix(membrane,vec3(1.23,.73,.11),region(3).mul(below(.12,.42,organ.x)).mul(ember?.71:0));
     const iris = organ.xy.add(vec2(traits.w.sub(.5).mul(.086),traits.y.sub(.5).mul(.049)));
     const r = length(iris);
-    const fibres = sin(iris.y.div(r.max(.001)).mul(109).add(dust.mul(18))).mul(.108).add(.72);
+    const fibres = irisFibres(iris,r,dust);
     const hue = cardinal ? mix(vec3(.28,.28,.16),vec3(.034,.848,.729),smoothstep(.042,.501,iris.y))
       : ember ? mix(vec3(.651,.478,.211),vec3(1.462,.461,.063),smoothstep(-.39,.214,iris.y))
         : mix(vec3(.563,.037,.019),vec3(1.623,.043,.013),smoothstep(-.32,.35,iris.y));
@@ -149,7 +151,17 @@ export function characin(material: MeshBasicNodeMaterial, kind: Tetra, orbit: N,
     const sky = (normalWorld as N).dot(vec3(-.283,.806,.518)).mul(.666).add(.593).max(.153);
     const radiance = mix(mix(skin,filaments,web),cornea,eye).mul(sky)
       .add(mix(reflection.mul(float(1).sub(shadow)).mul(float(1).sub(web)).add(lens),glint,eye));
-    return radiance.mul(light).mul(lamp).mul(canopy(fluid).mul(.73).add(.32));
+    const lit = radiance.mul(light).mul(lamp).mul(canopy(fluid).mul(.73).add(.32));
+    if (!night) return lit;
+    const pigment = ember ? vec3(2.82,.69,.18) : cardinal ? vec3(.12,2.36,1.49) : vec3(.094,1.27,2.98);
+    const stripe = spineLine.add(sin(u.mul(9.7)).mul(.012));
+    const line = below(.002,.017,stripe.abs()).mul(smoothstep(.136,.31,u));
+    const dots = sin(u.mul(81).add(traits.y)).mul(.5).add(.5).pow(4);
+    const lamps = below(.003,.016,stripe.add(.028).abs()).mul(dots).mul(smoothstep(.14,.24,u));
+    const flank = line.mul(.38).add(lamps.mul(1.53)).mul(region(0));
+    const fin = rim.mul(web).mul(caudal.mul(.67).add(.19));
+    const organs = flank.add(fin).add(eye.mul(inner)).mul(traits.w.mul(.45).add(.76));
+    return lit.add(pigment.mul(organs)).add(vec3(1.87,.175,.69).mul(tail).mul(ridge).mul(t));
   })();
   return material;
 }

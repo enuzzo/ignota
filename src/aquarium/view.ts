@@ -75,10 +75,10 @@ export function viewfinder(
     pilot.explore(origin, yaw, pitch);
     aboard();
   }
-  function rotate(posed = true) {
+  function rotate() {
     surface();
     if (orbit.active) return;
-    orbit.start(distance, centre.x, centre.y, zoom, posed);
+    orbit.start(distance, centre.x, centre.y, zoom);
     if (tracking) orbit.focus(tracking.group.position, target);
     subject = undefined;
     canvas.style.cursor = 'grab';
@@ -257,7 +257,7 @@ export function viewfinder(
   }
   function inspect(o: Target) {
     track();
-    if (!orbit.active) orbit.start(distance, centre.x, centre.y, zoom, false);
+    if (!orbit.active) orbit.start(distance, centre.x, centre.y, zoom);
     const p = o.position;
     const span = o.span * Math.max(1, (o.kind === 'shrimp' ? 1.432 : 1.16) / aspect());
     orbit.station(p.x, p.y, p.z, o.yaw, o.pitch, height() / span);
@@ -307,16 +307,20 @@ export function viewfinder(
     }
     if (fingers.size === 2) {
       const distance = pinch();
-      if (orbit.active) {
-        if (tracking || moving) track();
+      if (orbit.active && !moving) {
+        if (tracking) track();
         orbit.pan((x - last.x) * 0.5, (y - last.y) * 0.5);
       }
       last.set(x, y);
       const [a, b] = fingers.values();
       magnify(pinch() / distance, (a.x + b.x) / 2, (a.y + b.y) / 2);
     } else if (fingers.size === 1 && (!start || Math.hypot(x - start.x, y - start.y) > 5)) {
+      if (start) {
+        const deadZone = 5 / Math.hypot(x - start.x, y - start.y);
+        last.set(start.x + (x - start.x) * deadZone, start.y + (y - start.y) * deadZone);
+      }
       start = undefined;
-      if (!orbit.active && !tracking && target <= 1.01 && !panning) rotate(false);
+      if (!orbit.active && !tracking && target <= 1.01 && !panning) rotate();
       if (orbit.active) {
         if (panning) {
           if (tracking || moving) track();
@@ -391,7 +395,7 @@ export function viewfinder(
     examine(x: number, y: number, z: number, span: number, plate?: Plate) {
       track();
       if (plate?.angle) {
-        if (!orbit.active) orbit.start(distance, centre.x, centre.y, zoom, false);
+        if (!orbit.active) orbit.start(distance, centre.x, centre.y, zoom);
         orbit.station(x, y, z, ...plate.angle, height() / span);
         subject = plate;
         select(undefined, false, false, plate);
@@ -413,7 +417,14 @@ export function viewfinder(
     update(dt: number) {
       if (pilot.active) return swimmingEye(dt);
       if (orbit.active) {
-        zoom = orbit.update(camera, dt, height(), reduced.matches, tracking?.group.position ?? moving?.position);
+        // Once the animal fills the view, ease towards the feeding end.
+        // A manual pan still releases the lock for inspecting the tail.
+        const h = height();
+        if (moving) {
+          const ratio = orbit.magnification * moving.length / h;
+          screen.copy(moving.position).lerp(moving.head, MathUtils.smoothstep(ratio, 1.02, moving.kind === 'shrimp' ? 2.4 : 1.59));
+        }
+        zoom = orbit.update(camera, dt, h, reduced.matches, moving ? screen : tracking?.group.position);
         return;
       }
       const h = height(),

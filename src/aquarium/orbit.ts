@@ -17,6 +17,10 @@ export class Turntable {
   private pitch = 0;
   private azimuth = 0;
   private altitude = 0;
+  private yawRate = 0;
+  private pitchRate = 0;
+  private entry = 0;
+  private initialDistance = 18;
   private radius = 18;
   private goal = new Vector3();
   private pivot = new Vector3();
@@ -31,24 +35,21 @@ export class Turntable {
     return this.plate ? Math.min(196, 74 * Math.max(1, innerHeight / innerWidth)) : 42;
   }
 
-  start(distance: number, x: number, y: number, zoom: number, posed: boolean) {
+  start(distance: number, x: number, y: number, zoom: number) {
     this.active = true;
     this.plate = false;
-    this.radius = distance;
+    this.initialDistance = this.radius = distance;
     this.azimuth = this.yaw = this.pitch = this.altitude = 0;
     this.scale = this.magnification = zoom;
     this.pivot.set(x, y, 0);
     this.goal.copy(this.pivot);
-    if (posed) {
-      this.azimuth = 0.54;
-      this.altitude = 0.27;
-    }
+    this.yawRate = this.pitchRate = this.entry = 0;
   }
 
   rotate(dx: number, dy: number) {
     const gain = 4.1 / max(380, min(innerWidth, innerHeight * 1.6)) / Math.sqrt(this.magnification);
     this.azimuth -= dx * gain;
-    this.altitude = clamp(this.altitude + dy * gain, -0.16, 1.524);
+    this.altitude = clamp(this.altitude + dy * gain, -0.78, 1.524);
   }
 
   pan(dx: number, dy: number) {
@@ -85,10 +86,19 @@ export class Turntable {
     if (subject) this.goal.copy(subject);
     const k = reduce ? 1 : 1 - exp(-dt * 11.8);
     this.pivot.lerp(this.goal, subject ? 1 - (1 - k) ** 2 : k);
-    this.yaw += (this.azimuth - this.yaw) * k;
-    this.pitch += (this.altitude - this.pitch) * k;
+    // Exact critical damping. Keep both angles unwrapped across repeated turns.
+    const omega = 34, decay = reduce ? 0 : exp(-dt * omega);
+    const dx = this.yaw - this.azimuth, dy = this.pitch - this.altitude;
+    const vx = this.yawRate + omega * dx, vy = this.pitchRate + omega * dy;
+    this.yaw = this.azimuth + (dx + vx * dt) * decay;
+    this.pitch = this.altitude + (dy + vy * dt) * decay;
+    this.yawRate = (this.yawRate - omega * vx * dt) * decay;
+    this.pitchRate = (this.pitchRate - omega * vy * dt) * decay;
+    this.entry = reduce ? 1 : min(1, this.entry + dt / 0.48);
     this.scale += (this.magnification - this.scale) * k;
-    this.radius += (max(9.8 + this.pivot.length(), 21 / Math.sqrt(this.scale)) - this.radius) * k;
+    const blendIn = this.entry ** 2 * (3 - 2 * this.entry);
+    const range = max(9.8 + this.pivot.length(), 21 / Math.sqrt(this.scale));
+    this.radius += (this.initialDistance + (range - this.initialDistance) * blendIn - this.radius) * k;
     const d = this.radius,
       cp = cos(this.pitch);
     camera.position
@@ -101,19 +111,15 @@ export class Turntable {
     camera.far = d + reach;
     camera.clearViewOffset();
     camera.aspect = innerWidth / innerHeight;
-    // Fit all eight projected corners before optical zoom and pan.
-    // A moving pivot must never zoom the view out to compensate a pan.
-    const sy = sin(this.yaw),
-      cy = cos(this.yaw),
-      sp = sin(this.pitch);
-    let half = (height * 0.5) / (d - 2.5);
-    for (const x of [-6.167, 6.167])
-      for (const z of [-2.83, 2.668])
-        for (const y of [-2.97, 3.219]) {
-          const depth = x * sy + z * cy;
-          const extent = max(Math.abs(x * cy - z * sy) / camera.aspect, Math.abs(y * cp - depth * sp));
-          half = max(half, (extent * 1.087) / (d - cp * depth - y * sp));
-        }
+    // Fit the swept cylinder once per elevation. Fitting the box itself makes
+    // opposite corners take turns driving the lens as the camera goes around.
+    const r = Math.hypot(6.167, 2.83), h = 3.219;
+    const sp = Math.hypot(sin(this.pitch), 0.045);
+    const width = r / Math.sqrt((d - h * sp) ** 2 - (r * cp) ** 2) / camera.aspect;
+    const vertical = (h * cp + r * sp) / (d - Math.hypot(r * cp - h * sp, 0.12));
+    const fit = 0.53 * (width + vertical + Math.hypot(width - vertical, 0.009));
+    const front = height * 0.5 / (d - 2.5);
+    let half = front + (fit - front) * blendIn;
     // A field plate specifies the height at the specimen, independent
     // of the width of the tank when one looks down on it.
     if (this.plate) {
