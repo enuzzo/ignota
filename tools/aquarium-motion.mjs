@@ -62,19 +62,20 @@ try {
     rock = 0,
     samples = 0,
     minimum = 10,
-    strain = 0;
+    peakStep = 0;
   const last = Array(N).fill(0),
     vector = new Vector3();
   for (const f of shoal.fish) {
-    const { beat, knots } = fishMotion(f.genome.move);
+    const { beat, phase, motion } = fishMotion(f.genome.move);
     for (let i = 0; i < 2400; i++) {
-      beat(1 / 60, 0.7, Math.sin(i / 70), 1.2);
-      let length = 0;
-      for (let k = 1; k < knots.length; k++) length += Math.hypot(knots[k].x - knots[k - 1].x, knots[k].y - knots[k - 1].y);
-      strain = Math.max(strain, Math.abs(1 - length));
+      const previous=phase.x, strength=motion.x;
+      beat(1/60, (i%240 < 100) ? .95 : .03, Math.sin(i/70), (i%240 < 100) ? 2 : .1);
+      const delta=Math.atan2(Math.sin(phase.x-previous),Math.cos(phase.x-previous));
+      assert(delta>0 && delta<.28 && Math.abs(motion.x-strength)<.1);
+      assert(motion.x>=0 && motion.x<=1 && Math.abs(motion.y)<=1);
+      peakStep=Math.max(peakStep,delta);
     }
   }
-  assert.ok(strain < 1e-10);
   for (let frame = 0; frame < 3600; frame++) {
     shoal.update(1 / 60);
     const t = performance.now();
@@ -129,7 +130,7 @@ try {
   };
   console.log({
     samples,
-    strain,
+    peakStep,
     contacts,
     minimum,
     rock,

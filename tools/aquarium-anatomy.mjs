@@ -13,6 +13,23 @@ try {
   const { fromHash, toHash } = await vite.ssrLoadModule('/src/genome/genome.ts');
   const seed = 4821;
   const stock = [...makeShoal(seed).fish, ...makeSchool(seed).fish.slice(0, 3)];
+  // Cross a full pectoral phase wrap on each large fish. The median
+  // fins must also arrive at the same phase on either side of the wrap.
+  const {fishMotion} = await vite.ssrLoadModule('/src/aquarium/fishMotion.ts');
+  for(const {genome} of stock.slice(0,6)){
+    const {phase,beat}=fishMotion(genome.move);
+    let wrapped=false;
+    for(let i=0;i<9000;i++){
+      const before=phase.w;
+      beat(1/60,.5,0);
+      if(phase.w>=before)continue;
+      const delta=(phase.w-before)*.63;
+      assert(Math.abs(Math.atan2(Math.sin(delta),Math.cos(delta)))<.35);
+      wrapped=true;
+      break;
+    }
+    assert(wrapped);
+  }
   const {stream} = await vite.ssrLoadModule('/src/aquarium/nature/stream.ts');
   for(const kind of ['cardinal','rummy','ember']){
     const {fish} = stream(seed,kind,()=>-2.7,()=>-2.5);
@@ -27,16 +44,33 @@ try {
       const variant = silhouette(genome, level, tetra);
       nocturne();
       const {position, organ, along} = variant.attributes;
-      assert.equal(position.count, day.attributes.position.count);
+      const socket=variant.attributes.socket;
+      assert(socket.count===position.count && socket.array.every(Number.isFinite));
+      for(let i=0;i<position.count;i++) if(organ.getZ(i)===5 && organ.getY(i)===0) {
+        assert.equal(position.getX(i),socket.getX(i));
+        assert.equal(position.getY(i),socket.getY(i));
+        assert.equal(position.getZ(i),socket.getZ(i));
+      }
+      assert(variant.index.array.every(i=>i<position.count));
+      assert(variant.attributes.normal.array.every(Number.isFinite));
       assert(position.array.every(Number.isFinite));
-      let extension = 0;
+      let extension = 0, depth=0, ordinary=0, crest=0;
       for (let i = 0; i < position.count; i++) {
         const part = organ.getZ(i);
-        if (part === 4) extension = Math.max(extension, day.attributes.position.getX(i) - position.getX(i));
-        if (part < 2) assert.equal(position.getX(i), day.attributes.position.getX(i));
+        if (part === 4) extension = Math.max(extension, -position.getX(i) - .5);
+        if (part === 2) crest=Math.max(crest,position.getY(i));
+        if (part === 0) {
+          // The mouth and gill flap move with the new head profile.
+          // The trunk and peduncle keep their longitudinal stations.
+          if (along.getX(i)>.27) assert.equal(position.getX(i),day.attributes.position.getX(i));
+          depth=Math.max(depth,Math.abs(position.getY(i)));
+          ordinary=Math.max(ordinary,Math.abs(day.attributes.position.getY(i)));
+        }
         assert(along.getX(i) >= 0 && along.getX(i) <= 1);
       }
       assert(extension > .15);
+      assert(crest > (tetra === 'cardinal' ? .39 : .21));
+      assert(Math.abs(depth-ordinary)>.007);
       day.dispose();
       variant.dispose();
     }
@@ -99,32 +133,35 @@ try {
       mesh.dispose();
     }
   }
-  const {spinalTable,joints}=await vite.ssrLoadModule('/src/aquarium/nature/spine.ts');
-  let strain=0, frameError=0;
-  const costs=[];
-  for(const wave of [.935, .972, 1.025]){
-    const spine=spinalTable(300,wave);
-    for(let j=0;j<90;j++){
-      const time=performance.now();
-      for(let i=0;i<300;i++){
-        const t=j*.126+i*.65;
-        spine.write(i,t,Math.cos(t*.58)*.46+.52,Math.sin(t*.43),Math.sin(t*.43-.259));
-      }
-      costs.push(performance.now()-time);
-      const a=spine.data;
-      for(let i=0;i<300;i++){
-        let length=0;
-        for(let k=0;k<=joints;k++){
-          const id=(i*(joints+1)+k)*4;
-          if(k)length+=Math.hypot(a[id]-a[id-4],a[id+1]-a[id-3]);
-          frameError=Math.max(frameError,Math.abs(1-Math.hypot(a[id+2],a[id+3])));
+  // Verify the actual instance data sent to the shader. Vary LOD and
+  // check that no swim clock jumps, reverses or locks to a neighbour.
+  for(const layout of [undefined,'ryuboku']){
+    nocturne(layout);
+    const school=stream(seed,'rummy',()=>-2.7,()=>-2.5);
+    let peak=0;
+    for(let frame=0;frame<600;frame++){
+      const before=school.fish[0].clock.phase;
+      school.update(1/60,48,frame%2?'low':'high',frame%2?1:6);
+      const clock=school.fish[0].clock;
+      const d=Math.atan2(Math.sin(clock.phase-before),Math.cos(clock.phase-before));
+      assert(d>0 && d<.30);
+      peak=Math.max(peak,d);
+      const phases=[];
+      for (const mesh of school.group.children) {
+        const {fishPulse,fishSwim}=mesh.geometry.attributes;
+        assert.equal(fishSwim.itemSize,2);
+        for(let i=0;i<mesh.count;i++){
+          phases.push(fishPulse.getX(i));
+          assert(fishSwim.getX(i)>=0 && fishSwim.getX(i)<=1);
+          assert(Math.abs(fishSwim.getY(i))<=1);
         }
-        strain=Math.max(strain,Math.abs(1-length));
       }
+      assert.equal(phases.length,48);
+      assert(phases.includes(Math.fround(clock.phase)));
+      assert(new Set(phases).size>45);
     }
+    console.log({layout:layout||'day',peakPhaseStep:peak});
   }
-  assert.ok(strain<1e-6 && frameError<1e-6);
-  console.log({strain,frameError,msFor300P95:costs.sort((a,b)=>a-b)[Math.floor(costs.length*.95)]});
   console.table(profiles.map(row => Object.fromEntries(Object.entries(row).map(([key, value]) =>
     [key, typeof value === 'number' ? value.toFixed(3) : value]))));
 } finally {

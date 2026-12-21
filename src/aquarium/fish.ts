@@ -21,8 +21,6 @@ import {
   fract,
   fwidth,
   length,
-  instanceIndex,
-  ivec2,
   mix,
   normalLocal,
   normalView,
@@ -34,12 +32,10 @@ import {
   smoothstep,
   texture,
   uniform,
-  uniformArray,
   vec2,
   vec3,
 } from 'three/tsl';
 import { proportions, silhouette, type Tetra } from './anatomy';
-import { joints } from './nature/spine';
 import { circuli, irisFibres } from './integument';
 import { characin } from './nature/tetra';
 export { silhouette } from './anatomy';
@@ -49,7 +45,7 @@ import { fishForm } from '../genome/collection';
 import type { Genome } from '../genome/genome';
 import type { N } from '../tsl';
 import { unitAt } from '../genome/hash';
-import { fishMotion, segments } from './fishMotion';
+import { fishMotion } from './fishMotion';
 import { illuminate } from './light';
 
 // Granular pigment, irregularities in the reflective layer, and freckles.
@@ -93,7 +89,11 @@ const freckles = tissueMap();
 // Defining both edges in increasing order is required by GLSL and WGSL.
 const below = (hi: N, lo: N, x: N): N => float(1).sub(smoothstep(lo, hi, x));
 
-export function fishSkin(g: Genome, phase: N, breath: N, batch = false, spine?: N, tetra?: Tetra) {
+// Lateral translation, pivot, travelling wave and axial twist.
+// The motion study can isolate each contribution on the actual mesh.
+export const swimWeights = uniform(new Vector4(1, 1, 1, 1));
+
+export function fishSkin(g: Genome, phase: N, breath: N, batch: boolean, swim: N, tetra?: Tetra) {
   const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: true, side: DoubleSide });
   m.forceSinglePass = true;
   const along: N = attribute('along', 'vec2'),
@@ -127,75 +127,106 @@ export function fishSkin(g: Genome, phase: N, breath: N, batch = false, spine?: 
     paddle = region(5),
     ventral = region(6);
 
-  // Wave amplitude rises behind the shoulder. Account for shortening and
-  // rotate normals into the moving spine. Counterstroke the inside fin.
+  // Local fin motion precedes the shared swimming transform.
   m.positionNode = Fn(() => {
     const p: N = positionGeometry;
-    const angle = u.mul(batch ? style.w.mul(1.9).add(4.24) : breath.w).sub(phase.x);
+    const socket:N = attribute('socket','vec3');
     const side = p.z.sign();
-    const asymmetry = side.mul(phase.z);
-    const cycle = phase.w.add(asymmetry).sub(film.mul(1.53)).sub(u.mul(4));
-    const fan: N = sin(cycle).mul(aux.z).mul(asymmetry.mul(0.29).add(1));
-    const flutter = sin(angle.add(film).add(1.2))
-      .mul(aux.w)
-      .mul(batch ? 1 : phase.y.mul(0.42).add(0.11));
-    const n: N = attribute('normal', 'vec3');
+    const bank = side.mul(phase.z);
+    const reach = phase.y;
+    const sweep = cos(phase.x).mul(swim.x).mul(.48);
+    // The margins start to open before the middle. A phase gradient
+    // along each ray cups the web and feathers it on the return stroke.
+    const chord = organ.x.sub(.5).mul(2);
+    const cycle = phase.w.add(bank.mul(.83)).sub(film.mul(.98))
+      .add(chord.pow2().mul(.67)).add(chord.mul(.38));
+    const outward = sin(cycle).mul(.5).add(.5);
+    const spread = outward.mul(reach).mul(bank.mul(.34).add(1));
+    const open = spread.mul(1.04).sub(tetra ? .21 : .16);
+    const finAngle = phase.w.mul(.63).sub(u.mul(9.5)).sub(film.mul(2.3));
+    const sway = sin(finAngle);
+    const median = region(2).sub(region(3));
+    const yaw = paddle.mul(open).add(ventral.mul(sway.mul(.21))).mul(side);
+    const pitch = paddle.mul(cos(cycle).mul(reach).mul(.47)
+      .add(chord.mul(spread.sub(.5)).mul(.31)))
+      .add(median.mul(sway.mul(.11).sub(reach.mul(.24)).add(.23)))
+      .add(ventral.mul(cos(finAngle).mul(.19)));
+    const cy=cos(yaw), sy=sin(yaw), cp=cos(pitch), sp=sin(pitch);
+    const rotateRay=(v:N)=>{
+      const x=v.x.mul(cp).sub(v.y.mul(sp));
+      return vec3(x.mul(cy).add(v.z.mul(sy)),v.x.mul(sp).add(v.y.mul(cp)),v.z.mul(cy).sub(x.mul(sy)));
+    };
+    // The paired fins pivot at the shoulder. Along the back the base
+    // follows the spine, while the distal edge yields to the water.
+    const bind=mix(u,float(.5).sub(socket.x),paddle);
+    const localPoint=socket.add(rotateRay(p.sub(socket)));
+    const n:N=rotateRay(attribute('normal','vec3'));
+    const flutter=sway.mul(.7).sub(sweep.mul(1.2)).add(phase.z.mul(.37))
+      .mul(aux.w).mul(web).mul(tail.mul(-.68).add(1));
     const ventilation = sin(tetra ? breath.x.add(phase.w.mul(.06)).add(attribute('fishCentre','vec4').w.mul(54)) : breath.x).mul(0.5).add(0.5);
     const jaw = below(0.068, 0.009, u)
       .mul(ventilation)
       .mul(0.0043)
       .mul(below(0.002, -0.003, organ.y))
       .mul(body);
-    const lift = fan.mul(0.72).sub(jaw);
-    const trail = flutter.mul(web).add(side.mul(aux.w).mul(body).mul(ventilation).mul(0.008)).sub(fan.mul(side).mul(0.93));
-    const lean = n.y.mul(fan).mul(5).mul(side);
+    const lift = jaw.negate().sub(tail.mul(film).mul(p.y).mul(sweep.pow2()).mul(.38));
+    const trail = flutter.add(side.mul(aux.w).mul(body).mul(ventilation).mul(.008));
+    const lean = n.y.mul(flutter).mul(3.8);
     const lip = below(0.039, 0.005, u).mul(body).mul(ventilation).mul(0.28);
-    if (batch) {
-      // Small instanced fish retain a closed-form approximation.
-      const back = u.sub(0.22).max(0);
-      const bend = sin(angle).mul(phase.y).add(phase.z.mul(0.27));
-      const shift = back.mul(back).mul(bend);
-      const tilt = back
-        .mul(2)
-        .mul(bend)
-        .add(back.mul(back).mul(style.w.mul(1.9).add(4.24)).mul(cos(angle)).mul(phase.y));
-      const dx = back.mul(tilt.mul(tilt)).mul(0.094).add(p.z.mul(tilt));
-      const adult:N = tetra ? attribute('individual','vec4').x.sub(.5) : float(0);
-      const abdomen = smoothstep(.135,.309,u).mul(below(.759,.435,u)).mul(adult);
-      const shape = vec3(0, p.y.mul(abdomen).mul(h.mul(-.21).add(.245)),p.z.mul(abdomen).mul(.29));
-      let pos:N, normal:N;
-      if(tetra) {
-        const at = u.mul(joints), k=at.floor().min(joints-1).toInt();
-        const slice=instanceIndex.toInt();
-        const a=spine.load(ivec2(k,slice));
-        const b=spine.load(ivec2(k.add(1),slice));
-        const frame:N=mix(a,b,at.sub(float(k)));
-        const local=p.add(shape);
-        const lateral=local.z.add(trail);
-        const dx=local.x.add(u).sub(.5).sub(lip.mul(.009));
-        pos=vec3(frame.x.add(dx.mul(frame.z)).add(lateral.mul(frame.w)),
-          local.y.add(lift),frame.y.add(lateral.mul(frame.z)).sub(dx.mul(frame.w)));
-        normal=normalize(vec3(n.x.mul(frame.z).add(n.z.mul(frame.w)),n.y,n.z.mul(frame.z).sub(n.x.mul(frame.w)).sub(lean)));
-      } else {
-        pos=p.add(vec3(dx.sub(lip.mul(0.009)), lift, shift.add(trail)));
-        normal=normalize(n.add(vec3(n.z.mul(tilt), 0, n.x.mul(tilt).negate().sub(lean))));
-      }
-      const root: N = attribute('fishCentre', 'vec4');
-      const q: N = attribute('fishRotation', 'vec4');
-      const rotate = (v: N): N => v.add(cross(q.xyz, cross(q.xyz, v).add(v.mul(q.w))).mul(2));
-      normalLocal.assign(rotate(normal));
-      return rotate(pos).mul(root.w).add(root.xyz);
+    const adult:N = tetra ? attribute('individual','vec4').x.sub(.5) : float(0);
+    const abdomen = smoothstep(.135,.309,u).mul(below(.759,.435,u)).mul(adult);
+    const shape = vec3(lip.mul(-.009),p.y.mul(abdomen).mul(h.mul(-.21).add(.245)).add(lift),
+      p.z.mul(abdomen).mul(.29).add(trail));
+    const local=localPoint.add(shape);
+
+    // Godot's four motions in our local axes (+X nose, Y up, Z lateral).
+    // Use the resting longitudinal coordinate so the mask cannot slide
+    // over the scales. Beyond the fork the same phase continues into streamers.
+    const station=bind.add(float(-.5).sub(p.x).max(0).mul(tail));
+    const bodyAxis=station.oneMinus();
+    const strength=swim.x;
+    const beat=cos(phase.x).mul(strength);
+    const pivot=beat.mul(.098).mul(swimWeights.y);
+    const ca=cos(pivot),sa=sin(pivot);
+    const offset=local.z.sub(beat.mul(.024).mul(swimWeights.x));
+    const axial=local.x.mul(ca).sub(offset.mul(sa));
+    const lateral=offset.mul(ca).add(local.x.mul(sa));
+    const wave=cos(phase.x.add(bodyAxis)).mul(strength);
+    const mask=smoothstep(.26,1.04,station);
+    const height=local.y;
+    const amplitude=swimWeights.z.mul(.174);
+    const span=lateral.add(wave.mul(mask).mul(amplitude));
+    const twist=wave.mul(.21).mul(swimWeights.w);
+    const ct=mix(float(1),cos(twist),mask), st=sin(twist).mul(mask);
+    const z=span.mul(ct).add(height.mul(st));
+    const y=height.mul(ct).sub(span.mul(st));
+
+    // Superimpose a steering arc, independent of tail timing. The
+    // shoulder initiates the turn, the distal part follows with lag.
+    const arc=station.sub(.38);
+    const turn=arc.mul(mix(phase.z,swim.y,mask)).mul(.98);
+    const c=cos(turn),s=sin(turn);
+    const dx=axial.sub(.12);
+    const pos=vec3(dx.mul(c).add(z.mul(s)).add(.12),y,z.mul(c).sub(dx.mul(s)));
+
+    // Carry the specular frame through pivot, longitudinal shear, twist
+    // and steering. Use the derivative of the same smoothstep as the mask.
+    const ramp=station.sub(.26).div(.78).clamp(0,1);
+    const slope=ramp.mul(ramp.oneMinus()).mul(6/.78).mul(wave)
+      .sub(sin(phase.x.add(bodyAxis)).mul(strength).mul(mask)).mul(amplitude);
+    const nz=n.z.mul(ca).add(n.x.mul(sa)).sub(lean);
+    const nx=n.x.mul(ca).sub(n.z.mul(sa)).add(nz.mul(slope));
+    const tz=nz.mul(ct).add(n.y.mul(st));
+    const normal=normalize(vec3(nx.mul(c).add(tz.mul(s)),n.y.mul(ct).sub(nz.mul(st)),tz.mul(c).sub(nx.mul(s))));
+    if (!batch) {
+      normalLocal.assign(normal);
+      return pos;
     }
-    const sample = u.mul(segments);
-    const i = sample.floor().min(segments - 1);
-    const frame: N = mix(spine.element(i.toInt()), spine.element(i.add(1).toInt()), sample.sub(i));
-    const dx = p.x.add(u).sub(0.5).sub(lip.mul(0.009));
-    normalLocal.assign(normalize(vec3(n.x.mul(frame.z).add(n.z.mul(frame.w)), n.y, n.z.mul(frame.z).sub(n.x.mul(frame.w)).sub(lean))));
-    return vec3(
-      frame.x.add(dx.mul(frame.z)).add(p.z.mul(frame.w)),
-      p.y.add(lift),
-      frame.y.add(p.z.mul(frame.z)).sub(dx.mul(frame.w)).add(trail)
-    );
+    const root: N = attribute('fishCentre', 'vec4');
+    const q: N = attribute('fishRotation', 'vec4');
+    const rotate = (v: N): N => v.add(cross(q.xyz, cross(q.xyz, v).add(v.mul(q.w))).mul(2));
+    normalLocal.assign(rotate(normal));
+    return rotate(pos).mul(root.w).add(root.xyz);
   })();
 
   if (tetra) return characin(m,tetra,orbit,freckles);
@@ -374,8 +405,8 @@ export function fishSkin(g: Genome, phase: N, breath: N, batch = false, spine?: 
 
 export function makeFish(genome: Genome) {
   const group = new Group();
-  const { knots, phase, breath, beat } = fishMotion(genome.move);
-  const skin = fishSkin(genome, uniform(phase), uniform(breath), false, uniformArray(knots, 'vec4'));
+  const { motion, phase, breath, beat } = fishMotion(genome.move);
+  const skin = fishSkin(genome, uniform(phase), uniform(breath), false, uniform(motion));
   group.add(new Mesh(silhouette(genome), skin));
   return { group, genome, beat };
 }

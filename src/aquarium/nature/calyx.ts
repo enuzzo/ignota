@@ -60,6 +60,30 @@ export function calyces(layout: Fresh, terrain: (x: number, z: number) => number
         point(x + dx * flex(t) + r * cos(s * tau), y + size * t, z + dz * flex(t) + r * sin(s * tau), t, 0, t - 2);
       });
       const slender = layout === 'sanzon', flat = layout === 'iwagumi';
+      // Each whorl fans out of one node. The tip samples a longer
+      // cantilever than its base, without separating from the stalk.
+      if (size>.32 && (open || i%3===0)) {
+        const blades=slender?6:flat?4:9;
+        for(let j=0;j<blades;j++) {
+          const node=.32+.53*j/blades;
+          const angle=phase+j*2.4;
+          const length=Math.sqrt(size)*(.22+.19*rand(10+j))*(1-.41*node);
+          const rootX=x+dx*flex(node), rootZ=z+dz*flex(node);
+          tissue.grid(6,16,(s,t)=>{
+            const q=s*2-1;
+            const turn=angle+t*(slender?2.64:flat?.82:1.38);
+            const blade=sin(t*PI)**.62;
+            const folds=flat?1+.33*cos(t*PI*6):1;
+            const width=length*(slender?.118:flat?.31:.19)*q*blade*folds;
+            const reach=length*(slender?.71:1)*t*(1-.33*t);
+            const lift=length*(slender?t*1.12:flat?.27*t+.24*sin(t*PI):.8*sin(2.69*t));
+            const px=rootX+reach*cos(turn)-width*sin(turn);
+            const pz=rootZ+reach*sin(turn)+width*cos(turn);
+            const py=y+node*size+lift+width*(.36*q+.39*sin(turn));
+            point(px,py,pz,node+.36*t,.5+q*1.56,-4-t);
+          });
+        }
+      }
       const lobes = (slender ? 5 : flat ? 11 : 7) + Math.floor(rand(7) * 4);
       tissue.grid(open ? lobes * 6 : 10, open ? 12 : 7, (s, t) => {
         const theta = tau * s + phase + t * .36;
@@ -115,8 +139,16 @@ export function calyces(layout: Fresh, terrain: (x: number, z: number) => number
   const bell = ribs.mul(.56).add(rim.mul(.89)).add(facing.oneMinus().mul(.25)).add(.13);
   const lamp = mix(bell, a.y.sub(2).mul(PI).sin().max(0).mul(1.52).add(.68), smoothstep(1, 2, a.y));
   const glow = mix(a.y.add(2).pow2().mul(.092), lamp, smoothstep(-1, 0, a.y));
-  mat.colorNode = ink.mul(pulse).mul(glow).add(vec3(.62,.88,1).mul(glow.pow2()).mul(.33)).add(vec3(.013,.044,.061));
-  mat.opacityNode = mix(rim.mul(.36).add(ribs.mul(.25)).add(.38), 1, smoothstep(.51, .98, a.y.sub(.5).abs()));
+  const leaf=smoothstep(3,4,a.y.negate());
+  const blade=a.y.negate().sub(4).clamp(0,1);
+  const flank=a.x.sub(.5).abs().div(1.56);
+  const vein=wave(flank.mul(17).sub(blade.mul(9))).mul(.5).add(.5).pow(7);
+  const margin=smoothstep(.79,1,flank).mul(blade);
+  const film=ink.mul(vein.mul(.092).add(margin.mul(.28)).add(.044)).mul(pulse)
+    .add(vec3(.014,.079,.085).mul(facing.mul(.72).add(.21)));
+  const calyx = ink.mul(pulse).mul(glow).add(vec3(.62,.88,1).mul(glow.pow2()).mul(.33)).add(vec3(.013,.044,.061));
+  mat.colorNode = mix(calyx,film,leaf);
+  mat.opacityNode = mix(rim.mul(.36).add(ribs.mul(.25)).add(.38), 1, smoothstep(.51, .98, a.y.sub(.5).abs())).sub(leaf.mul(.24));
   const mesh = new Mesh(geometry, mat);
   mesh.renderOrder = 1;
   group.add(mesh);

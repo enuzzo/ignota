@@ -23,7 +23,7 @@ import { slopeField, studio } from './interface';
 import { irradiance } from './irradiance';
 import type { N } from '../tsl';
 import type { Layout } from './catalog';
-import { waterTint } from './backdrop';
+import { wall, waterTint } from './backdrop';
 
 const p: N = positionWorld;
 const waterColour = (layout: Layout) =>
@@ -74,9 +74,7 @@ export function interior(layout: Layout) {
   const water = waterColour(layout);
   const toward: N = normalize(p.sub(cameraPosition));
   const air = (threshold: N) => smoothstep(0.632, 0.694, threshold);
-  const mask = (x: N, r: number, blur: number) => float(1).sub(smoothstep(r, r + blur, abs(x)));
   const uv = vec2(float(1).sub((screenUV as N).x), (screenUV as N).y);
-  const mirrors: ReturnType<typeof reflection>[] = [];
   function pane(w: number, h: number, x: number, y: number, z: number, rX: number, rY: number, colour: N) {
     const material = new MeshBasicNodeMaterial({ side: DoubleSide });
     material.colorNode = colour;
@@ -93,39 +91,9 @@ export function interior(layout: Layout) {
       .mul(lamp);
   };
   for (const side of [1, -1, 0]) {
-    const normal = side ? vec3(-side, 0, 0) : vec3(0, 0, -1);
-    const incidence = abs(dot(toward, normal));
-    const ray = reflect(toward, normal);
-    const mirror = reflection(side ? 'x' : 'z', side ? 6 * side : 2.5);
-    mirrors.push(mirror);
-    const reflected = mirror.sample(uv);
-    const image = reflected.rgb.add(beyond(ray).mul(reflected.a.oneMinus()));
-    // A tall, diffused source beyond low-iron glass.
-    const u = side ? p.z.add(toward.z.mul(4.7)) : p.x.add(toward.x.mul(5.2));
-    const v = p.y.add(toward.y.mul(5.2));
-    const light = mask(u.add(side ? 2.9 : 4.7), 1.15, 1.42).mul(mask(v.sub(0.83), 1.92, 2.12));
-    const blinds = mask(u.add(side ? 2.9 : 4.7), 0.03, 0.28).mul(0.34);
-    const edge = side ? p.z.mul(0.4) : p.x.mul(0.166);
-    const seam = smoothstep(0.989, 0.999, abs(edge));
-    const room = water
-      .mul(
-        v
-          .mul(0.132)
-          .clamp(-0.27, 0.54)
-          .add(side ? 0.63 : 0.421)
-      )
-      .add(
-        vec3(0.61, 0.79, 0.74)
-          .mul(light)
-          .mul(float(1).sub(blinds))
-          .mul(layout === 'sanzon' ? 0.12 : 0.416)
-      );
-    const line = smoothstep(2.656, 2.685, p.y).mul(0.33).add(seam.mul(0.034));
-    const glass = mix(
-      image.mul(0.87).add(water.mul(lamp).mul(0.093)),
-      room.mul(lamp).add(image.mul(0.131)),
-      air(incidence)
-    ).add(lamp.mul(line));
+    const edge = side ? p.z.mul(.4) : p.x.div(6);
+    const seam = smoothstep(.989,.999,abs(edge));
+    const glass = wall(layout).mul(side ? .91 : 1).add(lamp.mul(seam.mul(.025)));
     pane(side ? 5.02 : 12.02, 5.425, side * 6, 0, side ? 0 : 2.502, 0, side ? Math.PI / 2 : 0, glass);
   }
   // Beyond the critical angle the underside is a mirror. Through
@@ -134,7 +102,6 @@ export function interior(layout: Layout) {
   const normal = normalize(vec3(slope.x, -1, slope.y));
   const sight = abs(dot(toward, normal));
   const roof = reflection('y', 2.7);
-  mirrors.push(roof);
   const reflected = roof.sample(uv.add(normal.xz.mul(0.32)));
   const mirror = reflected.rgb.add(beyond(reflect(toward, normal)).mul(reflected.a.oneMinus()));
   const through: N = refract(toward, normal, 1.333);
@@ -159,7 +126,7 @@ export function interior(layout: Layout) {
     renderer.getClearColor(clear);
     scene.background = null;
     renderer.setClearColor(0, 0);
-    for (const pane of mirrors) pane.draw(frustum, high);
+    roof.draw(frustum, high);
     renderer.setRenderTarget(old);
     renderer.setClearColor(clear, alpha);
     scene.background = background;

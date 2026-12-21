@@ -38,7 +38,17 @@ The surveyed forms are Ryuoh, Hakkai, Ryuboku timber, [granulated planted substr
 
 The [fin mechanics literature](https://sites.harvard.edu/glauder/files/2022/03/Lauder-Madden-2007.pdf) motivates flexible ray-supported webs. [Experimental burst decisions](https://pmc.ncbi.nlm.nih.gov/articles/PMC5783427/) and [small-group interaction studies](https://pmc.ncbi.nlm.nih.gov/articles/PMC7661294/) concern related fish under controlled conditions. The school here is an animation model, with original timing, attention weights and a three-dimensional avoidance field.
 
-In the [freshwater stream](../src/aquarium/nature/stream.ts), cohorts of up to 44 track their members' centre, front and direction. Approaching the glass initiates a turn with a delayed response along the group. Neighbour response weights the best two candidates and handles short-range pressure separately. Power bouts have an early, finite thrust pulse followed by a glide. Each animal retains the phase, heading, bend and delayed tail curvature when the lens changes. The [spine](../src/aquarium/nature/spine.ts) has 25 samples, with 24 tangent steps of length 1/24. Its amplitude envelope uses the pooled measurements in the [swimming notes](AQUARIUM-SWIMMING.md). The three species use separately shaped bodies. They share the swimming solver.
+In the [freshwater stream](../src/aquarium/nature/stream.ts), cohorts of up to 44 track their members' centre, front and direction. Approaching the glass initiates a turn with a delayed response along the group. Neighbour response weights the best two candidates and handles short-range pressure separately. Demand modulates swimming effort. A continuous phase drives the [four local motions](AQUARIUM-SWIMMING.md) in the vertex shader. Effort, phase, heading and delayed steering persist when the lens changes. The three species use separately shaped bodies. They share the swimming solver.
+
+## Nocturnal descendants
+
+All three lineages share a tank. The primary lineage takes eight of every twelve slots. The other two travel in their own groups and take two slots each. Each slot retains its species when the population changes. A ray can continue beyond the muscular tail on the last local frame. The [threadfin rainbowfish](https://fishesofaustralia.net.au/Home/species/3639) is a reference for elongated fin rays. The following combinations and their dimensions are fictional.
+
+- *Ignota selene* has a deep, compressed trunk, opposed sails and a narrow stalk supporting a deeply forked caudal fin.
+- *Ignota nemea* has a long snout, two dorsal membranes, paired ventral filaments and an asymmetric tail.
+- *Ignota vespera* has an enlarged orbit, a deep forward abdomen, six dorsal lobes, four anal lobes and a three-part tail.
+
+The curved stone layers contribute to the same height, exposure and clearance maps as the planted layouts. The maps conservatively treat overhangs as filled underneath. The open whorl is a visual aperture, not a tunnel for the school. Whorled blades share their insertion with the calyx stem. Their greater free length increases deflection in the current.
 
 ## Marine index
 

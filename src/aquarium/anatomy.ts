@@ -85,8 +85,30 @@ function loft(values: number[], u: number) {
 }
 
 export type Tetra = 'cardinal' | 'rummy' | 'ember';
+// Keep the snout, operculum, and vertebral landmarks. Redistribute
+// muscle and viscera around them for the three nocturnal descendants.
+const nocturnal = {
+  cardinal: {
+    upper: [-18,8,39,74,122,161,186,159,96,54,35,29,24],
+    lower: [-18,-34,-57,-88,-122,-161,-188,-160,-91,-47,-29,-23,-18],
+    girth: [0,12,26,39,54,62,67,52,34,19,13,8,3],
+    eye: [.106,.019,.041], hinge:.211,
+  },
+  rummy: {
+    upper: [5,16,27,41,58,72,77,74,61,41,30,24,18],
+    lower: [5,-8,-21,-35,-51,-69,-74,-59,-39,-26,-19,-17,-13],
+    girth: [0,9,17,26,37,47,49,42,28,19,12,8,3],
+    eye: [.124,.012,.028], hinge:.203,
+  },
+  ember: {
+    upper: [-23,3,47,96,133,149,146,119,78,47,31,26,22],
+    lower: [-23,-54,-86,-114,-134,-141,-128,-99,-61,-33,-22,-18,-13],
+    girth: [0,21,41,65,77,87,83,61,39,23,16,9,4],
+    eye: [.114,.016,.058], hinge:.238,
+  },
+};
 export function proportions(g: Genome, tetra?: Tetra) {
-  const form = forms[tetra ?? fishForm(g)],
+  const form = night && tetra ? nocturnal[tetra] : forms[tetra ?? fishForm(g)],
     plan = g.plan;
   const height = 0.93 + 0.16 * plan.tall,
     width = 0.89 + 0.23 * plan.flare;
@@ -117,6 +139,7 @@ export function silhouette(g: Genome, level: 'macro' | 'near' | 'mid' | 'far' = 
   const res = (a: number, b: number, c: number, d: number) => (macro ? a : near ? b : far ? d : c);
   const position: number[] = [],
     along: number[] = [],
+    sockets: number[] = [],
     aux: number[] = [],
     organ: number[] = [],
     index: number[] = [];
@@ -128,6 +151,9 @@ export function silhouette(g: Genome, level: 'macro' | 'near' | 'mid' | 'far' = 
       if (!web) seams.push(base + i * (n + 1), base + i * (n + 1) + n);
       for (let j = 0; j <= n; j++) {
         sample(i / m, j / n);
+        // All samples of a ray share the same three-dimensional hinge.
+        const root=3*(base+i*(n+1));
+        sockets.push(position[root],position[root+1],position[root+2]);
         if (!i || !j) continue;
         const d = base + i * (n + 1) + j,
           a = d - n - 2,
@@ -235,7 +261,8 @@ export function silhouette(g: Genome, level: 'macro' | 'near' | 'mid' | 'far' = 
     const ray = s * rays + 0.067 * sin(s * TAU * 2 + t * 1.4)
       + (tetra ? .147 * sin(PI*t) * sin(4.7*s + .91*region) : 0);
     const flute = detail ? 0.0011 * cos(TAU * ray) * t : 0;
-    const wave = t * t * (region === 4 ? 0.034 : region > 4 ? 0.01 : 0.018);
+    const fringe = night && tetra ? max(0,u-.87)*.119 + (region===6?.039*t:0) : 0;
+    const wave = t * t * ((region === 4 ? 0.034 : region > 4 ? 0.01 : 0.018)+fringe);
     vertex(u, y, z + flute, h, s, t, region, t, ray, flap, wave);
   }
   const opaque = index.length;
@@ -244,19 +271,43 @@ export function silhouette(g: Genome, level: 'macro' | 'near' | 'mid' | 'far' = 
     const dorsal = d > 0;
     if (tetra) {
       const ember = tetra === 'ember';
-      const start = dorsal ? (tetra === 'rummy' ? .393 : .422) : ember ? .475 : .502, end = dorsal ? .52 : ember ? .705 : .686;
-      grid(res(42, 26, 12, 6), res(7, 5, 3, 2), (s, t) => {
-        const u = start + (end - start) * s;
-        const edge = dorsal ? section(u).high : section(u).low;
-        const span=dorsal?(ember?.118:.102)*(1-.94*s**1.51):
-          (ember?.107:.071)*(.94-.79*step(.059,.57,s)+.11*sin(PI*s));
-        const peak = span * (.73+.27*step(0,.133,s)) * (1-step(.94,1,s));
-        const turn = dorsal ? (ember?.103:.114)*(1 - s**2.04) + .03*sin(PI*s)
-          : (.061+.025 * (1-s))*(1-s**2.21)+.014*sin(PI*s);
-        const y = edge + d * ((peak - s*.01)*t - (1-t)*.013);
-        const streamer = night && dorsal ? (1 - s) ** 3 * t ** 2 : 0;
-        web(u + .105 * streamer + t*turn + .007 * sin(t * PI), y + .098 * streamer, .001 * sin(s*9), d, s, t, dorsal ? 2 : 3, dorsal ? 10 : ember ? 17 : 16);
-      });
+      if (night) {
+        // One tall sickle, two swept pennants, or a corona of lobed
+        // membranes. The free tips never share vertices across a cleft.
+        const disc=tetra==='cardinal';
+        const count=disc ? 1 : ember ? (dorsal?6:4) : dorsal ? 2 : 1;
+        const first=disc ? .235 : ember ? (dorsal?.19:.37) : dorsal ? .262 : .47;
+        const chord=(.699-first)/count;
+        for(let i=0;i<count;i++) {
+          const seed=first+i*chord;
+          const span=disc ? (dorsal?.294:.235) : ember ? .092+.077*sin((i+.52)*PI/count)
+            : dorsal ? (i===0?.2:.122) : .086;
+          grid(Math.floor(res(48,27,14,8)/(ember?2:1)),res(14,9,5,3),(s,t)=>{
+            const u=seed+s*chord;
+            const edge=dorsal?section(u).high:section(u).low;
+            const crown=disc ? (.16+.84*(1-s)**2.64)*(1-.76*step(.73,1,s))
+              : ember ? .35+.65*sin(PI*s)**.48 : (.94-.89*s**1.23)*(.62+.38*step(0,.148,s));
+            const tip=t*span*crown;
+            const sweep=disc ? (.041*t+.178*t*t)*(1-.78*s**2)
+              : ember ? (.27+.63*(i+s)/count)*tip : t*(.122+.106*t)*(dorsal?1:.57);
+            const y=edge+d*(tip-.014*(1-t)+.009*sin(t*PI));
+            web(u+sweep,y,.011*t*t*sin(s*PI+i),d,s,t,dorsal?2:3,ember?4:disc?23:13);
+          });
+        }
+      } else {
+        const start = dorsal ? (tetra === 'rummy' ? .393 : .422) : ember ? .475 : .502, end = dorsal ? .52 : ember ? .705 : .686;
+        grid(res(42, 26, 12, 6), res(7, 5, 3, 2), (s, t) => {
+          const u = start + (end - start) * s;
+          const edge = dorsal ? section(u).high : section(u).low;
+          const span=dorsal?(ember?.118:.102)*(1-.94*s**1.51):
+            (ember?.107:.071)*(.94-.79*step(.059,.57,s)+.11*sin(PI*s));
+          const peak = span * (.73+.27*step(0,.133,s)) * (1-step(.94,1,s));
+          const turn = dorsal ? (ember?.103:.114)*(1 - s**2.04) + .03*sin(PI*s)
+            : (.061+.025 * (1-s))*(1-s**2.21)+.014*sin(PI*s);
+          const y = edge + d * ((peak - s*.01)*t - (1-t)*.013);
+          web(u + t*turn + .007 * sin(t * PI), y, .001 * sin(s*9), d, s, t, dorsal ? 2 : 3, dorsal ? 10 : ember ? 17 : 16);
+        });
+      }
       if (dorsal && !far) {
         // A small, rayless adipose fin behind the dorsal.
         grid(res(13,9,5,0), 3, (s,t) => {
@@ -317,13 +368,15 @@ export function silhouette(g: Genome, level: 'macro' | 'near' | 'mid' | 'far' = 
       : sail
         ? 0.91 + 0.092 * sqrt(max(0, 1 - v * v)) - 0.061 * av ** 6
         : 0.929 + (0.082 + 0.03 * plan.lean) * av ** 2.45 + 0.008 * v;
-    const filament = night && tetra ? av ** 9 * (v > 0 ? .192 : tetra === 'ember' ? .178 : .091) : 0;
+    const filament = !night || !tetra ? 0 : tetra==='rummy' ? av**5*(v>0?.292:.089)
+      : tetra==='cardinal' ? .186*av**2.6-.041*(1-av)
+      : .305*(1-av*av)**6+.174*av**4;
     const length = shape + filament + (detail ? 0.0018 * cos(TAU * 17 * s) : 0);
     const u = 0.769 + (length - 0.769) * t;
     const root = section(0.79);
     const lobe = (tetra === 'ember' ? .117 : tetra === 'rummy' ? .106 : tetra ? .106 : moon ? 0.122 : sail ? 0.117 : wing ? 0.145 : 0.109) * (0.91 + 0.17 * plan.fringe);
     const y =
-      root.axis * (1 - 0.55 * t) + v * root.depth * 0.76 * (1 - t) + spread * t * lobe * (scythe ? 0.75 + 0.32 * av : sail ? 1.09 : 1);
+      root.axis * (1 - 0.55 * t) + v * root.depth * 0.76 * (1 - t) + spread * t * lobe * (night && tetra ? (tetra==='cardinal'?1.86:tetra==='ember'?1.51:1.33):1) * (scythe ? 0.75 + 0.32 * av : sail ? 1.09 : 1);
     web(u, y, 0, v, s, t, 4, tetra ? 18 : moon ? 16 : 17);
   });
 
@@ -335,13 +388,21 @@ export function silhouette(g: Genome, level: 'macro' | 'near' | 'mid' | 'far' = 
       const base = form.hinge + 0.019 + 0.017 * (1 - s);
       const root = section(base);
       const span = (sail ? 0.166 : wing ? 0.163 : moon ? 0.13 : 0.126) * (0.94 + 0.13 * plan.fringe);
-      const reach = span * t * edge;
+      const reach = span * t * edge * (night && tetra ? (tetra==='cardinal'?1.79:1.36) : 1);
       const u = base + reach * (0.95 * cos(a) + 0.035 * sin(t * PI));
       const y = root.axis - (tetra ? .034 : .014) + 0.038 * (s - 0.5) + reach * (0.73 * sin(a) - 0.136 + 0.085 * sin(t * PI));
-      const z = root.breadth - 0.005 + reach * (0.344 + 0.138 * sin(PI * t) + 0.053 * sin(4 * s));
+      const z = root.breadth - 0.005 + reach * ((night && tetra ? .62 : .344) + 0.138 * sin(PI * t) + 0.053 * sin(4 * s));
       web(u, y, z * side, -0.14, s, t, 5, tetra ? 11 : sail ? 17 : 16, reach * 0.236);
     });
-    if (!far)
+    if (night && tetra==='rummy') {
+      // Paired threadfins are rooted in the ventral girdle.
+      grid(res(12,8,4,2),res(35,24,13,8),(s,t)=>{
+        const u=.317+.03*s;
+        const w=(s-.5)*(.035*(1-t)+.004+.014*bell((t-.91)/.057));
+        const y=section(u).low+.009-.157*(1-(1-t)**3)+.037*sin(t*5.7)+w;
+        web(u+t*(.602+.103*t),y,side*(.018+.13*t+.041*sin(t*4)), -1,s,t,6,4,t*.014);
+      });
+    } else if (!far)
       grid(res(19, 10, 6, 0), res(6, 4, 2, 0), (s, t) => {
           const base = tetra ? .386 + .043 * s : 0.304 + 0.066 * s,
           { low, depth, axis } = section(base);
@@ -359,6 +420,7 @@ export function silhouette(g: Genome, level: 'macro' | 'near' | 'mid' | 'far' = 
     geometry.addGroup(opaque,index.length - opaque,1);
   }
   geometry.setAttribute('position', new Float32BufferAttribute(position, 3));
+  geometry.setAttribute('socket', new Float32BufferAttribute(sockets, 3));
   geometry.setAttribute('along', new Float32BufferAttribute(along, 2));
   geometry.setAttribute('aux', new Float32BufferAttribute(aux, 4));
   geometry.setAttribute('organ', new Float32BufferAttribute(organ, 3));

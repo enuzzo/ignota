@@ -1,3 +1,4 @@
+import { night } from './nature/nocturne';
 import { Box3, Group, MathUtils, PerspectiveCamera, Ray, Vector2, Vector3 } from 'three/webgpu';
 import { Turntable } from './orbit';
 import { Pilot, swimInput, type Habitat } from './pilot';
@@ -267,7 +268,9 @@ export function viewfinder(
   }
   function follow(animal: Animal) {
     track(animal);
-    const span = animal.genome.plan.pisces ? Math.max(0.89, 1.18 / aspect()) : 1.54 / Math.min(1, aspect());
+    const span = night && typeof animal.kind==='string'
+      ? Math.max(animal.kind==='cardinal'?1.26:1.06,1.69/aspect())
+      : animal.genome.plan.pisces ? Math.max(.89,1.18/aspect()) : 1.54/Math.min(1,aspect());
     target = clamp(height() / (animal.group.scale.x * span), 1.2, maximum());
     if (orbit.active) orbit.focus(animal.group.position, target);
   }

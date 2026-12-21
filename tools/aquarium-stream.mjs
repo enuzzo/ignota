@@ -13,6 +13,8 @@ try {
   const span = Number(process.argv[2] || 90);
   const report = [];
   for (const layout of ['iwagumi','ryuboku','sanzon']) {
+    const {nocturne}=await server.ssrLoadModule('/src/aquarium/nature/nocturne.ts');
+    nocturne(process.argv.includes('--alien') ? layout : undefined);
     const {group, terrain, front} = garden(layout);
     const kind = layout === 'iwagumi' ? 'cardinal':layout === 'sanzon' ? 'ember':'rummy';
     group.traverse((o)=>{
@@ -22,9 +24,13 @@ try {
         assert.ok(array.every(Number.isFinite), o.name+' has a nonfinite vertex');
       }
     });
-    for (const n of [29,300]) {
+    for (const n of [{iwagumi:60,ryuboku:48,sanzon:36}[layout],300]) {
       const {fish,update} = stream(4821,kind,terrain,front);
       const low = stream(4821,kind,terrain,front);
+      assert.equal(fish[0].kind,kind);
+      assert.equal(new Set(fish.slice(0,n).map(f=>f.kind)).size,3);
+      const primary=fish.slice(0,n).filter(f=>f.swarm===0);
+      const size=primary.length;
       const samples=[], speeds=[], bearings=[], alignments=[], spreads=[], ms=[], lastTurn=[];
       const centroid = new Vector3(), polarization = new Vector3();
       let contacts=0, rock=0, behind=0, closest=1, turn=0, heading=1, maxYaw=0, maxPitch=0;
@@ -33,13 +39,16 @@ try {
         const start=performance.now();
         update(1/60,n,'high',1);
         ms.push(performance.now()-start);
-        if (t < 120) {
-          low.update(1/60,n,'low',9);
+        if (t < 120 && t%2===1) {
+          low.update(1/30,n,'low',9);
           assert.ok(fish.every((f,i)=>f.group.position.equals(low.fish[i].group.position)));
+          for (let i=0;i<n;i++) {
+            assert.equal(fish[i].clock.phase,low.fish[i].clock.phase);
+            assert.equal(fish[i].clock.amplitude,low.fish[i].clock.amplitude);
+          }
         }
         if(t%6)continue;
         centroid.setScalar(0); polarization.setScalar(0);
-        const size=Math.min(n,44);
         for(let i=0;i<n;i++){
           const f=fish[i],p=f.group.position;
           assert.ok(f.group.visible && Number.isFinite(p.x+p.y+p.z+f.yaw+f.pitch+f.bend));
@@ -47,7 +56,7 @@ try {
           lastYaw[i]=f.yaw;
           if(t<120)continue;
           maxPitch=Math.max(maxPitch,Math.abs(f.pitch));
-          if(i<size) {
+          if(f.swarm===0) {
             centroid.add(p);
             polarization.addScaledVector(f.velocity,1/Math.max(.000001,f.cruise));
           }
@@ -76,9 +85,12 @@ try {
         alignments.push(polarization.length()/size);
         bearings.push(centroid.x);
         let spread=0;
-        for (let i=0;i<size;i++)spread+=fish[i].group.position.distanceToSquared(centroid);
+        for (const f of primary)spread+=f.group.position.distanceToSquared(centroid);
         spreads.push(Math.sqrt(spread/size));
       }
+      assert.ok(rock === 0 && contacts <= samples.length*.001);
+      assert.ok(maxYaw<=7.21 && percentile(alignments,.5)>.6);
+      assert.ok(percentile(speeds,.95)-percentile(speeds,.05)>.75);
       report.push({layout,n,observations:samples.length,contacts,rock,behind,closest:closest.toFixed(3),
         turn,horizontal:[Math.min(...bearings),Math.max(...bearings)].map(x=>x.toFixed(2)).join(' '),
         speed:[.05,.5,.95].map(q=>percentile(speeds,q).toFixed(2)).join(' '),spacing:percentile(samples,.5).toFixed(2),

@@ -96,7 +96,7 @@ export async function aquarium() {
   const shoal = fresh ? { group: new Group(), fish: [] as Animal[], update: () => {} } : makeShoal(seed);
   const species = layout === 'iwagumi' ? 'cardinal' : layout === 'sanzon' ? 'ember' : 'rummy';
   const school = nature ? stream(seed, species, nature.terrain, nature.front) : makeSchool(seed);
-  const initial = layout === 'sanzon' ? 18 : layout === 'ryuboku' ? 24 : fresh ? 29 : 18;
+  const initial = layout === 'sanzon' ? 36 : layout === 'ryuboku' ? 48 : fresh ? 60 : 42;
   let count = Math.max(0, Math.min(300, Math.floor(Number(query.get('fish') ?? initial) || 0)));
   const residents = readStock(query).map((g, i) => inhabitant(g, i, nature?.terrain));
   const large = [...shoal.fish, ...residents];

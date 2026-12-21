@@ -1,3 +1,4 @@
+import { relic } from './relic';
 import { night, colonyLight } from './nocturne';
 import { DoubleSide, Mesh, MeshBasicNodeMaterial, Vector3 } from 'three/webgpu';
 import { attribute, float, mix, normalWorld, normalize, positionWorld, smoothstep, vec2, vec3 } from 'three/tsl';
@@ -82,7 +83,24 @@ export function rockery(layout: Fresh, bed: Bed, relief: Relief) {
     }, true);
   }
   const arrangement = layout === 'iwagumi' ? iwagumi : roots;
-  arrangement.forEach(split);
+  if (night==='iwagumi') {
+    // Nested mineral sails lean into the central valley.
+    relic(surface,bed,-3.37,-.37,4.04,.62,.69,-.27,1.69,1);
+    relic(surface,bed,-2.73,-.18,3.06,.36,.55,-.19,1.67,2);
+    relic(surface,bed,-2.18,-.05,2.16,.25,.39,-.12,1.52,3);
+    relic(surface,bed,3.73,-.51,2.44,.51,.61,.04,-1.54,5);
+    relic(surface,bed,3.15,-.22,1.67,.27,.36,.12,-1.62,6);
+    arrangement.forEach((stone,i)=>{ if(i!==0 && i!==1 && i!==8) split(stone,i); });
+  } else {
+    arrangement.forEach(split);
+    if(night) {
+      // Lower ribs surface through the roots, leaving the channel clear.
+      for(let i=0;i<4;i++) {
+        relic(surface,bed,-4.56+.52*i,.83-.14*i,2.24-.32*i,.28,.33,.13,1.41,11+i);
+        relic(surface,bed,4.41-.39*i,.43-.09*i,1.89-.24*i,.23,.29,-.14,-1.6,20+i);
+      }
+    }
+  }
   // Broken feet soften the seam with the soil. Rock chips are buried
   // to different depths, including fragments later hidden by runners.
   for (let i = 0; i < 118; i++) {

@@ -1,55 +1,44 @@
+// Historical motion study for tools/aquarium-traces.mjs only. Live fish use fish.ts.
 import { DataTexture, FloatType, NearestFilter, RGBAFormat } from 'three/webgpu';
 import { texture } from 'three/tsl';
 import type { N } from '../../tsl';
 
-export const joints=24;
-const { PI, sin, cos, sqrt, max, min }=Math;
+import { joints, type Stroke } from './stroke';
+export { joints } from './stroke';
+const { sin, cos, sqrt, max } = Math;
 const ds=1/joints;
-// Interpolate a length-normalised excursion envelope. Keep the skull
-// stiff, and spread a late steering impulse along the posterior trunk.
-const envelope=new Float64Array(joints+1);
-const hinge=new Float64Array(joints+1);
-const lag=new Float64Array(joints+1);
-for(let i=0;i<=joints;i++) {
-  const u=i*ds;
-  const t=min(1,max(0,(u-.185)/.33));
-  envelope[i]=.5*(.05-.13*u+.28*u*u)*t*t*(3-2*t);
-  lag[i]=max(0,(u-.17)/.83);
-  hinge[i]=1.13*lag[i]**1.21;
-}
 
+// A change of heading recruits the shoulder first, then the peduncle.
+// Weight the front and back in opposite directions around the viscera.
+const lag=Float64Array.from({length:joints},(_,i)=>max(0,((i+.5)*ds-.18)/.82));
+const hinge=lag.map(t=>t*t*(3-2*t));
 // Each row is an inextensible spine. Store a centre and a local frame
 // at each joint. The GPU then skins every density of the same fish from
 // the same row, including the separate transparent pass for the fins.
-export function spinalTable(capacity:number, wavelength:number) {
+export function spinalTable(capacity:number) {
   const row=(joints+1)*4;
   const data=new Float32Array(capacity*row);
   const map=new DataTexture(data,joints+1,capacity,RGBAFormat,FloatType);
   map.minFilter=map.magFilter=NearestFilter;
   const uv=texture(map) as N;
-  const stride=2*PI/wavelength;
-  const xSin=Float64Array.from(envelope,(a,i)=>a*sin(i*ds*stride));
-  const xCos=Float64Array.from(envelope,(a,i)=>a*cos(i*ds*stride));
-  function write(id:number, phase:number, effort:number, bend:number, curl:number) {
+  function write(id:number, stroke:Stroke, bend:number, curl:number) {
     const start=id*row;
-    const c=cos(phase)*effort,s=sin(phase)*effort;
-    let x=0,z=0,last=0,mid=0;
-    for(let i=1;i<=joints;i++) {
-      const lateral=c*xSin[i]-s*xCos[i];
-      const dz=(lateral-last)*joints;
-      last=lateral;
-      const dx=sqrt(max(0,1-dz*dz));
-      const yaw=hinge[i]*(bend+(curl-bend)*lag[i]);
-      const a=cos(yaw),b=sin(yaw);
-      const tx=dx*a-dz*b,tz=dz*a+dx*b;
+    let x=0,z=0;
+    for(let i=0;i<joints;i++) {
+      const t=hinge[i];
+      const steer=(1.46*t-.32)*(bend+(curl-bend)*t);
+      const angle=steer+stroke.angle(i)*(1-.48*Math.abs(steer));
+      const tx=cos(angle),tz=sin(angle);
       x-=tx*ds; z+=tz*ds;
-      const k=start+4*i;
+      const k=start+4*(i+1);
       data[k]=x;data[k+1]=z;
       data[k+2]=tx;data[k+3]=tz;
-      if(i===joints/2)mid=lateral;
     }
-    data[start]=0;data[start+1]=0;data[start+2]=1;data[start+3]=0;
-    const mx=data[start+joints*2],mz=data[start+joints*2+1]-mid;
+    data[start]=0;data[start+1]=0;
+    data[start+2]=data[start+6];data[start+3]=data[start+7];
+    // Keep the visual centre of mass near 3/8 length. A tail stroke
+    // must not drag the skull back and forth by shortening the body.
+    const mx=data[start+36]+.125,mz=data[start+37];
     for(let i=0;i<=joints;i++) {
       const k=start+i*4;
       data[k]-=mx;data[k+1]-=mz;

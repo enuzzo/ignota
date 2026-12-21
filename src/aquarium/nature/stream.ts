@@ -2,6 +2,8 @@ import { Group, Vector3, Sphere, Frustum, Matrix4, type Camera } from 'three/web
 import { unitAt } from '../../genome/hash';
 import type { Tier } from '../../render/pacer';
 import type { Tetra } from '../anatomy';
+import { SwimClock } from '../fishMotion';
+import { night } from './nocturne';
 import { species } from '../school';
 import type { Pilot } from '../pilot';
 import type { Bed } from './stone';
@@ -13,34 +15,38 @@ const limit = (x:number,k:number) => min(k,max(-k,x));
 const positive = (x:number) => max(0,x);
 const tau = 2*PI;
 
-function member(seed: number, id: number, strain: ReturnType<typeof species>, kind: Tetra) {
+function member(seed: number, id: number, strain: ReturnType<typeof species>, kind: Tetra, rank:number, swarm:number) {
   const r = (j:number) => unitAt(seed + 524,id,j);
-  const length = (kind === 'ember' ? .271 : kind === 'cardinal' ? .361 : .412) * (.82 + .24*r(0));
+  const size = night ? {ember:.35,cardinal:.48,rummy:.57} : {ember:.271,cardinal:.361,rummy:.412};
+  const length = size[kind] * (.8 + .31*r(0));
   const group = new Group();
   group.rotation.order = 'YZX';
   group.scale.setScalar(length);
   group.visible = false;
   return {
-    group, genome:strain.genome, kind, length, swarm:floor(id/perPod), id,
-    velocity:new Vector3(), desire:new Vector3(), pressure:new Vector3(),
-    phase:r(2)*tau, pulse:r(3), kick:0, interval:.37 + r(4)*.35, intensity:r(5), drive:.3, tail:r(6)*tau, fin:r(7)*tau,
-    cruise:.5, axial:.4, excursion:.54, yaw:0, pitch:0, bend:0, curl:0, roll:0,
+    group, genome:strain.genome, kind, length, rank, swarm, id,
+    velocity:new Vector3(), desire:new Vector3(), pressure:new Vector3(), slip:new Vector3(),
+    phase:r(2)*tau, elapsed:r(3)*.59, kick:0, interval:.65, intensity:.81, drive:.3, fin:r(7)*tau,
+    clock:new SwimClock(r(6)*tau),
+    tempo:(.93+.14*r(4))*(kind==='ember'?1.1:kind==='cardinal'?.94:1)*(night?.83:1),
+    cruise:.5, axial:.4, dart:0, bank:0, rise:0, rate:0, command:0, scull:.5, yaw:0, pitch:0, bend:0, curl:0, roll:0,
     first:-1, second:-1, watch:-1, score:0, runnerUp:0,
-    pace:.85 + .35*r(8), sociable:.53+.47*r(9), latency:.035 + .23*r(10),
+    pace:(.82 + .38*r(8)) * (kind==='rummy'?1.16:kind==='ember'?.87:1), sociable:.53+.47*r(9), latency:.035 + .23*r(10),
     lateral:r(11)-.5, vertical:r(12)-.5,
     depth:.72*r(0)+.28*r(13), hue:r(14), reflectance:r(15), iris:r(16),
   };
 }
 
-function shoal(seed:number,i:number){
+function shoal(seed:number,slot:number){
+  const i = slot % 7;
   return {
     centre:new Vector3([.97,-2.49,2.97,-.6,.19,3.11,-3.48][i], [.46,-.51,1.56,1.75,-.86,-.18,.89][i], [1.16,1.49,-.13,1.49,1.19,1.44,1.2][i]),
     count:0, bearing:i%2 ? -1 : 1,
     turn:-10, width:1, depth:1.26, lift:0, energy:1,
-    leading:-6, direction:1, phase:i ? unitAt(seed,611,i)*tau : .49,
+    leading:-6, direction:1, phase:slot ? unitAt(seed,611,slot)*tau : .49,
     depthLane:[1.13,.46,-1.23,1.22,.62,1.52,-.76][i],
     level:[.11,-.526,.99,1.05,-.76,-.36,.64][i],
-    rest:0, event:0, pauseAt:6.35+12.1*unitAt(seed,614,i), resumeAt:0, field:seed+137*i,
+    rest:0, event:0, pauseAt:6.35+12.1*unitAt(seed,614,slot), resumeAt:0, field:seed+137*slot,
   };
 }
 
@@ -76,7 +82,7 @@ function intention(s: Pod, time:number, dt:number) {
 // Rank candidates by angular area, bearing and persistence of attention.
 // A fish can respond to a close follower, but it mostly watches ahead.
 function notice(f: Member, other: Member, x:number,y:number,z:number,d:number) {
-  if (d > f.length*5.2) return;
+  if (other.kind !== f.kind || d > f.length*5.2) return;
   const gaze = (x*f.velocity.x+y*f.velocity.y+z*f.velocity.z) / (d*f.cruise + .0001);
   if (gaze < -.969) return;
   const aspect = abs(x*other.velocity.x+y*other.velocity.y+z*other.velocity.z)/(d*other.cruise+.0001);
@@ -99,6 +105,14 @@ function touch(f:Member, other:Member) {
   const d2 = x*x+y*y+z*z;
   if (d2 > 4) return;
   const d = sqrt(d2);
+  // Pectorals can push sideways without turning the whole fish. Keep
+  // this near-contact response separate from the steering command.
+  const space=.65*max(f.length,other.length);
+  if(d<space) {
+    const impulse=(11+13*step(.95,.76,d/space))*(space-d)/(d+.001);
+    f.slip.x+=x*impulse; f.slip.y+=y*impulse; f.slip.z+=z*impulse;
+    other.slip.x-=x*impulse; other.slip.y-=y*impulse; other.slip.z-=z*impulse;
+  }
   notice(f,other,-x,-y,-z,d);
   notice(other,f,x,y,z,d);
   const reach = .621*(f.length+other.length);
@@ -126,29 +140,35 @@ function respond(f: Member, n: Member, weight: number) {
   const gap = delta.length() + .001;
   const ahead = delta.dot(f.velocity) / (f.cruise * gap + .001);
   const strength = weight * (.89+.39*ahead);
-  const align = strength * (.37+.46*positive(ahead));
+  const align = strength * (.24+.36*positive(ahead));
   const pull = strength * .253 * tanh((gap-.78*(f.length+n.length))*3.75);
   f.desire.addScaledVector(delta,pull/gap).addScaledVector(n.velocity,align).addScaledVector(f.velocity,-align);
 }
 
 function swim(f: Member,s: Pod,bed:Bed, time:number, dt:number,seed:number) {
   const p = f.group.position, v = f.velocity, wish = f.desire;
-  f.pulse += dt/f.interval;
-  if (f.pulse >= 1) {
-    f.pulse -= 1;
+  f.elapsed+=dt;
+  if(f.elapsed>=f.interval) {
+    f.elapsed-=f.interval;
     ++f.kick;
-    f.watch = f.first;
-    f.interval = (.268 + .51*unitAt(seed+f.id, f.kick,33)) / f.pace;
-    f.intensity = .51 + .57*unitAt(seed+f.id,f.kick,34);
+    f.watch=f.first;
+    const draw=(j:number)=>unitAt(seed+f.id,f.kick,j);
+    const demand=.6*f.axial+.4*f.desire.length()/f.length;
+    f.dart=draw(35)<(f.kind==='ember'?.13:.072) ? 1 : 0;
+    // A bout changes the swimming effort, never the phase of the tail.
+    f.interval=(.56+.48*draw(33)+.31*s.rest)/f.tempo;
+    f.intensity=(.72+.28*draw(34))*(.12+.88*step(.05,.92,demand));
+    f.bank=(2*draw(36)-1)*(.086+.43*f.dart);
+    f.rise=(2*draw(37)-1)*(.057+.24*f.dart);
   }
-  const burst = positive(sin(min(1,f.pulse*2.97)*PI))**1.4;
-  const thrust = burst*f.intensity;
+  const envelope=sin(PI*min(1,f.elapsed/f.interval));
+  const thrust=envelope*envelope*f.intensity;
   const trail = (p.x-s.centre.x)*s.bearing;
   const wait = f.latency + .214*max(0, s.width + trail);
   const turn = step(0,.71,time-s.turn-wait);
   const drive = s.bearing*(2*turn-1);
   const bank = sin(PI*turn);
-  const pace = s.energy * f.pace * (.794+.89*thrust) - .043*trail + .082*sin(.96*time + 3*f.phase);
+  const pace = s.energy * f.pace * (1+.24*f.dart*thrust) - .043*trail + .082*sin(.96*time + 3*f.phase);
   const gather = (.021+.176*step(.68,1.57,abs(trail)/s.width))*f.sociable;
   const dx = (s.centre.x-p.x)*gather;
   const breeze = sin(time*1.873 + f.phase);
@@ -156,9 +176,9 @@ function swim(f: Member,s: Pod,bed:Bed, time:number, dt:number,seed:number) {
   const dz = (s.depth - p.z + f.lateral*(.73+.67*browse))*.486 + (s.centre.z-p.z)*.131;
   const dy = (s.lift - p.y + f.vertical*(.62+.514*browse))*.377 + (s.centre.y-p.y)*.204 - .087*trail*cos(s.phase+time*.54)
     - browse*(.28+.377*sin(f.phase+time*1.553));
-  wish.set(drive*pace+dx,dy+.127*breeze-.32*v.y, dz + .127*cos(time*1.37+f.phase) + .71*s.direction*bank);
+  wish.set(drive*pace+dx,dy+.113*breeze+thrust*f.rise-.32*v.y, dz + thrust*f.bank + .127*cos(time*1.37+f.phase) + .71*s.direction*bank);
   // The coast retains some of the last velocity. Course changes favour a kick.
-  f.drive += (min(1,.104+thrust+.37*bank)-f.drive)*(1-exp(-dt*17.2));
+  f.drive += (min(1,1.12*thrust+.34*bank)-f.drive)*(1-exp(-dt*6.8));
   const nose = p.z + .52*v.z;
   const ahead = p.x + .52*v.x;
   const clearance = bed(ahead,nose) + .34 - p.y;
@@ -177,43 +197,75 @@ function integrate(f: Member, dt:number, pilot?:Pilot){
   if(pilot?.controls(f.group)) {
     f.cruise = pilot.speed;
     v.copy(pilot.velocity);
-    f.yaw=pilot.yaw; f.roll=pilot.roll; f.pitch=pilot.pitch;
+    f.yaw=pilot.yaw; f.roll=pilot.roll; f.pitch=pilot.pitch; f.rate=pilot.rate; f.command=f.rate;
     f.bend = -tanh(pilot.rate*.37);
     f.curl += (f.bend-f.curl)*(1-exp(-dt*13));
     f.drive = min(1,.053 + pilot.speed*.86);
   } else {
-  v.lerp(f.desire,1-exp(-dt*(4.2+effort*3.3)));
-  f.cruise = v.length();
-  p.addScaledVector(v,dt);
-  p.x = limit(p.x,5.7); p.y = limit(p.y,2.35); p.z = limit(p.z,2.26);
-  const response = 1-exp(-dt*9);
-  const course = atan2(-v.z,v.x);
-  const turn = atan2(sin(course-f.yaw),cos(course-f.yaw));
-  const gain = step(.027,.241,f.cruise);
-  f.yaw += limit(turn*gain*(1-exp(-dt*11)),dt*(3.15+effort*2.8));
-  f.bend += (-tanh(2.5*turn)*gain-f.bend)*response;
-  f.curl += (f.bend-f.curl)*(1-exp(-dt*13));
-  f.pitch += (.396*tanh(v.y*3.47)-f.pitch)*(1-exp(-dt*6));
-  f.roll += (.289*f.bend + .036*sin(f.tail*.48) - f.roll)*response;
-  f.group.rotation.set(f.roll,f.yaw,f.pitch);
+    // The head aims into the turn before momentum catches up. Resolve
+    // the horizontal command into thrust and limited lateral sculling.
+    const wish=f.desire;
+    const speed=sqrt(wish.x*wish.x+wish.z*wish.z);
+    const error=atan2(-wish.z,wish.x)-f.yaw;
+    const turn=atan2(sin(error),cos(error));
+    const gain=step(.065,.31,speed);
+    // A brief change in neighbour ranking must not whip the nose
+    // through a new heading. Dampen the angular command before banking.
+    const rate=limit(turn*4.4*gain,min(4.5,(3.4+.82*effort)*f.pace));
+    f.command+=(rate-f.command)*(1-exp(-dt*11));
+    f.rate+=(f.command-f.rate)*(1-exp(-dt*9));
+    f.yaw+=dt*f.rate;
+    const response=1-exp(-dt*19);
+    f.bend+=(-tanh(.26*f.command)-f.bend)*response;
+    f.curl+=(f.bend-f.curl)*(1-exp(-dt*7.8));
+    const c=cos(f.yaw), h=sin(f.yaw);
+    // Integrate drag throughout the glide. The fast tail sweeps pay
+    // back the lost speed. At low speed, paired fins can hold station.
+    const target=positive(c*wish.x-h*wish.z);
+    const forward=positive(c*v.x-h*v.z);
+    const water=step(.12,.57,f.axial);
+    const activation=(.3+.7*f.drive)*water;
+    const braking=step(.03,.42,forward-target);
+    const thrust=forward*exp(-dt*(1.28*water+3.1*braking))+
+      (target*(1.06+.2*water)-forward)*(1-exp(-dt*(8*(1-water)+14*activation+6*braking)));
+    const side=(h*wish.x+c*wish.z)*(.19+.62*(1-gain));
+    const lateral=h*v.x+c*v.z;
+    const slip=lateral+(side-lateral)*(1-exp(-dt*(11+5*abs(f.bend))));
+    v.x=c*thrust+h*slip;
+    v.z=-h*thrust+c*slip;
+    v.y+=(wish.y-v.y)*(1-exp(-dt*6.6));
+    f.cruise=v.length();
+    p.addScaledVector(v,dt).addScaledVector(f.slip,dt);
+    p.x=limit(p.x,5.7); p.y=limit(p.y,2.35); p.z=limit(p.z,2.26);
+    f.pitch+=(.48*tanh(v.y*3.1)-f.pitch)*(1-exp(-dt*6));
+    f.roll+=(.38*f.bend-f.roll)*(1-exp(-dt*7));
+    f.group.rotation.set(f.roll,f.yaw,f.pitch);
   }
-  // f = St * U / A, with A the peak-to-peak excursion of the tail.
   f.axial+=(f.cruise/f.length-f.axial)*(1-exp(-dt*7.8));
-  const stroke=step(.117,.437,f.drive);
-  const full=.54+.46*step(.053,2.21,f.axial);
-  const rowing=step(.13,.58,f.axial);
-  const excursion=full*(.14+.86*stroke)*rowing*(1-.62*abs(f.bend));
-  f.excursion+=(excursion-f.excursion)*(1-exp(-dt*(excursion>f.excursion?23:11)));
-  const frequency=min(5.71,max(.57,.287*f.axial/(.2*full)));
-  f.tail+=dt*tau*frequency*(.67+.33*stroke);
-  f.fin += dt*(8.62+3.2*f.pace+5.7*abs(f.bend)+.7*sin(f.phase+f.tail*.103));
+  f.clock.advance(dt,f.axial,f.drive,abs(f.bend),f.tempo);
+  const brake=positive(f.cruise-f.desire.length());
+  const opening=min(1,.22+.55*(1-f.drive)+.15*(1-step(.37,1.28,f.axial))+.51*abs(f.bend)+.8*brake);
+  f.scull+=(opening-f.scull)*(1-exp(-dt*10));
+  f.fin+=dt*(10.6+3.7*f.pace+4.6*abs(f.bend)+1.3*sin(f.phase+f.fin*.143));
+
 }
 
 export function stream(seed: number, kind:Tetra, bed:Bed, front:Bed) {
   const group = new Group();
-  const batch = species(seed,kind === 'ember' ? 7 : kind === 'rummy' ? 6 : 4, group, kind);
-  const fish = Array.from({length:capacity},(_,i)=>member(seed,i,batch,kind));
-  const pods = Array.from({length:Math.ceil(capacity/perPod)},(_,i)=>shoal(seed,i));
+  // A dominant school and two smaller shoals remain stable as the
+  // population slider moves. Their steering fields are independent.
+  const kinds:Tetra[]=[kind,...(['cardinal','rummy','ember'] as const).filter(k=>k!==kind)];
+  const ranks=[0,0,0,1,0,2,0,1,0,0,2,0];
+  const numbers=[0,0,0];
+  const batches=kinds.map(k=>species(seed,k==='ember'?7:k==='rummy'?6:4,group,k));
+  const pods:Pod[]=[];
+  const fish=Array.from({length:capacity},(_,i)=>{
+    const rank=ranks[i%ranks.length];
+    const swarm=rank+3*floor(numbers[rank]++/perPod);
+    pods[swarm]??=shoal(seed,swarm);
+    return member(seed,i,batches[rank],kinds[rank],rank,swarm);
+  });
+  const activePods=pods.filter(Boolean);
   if(kind==='ember') {
     pods[0].centre.x=-1.89;
     pods[0].bearing=-1;
@@ -249,28 +301,20 @@ export function stream(seed: number, kind:Tetra, bed:Bed, front:Bed) {
     f.group.visible = true;
   }
 
-  function update(dt:number,count:number,tier:Tier,zoom:number,camera?:Camera,large:{group:Group}[]=[],pilot?:Pilot){
-    count = max(0, min(capacity, floor(count)));
+  function advance(dt:number,count:number,large:{group:Group}[],pilot?:Pilot) {
     age += dt;
-    if(camera){
-      camera.getWorldDirection(viewing);
-      clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
-      frustum.setFromProjectionMatrix(clip,camera.coordinateSystem);
-    }
-    for (let i=0;i<count;i++) if(!fish[i].group.visible) spawn(fish[i],pods[fish[i].swarm]);
-    for (let i=count;i<capacity;i++) fish[i].group.visible = false;
     head.fill(-1);
-    for (const s of pods) { s.count=0; s.leading=-6; }
+    for (const s of activePods) { s.count=0; s.leading=-6; }
     for (let i=0;i<count;i++){
       const f=fish[i],p=f.group.position,s=pods[f.swarm];
       if (!s.count++) s.centre.setScalar(0);
       s.centre.add(p); s.leading=max(s.leading,p.x*s.bearing);
-      f.pressure.setScalar(0); f.first=f.second=-1; f.score=f.runnerUp=0;
+      f.slip.setScalar(0); f.pressure.setScalar(0); f.first=f.second=-1; f.score=f.runnerUp=0;
       const cell = floor(p.x+8);
       for (let k=cell-2;k<=cell+2;k++) for(let j=head[k];j>=0;j=next[j]) touch(f,fish[j]);
       next[i]=head[cell];head[cell]=i;
     }
-    for(const s of pods) intention(s,age,dt);
+    for(const s of activePods) intention(s,age,dt);
     for(let i=0;i<count;i++){
       const f=fish[i];
       swim(f,pods[f.swarm],bed,age,dt,seed);
@@ -287,7 +331,13 @@ export function stream(seed: number, kind:Tetra, bed:Bed, front:Bed) {
       const current=front(p.x,p.y);
       const middle=front(p.x+v.x*.438,p.y+v.y*.438);
       const future=front(p.x+v.x*.875,p.y+v.y*.875);
-      const obstacle=max(current,middle,future-.088);
+      // Check both ends even while turning in place. Clearance is
+      // measured in front of the stone, along the depth axis.
+      const reach=.48*f.length;
+      const dx=reach*cos(f.yaw),dy=reach*sin(f.pitch),dz=-reach*sin(f.yaw);
+      const envelope=max(current,front(p.x+dx,p.y+dy)-dz,front(p.x-dx,p.y-dy)+dz);
+      const obstacle=max(envelope,middle,future-.088);
+      f.slip.z+=min(1.3,positive(envelope+.038-p.z)*5.3);
       const warning=step(.483,-.071,p.z+min(0,.48*v.z)-obstacle);
       if(warning>0) {
         f.desire.z+=warning*(1.53-min(0,f.desire.z));
@@ -296,15 +346,32 @@ export function stream(seed: number, kind:Tetra, bed:Bed, front:Bed) {
       }
       f.desire.clampLength(0,1.29);
     }
-    batch.mesh.count=0;
-    batch.breath.value.x=age*5.38;
+    for(let i=0;i<count;i++) integrate(fish[i],dt,pilot);
+  }
+
+  function update(dt:number,count:number,tier:Tier,zoom:number,camera?:Camera,large:{group:Group}[]=[],pilot?:Pilot){
+    count = max(0, min(capacity, floor(count)));
+    if(camera){
+      camera.getWorldDirection(viewing);
+      clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+      frustum.setFromProjectionMatrix(clip,camera.coordinateSystem);
+    }
+    for (let i=0;i<count;i++) if(!fish[i].group.visible) spawn(fish[i],pods[fish[i].swarm]);
+    for (let i=count;i<capacity;i++) fish[i].group.visible = false;
+    // Resolve short thrust impulses even if a display frame runs long.
+    // Geometry and the pose texture still update once per render.
+    const steps=max(1,Math.ceil(dt*60-1e-6));
+    for(let i=0;i<steps;i++) advance(dt/steps,count,large,pilot);
+    for(const batch of batches) {
+      batch.mesh.count=0;
+      batch.breath.value.x=age*5.38;
+    }
     visible.length=0;
     for (let i=0;i<count;i++){
       const f=fish[i],p=f.group.position;
-      integrate(f,dt,pilot);
       if (pilot?.target===f)continue;
       if(camera) {
-        body.center.copy(p);body.radius=f.length*.69;
+        body.center.copy(p);body.radius=f.length*.9;
         if(!frustum.intersectsSphere(body)) continue;
       }
       visible.push(f);
@@ -312,24 +379,28 @@ export function stream(seed: number, kind:Tetra, bed:Bed, front:Bed) {
     visible.sort(byDepth);
     for (const f of visible) {
       const p=f.group.position;
+      const batch=batches[f.rank];
       const start = batch.mesh.count++ * batch.poses.stride, a = batch.poses.array;
       p.toArray(a,start);a[start+3]=f.length;
       f.group.quaternion.toArray(a,start+4);
-      a[start+8]=f.tail;
-      a[start+9]=(.029+.151*f.drive+.029*f.cruise)*(1-.63*abs(f.bend));
-      batch.spine!.write(batch.mesh.count-1,f.tail,f.excursion,f.bend,f.curl);
-      a[start+10]=f.curl;
+      a[start+8]=f.clock.phase;
+      a[start+9]=f.scull;
+      a[start+16]=f.clock.amplitude;
+      a[start+17]=f.curl;
+      a[start+10]=f.bend;
       a[start+11]=f.fin;
       a[start+12]=f.depth;
       a[start+13]=f.hue;
       a[start+14]=f.reflectance;
       a[start+15]=f.iris;
     }
-    const n=batch.mesh.count, budget = tier==='high'?56:tier==='medium'?36:21;
+    const n=visible.length, budget = tier==='high'?56:tier==='medium'?36:21;
     lod = zoom>=3 && n < budget + (lod===0?8:0) ? 0 : zoom>1.53 || n<=2*budget ? 1 : 2;
-    batch.mesh.geometry=batch.meshes[zoom>=4.3&&n<=8&&tier!=='low'?3:lod];
-    batch.mesh.visible=n>0;
-    if(n) { batch.poses.needsUpdate=true; batch.spine!.upload(); }
+    for(const batch of batches) {
+      batch.mesh.geometry=batch.meshes[zoom>=4.3&&n<=8&&tier!=='low'?3:lod];
+      batch.mesh.visible=batch.mesh.count>0;
+      if(batch.mesh.visible) { batch.poses.needsUpdate=true; }
+    }
   }
   return {group,fish,update};
 }

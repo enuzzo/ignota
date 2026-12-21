@@ -36,7 +36,7 @@ export class Herbarium {
     const petiole=stem || small ? 0 : broad ? .29 : narrow ? .196 : .18;
     const rows = stem ? 3 : small ? 4 : narrow ? 13 : 18;
     const ribs = stem ? 1 : small || narrow ? 2 : 6;
-    const twist = broad ? .42 : .71;
+    const twist = night && !stem ? 1.56 : broad ? .42 : .71;
     const sway = stem ? 0 : (broad?.213:narrow?.591:wavy?.517:small?.733:.446)*(.51+.68*age);
     const sx=cos(a), sz=sin(a);
     this.patch.grid(ribs,rows,(s,t)=>{
@@ -51,7 +51,8 @@ export class Herbarium {
       const ripple = sin(phase+t*(wavy?58:21) + .82*q);
       const ridge = wavy ? .15*abs(q)*ripple : (narrow ? .057 : .038)*ripple;
       const blade = sin(PI*m)**(broad ? .46 : wavy ? .66 : narrow ? .49 : .69) * (broad ? 1.26-.53*m : 1.12-.215*m);
-      const half = stem ? width : max(.0022, (.062*(1-m)+blade*(1+ridge))*width);
+      const lobes = night && !small ? .97+.49*cos(m*PI*(broad?6:9)+.31*q) : 1;
+      const half = stem ? width : max(.0022, (.062*(1-m)+blade*lobes*(1+ridge))*width);
       const wave = sin(phase+6.94*t)*t*t*span*(small?.067:.041);
       this.point.set(base.x+sx*reach - sz*wave,base.y+lift,base.z+sz*reach + sx*wave);
       this.flat.set(-sx*cos(tilt),sin(tilt),-sz*cos(tilt));

@@ -21,7 +21,8 @@ function carpet(name: Habit, records: number[], shadow = false) {
     const strip = new Surface();
     strip.grid(near ? 2 : 1, tall ? (near ? 19 : 9) : near ? 6 : 2, (s, t) => {
       const width = (1 - t ** (tall ? 5 : 2)) ** 0.66;
-      const edge = (s * 2 - 1) * width;
+      const flange=night ? (tall ? 1.48-.78*cos(5*PI*t) : .74+1.32*t) : 1;
+      const edge = (s * 2 - 1) * width * flange;
       strip.position.push(edge, t, edge * edge * 0.165);
     });
     return strip.geometry(false);
@@ -36,7 +37,7 @@ function carpet(name: Habit, records: number[], shadow = false) {
   const h = p.y,
     end = h.mul(h);
   const side = p.x.mul(g.z);
-  const radial = end.mul(g.w);
+  const radial = night ? end.mul(g.w).add(wave(h.mul(6.1).add(green.z)).mul(root.w).mul(end).mul(tall?.12:.18)) : end.mul(g.w);
   const lean = root.w
     .mul(tall ? 0.103 : 0.158)
     .mul(end)

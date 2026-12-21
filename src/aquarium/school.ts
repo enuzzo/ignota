@@ -15,7 +15,7 @@ import { attribute, uniform } from 'three/tsl';
 import { unitAt } from '../genome/hash';
 import type { Tier } from '../render/pacer';
 import { fishSkin, silhouette } from './fish';
-import { spinalTable } from './nature/spine';
+import { SwimClock } from './fishMotion';
 import type { Pilot } from './pilot';
 import type { Tetra } from './anatomy';
 import { breed } from './shoal';
@@ -29,16 +29,15 @@ const stock = [
 ] as const;
 const capacity = 294;
 const perSpecies = Math.ceil(capacity / stock.length);
-const stride = 12;
+const stride = 14;
 
 // One pose upload per species. The shared attribute layout keeps all
 // three levels in one shader, even during a continuous zoom gesture.
 export function species(seed: number, index: number, group: Group, tetra?: Tetra) {
   const genome = breed(seed, 30 + index, tetra ? { form: 'ribbon', hue: tetra === 'cardinal' ? 195 : 32 } : stock[index]);
   const breath = uniform(new Vector4());
-  const spine = tetra ? spinalTable(300, tetra==='rummy' ? 1.025 : tetra==='ember' ? .935 : .972) : null;
-  const material = fishSkin(genome, attribute('fishPulse', 'vec4'), breath, true, spine?.uv, tetra);
-  const record = tetra ? 16 : stride;
+  const material = fishSkin(genome, attribute('fishPulse', 'vec4'), breath, true, attribute('fishSwim','vec2'), tetra);
+  const record = tetra ? 18 : stride;
   const poses = new InstancedInterleavedBuffer(new Float32Array(record * (tetra ? 300 : perSpecies)), record, 1);
   const densities = tetra?['near','mid','far','macro'] as const:['near','mid','far'] as const;
   const meshes = densities.map((level) => {
@@ -46,6 +45,7 @@ export function species(seed: number, index: number, group: Group, tetra?: Tetra
     geo.setAttribute('fishCentre', new InterleavedBufferAttribute(poses, 4, 0));
     geo.setAttribute('fishRotation', new InterleavedBufferAttribute(poses, 4, 4));
     geo.setAttribute('fishPulse', new InterleavedBufferAttribute(poses, 4, 8));
+    geo.setAttribute('fishSwim', new InterleavedBufferAttribute(poses, 2, record-2));
     if(tetra) geo.setAttribute('individual', new InterleavedBufferAttribute(poses,4,12));
     return geo;
   });
@@ -63,7 +63,7 @@ export function species(seed: number, index: number, group: Group, tetra?: Tetra
   mesh.frustumCulled = false;
   mesh.count = 0;
   group.add(mesh);
-  return { genome, mesh, meshes, poses, breath, spine };
+  return { genome, mesh, meshes, poses, breath };
 }
 
 function member(seed: number, id: number, species: ReturnType<typeof breed>) {
@@ -89,20 +89,20 @@ function member(seed: number, id: number, species: ReturnType<typeof breed>) {
     side: radius * cos(angle),
     lift: radius * sin(angle),
     speed: 1 + 0.35 * r(4),
-    tail: 6.28 * r(5),
+    clock:new SwimClock(2*Math.PI*r(5)), drive:.4, rate:0,
     attention: -1,
     second: -1,
     score: 0,
     runnerUp: 0,
     pressure: new Vector3(),
     intent: new Vector3(),
-    kick: r(8) * 6.28,
+    tempo:.78+.26*r(8),
     cruise: 0,
     velocity: new Vector3(),
     destination: new Vector3(),
     yaw: 0,
     pitch: 0,
-    bend: 0,
+    bend: 0, curl: 0, scull: .41, fin: r(9)*6.28, roll: 0,
   };
 }
 
@@ -227,7 +227,8 @@ export function makeSchool(seed: number) {
         0.13 * cos(phase * 3.59 + s.offset),
         -s.spread * sin(phase) * (0.09 + 0.45 * (1 - z * z))
       );
-      f.kick += dt * (10.2 + 2.1 * f.speed + 1.25 * sin(age * 2 + f.seed));
+      const effort=.47+.32*sin(age*3.6*f.tempo+f.seed)+.17*cos(age*2.1+f.delay*7);
+      f.drive+=(effort-f.drive)*(1-exp(-dt*7));
       if (!f.group.visible) {
         p.copy(f.destination);
         f.yaw = z > 0 ? 0 : Math.PI;
@@ -267,11 +268,12 @@ export function makeSchool(seed: number) {
         p = f.group.position;
       // The tail impulse precedes the speed peak. A weak vertical
       // spring around a preferred depth damps pitch independently.
-      const pulse = max0(sin(f.kick));
-      desired.copy(f.intent).multiplyScalar(1.05 + 0.48 * pulse * pulse);
+      const pulse = f.drive;
+      desired.copy(f.intent).multiplyScalar(0.8 + .76 * pulse);
       separation.subVectors(f.destination, p).clampLength(0, 1.2);
       desired.addScaledVector(separation, 0.48);
-      desired.y -= 0.31 * f.velocity.y;
+      desired.y += .117*pulse*sin(age*2.81+f.seed)-.31*f.velocity.y;
+      desired.z += .16*pulse*cos(age*1.73+f.seed);
       respond(i, f.attention, 0.78);
       respond(i, f.second, 0.43);
       for (const a of large) {
@@ -310,17 +312,22 @@ export function makeSchool(seed: number) {
       p.z = Math.max(-2.19, min(2.28, p.z));
       p.y = Math.max(-2.27, min(2.39, p.y));
       if (f.velocity.lengthSq() > 0.0001) {
-        const target = atan2(-f.velocity.z, f.velocity.x);
+        // Aim into the next stroke while the centre is still coasting.
+        const target = atan2(-f.velocity.z-.38*f.destination.z, f.velocity.x+.38*f.destination.x);
         const turn = atan2(sin(target - f.yaw), cos(target - f.yaw));
-        f.yaw += Math.max(-dt * 4, min(dt * 4, turn * align));
+        f.rate += (4*tanh(turn*1.32)-f.rate)*align;
+        f.yaw += dt*f.rate;
         f.bend += (-tanh(turn * 2.8) - f.bend) * response;
         f.pitch += (0.44 * tanh(f.velocity.y * 3) - f.pitch) * response;
       }
       }
       f.group.visible = true;
-      f.group.rotation.set(f.bend * 0.24, f.yaw, f.pitch);
-      const drive = min(1, 0.17 + 0.33 * f.cruise + 0.53 * max0(sin(f.kick + 0.42)) ** 2 + 0.14 * abs(f.bend));
-      f.tail += dt * min(25, 4.8 + (4.5 * f.cruise) / f.length + drive * 5);
+      f.roll += (.36*f.bend-f.roll)*response;
+      f.group.rotation.set(f.roll, f.yaw, f.pitch);
+      f.curl += (f.bend-f.curl)*(1-exp(-dt*8));
+      f.scull += (min(1,.43+.38*abs(f.bend)+.36*(1-f.drive))-f.scull)*(1-exp(-dt*9));
+      f.clock.advance(dt,f.cruise/f.length,f.drive,abs(f.bend),f.tempo);
+      f.fin += dt*(10+3*f.speed+6*abs(f.bend));
       if (pilot?.target===f)continue;
       if (camera) {
         sphere.center.copy(p);
@@ -333,10 +340,12 @@ export function makeSchool(seed: number) {
       p.toArray(a, offset);
       a[offset + 3] = f.length;
       f.group.quaternion.toArray(a, offset + 4);
-      a[offset + 8] = f.tail;
-      a[offset + 9] = 0.055 + drive * 0.13;
+      a[offset + 8] = f.clock.phase;
+      a[offset + 12] = f.clock.amplitude;
+      a[offset + 13] = f.curl;
+      a[offset + 9] = f.scull;
       a[offset + 10] = f.bend;
-      a[offset + 11] = f.tail * 1.21;
+      a[offset + 11] = f.fin;
     }
     const visible = batches.reduce((n, b) => n + b.mesh.count, 0);
     const budget = tier === 'high' ? 42 : tier === 'medium' ? 30 : 19;
@@ -346,7 +355,7 @@ export function makeSchool(seed: number) {
     for (const b of batches) {
       b.mesh.geometry = b.meshes[level];
       b.mesh.visible = b.mesh.count > 0;
-      if (b.mesh.visible) b.poses.needsUpdate = true;
+      if (b.mesh.visible) { b.poses.needsUpdate = true; }
     }
   }
   return { group, fish, update };

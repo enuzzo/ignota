@@ -120,6 +120,18 @@ export function characin(material: MeshBasicNodeMaterial, kind: Tetra, orbit: N,
       const stripe = mix(vec3(.9,.972,1),dark,band);
       fins = mix(vec3(.28,.283,.246),stripe,paint);
     }
+    if(night) {
+      // Iridescence is view dependent. Broken pigment cells follow the
+      // muscle segments, preserving the fine relief of the scales.
+      const ribs = sin(u.mul(67).add(h.abs().mul(3.2)).add(cloud.mul(1.7)).add(traits.y)).mul(.5).add(.5);
+      const sheen = facing.oneMinus().mul(.53).add(ribs.mul(.24)).add(prism.mul(.34)).clamp(0,1);
+      const deep = cardinal ? vec3(.032,.013,.107) : ember ? vec3(.32,.031,.071) : vec3(.018,.032,.123);
+      const reflected = cardinal ? vec3(.078,.53,.49) : ember ? vec3(1.22,.46,.059) : vec3(.13,.54,.91);
+      const coat = mix(deep,reflected,sheen.mul(sheen).add(throat.mul(.2)).min(1));
+      body=mix(body,coat,ember?.48:cardinal?.84:.73);
+      const fringe = sin(t.mul(13).add(aux.y.mul(.5))).mul(.5).add(.5);
+      fins=mix(deep,reflected,fringe.mul(.38).add(ridge.mul(.35)).add(t.mul(.25)));
+    }
     const lipline = organ.y.add(sin(u.mul(114)).mul(.0013));
     const mouth = below(.00039,.0034,abs(lipline)).mul(below(.015,.041,u));
     const jaw = below(.003,.01,abs(lipline.add(.005))).mul(below(.024,.052,u));
@@ -154,14 +166,23 @@ export function characin(material: MeshBasicNodeMaterial, kind: Tetra, orbit: N,
     const lit = radiance.mul(light).mul(lamp).mul(canopy(fluid).mul(.73).add(.32));
     if (!night) return lit;
     const pigment = ember ? vec3(2.82,.69,.18) : cardinal ? vec3(.12,2.36,1.49) : vec3(.094,1.27,2.98);
-    const stripe = spineLine.add(sin(u.mul(9.7)).mul(.012));
-    const line = below(.002,.017,stripe.abs()).mul(smoothstep(.136,.31,u));
-    const dots = sin(u.mul(81).add(traits.y)).mul(.5).add(.5).pow(4);
-    const lamps = below(.003,.016,stripe.add(.028).abs()).mul(dots).mul(smoothstep(.14,.24,u));
-    const flank = line.mul(.38).add(lamps.mul(1.53)).mul(region(0));
-    const fin = rim.mul(web).mul(caudal.mul(.67).add(.19));
+    const accent=ember ? vec3(1.64,.048,.267) : cardinal ? vec3(.61,.21,1.93) : vec3(1.78,.26,.61);
+    const stripe = spineLine.add(sin(u.mul(9.7)).mul(cardinal?.029:.012));
+    const line = below(.001,.008,stripe.abs()).mul(smoothstep(.136,.31,u));
+    const phase=u.mul(ember?95:cardinal?77:114).add(traits.y).add(u.mul(u).mul(15));
+    const dots = sin(phase).mul(.5).add(.5).pow(5);
+    const spacing=sin(u.mul(37).add(traits.z.mul(4))).mul(.26).add(.74);
+    const arc=sin(u.mul(4.1)).max(0);
+    const path=stripe.add(arc.mul(cardinal?.058:.026));
+    const radius=path.mul(cardinal?92:129).pow2().add(dots.oneMinus().mul(1.49));
+    const lamps=below(.14,1.32,radius).mul(spacing).mul(smoothstep(.14,.24,u));
+    const flank = line.mul(.31).add(lamps.mul(1.67)).mul(region(0));
+    const stream=smoothstep(.67,1,t).mul(ridge).mul(.33);
+    const fin = rim.mul(caudal.mul(.26).add(.14)).add(stream).mul(web);
     const organs = flank.add(fin).add(eye.mul(inner)).mul(traits.w.mul(.45).add(.76));
-    return lit.add(pigment.mul(organs)).add(vec3(1.87,.175,.69).mul(tail).mul(ridge).mul(t));
+    const beads=sin(aux.y.mul(2.76)).mul(.5).add(.5).pow(4).mul(smoothstep(.61,.96,t));
+    const veins=ridge.mul(t).mul(tail.mul(.48).add(.17)).add(beads.mul(.47)).mul(web);
+    return lit.add(pigment.mul(organs)).add(accent.mul(veins));
   })();
   return material;
 }

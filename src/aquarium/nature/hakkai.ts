@@ -1,3 +1,4 @@
+import { relic } from './relic';
 import { night, colonyLight } from './nocturne';
 import { DoubleSide, Mesh, MeshBasicNodeMaterial } from 'three/webgpu';
 import { attribute, float, mix, normalWorld, normalize, positionWorld, smoothstep, vec2, vec3 } from 'three/tsl';
@@ -48,7 +49,13 @@ export function sanzon(bed:Bed, relief:Relief) {
       surface.traits.push(phase,bedrock,1-.71*hollow,1);
     },true);
   }
-  stone(0,2.4,-.713,1.09,1.683,.859,-.529,.124,131);
+  if(night) {
+    // A broken whorl. The two horns are rooted independently, so the
+    // sky and the far planting remain visible through the opening.
+    relic(surface,bed,2.94,-.74,5.73,.72,.81,.91,-3.96,14);
+    relic(surface,bed,2.03,-.61,2.77,.48,.57,-1.34,2.69,7);
+    relic(surface,bed,2.69,-.46,3.38,.38,.44,.77,-2.68,8);
+  } else stone(0,2.4,-.713,1.09,1.683,.859,-.529,.124,131);
   stone(1,.412,.128,.777,.805,.535,.206,.136,82);
   stone(2,3.748,.273,.683,.564,.418,-.21,.107,68);
   const geo=surface.geometry();

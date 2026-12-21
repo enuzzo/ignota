@@ -576,3 +576,23 @@ archive checksum. Any scan failure or finding stops the deployment.
 
 - Keep yaw unwrapped and fit a swept cylinder so the corners never drive the zoom during a horizontal turn. Ease the entry distance, damp angular velocity in seconds and reserve the front pose for explicit reset. Prepare both faces of the water and the reflection pass under the splash to avoid first-use stalls.
 - Give each freshwater composition an optional `alien` variant and an independent storage key. Keep the source genome stable and change only the expression of fin geometry and pigment in the tank. Use two shared draws for moving calyces and depth-tested haloes, keeping light local without a full-frame bloom pass.
+
+### 2026-12-21 | Mixed shoals and nocturnal anatomy
+
+- Preserve the original genome and the first fish of each layout. Assign secondary species to stable slots and independent pods so changing the count preserves the tracked fish. Share separation and obstacle avoidance across species.
+- Skin all small fish from 24 equal-length segments. Retain the previous activation toward the tail and give the pectoral blades an independent recovery stroke. Use the same pose across mesh densities.
+- Keep the daylight relief and anatomy separate from the nocturnal forms. Build mineral blades into the existing rock geometry before the habitat bake. Use the existing plant draw for the new whorls. Widen the initial tracking frame for long fins.
+- Chromium on M4 Max, auto quality, 300 fish, 2304x1440. Both the rotating Nemea tank and the reef ran at high tier, scale 1, 60 mean fps, 0% late frames, worst frame 16.8 ms on WebGPU and WebGL2. M2 and mobile hardware remain unmeasured.
+
+### 2026-12-21 | Measured tail strokes and fin sockets
+
+- Base the instanced spine on complete angle profiles with variable active time. Avoid abrupt restarts and separate propulsion from steering. Keep the large reef fish on the continuous solver and animate ray opening around anatomical roots in both paths. See [recordings and limits](AQUARIUM-SWIMMING.md).
+- Increase initial populations to 36, 48, 60 and 42 for Sanzon, Ryuboku, Iwagumi and reef respectively. Preserve explicit counts. The freshwater tests compare positions at 30 and 60 Hz for the first two seconds and run each layout at default and maximum population for a minute.
+- Before and after, the 300-fish rotating alien Ryuboku and reef benches on M4 Max averaged 60 fps at 2304x1440, high tier, scale 1. Both WebGPU and WebGL2 reported 0% late, worst 16.8 ms, zero errors. No M2 or phone measurement.
+- Wrap the large-fish pectoral phase every 100 cycles so the median fins complete 63 cycles at the same instant. The anatomy regression crosses a wrap on all six large fish.
+
+### 2026-12-21 | Continuous four-part swimming and clear glass
+
+- Replace the segmented burst playback with the four local motions from the official Godot tutorial in Three.js TSL. The owner found the repeated straight resets abrupt even when measured tail amplitudes were plausible. Preserve independent fin control, ramp changes in effort, integrate phase and filter steering. Keep the previous rig only for offline trace comparisons.
+- Remove the fixed side photographs and immersed vertical mirrors. They projected the planted bank onto the glass at oblique angles. Vertical panes now share the selected colour, while the water surface retains its reflection.
+- On M4 Max before and after, 300 fish at 2304x1440, auto quality high at scale 1, 60 mean fps and 0% late on WebGPU and WebGL2 in both the rotating Nemea tank and reef. Worst frame 16.8 ms. Mobile and M2 devices remain untested.

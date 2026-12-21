@@ -27,11 +27,11 @@ function javaMoss(macro: boolean) {
     const advance = (s: number, t: number) => {
       const width = (0.037 - 0.014 * h) * (0.16 + 0.93 * sin(PI * t ** 0.736)) * (1 - 0.89 * t ** 4);
       const u = s * 2 - 1;
-      const side = u * width;
-      const p = h + t * thrust - side * dir * 0.49;
+      const side = u * width * (night ? .65+1.39*t : 1);
+      const p = h + t * thrust * (night ? 1.76-.83*t : 1) - side * dir * 0.49;
       const x = bend(h) + dir * span * t * (1.4 - 0.4 * t) + side;
       const z = 0.053 * h + 0.063 * t * tip + 0.033 * t * t + 0.016 * sin(t * PI) - 0.017 * u * u * sin(PI * t);
-      shoot.position.push(x, p, z);
+      shoot.position.push(x, p, night ? z+.11*dir*t*t : z);
       shoot.traits.push(u, t, 1, tip + 0.55);
     };
     if (macro) shoot.grid(2, 4, advance);
