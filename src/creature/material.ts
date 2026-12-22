@@ -88,7 +88,7 @@ export function clearFrost(night: boolean) {
  * where the surface turns away from the eye and on thin margins (`thin` 0..1). Unclamped but
  * soft: under a tenth of a photophore at its brightest.
  */
-const frosted = (base: N, thin: N): N => {
+export const frosted = (base: N, thin: N): N => {
   const facing = abs(dot(normalView, positionViewDirection)) as N;
   const graze = float(1).sub(facing).pow(2.5);
   const tone = mix(base, livery.pale as N, 0.55);
@@ -96,11 +96,11 @@ const frosted = (base: N, thin: N): N => {
 };
 
 /** Pattern-space size of a pixel, so far edges stay clean instead of shimmering. */
-const pixel = (p: N): N => length(fwidth(p)).mul(livery.shape.x).mul(1.2);
+export const pixel = (p: N): N => length(fwidth(p)).mul(livery.shape.x).mul(1.2);
 
 /** Slow variation over the creature (about 40 cycles across it): colour and roughness drift a
  * little, so a highlight breaks up instead of running along a perfect surface. */
-const drift = (p: N): N => mx_noise_float(p.mul(1.6)).mul(0.65).add(mx_noise_float(p.mul(3.7)).mul(0.35));
+export const drift = (p: N): N => mx_noise_float(p.mul(1.6)).mul(0.65).add(mx_noise_float(p.mul(3.7)).mul(0.35));
 
 function flesh(): FleshMaterial {
   const material = new FleshMaterial();
@@ -149,7 +149,7 @@ function skin(material: FleshMaterial, r: N, toRest: (slope: N) => N, film: N) {
 }
 
 /** Where the wet film lies thickest (0..1): a slow field over the animal, drying in patches. */
-const filmAt = (slow: N): N => smoothstep(-0.35, 0.45, slow);
+export const filmAt = (slow: N): N => smoothstep(-0.35, 0.45, slow);
 
 /** A point of an element in its own unrolled space (world units), offset per element. */
 const organPoint = (params: N): N => {

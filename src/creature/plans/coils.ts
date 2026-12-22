@@ -4,6 +4,7 @@ import { unitAt } from '../../genome/hash';
 import { type MotionSpec, ORGAN_MOTION } from '../../motion/sway';
 import type { ElementKind } from '../elements';
 import { Body, type Part, type SurfaceSample, basis, newSample, smooth, tubePart } from '../parts';
+import { ammonite } from './ammonite';
 import { type Oddity, TAU, V, choose, clearAxis, readTable, ringLength, roundEnd, sphereDir, unitVec } from './shared';
 import type { MotionMode, Plan, Ring, Zone } from './types';
 import { CURLER, curler } from './veiled';
@@ -52,9 +53,10 @@ function raupCoil(c: Raup, R: number, N: number): { pts: Vector3[]; radius: numb
 
 export function spiral(genome: Genome, pk: number): Plan {
   const P = genome.plan, o = genome.organs;
-  const family = readTable(SPIRAL_FAMILIES, P.family);
+  const family = readTable(SPIRAL_FAMILIES, P.family) as SpiralFamily;
   const oddity = readTable(SPIRAL_ODDITIES, P.oddity);
   if (family === 'knot') return knot(genome, pk, oddity);
+  if ((family as string) === 'ammonite') return ammonite(genome, pk);
   // 2026-12-11: the bare shell gave its place to an animal that wears the coil as a tail.
   if (family === 'shell' && CURLER) return curler(genome, pk);
   // Each family maps W, D, T to its own measured range (FAUNA-NOTES: Nautilus W 3.4 D 0.04,

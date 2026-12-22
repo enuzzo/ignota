@@ -52,6 +52,18 @@ export function dressBody(plan: Plan, genome: Genome, key: number): Coat {
   const tone = [0, 1, 2, 3].map((s) => (s === 0 ? 0 : Math.min(Math.max(organs.tone * 1.3 - 0.35 + 0.35 * unitAt(organs.borders, s, 9), 0), 0.85)));
   const w = new Array<number>(Z).fill(0);
 
+  // An animal whose body is all anatomy grows only its rows of organs: nothing to sow.
+  if (zones.every((z) => !z.kind && z.carpet === false)) {
+    const elements: Element[] = [];
+    plan.rings.forEach((ring, r) => setRing(ring, r, plan, key, tone, elements));
+    const lengths = elements.map((e) => e.length).sort((a, b) => a - b), size = body.reach * 0.08;
+    return {
+      elements, timings, tallLength: lengths[Math.floor(lengths.length * 0.9)] ?? size,
+      meanLength: lengths.length ? lengths.reduce((s, l) => s + l, 0) / lengths.length : size,
+      carpet: (function* (): Generator<void, Element[], void> { return []; })(),
+    };
+  }
+
   const table = areaTable(body);
   lap('area');
   // The covered share of the skin (not bare, not buried), from a few hundred area-weighted

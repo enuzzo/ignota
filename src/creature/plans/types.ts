@@ -2,6 +2,7 @@ import type { LiveryKind, PlanKind } from '../../genome/genome';
 import type { MotionSpec } from '../../motion/sway';
 import type { ElementKind } from '../elements';
 import type { FrillSpec } from '../frill';
+import type { TissueSpec } from '../tissue';
 import { Body, type SurfaceSample } from '../parts';
 
 /** How the animal moves: strokes along its body, pulses a bell, drifts, or stays rooted. */
@@ -77,6 +78,8 @@ export interface Plan {
   clear?: number;
   /** Always wears the abyssal palette (a species drawn from the deep-sea references). */
   abyss?: boolean;
+  /** The body carries its own anatomy and skin (creature/anatomy.ts, tissue.ts) instead of the common flesh. */
+  tissue?: TissueSpec;
   /** The real family drawn on, and how it is altered ('true' when it is not), for the review. */
   family?: string;
   oddity?: string;

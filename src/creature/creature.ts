@@ -14,7 +14,9 @@ import { fishMaterial, umbraMaterial, bodyMaterial, clearFrost, coatMaterial, fr
 import { setDetail, setMicroPattern } from './micro';
 import { OcclusionField, type Capsule } from './occlusion';
 import { buildPalette, type Palette } from './palette';
-import { bodyMesh } from './parts';
+import { skyPast, tissueMesh } from './anatomy';
+import { bodyMesh, type Body } from './parts';
+import { setTissue, tissueMaterial } from './tissue';
 import { buildPlan, type MotionMode } from './plans';
 
 /**
@@ -63,7 +65,7 @@ export interface Creature {
 }
 
 /** One shared material per kind: creatures differ by uniforms and attributes only. */
-let materials: { fish?: Material; curler?: Material; umbra?: Material; body: Material; bell: Material; coat: Material; cilia?: Material; frill: Material } | null = null;
+let materials: { fish?: Material; curler?: Material; umbra?: Material; tissue?: Material; body: Material; bell: Material; coat: Material; cilia?: Material; frill: Material } | null = null;
 
 // Three drops a shader when its last mesh is disposed. Keep at most one
 // detached mesh per shared surface material (four skins and the frill).
@@ -173,20 +175,23 @@ export function buildCreature(genome: Genome): Creature {
     palette.pale.set('#8caee0');
     palette.tip.set('#c0d8ef');
   }
+  plan.tissue?.dye?.(palette);
   // A plan may dress every animal of it in a livery of its own (clear pelagic animals in glass).
   planLivery(plan.livery);
   setLook(palette, plan.family === 'umbra' ? { ...genome.pattern, stars: .63 + .33 * genome.pattern.stars } : genome.pattern);
   setGlow(plan.glow);
   setClear(plan.clear ?? 0, palette.backdrop);
   clearFrost(palette.night);
+  if (plan.tissue) setTissue(plan.tissue);
 
   const space = new Group();
   const isUmbra = plan.family === 'umbra';
-  const skin = fish ? (materials.fish ??= fishMaterial())
+  const skin = plan.tissue ? (materials.tissue ??= tissueMaterial())
+    : fish ? (materials.fish ??= fishMaterial())
     : isUmbra ? (materials.umbra ??= umbraMaterial())
     : plan.family === 'curler' ? (materials.curler ??= bodyMaterial('curler'))
     : plan.family === 'medusa (smooth)' ? materials.bell : materials.body;
-  const geometry = bodyMesh(plan.body);
+  const geometry = plan.tissue ? tissueMesh(plan.body) : bodyMesh(plan.body);
   if (fish) closeFish(geometry, plan.body.parts[0]);
   const body = surfaceMesh(geometry, skin);
   body.frustumCulled = false;
@@ -275,7 +280,7 @@ export function buildCreature(genome: Genome): Creature {
       meshes.push(mesh);
       space.add(mesh);
     }
-    yield* bakeOcclusion(body, meshes, coat.tallLength);
+    yield* bakeOcclusion(body, meshes, coat.tallLength, plan.tissue ? { body: plan.body, reach: size * 0.16 } : undefined);
   })();
   let bakedMs = 0;
   let done = false;
@@ -340,7 +345,7 @@ export function buildCreature(genome: Genome): Creature {
  * time budget. Until it ends, everything reads as fully open (the attributes start at 1),
  * and the shade arrives in one step a few frames after birth.
  */
-function* bakeOcclusion(body: Mesh, coats: Mesh[], cell: number): Generator<void, void, void> {
+function* bakeOcclusion(body: Mesh, coats: Mesh[], cell: number, form?: { body: Body; reach: number }): Generator<void, void, void> {
   // Grains of the carpet are too small to shade anything: they are shaded, they do not shade.
   const casters = coats.filter((m) => (m.userData.elements as Element[])[0]?.kind !== 'grain');
   const all: Capsule[] = casters.flatMap((m) => (m.userData.elements as Element[]).map(capsuleOf));
@@ -372,12 +377,22 @@ function* bakeOcclusion(body: Mesh, coats: Mesh[], cell: number): Generator<void
   const attribute = body.geometry.getAttribute('shade') as BufferAttribute;
   const shade = new Float32Array(position.count);
   const lift = cell * 0.04;
+  // Parts that carry their own anatomy also shade one another (they lie in the mesh in order).
+  let part = -1, end = 0, sky: ReturnType<typeof skyPast> | null = null;
   for (let v = 0; v < position.count; v++) {
     shade[v] = field.visibility(
       position.getX(v) + normal.getX(v) * lift,
       position.getY(v) + normal.getY(v) * lift,
       position.getZ(v) + normal.getZ(v) * lift,
     );
+    if (form) {
+      while (v >= end) {
+        const p = form.body.parts[++part];
+        end += (p.rows + 1) * (p.sides + 1);
+        sky = skyPast(form.body, part, form.reach);
+      }
+      shade[v] *= sky!(position.getX(v), position.getY(v), position.getZ(v), normal.getX(v), normal.getY(v), normal.getZ(v));
+    }
     if (v % 600 === 599) yield;
   }
   (attribute.array as Float32Array).set(shade);

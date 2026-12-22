@@ -73,7 +73,36 @@ export interface Part {
    * reads these as rim pigment, lift, delay and signed slope instead. Zero when absent.
    */
   aux?(u: number, around: number, out: number[]): void;
+  /** Position only, for parts that are any closed surface (anatomy.ts): the mesh takes its normals from the grid. */
+  at?(u: number, around: number, out: number[]): void;
+  /** The rest of a sample (centre, thickness, freedom, place) without the skin: what the mesh needs besides `at`. */
+  site?(u: number, around: number, out: SurfaceSample): void;
+  /** Anatomical pigment and tissue at a point (anatomy.ts `Paint`), read by tissue plans only. */
+  paint?(u: number, around: number, at: SurfaceSample, out: Paint): void;
 }
+
+/**
+ * What a point of a body is made of, as its anatomy says (a groove between two plates, the
+ * translucent edge of a gill, the band on a spine), besides the livery of the whole animal.
+ */
+export interface Paint {
+  /** Shares of the four pigments laid over the skin colour, 0..1, in this order. */
+  mark: number; deep: number; pale: number; tip: number;
+  /** 0 a thick body, 1 a membrane: light crosses it, and it shows what lies behind on clear animals. */
+  thin: number;
+  /** 0 soft tissue, 1 mineral or horn: harder, glossier, no wrinkles. */
+  shell: number;
+  /** Depth in a groove or a fold, 0 open to 1 deep: loses sky, pools pigment. */
+  hollow: number;
+  /** Light of its own. */
+  glow: number;
+  /** Own movement: how far the point travels each way (creature space), and its place in the cycle, radians. */
+  fx: number; fy: number; fz: number; phase: number;
+  /** Growth coordinate, world units: fine lines are laid across it. 0 for none. */
+  grow: number;
+}
+
+export const newPaint = (): Paint => ({ mark: 0, deep: 0, pale: 0, tip: 0, thin: 0, shell: 0, hollow: 0, glow: 0, fx: 0, fy: 0, fz: 0, phase: 0, grow: 0 });
 
 const TAU = Math.PI * 2;
 const clamp = (x: number, a: number, b: number) => Math.min(Math.max(x, a), b);
@@ -430,11 +459,14 @@ export class Body {
     const p = this.parts[part];
     p.sample(u, around, out);
     out.part = part;
-    if (!p.ownG) {
-      const a = this.axis;
-      out.g = clamp(((out.px - a.origin.x) * a.dir.x + (out.py - a.origin.y) * a.dir.y + (out.pz - a.origin.z) * a.dir.z) / a.length, 0, 1);
-    }
+    if (!p.ownG) out.g = this.place(out.px, out.py, out.pz);
     return out;
+  }
+
+  /** Place of a point along the creature's own axis, 0..1. */
+  place(x: number, y: number, z: number): number {
+    const a = this.axis;
+    return clamp(((x - a.origin.x) * a.dir.x + (y - a.origin.y) * a.dir.y + (z - a.origin.z) * a.dir.z) / a.length, 0, 1);
   }
 
   /** True if the point lies deeper than `margin` inside a part other than `own`. */
