@@ -2,9 +2,15 @@ import { Box3, BufferAttribute, BufferGeometry, Color, InterleavedBuffer, Interl
 import { creatureKey } from '../../creature/coat';
 import { skyPast, tissueMesh } from '../../creature/anatomy';
 import { buildPalette } from '../../creature/palette';
-import type { Body } from '../../creature/parts';
+import { Body, type Part } from '../../creature/parts';
 import { buildPlan, type Plan } from '../../creature/plans';
+import { ANEMONES } from '../../creature/plans/anemones';
+import { BASKETS } from '../../creature/plans/baskets';
+import { alone, type Grow } from '../../creature/plans/reef';
+import { SERPULIDS } from '../../creature/plans/tubeworms';
+import { TRUMPETS } from '../../creature/plans/vases';
 import { abyssal, fromSeed, type Genome } from '../../genome/genome';
+import { unitAt } from '../../genome/hash';
 
 /**
  * A specimen of the studio made ready for a tank. The anatomy is the studio's own, from the
@@ -75,8 +81,21 @@ function indices(body: Body, data: Float32Array, rows: number, sides: number): U
   return new Uint32Array(out);
 }
 
+/** Families the studio shows as a colony on a stone, and the row their draws start from. */
+const settled: Record<string, [Record<string, (g: Grow) => unknown>, number]> = {
+  serpulid: [SERPULIDS, 1210], basket: [BASKETS, 910], trumpet: [TRUMPETS, 2010], anemone: [ANEMONES, 2210],
+};
+/** The tank has rock of its own: here the same species grows as one animal, foot on the ground. */
+function single(genome: Genome, key: number, plan: Plan): Plan {
+  const [family, form] = (plan.family ?? '').split(' '), found = settled[family];
+  if (!found || plan.mode !== 'rooted') return plan;
+  const parts: Part[] = [];
+  found[0][form](alone(genome.plan, (i, j = 0) => unitAt(key, found[1] + i, j), parts));
+  return { ...plan, body: new Body(parts, { origin: new Vector3(0, 2.4, 0), dir: new Vector3(0, -1, 0), length: 2.6 }) };
+}
+
 export function cast(seed: number): Cast {
-  const genome = fromSeed(seed), key = creatureKey(genome), plan = buildPlan(genome, key);
+  const genome = fromSeed(seed), key = creatureKey(genome), plan = single(genome, key, buildPlan(genome, key));
   const palette = buildPalette(genome.palette, abyssal(genome) || plan.abyss === true, plan.livery === 'leopard');
   plan.tissue?.dye?.(palette);
   const mesh = tissueMesh(plan.body);

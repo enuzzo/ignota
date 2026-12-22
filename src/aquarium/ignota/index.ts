@@ -19,7 +19,7 @@ const reef: Colony[] = [
   [1006939, -4.05, -1.35, 3.1, 0.2, 0.12, 0.3],
   // The right one answers lower down, with a tree that leans into the open water.
   [1003097, 3.75, -0.85, 2.7, 0, 0.1, 0.45],
-  [1000190, 2.3, -0.9, 2.05, 0.9, 0.12, 0.6],
+  [1000190, 2.3, -0.9, 1.75, 0.9, 0.12, 0.6],
   [1001890, 1.05, -1.05, 2.1, 0.6, 0.06, 0.6],
   [1000037, -0.45, -1.05, 1.6, 0.3, 0.08, 0.6],
   // At their feet the young of the same species, close together and small.
