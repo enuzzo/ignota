@@ -62,14 +62,15 @@ try {
         if (part === 0) {
           // The mouth and gill flap move with the new head profile.
           // The trunk and peduncle keep their longitudinal stations.
-          if (along.getX(i)>.27) assert.equal(position.getX(i),day.attributes.position.getX(i));
+          if (tetra !== 'cardinal' && along.getX(i)>.27) assert.equal(position.getX(i),day.attributes.position.getX(i));
           depth=Math.max(depth,Math.abs(position.getY(i)));
           ordinary=Math.max(ordinary,Math.abs(day.attributes.position.getY(i)));
         }
         assert(along.getX(i) >= 0 && along.getX(i) <= 1);
       }
-      assert(extension > .15);
-      assert(crest > (tetra === 'cardinal' ? .39 : .21));
+      // The night cardinal is cast from a specimen plate: a deep body, short wide tail.
+      assert(extension > (tetra === 'cardinal' ? .04 : .15));
+      assert(crest > (tetra === 'cardinal' ? .3 : .21));
       assert(Math.abs(depth-ordinary)>.007);
       day.dispose();
       variant.dispose();
@@ -82,7 +83,7 @@ try {
     assert.ok(repeated);
     assert.deepEqual(proportions(genome,tetra), proportions(repeated,tetra));
     const { eyeX, eyeY, radius, form } = proportions(genome,tetra);
-    assert.ok(eyeX - radius > 0 && eyeX + radius < form.hinge && eyeY > 0);
+    assert.ok(eyeX - radius > 0 && eyeX + radius < form.hinge && eyeY > -radius);
     let lastTriangles = Infinity;
     let baseline;
     for (const level of ['macro', 'near', 'mid', 'far']) {

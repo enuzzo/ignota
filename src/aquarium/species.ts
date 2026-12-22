@@ -1,4 +1,5 @@
 import { gaitOf } from './gaits';
+import { measure, plateOf } from './specimen';
 
 // Art-directed adult studies. Linear measurements are in thousandths
 // of a model length, including the caudal fin but excluding filaments.
@@ -22,7 +23,8 @@ function entry(id: string, name: string, common: string, zone: Zone, profile: Pr
       : [0,.18,.39,.63,.81,.94,1,.94,.74,.44,.28,.18,.06]).map(v=>w*v),
     eye: [ex/1000,ey/1000,radius/1000], hinge: hinge/1000,
   };
-  return {id,name,common,zone,form,fins,...gaitOf(id,form.hinge),colours:colours.split(' ')};
+  const plate = plateOf(id);
+  return {id,name,common,zone,form:plate ? measure(plate,form.girth) : form,fins,...gaitOf(id,form.hinge),colours:colours.split(' ')};
 }
 export type Species = ReturnType<typeof entry>;
 

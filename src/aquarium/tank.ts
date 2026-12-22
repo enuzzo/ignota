@@ -20,6 +20,7 @@ import { layoutOf, readStock, tankURL } from './catalog';
 import { garden } from './nature/garden';
 import { stream } from './nature/stream';
 import { makeSchool } from './school';
+import { skinsReady } from './specimen';
 import { makeShoal } from './shoal';
 import { glass, waterColumn } from './glass';
 import { filtration, fittings } from './filtration';
@@ -103,6 +104,7 @@ export async function aquarium() {
     return stream(seed,'rummy',(x,z)=>Math.max(rockHeight(x,z),relief.top(x,z)),front,chosen,stock);
   }
   const school=community();
+  await skinsReady();
   const initial = defaultCount[layout];
   let count = Math.max(0, Math.min(300, Math.floor(Number(query.get('fish') ?? initial) || 0)));
   const residents = readStock(query).map((g, i) => inhabitant(g, i, nature?.terrain));

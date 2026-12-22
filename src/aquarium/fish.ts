@@ -33,7 +33,9 @@ import {
   vec2,
   vec3,
 } from 'three/tsl';
-import { proportions, silhouette, type Tetra } from './anatomy';
+import { plateId, proportions, silhouette, type Tetra } from './anatomy';
+import { plateOf } from './specimen';
+import { pelt } from './pelt';
 import { circuli, irisFibres } from './integument';
 import { characin } from './nature/tetra';
 export { silhouette } from './anatomy';
@@ -124,6 +126,8 @@ export function fishSkin(g: Genome, phase: N, breath: N, batch: boolean, swim: N
 
   m.positionNode = swimVertex({ phase, breath, swim, batch, tetra, waveShape, specimen });
 
+  const plate = plateOf(plateId(tetra, specimen));
+  if (plate) return pelt(m, plateId(tetra, specimen), plate);
   if (tetra) return characin(m,tetra,orbit,freckles,specimen);
 
   // Sub-pixel ribs fade into their local mean as the camera pulls back.

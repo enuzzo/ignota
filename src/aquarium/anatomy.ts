@@ -3,6 +3,8 @@ import { night } from './nature/nocturne';
 import { BufferGeometry, Float32BufferAttribute, Vector3 } from 'three/webgpu';
 import { fishForm } from '../genome/collection';
 import type { Genome } from '../genome/genome';
+import { measure, plateOf } from './specimen';
+import { cast } from './cast';
 
 const { sin, cos, abs, sqrt, PI, min, max } = Math;
 const TAU = PI * 2;
@@ -108,7 +110,17 @@ const nocturnal = {
     eye: [.114,.016,.058], hinge:.238,
   },
 };
+// Fish with a specimen plate are cast from it. The others keep their loft for now.
+export const plateId = (tetra?: Tetra, specimen?: Species) =>
+  specimen?.id ?? (tetra ? (night ? 'alien-' + tetra : tetra) : '');
+
 export function proportions(g: Genome, tetra?: Tetra, specimen?: Species) {
+  const plate = plateOf(plateId(tetra, specimen));
+  if (plate) {
+    const [eyeX, eyeY, radius] = plate.eye;
+    const form = specimen?.form ?? measure(plate, (night ? nocturnal : forms)[tetra!].girth);
+    return { form, height: 1, width: 1, eyeX, eyeY, radius, lip: plate.upper[0] };
+  }
   const form = specimen?.form ?? (night && tetra ? nocturnal[tetra] : forms[tetra ?? fishForm(g)]),
     plan = g.plan;
   const height = 0.93 + 0.16 * plan.tall,
@@ -133,6 +145,9 @@ export function silhouette(g: Genome, level: 'macro' | 'near' | 'mid' | 'far' = 
     wing = kind === 'wing',
     ribbon = kind === 'ribbon';
   const { form, height, width, eyeX, eyeY, radius, lip } = proportions(g, tetra, specimen);
+  const plate = plateOf(plateId(tetra, specimen));
+  if (plate) return cast(plate, form.girth, level, specimen?.id === 'betta' ? 2.6 : specimen?.id === 'guppy' ? 1.8 : 1,
+    specimen?.id === 'angel' || specimen?.id === 'honey' ? 3.4 : 1);
   const macro = level === 'macro',
     near = level === 'near',
     far = level === 'far',

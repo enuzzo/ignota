@@ -1,0 +1,117 @@
+import type { MeshBasicNodeMaterial } from 'three/webgpu';
+import {
+  Fn, abs, attribute, cameraPosition, cameraWorldMatrix, cross, dFdx, dFdy, dot, float, inverseSqrt, mix, normalView,
+  positionGeometry, positionView, positionWorld, reflect, sin, smoothstep, varying, vec2, vec3,
+} from 'three/tsl';
+import type { N } from '../tsl';
+import { lamp, sea, seconds, shimmer } from './light';
+import { canopy } from './nature/canopy';
+import { night } from './nature/nocturne';
+import { skinOf, type Plate } from './specimen';
+
+// What a mirror in the water sees: the bed below, open water at eye level, and the
+// lamp through the surface above. Silver fish are mostly this, not pigment.
+function surroundings(up: N, blur: N): N {
+  const open = (sea as N).mul(0.62).add((lamp as N).mul(0.1));
+  const bed = (lamp as N).mul(vec3(0.1, 0.105, 0.075)).add(open.mul(0.2));
+  const window = (lamp as N).mul(vec3(1.5, 1.56, 1.6));
+  const low = mix(bed, open, smoothstep(blur.negate().sub(0.3), blur.sub(0.05), up));
+  return mix(low, window, smoothstep(float(0.42).sub(blur), blur.add(0.62), up));
+}
+
+// Skin photographed flat, lit in the tank. Pigment absorbs. Guanine platelets reflect
+// the surroundings, scale by scale. Red light travels furthest through the flesh.
+export function pelt(material: MeshBasicNodeMaterial, id: string, plate: Plate) {
+  const { pigment, relief } = skinOf(id);
+  const organ: N = attribute('organ', 'vec3'), aux: N = attribute('aux', 'vec4'), along: N = attribute('along', 'vec2');
+  const traits: N = varying(attribute('individual', 'vec4') as N);
+  const region = (i: number) => float(1).sub(abs(organ.z.sub(i))).clamp(0, 1);
+  const eye = region(1), web = smoothstep(1, 2, organ.z), film = aux.x;
+  const flat: N = varying(attribute('skin', 'vec2') as N);
+  const body = float(1).sub(web).mul(float(1).sub(eye));
+  const p: N = positionGeometry;
+  const [eyeX, eyeY, eyeR] = plate.eye;
+  const socket = vec2(float(0.5).sub(p.x).sub(eyeX), p.y.sub(eyeY)).length().div(eyeR);
+  // No two animals wear their markings in exactly the same place.
+  const shift = vec2(sin(flat.y.mul(27).add(traits.x.mul(6.3))), sin(flat.x.mul(21).add(traits.y.mul(6.3))))
+    .mul(0.0042).mul(body).mul(smoothstep(1.2, 2.6, socket));
+  const uv = flat.add(shift);
+  const surface: N = relief.sample(uv);
+  material.opacityNode = mix(float(1), smoothstep(0.02, 0.86, surface.b).mul(0.985), web);
+
+  material.colorNode = Fn(() => {
+    const smooth: N = normalView;
+    const toEye: N = (cameraPosition as N).sub(positionWorld).normalize();
+    // Cotangent frame of the plate on the moving body.
+    const px = dFdx(positionView), py = dFdy(positionView), sx: N = dFdx(flat), sy: N = dFdy(flat);
+    const qx = cross(py, smooth), qy = cross(smooth, px);
+    const T = qx.mul(sx.x).add(qy.mul(sy.x)).toVar(), B = qx.mul(sx.y).add(qy.mul(sy.y)).toVar();
+    const size = inverseSqrt(dot(T, T).max(dot(B, B)).max(1e-20));
+    const world = (v: N): N => (cameraWorldMatrix as N).mul((v as N).toVec4(0)).xyz.normalize();
+    const slope = surface.rg.sub(0.5).mul(mix(float(0.92), float(0.6), web)).mul(float(1).sub(eye));
+    const normal = world(smooth.add(T.mul(size).mul(slope.x)).sub(B.mul(size).mul(slope.y))).toVar();
+    const base = world(smooth).toVar();
+    const facing = dot(base, toEye).abs().clamp(0, 1);
+
+    // The iris lies behind the cornea: shift it against the line of sight.
+    const view: N = toEye.transformDirection((cameraWorldMatrix as N).inverse());
+    const depth = float(1).sub(organ.xy.dot(organ.xy)).max(0).mul(eyeR * plate.unit * 0.24);
+    const tilt = vec2(dot(view, T.mul(size)).div(1536), dot(view, B.mul(size)).div(1024)).mul(depth).mul(eye);
+    const albedo: N = pigment.sample(uv.sub(tilt)).rgb.toVar();
+    albedo.assign(albedo.mul(traits.y.sub(0.5).mul(0.24).add(1)));
+
+    // Structural colour is what reflects short wavelengths in a fish.
+    const crystal = smoothstep(0.05, 0.62, albedo.b.max(albedo.g.mul(0.72))).mul(body).toVar();
+    const hue = albedo.div(albedo.r.max(albedo.g).max(albedo.b).max(0.04));
+    const water: N = positionWorld;
+    const shade = (canopy(water) as N).mul(0.72).add(0.28);
+    const glow = shimmer(water).mul(0.62).add(0.8).mul(shade);
+
+    const wrap = vec3(0.52, 0.34, 0.27);
+    const sun = (n: N): N => n.dot(vec3(-0.27, 0.83, 0.49)).add(wrap).div(wrap.add(1)).max(0);
+    const sky = (n: N): N => {
+      const up = n.y.mul(0.5).add(0.5);
+      return mix((lamp as N).mul(vec3(0.2, 0.2, 0.17)), (lamp as N).mul(0.44).add((sea as N).mul(0.12)), up);
+    };
+    const lit = (n: N): N => (lamp as N).mul(sun(n)).mul(glow).mul(1.28).add(sky(n));
+    const through = lit(normal).add(lit(normal.negate())).mul(0.5).add((lamp as N).mul(glow).mul(0.16));
+    // Creases: around the orbit, under the gill cover and beneath the belly.
+    const orbit = smoothstep(0.0, 0.26, socket.sub(1.05).abs()).mul(0.45).add(0.55);
+    const gill = float(1).sub(smoothstep(0, 0.011, organ.x.sub(0.002).abs()).oneMinus().mul(0.3)
+      .mul(smoothstep(0.95, 0.55, along.y.abs())));
+    const crease = mix(float(1), orbit.mul(gill), body);
+    const flesh = albedo.mul(mix(lit(normal), through, web)).mul(crease);
+
+    const ray: N = reflect(toEye.negate(), normal);
+    const gleam = surroundings(ray.y, float(0.2)).mul(shade);
+    // Platelets thin towards grazing light, so blue turns violet at the turn of the flank.
+    const angle = float(1).sub(facing);
+    const film0 = mix(hue, hue.mul(vec3(0.62, 0.7, 1.12)).add(vec3(0.05, 0, 0.08)), angle.mul(angle));
+    const mirror = gleam.mul(film0).mul(crease);
+    const coat = mix(flesh, flesh.mul(0.5).add(mirror.mul(0.62)), crystal.mul(0.8));
+    const wet = ray.dot(vec3(-0.27, 0.83, 0.49)).max(0).pow(26).mul(0.16).mul(crystal.mul(0.7).add(0.3)).mul(float(1).sub(eye));
+    const rim = angle.pow(3).mul(0.09);
+    const skin = coat.add((lamp as N).mul(glow).mul(wet)).add((sea as N).mul(rim).mul(float(1).sub(web)));
+
+    // Cornea: a dark pupil under a clear dome that mirrors the lamp.
+    const r = organ.xy.length();
+    const dome: N = reflect(toEye.negate(), base);
+    const iris = albedo.mul(lit(base).mul(0.85).add(0.1)).mul(smoothstep(1.08, 0.82, r).mul(0.62).add(0.38));
+    const pane = smoothstep(0.72, 0.8, dome.y).mul(smoothstep(-0.05, 0.12, dome.x.mul(0.6).add(dome.z.mul(0.45))));
+    const cornea = iris.add((lamp as N).mul(pane).mul(0.5)).add(surroundings(dome.y, float(0.3)).mul(angle.pow(4).mul(0.35).add(0.018)));
+    const colour = mix(skin, cornea, eye).toVar();
+
+    if (night) {
+      // Photophores and luminous ray tips. Their light also soaks into the skin around them.
+      const lamps = (c: N): N => smoothstep(0.2, 0.52, c.g.sub(c.r.mul(0.5)).sub(c.b.mul(0.35)));
+      const halo: N = pigment.sample(flat).level(4.4).rgb;
+      const wave = sin((seconds as N).mul(1.1).sub(along.x.mul(6.4)).add(traits.x.mul(6.3))).mul(0.32).add(0.72);
+      const tips = web.mul(smoothstep(0.6, 0.95, film)).mul(smoothstep(0.24, 0.6, albedo.r.min(albedo.g)));
+      const light = lamps(albedo).mul(body).mul(2.1).add(tips.mul(1.2)).add(smoothstep(0.03, 0.2, halo.g.sub(halo.r)).mul(body).mul(0.05));
+      colour.addAssign(mix(albedo, vec3(0.3, 1, 0.62), 0.45).mul(light).mul(wave));
+      colour.addAssign(albedo.mul(mix(mix(float(0.42), float(0.75), eye), float(0.2), web)));
+    }
+    return colour;
+  })();
+  return material;
+}
