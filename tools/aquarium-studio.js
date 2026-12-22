@@ -4,6 +4,7 @@ import { Scene, OrthographicCamera, Color, WebGPURenderer, NeutralToneMapping } 
 import { freshwater, marine } from '../src/aquarium/species';
 import { lamp, seconds } from '../src/aquarium/light';
 import { species } from '../src/aquarium/school';
+import { skinsReady } from '../src/aquarium/specimen';
 
 export async function studio() {
   const renderer = new WebGPURenderer({antialias:true});
@@ -36,6 +37,7 @@ export async function studio() {
     const y=model.id==='hatchet'?.069:model.id==='fire'?-.1:0;
     b.poses.array.set([x*scale,y*scale,0,scale,0,0,0,1,.54,.68,0,.72,.5,.58,.42,.38,.54,0,0,0,.7,.7]);
     b.poses.needsUpdate=true;
+    await skinsReady();
     await renderer.compileAsync(scene,camera);
     renderer.render(scene,camera);
   };

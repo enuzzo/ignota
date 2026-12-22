@@ -7,7 +7,7 @@ import { night } from './nature/nocturne';
 import { Fn, abs, attribute, cos, cross, float, mix, normalLocal, normalize, positionGeometry, sin, smoothstep, uniform, vec3, vec4 } from 'three/tsl';
 
 // How a fish moves: fin joints, gill ventilation and the travelling wave.
-// How it looks lives in fish.ts, livery.ts and nature/tetra.ts.
+// How it looks lives in cast.ts (shape) and pelt.ts (skin).
 const below = (hi: N, lo: N, x: N): N => float(1).sub(smoothstep(lo, hi, x));
 
 // Lateral translation, pivot, travelling wave and axial twist.
