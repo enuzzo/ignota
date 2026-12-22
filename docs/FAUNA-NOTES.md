@@ -1004,16 +1004,17 @@ one material (`tissue.ts`). What keeps it from reading as plastic:
 | Ammonita | ribbed, disc, spiny, hook, tower, open | *Dactylioceras*, *Oxynoticeras*, *Kosmoceras*, *Ancyloceras*, *Turrilites*, *Crioceratites* | Raup coils (part 2), ribs and growth lines spaced by tube width, septal sutures |
 | | nautilus | *Nautilus* | Last whorl hides the rest, leathery hood, sheathed cirri |
 | Natantia | scaleworm | *Eunoe*, *Iphione* | Pairs of overlapping scales, bristle feet |
-| | glassworm | *Tomopteris* | Clear trunk, forked paddles in a travelling wave |
+| | glassworm | *Tomopteris* | Forked paddles on both sides, in a travelling wave |
 | | radiodont | *Anomalocaris*, *Peytoia* | Swimming lobes with gill blades, stalked eyes, ringed appendages |
-| | slug | *Nembrotha*, *Chromodoris*, *Flabellina* | Mantle skirt, ringed horns, gill plume or cerata |
+| | slug | *Hexabranchus*, *Glaucus* | Swimming sea slugs: a mantle that ruffles and bends, six gills; three pairs of arms fanned into cerata |
 | | comb | *Bolinopsis*, *Beroe* | Eight rows of plates that split the light |
 | | isopod | *Bathynomus*, trilobites | Arched plates, each hind edge over the next |
 | | cucumber | *Enypniastes* | Webbed veil, looped gut seen through the wall |
 | Echinus | pencil, needle, fire, flower | *Eucidaris*, *Diadema*, *Asthenosoma*, *Toxopneustes* | Spine shapes, milled rings, open jaws like flowers |
 | | dollar, heart, shingle | *Rotula*, *Lovenia*, *Colobocentrotus* | Petals, lunules, spines worn to tiles |
 | Nodus | ribbon, hag, serpent | *Tubulanus*, *Eptatretus*, *Astrobrachion* | A real knot, slime pores, arms wound on a sea whip |
-| | horse, salp, manytail | *Hippocampus*, *Salpa*, *Ramisyllis* | Armour rings, chains of barrels, one head and a forked body |
+| | salp, manytail | *Salpa*, *Ramisyllis* | Chains of barrels, one head and a forked body |
+| | fireworm, krait, plait | *Hermodice*, *Laticauda*, *Hydrophis*, *Gorgasia* | Glass bristles and red gills on every ring; tiled skin, hoops and an oar tail (sea snakes do knot themselves to shed); three eels in a true plait |
 | Serpula | tree, fan, twist | *Spirobranchus*, *Sabellastarte*, *Sabella spallanzanii* | Two spiral crowns, banded funnel, one climbing lobe |
 | | stopper, snail, lace | *Serpula vermicularis*, vermetids, *Filograna* | The cork, the uncoiled shell, threads of lime |
 | Frondes | pen, soft, fan | *Ptilosarcus*, *Dendronephthya*, gorgonians | Leaves of polyps, clear trunks, a fan grown towards food |
@@ -1024,7 +1025,7 @@ one material (`tissue.ts`). What keeps it from reading as plastic:
 | Tuba | goblet, trap, gourd | *Haliclystus*, *Megalodicopia*, *Polycarpa* | Eight arms with pompoms, two lips that shut, veins that run to the spouts |
 | | vase, pipes, hydroid, horn | *Callyspongia*, *Aplysina*, *Ectopleura*, rugose corals | Pleats, wells, two rings of tentacles with buds between, septa and growth rings |
 | Actinia | plumose, bubble, felt, dahlia | *Metridium*, *Entacmaea*, *Cerianthus*, *Urticina* | Parts 1.5 to 1.9, now as one skin from foot to throat |
-| | carpet, flytrap, jewel, pompom | *Stichodactyla*, *Actinoscyphia*, *Corynactis*, *Liponema* | Folded sheet, hinged disc with a double fringe, beads on stalks, a ball that rolls |
+| | carpet, flytrap, jewel, pompom | *Stichodactyla*, *Actinoscyphia*, *Corynactis*, *Boloceroides* | Folded sheet, hinged disc with a double fringe, beads on stalks, a ball of tentacles that swims |
 | Medusae | crown, nettle, box | *Atolla*, *Periphylla*, *Chrysaora*, cubozoans | Coronal groove, chevrons, square bell with bladed corners and eyes |
 | | crystal, moon, egg | *Aequorea*, *Aurelia*, *Cotylorhiza*, *Cephea* | Ribs and lit margin, horseshoe gonads and forked canals, cauliflower arms |
 | | plate, hat, upside | *Solmissus*, *Olindias*, *Cassiopea* | Tentacles held forward, pinstripes and bright tips, a bell on its back |
