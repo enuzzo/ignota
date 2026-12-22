@@ -3,14 +3,18 @@ import type { Genome } from '../../genome/genome';
 import { unitAt } from '../../genome/hash';
 import { Body, type Paint, type Part } from '../parts';
 import type { TissueSpec } from '../tissue';
-import { BARE, bare, bump, clamp01, curve, dyed, ease, lerp, limb, perch, rooted, thicket, turned, type Dye, type Stem } from './kit';
+import { BARE, bare, bump, clamp01, curve, dyed, ease, lerp, limb, loose, thicket, tilted, turned, type Dye, type Stem } from './kit';
 import { TAU, V, walk } from './shared';
 import type { Plan } from './types';
 
 /**
- * Crinoidea: sea lilies and feather stars (docs/FAUNA-NOTES.md, part 7). All are a cup, arms in
- * fives and pinnules; what differs is where the animal put its effort: a long jointed stalk, many
- * free arms, a great plated cup, hair-fine brachioles on a bud, or a stony fist.
+ * Crinoidea: sea lilies and feather stars (docs/FAUNA-NOTES.md, part 7), all adrift, none
+ * attached. All are a cup, arms in fives and pinnules; what differs is where the animal put its
+ * effort, and what hangs under it: a stalk let go and curled up, a bunch of hooks, a chambered
+ * float to hang from, a short tail, or wings of stone.
+ *
+ * Arms carry their stroke in Paint.fx and phase: neighbours belong to three sets that beat a third
+ * of a cycle apart, as in Florometra, and the wave runs out along each arm.
  */
 type Form = 'lily' | 'feather' | 'cup' | 'bud' | 'fist';
 const FORMS: Form[] = ['lily', 'feather', 'cup', 'bud', 'fist'];
@@ -35,6 +39,8 @@ const DYES: Record<Form, Dye[]> = {
     [[0.82, 0.08, 55], [0.58, 0.13, 35], [0.97, 0.02, 80], [0.92, 0.07, 90], [0.66, 0.14, 35]],
     [[0.7, 0.07, 170], [0.42, 0.08, 185], [0.95, 0.03, 150], [0.88, 0.12, 110], [0.55, 0.1, 160]],
     [[0.7, 0.1, 315], [0.44, 0.13, 310], [0.96, 0.02, 320], [0.9, 0.06, 40], [0.58, 0.15, 340]],
+    [[0.58, 0.15, 25], [0.34, 0.12, 15], [0.96, 0.03, 60], [0.86, 0.09, 20], [0.55, 0.18, 25]],
+    [[0.6, 0.12, 265], [0.32, 0.12, 275], [0.95, 0.02, 250], [0.88, 0.13, 88], [0.5, 0.15, 285]],
   ],
   fist: [
     [[0.55, 0.05, 140], [0.36, 0.05, 120], [0.9, 0.04, 100], [0.72, 0.13, 75], [0.5, 0.1, 60]],
@@ -76,124 +82,158 @@ class Crown {
   }
 }
 
+/** Place in the stroke of arm i: three sets of arms, one after another. */
+const turnOf = (i: number) => ((i % 3) / 3) * TAU + 0.25 * Math.sin(i * 5);
+
+/** A bunch of jointed hooks under the cup, for the day it wants to hold something. */
+function hooks(parts: Part[], at: Vector3, down: Vector3, o: { n: number; long: number; r: number; ring: number; U: Make['U'] }) {
+  const x = V(1, 0, 0).addScaledVector(down, -down.x).normalize(), y = new Vector3().crossVectors(down, x), cirri: Stem[] = [];
+  for (let i = 0; i < o.n; i++) {
+    const a = i * 2.399, w = 0.45 + 0.55 * Math.sqrt((i + 0.5) / o.n), d = x.clone().multiplyScalar(Math.cos(a)).addScaledVector(y, Math.sin(a)), b = at.clone().addScaledVector(d, o.ring * w), k = o.long * (0.75 + 0.5 * o.U(90, i));
+    cirri.push({ from: b, via: b.clone().addScaledVector(d, k * 0.95 * w).addScaledVector(down, k * 0.35), to: b.clone().addScaledVector(d, k * (0.55 * w - 0.1)).addScaledVector(down, k * (0.75 + 0.3 * (1 - w))), r: o.r, phase: i });
+  }
+  parts.push(thicket(cirri, { rows: 14, sides: 7, solid: true, sway: 0.07, r: (q) => (1.1 - 0.6 * q) * (0.82 + 0.32 * Math.abs(Math.sin(q * 11 * Math.PI))), paint: (q, _a, _k, p) => { p.shell = 1; p.pale = 0.75 * Math.abs(Math.sin(q * 11 * Math.PI)); p.mark = 0.3; p.tip = 0.4 * q; } }));
+}
+
 /** A stalk of star-shaped or round joints, thicker where a whorl of cirri stands. */
-function stalk(parts: Part[], line: Vector3[], o: { r: number; joints: number; star: number; node: number; cirri: number; long: number; flare?: number }) {
+function stalk(parts: Part[], line: Vector3[], o: { r: number; joints: number; star: number; node: number; cirri: number; long: number; flare?: number; tail?: boolean }) {
   const nodal = (u: number) => o.node ? bump(((u * o.joints) / o.node) % 1 - 0.5, 0.12) : 0;
   const part = limb({
-    points: line, rows: Math.min(o.joints * 4, 190), sides: o.star ? 25 : 16, close: 'none', r: (u) => o.r * (1.25 - 0.3 * u + (o.flare ?? 0) * ease(0.9, 1, u)), form: (u, a) => (0.84 + 0.2 * Math.abs(Math.sin(u * o.joints * Math.PI)) ** 0.6) * (1 + 0.16 * nodal(u)) * (1 + o.star * Math.cos(5 * a)),
+    points: line, rows: Math.min(o.joints * 4, 190), sides: o.star ? 25 : 16, close: o.tail ? 'start' : 'none', r: (u) => o.r * ((o.tail ? 0.35 + 0.65 * ease(0, 0.6, u) : 1.25 - 0.3 * u) + (o.flare ?? 0) * ease(0.9, 1, u)), form: (u, a) => (0.84 + 0.2 * Math.abs(Math.sin(u * o.joints * Math.PI)) ** 0.6) * (1 + 0.16 * nodal(u)) * (1 + o.star * Math.cos(5 * a)),
     paint: (u, a, _s, p) => { const j = Math.abs(Math.sin(u * o.joints * Math.PI)); p.shell = 1; p.hollow = 0.65 * (1 - ease(0, 0.45, j)); p.pale = 0.45 * ease(0.6, 1, j) * ease(0, 1, Math.cos(5 * a)); p.mark = 0.75 * nodal(u) + 0.2 * (Math.floor(u * o.joints) % 2); },
   });
   parts.push(part);
   if (!o.cirri) return part;
   const cirri: Stem[] = [];
-  for (let k = 0; k < o.joints / o.node; k++) { const u = ((k + 0.5) * o.node) / o.joints; if (u < 0.1 || u > 0.96) continue; const f = part.frame(u); for (let c = 0; c < o.cirri; c++) { const a = (c / o.cirri) * TAU + 0.2 * Math.sin(k), d = f.dorsal.clone().multiplyScalar(Math.cos(a)).addScaledVector(f.side, Math.sin(a)), l = o.long * (0.8 + 0.4 * Math.abs(Math.sin(k * 3 + c * 5))), b = f.point.clone().addScaledVector(d, o.r * 0.7); cirri.push({ from: b, via: b.clone().addScaledVector(d, l * 0.75).add(V(0, l * 0.12, 0)), to: b.clone().addScaledVector(d, l * 0.8).add(V(0, -l * 0.5, 0)), r: o.r * 0.24, phase: k + c }); } }
+  for (let k = 0; k < o.joints / o.node; k++) { const u = ((k + 0.5) * o.node) / o.joints; if (u < (o.tail ? 0.03 : 0.1) || u > 0.96) continue; const f = part.frame(u); for (let c = 0; c < o.cirri; c++) { const a = (c / o.cirri) * TAU + 0.2 * Math.sin(k), d = f.dorsal.clone().multiplyScalar(Math.cos(a)).addScaledVector(f.side, Math.sin(a)), l = o.long * (o.tail ? 0.45 + 0.55 * ease(0, 0.5, u) : 1) * (0.8 + 0.4 * Math.abs(Math.sin(k * 3 + c * 5))), b = f.point.clone().addScaledVector(d, o.r * 0.7); cirri.push({ from: b, via: b.clone().addScaledVector(d, l * 0.75).add(V(0, l * 0.12, 0)), to: b.clone().addScaledVector(d, l * 0.8).add(V(0, -l * 0.5, 0)), r: o.r * 0.24, phase: k + c }); } }
   parts.push(thicket(cirri, { rows: 13, sides: 6, sway: 0.06, r: (q) => (1.1 - 0.6 * q) * (0.85 + 0.28 * Math.abs(Math.sin(q * 9 * Math.PI))), paint: (q, _a, _k, p) => { p.shell = 1; p.pale = 0.5 * Math.abs(Math.sin(q * 9 * Math.PI)); p.mark = 0.45 * (1 - q); p.tip = 0.5 * ease(0.8, 1, q); } }));
   return part;
 }
 
 /** The cup: courses of plates, five to a course, each a little swollen, dark seams between. */
-function calyx(at: Vector3, axis: Vector3, r: number, h: number, courses: number, swell: number, sides = 60): Part {
+function calyx(at: Vector3, axis: Vector3, r: number, h: number, courses: number, swell: number, sides = 60, whole = false): Part {
   const plate = (u: number, a: number) => { const v = u * courses, c = Math.floor(v), s = (((a / TAU) * 5 + 0.5 * (c % 2)) % 1 + 1) % 1; return { edge: Math.max(bump(Math.min(s, 1 - s), 0.04), bump(Math.min(v - c, 1 - (v - c)), 0.07)), x: 2 * s - 1, y: 2 * (v - c) - 1 }; };
   return turned({
     base: at, axis, rows: 48, sides, thick: r * 0.6,
-    ring: (u, a, q) => { const e = plate(Math.min(u / 0.86, 0.999), a), t = Math.min(u / 0.86, 1), i = clamp01((u - 0.86) / 0.14); q[0] = r * (0.3 + 0.75 * Math.sin((t * Math.PI) / 1.9) ** 0.8) * (1 + swell * (1 - 0.5 * (e.x * e.x + e.y * e.y)) - 0.05 * e.edge) * (1 - 0.95 * i); q[1] = h * (t + 0.1 * i); },
+    ring: (u, a, q) => { const e = plate(Math.min(u / 0.86, 0.999), a), t = Math.min(u / 0.86, 1), i = clamp01((u - 0.86) / 0.14); q[0] = r * (whole ? 1.05 * Math.sin((t * Math.PI) / 1.75) ** 0.62 : 0.3 + 0.75 * Math.sin((t * Math.PI) / 1.9) ** 0.8) * (1 + swell * (1 - 0.5 * (e.x * e.x + e.y * e.y)) - 0.05 * e.edge) * (1 - 0.95 * i); q[1] = h * (t + 0.1 * i); },
     paint: (u, a, _s, p) => { const e = plate(Math.min(u / 0.86, 0.999), a); p.shell = 1; p.hollow = 0.7 * e.edge; p.mark = 0.7 * ease(0.2, 0.9, 1 - Math.hypot(e.x, e.y)) ; p.pale = 0.55 * ease(0.5, 0.9, Math.hypot(e.x, e.y)) * (1 - e.edge); p.tip = 0.5 * ease(0.86, 0.95, u); },
   });
 }
 
 function lily({ P, U, parts }: Make): Made {
-  parts.push(perch(0.42, Math.floor(U(1) * 97), 0.45));
-  const L = 1.35 + 0.9 * P.tall, r = 0.045 + 0.016 * P.size, h = U(2) * TAU, line = walk(V(0, 0.1, 0), V(0, 1, 0), L, 24, (i, d) => { d.x += 0.022 * Math.sin(i * 0.35 + h); d.z += 0.02 * Math.cos(i * 0.3 + h); });
-  const st = stalk(parts, line, { r, joints: 44 + Math.round(16 * U(3)), star: 0.13, node: 6 + Math.round(3 * U(4)), cirri: 5, long: 0.26 + 0.22 * P.fringe, flare: 0.6 }), top = st.frame(1), n = 2 + Math.floor(P.count * 1.999);
+  // A sea lily that has let go of the bottom, as isocrinids do: the stalk trails and winds up.
+  const L = 0.9 + 1.3 * P.tall, r = 0.045 + 0.016 * P.size, h = U(2) * TAU, wind = (0.6 + 4.6 * U(7) ** 1.3) / 30, about = V(Math.sin(h) * 0.35, 0.1, 1).normalize(), line = walk(V(0, 0, 0), V(0, -1, 0), L, 30, (i, d) => { d.applyAxisAngle(about, wind * (i / 15) ** 1.4 * (U(8) < 0.5 ? 1 : -1)); d.z += 0.012 * Math.sin(i * 0.4 + h); }).reverse();
+  const st = stalk(parts, line, { r, joints: 44 + Math.round(16 * U(3)), star: 0.13, node: 6 + Math.round(3 * U(4)), cirri: 5, long: 0.24 + 0.2 * P.fringe, flare: 0.6, tail: true }), top = st.frame(1), n = 2 + Math.floor(P.count * 1.999);
   parts.push(calyx(top.point.clone().addScaledVector(top.tangent, -0.02), top.tangent, r * 2.4, r * 4, 2, 0.12, 40));
   const crown = new Crown(parts, { bands: 3 + Math.floor(5 * U(5)), pinR: 0.0095 }), arms = 5 * n + (U(6) < 0.4 ? 5 : 0), l = 0.95 + 0.55 * P.reach, open = 0.5 + 0.9 * P.flare, back = P.lean > 0.55 ? 1 : 0;
   for (let i = 0; i < arms; i++) {
     const a = (i / arms) * TAU + 0.1 * Math.sin(i * 7), o = top.dorsal.clone().multiplyScalar(Math.cos(a)).addScaledVector(top.side, Math.sin(a)), b = top.point.clone().addScaledVector(top.tangent, r * 3.4).addScaledVector(o, r * 1.9), ll = l * (0.88 + 0.24 * U(10, i));
     // Fed, the crown is a parasol bent back into the current; at rest the arms rise and curl in.
     const pts = curve(back ? [b, b.clone().addScaledVector(o, ll * 0.3 * open).addScaledVector(top.tangent, ll * 0.24), b.clone().addScaledVector(o, ll * 0.72 * open).addScaledVector(top.tangent, ll * 0.1), b.clone().addScaledVector(o, ll * 0.8 * open).addScaledVector(top.tangent, -ll * 0.3)] : [b, b.clone().addScaledVector(o, ll * 0.22 * open).addScaledVector(top.tangent, ll * 0.32), b.clone().addScaledVector(o, ll * 0.48 * open).addScaledVector(top.tangent, ll * 0.72), b.clone().addScaledVector(o, ll * 0.42 * open).addScaledVector(top.tangent, ll * 0.98)], 22);
-    crown.arm(pts, back ? top.tangent.clone().multiplyScalar(-1) : o.clone().multiplyScalar(-1), { r: r * 0.62, pinnules: 56, long: 0.2 + 0.1 * P.ribs, phase: a, move: o.clone().multiplyScalar(0.07), joints: 26 });
+    crown.arm(pts, back ? top.tangent.clone().multiplyScalar(-1) : o.clone().multiplyScalar(-1), { r: r * 0.62, pinnules: 56, long: 0.2 + 0.1 * P.ribs, phase: turnOf(i), move: top.tangent.clone().multiplyScalar(back ? 0.12 : 0.05).addScaledVector(o, back ? 0 : 0.1), joints: 26 });
   }
   crown.finish();
-  rooted(parts, 0.15, L * 1.2);
+  loose(parts, top.point, 0.15, 1.5);
+  drift(parts, U, 0.35);
   return { soft: 'mantle', hard: 'stereom', scale: 0.4, hardScale: 0.2, print: 0.05, stain: 0.4, relief: 0.9, rate: 0.9 };
 }
 
 function featherStar({ P, U, parts }: Make): Made {
-  parts.push(perch(0.52, Math.floor(U(1) * 97), 0.6));
-  const c = V(0, 0.42, 0.04), arms = 20 + 5 * Math.floor(3 * P.count), l = 1.15 + 0.6 * P.reach, r = 0.03 + 0.008 * P.size, crown = new Crown(parts, { bands: 4 + Math.floor(6 * U(2)), pinR: 0.0105 }), cirri: Stem[] = [];
+  const c = V(0, 0, 0), arms = 20 + 5 * Math.floor(3 * P.count), l = 1.15 + 0.6 * P.reach, r = 0.03 + 0.008 * P.size, crown = new Crown(parts, { bands: 4 + Math.floor(6 * U(2)), pinR: 0.0105 }), low = 0.15 - 0.6 * U(3);
   parts.push(calyx(c.clone().add(V(0, -0.09, 0)), V(0, 1, 0), 0.12, 0.13, 2, 0.1, 40));
-  for (let i = 0; i < 22; i++) { const a = i * 2.399, o = V(Math.cos(a), 0, Math.sin(a)), b = c.clone().add(V(0, -0.06, 0)).addScaledVector(o, 0.08), k = 0.3 + 0.1 * U(10, i); cirri.push({ from: b, via: b.clone().addScaledVector(o, k * 0.95).add(V(0, 0.06, 0)), to: b.clone().addScaledVector(o, k * 1.05).add(V(0, -0.34, 0)), r: 0.02, phase: i }); }
-  parts.push(thicket(cirri, { rows: 16, sides: 7, solid: true, r: (q) => (1.1 - 0.55 * q) * (0.82 + 0.32 * Math.abs(Math.sin(q * 11 * Math.PI))), paint: (q, _a, _k, p) => { p.shell = 1; p.pale = 0.75 * Math.abs(Math.sin(q * 11 * Math.PI)); p.mark = 0.3; p.tip = 0.4 * q; } }));
+  hooks(parts, c.clone().add(V(0, -0.06, 0)), V(0, -1, 0), { n: 22, long: 0.36 + 0.22 * P.fringe, r: 0.02, ring: 0.08, U });
   const curlUp = P.lean;
   for (let i = 0; i < arms; i++) {
-    const a = i * 2.399 + 0.2 * U(11, i), k = (i + 0.5) / arms, o = V(Math.cos(a), 0, Math.sin(a)), el = lerp(0.12, 1.3, k), ll = l * (0.8 + 0.35 * U(12, i)), d = o.clone().multiplyScalar(Math.cos(el)).add(V(0, Math.sin(el), 0)), up = V(0, 1, 0).multiplyScalar(Math.cos(el)).addScaledVector(o, -Math.sin(el)), b = c.clone().addScaledVector(d, 0.1), s = U(13, i) < 0.5 ? 1 : -1, side = new Vector3().crossVectors(d, up), roll = 0.2 + 0.35 * curlUp;
-    crown.arm(curve([b, b.clone().addScaledVector(d, ll * 0.42).addScaledVector(side, 0.05 * s), b.clone().addScaledVector(d, ll * 0.8).addScaledVector(up, ll * 0.12), b.clone().addScaledVector(d, ll * 0.94).addScaledVector(up, ll * roll), b.clone().addScaledVector(d, ll * 0.82).addScaledVector(up, ll * (roll + 0.1))], 26), up, { r, pinnules: 58, long: 0.2 + 0.07 * P.ribs, phase: a * 2, move: up.clone().multiplyScalar(0.1), joints: 24, sides: 7, lift: 0.15 });
+    const a = i * 2.399 + 0.2 * U(11, i), k = (i + 0.5) / arms, o = V(Math.cos(a), 0, Math.sin(a)), el = lerp(low, 1.3, k), ll = l * (0.8 + 0.35 * U(12, i)), d = o.clone().multiplyScalar(Math.cos(el)).add(V(0, Math.sin(el), 0)), up = V(0, 1, 0).multiplyScalar(Math.cos(el)).addScaledVector(o, -Math.sin(el)), b = c.clone().addScaledVector(d, 0.1), s = U(13, i) < 0.5 ? 1 : -1, side = new Vector3().crossVectors(d, up), roll = 0.2 + 0.35 * curlUp;
+    crown.arm(curve([b, b.clone().addScaledVector(d, ll * 0.42).addScaledVector(side, 0.05 * s), b.clone().addScaledVector(d, ll * 0.8).addScaledVector(up, ll * 0.12), b.clone().addScaledVector(d, ll * 0.94).addScaledVector(up, ll * roll), b.clone().addScaledVector(d, ll * 0.82).addScaledVector(up, ll * (roll + 0.1))], 26), up, { r, pinnules: 58, long: 0.2 + 0.07 * P.ribs, phase: turnOf(i), move: up.clone().multiplyScalar(0.15), joints: 24, sides: 7, lift: 0.15 });
   }
   crown.finish();
-  rooted(parts, 0.3, 1.6, 0.8);
+  loose(parts, c, 0.2, 1.4, 0.9);
+  drift(parts, U, 0.55);
   return { soft: 'mantle', hard: 'stereom', scale: 0.4, hardScale: 0.2, print: 0, stain: 0.35, relief: 0.8, rate: 1.1 };
 }
 
 function cup({ P, U, parts }: Make): Made {
-  // A camerate of the Carboniferous: a great plated cup, a spiny tube on top, arms like a cage.
-  parts.push(perch(0.42, Math.floor(U(1) * 97), 0.45));
-  const L = 0.8 + 0.7 * P.tall, r = 0.07 + 0.02 * P.size, R = 0.3 + 0.13 * P.size, H = R * (1.2 + 0.7 * U(2)), bend = 0.25 * (U(3) - 0.5);
-  const st = stalk(parts, curve([V(0, 0.1, 0), V(bend, L * 0.5, 0), V(bend * 0.6, L, 0)], 20), { r, joints: 26, star: 0, node: 4, cirri: 0, long: 0, flare: 0.3 }), top = st.frame(1), T = top.tangent;
-  parts.push(calyx(top.point.clone().addScaledVector(T, -0.04), T, R, H, 3 + Math.floor(2 * U(4)), 0.12, 90));
+  // A great plated cup, a spiny tube on top, arms like a cage. Scyphocrinites hangs head down from a
+  // chambered float; Marsupites has no stalk at all and closes its cup into a ball.
+  const float = U(7) < 0.5, L = float ? 0.55 + 0.75 * P.tall : 0, r = 0.07 + 0.02 * P.size, R = 0.3 + 0.13 * P.size, H = R * (1.2 + 0.7 * U(2)), bend = 0.25 * (U(3) - 0.5);
+  let top = { point: V(0, 0, 0), tangent: V(0, 1, 0), dorsal: V(1, 0, 0), side: V(0, 0, 1) };
+  if (float) {
+    const B = 0.26 + 0.16 * U(8), rooms = 4 + Math.floor(3 * U(9)), room = (a: number) => Math.abs(Math.cos((a * rooms) / 2));
+    top = stalk(parts, curve([V(0, B * 0.15, 0), V(bend, -L * 0.5, 0), V(bend * 0.6, -L, 0)], 20), { r: r * 0.7, joints: 26, star: 0, node: 4, cirri: 0, long: 0, flare: 0.5 }).frame(1);
+    parts.push(turned({
+      base: V(0, 0, 0), axis: V(0, 1, 0), rows: 48, sides: 96, thick: B * 0.7,
+      ring: (u, a, q) => { const t = u * Math.PI, s = Math.sin(t), m = room(a) ** 0.5; q[0] = B * s ** 0.85 * (1 + 0.2 * s * (m - 0.6)); q[1] = B * (0.85 - 0.95 * Math.cos(t) + 0.12 * s * m); },
+      paint: (u, a, _s, p) => { const m = room(a), tile = Math.sin(u * 46) * Math.sin(a * 17 + 2 * Math.floor(u * 7.3)); p.shell = 1; p.hollow = 0.75 * (1 - ease(0, 0.4, m)); p.mark = 0.55 * ease(0.1, 0.8, tile) + 0.3 * (1 - u); p.pale = 0.6 * ease(0.1, 0.7, -tile) * m; },
+    }));
+  }
+  const T = top.tangent;
+  parts.push(calyx(top.point.clone().addScaledVector(T, -0.04), T, R, H, 3 + Math.floor(2 * U(4)), 0.12, 90, !float));
+  if (!float) hooks(parts, top.point.clone().addScaledVector(T, 0.03), T.clone().negate(), { n: 14, long: 0.3 + 0.25 * P.fringe, r: 0.018, ring: R * 0.3, U });
   const lip = top.point.clone().addScaledVector(T, H * 1.0), tube = 0.35 + 0.6 * U(5);
   parts.push(limb({ points: [lip.clone().addScaledVector(T, -0.1), lip.clone().addScaledVector(T, tube * 0.5), lip.clone().addScaledVector(T, tube)], rows: 60, sides: 40, r: (u) => R * (0.62 * (1 - u) ** 0.8 + 0.16), form: (u, a) => 1 + 0.13 * Math.max(0, Math.cos(u * TAU * 9)) * Math.max(0, Math.cos(8 * a + Math.floor(u * 9) * Math.PI)), paint: (u, a, _s, p) => { const k = Math.max(0, Math.cos(u * TAU * 9)) * Math.max(0, Math.cos(8 * a + Math.floor(u * 9) * Math.PI)); p.shell = 1; p.pale = 0.8 * k; p.mark = 0.5 * (1 - k); p.hollow = 0.45 * (1 - k); p.tip = 0.6 * ease(0.9, 1, u); } }));
   const crown = new Crown(parts, { bands: 2 + Math.floor(4 * U(6)), pinR: 0.0125 }), arms = 10 + 2 * Math.floor(P.count * 4.999), l = 0.9 + 0.6 * P.reach;
-  for (let i = 0; i < arms; i++) { const a = ((i + 0.5) / arms) * TAU, o = top.dorsal.clone().multiplyScalar(Math.cos(a)).addScaledVector(top.side, Math.sin(a)), b = lip.clone().addScaledVector(T, -H * 0.08).addScaledVector(o, R * 0.98), w = 0.18 + 0.4 * P.flare; crown.arm(curve([b, b.clone().addScaledVector(o, l * w).addScaledVector(T, l * 0.2), b.clone().addScaledVector(o, l * (w + 0.16)).addScaledVector(T, l * 0.62), b.clone().addScaledVector(o, l * w * 0.75).addScaledVector(T, l)], 20), o.clone().multiplyScalar(-1), { r: 0.034, pinnules: 46, long: 0.2, phase: a, move: o.clone().multiplyScalar(0.035), joints: 22, taper: 0.6, lift: 0.5 }); }
+  for (let i = 0; i < arms; i++) { const a = ((i + 0.5) / arms) * TAU, o = top.dorsal.clone().multiplyScalar(Math.cos(a)).addScaledVector(top.side, Math.sin(a)), b = lip.clone().addScaledVector(T, -H * 0.08).addScaledVector(o, R * 0.98), w = 0.18 + 0.4 * P.flare; crown.arm(curve([b, b.clone().addScaledVector(o, l * w).addScaledVector(T, l * 0.2), b.clone().addScaledVector(o, l * (w + 0.16)).addScaledVector(T, l * 0.62), b.clone().addScaledVector(o, l * w * 0.75).addScaledVector(T, l)], 20), o.clone().multiplyScalar(-1), { r: 0.034, pinnules: 46, long: 0.2, phase: turnOf(i), move: o.clone().multiplyScalar(0.09), joints: 22, taper: 0.6, lift: 0.5 }); }
   crown.finish();
-  rooted(parts, 0.15, 2.2, 0.7);
+  loose(parts, top.point, 0.3, 1.8, 0.7);
+  drift(parts, U, float ? 0.12 : 0.45);
   return { soft: 'mantle', hard: 'stereom', scale: 0.4, hardScale: 0.28, print: 0.05, stain: 0.55, relief: 1.1, rate: 0.8 };
 }
 
 function bud({ P, U, parts }: Make): Made {
   // Pentremites and its kin: a closed bud with five petals, and a brush of hair-fine arms from their edges.
-  parts.push(perch(0.46, Math.floor(U(1) * 97), 0.42));
-  const n = 1 + Math.floor(P.count * 2.999), brush: Stem[] = [], pack: number[] = [];
-  for (let i = 0; i < n; i++) {
-    const a0 = U(2) * TAU + (i / n) * TAU, o = V(Math.cos(a0), 0, Math.sin(a0) * 0.7), s = i ? 0.62 + 0.25 * U(10, i) : 1, L = (0.65 + 0.7 * P.tall) * s, r = 0.034 * s, k = n > 1 ? 0.75 : 0;
-    const st = stalk(parts, curve([o.clone().multiplyScalar(0.12 * k).setY(0.1), o.clone().multiplyScalar(0.35 * k).setY(L * 0.55), o.clone().multiplyScalar(0.72 * k).setY(L)], 18), { r, joints: 34, star: 0, node: 0, cirri: 0, long: 0 }), top = st.frame(1), T = top.tangent, R = (0.24 + 0.1 * P.size) * s, H = R * (1.9 + 0.8 * U(3));
+  // One bud, a short tail under it.
+  // Closed like a brush, or open like a daisy; round, or drawn out into a star.
+  const open = U(4), corner = 0.04 + 0.26 * U(5) ** 1.5, brush: Stem[] = [];
+  {
+    const s = 1.35, L = 0.35 + 0.95 * P.tall, r = 0.05, h = (U(2) - 0.5) * 2.4;
+    const st = stalk(parts, curve([V(h * 0.5 * L, -L * (0.95 - 0.3 * Math.abs(h)), 0.1 * h), V(h * 0.3 * L, -L * 0.72, 0.06), V(0, -L * 0.3, 0), V(0, 0, 0)], 22), { r, joints: 20 + Math.round(16 * P.tall), star: 0, node: 4, cirri: 4, long: 0.16 + 0.16 * P.fringe, tail: true }), top = st.frame(1), T = top.tangent, R = (0.24 + 0.1 * P.size) * s, H = R * (1.25 + 1.5 * U(3));
     const petal = (u: number, a: number) => { const f = (((a / TAU) * 5) % 1 + 1.5) % 1 - 0.5, w = 0.16 * ease(0.2, 0.75, u) * (1 - 0.45 * ease(0.8, 1, u)); return { edge: bump(Math.abs(f) - w, 0.03) * ease(0.2, 0.3, u), in: Math.abs(f) < w ? 1 : 0, f, w }; };
     parts.push(turned({
       base: top.point.clone().addScaledVector(T, -0.02), axis: T, dorsal: top.dorsal, rows: 70, sides: 110, thick: R * 0.6,
-      ring: (u, a, q) => { const e = petal(u, a); q[0] = R * Math.sin(Math.PI * clamp01(0.04 + 0.93 * u) ** 0.88) ** 0.85 * (1 + 0.05 * Math.cos(5 * a + Math.PI) - 0.07 * e.in + 0.03 * e.edge + 0.012 * Math.sin(u * 150) * e.in); q[1] = H * u; },
+      ring: (u, a, q) => { const e = petal(u, a); q[0] = R * Math.sin(Math.PI * clamp01(0.04 + 0.93 * u) ** 0.88) ** 0.85 * (1 + corner * Math.cos(5 * a + (corner > 0.12 ? 0 : Math.PI)) * Math.sin(Math.PI * u) - 0.07 * e.in + 0.03 * e.edge + 0.012 * Math.sin(u * 150) * e.in); q[1] = H * u; },
       paint: (u, a, _s, p) => { const e = petal(u, a); p.shell = 1; p.pale = 0.8 * e.edge; p.tip = 0.75 * e.in * (0.55 + 0.45 * Math.sin(u * 150)); p.mark = 0.65 * (1 - e.in) * (0.4 + 0.6 * ease(-0.4, 0.8, Math.sin(u * 34))); p.hollow = 0.4 * e.in + 0.4 * bump(Math.abs(e.f) - 0.5, 0.02); p.deep = 0.7 * ease(0.96, 1, u); },
     }));
-    const m = Math.round(34 - 6 * (n - 1)), l = (0.5 + 0.55 * P.reach) * s, body = parts[parts.length - 1];
-    for (let f = 0; f < 5; f++) for (const z of [-1, 1]) for (let j = 0; j < m; j++) { const u = 0.32 + 0.64 * (j / m), w = 0.16 * ease(0.2, 0.75, u) * (1 - 0.45 * ease(0.8, 1, u)), a = ((f + z * w) / 5) * TAU, q = body.sample(u, a, { ...EMPTY }), p = V(q.px, q.py, q.pz), nn = V(q.nx, q.ny, q.nz), ll = l * (0.7 + 0.45 * U(20 + f, j)); brush.push({ from: p, via: p.clone().addScaledVector(nn, ll * (0.28 + 0.25 * P.flare)).addScaledVector(T, ll * 0.45), to: p.clone().addScaledVector(nn, ll * (0.3 + 0.45 * P.flare)).addScaledVector(T, ll * 1.0), r: 0.0088 * s, phase: a * 2 + u * 4 + i }); pack.push(u); }
+    const m = 34, l = (0.5 + 0.55 * P.reach) * s, body = parts[parts.length - 1];
+    for (let f = 0; f < 5; f++) for (const z of [-1, 1]) for (let j = 0; j < m; j++) { const u = 0.32 + 0.64 * (j / m), w = 0.16 * ease(0.2, 0.75, u) * (1 - 0.45 * ease(0.8, 1, u)), a = ((f + z * w) / 5) * TAU, q = body.sample(u, a, { ...EMPTY }), p = V(q.px, q.py, q.pz), nn = V(q.nx, q.ny, q.nz), ll = l * (0.7 + 0.45 * U(20 + f, j)); brush.push({ from: p, via: p.clone().addScaledVector(nn, ll * (0.25 + 0.4 * open)).addScaledVector(T, ll * (0.45 - 0.1 * open)), to: p.clone().addScaledVector(nn, ll * (0.2 + 0.85 * open)).addScaledVector(T, ll * (1 - 0.75 * open * open)), r: 0.0088 * s, phase: turnOf(f) + u * 4 }); }
   }
   parts.push(thicket(brush, { rows: 6, sides: 4, sway: 0.09, r: (q) => (1.15 - 0.6 * q) * (0.9 + 0.2 * Math.sin(q * 50)), paint: (q, _a, _k, p) => { p.shell = 1; p.pale = 0.6 * (1 - q); p.tip = 0.7 * q; p.thin = 0.5; } }));
-  rooted(parts, 0.15, 2);
+  loose(parts, V(0, 0.2, 0), 0.25, 1.5);
+  drift(parts, U, 0.4);
   return { soft: 'mantle', hard: 'stereom', scale: 0.4, hardScale: 0.28, print: 0.05, stain: 0.45, relief: 0.9, rate: 0.9 };
 }
 const EMPTY = { px: 0, py: 0, pz: 0, nx: 0, ny: 0, nz: 0, cx: 0, cy: 0, cz: 0, tx: 0, ty: 0, tz: 0, ax: 0, ay: 0, az: 0, r: 0, lu: 0, la: 0, f: 0, k: 0, g: 0, part: 0, free: 0 } as unknown as import('../parts').SurfaceSample;
 
 function fist({ P, U, parts }: Make): Made {
-  // Holopus: no stalk, the cup is cemented to the rock and ten thick arms close over it like fingers.
-  parts.push(perch(0.62, Math.floor(U(1) * 97), 0.5));
-  const n = 1 + Math.floor(P.count * 2.6), crown = new Crown(parts, { bands: 0.001, pinR: 0.017, pinRows: 4 });
-  for (let i = 0; i < n; i++) {
-    const a0 = U(2) * TAU + (i / n) * TAU, s = (i ? 0.55 + 0.25 * U(10, i) : n > 1 ? 0.85 : 1.1) * (0.85 + 0.3 * P.size), b = V(Math.cos(a0), 0, Math.sin(a0) * 0.8).multiplyScalar(n > 1 ? 0.36 : 0).setY(0.2), T = V(Math.cos(a0) * 0.35 * (n > 1 ? 1 : 0.4), 1, 0.35 + 0.3 * Math.sin(a0)).normalize(), R = 0.34 * s, H = (0.45 + 0.4 * P.tall) * s, grip = 0.35 + 0.65 * U(11, i);
+  // The fingers of Holopus on the winged cup of Roveacrinus, a crinoid that lived in open water.
+  const wings = 0.12 + 0.5 * U(12), keel = 5 * (U(13) < 0.3 ? 2 : 1), crown = new Crown(parts, { bands: 0.001, pinR: 0.017, pinRows: 4 });
+  {
+    const s = 1.1 * (0.85 + 0.3 * P.size), b = V(0, 0, 0), T = V(0, 1, 0), R = 0.34 * s, H = (0.45 + 0.5 * P.tall) * s, grip = 0.2 + 0.8 * U(11);
     const x = V(1, 0, 0).addScaledVector(T, -T.x).normalize(), y = new Vector3().crossVectors(T, x);
     parts.push(turned({
       base: b, axis: T, dorsal: x, rows: 44, sides: 80, thick: R * 0.6,
-      ring: (u, a, q) => { const t = Math.min(u / 0.85, 1), k = clamp01((u - 0.85) / 0.15), knob = Math.max(0, Math.sin(a * 7 + 2 * Math.sin(u * 9)) * Math.sin(u * 23)); q[0] = R * (1.15 - 0.42 * Math.sin(Math.PI * Math.min(t * 1.1, 1)) + 0.12 * t) * (1 + 0.07 * knob + 0.03 * Math.cos(10 * a) * t) * (1 - 0.75 * k); q[1] = H * t - H * 0.35 * k; },
+      ring: (u, a, q) => { const t = Math.min(u / 0.85, 1), k = clamp01((u - 0.85) / 0.15), knob = Math.max(0, Math.sin(a * 7 + 2 * Math.sin(u * 9)) * Math.sin(u * 23)); q[0] = R * (0.06 + 0.98 * Math.sin((t * Math.PI) / 2) ** 0.8) * (1 + 0.07 * knob + 0.03 * Math.cos(10 * a) * t + wings * Math.abs(Math.cos((keel * a) / 2)) ** 14 * bump(t - 0.55, 0.3)) * (1 - 0.75 * k); q[1] = H * t - H * 0.35 * k; },
       paint: (u, a, _s, p) => { const knob = Math.max(0, Math.sin(a * 7 + 2 * Math.sin(u * 9)) * Math.sin(u * 23)); p.shell = 1; p.pale = 0.75 * ease(0.4, 0.9, knob); p.mark = 0.6 * (1 - knob) * ease(0.1, 0.5, u); p.deep = 0.8 * ease(0.88, 1, u) + 0.3 * (1 - ease(0, 0.25, u)); p.hollow = 0.3 * (1 - knob); },
     }));
     for (let j = 0; j < 10; j++) {
       const a = ((j + 0.5) / 10) * TAU, o = x.clone().multiplyScalar(Math.cos(a)).addScaledVector(y, Math.sin(a)), l = s * (0.95 + 0.4 * P.reach) * (j % 2 ? 0.93 : 1.05), q = b.clone().addScaledVector(T, H * 0.92).addScaledVector(o, R * 0.76), pts: Vector3[] = [q], d = o.clone().multiplyScalar(0.9).addScaledVector(T, 0.8).normalize(), ax = new Vector3().crossVectors(o, T), p = q.clone();
       for (let k = 1; k <= 26; k++) { const t = k / 26; d.applyAxisAngle(ax, (0.7 + grip * 4.4 * t ** 1.3) / 26); p.addScaledVector(d, (l / 26) * (1.25 - 0.6 * t)); pts.push(p.clone()); }
       const thick = R * 0.235, bones = 13;
-      parts.push(limb({ points: pts, dorsal: o, rows: 60, sides: 14, r: (u) => thick * (1.05 - 0.7 * u), oval: [0.85, 1.1], form: (u, c) => 0.82 + 0.28 * Math.abs(Math.sin(u * bones * Math.PI)) ** 0.6 + 0.07 * Math.cos(3 * c) * Math.sin(u * bones * TAU), paint: (u, c, _s, w) => { const e = Math.abs(Math.sin(u * bones * Math.PI)); w.shell = 1; w.hollow = 0.6 * (1 - ease(0, 0.5, e)); w.mark = 0.6 * ease(0.2, 0.8, Math.cos(c)) * e; w.pale = 0.6 * ease(0.8, 1, e) * ease(0.4, 1, Math.cos(c)); const m = 0.05 * s * u * u; w.fx = -o.x * m; w.fy = m * 0.4; w.fz = -o.z * m; w.phase = i * 2 + j * 0.2; } }));
-      crown.arm(pts.map((v) => v.clone()), o.clone().multiplyScalar(-1), { r: thick * 0.5, pinnules: 30, long: 0.17 * s, phase: i * 2 + j * 0.2 + 1.6, move: o.clone().multiplyScalar(-0.05 * s), joints: 8, lift: 1.1, sides: 5 });
+      parts.push(limb({ points: pts, dorsal: o, rows: 60, sides: 14, r: (u) => thick * (1.05 - 0.7 * u), oval: [0.85, 1.1], form: (u, c) => 0.82 + 0.28 * Math.abs(Math.sin(u * bones * Math.PI)) ** 0.6 + 0.07 * Math.cos(3 * c) * Math.sin(u * bones * TAU), paint: (u, c, _s, w) => { const e = Math.abs(Math.sin(u * bones * Math.PI)); w.shell = 1; w.hollow = 0.6 * (1 - ease(0, 0.5, e)); w.mark = 0.6 * ease(0.2, 0.8, Math.cos(c)) * e; w.pale = 0.6 * ease(0.8, 1, e) * ease(0.4, 1, Math.cos(c)); const m = 0.09 * s * u * u; w.fx = -o.x * m; w.fy = m * 0.4; w.fz = -o.z * m; w.phase = turnOf(j); } }));
+      crown.arm(pts.map((v) => v.clone()), o.clone().multiplyScalar(-1), { r: thick * 0.5, pinnules: 30, long: 0.17 * s, phase: turnOf(j) + 1.6, move: o.clone().multiplyScalar(-0.09 * s), joints: 8, lift: 1.1, sides: 5 });
     }
   }
   crown.finish();
-  rooted(parts, 0.2, 2, 0.12);
+  hooks(parts, V(0, 0.04, 0), V(0, -1, 0), { n: 12, long: 0.26 + 0.3 * P.fringe, r: 0.021, ring: 0.06, U });
+  loose(parts, V(0, 0.3, 0), 0.4, 1.8, 0.4);
+  drift(parts, U, 0.6);
   return { soft: 'mantle', hard: 'stereom', scale: 0.4, hardScale: 0.32, print: 0.1, stain: 0.6, relief: 1.2, rate: 0.5 };
+}
+
+/** The pose it drifts in: the crown leans at most `most` towards the eye or away, more to the side. */
+function drift(parts: Part[], U: Make['U'], most: number) {
+  const a = U(95) * TAU;
+  tilted(parts, most * (0.35 + 0.65 * U(96)), V(Math.cos(a) * 0.8 + 0.5, 0, Math.sin(a)).normalize());
 }
 
 const MAKE: Record<Form, (m: Make) => Made> = { lily, feather: featherStar, cup, bud, fist };
@@ -202,7 +242,7 @@ export function crinoid(genome: Genome, pk: number): Plan {
   const U = (i: number, j = 0) => unitAt(pk, 800 + i, j), form = FORMS[Math.floor(U(0) * FORMS.length)], parts: Part[] = [];
   const made = MAKE[form]({ P: genome.plan, U: (i, j) => U(10 + i, j), parts });
   return {
-    kind: 'frond', mode: 'rooted', body: new Body(parts, { origin: V(0, 3, 0), dir: V(0, -1, 0), length: 3.2 }), zones: BARE, zoneAt: bare, rings: [], frills: [], budget: 200, room: false,
+    kind: 'frond', mode: 'drift', body: new Body(parts, { origin: V(0, 1.4, 0), dir: V(0, -1, 0), length: 3 }), zones: BARE, zoneAt: bare, rings: [], frills: [], budget: 200, room: false,
     family: `crinoid ${form}`, oddity: form, tissue: { ...made, dye: dyed(DYES[form], U(1), [U(2), U(3)], 0.2) },
   };
 }

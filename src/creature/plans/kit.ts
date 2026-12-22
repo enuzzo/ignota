@@ -233,6 +233,15 @@ export function rooted(parts: Part[], from: number, height: number, most = 1): v
   }
 }
 
+/** Freedom by distance from the heart of a floating animal: the tips give to the water, the middle holds. */
+export function loose(parts: Part[], heart: Vector3, from: number, reach: number, most = 1): void {
+  for (const part of parts) {
+    const free = (s: SurfaceSample) => most * clamp01((Math.hypot(s.cx - heart.x, s.cy - heart.y, s.cz - heart.z) - from) / reach) ** 0.8, site = part.site!, sample = part.sample;
+    part.site = (u, a, s) => { site(u, a, s); s.f = free(s); };
+    part.sample = (u, a, s) => { sample(u, a, s); s.f = free(s); return s; };
+  }
+}
+
 /** Long threads with waves that travel down them: tentacles that trail in the water. */
 export function trails(stems: Stem[], o: { rows?: number; sides?: number; oval?: [number, number]; waves?: number; swing?: number; r?(q: number, k: number): number; paint(q: number, a: number, k: number, p: Paint): void }): Part {
   const side = stems.map((s, k) => { const [x, y] = basis(new Vector3().subVectors(s.to, s.from).normalize()); return x.clone().multiplyScalar(Math.cos(k * 2.4)).addScaledVector(y, Math.sin(k * 2.4)).multiplyScalar((o.swing ?? 0.05) * s.from.distanceTo(s.to)); });
