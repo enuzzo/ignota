@@ -64,3 +64,25 @@ frame 800 px high, the sharp depth is 19 units for the whole tank, 2.6 as soon a
 60 fps stays, on both backends, with the richest community on screen: bench before and after. No new dependency.
 No text that explains the interface. Touch and mouse are equals. Small commits to main after each verified step.
 One GPU job at a time, through `/tmp/ignota-bench.lock`. The owner judges on SCEGLI pages with pictures or video.
+
+## Next: a collection of tanks
+
+Owner, 2026-12-22: once the round above is done, look for other freshwater aquariums in the manner of Takashi Amano,
+understand their rules of composition and recreate them. About ten freshwater tanks, four or five marine ones, and as
+many Ignota tanks as we like, now that the invented species can live there. Today there are three, one and five.
+
+Order: the round above, then this one, then the explainer page.
+
+1. **Rules before tanks.** Study aquascaping from its sources and from many photographs, and write
+   `docs/AQUASCAPING.md` with the links: where the focal point sits, concave, convex and triangular profiles, stone
+   groups and their hierarchy, grain and direction of stone and wood, open sand and paths, planting in layers, leaf
+   size and depth, empty space, how the choice of fish completes the picture. Each rule is one we can check on ours.
+2. **Our own compositions.** The rules and the spirit are studied. No single published layout is copied stone by
+   stone, and photographs found on the way never enter the repo.
+3. **Different at thumbnail size.** Every tank has its own silhouette, light, material and mood, and its own community
+   of fish. Two that read alike from afar become one.
+4. **Marine tanks** follow real places in the sea in the same way: not four versions of one coral mound.
+5. **Ignota tanks** need not be twins of natural ones. They start from the approved animals and from
+   [who anchors and who floats](CREATURES-ROUND.md), with a composition as strict as the natural ones.
+6. **Sketch, choose, build.** Quick views of more tanks than needed go on a SCEGLI page. Only the chosen ones are finished.
+7. One tank loads at a time: 60 fps for each, and the first load must not grow with the number of tanks.
