@@ -116,6 +116,8 @@ class Colony {
   private faces: number[] = [];
   private seam: number[] = [];
   private columns: number[] = [];
+  // Chroma of the colony being built. Healthy ones keep theirs through age and algae.
+  vivid = 0.86;
 
   vertex(p: Vector3, c: Color, light: number, u: number, v: number, flex = 0, attachment?: Vector3, seed = 0) {
     if (attachment) this.columns.push(attachment.x, attachment.y, attachment.z, seed);
@@ -125,8 +127,8 @@ class Colony {
     const patch = unitAt(4177, Math.round(p.x * 5) + 64, (Math.round(p.y * 5) + 32) * 64 + Math.round(p.z * 5) + 32) * 0.16;
     const x = Math.min(1, Math.max(0, (0.66 + patch - light) / 0.42));
     const dead = flex && !attachment ? 0 : 0.78 * x * x * (3 - 2 * x);
-    const grey = 0.3 * c.r + 0.59 * c.g + 0.11 * c.b, keep = (1 - dead) * 0.86;
-    const mix = (v: number, old: number) => (v * keep + (1 - dead) * 0.14 * grey + dead * old) * light;
+    const grey = 0.3 * c.r + 0.59 * c.g + 0.11 * c.b;
+    const mix = (v: number, old: number) => ((1 - dead) * Math.max(0, grey + (v - grey) * this.vivid) + dead * old) * light;
     this.pigment.push(mix(c.r, 0.3), mix(c.g, 0.25), mix(c.b, 0.21), flex);
     this.uv.push(u, v);
   }
@@ -228,7 +230,7 @@ class Colony {
       const tone = color.rgb.dot(vec3(0.3, 0.59, 0.11));
       const tissue = mix(vec3(tone).mul(vec3(1.06, 0.98, 0.84)), color.rgb, smoothstep(0.3, 0.56, crust.g).mul(0.6).add(0.72))
         .mul(detail.b.mul(2))
-        .mul(cups.r.mul(1.3).add(0.42))
+        .mul(cups.r.mul(1.02).add(0.54))
         .mul(age);
       // Symbiotic algae tan the tissue in drifts, and thin out towards new growth.
       const tan = smoothstep(0.42, 0.66, broad.g).mul(0.44);
@@ -586,7 +588,14 @@ export function makeCoral(): Group {
     soft = new Colony(),
     maze = new Colony(),
     branches = new Colony();
-  acropora(hard, -2.6, -1.08, 1.03, 0.94, '#ee6d77', '#ffe1db', 184, 41, 'brush');
+  // A few colonies are in full colour among older, duller neighbours.
+  const vivid = (bed: Colony, chroma: number, grow: () => void) => {
+    const usual = bed.vivid;
+    bed.vivid = chroma;
+    grow();
+    bed.vivid = usual;
+  };
+  vivid(hard, 1.2, () => acropora(hard, -2.6, -1.08, 1.03, 0.94, '#ee6d77', '#ffe1db', 184, 41, 'brush'));
   acropora(hard, -3.9, -0.72, 0.82, 0.035, '#536878', '#c3e7e5', 354, 28, 'horn');
   acropora(hard, 2.39, -0.97, 1.18, 0.47, '#b06a30', '#fff1bd', 817, 48, 'table');
   acropora(hard, 3.92, -0.51, 0.79, -0.36, '#c03250', '#ffd1d1', 362, 32, 'brush');
@@ -600,18 +609,18 @@ export function makeCoral(): Group {
   fingers(hard, -4.79, -0.09, 0.82, 1.04, '#453869', '#bfa4df', 67);
   fingers(hard, 4.77, 0.04, 0.83, 0.91, '#625630', '#e8e8ac', 68);
   fingers(hard, 4.56, 0.24, 0.56, 0.83, '#743437', '#fb998a', 69);
-  plates(hard, -2.7, 0.65, 0.98, '#cf7a78', '#ffe5c2');
+  vivid(hard, 1.08, () => plates(hard, -2.7, 0.65, 0.98, '#d6728a', '#ffe2cf'));
   plates(hard, 2.93, 0.65, 0.83, '#8b7c8f', '#dbf5e1');
   brain(maze, -3.76, 0.56, 0.49, '#756069', '#d7ebe0');
   brain(maze, -0.93, 0.85, 0.39, '#705266', '#ce9cee');
-  brain(maze, 0.29, 0.85, 0.44, '#9b6878', '#44d8ee');
+  vivid(maze, 1.3, () => brain(maze, 0.29, 0.85, 0.44, '#9b6878', '#44d8ee'));
   brain(maze, 3.85, 0.48, 0.37, '#436140', '#b2da5b');
   tuft(soft, 1.5, 0.67, 0.87, '#702e48', '#ffb7ac', 1, true);
-  tuft(soft, -2.18, 0.22, 0.69, '#2b3646', '#6ea3cf', 2);
-  tuft(soft, -0.36, 0.13, 0.51, '#24505a', '#62cdb6', 3);
+  vivid(soft, 1.15, () => tuft(soft, -2.18, 0.22, 0.69, '#283950', '#62aae8', 2));
+  vivid(soft, 1.15, () => tuft(soft, -0.36, 0.13, 0.51, '#1b5663', '#55e0ca', 3));
   tuft(soft, 1.1, 0.1, 0.55, '#4d5068', '#b9cdd6', 4);
-  tuft(soft, 2.61, 0.05, 0.56, '#2d4058', '#6db0c4', 5);
-  tuft(soft, 4.73, 0.78, 0.45, '#27494c', '#76bfa4', 6);
+  vivid(soft, 1.1, () => tuft(soft, 2.61, 0.05, 0.56, '#2a4160', '#62bfe2', 5));
+  vivid(soft, 1.1, () => tuft(soft, 4.73, 0.78, 0.45, '#234c52', '#66d2b2', 6));
   tuft(soft, -4.76, 0.76, 0.45, '#38425b', '#e2ccb4', 7);
   tuft(soft, -1.53, 0.55, 0.44, '#463651', '#ffdcf4', 8);
   fan(branches, -0.59, -1.19, 1.49, 472);
