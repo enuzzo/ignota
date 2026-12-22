@@ -47,7 +47,7 @@ const greens: Place['moss'] = [oklch(0.66, 0.14, 128), oklch(0.6, 0.12, 105), ok
 export const PLACES: Record<PlaceName, Place> = {
   // Late sun through a wood: warm, from behind.
   glade: {
-    rig: 'B', backdrop: {}, light: { fill: 1.15, environment: 0.5, backLight: 4 }, surface: 'moss', relief: 0.05, detail: 0.05, soil: { moss: '#56682c', tip: '#a3ad58', dry: '#7d7440' }, moss: greens, carpet: { shoots: 6000 },
+    rig: 'B', backdrop: {}, light: { fill: 1.15, environment: 0.5, backLight: 4 }, surface: 'moss', relief: 0.05, detail: 0.05, soil: { moss: '#56682c', tip: '#a3ad58', dry: '#7d7440', peat: '#2a2417' }, moss: greens, carpet: { shoots: 6000 },
     sky: '#e6d8a0', floor: '#22300f', dark: false, wind: 1, litter: { share: 0.12, colours: ['#6b4423', '#8a5a2a', '#4d331f'] },
   },
   // White autumn fog among birches, a floor of orange leaves.
@@ -75,7 +75,7 @@ export const PLACES: Record<PlaceName, Place> = {
     rig: 'A', surface: 'moss', relief: 0.05, detail: 0.05,
     light: { keyFrom: new Vector3(-3, 7, -1.5), keyLight: 6, keyColour: '#e4fbf0', backFrom: new Vector3(3, 4, -5), backLight: 2.2, sky: '#a8d6c6', bounce: '#2c4a28', fill: 1.05, environment: 0.62, low: '#0d2a18', high: '#5fa088' },
     backdrop: { plate: rain, plateLift: 0.04, low: '#0f2c1a', high: '#6cab94' },
-    soil: { moss: '#3c6a36', tip: '#86b56a', wet: 0.9 }, foliage: ['#06170c', '#14401f', '#2f7a3a', '#7fc09a'],
+    soil: { moss: '#3c6a36', tip: '#86b56a', peat: '#262317', wet: 0.9 }, foliage: ['#06170c', '#14401f', '#2f7a3a', '#7fc09a'],
     moss: [oklch(0.64, 0.15, 140), oklch(0.6, 0.13, 124), oklch(0.4, 0.1, 30), oklch(0.36, 0.02, 160), oklch(0.18, 0.025, 80)],
     carpet: { shoots: 7000 }, sky: '#b9e6d6', floor: '#0c2413', dark: false, wind: 0.35,
   },
@@ -113,7 +113,7 @@ export const PLACES: Record<PlaceName, Place> = {
   // Flat bright day under leaves, no direction: the picture of a field guide.
   overcast: {
     rig: 'A', surface: 'moss', relief: 0.05, detail: 0.05, backdrop: { low: '#38472a', high: '#b4c2a2' },
-    light: { keyFrom: new Vector3(3, 7, 3), keyLight: 6.2, backFrom: new Vector3(-2, 4, -6), backLight: 2.4, fill: 1.15, environment: 0.7 }, soil: { moss: '#56682c', tip: '#a3ad58', dry: '#7d7440' },
+    light: { keyFrom: new Vector3(3, 7, 3), keyLight: 6.2, backFrom: new Vector3(-2, 4, -6), backLight: 2.4, fill: 1.15, environment: 0.7 }, soil: { moss: '#56682c', tip: '#a3ad58', dry: '#7d7440', peat: '#2a2417' },
     moss: greens, carpet: { shoots: 6500 }, sky: '#dfe8ea', floor: '#27351a', dark: false, wind: 0.6,
   },
 };
