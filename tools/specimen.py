@@ -80,9 +80,41 @@ def fan(alpha):
     return base, half, rays, (xs.min() - 6, ys.min() - 6, x1 + 7, ys.max() + 7)
 
 
+def fanned(fin, alpha):
+    """Fin landmarks as written, or {base, tip, count}: two polylines, trimmed here to the true margin."""
+    if isinstance(fin, list): return fin
+    n = fin.get('count', 14)
+    def at(line, f):
+        line = np.array(line, float); q = f * (len(line) - 1); i = min(len(line) - 2, int(q))
+        return line[i] + (line[i + 1] - line[i]) * (q - i)
+    ribs = []
+    for f in np.linspace(0, 1, n):
+        root, tip = at(fin['base'], f), at(fin['tip'], f)
+        steps = np.linspace(.6, 1.22, 160)
+        line = root + (tip - root) * steps[:, None]
+        x, y = np.clip(line[:, 0].round().astype(int), 0, W - 1), np.clip(line[:, 1].round().astype(int), 0, H - 1)
+        seen = alpha[y, x] > .12
+        # Stop at the first real gap: beyond it lies another fin.
+        end, void = 0, 0
+        for i, hit in enumerate(seen):
+            void = 0 if hit else void + 1
+            if hit: end = i
+            if void > 14: break
+        margin = root + (tip - root) * (steps[end] if seen.any() else 1)
+        margin += (margin - root) / max(1, np.hypot(*(margin - root))) * 7
+        ribs.append([*map(float, root), *map(float, margin)])
+    # Neighbouring rays must enclose the scalloped edge between them.
+    size = np.array([np.hypot(r[2] - r[0], r[3] - r[1]) for r in ribs])
+    grown = np.maximum(size, nd.gaussian_filter1d(nd.maximum_filter1d(size, 3), .8))
+    return [[r[0], r[1], r[0] + (r[2] - r[0]) * g / max(a, 1), r[1] + (r[3] - r[1]) * g / max(a, 1)] for r, a, g in zip(ribs, size, grown)]
+
+
 for name in ids:
     spec = json.loads((root / f'tools/specimens/{name}.json').read_text())
     raw, colour, alpha = matte(plates / f"{spec['image']}.png", spec['key'])
+    spec['dorsal'] = [fanned(f, alpha) for f in spec['dorsal']]
+    for k in ('anal', 'caudal', 'pelvic', 'adipose'):
+        if k in spec: spec[k] = fanned(spec[k], alpha)
     sx, sy = spec['snout']; axis = spec['axis']
     unit = (sx - spec['tail']) / STALK
     fins = {k: v for k, v in spec.items() if k in ('anal', 'caudal', 'pelvic', 'adipose')}
@@ -126,7 +158,16 @@ for name in ids:
         # Generated yellows run hotter than xanthophores under water.
         warm = np.clip((np.minimum(skin[..., 0], skin[..., 1]) - skin[..., 2]) * 3, 0, 1)[..., None] * spec['mute']
         skin = skin * (1 - warm) + (skin @ np.array([.3, .59, .11], np.float32))[..., None] * warm
+    if 'red' in spec:
+        # Erythrophores under water read carmine, not rust.
+        hot = np.clip((skin[..., 0] - np.maximum(skin[..., 1], skin[..., 2]) - .12) * 3, 0, 1)[..., None]
+        skin = np.clip(skin * (1 + hot * (np.array([spec['red'], .9, 1.0]) - 1)) + hot * skin[..., :1] * np.array([0, 0, .1]), 0, 1).astype(np.float32)
     gx, gy = slopes(skin)
+    # Fine shading belongs to the light of the tank. Calm it in the pigment, keep the markings.
+    tone = np.log(skin @ np.array([.3, .55, .15], np.float32) + .04)
+    fine = tone - nd.gaussian_filter(tone, 4)
+    calm = nd.gaussian_filter((nd.binary_erosion(inside, iterations=4) & (np.hypot(np.arange(W) - spec['eye'][0], np.arange(H)[:, None] - spec['eye'][1]) > spec['eye'][2] * 1.3)).astype(np.float32), 3)
+    skin = np.clip(skin * np.exp(-np.clip(fine, -.3, .3) * calm * spec.get('calm', .45))[..., None], 0, 1).astype(np.float32)
     # A membrane is never a hole. How much of it shows between the rays depends on the species.
     gap = spec.get('gap', 8)
     reach = nd.distance_transform_edt(alpha < .5) <= gap

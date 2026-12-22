@@ -44,6 +44,20 @@ The transverse and longitudinal sections in [The Zebrafish, figures 2.1A and 2.1
 | [Zebrasoma xanthurum](https://nas.er.usgs.gov/queries/factsheet.aspx?speciesid=2305) | `purple` | Deep purple flank and yellow caudal | Sustained cruise with modest tail excursion |
 | [Synchiropus splendidus](https://www.aquariumofpacific.org/onlinelearningcenter/species/mandarin_goby) | `mandarin` | Wide head, raised eyes and large paired fins | Pectoral-led movement just above the bottom |
 
+## Specimen plates
+
+A plate is a 1536x1024 lateral picture of one animal, head to the right, fins erect, without its pectoral fin, under shadowless light on a flat key colour. The plates are original images generated for this project from written descriptions of each species. `tools/specimens/<id>.json` holds the landmarks read on the plate: snout, tail base, eye, gill edge and the root and margin of each fin. `tools/specimen.py` cuts the animal out, traces its outline, sets the separately pictured pectoral fin into a free corner and writes:
+
+- `public/aquarium/skin/<id>.avif`: pigment, bled past its outline so mipmaps stay clean.
+- `public/aquarium/skin/<id>-relief.avif`: slope of scales and rays in red and green, fin coverage in blue.
+- `src/aquarium/specimens/<id>.json`: outline and fin rays in body lengths.
+
+`src/aquarium/cast.ts` lofts the swimming body from that outline and `src/aquarium/pelt.ts` lights it. The full-size plates and their prompts are kept in `refs/pesci/` on the author's disk, outside the repository. To rebuild one species:
+
+```bash
+uv run --with numpy --with scipy --with pillow python tools/specimen.py refs/pesci angel --check /tmp/check
+```
+
 ## Reproduction
 
 The fish panel selects a community or one species. The atlas opens a single tracked animal. Use `?aquarium&scape=ryuboku&species=hatchet&fish=1&follow=1` for a surface pass, `?aquarium&scape=reef&species=chromis&fish=96` for a marine school. The [swimming notes](AQUARIUM-SWIMMING.md) distinguish observations from animation choices.

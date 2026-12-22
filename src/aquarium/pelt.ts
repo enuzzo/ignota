@@ -39,6 +39,9 @@ export function pelt(material: MeshBasicNodeMaterial, id: string, plate: Plate) 
   const surface: N = relief.sample(uv);
   material.opacityNode = mix(float(1), smoothstep(0.02, 0.86, surface.b).mul(0.985), web);
 
+  // Empty water between the rays must not write depth, or the backdrop turns sharp there.
+  material.alphaTest = 0.09;
+
   material.colorNode = Fn(() => {
     const smooth: N = normalView;
     const toEye: N = (cameraPosition as N).sub(positionWorld).normalize();
@@ -48,7 +51,7 @@ export function pelt(material: MeshBasicNodeMaterial, id: string, plate: Plate) 
     const T = qx.mul(sx.x).add(qy.mul(sy.x)).toVar(), B = qx.mul(sx.y).add(qy.mul(sy.y)).toVar();
     const size = inverseSqrt(dot(T, T).max(dot(B, B)).max(1e-20));
     const world = (v: N): N => (cameraWorldMatrix as N).mul((v as N).toVec4(0)).xyz.normalize();
-    const slope = surface.rg.sub(0.5).mul(mix(float(0.92), float(0.6), web)).mul(float(1).sub(eye));
+    const slope = surface.rg.sub(0.5).mul(mix(float(0.42), float(0.5), web)).mul(float(1).sub(eye));
     const normal = world(smooth.add(T.mul(size).mul(slope.x)).sub(B.mul(size).mul(slope.y))).toVar();
     const base = world(smooth).toVar();
     const facing = dot(base, toEye).abs().clamp(0, 1);
@@ -76,7 +79,7 @@ export function pelt(material: MeshBasicNodeMaterial, id: string, plate: Plate) 
     const lit = (n: N): N => (lamp as N).mul(sun(n)).mul(glow).mul(1.28).add(sky(n));
     const through = lit(normal).add(lit(normal.negate())).mul(0.5).add((lamp as N).mul(glow).mul(0.16));
     // Creases: around the orbit, under the gill cover and beneath the belly.
-    const orbit = smoothstep(0.0, 0.26, socket.sub(1.05).abs()).mul(0.45).add(0.55);
+    const orbit = smoothstep(0.0, 0.26, socket.sub(1.05).abs()).mul(0.3).add(0.7);
     const gill = float(1).sub(smoothstep(0, 0.011, organ.x.sub(0.002).abs()).oneMinus().mul(0.3)
       .mul(smoothstep(0.95, 0.55, along.y.abs())));
     const crease = mix(float(1), orbit.mul(gill), body);
@@ -88,8 +91,18 @@ export function pelt(material: MeshBasicNodeMaterial, id: string, plate: Plate) 
     const angle = float(1).sub(facing);
     const film0 = mix(hue, hue.mul(vec3(0.62, 0.7, 1.12)).add(vec3(0.05, 0, 0.08)), angle.mul(angle));
     const mirror = gleam.mul(film0).mul(crease);
-    const coat = mix(flesh, flesh.mul(0.5).add(mirror.mul(0.62)), crystal.mul(0.8));
-    const wet = ray.dot(vec3(-0.27, 0.83, 0.49)).max(0).pow(26).mul(0.16).mul(crystal.mul(0.7).add(0.3)).mul(float(1).sub(eye));
+    // Platelets lie almost parallel to the skin: whole rows flash and go dark together
+    // as the animal turns, and the strongest flashes lose their hue.
+    const half: N = toEye.add(vec3(-0.27, 0.83, 0.49)).normalize();
+    const lean: N = mix(base, normal, float(0.55));
+    const stack = lean.normalize().dot(half).max(0);
+    const flash = smoothstep(0.42, 0.98, stack.add(sin(traits.w.mul(6.3).add(flat.x.mul(9))).mul(0.05)));
+    const plume = mirror.mul(0.4).add(mix(film0, vec3(1), flash.mul(flash).mul(0.42)).mul(lamp as N).mul(glow).mul(flash.mul(0.6)));
+    const coat = mix(flesh, flesh.mul(0.46).add(plume), crystal.mul(0.8));
+    // One wet layer of mucus lies over all the scales, so its shine ignores them.
+    const slick: N = reflect(toEye.negate(), base);
+    const mucus = slick.dot(vec3(-0.27, 0.83, 0.49)).max(0).pow(7).mul(0.075).mul(body);
+    const wet = ray.dot(vec3(-0.27, 0.83, 0.49)).max(0).pow(26).mul(0.09).mul(crystal.mul(0.7).add(0.3)).mul(float(1).sub(eye)).add(mucus);
     const rim = angle.pow(3).mul(0.09);
     const skin = coat.add((lamp as N).mul(glow).mul(wet)).add((sea as N).mul(rim).mul(float(1).sub(web)));
 
@@ -106,8 +119,10 @@ export function pelt(material: MeshBasicNodeMaterial, id: string, plate: Plate) 
       const lamps = (c: N): N => smoothstep(0.2, 0.52, c.g.sub(c.r.mul(0.5)).sub(c.b.mul(0.35)));
       const halo: N = pigment.sample(flat).level(4.4).rgb;
       const wave = sin((seconds as N).mul(1.1).sub(along.x.mul(6.4)).add(traits.x.mul(6.3))).mul(0.32).add(0.72);
+      // Few organs burn at full strength, and some are asleep.
+      const mood = sin(flat.x.mul(211).add(flat.y.mul(157)).add(traits.z.mul(6.3))).mul(0.42).add(0.62);
       const tips = web.mul(smoothstep(0.6, 0.95, film)).mul(smoothstep(0.24, 0.6, albedo.r.min(albedo.g)));
-      const light = lamps(albedo).mul(body).mul(2.1).add(tips.mul(1.2)).add(smoothstep(0.03, 0.2, halo.g.sub(halo.r)).mul(body).mul(0.05));
+      const light = lamps(albedo).mul(body).mul(mood).mul(1.9).add(tips.mul(mood.sub(0.55).max(0)).mul(1.5)).add(smoothstep(0.03, 0.2, halo.g.sub(halo.r)).mul(body).mul(0.09));
       colour.addAssign(mix(albedo, vec3(0.3, 1, 0.62), 0.45).mul(light).mul(wave));
       colour.addAssign(albedo.mul(mix(mix(float(0.42), float(0.75), eye), float(0.2), web)));
     }

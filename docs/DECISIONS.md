@@ -651,3 +651,26 @@ archive checksum. Any scan failure or finding stops the deployment.
 - Compute thrust from the tail: speed follows stride length times beat frequency, with smooth bouts of effort. The phase never restarts, which keeps clear of the rejected burst playback.
 - Measure the tanks people see. `aquarium-motion.mjs` used to measure only the pelagic solver. It now checks all seven tanks, including synchrony between neighbours.
 - M4 Max, 300 fish at 2304x1440 high and scale 1, before and after, Ryuboku, Nemea and Corallium on WebGPU and WebGL2: 60 mean fps, 0% late, 16.8 ms worst. One Ryuboku WebGL2 run after the change fell to 58.3 fps with other jobs busy on the machine. Repeats alternating old and new builds stayed at 60. CPU step at 300 fish: 1.34 ms before and after in Ryuboku, 2.18 and 2.13 ms in Corallium. M2 and physical mobile devices remain untested.
+
+### 2026-12-22 | Fish cast from specimen plates
+
+- Liveries written as formulas never looked alive at macro distance: every boundary was a function
+  and no scale differed from the next. Replace them, species by species, with a flat-lit lateral plate
+  of the animal. The same plate gives outline, fin rays, pigment and relief, so silhouette and livery
+  cannot disagree. Cardinal, angelfish, clownfish and the Selene fish come first. A species without a
+  plate keeps its earlier look.
+- The plates are our own images, generated for this project with OpenAI's image model from written
+  descriptions, and are released with the repository. Photographs from Wikimedia Commons were used
+  only to judge the renders: none was given to the generator and none is shipped. The method is in
+  [AQUARIUM-SPECIES.md](AQUARIUM-SPECIES.md#specimen-plates).
+- Light the plate in the tank instead of painting light on it: wrapped diffuse with red travelling
+  furthest, guanine platelets that mirror bed, open water and lamp and flash together as the fish turns,
+  one layer of mucus above the scales, an iris that shifts under the cornea.
+- Discard fragments of fin membrane below 9% coverage. They wrote depth, so the backdrop stayed sharp
+  around a blurred fish.
+- An adversarial review against the photographs led to weaker scale relief, calmer fine texture in the
+  pigment, continuous fin membranes, a carmine cardinal and fewer lit ray tips on the Selene fish.
+- Cost: two AVIF files per species, 370 to 500 KiB together, fetched only for species in the tank
+  before the first frame. Phones decode them at two thirds of the width.
+- Eight vertex buffers are now in use, the WebGPU default limit. New data per fish goes in the
+  interleaved instance buffer.

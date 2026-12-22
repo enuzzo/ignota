@@ -19,6 +19,7 @@ Every creature comes from a deterministic genome and has a shareable link.
 - `src/motion/`: wave field (one definition, compiled to TSL and CPU), gaits, behaviour.
 - `src/render/`: lens (physical camera), pipeline (passes), depth of field, grade, pacer.
 - `src/aquarium/`: the live tanks. `swimVertex.ts` is how a fish moves, `fish.ts` how it looks.
+  Species with a plate in `specimens/` are built by `cast.ts` and lit by `pelt.ts`.
 - `src/ui/`: hand-written HTML and CSS controls. lil-gui only behind `?debug`.
 - `tools/`: bench and other scripts. `docs/`: REFERENCE-NOTES.md, DECISIONS.md.
 
