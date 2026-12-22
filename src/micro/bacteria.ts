@@ -309,11 +309,12 @@ export function spirilla(g: Genome): Life {
   const half = supple ? 1.1 + .25 * p.tall : .66 + .2 * p.tall, amp = supple ? .045 + .035 * p.flare : .13 + .11 * p.flare, thick = supple ? .015 + .01 * p.flare : .05 + .034 * p.flare;
   const body = dim(ink(.72, .13, hue), .75), pale = dim(ink(.93, .06, hue + 40), 1), bright = dim(ink(.92, .1, 75 + 40 * p.lean), 1.2), store = ramp(8, t => dim(ink(.85, .12, hue + 90 + 60 * t), 1));
   const swimmer = new Swimmer(key, { speed: 0, roll: 0, wander: 0, graze: 0, startle: 0, hold: .7 });
-  let t = 0, spin = 0, v = 0, way = 1, until = 3 + 3 * at(1), kink = 0;
+  // One turn of the screw carries the cell half a pitch: the other half is lost to the water.
+  const rate = supple ? 4.4 : 3.3, pitch = 2 * half / turns, gain = rate / TAU * pitch * .5; let t = 0, spin = 0, beat = 0, v = 0, way = 1, until = 3 + 3 * at(1), kink = 0;
   const random = walk(key ^ 0x611);
   const point = (f: number, out: { x: number; y: number; z: number }, extra = 0, seedy = 0) => {
-    const x = half * (2 * f - 1), ph = hand * (TAU * turns * f) - spin + extra, env = min(1, min(f, 1 - f) * (supple ? 14 : 5) + .45);
-    const flex = supple ? .16 * sin(f * 5 - t * 1.6) + .12 * sin(f * 9 + t * 1.1 + 2) + kink * .5 * Math.abs(f - .45) : .02 * sin(f * 5 + t);
+    const x = half * (2 * f - 1), ph = hand * TAU * turns * f - spin + extra, env = min(1, min(f, 1 - f) * (supple ? 14 : 5) + .45);
+    const flex = supple ? .16 * sin(f * 5 - t * .9) + .12 * sin(f * 9 + t * .6 + 2) + kink * .5 * Math.abs(f - .45) : .02 * sin(f * 5 + t);
     swimmer.place(x * (supple ? 1 - .18 * kink : 1), amp * env * cos(ph) + flex + seedy, out as Point); out.z = amp * env * sin(ph) * 1.3;
   };
   const q = { x: 0, y: 0, z: 0 };
@@ -323,11 +324,11 @@ export function spirilla(g: Genome): Life {
     centre(out) { out.x = swimmer.x; out.y = swimmer.y; },
     step(dt, _b, drop) {
       t += dt;
-      if (t > until) { way = -way; until = t + (kind === 'compass' ? 5 + 5 * random() : 1.6 + 3.5 * random()); }
-      v += (way - v) * (1 - exp(-dt * 6)); spin += v * hand * (supple ? 9 : 7) * dt; kink = supple ? ease(sin(t * .43 + 2) * 2 - .8) : 0;
+      if (t > until) { way = -way; until = t + (kind === 'compass' ? 7 + 7 * random() : 3 + 5.5 * random()); }
+      v += (way - v) * (1 - exp(-dt * 3)); spin -= v * hand * rate * dt; beat += Math.abs(v) * rate * dt; kink = supple ? ease(sin(t * .27 + 2) * 2 - .8) : 0;
       if (kind === 'compass') { const want = .35 + .5 * sin(t * .12); swimmer.heading += clamp(((want - swimmer.heading + 9 * PI) % TAU) - PI, -.4, .4) * dt; }
-      else swimmer.heading += (.3 * sin(t * .37) + .5 * (1 - Math.abs(v))) * dt;
-      swimmer.x += cos(swimmer.heading) * v * .3 * dt; swimmer.y += sin(swimmer.heading) * v * .3 * dt; swimmer.step(dt, drop);
+      else swimmer.heading += (.18 * sin(t * .23) + .3 * (1 - Math.abs(v))) * dt;
+      swimmer.x += cos(swimmer.heading) * v * gain * dt; swimmer.y += sin(swimmer.heading) * v * gain * dt; swimmer.step(dt, drop);
     },
     draw(b) {
       const n = supple ? 200 : 110;
@@ -350,10 +351,10 @@ export function spirilla(g: Genome): Life {
         const leads = (e ? 1 : -1) * v, fold = ease(.5 + leads * .9), sign = e ? 1 : -1; point(e, q);
         const x0 = q.x, y0 = q.y, z0 = q.z, len = .45 + .38 * p.reach;
         for (let i = 0; i < tuft; i++) {
-          const a0 = TAU * i / tuft + spin * 1.4 * hand, side = cos(a0);
+          const a0 = TAU * i / tuft + beat * 1.4 * hand, side = cos(a0);
           b.threads.start(0, dim(pale, .85));
           for (let j = 0; j <= 22; j++) {
-            const f = j / 22, out = sign * len * (f - 1.5 * fold * f * f), w = side * (.05 + .13 * fold) * sin(min(1, f * 1.6) * PI / 2) + .026 * f * sin(f * 11 - spin * 2.2 + i * .5);
+            const f = j / 22, out = sign * len * (f - 1.5 * fold * f * f), w = side * (.05 + .13 * fold) * sin(min(1, f * 1.6) * PI / 2) + .026 * f * sin(f * 11 - beat * 2.2 + i * .5);
             const h = swimmer.heading; b.threads.to(x0 + cos(h) * out - sin(h) * w, y0 + sin(h) * out + cos(h) * w, z0 + sin(a0) * (.05 + .1 * fold) * f, .0055 * (1 - .5 * f));
           }
           b.threads.stop();

@@ -69,7 +69,7 @@ export class Bench {
   end() { for (const p of this.parts) p.end(); }
 }
 
-interface Crowd { specks: number; bacteria: number; neighbours: number; ink: Ink; strength: number; still: boolean }
+interface Crowd { specks: number; bacteria: number; neighbours: number; ink: Ink; strength: number; still: boolean; /** Brownian jitter, 1 as a rule. */ shake: number }
 
 /** The rest of the drop: debris at every depth, bacteria that run and tumble, a few passers-by. */
 export class Drop {
@@ -85,7 +85,7 @@ export class Drop {
   private random: () => number;
   private flow = { x: 0, y: 0 };
   constructor(private key: number, crowd: Partial<Crowd> = {}) {
-    this.crowd = { specks: 90, bacteria: 14, neighbours: 2, ink: [0, 0, 0], strength: 1, still: false, ...crowd };
+    this.crowd = { specks: 90, bacteria: 14, neighbours: 2, ink: [0, 0, 0], strength: 1, still: false, shake: 1, ...crowd };
     this.random = walk(key ^ 0x51f3);
     const { specks, bacteria, neighbours } = this.crowd;
     for (let i = 0; i < specks + bacteria + neighbours; i++) {
@@ -112,7 +112,7 @@ export class Drop {
       current?.(x[i], y[i], flow);
       if (i < specks) {
         // Brownian jitter grows as the specks get smaller.
-        const k = this.crowd.still ? 0 : .02 * sqrt(dt) * (1.2 - unitAt(this.key, i, 905));
+        const k = this.crowd.still ? 0 : this.crowd.shake * .02 * sqrt(dt) * (1.2 - unitAt(this.key, i, 905));
         x[i] += flow.x * dt + (random() - .5) * k;
         y[i] += flow.y * dt + (random() - .5) * k;
         a[i] += (random() - .5) * k * 6;

@@ -60,7 +60,7 @@ function star(g: Genome): Life {
         for (let k = 0; k < each; k++) {
           // Fast in the core of the arm, still at its wall. The stream follows the arm that grows.
           const j = i * each + k, axis = 1 - Math.abs(at(j, 5) * 2 - 1);
-          along[j] += (flow[i] * 2.2 * axis + .05 * sin(t * .3 + i) + (axis > .5 ? .05 : -.04)) * dt;
+          along[j] += (flow[i] * 2.2 * axis + .05 * sin(t * .3 + i) + (axis > .5 ? .05 : -.04)) * .72 * dt;
           along[j] = along[j] > 1 ? along[j] - 1 : along[j] < 0 ? along[j] + 1 : along[j];
         }
       }
@@ -84,7 +84,7 @@ function star(g: Genome): Life {
       const f = pump.at(t); place(core * .66, 3.4, o);
       b.grains.put(o.x, o.y, .05, core * .3 * f.size, -.12, CLEAR);
       b.grains.put(o.x, o.y, .05, core * .3 * f.size, .05, light, 1);
-      const beat = t * (4 + 2 * p.curve);
+      const beat = t * (2.9 + 1.4 * p.curve);
       for (let i = 0; i < hairs; i++) {
         const a = TAU * i / hairs, q = outward(edge, a, o);
         b.cilia.put(o.x, o.y, 0, q, long * (.8 + .5 * at(i, 9)), beat - a * 14, .7, .9);
@@ -132,7 +132,7 @@ function net(g: Genome): Life {
         b.threads.stop();
         const cargo = w.up < 0 ? 7 : 3;
         for (let k = 0; k < cargo; k++) {
-          const e = (at(i * 9 + k, 20) + t * (.05 + .07 * at(i * 9 + k, 21)) * (k % 2 ? 1 : -1)) % 1, f = e < 0 ? e + 1 : e;
+          const e = (at(i * 9 + k, 20) + t * (.035 + .05 * at(i * 9 + k, 21)) * (k % 2 ? 1 : -1)) % 1, f = e < 0 ? e + 1 : e;
           twig(i, f, frame);
           const side = (k % 2 ? 1 : -1) * w.w * .7, size = .006 + .009 * at(i * 9 + k, 22);
           b.grains.put(frame.x - sin(frame.a) * side, frame.y + cos(frame.a) * side, .1 * sin(i * 2), size, .06, gold(at(i * 9 + k, 23)), 0, .7, frame.a, 0, ease(f / .1) * ease((1 - f) / .1));
@@ -145,7 +145,7 @@ function net(g: Genome): Life {
         b.skins.add((u, v, out) => { const m = s * (1 + .1 * u); out.x = x + (cos(q) * u - sin(q) * v * 1.12) * m; out.y = y + (sin(q) * u + cos(q) * v * 1.12) * m; return s * .9; },
           { path: .5, rim: .17, edge: .09, ink: shell, rimInk: dim(shell, 2.6), rough: .3, grain: 18, sx: s, seed: c }, 9, 48);
         for (let k = 0; k < 14; k++) {
-          const m = s * .8 * sqrt(at(c * 20 + k, 30)), e = TAU * at(c * 20 + k, 31) + t * .22 * (c % 2 ? 1 : -1);
+          const m = s * .8 * sqrt(at(c * 20 + k, 30)), e = TAU * at(c * 20 + k, 31) + t * .15 * (c % 2 ? 1 : -1);
           b.grains.put(x + cos(e) * m, y + sin(e) * m, 0, s * (.05 + .1 * at(c * 20 + k, 32) ** 2), .05, gold(at(c * 20 + k, 33)), 0, 1, 0, 0, .55);
         }
         // Pores in the wall.
@@ -186,7 +186,7 @@ function collars(g: Genome): Life {
           { path: .45, rim: .1, edge: .07, ink: dim(body, dimmer), rimInk: dim(rim, dimmer), rough: .4, grain: 22, sx: s, seed: i, flowX: t * .2 }, 10, 56);
         b.nuclei.put(x + c * s * .3 * flat, y + e * s * .3 * flat, z, s * .34, .12, nucleus, 0, 1, a, .9, dimmer);
         for (let k = 0; k < 13; k++) {
-          const q = TAU * at(i * 15 + k, 3) + t * .3 * (k % 2 ? 1 : -.7), m = s * .62 * sqrt(at(i * 15 + k, 4));
+          const q = TAU * at(i * 15 + k, 3) + t * .2 * (k % 2 ? 1 : -.7), m = s * .62 * sqrt(at(i * 15 + k, 4));
           b.grains.put(x + cos(q) * m - c * s * .15, y + sin(q) * m - e * s * .15, z, s * (.05 + .1 * at(i * 15 + k, 5)), .06, seeds(at(i * 15 + k, 6)), k % 4 ? 0 : .8, 1, 0, 0, dimmer);
         }
         // The collar: a palisade of fine rods round the whip, with catch creeping down to its base.
@@ -202,10 +202,10 @@ function collars(g: Genome): Life {
           b.threads.stop();
         }
         for (let k = 0; k < 3; k++) {
-          const f = 1 - (at(i * 3 + k, 7) + t * .07) % 1, w = s * (.2 + .34 * f) * (k - 1) * .9, l = (base + tall * f) * flat;
+          const f = 1 - (at(i * 3 + k, 7) + t * .05) % 1, w = s * (.2 + .34 * f) * (k - 1) * .9, l = (base + tall * f) * flat;
           b.grains.put(x + c * l - e * w, y + e * l + c * w, z, .013, .06, collar, 0, .55, k, 0, dimmer);
         }
-        const beat = t * (7 + 3 * p.curve) + i * 2;
+        const beat = t * (4.9 + 2.1 * p.curve) + i * 2;
         b.threads.start(0, dim(whip, dimmer));
         for (let j = 0; j <= 26; j++) {
           const f = j / 26, w = .085 * ease(f * 3) * sin(9 * f - beat), l = (base + reach * 1.9 * f + tall * .3 * f) * flat;
