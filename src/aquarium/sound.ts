@@ -116,7 +116,9 @@ export function synth(rate: number, c: Character, seed: number) {
   let shake = 0, runL = 0, runR = 0;
   const runFall = exp(-1 / (0.006 * rate));
 
+  let clock = 0;
   function schedule() {
+    clock += dt;
     within += (target - within) * (1 - exp(-dt / 0.28));
     const flow = c.flow * exp(c.sway * (0.6 * gust() + 0.55 * tide()) - c.sway * c.sway * 0.33);
     const scale = exp(0.13 * size()), at = 0.28 + 0.16 * where();
@@ -274,6 +276,17 @@ export function synth(rate: number, c: Character, seed: number) {
     }
   }
 
+  // How loud one of many may be, or nothing when it follows too closely.
+  interface Crowd { size: number; asked: number; next: number }
+  const flakes: Crowd = { size: 0, asked: 0, next: 0 }, mouths: Crowd = { size: 0, asked: 0, next: 0 };
+  function heard(crowd: Crowd, forget: number, gap: number, more: number) {
+    crowd.size *= exp((crowd.asked - clock) / forget);
+    crowd.asked = clock;
+    if (clock < crowd.next) return 0;
+    crowd.next = clock + gap + more * between(0.2, 1.4) * min(4, crowd.size);
+    return 1 / sqrt(1 + 0.35 * crowd.size++);
+  }
+
   return {
     /** Fills both channels. Their length is a multiple of 128. */
     fill(L: Float32Array, R: Float32Array) {
@@ -282,19 +295,23 @@ export function synth(rate: number, c: Character, seed: number) {
     inside(on: boolean) {
       target = on ? 1 : 0;
     },
-    /** A pinch of food meets the surface: one soft drop, a few crumbs after it. */
+    /** A flake meets the surface. A pinch is many: the first is a drop, the rest a soft patter that thins out. */
     plop(pan: number) {
-      const mm = between(3.4, 5.4);
-      bubble(0, mm * 1.7, 0.1, pan, 0.02, 0.7);
-      bubble(between(0.012, 0.03) * rate, mm, between(0.16, 0.24), pan, between(0.2, 0.34), 1.5);
-      for (let i = floor(between(2, 6)); i > 0; i--)
-        bubble(between(0.05, 0.42) * rate, between(1.5, 2.8), between(0.015, 0.05), pan + between(-0.2, 0.2), 0.18, 1.2);
+      const loud = heard(flakes, 1.6, 0.1, 0.07);
+      if (!loud) return;
+      const mm = between(3.4, 5.4) * (0.5 + 0.5 * loud);
+      if (loud > 0.8) bubble(0, mm * 1.7, 0.1, pan, 0.02, 0.7);
+      bubble(between(0.012, 0.03) * rate, mm, between(0.13, 0.2) * loud * loud, pan, between(0.08, 0.2), between(0.5, 1.1));
+      for (let i = floor(between(1, 5) * loud); i > 0; i--)
+        bubble(between(0.05, 0.42) * rate, between(1.5, 2.8), between(0.012, 0.04) * loud, pan + between(-0.2, 0.2), 0.1, 0.8);
     },
-    /** A bite: lips close on a crumb. */
-    nibble(pan: number, loud: number) {
+    /** Lips close on a crumb. A shoal at the food is thinned to a few, softer as they crowd. */
+    nibble(pan: number) {
+      const loud = heard(mouths, 0.7, 0.07, 0.06);
+      if (!loud) return;
       const mm = between(1.5, 2.7), n = chance() < 0.35 ? 1 : 2;
       for (let i = 0; i < n; i++)
-        bubble(i * between(0.014, 0.038) * rate, mm * between(0.85, 1.2), (loud * between(0.03, 0.062)) / (1 + i * 0.5), pan, between(0.05, 0.3), between(0.8, 1.3));
+        bubble(i * between(0.014, 0.038) * rate, mm * between(0.85, 1.2), (loud * between(0.03, 0.062)) / (1 + i * 0.5), pan, between(0.05, 0.2), between(0.5, 1.1));
     },
   };
 }
@@ -311,7 +328,7 @@ function thread(make: typeof synth) {
     constructor({ processorOptions: o }: { processorOptions: { character: Character; seed: number } }) {
       super();
       this.water = make(scope.sampleRate, o.character, o.seed);
-      this.port.onmessage = ({ data: [what, a, b] }) => (this.water[what as 'nibble'])(a as never, b);
+      this.port.onmessage = ({ data: [what, value] }) => (this.water[what as 'nibble'])(value as never);
     }
     process(_: unknown, [[left, right]]: Float32Array[][]) {
       this.water.fill(left, right ?? left);
@@ -321,7 +338,7 @@ function thread(make: typeof synth) {
 }
 
 type Act = 'inside' | 'plop' | 'nibble';
-export interface Source { node: AudioNode; tell(what: Act, a: number | boolean, b?: number): void }
+export interface Source { node: AudioNode; tell(what: Act, value: number | boolean): void }
 
 /** One tank's water as a node of an audio graph. */
 export async function source(ctx: BaseAudioContext, character: Character, seed: number): Promise<Source> {
@@ -338,7 +355,7 @@ export async function source(ctx: BaseAudioContext, character: Character, seed: 
   // Worklets need https. A phone on the dev server's plain address gets the same water from this thread.
   const node = ctx.createScriptProcessor(4096, 0, 2), water = synth(ctx.sampleRate, character, seed);
   node.onaudioprocess = ({ outputBuffer: o }) => water.fill(o.getChannelData(0), o.getChannelData(1));
-  return { node, tell: (what, a, b) => (water[what as 'nibble'])(a as never, b as number) };
+  return { node, tell: (what, value) => (water[what as 'nibble'])(value as never) };
 }
 
 const KEY = 'ignota.sound';
@@ -443,24 +460,8 @@ export function inside(on: boolean) {
   water?.tell('inside', on);
 }
 
-let drops = 0, bites = 0, crowd = 0, last = 0, gap = 0;
-/** Food touches the surface. `pan` runs from -1, left, to 1. */
-export function plop(pan = 0) {
-  const now = performance.now();
-  if (!listening() || now - drops < 90) return;
-  drops = now;
-  water!.tell('plop', aside(pan));
-}
-/** A bite. A shoal at the food is thinned to a few, softer as they crowd. */
-export function nibble(pan = 0) {
-  const now = performance.now();
-  if (!listening()) return;
-  crowd *= Math.exp((last - now) / 700);
-  last = now;
-  if (now - bites < gap) return;
-  bites = now;
-  crowd++;
-  gap = 70 + 60 * Math.random() * Math.min(3, crowd);
-  water!.tell('nibble', aside(pan), 1 / Math.sqrt(1 + 0.35 * crowd));
-}
 const aside = (pan: number) => Math.max(-1, Math.min(1, pan || 0)) * 0.7;
+/** Food touches the surface: call it for every flake. `pan` runs from -1, left, to 1. */
+export const plop = (pan = 0) => void (listening() && water!.tell('plop', aside(pan)));
+/** A bite: call it for every mouthful. */
+export const nibble = (pan = 0) => void (listening() && water!.tell('nibble', aside(pan)));

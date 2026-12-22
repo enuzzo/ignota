@@ -46,6 +46,15 @@ const dB = (x) => 10 * Math.log10(x + 1e-20);
 const SIZE = 2048, HOP = 1024, BANDS = 24;
 const edges = Array.from({ length: BANDS + 1 }, (_, i) => 80 * (12000 / 80) ** (i / BANDS));
 
+// What the tanks really send for one pinch (feed.ts): some fifty flakes in two seconds, then a hundred odd bites.
+export function meal(start = 1) {
+  const at = [];
+  for (let i = 0; i < 50; i++) at.push([start + 2 * Math.sqrt(Math.random()) * Math.random(), 'plop']);
+  for (let i = 0; i < 120; i++) at.push([start + 1.2 + 24 * Math.random() ** 1.5, 'nibble']);
+  at.sort((a, b) => a[0] - b[0]);
+  return (s, t) => { while (at.length && at[0][0] <= t) s[at.shift()[1]](Math.random() * 1.2 - 0.6); };
+}
+
 export function measure([L, R]) {
   const n = L.length;
   let peak = 0, dc = 0, power = 0, jump = 0;
@@ -143,7 +152,7 @@ if (process.argv[1] === import.meta.filename) {
     for (let i = 0; i < (3600 * RATE) / 6144 && ok; i++) {
       s.inside(i % 2000 > 1000);
       if (i % 16 === 0) s.plop(0);
-      s.nibble(0, 1);
+      s.nibble(0);
       s.fill(L, R);
       ok = Number.isFinite(L[6143] + R[6143]);
     }
@@ -151,10 +160,10 @@ if (process.argv[1] === import.meta.filename) {
   }
   // The gestures over a silent tank, and the worst case: a shoal at the food.
   const quiet = { ...characters.planted, flow: 0.001, gulps: 0.001, murmur: 0, hum: 0 };
-  const act = (every, what) => { let next = 0.2; return (s, t) => { if (t >= next) { s[what](0, 1); next += every; } }; };
+  const act = (every, what) => { let next = 0.2; return (s, t) => { if (t >= next) { s[what](0); next += every; } }; };
   for (const [id, sound] of [
     ['plop', render(quiet, 20, 3, act(1.6, 'plop'))], ['nibble', render(quiet, 20, 3, act(0.8, 'nibble'))],
-    ['feeding', (() => { const a = act(1, 'plop'), b = act(0.125, 'nibble'); return render(characters.reef, 60, 5, (s, t) => { a(s, t); b(s, t); }); })()],
+    ['feeding', render(characters.planted, 40, 5, meal())], ['feeding alone', render(quiet, 40, 5, meal())],
   ]) {
     const file = out + '/' + id + '.wav';
     wav(file, sound);
