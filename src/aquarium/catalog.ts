@@ -13,7 +13,8 @@ export const planted = (layout: Layout): layout is Fresh => layout !== 'reef' &&
 export const natural = (layout: Layout) => layout !== 'galene';
 /** Any tank a link can open: one of the first, or one of the collection, which brings its own everything. */
 export type Place = Layout | TankId;
-export const tankOf = (place: Place) => collection.find((t) => t.id === place && t.ready);
+/** One of the collection. While it is being made it opens on the bench only. */
+export const tankOf = (place: Place) => collection.find((t) => t.id === place && (t.ready || import.meta.env.DEV));
 /** The first tank whose rules a place follows: what may live in it, and what it is built with. */
 export const kin = (place: Place): Layout => { const own = tankOf(place); return own ? (own.kind === 'fresh' ? 'sanzon' : 'reef') : (place as Layout); };
 /** Which side a place is on. Only the first tanks but one exist on both. */

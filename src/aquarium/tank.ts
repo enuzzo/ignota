@@ -17,7 +17,7 @@ import { skylight } from './nature/canopy';
 import { rockHeight, makeRocks } from './rocks';
 import { makeCoral, coralDetail } from './coral';
 import { inhabitant } from './residents';
-import { layoutOf, natural, planted, readStock, saveTank, tankURL } from './catalog';
+import { layoutOf, natural, placeOf, planted, readStock, saveTank, tankOf, tankURL } from './catalog';
 import { garden } from './nature/garden';
 import { stream } from './nature/stream';
 import { feeder } from './feed';
@@ -41,6 +41,8 @@ import { controls } from './controls';
 import { seconds, lamp, sea } from './light';
 import { viewfinder, type Animal } from './view';
 import { enter, floor, seas } from './ignota/realm';
+import { openTank } from './scapes/open';
+import { fill } from './scapes/water';
 
 export async function aquarium() {
   document.title = 'Aquarium · Vita Ignota';
@@ -54,16 +56,22 @@ export async function aquarium() {
   stage.append(canvas);
   const url = tankURL();
   const query = url.searchParams;
+  const place = placeOf(query), entry = tankOf(place);
+  // A tank of the collection brings its own water, lamp, ground and company. `layout` is the first tank it takes after.
   const layout = layoutOf(query);
-  query.set('scape', layout);
+  query.set('scape', place);
   if (!natural(layout)) query.set('alien', '');
-  const fresh = planted(layout);
+  if (entry) query.delete('alien');
+  const own = entry && (await openTank(entry.id)), scape = own?.scape;
+  if (scape) fill(scape.water);
+  const fresh = planted(layout), clear = fresh || !!own;
   const alien = query.has('alien');
   nocturne(alien && planted(layout) ? layout : undefined);
   const realm = !alien || fresh ? undefined : layout === 'galene' ? 'galene' : 'thalassa';
   enter(realm);
-  const distance = fresh ? 42 : 15;
-  const lighting = realm
+  const distance = clear ? 42 : 15;
+  const lighting = scape ? scape.water.lighting
+    : realm
     ? seas[realm].lighting
     : alien
     ? [
@@ -85,10 +93,12 @@ export async function aquarium() {
   let light = Number(query.get('light'));
   if (!Number.isInteger(light) || !lighting[light]) light = 0;
   const seed = Number(query.get('spawn') ?? 4821) >>> 0;
-  const rear = waterColumn(layout);
-  const water = medium(layout);
+  const shell = own ? 'sanzon' : layout;
+  const rear = waterColumn(shell);
+  const water = medium(shell);
   scene.add(room());
-  const nature = planted(layout) ? garden(layout) : null;
+  const planting = !own && planted(layout) ? garden(layout) : null;
+  const nature = own ? own.build() : planting;
   const life = realm ? await (await import('./ignota')).inhabit(realm, seed) : undefined;
   const reef = nature || realm ? null : makeCoral();
   const open = realm === 'galene';
@@ -97,7 +107,7 @@ export async function aquarium() {
   if (reef) scene.add(reef);
   if (life) scene.add(life.garden);
   if (open) scene.add(floor());
-  if (!open) scene.add(filtration(fresh, !alien && (layout === 'iwagumi' || layout === 'ryuboku')));
+  if (!open && !own) scene.add(filtration(fresh, !alien && (layout === 'iwagumi' || layout === 'ryuboku')));
   built('habitat');
   const colonies: BufferGeometry[] = [...(life?.shade ?? [])];
   if (reef) for (const o of reef.children) {
@@ -108,7 +118,7 @@ export async function aquarium() {
     bed: substrate.bed,
     gap(x: number, y: number, z: number, radius: number) {
       const free = substrate.gap(x, y, z, radius);
-      return open ? free : Math.min(free, fittings(x, y, z, fresh));
+      return open || own ? free : Math.min(free, fittings(x, y, z, fresh));
     },
   };
   const flow = pump(substrate, !fresh);
@@ -122,7 +132,7 @@ export async function aquarium() {
   const pelagic=!asked && !fresh && !realm && query.get('species')==='pelagic';
   if (!chosen && !pelagic) query.delete('species');
   // Nobody has chosen: the company of this tank, or as many of it as an older link asks for.
-  const usual = realm || alien || chosen || pelagic || layout === 'galene' ? undefined : communities[layout];
+  const usual = realm || alien || chosen || pelagic || layout === 'galene' ? undefined : scape?.people ?? communities[layout];
   const people = asked ?? (usual && fit(usual, Number(query.get('fish') ?? headcount(usual)) || 0));
   const shoal = fresh || realm || chosen || people ? { group: new Group(), fish: [] as Animal[], update: () => {}, dismissed: true, dismiss: (_?: unknown) => {} } : makeShoal(seed);
   const species = layout === 'iwagumi' ? 'cardinal' : layout === 'sanzon' ? 'ember' : 'rummy';
@@ -164,7 +174,7 @@ export async function aquarium() {
   const backdrop = screenOf(query.get('bg'));
   setScreen(backdrop);
   const expose = causticProjector(renderer, slopeField);
-  const reflect = glass(large, distance, layout, rear);
+  const reflect = glass(large, distance, shell, rear);
   if (backdrop === 'natural') query.delete('bg');
   lamp.value.copy(lighting[light][0]);
   sea.value.copy(lighting[light][1]);
@@ -172,7 +182,7 @@ export async function aquarium() {
   scene.add(shoal.group, school.group, food.mesh, bubbles.mesh);
   const study = (import.meta.env.DEV || import.meta.env.MODE === 'study') && fresh && query.has('hybrid');
   const graft = study ? await import('./grazers/transfer').then(m => m.loadGraft()) : undefined;
-  const grazers = nature && planted(layout) ? colony(layout, nature, query, seed, graft) : undefined;
+  const grazers = planting && planted(layout) ? colony(layout, planting, query, seed, graft) : undefined;
   if (grazers) scene.add(grazers.group);
   const population: Animal[] = [...shoal.fish, ...school.fish, ...residents];
   const view = viewfinder(
@@ -203,7 +213,7 @@ export async function aquarium() {
   query.set('spawn', String(seed));
   const resize = () => {
     const { tier, scale } = pacer.state;
-    const optical = fresh && tier === 'high' ? Math.min(1.52, Math.sqrt(2_800_000 / (innerWidth * innerHeight))) : 1;
+    const optical = clear && tier === 'high' ? Math.min(1.52, Math.sqrt(2_800_000 / (innerWidth * innerHeight))) : 1;
     renderer.setPixelRatio(
       Math.min(Math.max(optical, devicePixelRatio), tier === 'high' ? 1.6 : tier === 'medium' ? 1.3 : 1) * scale
     );
@@ -240,7 +250,7 @@ export async function aquarium() {
   }
   const tour = [
     () => view.reset(),
-    ...(realm ? [] : tours[layout]).map((id) => () => show(findPlate(id))),
+    ...(realm || own ? [] : tours[layout]).map((id) => () => show(findPlate(id))),
     () => {
       const fish = population.find((a) => a.group.visible);
       if (fish) view.follow(fish);
@@ -250,8 +260,8 @@ export async function aquarium() {
       const company = residents.filter((r) => !r.absent), others = school.fish.filter((f) => f.group.visible);
       if (company.length) view.follow(company[0]);
       else if (life && others.length) view.follow(others[Math.min(1, others.length - 1)]);
-      else if (fresh && others.length > 1) view.follow(others[Math.floor(others.length * 0.47)]);
-      else if (fresh) view.reset();
+      else if (clear && others.length > 1) view.follow(others[Math.floor(others.length * 0.47)]);
+      else if (clear) view.reset();
       else view.examine(-2.7, -1.33, 0.65, 1.45);
     },
   ];
@@ -286,6 +296,7 @@ export async function aquarium() {
     residents,
     drifters: life?.drifters,
     grazers,
+    usual: scape?.people,
     restock: (next) => void restock(next),
     welcome,
     puff: (r) => bubbles.tuft(r.group.position, r.group.scale.x),
@@ -336,21 +347,21 @@ export async function aquarium() {
   document.getElementById('feed')!.hidden = !eaters.length;
   const perspective = query.get('view');
   const focal = findPlate(query.get('focus'));
-  if (!query.has('tour') && (focal?.layout === layout || (focal?.micro && grazers))) {
+  if (!query.has('tour') && ((!own && focal?.layout === layout) || (focal?.micro && grazers))) {
     show(focal, Math.floor(Number(query.get('individual'))) - 1);
   }
   const board = query.has('pov') && !query.has('tour');
   const selected = Number(query.get('follow')) - 1;
   if (!query.has('tour') && population[selected] && (selected < count || selected >= 300)) view.follow(population[selected]);
   pacer.grace(950);
-  post.grain.value = fresh ? 0.006 : 0.009;
-  post.vignette.value = fresh ? 0.071 : 0.16;
+  post.grain.value = clear ? 0.006 : 0.009;
+  post.vignette.value = clear ? 0.071 : 0.16;
   post.occlusion.value = 1.7;
   post.occlusionReach.value = 0.18 / distance;
   print.contrast.value = fresh ? 1.11 : 1.19;
   if (fresh) print.saturation.value = alien ? 1.035 : 0.894;
   print.black.value = fresh ? -0.009 : -0.017;
-  print.aberration.value = fresh ? 0.00021 : 0.0003;
+  print.aberration.value = clear ? 0.00021 : 0.0003;
   const particles = suspension(seed, !fresh, flow, nature?.floor ?? substrate.bed);
   window.addEventListener('resize', resize);
   document.addEventListener('visibilitychange', () => pacer.grace());

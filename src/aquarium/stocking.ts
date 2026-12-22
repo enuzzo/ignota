@@ -1,7 +1,7 @@
 import { fromHash, planOf, toHash, type Genome } from '../genome/genome';
 import { category, draw } from '../genome/collection';
 import { specimenName } from '../genome/names';
-import { layoutOf, readStock, slots, type Layout } from './catalog';
+import { layoutOf, placeOf, readStock, slots, type Layout } from './catalog';
 import type { colony } from './grazers/colony';
 import { limits } from './grazers/colony';
 import type { Drifter } from './ignota/drift';
@@ -54,6 +54,8 @@ export function stocking(options: {
   /** Swimmers of an Ignota sea, known by seed. Those marked `absent` are out of the water. */
   drifters?: Drifter[];
   grazers?: ReturnType<typeof colony>;
+  /** The company a tank of the collection was made for. */
+  usual?: Population;
   /** Puts these fish in the water. */
   restock: (fish: Population) => void;
   /** Brings a new animal of the studio into the tank. */
@@ -137,9 +139,9 @@ export function stocking(options: {
   function own(): Population {
     const p: Population = {};
     if (drifters) for (const id of seeds) p[id] = kin(id).length;
-    else Object.assign(p, communityOf(layout, alien));
+    else Object.assign(p, options.usual ?? communityOf(layout, alien));
     if (grazers) Object.assign(p, { shrimp: 8, snails: 4 });
-    const bare = new URLSearchParams({ scape: layout });
+    const bare = new URLSearchParams({ scape: placeOf(query) });
     if (alien) bare.set('alien', '');
     for (const g of readStock(bare)) p[keyOf(g)] = 1;
     return p;

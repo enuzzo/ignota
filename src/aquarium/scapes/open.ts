@@ -15,4 +15,15 @@ const tanks: Record<TankId, () => Promise<{ scape: Scape }>> = {
   spelunca: () => import('./tanks/spelunca'),
   gorgonia: () => import('./tanks/gorgonia'),
 };
-export const openTank = async (id: TankId) => (await tanks[id]()).scape;
+/** The builders come with the first tank that needs them. Nothing of this is in the first load. */
+export async function openTank(id: TankId) {
+  const [{ scape }, { Kit }] = await Promise.all([tanks[id](), import('./kit')]);
+  return {
+    scape,
+    build() {
+      const kit = new Kit(scape);
+      scape.build(kit);
+      return kit.finish();
+    },
+  };
+}
