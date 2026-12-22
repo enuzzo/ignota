@@ -32,6 +32,17 @@ export class Facade {
       }
     }
   }
+  /** How far forward the rock reaches at each point, with room for a body round it. A swimmer stays in front. */
+  front(body = 0.36) {
+    const step = 4, w = W / step, h = H / step, r = Math.ceil((body * unit) / step), near = new Float32Array(w * h).fill(-9), envelope = new Float32Array(w * h).fill(-2.5);
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const k = Math.floor(i / step) + w * Math.floor(j / step); near[k] = max(near[k], this.depth[i + W * j]); }
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) {
+      const X = x + i, Y = y + j, room = body * body - ((i * i + j * j) * step * step) / (unit * unit);
+      if (room < 0 || X < 0 || Y < 0 || X >= w || Y >= h || near[X + w * Y] < -8) continue;
+      envelope[x + w * y] = max(envelope[x + w * y], near[X + w * Y] + sqrt(room));
+    }
+    return (x: number, y: number) => envelope[min(w - 1, max(0, Math.floor(((x + 6) * unit) / step))) + w * min(h - 1, max(0, Math.floor(((y + 2.75) * unit) / step)))];
+  }
   /** The point of rock seen at x, y, and its outward direction, or nothing where the water is open. */
   at(x: number, y: number) {
     const i = Math.round((x + 6) * unit), j = Math.round((y + 2.75) * unit), k = i + W * j;

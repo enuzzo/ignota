@@ -37,6 +37,8 @@ export class Kit {
   readonly group = new Group();
   readonly hard: BufferGeometry[] = [];
   readonly leaves: BufferGeometry[] = [];
+  /** Rock with water under it. The ground map cannot hold it, so swimmers get it from the front. */
+  private vault?: Facade;
   readonly settlers: Settler[] = [];
   readonly swimmers: Swimmer[] = [];
   private readonly layers: { focus(zoom: number, tier: Tier, eye?: Vector3): void; density?(tier: Tier): void }[] = [];
@@ -54,7 +56,9 @@ export class Kit {
   rock(look: Look, shape: (rock: Rock) => void, overhead = false, key = 4100) {
     const rock = new Rock(this.bed, key);
     shape(rock);
-    return this.solid(rock.mesh({ sea: this.sea, ...look }, this.relief, overhead));
+    const mesh = rock.mesh({ sea: this.sea, ...look }, this.relief, overhead);
+    if (overhead) (this.vault ??= new Facade()).add(mesh.geometry);
+    return this.solid(mesh);
   }
   wood(own: NonNullable<Parameters<typeof driftwood>[1]>) {
     return this.solid(driftwood(this.relief, own));
@@ -123,7 +127,7 @@ export class Kit {
     if (plants) group.add(plants.group);
     const sediment = ground('sanzon', scape.bed, relief, scape.floor ?? {});
     group.add(sediment.mesh);
-    const edge = relief.front();
+    const low = relief.front(), high = this.vault?.front(), edge = high ? (x: number, y: number) => max(low(x, y), high(x, y)) : low;
     return {
       group, gap, bed: scape.bed, terrain: this.height, floor: sediment.surface, front: edge,
       quality: (tier: Tier) => plants?.quality(tier),

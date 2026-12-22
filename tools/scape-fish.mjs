@@ -29,7 +29,7 @@ try {
         const p = f.group.position;
         looks++;
         if (!f.group.visible || (f.born === undefined ? false : f.rank < 0)) { looks--; continue; }
-        if (p.y < nature.terrain(p.x, p.z) - 0.02 || nature.gap(p.x, p.y, p.z, 0.3) < 0.02) { inside++; const k = Object.keys(scape.people)[f.rank] ?? f.rank; who[k] = (who[k] ?? 0) + 1; }
+        if (p.y < nature.terrain(p.x, p.z) - 0.02 || nature.gap(p.x, p.y, p.z, 0.3) < 0.02 || p.z < nature.front(p.x, p.y) - 0.4) { inside++; const k = Object.keys(scape.people)[f.rank] ?? f.rank; who[k] = (who[k] ?? 0) + 1; }
       }
     }
     if (sick >= 0) failed++;
