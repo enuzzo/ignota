@@ -617,3 +617,18 @@ archive checksum. Any scan failure or finding stops the deployment.
   build time: the same commit always has the same name.
 - Move the vertex motion of the fish from `fish.ts` to `swimVertex.ts`, unchanged, so appearance and
   movement can be worked on separately. See [the round plan](AQUARIUM-ROUND-2.md).
+
+### 2026-12-22 | The loading screen is a lens finding focus
+
+- Replace the helix, dial and captions with one idea: an animal seen only by its own lights, comb
+  rows beating in the dark, out of focus until the parts arrive. Each real startup stage pulls the
+  focus closer. A stalled load leaves it where it is. No text while loading, only the version stamp.
+- Hand over with the same focus pull: the lights close to points while a `backdrop-filter` sharpens
+  the page underneath. It works the same on a specimen, a tank and the gallery. For the modal gallery
+  the loader joins the top layer as a popover. The lights wait for the first painted frame of the
+  handover, so a stall in the first WebGL2 frames cannot separate the two halves of the gesture.
+- The opacity transition of `#stage` is gone: the loader alone reveals the picture.
+- Discarded after building them: an egg with a heartbeat (birth symbolism again, like the helix) and
+  a wake in bioluminescent plankton (needs several seconds to read, most loads are shorter).
+- Checked in Chromium on WebGPU and WebGL2, desktop and 390 px, fast and throttled (4x CPU, 4 Mbit/s),
+  and the gallery in WebKit. About 60 frames a second during the handover on M4 Max. No physical phone.

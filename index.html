@@ -11,134 +11,118 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Newsreader:ital,opsz,wght@1,6..72,400&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
   <style>
+    html { background: #04070b; }
+    /* The loader is the lens itself: what it finally brings into focus is the page underneath. */
     #genesis {
-      position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center;
-      background: radial-gradient(ellipse at 50% 44%, #12272c, #0a1116 42%, #070a0e 80%);
-      color: #9ac5c4; flex-direction: column; transition: opacity .48s ease .14s;
+      position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; box-sizing: border-box;
+      margin: 0; padding: 0; border: 0; z-index: 1000; overflow: hidden; background: none; color: #eef0ea;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px;
     }
-    #genesis.ready { opacity: 0; pointer-events: none; }
-    #dial { width: min(76vw, 48vh, 320px); position: relative; aspect-ratio: 1; }
-    #dial svg, #helix { position: absolute; inset: 0; width: 100%; height: 100%; }
-    #genesis span { font: italic clamp(26px, 4vh, 36px) Georgia, serif; color: #f2e8d6; margin: 3vh 0 16px; }
-    #genesis small { font: 10px monospace; letter-spacing: .42em; padding-left: .42em; }
-    #genesis button { margin-top: 16px; color: inherit; background: transparent; padding: 12px 24px; border: 1px solid; }
+    #genesis::before { content: ''; position: absolute; inset: 0; background: #04070b; }
+    #genesis canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+    #genesis p { position: relative; margin: 0; font: italic 28px/1.2 'Instrument Serif', Georgia, serif; }
+    #genesis button { position: relative; min-height: 44px; padding: 0 26px; font: 14px system-ui, sans-serif; color: inherit; background: none; border: 1px solid #eef0ea66; cursor: pointer; }
+    #genesis.failed canvas { opacity: .3; }
+    #genesis.ready { pointer-events: none; animation: sharpen .8s cubic-bezier(.2,.7,.2,1) both; }
+    #genesis.ready::before { opacity: 0; transition: opacity .6s ease; }
+    @keyframes sharpen {
+      from { -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); }
+      to { -webkit-backdrop-filter: blur(0); backdrop-filter: blur(0); }
+    }
     .version {
       position: fixed; z-index: 1001; right: max(10px, env(safe-area-inset-right)); bottom: max(6px, env(safe-area-inset-bottom));
       font: 10px/1 'Space Mono', ui-monospace, Menlo, monospace; letter-spacing: .04em; color: #fff; opacity: .72;
       text-shadow: 0 0 3px #000, 0 0 2px #000; pointer-events: none;
     }
     @media (max-width: 680px) { .version { font-size: 9px; bottom: max(2px, calc(env(safe-area-inset-bottom) - 12px)); } }
-    @media (prefers-reduced-motion: reduce) {
-      #genesis { transition: none; }
-    }
   </style>
 </head>
 <body>
   <div class="version">%VERSION%</div>
   <!-- Keep first paint independent of the renderer, network fonts and module downloads. -->
   <div id="genesis" role="status">
-    <div id="dial" role="progressbar" aria-labelledby="genesis-label" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-      <svg viewBox="-150 -150 300 300" aria-hidden="true" fill="none" stroke="currentColor" stroke-width=".8">
-        <circle r="108" stroke-width="1.4" opacity=".25"/>
-        <circle r="116" pathLength="120" stroke-dasharray=".18 .82" stroke-width="3.4" opacity=".55"/>
-        <circle r="81" opacity=".11"/>
-        <path d="M-138 0h72m132 0h72M0-144v19m0 250v19" opacity=".45"/>
-        <path d="M-126 0l-5-3-5 3 5 3zM126 0l5-3 5 3-5 3zM-4-134l4 7 4-7zm0 268 4-7 4 7z"/>
-      </svg>
-      <canvas id="helix" width="640" height="640" aria-hidden="true"></canvas>
-    </div>
-    <span id="genesis-label">Building life…</span>
-    <small>VITA IGNOTA</small>
+    <div role="progressbar" aria-label="Loading Vita Ignota" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+    <canvas aria-hidden="true"></canvas>
+    <p hidden>Unable to start</p>
     <button hidden onclick="location.reload()">Retry</button>
   </div>
   <script>
     (() => {
       const loader = document.getElementById('genesis');
-      const dial = document.getElementById('dial');
+      const bar = loader.firstElementChild;
       const reduce = matchMedia('(prefers-reduced-motion: reduce)');
-      let canvas = document.getElementById('helix');
+      let canvas = loader.querySelector('canvas');
       let progress = 6, worker, source, local, finished = false;
 
-      // Independent of three.js. Each base pair stays at its axial position.
-      // Rotate its ends in depth, then project and light the nearer strand.
-      function animate(canvas, initial) {
-        const c = canvas.getContext('2d');
-        const tau = 2 * Math.PI, top = -tau / 4;
-        const ink = ['#a6fff1', '#ffe0ac'];
+      // An animal seen only by its own lights: eight combs that beat from the crown down.
+      // Each startup stage pulls the focus closer, and the last pull lands on the page itself.
+      function animate(canvas, state) {
+        const c = canvas.getContext('2d'), tau = 2 * Math.PI, { sin, cos, min, max, abs, exp } = Math;
+        // A point out of focus is the image of the aperture: flat, with a brighter rim.
+        const inks = ['#2f8fd0', '#58d0dc', '#ffdfae'].map(color => {
+          const disc = canvas.ownerDocument ? canvas.cloneNode() : new OffscreenCanvas(128, 128);
+          disc.width = disc.height = 128;
+          const d = disc.getContext('2d'), g = d.createRadialGradient(64, 64, 0, 64, 64, 64);
+          [[0, .5], [.72, .6], [.88, 1], [.94, .8], [1, 0]].forEach(([at, a]) => g.addColorStop(at, `rgba(0,0,0,${a})`));
+          d.fillStyle = g;
+          d.fillRect(0, 0, 128, 128);
+          d.globalCompositeOperation = 'source-in';
+          d.fillStyle = color;
+          d.fillRect(0, 0, 128, 128);
+          return disc;
+        });
         const start = performance.now();
-        let now = start, target = 0, value = 0, frame = 0, still = false;
-        c.setTransform(canvas.width / 300, 0, 0, canvas.height / 300, canvas.width / 2, canvas.height / 2);
-        c.lineCap = 'round';
-        function point(x, y, r, color, alpha) {
-          c.globalAlpha = alpha;
-          c.fillStyle = color;
-          c.beginPath();
-          c.arc(x, y, r, 0, tau);
-          c.fill();
-        }
+        let now = start, value = 0, open = 0, frame;
         function draw(t) {
-          c.clearRect(-150, -150, 300, 300);
-          const dt = Math.max(0, t - now);
+          const { w, h, reduce: still, ready } = state, dt = max(0, min(100, t - now));
           now = t;
-          // Only interpolate completed stages. A stalled request leaves the arc in place.
-          value = still ? target : value + (target - value) * (1 - Math.exp(-dt / (target === 100 ? 46 : 130)));
-          if (target - value < .15) value = target;
-          const end = top + tau * value / 100;
-          c.globalAlpha = 1;
-          c.lineWidth = 1.85;
-          c.strokeStyle = '#ff8965';
-          c.beginPath();
-          c.arc(0, 0, 108, top, end);
-          c.stroke();
-          const x = 108 * Math.cos(end), y = 108 * Math.sin(end);
-          point(x, y, 7, '#ff7856', .14);
-          point(x, y, 3.2, '#ff8965', 1);
-          point(x, y, 1.6, '#fff0d3', 1);
-          const phase = still ? .72 : .72 + (t - start) * tau / 3100;
-          for (let i = -36; i <= 36; i++) {
-            const y = i * 2.88, a = phase + i * tau / 42;
-            const fade = Math.min(1, (36 - Math.abs(i)) / 8);
-            const u = Math.sin(a), v = Math.cos(a);
-            if (i % 4 === 0) {
-              for (let j = -6; j <= 6; j++) {
-                const k = j / 7, depth = v * k, scale = 1 / (1 - .075 * depth);
-                point(35*u*k*scale, y*scale, .75 + .21*depth, '#f2eee1', (.5+.19*depth)*fade*Math.abs(u));
-              }
-            }
-            for (let j = 0; j < 2; j++) {
-              const side = (v < 0) === (j === 0) ? 1 : -1;
-              const d = .5 + .5 * v * side, scale = 1 / (1 - .075 * v * side);
-              const bx = 35 * u * side * scale, by = y * scale;
-              const r = .92 + 1.13 * d, color = ink[+(side < 0)];
-              point(bx, by, r * 2.2, color, .065 * d * fade);
-              point(bx, by, r, color, (.22 + .77*d) * fade);
-              point(bx - .41, by - .62, .67, '#fff', .87 * d * fade);
-            }
+          if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+          c.clearRect(0, 0, w, h);
+          c.globalCompositeOperation = 'lighter';
+          const age = still ? 4 : (t - start) / 1000, size = min(w * .36, h * .3), breath = sin(age * 1.25);
+          // Only follow completed stages. A stalled request leaves the focus where it is.
+          value = still ? state.progress : value + (state.progress - value) * (1 - exp(-dt / 420));
+          if (ready) open = min(1, open + dt / 760);
+          const blur = (1 - value / 100) * (1 - open) ** 2 * .8 + .004;
+          for (let i = 0; i < 152; i++) {
+            const row = i % 8, u = (i >> 3) / 18, lat = (u * .86 + .07) * tau / 2;
+            const turn = row / 8 * tau + age * .16 + .4 + sin(lat * 1.6 + age * .5) * .16;
+            const girth = sin(lat) ** .7 * (.6 + .05 * breath * sin(lat)) * (1 - .34 * cos(lat)) * (1 + .1 * sin(lat * 3 - age * 1.25));
+            const a = cos(turn) * girth, b = -cos(lat) * (1 - .04 * breath), d = sin(turn) * girth;
+            const e = a * .407 + b * .913, z = d * .94 + e * .32, near = 1 / (1 - z * .22);
+            const x = (a * .913 - b * .407 + .08 * sin(age * .31)) * near, y = (e * .94 - d * .34 + .06 * sin(age * .43)) * near;
+            const beat = max(0, sin(u * 6 - age * 2.2 + sin(row * 2.4) * .9)) ** 4;
+            const r = size * (abs(blur - z * .035) * .62 + .011 + z * .0044);
+            // The same light spread over a wider disc is fainter.
+            c.globalAlpha = min(1, (.2 + .9 * beat) * (z > 0 ? 1 : .6 + z * .3) * min(1, (size * .03 / r) ** .95 * 1.15)) * min(1, age / .9) * (1 - open ** 3);
+            c.drawImage(inks[beat > .7 ? 2 : +(beat > .12)], w / 2 + x * size - r, h / 2 + y * size - r, r * 2, r * 2);
           }
           frame = still ? 0 : requestAnimationFrame(draw);
         }
-        function update(state) {
+        draw(start);
+        return next => {
           cancelAnimationFrame(frame);
-          if (state.stop) return;
-          target = state.progress;
-          still = state.reduce;
-          draw(performance.now());
-        }
-        update(initial);
-        return update;
+          state = next;
+          if (!state.stop) draw(performance.now());
+        };
       }
 
+      function view() {
+        const scale = Math.min(devicePixelRatio, 1.5);
+        return { progress, ready: finished, reduce: reduce.matches, w: Math.round(innerWidth * scale), h: Math.round(innerHeight * scale) };
+      }
       function sync() {
-        dial.setAttribute('aria-valuenow', String(progress));
-        const state = { progress, reduce: reduce.matches };
-        if (worker) worker.postMessage(state);
-        else local?.(state);
+        bar.setAttribute('aria-valuenow', String(progress));
+        if (worker) worker.postMessage(view());
+        else local?.(view());
       }
       function stop() {
         worker?.terminate();
         if (source) URL.revokeObjectURL(source);
         local?.({ stop: true });
         reduce.removeEventListener('change', sync);
+        window.removeEventListener('resize', sync);
+        window.removeEventListener('error', failed, true);
       }
       function fallback() {
         if (finished || local) return;
@@ -147,7 +131,7 @@
         const fresh = canvas.cloneNode();
         canvas.replaceWith(fresh);
         canvas = fresh;
-        local = animate(canvas, { progress, reduce: reduce.matches });
+        local = animate(canvas, view());
       }
       // Keep painting while a shader compiles or the hardscape is triangulated.
       try {
@@ -158,19 +142,18 @@
           worker = new Worker(source);
           worker.onerror = e => { e.preventDefault(); fallback(); };
           const surface = canvas.transferControlToOffscreen();
-          worker.postMessage({ canvas: surface, progress, reduce: reduce.matches }, [surface]);
+          worker.postMessage({ canvas: surface, ...view() }, [surface]);
         }
       } catch { fallback(); }
       reduce.addEventListener('change', sync);
+      window.addEventListener('resize', sync);
       sync();
       function failed(event) {
         if (finished || (event.target !== window && event.target?.tagName !== 'SCRIPT')) return;
         finished = true;
         stop();
-        loader.querySelector('span').textContent = 'Unable to start';
-        loader.querySelector('button').hidden = false;
-        dial.removeAttribute('role');
-        dial.removeAttribute('aria-valuenow');
+        for (const part of loader.querySelectorAll('[hidden]')) part.hidden = false;
+        bar.remove();
         loader.classList.add('failed');
       }
       window.addEventListener('error', failed, true);
@@ -183,10 +166,19 @@
         if (finished) return;
         finished = true;
         progress = 100;
-        sync();
-        window.removeEventListener('error', failed, true);
+        if (reduce.matches) { stop(); loader.remove(); return; }
+        // The gallery is a modal dialog, above any z-index. Join it, with the version stamp on top.
+        if (document.querySelector('dialog[open]') && loader.showPopover) {
+          loader.append(document.querySelector('.version').cloneNode(true));
+          loader.popover = 'manual';
+          loader.showPopover();
+        }
+        // The first frames can stall the page: the lights wait for the picture, then both sharpen together.
+        loader.addEventListener('animationstart', () => {
+          sync();
+          setTimeout(() => { stop(); loader.remove(); }, 820);
+        }, { once: true });
         loader.classList.add('ready');
-        setTimeout(() => { stop(); loader.remove(); }, reduce.matches ? 0 : 660);
       }, { once: true });
     })();
   </script>

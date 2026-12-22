@@ -34,8 +34,6 @@ button { appearance: none; border: 0; background: none; color: inherit; font: in
 button:focus-visible { outline: 1px solid var(--sig); outline-offset: 2px; }
 
 #stage, #stage canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
-#stage { opacity: 0; transition: opacity 0.9s ease; }
-#stage.live { opacity: 1; }
 
 .chrome { position: fixed; transition: opacity 0.45s ease; }
 body.bare .chrome, body.sheet .chrome { opacity: 0; pointer-events: none; }
