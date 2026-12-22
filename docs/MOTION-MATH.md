@@ -151,6 +151,31 @@ v(x) = V * ( max(dp/dx, 0) + 0.3 * bump((x - c - 0.6 r) / (0.4 r)) ) ,  bump(u) 
 The second bump is the stopping vortex push. Position is the integral of `v`, which the CPU
 accumulates once per frame (the jellyfish's travel, not per vertex).
 
+### What is built (2026-12-22, `src/motion/bell.ts`, checked by `tools/bell-motion.mjs`)
+
+One record per animal (`Bell`, stepped on the CPU at a fixed rate) and one function per vertex
+(`bellPoint`). A tank can keep one record per medusa and pass its five vec4 as instance data.
+
+| Trait | Law in the code | Measured |
+|---|---|---|
+| Rower or jetter | eased between fineness 0.36 and 0.72 | cubomedusae 0.75 to 1.3 jet and row together (Colin 2013) |
+| Rate | 1.1 D^-0.51 Hz, siblings spread by 11 percent; jetters up to 2.7 times that | rowers as Hu 2018. Box jellies of a few cm beat at 2 to 3 Hz: ours stay near 1 Hz on purpose, faster read as nervous on screen |
+| Closing share | 0.20 at 3 cm to 0.37 at 50 cm; jetters 0.27 | Aurelia 3 cm about 0.2 (read off a plot, Gemmell 2013), Cyanea 0.37 |
+| Opening, then rest | 0.38 to 0.44 of the cycle, elastic with a slight overshoot, the rest is a glide | Aurelia opens for 0.38 and pauses for 0.42 to 0.50 |
+| Lip | no muscle beyond 0.72 of the arc; it lags 0.11 cycle (rower) or 0.05 (jetter): out while the bell closes, under it after | flexion at 0.83 of the arc (Villanueva 2014), lag 0.17 cycle in Cyanea |
+| Speed | quadratic drag; thrust from the closing speed of the bell, plus for rowers a second push once it has opened | slowest 0.1 to 0.2 of fastest and 32 percent of the way in the pause (Gemmell 2013); ours 0.2 and 40 percent |
+| Turning | the inner side leads by up to 0.09 cycle and closes harder; only a stroke turns the bell | inner side first, turn in degrees = 109.5 lag - 2.5 (Costello 2024) |
+| Uneven beat | eight pacemakers, each with its own uneven clock: the first to fire starts the stroke and leads it; bouts of 5 to 13 beats, then a long glide | rhopalia work this way; no paper gave the spread of the intervals. Free Aurelia 0.24 +/- 0.11 Hz |
+| Velum | a shelf that narrows the mouth while the bell closes, on box, crystal, plate and hat | closes to about a fifth in Nemopsis; ours far less |
+| Upside down | 0.9 Hz at 9 cm, slower with size, closing for 0.4 of the cycle, never travels | Cassiopea 0.9 +/- 0.1 Hz, power stroke about 40 percent |
+
+The meridian keeps its length, so a flat bell grows taller as it closes. A thread repeats what its
+root did, later and weaker towards the tip; the water draws it out in the glide.
+
+Read in full: Gemmell 2013, Costello 2024, Hu 2018, Villanueva 2014, Colin 2013, Nemopsis, free
+Aurelia 2026. Read in part: Cyanea (text, not all figures), Sarsia, Cassiopea.
+Not read: Gemmell 2015 (J R Soc Interface, access refused); no kinematics found for Aequorea.
+
 ### Shader cost and state
 
 Per vertex: one `fract`, two `sat`, two `cos` (four with the flexion lags), a few
@@ -172,7 +197,12 @@ Sources:
 [Cyanea capillata bell kinematics from in situ imaging](https://pmc.ncbi.nlm.nih.gov/articles/PMC4277286) ·
 [From single neurons to behaviour in Aurelia (nerve net speeds)](https://arxiv.org/pdf/1907.05060) ·
 [Colin et al. 2013, cubomedusae and propulsive modes](https://www.whoi.edu/science/AOPE/people/kyoung/Colin_ETAL_POne_2013.pdf) ·
-[Katija et al. 2015, ontogeny of Sarsia propulsion](https://docs.rwu.edu/fcas_fp/753)
+[Katija et al. 2015, ontogeny of Sarsia propulsion](https://docs.rwu.edu/fcas_fp/753) ·
+[Sarsia swimming, J Exp Biol 218, 2333](https://journals.biologists.com/jeb/article/218/15/2333) ·
+[Nemopsis velum and jet, J Exp Biol 209, 2025](https://journals.biologists.com/jeb/article/209/11/2025) ·
+[Cassiopea pulsing, J Exp Biol 215, 2369](https://journals.biologists.com/jeb/article/215/14/2369) ·
+[Cassiopea rate against size](https://pmc.ncbi.nlm.nih.gov/articles/PMC9992524) ·
+[Free-swimming Aurelia 2026](https://doi.org/10.3390/biomimetics11110810)
 
 ---
 
@@ -642,8 +672,24 @@ optional peristaltic wave of inflation climbing the stalk: `radius *= 1 + 0.06 s
 | Horizontal swimming speed | about 6.8 cm/s | Shaw and Fontaine 1990 |
 | Vertical rise per bout | about 29 cm mean | Shaw and Fontaine 1990 |
 | Bout limit and refractory pause | about 4 min, then 5 to 17 min | Shaw and Fontaine 1990 |
-| Stroke frequency | about 0.5 to 1.5 Hz (estimate, not found in the sources read) | estimate |
+| Stroke frequency | about 1/3 Hz | secondary page, 2019 |
 | Sea pen deflation | seconds to minutes; re-inflation slower (estimate) | estimate |
+
+### What is built (2026-12-22, `src/motion/arms.ts`, checked by `tools/arms-motion.mjs`)
+
+Four vec4 per animal (`Arms`) and one function per vertex (`armPoint`). Each vertex knows the root of
+its arm, its set and its place along the arm.
+
+| Trait | In the code | Published |
+|---|---|---|
+| Feather star | three sets a third of a cycle apart, 3 s a cycle: a third pushing stretched, a third returning folded towards the mouth, a third waiting | three groups in sequence (Shaw and Fontaine 1990, abstract); 1 s apart and 3 s a cycle from one secondary page only |
+| Bout | 10 to 19 s, then 14 to 32 s adrift | bouts of 10 to 30 s; real rests are minutes long, shortened for the viewer |
+| Speed | mean near 0.3 spans a second at full effort | 6.8 cm/s (abstract); a robot reached 0.15 to 0.19 body lengths a second |
+| Between bouts | sinks with arms spread, turns over slowly, arms open and curl in a wave round the crown | "parachuting" (secondary page); the slow wave is ours |
+| Swimming anemone | all tentacles together, the margin first, tips late; 1.2 strokes a second at the start, slower as it tires; the return takes back 80 percent of the push | Boloceroides, Josephson and March 1966 (abstract) |
+
+Arms with no swimming relative (*Pentremites*, *Scyphocrinites* on its float) only open and close. That
+the let-go sea lily, *Marsupites*-like cup and *Roveacrinus*-like fist row weakly is an invention.
 
 ### Shader cost and state
 
@@ -659,7 +705,9 @@ Sources:
 [Shaw and Fontaine 1990, locomotion of Florometra serratissima](https://www.sciencegate.app/document/10.1139/z90-135) ·
 [Moore 1924, the nervous mechanism of coordination in Antedon](https://rupress.org/jgp/article/6/3/281/31114/THE-NERVOUS-MECHANISM-OF-COORDINATION-IN-THE) ·
 [Feather star swimming notes (secondary)](https://themarinedetective.com/tag/echinoderm/) ·
-[Feather star arm regeneration and swimming, Frontiers 2022](https://www.frontiersin.org/journals/marine-science/articles/10.3389/fmars.2021.783759/full)
+[Feather star arm regeneration and swimming, Frontiers 2022](https://www.frontiersin.org/journals/marine-science/articles/10.3389/fmars.2021.783759/full) ·
+[Feather star strokes, secondary](https://themarinedetective.com/2019/05/27/phenomenal-feather-stars/) ·
+[Josephson and March 1966, Boloceroides (abstract)](https://journals.biologists.com/jeb/article/44/3/493)
 
 ---
 
@@ -1034,7 +1082,7 @@ and MOTION-PLAN.md.
 | 3 | Tentacle in waves | Morison drag, cantilever s^2 (3 - s) / 2, damped rod gain and lag, saturation as reconfiguration | waves 0.07 to 0.2 Hz (5 to 15 s); lab 0.5 to 0.9 Hz | le / L ~ (Ca Lr)^-1/4; tip lag up to 1/4 cycle near resonance | about 15 per current term | current strength and direction, transient spring |
 | 4 | Retraction | two time constant filter, critically damped reopening, delays along organ and crown | event driven | reopening 10 to 50 times slower than withdrawal | 5 to 10 | retract level, touch point and age |
 | 5 | Margin undulation, pedal waves | y = A sin(k x - omega t), tanh weight across the margin | 1 to 3 Hz margins (estimate); 0.5 to 2 Hz pedal bands (estimate) | wavelength about 20 x mean amplitude | 10 to 15 | phase |
-| 6 | Crinoid arms, sea pens | grouped phases (2 or 3 groups), power and recovery with arm curl; slow inflation scalar | about 0.5 to 1.5 Hz arms (estimate); bouts under 4 min | 1/3 of arms in power at any time (3 groups) | 15 to 25 | bout timer, inflation level |
+| 6 | Crinoid arms, sea pens | grouped phases (2 or 3 groups), power and recovery with arm curl; slow inflation scalar | about 1/3 Hz arms; bouts under 4 min | 1/3 of arms in power at any time (3 groups) | 15 to 25 | bout timer, inflation level |
 | 7 | Siphonophore, salp jets | per zooid pulse, peristaltic squeeze, hash phases, sync blend | Nanomia about 3 Hz; salps 0.5 to 2 Hz | jet : refill about 1 : 1 (forward) to 1 : 1.6 (reverse) | about 15 | none with constant rates; sync uniform |
 | 8 | Undulation | lateral sine with exponential envelope, or serpenoid curvature with small angle closed form | eel 3 Hz at 1.4 L/s | amplitude 0.07 L at tail, wavelength 0.6 L, St about 0.3, slip about 0.73, alpha about 2.8 | 12 (lateral) to 25 (serpenoid) | stroke phase; optional 32 to 64 sample spine |
 | 9 | Spiral coil and uncoil | log spiral kappa = 1 / (b sigma) behind a moving front; octopus bend with minimum jerk front | event driven, 1 to 2 s reaches on screen | b about 0.1 to 0.3 (0.306 golden); bend speed bell shaped | 20 to 35 | front start time and duration |
