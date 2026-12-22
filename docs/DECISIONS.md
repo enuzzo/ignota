@@ -860,3 +860,14 @@ archive checksum. Any scan failure or finding stops the deployment.
 - 2026-12-22: the water was then judged by a blind listener (Astra, an audio model: unnamed 10 second mono clips, a fresh session for each, filtered noise as decoys). It called the first version too musical and rejected the hiss decoy (realism 4). Bubbles now come in clusters that detune each other, with a splash at birth, uneven attacks and decays, larger radii and more room. Final clips: planted and reef heard first as an aquarium with an air pump, Ignota as bubbles under water in a quiet place, all three realism 7 of 10. Earlier takes of nearly the same settings were heard as a stream two times in eight, and "a little too tuned" never went away. The owner's ear still decides.
 - 2026-12-22: a thin continuous run of touches (`trickle`) raised realism but moved the scene outdoors, to a stream. It stays at zero in the tanks and is kept for the alternatives.
 - 2026-12-22: `tools/sound.mjs --soak` runs an hour of each tank. Two near bubbles in one block once gave a negative delay, and one bad number in the room's delays silences the water for good.
+
+### 2026-12-22 | Rich tanks: twelve species and a company for each tank
+
+- The owner asked for tanks "ricchi di vita e diversita'": a tank showed its tetra plus three species (the reef six). Now 9, 9, 8 and 17, listed in `communities` (`species.ts`), 88 to 133 fish.
+- The twelve new species were chosen for what was missing, not for number: an eel (`kuhli`), a twig (`twig`), a beak (`copper`), a head with eyes on top (`goby`), a crested dwarf (`apisto`), veils (`congo`), threads (`pearl`), a surface lyre tail (`killi`), a tiny jewel (`galaxy`), and red, orange and violet for the reef (`flame`, `anthias`, `fairy`).
+- Each freshwater tank shares at most one species with another. Sanzon lost the honey gourami and took the Congo tetras, because on dark water four orange species read as one.
+- Barbs, bettas and honey gouramis stay in the picker and out of the default company: the first nip long fins, a male betta lives alone.
+- A default tank is now a population like any other, so the crossed fish of the studio no longer swim in the default reef: they were the only ones not drawn from a plate. They still come from a link with `stock`.
+- `fish=` keeps asking for a number, of the new company.
+- Membranes keyed on green came out olive: `web` in the landmarks takes the green out.
+- 300 fish of the new company, tier high, 2304 x 1440: 60 fps, worst frame 16.8 ms, in the reef (17 species) and Sanzon, on WebGPU and WebGL2, as before the change. One simulated minute a tank: no fish in the rock, 13 contacts in 712,000 observations.

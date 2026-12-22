@@ -90,13 +90,16 @@ export function cast(plate: Plate, girth: number[], level: 'macro' | 'near' | 'm
 
   // The cornea stands proud of the cheek. Its rim is sunk into the orbit at every angle.
   const orbit = section(eyeX), eyeH = (eyeY - orbit.axis) / orbit.depth;
+  // An eye at the very top of the head, a goby's, looks sideways from its own bump.
+  const turret = 0.8 * step(0.69, 0.71, eyeH);
   for (const side of [-1, 1]) {
     grid(res(12, 9, 5, 3), res(36, 22, 12, 7), (s, t) => {
       const b = t * TAU * side, r = s * 1.06;
       const x = r * cos(b), y = r * sin(b);
       const u = eyeX - radius * x, v = eyeY + radius * y;
       const local = section(u);
-      const h = max(-1, min(1, (v - local.axis) / local.depth));
+      const flank = max(-1, min(1, (v - local.axis) / local.depth));
+      const h = flank + (eyeH - flank) * turret;
       const dome = radius * (0.27 * sqrt(max(0, 1.13 - r * r)) - 0.045 - 0.11 * step(0.9, 1.06, r));
       vertex(u, v, side * max(0.0001, local.breadth * round(h) + dome), eyeH, x, y, 1);
     }, false);

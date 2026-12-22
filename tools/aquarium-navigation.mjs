@@ -214,7 +214,7 @@ async function exercise(backend, touch) {
     await here('(c) => c.discus === 2 && c.danio === 16');
     await click('#fish-control');
     await click('#own-community');
-    await here('(c) => c.angel > 0 && !c.discus');
+    await here('(c) => c.angel > 0 && !c.danio');
     assert(!query().has('pop'));
     // An emptied tank stays empty, and opens with the shelf.
     await click('#empty-tank');
@@ -409,7 +409,7 @@ async function exercise(backend, touch) {
     assert.equal((await state()).follow, picked);
     await key('0');
     await click('#index-control');
-    await library('atlas', 56);
+    await library('atlas', 68);
     await click('nav [data-id=fauna]');
     await click('.print[data-id=crystal-red]');
     await mode('orbit');
@@ -422,7 +422,7 @@ async function exercise(backend, touch) {
     await click('#fish-control');
     await key('0');
     await click('#index-control');
-    await library('atlas', 56);
+    await library('atlas', 68);
     await click('nav [data-id=bed]');
     await click('.print[data-id=quartz]');
     await page.locator('#aquatic-atlas').waitFor({ state: 'detached' });

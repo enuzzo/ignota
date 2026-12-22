@@ -1,21 +1,36 @@
 // Exercise all field-guide profiles independently of GPU availability.
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { createServer } from 'vite';
 
 globalThis.location = new URL('http://localhost/?aquarium');
 const server = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
 try {
-  const { freshwater, marine, defaultCount, communityStock, strain } =
+  const { freshwater, marine, communities, fit, groupOf, strain } =
     await server.ssrLoadModule('/src/aquarium/species.ts');
+  const { headcount } = await server.ssrLoadModule('/src/aquarium/population.ts');
   const { stream } = await server.ssrLoadModule('/src/aquarium/nature/stream.ts');
   const { silhouette, proportions } = await server.ssrLoadModule('/src/aquarium/anatomy.ts');
   const all = [...freshwater, ...marine];
-  assert.equal(new Set(all.map(f => f.id)).size, 30);
-  for (const [layout, count] of Object.entries(defaultCount)) {
-    assert(count >= 60 && count <= 100);
-    const stock = communityStock(layout);
-    assert.equal(new Set(stock).size, layout === 'reef' ? 6 : 3);
-    assert(stock.every(f => (layout === 'reef' ? marine : freshwater).includes(f)));
+  assert.equal(new Set(all.map(f => f.id)).size, all.length);
+  const tetras = ['cardinal', 'rummy', 'ember'];
+  for (const [layout, people] of Object.entries(communities)) {
+    const ids = Object.keys(people), total = headcount(people);
+    const here = layout === 'reef' ? marine : freshwater;
+    assert(ids.length >= 8 && total >= 80 && total <= 160, layout);
+    assert(ids.every(id => here.some(f => f.id === id) || (layout !== 'reef' && tetras.includes(id))), layout);
+    // Somebody at every level of the water.
+    const zones = new Set(ids.map(id => here.find(f => f.id === id)?.zone ?? 'open'));
+    for (const zone of ['open', 'hover', 'bottom']) if (layout !== 'iwagumi' || zone !== 'hover') assert(zones.has(zone), layout + ' ' + zone);
+    for (const [id, n] of Object.entries(people)) assert(n <= groupOf(id).most, id);
+    for (const n of [0, 1, ids.length, 60, 300]) assert.equal(headcount(fit(people, n)), n);
+    assert.equal(Object.keys(fit(people, 40)).length, ids.length);
+    assert.deepEqual(fit(people, total), people);
+  }
+  for (const id of [...tetras, ...all.map(f => f.id)]) {
+    const { portion, most } = groupOf(id);
+    assert(portion >= 1 && portion <= most && most <= 300, id);
+    assert(existsSync(new URL(`../public/aquarium/portraits/${id}.webp`, import.meta.url)), id + ' portrait');
   }
   const depths = {};
   for (const f of all) {

@@ -12,7 +12,7 @@ const percentile = (values, q) => values.sort((a,b)=>a-b)[Math.floor(q*values.le
 try {
   const {stream} = await server.ssrLoadModule('/src/aquarium/nature/stream.ts');
   const {garden} = await server.ssrLoadModule('/src/aquarium/nature/garden.ts');
-  const {communityStock,defaultCount}=await server.ssrLoadModule('/src/aquarium/species.ts');
+  const {communities,defaultCount,fit}=await server.ssrLoadModule('/src/aquarium/species.ts');
   const span = Number(process.argv[2] || 90);
   const report = [];
   const only = process.argv.includes('--layout') && process.argv[process.argv.indexOf('--layout')+1];
@@ -28,12 +28,14 @@ try {
         assert.ok(array.every(Number.isFinite), o.name+' has a nonfinite vertex');
       }
     });
-    const stock=process.argv.includes('--alien')?[]:communityStock(layout);
-    for (const n of [defaultCount[layout],300]) {
-      const {fish,update} = stream(4821,kind,terrain,front,undefined,stock);
-      const low = stream(4821,kind,terrain,front,undefined,stock);
+    const people=process.argv.includes('--alien')?undefined:communities[layout];
+    const usual=people ? Object.values(people).reduce((a,b)=>a+b) : defaultCount[layout];
+    for (const n of [usual,300]) {
+      const stock=people && fit(people,n);
+      const {fish,update} = stream(4821,kind,terrain,front,undefined,[],stock);
+      const low = stream(4821,kind,terrain,front,undefined,[],stock);
       assert.equal(fish[0].kind,kind);
-      assert.equal(new Set(fish.slice(0,n).map(f=>f.specimen?.id??f.kind)).size,3+stock.length);
+      assert.equal(new Set(fish.slice(0,n).map(f=>f.specimen?.id??f.kind)).size,people ? Object.keys(people).length : 3);
       const primary=fish.slice(0,n).filter(f=>f.swarm===0);
       const size=primary.length;
       const samples=[], speeds=[], bearings=[], alignments=[], spreads=[], ms=[], lastTurn=[];

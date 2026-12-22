@@ -81,7 +81,8 @@ def fan(alpha):
 
 
 def fanned(fin, alpha):
-    """Fin landmarks as written, or {base, tip, count}: two polylines, trimmed here to the true margin."""
+    """Fin landmarks as written, or {base, tip, count}: two polylines, trimmed here to the true margin.
+    trim: false keeps the tips as written, for filaments that stand clear of their fin."""
     if isinstance(fin, list): return fin
     n = fin.get('count', 14)
     def at(line, f):
@@ -90,6 +91,8 @@ def fanned(fin, alpha):
     ribs = []
     for f in np.linspace(0, 1, n):
         root, tip = at(fin['base'], f), at(fin['tip'], f)
+        if not fin.get('trim', True):
+            ribs.append([*map(float, root), *map(float, tip)]); continue
         steps = np.linspace(.6, 1.22, 160)
         line = root + (tip - root) * steps[:, None]
         x, y = np.clip(line[:, 0].round().astype(int), 0, W - 1), np.clip(line[:, 1].round().astype(int), 0, H - 1)
@@ -103,6 +106,7 @@ def fanned(fin, alpha):
         margin = root + (tip - root) * (steps[end] if seen.any() else 1)
         margin += (margin - root) / max(1, np.hypot(*(margin - root))) * 7
         ribs.append([*map(float, root), *map(float, margin)])
+    if not fin.get('trim', True): return ribs
     # Neighbouring rays must enclose the scalloped edge between them.
     size = np.array([np.hypot(r[2] - r[0], r[3] - r[1]) for r in ribs])
     grown = np.maximum(size, nd.gaussian_filter1d(nd.maximum_filter1d(size, 3), .8))

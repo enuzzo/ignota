@@ -94,13 +94,13 @@ export function swimVertex({ phase, breath, swim, batch, tetra, waveShape, speci
     // A long ray turns by less towards its tip, so it bows in one curve
     // where a short one swings whole.
     const stiff = float(.13).div(p.distance(socket).max(.13));
-    const thread = specimen?.id==='angel'||specimen?.id==='honey';
+    const thread = specimen?.id==='angel'||specimen?.id==='honey'||specimen?.id==='pearl';
     const yaw = paddle.mul(open).add(ventral.mul(sway.mul(thread ? .085 : .21).add(hold.mul(thread ? .16 : .45)))).mul(side);
     const pitch = paddle.mul(cos(cycle).mul(reach).mul(specimen?.id==='hatchet' ? .216 : .47)
       .add(chord.mul(spread.sub(.5)).mul(.31)))
       .add(median.mul(sway.mul(specimen?.zone==='hover' ? .184 : .11).add(raise.oneMinus().mul(foldable)).sub(foldable*.12)).mul(stiff))
       .add(tail.mul(h).mul(pose.w.oneMinus().mul(.3).sub(.12)))
-      .add(ventral.mul(cos(finAngle).mul(.19)).mul(thread ? 1 : stiff));
+      .add(ventral.mul(cos(finAngle).mul(.19)).mul(thread && specimen?.id!=='pearl' ? 1 : stiff));
     const cy=cos(yaw), sy=sin(yaw), cp=cos(pitch), sp=sin(pitch);
     const rotateRay=(v:N)=>{
       const x=v.x.mul(cp).sub(v.y.mul(sp));

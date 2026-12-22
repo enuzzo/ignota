@@ -60,7 +60,7 @@ async function tank(name, requested, seed = 4821) {
     cacheDir: `node_modules/.vite-motion-${name}-${requested}`, optimizeDeps: { noDiscovery: true } });
   try {
     const { stream } = await vite.ssrLoadModule('/src/aquarium/nature/stream.ts');
-    const { communityStock, defaultCount } = await vite.ssrLoadModule('/src/aquarium/species.ts');
+    const { communities, defaultCount, fit } = await vite.ssrLoadModule('/src/aquarium/species.ts');
     let terrain, front;
     if (layout === 'reef') {
       const { rockHeight } = await vite.ssrLoadModule('/src/aquarium/rocks.ts');
@@ -77,8 +77,9 @@ async function tank(name, requested, seed = 4821) {
       ({ terrain, front } = garden(layout));
     }
     const kind = layout === 'iwagumi' ? 'cardinal' : layout === 'sanzon' ? 'ember' : 'rummy';
-    const n = requested || defaultCount[layout];
-    const { fish, update } = stream(seed, kind, terrain, front, undefined, alien ? [] : communityStock(layout));
+    const usual = alien ? undefined : communities[layout];
+    const n = requested || (usual ? Object.values(usual).reduce((a, b) => a + b) : defaultCount[layout]);
+    const { fish, update } = stream(seed, kind, terrain, front, undefined, [], usual && fit(usual, n));
     const pods = Map.groupBy(fish.slice(0, n), (f) => f.swarm);
     const recorders = [...pods.values()].filter((m) => m.length >= 4).map((m) => new Recorder(m));
     const places = new Places(fish.slice(0, n)), opening = new Places(fish.slice(0, n));

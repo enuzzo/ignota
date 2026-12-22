@@ -44,5 +44,5 @@ export function proportions(g: Genome, tetra?: Tetra, specimen?: Species) {
 export function silhouette(g: Genome, level: 'macro' | 'near' | 'mid' | 'far' = 'macro', tetra?: Tetra, specimen?: Species) {
   const { form, height } = proportions(g, tetra, specimen), id = specimen?.id;
   return cast(plateOf(plateId(g, tetra, specimen))!, form.girth, level,
-    id === 'betta' ? 2.6 : id === 'guppy' ? 1.8 : 1, id === 'angel' || id === 'honey' ? 3.4 : 1, height);
+    id === 'betta' ? 2.6 : id === 'guppy' ? 1.8 : 1, id === 'angel' || id === 'honey' || id === 'pearl' ? 3.4 : 1, height);
 }

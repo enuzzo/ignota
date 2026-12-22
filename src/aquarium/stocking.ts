@@ -9,7 +9,7 @@ import { fishNames } from './plates';
 import { capacity, headcount, writePopulation, type Population } from './population';
 import { portrait } from './portrait';
 import type { Card } from './shelf';
-import { communityStock, defaultCount, freshwater, marine } from './species';
+import { communities, defaultCount, fit, freshwater, groupOf, marine } from './species';
 import type { Animal } from './view';
 
 const it = navigator.language.startsWith('it');
@@ -25,27 +25,20 @@ const genomeOf = (key: string) => (key[0] === '#' ? fromHash(key.slice(1)) : und
 export const tetras = [['cardinal', 'Cardinale', 0.361], ['rummy', 'Tetra testa rossa', 0.412], ['ember', 'Tetra ambrato', 0.271]] as const;
 
 /** The animals a tank has when nobody has touched it, `count` fish in all. */
-export function communityOf(layout: Layout, alien: boolean, count: number = defaultCount[layout]): Population {
+export function communityOf(layout: Layout, alien: boolean, count?: number): Population {
   if (layout === 'galene') return {};
+  if (!alien) return fit(communities[layout], count ?? headcount(communities[layout]));
   const base = layout === 'iwagumi' ? 'cardinal' : layout === 'sanzon' ? 'ember' : 'rummy';
-  const guests = alien ? [] : communityStock(layout).map((f) => f.id);
-  const who = guests.length === 6 ? guests : [base, ...tetras.map(([id]) => id).filter((id) => id !== base), ...guests];
+  const who = [base, ...tetras.map(([id]) => id).filter((id) => id !== base)];
   // The same turns as the school's own (nature/stream.ts).
-  const turns = [0, 0, 0, 1, 0, 2, 0, 1, 0, 0, 2, 0, ...(guests.length ? [3, 4, 0, 3, 4, 5, 0, 3, 0, 4, 3, 0] : [])];
+  const turns = [0, 0, 0, 1, 0, 2, 0, 1, 0, 0, 2, 0];
   const population: Population = {};
-  for (let i = 0; i < count; i++) {
+  for (let i = 0; i < (count ?? defaultCount[layout]); i++) {
     const id = who[turns[i % turns.length]];
     population[id] = (population[id] ?? 0) + 1;
   }
   return population;
 }
-
-// How many arrive with one tap: a shoal for those that need company, a pair or one for the others.
-const company: Record<string, number> = {
-  hatchet: 6, cory: 6, oto: 4, guppy: 5, betta: 1, honey: 2, ram: 2, angel: 2, discus: 2, loach: 3, bristle: 1,
-  clown: 2, regal: 1, yellow: 1, purple: 1, gramma: 1, banggai: 4, fire: 2, cleaner: 1, sixline: 1, damsel: 3, mandarin: 1,
-};
-const flock = (id: string, size: number) => company[id] ?? (size < 0.4 ? 8 : size < 0.55 ? 6 : 3);
 
 export type Resident = Animal & { absent?: boolean };
 
@@ -61,14 +54,12 @@ export function stocking(options: {
   /** Swimmers of an Ignota sea, known by seed. Those marked `absent` are out of the water. */
   drifters?: Drifter[];
   grazers?: ReturnType<typeof colony>;
-  /** Fish of the studio that share the reef until somebody stocks it. */
-  pelagic: number;
   /** Puts these fish in the water. */
   restock: (fish: Population) => void;
   /** Brings a new animal of the studio into the tank. */
   welcome: (g: Genome) => Resident;
 }) {
-  const { query, residents, drifters, grazers, pelagic, restock, welcome } = options;
+  const { query, residents, drifters, grazers, restock, welcome } = options;
   const layout = layoutOf(query), alien = query.has('alien');
   let now: Population = { ...options.swimmers };
   const seedOf = (d: Drifter) => toHash(d.genome).slice(1);
@@ -95,11 +86,11 @@ export function stocking(options: {
   } else {
     for (const [id, common, size] of tetras) if (layout !== 'reef')
       cards.push({
-        id, name: alien ? nocturnal[id] : it ? common : fishNames[id], size, step: flock(id, size), most: capacity,
+        id, name: alien ? nocturnal[id] : it ? common : fishNames[id], size, step: groupOf(id).portion, most: groupOf(id).most,
         portrait: picture(alien ? 'alien-' + id : id, id),
       });
     if (!alien) for (const f of layout === 'reef' ? marine : freshwater)
-      cards.push({ id: f.id, name: it ? f.common : f.name, size: f.size, step: flock(f.id, f.size), most: capacity, portrait: picture(f.id, 'species-' + f.id) });
+      cards.push({ id: f.id, name: it ? f.common : f.name, size: f.size, step: groupOf(f.id).portion, most: groupOf(f.id).most, portrait: picture(f.id, 'species-' + f.id) });
   }
   if (grazers)
     cards.push(
@@ -139,7 +130,7 @@ export function stocking(options: {
   function own(): Population {
     const p: Population = {};
     if (drifters) for (const id of seeds) p[id] = kin(id).length;
-    else Object.assign(p, communityOf(layout, alien, defaultCount[layout] - pelagic));
+    else Object.assign(p, communityOf(layout, alien));
     if (grazers) Object.assign(p, { shrimp: 8, snails: 4 });
     const bare = new URLSearchParams({ scape: layout });
     if (alien) bare.set('alien', '');

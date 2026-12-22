@@ -1,4 +1,4 @@
-import { communityStock, defaultCount, freshwater, marine, strain } from './species';
+import { communities, defaultCount, fit, freshwater, marine, strain } from './species';
 import { Relief } from './nature/field';
 import { nocturne } from './nature/nocturne';
 import { type BufferGeometry, Group, Mesh, NeutralToneMapping, Vector2, Vector3 } from 'three/webgpu';
@@ -114,19 +114,21 @@ export async function aquarium() {
     life ? life.drifters.some((d) => toHash(d.genome).slice(1) === id)
     : layout === 'reef' ? marine.some((f) => f.id === id)
     : tetras.some(([tetra]) => tetra === id) || (!alien && freshwater.some((f) => f.id === id));
-  const people = readPopulation(query, known);
-  const pelagic=!people && !fresh && !realm && query.get('species')==='pelagic';
+  const asked = readPopulation(query, known);
+  const pelagic=!asked && !fresh && !realm && query.get('species')==='pelagic';
   if (!chosen && !pelagic) query.delete('species');
+  // Nobody has chosen: the company of this tank, or as many of it as an older link asks for.
+  const usual = realm || alien || chosen || pelagic || layout === 'galene' ? undefined : communities[layout];
+  const people = asked ?? (usual && fit(usual, Number(query.get('fish') ?? headcount(usual)) || 0));
   const shoal = fresh || realm || chosen || people ? { group: new Group(), fish: [] as Animal[], update: () => {}, dismissed: true, dismiss: () => {} } : makeShoal(seed);
   const species = layout === 'iwagumi' ? 'cardinal' : layout === 'sanzon' ? 'ember' : 'rummy';
   function community(){
-    const stock=alien||chosen ? [] : communityStock(layout as Exclude<typeof layout, 'galene'>);
-    if(nature) return stream(seed,species,nature.terrain,nature.front,chosen,stock,people,warm);
+    if(nature) return stream(seed,species,nature.terrain,nature.front,chosen,[],people,warm);
     if(pelagic) return makeSchool(seed);
     const relief=new Relief();
     for (const geometry of colonies) relief.raster(geometry);
     const front=relief.front();
-    return stream(seed,'rummy',(x,z)=>Math.max(rockHeight(x,z),relief.top(x,z)),front,chosen,stock,people,warm);
+    return stream(seed,'rummy',(x,z)=>Math.max(rockHeight(x,z),relief.top(x,z)),front,chosen,[],people,warm);
   }
   const residentGenes = readStock(query);
   const school=life ? { group:life.water, fish:life.drifters as Animal[], update:() => {} } : community();
@@ -267,7 +269,6 @@ export async function aquarium() {
   const stock = stocking({
     query,
     swimmers: people ?? (chosen ? { [chosen.id]: count } : life ? {} : pelagic ? { pelagic: count } : communityOf(layout, alien, Math.max(0, count - shoal.fish.length))),
-    pelagic: layout === 'reef' && !alien ? 6 : 0,
     residents,
     drifters: life?.drifters,
     grazers,

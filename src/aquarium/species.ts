@@ -1,4 +1,5 @@
 import { gaitOf } from './gaits';
+import type { Population } from './population';
 import { measure, plateOf } from './specimen';
 
 // Art-directed adult studies. Linear measurements are in thousandths
@@ -64,6 +65,20 @@ export const freshwater = [
     [-48,45,97,61,73,78,64,31,78],[137,24,28,213],[337,482,112,542,65,104,72,167]),
   entry('boesemani','Melanotaenia boesemani','Arcobaleno di Boeseman','open',
     [11,85,183,155,101,179,134,45,83],[109,21,31,211],[355,718,106,398,88,133,71,167]),
+  entry('kuhli','Pangio kuhlii','Cobite kuhli','bottom',
+    [-13,24,34,35,34,38,35,29,33],[31,8,13,95],[655,711,41,762,32,76,-12,55]),
+  entry('pearl','Trichopodus leerii','Gurami perla','hover',
+    [6,96,130,118,111,161,128,48,76],[86,18,29,156],[362,592,142,242,168,181,71,150]),
+  entry('killi','Aphyosemion australe','Killi capo Lopez','surface',
+    [9,48,57,51,56,76,71,46,58],[77,18,27,183],[539,657,98,512,94,151,38,130]),
+  entry('apisto','Apistogramma cacatuoides','Ciclide cacatua','bottom',
+    [-24,81,120,118,97,126,109,51,81],[99,26,32,252],[212,719,231,492,117,148,57,170]),
+  entry('twig','Farlowella vittata','Pesce ramoscello','graze',
+    [1,8,17,14,9,21,17,8,27],[138,3,9,187],[358,424,119,365,102,39,58,75]),
+  entry('congo','Phenacogrammus interruptus','Tetra del Congo','open',
+    [-8,72,129,115,81,120,96,41,69],[72,11,31,176],[356,538,177,468,134,152,83,170]),
+  entry('galaxy','Danio margaritatus','Galassia','open',
+    [-9,69,93,78,76,97,81,57,61],[77,11,34,205],[439,549,101,537,83,157,64,150]),
 ];
 
 export const marine = [
@@ -91,6 +106,16 @@ export const marine = [
     [-56,71,232,201,119,212,183,46,79],[173,69,31,248],[203,738,126,345,116,148,43,189]),
   entry('mandarin','Synchiropus splendidus','Pesce mandarino','bottom',
     [-41,89,126,77,91,107,77,42,119],[128,69,41,251],[266,682,151,441,76,124,-64,238]),
+  entry('flame','Centropyge loricula','Angelo fiamma','hover',
+    [-28,90,192,182,136,154,129,58,87],[98,38,33,228],[209,784,97,506,104,151,-19,200]),
+  entry('copper','Chelmon rostratus','Farfalla rostrata','hover',
+    [2,62,213,196,87,171,155,38,59],[231,55,25,299],[331,776,102,538,99,142,-22,150]),
+  entry('goby','Cryptocentrus cinctus','Ghiozzo giallo','bottom',
+    [11,68,61,52,63,74,69,49,74],[88,71,26,222],[251,748,116,433,74,136,-26,200]),
+  entry('fairy','Cirrhilabrus solorensis','Labride fatato','open',
+    [3,67,109,99,79,103,91,52,70],[77,19,24,179],[189,716,94,441,88,149,-21,160]),
+  entry('anthias','Pseudanthias squamipinnis','Anthias','open',
+    [2,99,144,129,96,121,96,46,76],[83,26,37,225],[198,682,109,491,102,164,112,200]),
 ];
 
 export function strain(query: URLSearchParams) {
@@ -99,16 +124,46 @@ export function strain(query: URLSearchParams) {
   return list.find(f=>f.id===query.get('species'));
 }
 
-// The stock order is also the draw order. Slots 0, 3 and 5 remain
-// the first representatives of the original three freshwater groups.
-const roster = {
-  iwagumi:['danio','oto','honey'],
-  ryuboku:['hatchet','cory','angel'],
-  sanzon:['rasbora','cory','ram'],
-  reef:['chromis','damsel','banggai','clown','fire','yellow'],
-};
-export function communityStock(layout:keyof typeof roster) {
-  const list=layout==='reef'?marine:freshwater;
-  return roster[layout].map(id=>list.find(model=>model.id===id)!);
-}
+/** Fish in an Ignota tank until somebody chooses. */
 export const defaultCount = { iwagumi:96, ryuboku:84, sanzon:72, reef:90, galene:0 } as const;
+
+/** Who lives in each tank when nobody has chosen. Sizes, levels and shapes differ on purpose. */
+export const communities: Record<'iwagumi' | 'ryuboku' | 'sanzon' | 'reef', Population> = {
+  iwagumi:{cardinal:64,danio:20,boesemani:8,guppy:12,platy:8,sword:6,molly:4,loach:5,oto:6},
+  ryuboku:{rummy:44,hatchet:12,angel:5,discus:4,cory:10,apisto:3,bristle:2,twig:2,oto:6},
+  sanzon:{ember:40,rasbora:16,galaxy:24,congo:9,pearl:4,killi:5,ram:3,kuhli:8},
+  reef:{chromis:26,anthias:22,damsel:8,banggai:6,clown:4,fire:3,yellow:3,regal:2,purple:1,gramma:2,
+    cleaner:2,sixline:1,fairy:3,flame:1,copper:1,mandarin:2,goby:2},
+};
+
+/** The same company, larger or smaller. While there is room every species keeps one fish. */
+export function fit(population: Population, total: number): Population {
+  const all = Object.entries(population), sum = all.reduce((n, [, k]) => n + k, 0) || 1;
+  const goal = Math.max(0, Math.min(300, Math.floor(total)));
+  const shares = all.map(([id, k]) => {
+    const exact = k * goal / sum, n = Math.max(goal >= all.length ? 1 : 0, Math.floor(exact));
+    return { id, n, short: exact - n };
+  });
+  let left = goal - shares.reduce((n, s) => n + s.n, 0);
+  while (left) {
+    const step = Math.sign(left);
+    const next = shares.reduce((a, b) => (b.short - a.short) * step > 0 ? b : a);
+    next.n += step; next.short -= step; left -= step;
+  }
+  return Object.fromEntries(shares.filter(s => s.n > 0).map(s => [s.id, s.n]));
+}
+
+// How many come with one tap, and how many of them a tank can bear.
+const company: Record<string, [portion: number, most: number]> = {
+  cardinal:[12,200],rummy:[12,200],ember:[12,200],danio:[8,80],rasbora:[8,80],galaxy:[8,80],guppy:[6,60],
+  hatchet:[6,40],barb:[6,40],platy:[4,40],molly:[4,24],sword:[4,24],congo:[5,24],boesemani:[5,20],
+  cory:[6,40],kuhli:[5,30],loach:[3,12],oto:[4,30],bristle:[1,5],twig:[1,5],
+  honey:[2,12],pearl:[2,8],killi:[2,16],apisto:[2,8],ram:[2,12],angel:[2,8],discus:[2,8],betta:[1,1],
+  chromis:[8,80],anthias:[8,60],damsel:[4,30],banggai:[3,20],clown:[2,10],fire:[2,10],gramma:[1,6],
+  goby:[1,6],mandarin:[1,4],cleaner:[1,6],sixline:[1,4],fairy:[2,12],yellow:[1,8],regal:[1,6],purple:[1,3],
+  flame:[1,3],copper:[1,3],
+};
+export function groupOf(id: string) {
+  const [portion, most] = company[id] ?? [6, 60];
+  return { portion, most };
+}

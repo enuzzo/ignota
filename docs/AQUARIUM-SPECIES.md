@@ -26,6 +26,13 @@ The transverse and longitudinal sections in [The Zebrafish, figures 2.1A and 2.1
 | [Ancistrus cirrhosus](https://www.fishbase.org/summary/23347) | `bristle` | Broad snout, wide paired fins and tall dorsal | Slow passages over relief |
 | [Otocinclus vittatus](https://www.fishbase.org/summary/50462) | `oto` | Low head and dark side stripe | Short substrate passes and flexible tail |
 | [Melanotaenia boesemani](https://rainbowfish.angfa.org.au/rainbowfish_species/northern_bh/melanotaenia_boesemani.html) | `boesemani` | Tall two-tone flank, double dorsal outline | Sustained open-water passes |
+| Pangio kuhlii | `kuhli` | Eel body, dark saddles, dorsal far back | Winds along the sand, rests in company |
+| Trichopodus leerii | `pearl` | Pearled flank, black line, ventral threads | Slow suspended turns above the bottom |
+| Aphyosemion australe | `killi` | Lyre tail with white tips, red dashes | Hangs below the surface, short chases |
+| Apistogramma cacatuoides | `apisto` | Free first dorsal rays, eyespots on the tail | Rests and hops over its patch of sand |
+| Farlowella vittata | `twig` | Twig body, long snout, two tail threads | Holds on to wood, moves rarely |
+| Phenacogrammus interruptus | `congo` | Blue and gold scales, veiled fins, dark tail centre | Open water group, long strokes |
+| Danio margaritatus | `galaxy` | Pale spots on slate blue, banded orange fins | Loose nervous group of very small fish |
 
 ## Marine
 
@@ -43,6 +50,11 @@ The transverse and longitudinal sections in [The Zebrafish, figures 2.1A and 2.1
 | [Chrysiptera parasema](https://www.tfhmagazine.com/articles/saltwater/chrysiptera-parasema) | `damsel` | Compact blue trunk and yellow tail | Short, quick caudal strokes |
 | [Zebrasoma xanthurum](https://nas.er.usgs.gov/queries/factsheet.aspx?speciesid=2305) | `purple` | Deep purple flank and yellow caudal | Sustained cruise with modest tail excursion |
 | [Synchiropus splendidus](https://www.aquariumofpacific.org/onlinelearningcenter/species/mandarin_goby) | `mandarin` | Wide head, raised eyes and large paired fins | Pectoral-led movement just above the bottom |
+| Centropyge loricula | `flame` | Red oval, black bars, blue edge behind | Rows between corals, pecks |
+| Chelmon rostratus | `copper` | Long beak, copper bands, eyespot | Hovers and turns on the spot, probes |
+| Cryptocentrus cinctus | `goby` | Eyes on top of the head, yellow, cup of pelvic fins | Rests on the sand, short hops |
+| Cirrhilabrus solorensis | `fairy` | Red head, dark collar, violet flank | Rows with the pectorals, roams |
+| Pseudanthias squamipinnis | `anthias` | Lyre tail, one long dorsal thread | Restless cloud above the reef |
 
 ## Specimen plates
 
@@ -61,6 +73,21 @@ uv run --with numpy --with scipy --with pillow python tools/specimen.py refs/pes
 `pectoral.glass` in the landmarks (tint r, g, b and strength) marks a fin that is clear in life, as in the angelfish and the chromis. Its film quietens the scales behind it; rays, leading edge and margin stand on that and catch the lamp. Species without it compile to the same shader as before.
 
 `hem` is how much of a pale fin hem stays visible: clear in life, it reads as an outline at tank distance when it is opaque. `vary` (1 by default) widens the spread of tone between animals, for plain species that live in shoals.
+
+A long filament that stands clear of its fin needs `"trim": false` on that fin, or the trimming takes it for a gap. Membranes shot on a green key keep a trace of it in their thin parts: `web` takes it back out.
+
+## Communities
+
+`communities` in `species.ts` says who lives in each tank until somebody chooses, and `groupOf(id)` how many come with one tap and how many a tank bears. The company of a tank can live together in nature or in a well kept aquarium: no tiger barbs near long fins, bettas alone, discus only in warm Ryuboku. `fish=` in an older link asks for the same company, larger or smaller.
+
+| Tank | Character | Species | Fish |
+| --- | --- | --- | --- |
+| Iwagumi | Bright open water over stone | cardinal, danio, boesemani, guppy, platy, sword, molly, loach, oto | 133 |
+| Ryuboku | Warm Amazon, wood and sand | rummy, hatchet, angel, discus, cory, apisto, bristle, twig, oto | 88 |
+| Sanzon | Dark quiet water, small and precious | ember, rasbora, galaxy, congo, pearl, killi, ram, kuhli | 109 |
+| Reef | Colour at every level | chromis, anthias, damsel, banggai, clown, fire, yellow, regal, purple, gramma, cleaner, sixline, fairy, flame, copper, mandarin, goby | 89 |
+
+`node tools/aquarium-species.mjs` checks these tables, the groups and the portraits.
 
 ## Reproduction
 
