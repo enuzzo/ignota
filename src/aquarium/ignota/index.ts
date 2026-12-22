@@ -43,7 +43,7 @@ const reefSwimmers: Swimmer[] = [
 ];
 const drum: Swimmer[] = [
   // One animal as large as the water allows, one long chain far behind it, and a cloud of small bells.
-  [1000717, 'bell', 4.3, -2.2, 0.35, 0.3, 0.45],
+  [1000717, 'bell', 4.3, -1.05, 0.35, 0.3, 0.45],
   [1000122, 'chain', 3.1, 3.1, 0.3, -1.3, 0.9],
   [1000836, 'bell', 1.5, 4.1, 1.0, 1.0, 1.1],
   [1000972, 'bell', 1.15, 1.0, -1.15, 1.1, 0.7],
