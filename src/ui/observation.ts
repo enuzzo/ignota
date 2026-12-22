@@ -1,5 +1,5 @@
 import type { Creature } from '../creature/creature';
-import type { microscope } from '../micro/sem';
+import type { Microscope } from '../micro/scope';
 
 type Reading = [english: string, italian: string];
 export interface Observation {
@@ -17,11 +17,4 @@ export function underLens({ plan, mode, family, genome, palette }: Creature): Ob
   return { motus, method: palette.night ? ['Macro · night', 'Macro · notte'] : ['Macro · day', 'Macro · giorno'] };
 }
 
-export function underScope({ plan, technique, substrate }: ReturnType<typeof microscope>): Observation {
-  const motus: Reading = plan === 'valve' ? ['Still', 'Immobile']
-    : substrate === 'membrane' ? ['Attached', 'Ancorato']
-    : plan === 'helix' ? ['Axial roll', 'Rotazione assiale']
-    : technique === 'DF' ? ['Ciliary beat', 'Battito ciliare'] : ['Drift', 'Alla deriva'];
-  return { motus, method: technique === 'DF' ? ['Dark field', 'Campo scuro']
-    : substrate === 'membrane' ? ['SEM · on film', 'SEM · membrana'] : ['SEM · suspended', 'SEM · sospensione'] };
-}
+export const underScope = ({ motus, method }: Microscope): Observation => ({ motus, method });

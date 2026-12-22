@@ -9,6 +9,7 @@ import { unitAt } from '../genome/hash';
 import { specimen } from './specimen';
 import { plankton } from './plankton';
 import { valve } from './valve';
+import type { Microscope } from './scope';
 
 // Several depths behind the specimen give the liquid parallax under a tilt.
 function suspension(seed: number) {
@@ -82,7 +83,7 @@ function mountValve(scene: Scene, genome: Genome, gain: N) {
   }};
 }
 
-export function microscope(genome: Genome) {
+export function electron(genome: Genome): Microscope {
   const plan = microForm(genome);
   const fossil = plan === 'valve';
   const scene = new Scene();
@@ -212,7 +213,9 @@ export function microscope(genome: Genome) {
     }
     draw(target.x + half * inset / (innerHeight * camera.zoom), half);
   }
-  return { genome, scene, camera, render, focus, plan, technique, substrate: fossil || attached ? 'membrane' : 'water',
+  return { genome, scene, camera, render, focus, plan,
+    motus: fossil ? ['Still', 'Immobile'] : attached ? ['Attached', 'Ancorato'] : ['Drift', 'Alla deriva'],
+    method: technique === 'DF' ? ['Dark field', 'Campo scuro'] : ['SEM', 'SEM'],
     dispose() {
       sweep?.cancel();
       orbit.dispose();

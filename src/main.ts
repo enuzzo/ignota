@@ -1,7 +1,7 @@
 import { aquariumLink } from './aquarium/catalog';
 import { built, reveal } from './ui/genesis';
 import { specimenLabel } from './genome/names';
-import { microscope } from './micro/sem';
+import { microscope } from './micro/scope';
 import { micro as surface, setDetail } from './creature/micro';
 import { initBiome } from './ui/biome';
 import { Quaternion, Vector2, Vector3 } from 'three/webgpu';
@@ -277,7 +277,7 @@ const ray = new Vector3(), toCentre = new Vector3(), hit = new Vector3();
 
 /** A tap on the picture: the focus point moves there, and the animal feels it if it was touched. */
 function tap(x: number, y: number) {
-  if (micro) { micro.focus(); return; }
+  if (micro) { micro.focus(x, y); return; }
   const w = window.innerWidth, h = window.innerHeight;
   post.focusPoint.value.set(x / w, y / h);
   manualFocus = true;

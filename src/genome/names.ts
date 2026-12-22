@@ -2,6 +2,7 @@ import { fromSeed, liveryKind, type Genome, type LiveryKind, type PlanKind } fro
 import { category, collections, fishForm, spindleTails, type Collection, type FishForm, type MicroForm } from './collection';
 import { aquaticNotes } from './aquaticNotes';
 import { landNotes } from './landNotes';
+import { coronaKind, helixKind, lobeKind, valveKind } from './microKinds';
 import { microNotes } from './microNotes';
 import { familyOf, systema } from './systema';
 
@@ -77,10 +78,14 @@ function epithet(g: Genome, plan: PlanKind | MicroForm, family: string): Word {
     case 'rod': return p.oddity > .55
       ? ['constricta', 'A deep groove pinches the waist.', 'Un solco profondo stringe il corpo al centro.']
       : ['bacilliformis', 'The body resembles a small rod.', 'Il corpo ha la forma di un bastoncino.'];
-    case 'helix': return p.fringe > .5
+    case 'helix':
+      if (helixKind(g) === 'spirochaete') return ['flexuosa', 'A long thread that winds and flexes.', 'Un lungo filo che si torce e si flette.'];
+      return p.fringe > .5
       ? ['bicirrata', 'A tuft at each end of the helix.', 'Un ciuffo a ciascuna estremità della spirale.']
       : ['unicirrata', 'A tuft at just one end of the helix.', 'Un solo ciuffo a un’estremità della spirale.'];
     case 'corona': case 'lance': case 'lobe': {
+      if (plan === 'corona' && coronaKind(g) === 'sun') return ['radiosa', 'Stiff rays stand out like those of a sun.', 'Raggi rigidi come quelli di un sole.'];
+      if (plan === 'lobe' && lobeKind(g) === 'net') return ['retifera', 'It casts a net of living threads.', 'Getta una rete di fili viventi.'];
       const shapes: Record<typeof plan, Word> = {
         corona: ['coroni', 'A crown', 'Corona'],
         lance: ['lanceo', 'A lance shape', 'Forma a lancia'],
@@ -91,11 +96,16 @@ function epithet(g: Genome, plan: PlanKind | MicroForm, family: string): Word {
         ? [stem + 'crinita', en + ' fringed with long cilia.', it + ' con una frangia di lunghe ciglia.']
         : [stem + 'ciliata', en + ' edged with short cilia.', it + ' orlata di ciglia corte.'];
     }
-    case 'valve':
+    case 'valve': {
+      const kind = valveKind(g);
+      if (kind === 'boat') return ['naviformis', 'Shaped like a little boat.', 'A forma di piccola barca.'];
+      if (kind === 'raft') return ['paxillosa', 'Cells laid side by side like pegs.', 'Cellule affiancate come pioli.'];
+      if (kind === 'angle') return ['angulosa', 'The box has corners.', 'La scatola ha gli angoli.'];
       if (p.tall > .62) return ['convexoporosa', 'Pores cover a raised dome.', 'I pori ricoprono una cupola convessa.'];
       return p.ribs > .6
         ? ['microporosa', 'A dense array of tiny pores.', 'Una trama fitta di minuti pori.']
         : ['discoporosa', 'Pores mark the face of the disc.', 'I pori punteggiano la superficie del disco.'];
+    }
   }
   // Diagnostic proportions take precedence over a shared family character.
   if (family === 'veiled') {

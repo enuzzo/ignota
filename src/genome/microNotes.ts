@@ -1,37 +1,45 @@
 import { spindleRelief, type MicroForm } from './collection';
 import type { Genome } from './genome';
+import { boatStriae, chainCells, chainKind, ciliaCount, coronaKind, coronaLobes, helixKind, helixTuft, helixTurns, lanceKind, lobeArms, lobeKind, raftCells, rodKind, rodWhips, sporeCells, valveCorners, valveKind, valveRows } from './microKinds';
 
 type Note = [english: string, italian: string];
 
-// Read the counts used by the four microscope builders without creating any geometry.
+// Read the architectures and the counts that the living models use, without building anything.
 export function microNotes(g: Genome, group: MicroForm): { form: Note, detail: Note } {
   const p = g.plan;
+  const note = (form: Note, english: string, italian: string) => ({ form, detail: [english, italian] as Note });
   switch (group) {
     case 'valve': {
-      // The central row stops just short of one radius on either side of the centre.
-      const pores = 2 * (14 + Math.floor(6 * p.ribs)) - 1;
+      const rows = valveRows(g), corners = valveCorners(g), cells = raftCells(g), striae = boatStriae(g);
       return {
-        form: ['Domed disc with a banded rim', 'Disco convesso con orlo a fasce'],
-        detail: [`${pores} pores in the central row`, `${pores} pori nella fila centrale`],
-      };
+        disc: note(['Round glass box with drifting plastids', 'Scatola di vetro tonda con plastidi erranti'], `${rows} rows of pores from centre to rim`, `${rows} file di pori dal centro al bordo`),
+        boat: note(['Glass boat that glides on a slit', 'Barca di vetro che scivola su una fessura'], `${striae} striae on each side`, `${striae} strie per lato`),
+        angle: note([`Glass box with ${corners} corners`, `Scatola di vetro a ${corners} angoli`], `${rows} rows of pores from centre to corner`, `${rows} file di pori dal centro all'angolo`),
+        raft: note(['Needles that slide along each other', 'Aghi che scorrono l\'uno sull\'altro'], `${cells} cells side by side`, `${cells} cellule affiancate`),
+      }[valveKind(g)];
     }
-    case 'corona': case 'lance': case 'lobe': {
-      const cilia = 180 + Math.floor(140 * p.fringe);
-      if (group === 'lance') {
-        // The first inclusion is the nucleus.
-        const vesicles = 56 + Math.floor(90 * p.ribs) - 1;
-        return {
-          form: ['Slender, flexible blade', 'Lamina stretta e flessibile'],
-          detail: [`${cilia} cilia, ${vesicles} vesicles`, `${cilia} ciglia, ${vesicles} vescicole`],
-        };
-      }
-      const lobes = group === 'corona' ? 10 + Math.floor(11 * p.count) : 4 + Math.floor(5 * p.count);
+    case 'lance': {
+      const cilia = ciliaCount(g, 170, 110), kind = lanceKind(g);
+      return note({
+        slipper: ['Slipper with an oral groove', 'Pantofola con solco orale'], swan: ['Drop with a hunting neck', 'Goccia con collo da caccia'],
+        worm: ['Ribbon that contracts', 'Nastro che si contrae'], barrel: ['Barrel ringed with cilia', 'Barile cinto di ciglia'],
+      }[kind] as Note, `${cilia} cilia in outline`, `${cilia} ciglia sul contorno`);
+    }
+    case 'corona': {
+      const lobes = coronaLobes(g), cilia = ciliaCount(g, 190, 140);
       return {
-        form: group === 'corona'
-          ? ['Disc with a scalloped edge', 'Disco dal margine festonato']
-          : ['Star with rounded lobes', 'Stella a lobi arrotondati'],
-        detail: [`${lobes} lobes, ${cilia} cilia`, `${lobes} lobi, ${cilia} ciglia`],
-      };
+        sun: note(['Frothy ball with stiff rays', 'Sfera schiumosa a raggi rigidi'], 'Granules run along every ray', 'Granuli in corsa su ogni raggio'),
+        wheel: note(['Toothed wheel inside a fringe', 'Ruota dentata entro una frangia'], `${lobes + 6} teeth, ${cilia} cilia`, `${lobes + 6} denti, ${cilia} ciglia`),
+        rosette: note(['Plate of cells with a horned rim', 'Lastra di cellule dal bordo cornuto'], `${lobes} cells on the rim`, `${lobes} cellule sul bordo`),
+      }[coronaKind(g)];
+    }
+    case 'lobe': {
+      const arms = lobeArms(g), cilia = ciliaCount(g, 210, 110);
+      return {
+        star: note(['Star that fills its arms in turn', 'Stella che riempie i bracci a turno'], `${arms} arms, ${cilia} cilia`, `${arms} bracci, ${cilia} ciglia`),
+        net: note(['Coiled shell in a net of threads', 'Guscio a spirale in una rete di fili'], `${arms * 2} main threads`, `${arms * 2} fili principali`),
+        collars: note(['Rosette of collared cells', 'Rosetta di cellule con collare'], `${arms + Math.floor(arms * .7)} cells, one whip each`, `${arms + Math.floor(arms * .7)} cellule, un flagello ciascuna`),
+      }[lobeKind(g)];
     }
     case 'phage': {
       const fibres = 6 + 2 * Math.floor(2 * p.count);
@@ -58,28 +66,26 @@ export function microNotes(g: Genome, group: MicroForm): { form: Note, detail: N
       };
     }
     case 'chain': {
-      const cells = 5 + Math.floor(6 * p.count);
-      const folds = 5 + Math.floor(5 * p.ribs);
-      return {
-        form: ['Chain of fluted cups', 'Catena di coppe scanalate'],
-        detail: [`${cells} cells, ${folds} folds per cup`, `${cells} cellule, ${folds} pieghe per coppa`],
-      };
+      const cells = chainCells(g);
+      return note({
+        beads: ['String of beads with larger ones between', 'Filo di perle con alcune più grandi'],
+        stack: ['Filament of stacked discs', 'Filamento di dischi impilati'], coil: ['Coiled filament', 'Filamento a spirale'],
+      }[chainKind(g)] as Note, `${cells} cells in the filament`, `${cells} cellule nel filamento`);
     }
     case 'rod': {
-      const ribs = 6 + Math.floor(7 * p.ribs);
-      const strands = 4 + Math.floor(6 * p.skirt);
+      const whips = rodWhips(g), cells = sporeCells(g);
       return {
-        form: ['Rod with a terminal tuft', 'Bastoncino con ciuffo terminale'],
-        detail: [`${ribs} ribs, ${strands} strands in the tuft`, `${ribs} coste, ${strands} filamenti nel ciuffo`],
-      };
+        runner: note(['Rod driven by a bundle of whips', 'Bastoncino spinto da un fascio di flagelli'], `${whips} whips`, `${whips} flagelli`),
+        colony: note(['Rods packed in one layer', 'Bastoncini stipati in un solo strato'], 'Divides at mid length', 'Si divide a metà lunghezza'),
+        spores: note(['Chain that ripens spores', 'Catena che matura spore'], `${cells} cells, one spore each`, `${cells} cellule, una spora ciascuna`),
+      }[rodKind(g)];
     }
     case 'helix': {
-      const turns = (1.52 + 1.66 * p.whorl).toFixed(1);
-      const strands = 5 + Math.floor(5 * p.count);
-      return {
-        form: p.rise > .5 ? ['Right-handed helix', 'Elica destrorsa'] : ['Left-handed helix', 'Elica sinistrorsa'],
-        detail: [`${turns} turns, ${strands} strands per tuft`, `${turns.replace('.', ',')} giri, ${strands} filamenti per ciuffo`],
-      };
+      const turns = helixTurns(g).toFixed(1), whips = helixTuft(g), kind = helixKind(g);
+      const form: Note = p.rise > .5 ? ['Right-handed helix', 'Elica destrorsa'] : ['Left-handed helix', 'Elica sinistrorsa'];
+      if (kind === 'spirochaete') return note(form, `${turns} turns, whips inside the sheath`, `${turns.replace('.', ',')} giri, flagelli dentro la guaina`);
+      if (kind === 'compass') return note(form, `${turns} turns, a chain of magnetic crystals`, `${turns.replace('.', ',')} giri, una catena di cristalli magnetici`);
+      return note(form, `${turns} turns, ${whips} whips per tuft`, `${turns.replace('.', ',')} giri, ${whips} flagelli per ciuffo`);
     }
   }
 }
