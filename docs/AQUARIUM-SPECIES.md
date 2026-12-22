@@ -2,7 +2,7 @@
 
 The [species profiles](../src/aquarium/species.ts) define eighteen freshwater and twelve marine additions. This is a curated selection for visual and behavioural variety. Species names link to identification and natural history references. The last two columns describe the intended silhouettes and animation cues in Ignota. Proportions, colour morphs, fin timing and vertical preferences are artistic estimates. These studies do not establish a popularity ranking, husbandry compatibility or measured kinematics for all thirty species.
 
-The transverse and longitudinal sections in [The Zebrafish, figures 2.1A and 2.1B](https://assets.cambridge.org/97811076/21343/excerpt/9781107621343_excerpt.pdf#page=6) provide a qualitative reference for how the orbit sits within the head. The [mesh generator](../src/aquarium/anatomy.ts) evaluates the local cheek under each eye vertex and recesses the outer rim. The centre projects 0.187 model eye radii above the reference cheek. This is a rendering choice. A single teleost atlas cannot supply species-specific orbital measurements.
+The transverse and longitudinal sections in [The Zebrafish, figures 2.1A and 2.1B](https://assets.cambridge.org/97811076/21343/excerpt/9781107621343_excerpt.pdf#page=6) provide a qualitative reference for how the orbit sits within the head. The [mesh generator](../src/aquarium/cast.ts) evaluates the local cheek under each eye vertex and recesses the outer rim. The centre stands about a quarter of an eye radius proud of the cheek. This is a rendering choice. A single teleost atlas cannot supply species-specific orbital measurements.
 
 ## Freshwater
 
