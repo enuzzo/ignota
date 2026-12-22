@@ -134,7 +134,9 @@ for name in ids:
             y -= 1.6 * sign
             for ribs in groups:
                 r = np.array([q[:2] for q in ribs], float); r = r[np.argsort(r[:, 0])]
-                if r[0, 0] <= x <= r[-1, 0]: y = float(np.interp(x, r[:, 0], r[:, 1]))
+                if r[0, 0] <= x <= r[-1, 0]:
+                    root_y = float(np.interp(x, r[:, 0], r[:, 1]))
+                    y = max(y, root_y) if sign < 0 else min(y, root_y)
             return y
         upper.append(edge(tops, -1)); lower.append(edge(lows, 1))
     upper, lower = [np.concatenate([[v[0]], nd.gaussian_filter1d(nd.median_filter(np.array(v), 3), .7)[1:]]) for v in (upper, lower)]
@@ -148,6 +150,9 @@ for name in ids:
     inside = np.asarray(body) > 0
     alpha = np.where(inside, np.maximum(alpha, .999), alpha)
     colour = np.where(inside[..., None], np.where(alpha[..., None] > .97, colour, raw), colour)
+    if spec['key'] == 'blue':
+        # Opaque flesh carries no backdrop: keep the violet sheen that the key estimate removes.
+        core = nd.binary_erosion(inside, iterations=5); colour[core] = raw[core]
     k = {'red': 0, 'green': 1, 'blue': 2}[spec['key']]
     others = [i for i in range(3) if i != k]
     # White and silver skin may be a little bluer than grey. Only clip a real cast.

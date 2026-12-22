@@ -116,14 +116,17 @@ export function pelt(material: MeshBasicNodeMaterial, id: string, plate: Plate) 
 
     if (night) {
       // Photophores and luminous ray tips. Their light also soaks into the skin around them.
-      const lamps = (c: N): N => smoothstep(0.2, 0.52, c.g.sub(c.r.mul(0.5)).sub(c.b.mul(0.35)));
+      const amber = id === 'alien-ember';
+      const lamps = (c: N): N => amber ? smoothstep(0.72, 1.02, c.r.add(c.g).sub(c.b))
+        : smoothstep(0.2, 0.52, c.g.sub(c.r.mul(0.5)).sub(c.b.mul(0.35)));
+      const spark = amber ? vec3(1.1, 0.42, 0.08) : id === 'alien-rummy' ? vec3(0.16, 0.8, 1.1) : vec3(0.3, 1, 0.62);
       const halo: N = pigment.sample(flat).level(4.4).rgb;
       const wave = sin((seconds as N).mul(1.1).sub(along.x.mul(6.4)).add(traits.x.mul(6.3))).mul(0.32).add(0.72);
       // Few organs burn at full strength, and some are asleep.
       const mood = sin(flat.x.mul(211).add(flat.y.mul(157)).add(traits.z.mul(6.3))).mul(0.42).add(0.62);
       const tips = web.mul(smoothstep(0.6, 0.95, film)).mul(smoothstep(0.24, 0.6, albedo.r.min(albedo.g)));
-      const light = lamps(albedo).mul(body).mul(mood).mul(1.9).add(tips.mul(mood.sub(0.55).max(0)).mul(1.5)).add(smoothstep(0.03, 0.2, halo.g.sub(halo.r)).mul(body).mul(0.09));
-      colour.addAssign(mix(albedo, vec3(0.3, 1, 0.62), 0.45).mul(light).mul(wave));
+      const light = lamps(albedo).mul(body).mul(mood).mul(1.9).add(tips.mul(mood.sub(0.55).max(0)).mul(1.5)).add((amber ? smoothstep(0.1, 0.3, halo.r.sub(halo.g.mul(1.6))) : smoothstep(0.03, 0.2, halo.g.sub(halo.r))).mul(body).mul(0.09));
+      colour.addAssign(mix(albedo, spark, 0.45).mul(light).mul(wave));
       colour.addAssign(albedo.mul(mix(mix(float(0.42), float(0.75), eye), float(0.2), web)));
     }
     return colour;
