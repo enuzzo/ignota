@@ -609,3 +609,11 @@ archive checksum. Any scan failure or finding stops the deployment.
 - Use one instanced batch per school profile. Stable slots preserve phase and individual identity during population edits. Species-specific depth and rowing profiles allow surface, midwater and bottom fish to share a solver. Sample terrain at both ends as well as the centre to protect fish crossing steep slopes.
 - Reduce rigid head motion, increase phase delay through the trunk and compensate projected length during flexion. Recess the orbital rim into the cheek at each mesh density so the eye follows the tapered head in oblique views.
 - M4 Max, 300 fish at 2304x1440 high, scale 1, rotating Ryuboku, Nemea and Corallium. WebGPU and WebGL2 each measured 60 mean fps, 59.9 median fps, 0% late and 16.8 ms at the 99th percentile. Earlier Nemea and Corallium runs measured 60 mean fps, 0% late and the same 99th percentile. Physical mobile and M2 performance remain unverified.
+
+### 2026-12-22 | A version on every screen, and fish motion apart from fish looks
+
+- Stamp the commit time and hash in the markup, above the loading screen and inside the modal
+  gallery, so the owner can tell which build is live from any device. Use commit time rather than
+  build time: the same commit always has the same name.
+- Move the vertex motion of the fish from `fish.ts` to `swimVertex.ts`, unchanged, so appearance and
+  movement can be worked on separately. See [the round plan](AQUARIUM-ROUND-2.md).

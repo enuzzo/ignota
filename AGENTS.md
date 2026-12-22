@@ -18,6 +18,7 @@ Every creature comes from a deterministic genome and has a shareable link.
 - `src/creature/`: turns a genome into geometry, instances and materials.
 - `src/motion/`: wave field (one definition, compiled to TSL and CPU), gaits, behaviour.
 - `src/render/`: lens (physical camera), pipeline (passes), depth of field, grade, pacer.
+- `src/aquarium/`: the live tanks. `swimVertex.ts` is how a fish moves, `fish.ts` how it looks.
 - `src/ui/`: hand-written HTML and CSS controls. lil-gui only behind `?debug`.
 - `tools/`: bench and other scripts. `docs/`: REFERENCE-NOTES.md, DECISIONS.md.
 
@@ -47,6 +48,12 @@ Every creature comes from a deterministic genome and has a shareable link.
 - Quality tiers are `high`, `medium`, `low` (`?tier=` forces one). The pacer moves resolution
   first, then the tier.
 - `?debug` shows the frame counter and lil-gui. `?bench` exposes `window.__ignota.bench()`.
+
+## Version
+
+Every screen shows `YYYYMMDD-HHMM hash` at the bottom right (commit time, Europe/Rome), also served
+as `version.txt`. New full-screen layers must keep it visible. After a push, check that the live
+`version.txt` shows your commit.
 
 ## Before calling a change finished
 

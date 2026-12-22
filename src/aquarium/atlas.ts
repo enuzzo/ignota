@@ -39,6 +39,8 @@ export function library(url: URL, start: Page, show?: (plate?: Plate) => void, a
     <nav></nav>
     <div class="plates"></div>
   </div>`;
+  // A modal dialog covers the page, so it carries its own copy of the stamp.
+  panel.append(document.querySelector('.version')!.cloneNode(true));
   const heading = panel.querySelector('h1')!;
   const next = panel.querySelector<HTMLButtonElement>('.other')!;
   const nav = panel.querySelector('nav')!;

@@ -22,12 +22,19 @@
     #genesis span { font: italic clamp(26px, 4vh, 36px) Georgia, serif; color: #f2e8d6; margin: 3vh 0 16px; }
     #genesis small { font: 10px monospace; letter-spacing: .42em; padding-left: .42em; }
     #genesis button { margin-top: 16px; color: inherit; background: transparent; padding: 12px 24px; border: 1px solid; }
+    .version {
+      position: fixed; z-index: 1001; right: max(10px, env(safe-area-inset-right)); bottom: max(6px, env(safe-area-inset-bottom));
+      font: 10px/1 'Space Mono', ui-monospace, Menlo, monospace; letter-spacing: .04em; color: #fff; opacity: .72;
+      text-shadow: 0 0 3px #000, 0 0 2px #000; pointer-events: none;
+    }
+    @media (max-width: 680px) { .version { font-size: 9px; bottom: max(2px, calc(env(safe-area-inset-bottom) - 12px)); } }
     @media (prefers-reduced-motion: reduce) {
       #genesis { transition: none; }
     }
   </style>
 </head>
 <body>
+  <div class="version">%VERSION%</div>
   <!-- Keep first paint independent of the renderer, network fonts and module downloads. -->
   <div id="genesis" role="status">
     <div id="dial" role="progressbar" aria-labelledby="genesis-label" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
