@@ -1,5 +1,18 @@
-// Check body-length distributions and LOD invariance under the full school load.
+// Does a school move like animals? Every visible tank is simulated on the CPU
+// for a minute, at its default population and at 300 fish, and compared with
+// the ranges below. The tanks run in parallel processes, in about ten seconds.
+//
+//   node tools/aquarium-motion.mjs            all tanks, then the pelagic school
+//   node tools/aquarium-motion.mjs reef 300   one tank, one population
+//
+// Ranges: Swanson et al. 2026 (J. Exp. Biol. 229, jeb251441) measured five
+// tetras: mean polarisation from about 0.4 to 0.8 by species, nearest
+// neighbour 1.2 to 1.8 BL, 15 to 75% of the time motionless. Miller and Gerlai
+// 2012: zebrafish used to their tank mostly shoal and polarise in short
+// spells, larger groups less than small ones. The synchrony limits are ours.
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { Recorder } from './schooling.mjs';
 import { createServer } from 'vite';
 import { Vector3 } from 'three/webgpu';
 
@@ -35,6 +48,112 @@ function observeTurn(pod, frame, turns) {
   });
   pod.heading = dir;
 }
+
+const tanks = ['iwagumi', 'ryuboku', 'sanzon', 'reef', 'iwagumi-alien', 'ryuboku-alien', 'sanzon-alien'];
+
+async function tank(name, requested, seed = 4821) {
+  const [layout, alien] = name.split('-');
+  globalThis.location = new URL('http://localhost/?aquarium');
+  const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', logLevel: 'error',
+    cacheDir: `node_modules/.vite-motion-${name}-${requested}`, optimizeDeps: { noDiscovery: true } });
+  try {
+    const { stream } = await vite.ssrLoadModule('/src/aquarium/nature/stream.ts');
+    const { communityStock, defaultCount } = await vite.ssrLoadModule('/src/aquarium/species.ts');
+    let terrain, front;
+    if (layout === 'reef') {
+      const { rockHeight } = await vite.ssrLoadModule('/src/aquarium/rocks.ts');
+      const { makeCoral } = await vite.ssrLoadModule('/src/aquarium/coral.ts');
+      const { Relief } = await vite.ssrLoadModule('/src/aquarium/nature/field.ts');
+      const relief = new Relief();
+      for (const o of makeCoral().children) if (o.geometry?.index) relief.raster(o.geometry);
+      terrain = (x, z) => Math.max(rockHeight(x, z), relief.top(x, z));
+      front = relief.front();
+    } else {
+      const { nocturne } = await vite.ssrLoadModule('/src/aquarium/nature/nocturne.ts');
+      nocturne(alien ? layout : undefined);
+      const { garden } = await vite.ssrLoadModule('/src/aquarium/nature/garden.ts');
+      ({ terrain, front } = garden(layout));
+    }
+    const kind = layout === 'iwagumi' ? 'cardinal' : layout === 'sanzon' ? 'ember' : 'rummy';
+    const n = requested || defaultCount[layout];
+    const { fish, update } = stream(seed, kind, terrain, front, undefined, alien ? [] : communityStock(layout));
+    const pods = Map.groupBy(fish.slice(0, n), (f) => f.swarm);
+    const recorders = [...pods.values()].filter((m) => m.length >= 4).map((m) => new Recorder(m));
+    const cost = [];
+    let buried = 0, outside = 0, samples = 0;
+    for (let t = 0; t < 63 * 60; t++) {
+      const start = performance.now();
+      update(1 / 60, n, 'high', 1);
+      cost.push(performance.now() - start);
+      if (t < 180 || t % 3) continue;
+      for (const r of recorders) r.sample();
+      for (let i = 0; i < n; i++) {
+        const { x, y, z } = fish[i].group.position;
+        samples++;
+        if (y < terrain(x, z)) buried++;
+        if (Math.abs(x) > 5.8 || Math.abs(z) > 2.32 || Math.abs(y) > 2.42) outside++;
+      }
+    }
+    cost.sort((a, b) => a - b);
+    return { name, n, buried, outside, samples, cpu: cost[cost.length >> 1],
+      pods: recorders.map((r) => ({ id: r.members[0].specimen?.id ?? r.members[0].kind, k: r.members.length, ...r.report() })) };
+  } finally { await vite.close(); }
+}
+
+// The guard. Small groups are noisy, so synchrony is judged from eight up.
+function judge({ name, n, buried, outside, pods }) {
+  const faults = [];
+  const expect = (ok, text) => ok || faults.push(`${name} ${n}: ${text}`);
+  expect(!buried, `${buried} samples inside rock or sand`);
+  expect(!outside, `${outside} samples through the glass`);
+  for (const p of pods) {
+    const who = `${p.id} x${p.k}`;
+    // One straying fish of four moves the mean a lot (2.2 to 3.4 over five seeds).
+    expect(p.spacing > 0.7 && p.spacing < (p.k < 8 ? 4 : 3), `${who} spacing ${p.spacing.toFixed(2)} BL`);
+    if (p.k < 8) continue;
+    expect(p.polarisation[1] > 0.1 && p.polarisation[1] < 0.85, `${who} polarisation ${p.polarisation[1].toFixed(2)}`);
+    expect(p.parade < 0.55, `${who} parades ${(100 * p.parade).toFixed(0)}% of the time`);
+    expect(p.uneven > 0.2, `${who} evenly spaced, cv ${p.uneven.toFixed(2)}`);
+    expect(p.speedLink < 0.42, `${who} speeds linked ${p.speedLink.toFixed(2)}`);
+    expect(p.phaseLock < 0.68, `${who} strokes locked ${p.phaseLock.toFixed(2)}`);
+    expect(p.still > 0.01 && p.still < 0.8, `${who} still ${(100 * p.still).toFixed(0)}% of the time`);
+    expect(p.stride > 0.2 && p.stride < 0.95, `${who} stride ${p.stride.toFixed(2)} BL per beat`);
+  }
+  // The big shoals have to school for a moment now and then.
+  const large = pods.filter((p) => p.k >= 30 && ['rummy', 'cardinal', 'ember', 'chromis'].includes(p.id));
+  if (large.length) expect(large.some((p) => p.polarisation[2] > 0.65), 'no polarised moment');
+  return faults;
+}
+
+if (process.argv[2]) {
+  const result = await tank(process.argv[2], Number(process.argv[3] || 0), Number(process.argv[4] || 4821));
+  if (process.send) process.send(result);
+  else console.dir({ ...result, faults: judge(result) }, { depth: 5 });
+  process.exit(0);
+}
+
+const jobs = tanks.flatMap((name) => [[name, 0], [name, 300]]);
+const results = [];
+await Promise.all(Array.from({ length: 5 }, async () => {
+  for (let job; (job = jobs.shift()); ) results.push(await new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [import.meta.filename, job[0], String(job[1])], { stdio: ['ignore', 'inherit', 'inherit', 'ipc'] });
+    child.on('message', resolve);
+    child.on('exit', (code) => reject(new Error(`${job.join(' ')} exited with ${code} before reporting`)));
+  }));
+}));
+results.sort((a, b) => tanks.indexOf(a.name) - tanks.indexOf(b.name) || a.n - b.n);
+const f2 = (v) => (Array.isArray(v) ? v.map(f2).join(' ') : v.toFixed(2));
+for (const r of results) {
+  console.log(`\n${r.name} ${r.n}  cpu ${r.cpu.toFixed(2)} ms (processes in parallel)`);
+  for (const p of r.pods) {
+    if (r.n === 300 && p.k < 12) continue;
+    console.log(`  ${p.id.padEnd(9)}${String(p.k).padStart(3)}  polar ${f2(p.polarisation)}  parade ${f2(p.parade)}  nnd ${f2(p.spacing)} cv ${f2(p.uneven)}` +
+      `  speed ${f2(p.speed)}  still ${f2(p.still)}  stroke lock ${f2(p.phaseLock)}  speed link ${f2(p.speedLink)}  turns/min ${p.turnsPerMinute.toFixed(0)}  stride ${f2(p.stride)}`);
+  }
+}
+const faults = results.flatMap(judge);
+console.log(faults.length ? faults.join('\n') : '\nAll tanks within range.');
+assert.equal(faults.length, 0);
 
 const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
 try {

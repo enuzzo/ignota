@@ -20,6 +20,15 @@ export class SwimClock {
     const energy = min(1, .045 + .74 * cruising + .38 * drive);
     this.amplitude += (energy * (1 - .46 * turn) - this.amplitude) * (1 - exp(-dt * 6));
   }
+
+  // Direct control for a fish whose thrust is computed from its own tail.
+  // Strokes start faster than they fade, and fade without a straight reset.
+  stroke(dt: number, frequency: number, amplitude: number) {
+    const next = this.frequency + (frequency - this.frequency) * (1 - exp(-dt * 9));
+    this.phase = (this.phase + dt * PI * (next + this.frequency)) % tau;
+    this.frequency = next;
+    this.amplitude += (amplitude - this.amplitude) * (1 - exp(-dt * (amplitude > this.amplitude ? 13 : 5)));
+  }
 }
 
 // The six larger reef fish use individual uniforms with the same

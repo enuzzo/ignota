@@ -41,3 +41,88 @@ export function gaitOf(id: string, hinge: number) {
   const wave = { onset: Math.max(0.15, hinge - 0.032), lag, displacement, roll: 0.05 + displacement * 0.68 };
   return { size, cruise, tempo, wave, rowing };
 }
+
+// How a species behaves and which organs push it. Speeds in body lengths
+// per second, rates in rad/s, stride in body lengths per tail beat.
+//   tail   beats and glides            row    pectoral oars, tail trailing
+//   disc   deep body, sculls, glides   waddle clownfish, much tail, little way
+//   hang   just below the surface      hop    rests on the bottom, hops
+//   cling  holds on to rock and wood   crawl  hovers over the sand on its fins
+//   perch  holds station into the current, darts
+export type Mode = 'tail' | 'row' | 'disc' | 'waddle' | 'hang' | 'hop' | 'cling' | 'crawl' | 'perch';
+export interface Manner {
+  mode: Mode;
+  roam: number;
+  travel: number;
+  turn: number;
+  stride: number;
+  beat: number; // slowest working tail beat, Hz
+  heed: number; // how much a neighbour's heading matters
+  hover: number; // the next four are chances at each decision
+  peck: number;
+  chase: number;
+  stray: number;
+  spread: number; // looseness of the shoal
+  nerves: number; // startles per minute and pod
+}
+
+const base: Record<Mode, Omit<Manner, 'mode'>> = {
+  tail: { roam: 1.15, travel: 2.5, turn: 5.2, stride: 0.64, beat: 2.3, heed: 0.42, hover: 0.24, peck: 0.13, chase: 0.04, stray: 0.05, spread: 1, nerves: 1.1 },
+  row: { roam: 1.05, travel: 1.9, turn: 3.4, stride: 0.72, beat: 1.9, heed: 0.2, hover: 0.14, peck: 0.3, chase: 0.06, stray: 0.1, spread: 1.25, nerves: 0.5 },
+  disc: { roam: 0.5, travel: 1, turn: 2.1, stride: 0.74, beat: 1.15, heed: 0.18, hover: 0.42, peck: 0.13, chase: 0.05, stray: 0.05, spread: 1.05, nerves: 0.35 },
+  waddle: { roam: 0.62, travel: 1.2, turn: 3.8, stride: 0.31, beat: 1.9, heed: 0.08, hover: 0.34, peck: 0.16, chase: 0.1, stray: 0.04, spread: 0.85, nerves: 0.4 },
+  hang: { roam: 0.55, travel: 1.5, turn: 3.6, stride: 0.55, beat: 2, heed: 0.3, hover: 0.55, peck: 0.12, chase: 0.03, stray: 0.05, spread: 1.15, nerves: 0.9 },
+  hop: { roam: 1.5, travel: 2, turn: 5, stride: 0.58, beat: 2.8, heed: 0.22, hover: 0.46, peck: 0.3, chase: 0.02, stray: 0.05, spread: 1.05, nerves: 0.7 },
+  cling: { roam: 1.1, travel: 1.4, turn: 3.2, stride: 0.5, beat: 2.4, heed: 0, hover: 0.72, peck: 0.16, chase: 0.02, stray: 0.1, spread: 1.6, nerves: 0.3 },
+  crawl: { roam: 0.4, travel: 0.7, turn: 2.6, stride: 0.5, beat: 1.4, heed: 0, hover: 0.45, peck: 0.38, chase: 0.02, stray: 0.1, spread: 1.4, nerves: 0.2 },
+  perch: { roam: 0.55, travel: 1.4, turn: 3.6, stride: 0.55, beat: 2.1, heed: 0.12, hover: 0.68, peck: 0.12, chase: 0.05, stray: 0.02, spread: 1, nerves: 0.8 },
+};
+
+const own: Record<string, [Mode, Partial<Manner>?]> = {
+  ember: ['tail', { heed: 0.3, hover: 0.3, roam: 1.2 }],
+  cardinal: ['tail', { heed: 0.38, roam: 1.05 }],
+  rummy: ['tail', { heed: 0.62, hover: 0.12, roam: 1.3, spread: 0.92 }],
+  danio: ['tail', { heed: 0.5, hover: 0.06, roam: 1.9, travel: 3, chase: 0.13, turn: 6.4, beat: 3 }],
+  rasbora: ['tail', { heed: 0.42, hover: 0.26 }],
+  barb: ['tail', { heed: 0.35, chase: 0.18, roam: 1.3 }],
+  guppy: ['tail', { heed: 0.1, chase: 0.16, roam: 0.85, stride: 0.42, beat: 2.7 }],
+  molly: ['tail', { heed: 0.12, peck: 0.3, roam: 0.8, beat: 1.8 }],
+  platy: ['tail', { heed: 0.1, peck: 0.3, roam: 0.8, beat: 2 }],
+  sword: ['tail', { heed: 0.12, chase: 0.15, roam: 1 }],
+  boesemani: ['tail', { heed: 0.4, chase: 0.1, roam: 1.25, beat: 1.9 }],
+  hatchet: ['hang'],
+  angel: ['disc', { roam: 0.46 }],
+  discus: ['disc', { roam: 0.4, turn: 1.8 }],
+  honey: ['disc', { roam: 0.55, turn: 2.6, beat: 1.5 }],
+  betta: ['disc', { roam: 0.5, stray: 0.3, turn: 2.8, beat: 1.4 }],
+  ram: ['disc', { roam: 0.65, turn: 3.2, beat: 1.7, chase: 0.12 }],
+  banggai: ['disc', { roam: 0.4, hover: 0.62, turn: 2.6, beat: 1.4 }],
+  cory: ['hop'],
+  loach: ['hop', { roam: 1.2, travel: 1.9, beat: 2.1, chase: 0.12, hover: 0.34 }],
+  bristle: ['cling'],
+  oto: ['cling', { hover: 0.6, peck: 0.24, turn: 4.4 }],
+  mandarin: ['crawl'],
+  clown: ['waddle'],
+  fire: ['perch'],
+  gramma: ['perch', { hover: 0.5, chase: 0.12 }],
+  chromis: ['row', { heed: 0.34, hover: 0.26, peck: 0.24, nerves: 1, spread: 1.05, turn: 4.4 }],
+  damsel: ['row', { chase: 0.22, turn: 4.8, heed: 0.06 }],
+  regal: ['row', { roam: 1.3 }],
+  yellow: ['row', { roam: 0.95 }],
+  purple: ['row', { roam: 0.95 }],
+  cleaner: ['row', { roam: 1.2, stray: 0.25, turn: 4.2 }],
+  sixline: ['row', { stray: 0.25, turn: 4.4 }],
+};
+
+// The nocturnal lineages share the bodies of the tetras but not their
+// manners: longer pauses, long glides, wide slow turns, few alarms.
+export function mannerOf(id: string, night: boolean): Manner {
+  const [mode, change] = own[id] ?? own.rummy;
+  const m = { mode, ...base[mode], ...change };
+  if (!night) return m;
+  return {
+    ...m, roam: m.roam * 0.62, travel: m.travel * 0.66, turn: m.turn * 0.55, stride: m.stride * 1.12,
+    beat: m.beat * 0.54, heed: m.heed * 0.7, hover: m.hover + 0.2, chase: m.chase * 0.4, nerves: m.nerves * 0.4,
+    spread: m.spread * 1.18,
+  };
+}

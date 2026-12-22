@@ -5,6 +5,42 @@ give us comparisons for their movements. The design suggestions and checks below
 proposals. The cited experiments measured living fish under different conditions, and
 none of the papers validates the aquarium simulation. BL means one body length.
 
+## How the tanks school now, 2026-12-22
+
+Every tank, the reef included, runs `nature/stream.ts`. The older `school.ts` solver only appears with
+`?species=pelagic`; `shoal.ts` moves the six large reef fish.
+
+The previous solver gave each pod a shared bearing that flipped at the glass, so a pod was a parade: median
+polarisation 0.97, above 0.8 for 93% of the time, speeds of neighbours correlated at 0.7. It has been replaced:
+
+- **No shared bearing.** A pod owns only a place where it lives, and a clock for the next move. Each fish decides
+  for itself ([manners.ts](../src/aquarium/nature/manners.ts)): roam, hover and look around, peck and back off,
+  chase, stray and come back, rest on the bottom. Every draw is keyed by seed, fish and decision number.
+- **News travels from fish to fish.** When the shoal leaves for another place, one leader goes first. The others
+  follow when a neighbour they are watching has left, after a personal hesitation, or much later on their own. The
+  short polarised moments come from this, and stragglers with it.
+- **A startle is a wave.** One fish bolts. Those that see it react after 45 ms plus a latency that grows with
+  distance, some do not react, and each relay is weaker.
+- **Manners by species** live in `gaits.ts`: nine modes, and the same bodies at night are slower, pause longer and
+  turn wider.
+
+`node tools/aquarium-motion.mjs` simulates all tanks, at the default population and at 300, and fails outside these ranges:
+
+| Measure | Before (Ryuboku, 44 rummy-nose) | Now | Accepted |
+| --- | --- | --- | --- |
+| Median polarisation | 0.97 | 0.26 | 0.1 to 0.85 |
+| Time above 0.8 | 93% | 20% | under 55% |
+| Neighbour spacing, coefficient of variation | 0.10 | 0.41 | over 0.2 |
+| Speed correlation with the nearest neighbour | 0.70 | 0.20 | under 0.42 |
+| Tail phase locking with the nearest neighbour | 0.76 | 0.33 | under 0.68 |
+| Nearest neighbour, body lengths | 1.07 | 0.98 | 0.7 to 3 |
+
+[Swanson et al. 2026](https://doi.org/10.1242/jeb.251441) measured five tetras: mean polarisation from about 0.4 to 0.8
+(read from their figure 3), nearest neighbour roughly 1.2 to 1.8 BL, and very different shares of time motionless.
+[Miller and Gerlai 2012](https://doi.org/10.1371/journal.pone.0048865) report that zebrafish shoal more and school less
+as they get used to a tank, and that larger groups are less polarised. Our tanks sit at the loose, habituated end, with
+spacing slightly tighter than the measured fish. The synchrony limits and all behaviour timings are our own choices. Groups under eight fish may average up to 4 BL apart, since one straying animal moves their mean a lot (2.2 to 3.4 over five seeds).
+
 ## Shape in three dimensions
 
 [Ko et al., Scientific Reports, 2025](https://www.nature.com/articles/s41598-025-06150-2)

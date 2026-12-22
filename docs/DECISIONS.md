@@ -644,3 +644,10 @@ archive checksum. Any scan failure or finding stops the deployment.
 - The Aquariums button enters the last tank directly. The gallery was a second choice before seeing any water, and its photographs are now in the dock.
 - Move the tools of the tank to a named rail at the right, where the specimen has its own. Drop the second eye, which repeated the Fish view, and the back arrow and grid, which the switch and the dock replace.
 - Links to the gallery and the index now follow the browser's language, as the tank does. They were always Italian.
+
+### 2026-12-22 | Schools without a shared bearing
+
+- The owner found the schools too much in unison. Each pod shared a heading that flipped for everyone at the glass. Remove it: every fish keeps its own goals and pauses, and departures and startles pass between neighbours with individual delays. Polarised travel still happens, briefly. See [schools](AQUARIUM-SCHOOLS.md).
+- Compute thrust from the tail: speed follows stride length times beat frequency, with smooth bouts of effort. The phase never restarts, which keeps clear of the rejected burst playback.
+- Measure the tanks people see. `aquarium-motion.mjs` used to measure only the pelagic solver. It now checks all seven tanks, including synchrony between neighbours.
+- M4 Max, 300 fish at 2304x1440 high and scale 1, before and after, Ryuboku, Nemea and Corallium on WebGPU and WebGL2: 60 mean fps, 0% late, 16.8 ms worst. One Ryuboku WebGL2 run after the change fell to 58.3 fps with other jobs busy on the machine. Repeats alternating old and new builds stayed at 60. CPU step at 300 fish: 1.34 ms before and after in Ryuboku, 2.18 and 2.13 ms in Corallium. M2 and physical mobile devices remain untested.
