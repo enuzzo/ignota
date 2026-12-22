@@ -228,11 +228,24 @@ export class Weave {
     }, true);
   }
 
+  /**
+   * Sends every vertex woven since `first` on a journey as one rigid thing: its centre leaves
+   * `from` and ends at `to` (living.ts, bone -2). Kept through `join`.
+   */
+  drift(first: number, from: Vector3, to: Vector3) {
+    for (let i = first; i < this.count; i++) {
+      const o = i * STRIDE;
+      this.data[o + 3] = to.x; this.data[o + 4] = to.y; this.data[o + 5] = to.z;
+      this.data[o + 9] = from.x; this.data[o + 10] = from.y; this.data[o + 11] = from.z;
+    }
+  }
+
   /** Joins the drawn-in pose of the same specimen, drawn by the same calls. */
   join(closed: Weave): this {
     if (closed.count !== this.count) throw new Error(`Poses differ: ${this.count} and ${closed.count} vertices`);
     for (let i = 0; i < this.count; i++) {
       const o = i * STRIDE;
+      if (this.data[o + 26] < -1.5) continue;
       for (let k = 0; k < 3; k++) {
         this.data[o + 3 + k] = closed.data[o + k];
         this.data[o + 9 + k] = closed.data[o + 6 + k];

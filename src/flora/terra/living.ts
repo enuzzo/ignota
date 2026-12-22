@@ -130,13 +130,13 @@ function build(boned: boolean): FleshMaterial {
 
   const tone = detail.rgb.mul(2).mul(grain).add(float(1).sub(grain).max(0));
   let colour: N = I.rgb.mul(tone);
-  colour = mix(colour, colour.mul(0.35).add(bubble.mul(I.rgb).mul(0.9)), film);
+  colour = mix(colour, colour.mul(0.3).add(bubble.mul(bubble).mul(I.rgb.mul(0.7).add(0.22))), film);
   // Down: a pale veil where the surface turns away.
   colour = mix(colour, colour.mul(0.55).add(0.42), rimAt.mul(rimAt).mul(fuzz));
   // Eaten and rotting tissue: holes with a brown edge.
   const bite = mx_noise_float(rest.mul(float(5.5).div(living.reach))).mul(0.6).add(mx_noise_float(rest.mul(float(17).div(living.reach))).mul(0.25)).add(0.5);
   const lost = bite.sub(T.w.mul(0.62));
-  const scorched = smoothstep(0.075, 0.005, lost).mul(smoothstep(0.02, 0.08, T.w));
+  const scorched = smoothstep(0.075, 0.005, lost).mul(smoothstep(0.02, 0.08, T.w)).mul(smoothstep(0.95, 0.85, gloss));
   colour = mix(colour, vec3(0.13, 0.065, 0.025), scorched.mul(0.9));
   m.colorNode = mix(colour, vec3(0.01), clear.mul(0.85));
   m.maskNode = lost.greaterThan(0).or(T.w.lessThan(0.02));
@@ -146,8 +146,8 @@ function build(boned: boolean): FleshMaterial {
   m.clearcoatRoughness = 0.07;
   m.radiusNode = max(thick, 0.0025);
   m.glowNode = float(1).sub(scorched);
-  m.emissiveNode = I.rgb.mul(saturate(glow).mul(max(glow, 0).min(8))).mul(float(1).sub(clear))
-    .add(seen.mul(I.rgb).add(I.rgb.mul(crescent)).mul(clear));
+  m.emissiveNode = I.rgb.mul(max(glow, 0).mul(glow.lessThan(8.9).select(float(1), float(0))))
+    .add(seen.mul(0.8).mul(float(1).sub(rimAt.mul(rimAt).mul(rimAt).mul(0.8))).add(crescent.mul(0.7)).mul(I.rgb).mul(clear));
   return m;
 }
 

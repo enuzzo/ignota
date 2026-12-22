@@ -66,29 +66,38 @@ export function dew(w: Weave, at: Vector3, normal: Vector3, r: number, tint = ne
   w.set(keep);
 }
 
-/** A stone: a ball flattened, faceted by a few planes and pitted. */
-export function stone(w: Weave, at: Vector3, size: Vector3, salt: number, detail = 22, yaw = 0) {
+/** How far the skin of a stone lies from its middle in a direction, before its size: a ball cut by a few planes. */
+export function stoneSkin(salt: number): (dir: Vector3) => number {
   const planes = Array.from({ length: 9 }, (_, i) => {
     const a = i * 2.4 + salt, y = Math.sin(i * 1.7 + salt * 3) * 0.8;
     return { n: V(Math.cos(a), y, Math.sin(a)).normalize(), d: 0.72 + 0.2 * Math.sin(i * 5.1 + salt) };
   });
+  return (q) => {
+    let r = 1;
+    for (const p of planes) { const c = q.dot(p.n); if (c > 0.05) r = Math.min(r, p.d / c); }
+    return r * (1 + 0.035 * wob(q.x * 5 + q.y * 3, q.z * 5, salt));
+  };
+}
+
+/** A stone: a ball flattened, faceted by a few planes and pitted. */
+export function stone(w: Weave, at: Vector3, size: Vector3, salt: number, detail = 22, yaw = 0) {
+  const skin = stoneSkin(salt);
   const q = new Vector3(), turn = new Quaternion().setFromAxisAngle(UP, yaw);
   w.grid(detail * 2, detail, [TAU * size.x, Math.PI * size.y], (u, v, out) => {
     const e = v * Math.PI;
     q.set(Math.cos(u * TAU) * Math.sin(e), -Math.cos(e), Math.sin(u * TAU) * Math.sin(e));
-    let r = 1;
-    for (const p of planes) { const c = q.dot(p.n); if (c > 0.05) r = Math.min(r, p.d / c); }
-    r *= 1 + 0.035 * wob(q.x * 5 + q.y * 3, q.z * 5, salt);
-    out.copy(q).multiplyScalar(r).multiply(size).applyQuaternion(turn).add(at);
+    out.copy(q).multiplyScalar(skin(q)).multiply(size).applyQuaternion(turn).add(at);
   }, true);
 }
 
-/** Bark round a log: long ridges, cracks and knots. Returns the point and normal of its top at x along it. */
+/** Radius of a log at t along it and u round it (0 the top, 0.75 the side to the lens). */
+export const logSkin = (radius: number, salt: number) => (u: number, t: number) => radius * (1 + 0.08 * Math.sin(t * 7 + salt))
+  * (1 + 0.05 * Math.abs(Math.sin(u * TAU * 5 + 1.6 * Math.sin(t * 9 + salt))) + 0.05 * wob(u * TAU * 2, t * 14, salt) + 0.02 * Math.sin(u * TAU * 17 + 3 * Math.sin(t * 21)));
+
+/** Bark round a log: long ridges, cracks and knots. */
 export function log(w: Weave, spine: Vector3[], radius: number, salt: number, o: { rows?: number; radial?: number } = {}) {
-  w.tube(spine, (t) => radius * (1 + 0.08 * Math.sin(t * 7 + salt)), {
-    rows: o.rows ?? 70, radial: o.radial ?? 44, up: UP,
-    lump: (u, t) => 0.05 * Math.abs(Math.sin(u * TAU * 5 + 1.6 * Math.sin(t * 9 + salt))) + 0.05 * wob(u * TAU * 2, t * 14, salt) + 0.02 * Math.sin(u * TAU * 17 + 3 * Math.sin(t * 21)),
-  });
+  const skin = logSkin(radius, salt);
+  w.tube(spine, () => radius, { rows: o.rows ?? 70, radial: o.radial ?? 44, up: UP, lump: (u, t) => skin(u, t) / radius - 1 });
 }
 
 /** Fallen leaves lying about on the floor. */

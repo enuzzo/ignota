@@ -155,7 +155,7 @@ export const crozier: Builder = (s) => {
     for (let i = 0; i < hairs; i++) {
       const t = 0.1 + 0.88 * s.u('woolT', i), { p, T, N, r } = spot(t);
       const a = s.u('woolA', i) * TAU, dir = N.clone().multiplyScalar(Math.cos(a)).addScaledVector(g.side, Math.sin(a));
-      w.hair(p.clone().addScaledVector(dir, r * 0.9), dir.clone().addScaledVector(T, 0.8 * s.s('woolD', i)), f.thick * s.range('woolL', 0.7, 2, i), 0.0011, T.clone().multiplyScalar(f.thick * 0.6 * s.s('woolB', i)));
+      w.hair(p.clone().addScaledVector(dir, r * 0.9), dir.clone().addScaledVector(T, 0.8 * s.s('woolD', i)), f.thick * s.range('woolL', 0.5, 1.3, i), 0.0011, T.clone().multiplyScalar(f.thick * 0.6 * s.s('woolB', i)));
     }
   };
 
