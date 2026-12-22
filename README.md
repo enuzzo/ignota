@@ -51,22 +51,22 @@ and the round flanks of [*I. lunipinnis*](https://enuzzo.github.io/ignota/?biome
 Each fin grows out of a fold in the same skin. All four links keep the
 Pisces filter active for the next draw.
 
-The microscope keeps the original silica valves (1000000000 to 1999999999).
-A fictional grazer now travels above each valve. Living specimens use
-2100000000 to 2109999999, with three dark-field forms,
-[Corona](https://enuzzo.github.io/ignota/?biome=micro&family=corona#2100000000),
-[Lancea](https://enuzzo.github.io/ignota/?biome=micro&family=lance#2100000002)
-and [Lobata](https://enuzzo.github.io/ignota/?biome=micro&family=lobe#2100000003).
+The microscope forms its image from the optical path and dye of living cells,
+with a real technique for each family.
 
-The six false-colour families in 2120000000 to 2129999999 are fictional.
-[Phagi](https://enuzzo.github.io/ignota/?biome=micro&family=phage#2120000000),
-[Catena](https://enuzzo.github.io/ignota/?biome=micro&family=chain#2120000001)
-and [Bacilli](https://enuzzo.github.io/ignota/?biome=micro&family=rod#2120000085)
-rest on a porous membrane.
-[Capsida](https://enuzzo.github.io/ignota/?biome=micro&family=capsid#2120000004)
-and [Fusiformia](https://enuzzo.github.io/ignota/?biome=micro&family=spindle#2120000006)
-drift in suspension, while [Spirilla](https://enuzzo.github.io/ignota/?biome=micro&family=helix#2120000022)
-roll slowly. Time slows further under magnification. The scale bar switches
+- Interference contrast: [Lancea](https://enuzzo.github.io/ignota/?biome=micro&family=lance#2100009706),
+  [Fluentia](https://enuzzo.github.io/ignota/?biome=micro&family=flow#2130019476), [Buccina](https://enuzzo.github.io/ignota/?biome=micro&family=horn#2130010683).
+- Phase contrast: [Corona](https://enuzzo.github.io/ignota/?biome=micro&family=corona#2100000000), [Campanella](https://enuzzo.github.io/ignota/?biome=micro&family=stalk#2130015568).
+- Dark field: [silica valves](https://enuzzo.github.io/ignota/?biome=micro&family=valve#1000004821), [Lobata](https://enuzzo.github.io/ignota/?biome=micro&family=lobe#2100000003),
+  [Spirilla](https://enuzzo.github.io/ignota/?biome=micro&family=helix#2120000022), [Globatoria](https://enuzzo.github.io/ignota/?biome=micro&family=globe#2130005798),
+  [Rotatoria](https://enuzzo.github.io/ignota/?biome=micro&family=rotor#2130021430).
+- Fluorescence and confocal: [Bacilli](https://enuzzo.github.io/ignota/?biome=micro&family=rod#2120000085), [Catena](https://enuzzo.github.io/ignota/?biome=micro&family=chain#2120000001),
+  [Mitotica](https://enuzzo.github.io/ignota/?biome=micro&family=mitosis#2130007752).
+- Tomography, rebuilt from frozen instants: [Phagi](https://enuzzo.github.io/ignota/?biome=micro&family=phage#2120011660),
+  [Capsida](https://enuzzo.github.io/ignota/?biome=micro&family=capsid#2120000004), [Fusiformia](https://enuzzo.github.io/ignota/?biome=micro&family=spindle#2120000006).
+
+Valves use 1000000000 to 1999999999. The other ranges start at 2100000000,
+2120000000 and 2130000000, ten million seeds each. The scale bar switches
 between micrometres and nanometres. Magnification assumes a 100 mm print width.
 
 ## Run
