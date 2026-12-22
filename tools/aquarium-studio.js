@@ -30,11 +30,12 @@ export async function studio() {
     previous=b;
     b.mesh.geometry=b.meshes[3];
     b.mesh.count=1;
-    const height=Math.max(model.id==='fire'?.94:.57,
-      (model.form.upper[6]-model.form.lower[6]+model.fins[2]+model.fins[4])/1000);
-    const scale=Math.min(3/(model.id==='sword'?1.49:1.14),1.76/height);
-    const x=model.id==='sword'?.116:0;
-    const y=model.id==='hatchet'?.069:model.id==='fire'?-.1:0;
+    // Frame the animal itself, long fins and filaments included.
+    const geometry=b.mesh.geometry;
+    geometry.computeBoundingBox();
+    const {min,max}=geometry.boundingBox;
+    const scale=Math.min(2.74/(max.x-min.x),1.7/(max.y-min.y));
+    const x=-(min.x+max.x)/2, y=-(min.y+max.y)/2;
     b.poses.array.set([x*scale,y*scale,0,scale,0,0,0,1,.54,.68,0,.72,.5,.58,.42,.38,.54,0,0,0,.7,.7]);
     b.poses.needsUpdate=true;
     await skinsReady();
