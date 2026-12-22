@@ -131,8 +131,12 @@ export function setTissue(o: TissueSpec) {
   own.turns.value = Math.round(o.turns ?? 2);
 }
 
-/** Material of a body with anatomy: attributes of anatomy.ts tissueMesh, and `shade`. */
-export function tissueMaterial(): FleshMaterial {
+/**
+ * Material of a body with anatomy: attributes of anatomy.ts tissueMesh, and `shade`. An animal
+ * with no clear tissue is drawn opaque: a thicket of spines hides most of itself, and only
+ * opaque pixels let the GPU skip what is hidden.
+ */
+export function tissueMaterial(clear: boolean): FleshMaterial {
   const m = new FleshMaterial();
   const along = attribute('along', 'vec2') as N, part = attribute('part', 'vec2') as N, centre = attribute('centre', 'vec3') as N;
   const tint = attribute('tint', 'vec4') as N, tissue = attribute('tissue', 'vec4') as N, flex = attribute('flex', 'vec4') as N;
@@ -150,8 +154,10 @@ export function tissueMaterial(): FleshMaterial {
   const px = length(fwidth(p));
 
   // The photographed skin, laid from three sides in rest space, or along the growth of a part.
+  // Paint.grow below zero marks the stone an animal stands on: dry-looking, colours of its own.
+  const stone = grow.lessThan(-0.5);
   const isHard = shell.greaterThan(0.5);
-  const layer = select(isHard, own.hardLayer, own.layer).toInt(), size = select(isHard, own.hardScale, own.scale);
+  const layer = select(stone, float(ORDER.indexOf('sponge')), select(isHard, own.hardLayer, own.layer)).toInt(), size = select(stone, float(0.55), select(isHard, own.hardScale, own.scale));
   const q = p.div(size), w0 = pow(abs(normal), vec3(5)), w = w0.div(max(w0.x.add(w0.y).add(w0.z), 1e-4)).toVar() as N;
   const tap = (uv: N): N => skins.sample(uv).depth(layer);
   const a = tap(q.zy) as N, b = tap(q.xz.add(vec2(0.37, 0.11))) as N, c = tap(q.xy.add(vec2(0.71, 0.53))) as N;
@@ -160,7 +166,7 @@ export function tissueMaterial(): FleshMaterial {
   const grown = grow.greaterThan(1e-4);
   const flat3 = a.mul(w.x).add(b.mul(w.y)).add(c.mul(w.z));
   const skin = select(grown, s, flat3).toVar() as N;
-  const deepness = select(isHard, own.hardRelief, own.relief).mul(float(1).sub(thin.mul(0.6)));
+  const deepness = select(stone, float(1.5), select(isHard, own.hardRelief, own.relief)).mul(float(1).sub(thin.mul(0.6)));
   const h = skin.x.mul(2).sub(1).mul(deepness).toVar() as N;
   const d = (t: N): N => t.yz.mul(2).sub(1);
   const da = d(a) as N, db = d(b) as N, dc = d(c) as N, ds = d(s) as N;
@@ -210,31 +216,38 @@ export function tissueMaterial(): FleshMaterial {
     // Light between the layers of a shell: hues that turn with the view.
     const hue = facing.mul(1.35).add(slow.mul(0.5)).add(h.mul(0.12)).add(vec3(0, 0.33, 0.67)).mul(Math.PI * 2);
     l.assign(mix(l, l.mul(cos(hue).mul(0.42).add(1)).add(cos(hue).mul(0.02).add(0.02)), shell.mul(own.nacre)));
+    // Stone: grey-brown, crusted with pink algae and pale lime, whatever the animal's colours are.
+    const bed = mix(vec3(0.035, 0.03, 0.028), vec3(0.2, 0.165, 0.13), h.mul(0.35).add(slow.mul(0.3)).add(0.42).clamp(0, 1)).toVar() as N;
+    bed.assign(mix(bed, vec3(0.3, 0.1, 0.135).mul(h.mul(0.3).add(0.85)), tint.x.mul(0.8)));
+    bed.assign(mix(bed, vec3(0.42, 0.37, 0.28).mul(h.mul(0.35).add(0.8)), tint.z));
+    l.assign(select(stone, bed, l));
     return l.mul(open.mul(0.2).add(0.8));
   })().toVar() as N;
   m.colorNode = colour;
 
   const film = filmAt(slow) as N, top = crest(fine.x).mul(soft);
-  m.roughnessNode = mix(slow.mul(0.14).add(0.55), slow.mul(0.12).add(0.42), shell).sub(h.mul(0.08)).sub(top.mul(0.05)).clamp(0.2, 0.9);
+  m.roughnessNode = mix(slow.mul(0.14).add(0.55), slow.mul(0.12).add(0.42), shell).sub(h.mul(0.08)).sub(top.mul(0.05)).clamp(0.2, 0.9).max(select(stone, float(0.9), float(0)));
   m.radiusNode = part.y.mul(float(1).sub(thin.mul(0.88)));
   m.glowNode = min1((look.translucency as N).mul(thin.mul(1.3).add(0.5)).mul(float(1).sub(shell.mul(0.6)))).mul(underwater(water.glow));
   m.aoNode = open.mul(0.92).add(0.08).mul(float(1).sub(groove.mul(0.6))).mul(float(1).sub(h.negate().max(0).mul(0.3)));
   // Wet: a film that fills the pits, broken by the relief, never a coat of varnish.
   const wet = mix(film.mul(0.3).add(0.14), film.mul(0.25).add(0.3), shell).add((look.wet as N).mul(0.12));
-  m.clearcoatNode = wet.mul(open.mul(0.7).add(0.3)).mul(underwater(float(0.5)));
+  m.clearcoatNode = wet.mul(open.mul(0.7).add(0.3)).mul(underwater(float(0.5))).mul(select(stone, float(0.06), float(1)));
   m.clearcoatRoughnessNode = mix(float(0.3), float(0.2), film).add(h.negate().max(0).mul(0.2));
   m.sheenNode = vec3(0.08).mul(underwater(water.sheen));
   m.sheenRoughness = 0.7;
-  m.specularIntensityNode = underwater(float(0.35));
+  m.specularIntensityNode = underwater(float(0.35)).mul(select(stone, float(0.4), float(1)));
 
   // Clear tissue shows what was drawn before it: the organs come first in the mesh.
-  m.transparent = true;
-  const dense = max(max(tint.x, tint.y), tint.z).mul(0.7).max(fleck.mul(0.45));
-  const through = own.clear.mul(thin).mul(facing.mul(0.72).add(0.12)).mul(float(1).sub(dense));
-  m.opacityNode = float(1).sub(through).clamp(0.08, 1);
+  if (clear) {
+    m.transparent = true;
+    const dense = max(max(tint.x, tint.y), tint.z).mul(0.7).max(fleck.mul(0.45));
+    const through = own.clear.mul(thin).mul(facing.mul(0.72).add(0.12)).mul(float(1).sub(dense));
+    m.opacityNode = float(1).sub(through).clamp(0.08, 1);
+  }
 
   const lit = mix(look.tip as N, look.lit as N, smoothstep(0, 0.02, dot(look.lit as N, vec3(1, 1, 1)))) as N;
-  m.emissiveNode = lit.mul(tissue.w).add(photophoreLight(p, px).mul(soft)).add(frosted(worn, thin).mul(0.8));
+  m.emissiveNode = lit.mul(tissue.w).add(photophoreLight(p, px).mul(soft).mul(select(stone, float(0), float(1)))).add(frosted(worn, thin).mul(0.8));
   return m;
 }
 

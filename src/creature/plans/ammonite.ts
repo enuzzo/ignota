@@ -197,7 +197,7 @@ export function ammonite(genome: Genome, pk: number): Plan {
 
   const body = new Body(parts, { origin: V(0, 1.5, 0), dir: V(0, -1, 0), length: 3 });
   return {
-    kind: 'spiral', mode: 'drift', body, zones: BARE, zoneAt: bare, rings, frills: [], budget: 200, room: false, family: 'ammonite', oddity: form,
+    kind: 'spiral', mode: 'drift', body, zones: BARE, zoneAt: bare, rings, frills: [], budget: 200, room: false, family: `ammonite ${form}`, oddity: form,
     tissue: {
       soft: U(9) < 0.5 ? 'cephalopod' : 'mantle', hard: 'nacre', scale: 0.55, print: 0.35, stain: 0.6, nacre, turns: 2, rate: 1.1,
       relief: form === 'disc' ? 0.6 : 0.9, suture: form === 'nautilus' ? [5, 1, 0.12] : [6, 2, form === 'disc' ? 0.8 : 0.35],

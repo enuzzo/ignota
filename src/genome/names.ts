@@ -4,6 +4,7 @@ import { aquaticNotes } from './aquaticNotes';
 import { landNotes } from './landNotes';
 import { coronaKind, helixKind, lobeKind, valveKind } from './microKinds';
 import { microNotes } from './microNotes';
+import { seaNote } from './seaNotes';
 import { familyOf, systema } from './systema';
 
 // Keep each coined epithet and its field note together. The words describe
@@ -124,7 +125,9 @@ function epithet(g: Genome, plan: PlanKind | MicroForm, family: string): Word {
   if (family === 'tuft' && p.tall < .25) return ['parviflora', 'A low, small bloom.', 'Un fiore piccolo e basso.'];
   if (family === 'maw' && p.tall < .2 && p.flare > .6) return ['brevifauce', 'A short, wide throat.', 'Una gola corta e larga.'];
   if (family.startsWith('radiolarian')) return ['stelliretis', 'A star-like lattice.', 'Un reticolo a forma di stella.'];
-  if (families[family]) return families[family];
+  // A modelled family reports its form after its name ('ammonite tower'): the name covers them all.
+  const known = families[family] ?? families[family.split(' ')[0]];
+  if (known) return known;
   const [stem, body, shapeIt] = stems[family === 'velifer' || family === 'curler' ? family : plan];
   const [ending, pattern, patternIt] = endings[liveryKind(g.pattern)];
   return [stem + ending, body + ' with ' + pattern + '.', shapeIt + ' con ' + patternIt + '.'];
@@ -141,7 +144,8 @@ function belongsTo<T extends object>(group: Collection, list: T): group is Colle
 function characters(g: Genome, group: Collection, family: string) {
   if (belongsTo(group, collections.micro)) return microNotes(g, group);
   if (belongsTo(group, collections.terrestrial)) return landNotes(g, group);
-  return aquaticNotes(g, group, family);
+  const sea = seaNote(family);
+  return sea ?? aquaticNotes(g, group, family);
 }
 
 export function specimenLabel(g: Genome, plan: PlanKind | MicroForm, family = '') {

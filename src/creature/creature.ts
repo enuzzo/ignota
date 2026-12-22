@@ -66,7 +66,7 @@ export interface Creature {
 }
 
 /** One shared material per kind: creatures differ by uniforms and attributes only. */
-let materials: { fish?: Material; curler?: Material; umbra?: Material; tissue?: Material; body: Material; bell: Material; coat: Material; cilia?: Material; frill: Material } | null = null;
+let materials: { fish?: Material; curler?: Material; umbra?: Material; tissue?: Material; clearTissue?: Material; body: Material; bell: Material; coat: Material; cilia?: Material; frill: Material } | null = null;
 
 // Three drops a shader when its last mesh is disposed. Keep at most one
 // detached mesh per shared surface material (four skins and the frill).
@@ -181,7 +181,7 @@ export function buildCreature(genome: Genome): Creature {
 
   const space = new Group();
   const isUmbra = plan.family === 'umbra';
-  const skin = plan.tissue ? (materials.tissue ??= tissueMaterial())
+  const skin = plan.tissue ? (plan.tissue.clear ? (materials.clearTissue ??= tissueMaterial(true)) : (materials.tissue ??= tissueMaterial(false)))
     : fish ? (materials.fish ??= fishMaterial())
     : isUmbra ? (materials.umbra ??= umbraMaterial())
     : plan.family === 'curler' ? (materials.curler ??= bodyMaterial('curler'))

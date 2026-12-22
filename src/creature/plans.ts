@@ -6,7 +6,7 @@ import { spiral } from './plans/coils';
 import { drifter } from './plans/drifters';
 import { frond } from './plans/fronds';
 import { sporangia } from './plans/sporangia';
-import { swimmer } from './plans/swimmer';
+import { swimmer } from './plans/swimmers';
 import { trumpet } from './plans/trumpet';
 import type { Plan } from './plans/types';
 import { urchin } from './plans/urchin';

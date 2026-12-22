@@ -29,7 +29,7 @@ try {
       mesh = tissueMesh(plan.body);
     } catch (error) { bad++; console.log(key, seed, String(error.stack).split('\n').slice(0, 3).join(' ')); form.n++; continue; }
     const array = mesh.getAttribute('position').data.array, at = array.findIndex((v) => !Number.isFinite(v)), v = array.length / 26;
-    form.n++; form.sum += v; form.most = Math.max(form.most, v); form.ms = Math.max(form.ms, performance.now() - t);
+    form.n++; form.sum += v; form.most = Math.max(form.most, v); (form.by ??= {})[plan.oddity] = Math.max(form.by?.[plan.oddity] ?? 0, Math.round(v / 1000)); form.ms = Math.max(form.ms, performance.now() - t);
     form.forms[plan.oddity] = (form.forms[plan.oddity] ?? 0) + 1;
     if (at >= 0) {
       bad++;
@@ -38,7 +38,7 @@ try {
       console.log(key, seed, plan.oddity, 'not finite: part', part, 'slot', at % 26);
     }
   }
-  for (const [key, f] of Object.entries(seen)) if (f.sum) console.log(key, `${f.n} animals, vertices mean ${Math.round(f.sum / f.n)} most ${f.most}, slowest ${Math.round(f.ms)} ms`, JSON.stringify(f.forms));
+  for (const [key, f] of Object.entries(seen)) if (f.sum) console.log(key, `${f.n} animals, vertices mean ${Math.round(f.sum / f.n)} most ${f.most}, slowest ${Math.round(f.ms)} ms`, JSON.stringify(f.forms), "thousands at most", JSON.stringify(f.by));
 } finally {
   await vite.close();
 }

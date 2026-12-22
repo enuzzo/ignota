@@ -1,6 +1,6 @@
 import { CatmullRomCurve3, Vector3 } from 'three/webgpu';
 import { round, skinPart, sweep, type SkinSpec, type Sweep } from '../anatomy';
-import type { Paint, Part, SurfaceSample } from '../parts';
+import { basis, newSample, type Paint, type Part, type SurfaceSample } from '../parts';
 import { oklch, type Palette } from '../palette';
 import type { Ring, Zone } from './types';
 
@@ -106,6 +106,65 @@ export function eye(rings: Ring[], index: number, at: Vector3, out: Vector3, r: 
   return part;
 }
 
+/** Point, outward normal, direction along u and direction round, at a place of a part. */
+export function spot(part: Part, u: number, a: number) {
+  const s = part.sample(u, a, newSample());
+  return { p: new Vector3(s.px, s.py, s.pz), n: new Vector3(s.nx, s.ny, s.nz), t: new Vector3(s.tx, s.ty, s.tz), a: new Vector3(s.ax, s.ay, s.az) };
+}
+
+/** One stem of a thicket: a bent line from its root to its tip. */
+export interface Stem { from: Vector3; via?: Vector3; to: Vector3; r: number; g?: number; phase?: number; dorsal?: Vector3 }
+
+/**
+ * Many small stems (spines, bristles, polyps, scales) in one part. Each is a run of rings that
+ * begins and ends in a point, so the strip from one to the next has no area.
+ */
+export function thicket(stems: Stem[], o: {
+  rows: number; sides: number;
+  /** Radius at q along stem k, as a factor of its own r. */
+  r(q: number, k: number): number;
+  form?(q: number, a: number, k: number): number;
+  oval?: [number, number];
+  /** Where the rings sit along the stem (default even). */
+  spread?(q: number): number;
+  paint?(q: number, a: number, k: number, out: Paint): void;
+  /** Swing of the tips, as a share of each stem's length. */
+  sway?: number;
+  /** Let the stems shade the parts near them: worth it for a few dozen thick ones. */
+  solid?: boolean;
+}): Part {
+  const m = o.rows + 3, R = stems.length * m - 1, F: number[] = [], [ox, oy] = o.oval ?? [1, 1], balls: number[] = [];
+  const p = new Vector3(), t = new Vector3(), y = new Vector3();
+  const place = (j: number) => { const q = clamp01((j - 1) / o.rows); return o.spread ? o.spread(q) : q; };
+  stems.forEach((s, k) => {
+    const via = s.via ?? s.from.clone().lerp(s.to, 0.5), x = s.dorsal ? s.dorsal.clone() : basis(t.subVectors(via, s.from).normalize())[0].clone();
+    for (let j = 0; j < m; j++) {
+      const q = place(j), w = 1 - q;
+      p.copy(s.from).multiplyScalar(w * w).addScaledVector(via, 2 * q * w).addScaledVector(s.to, q * q);
+      t.subVectors(via, s.from).multiplyScalar(w).addScaledVector(s.to, q).addScaledVector(via, -q).normalize();
+      x.addScaledVector(t, -x.dot(t)).normalize(); y.crossVectors(t, x);
+      F.push(p.x, p.y, p.z, x.x, x.y, x.z, y.x, y.y, y.z, j === 0 || j === m - 1 ? 0 : s.r * o.r(q, k));
+      if (o.solid && j > 1 && j % 2 === 0 && j < m - 1) balls.push(p.x, p.y, p.z, s.r * o.r(q, k));
+    }
+  });
+  const row = (u: number) => Math.min(Math.max(Math.round(u * R), 0), R);
+  const len = stems.map((s) => s.from.distanceTo(s.to)), side = stems.map((s) => basis(t.subVectors(s.to, s.from).normalize())[0].clone());
+  return skinPart({
+    rows: R, sides: o.sides, balls, g: stems[0]?.g === undefined ? undefined : (u) => stems[Math.floor(row(u) / m)].g!,
+    at: (u, a, out) => {
+      const i = row(u), k = Math.floor(i / m), f = i * 10, w = F[f + 9] * (o.form && F[f + 9] > 0 ? o.form(place(i % m), a, k) : 1), c = Math.cos(a) * w * ox, s = Math.sin(a) * w * oy;
+      for (let j = 0; j < 3; j++) out[j] = F[f + j] + F[f + 3 + j] * c + F[f + 6 + j] * s;
+    },
+    core: (u, _a, out) => { const f = row(u) * 10; out[0] = F[f]; out[1] = F[f + 1]; out[2] = F[f + 2]; },
+    thick: (u) => stems[Math.floor(row(u) / m)].r,
+    paint: (u, a, _s, out) => {
+      const i = row(u), k = Math.floor(i / m), q = place(i % m);
+      if (o.sway) { const n = side[k], h = o.sway * len[k] * q * q; out.fx = n.x * h; out.fy = n.y * h; out.fz = n.z * h; out.phase = stems[k].phase ?? k * 2.4; }
+      o.paint?.(q, a, k, out);
+    },
+  });
+}
+
 /** No sown coat: the whole animal is modelled. */
 export const BARE: Zone[] = [{ kind: null, slot: 0, carpet: false }];
 export const bare = (_at: SurfaceSample, _u: number, _a: number, out: number[]) => { out[0] = 1; };
@@ -130,4 +189,46 @@ export function dyed(dyes: Dye[], pick: number, near: [number, number], keep = 0
     const to = ([l, c, h]: Lch, k = 1) => oklch(Math.min(Math.max(l + lift * k, 0.08), 0.97), c, (h + turn + 360) % 360);
     p.skin.copy(to(d[0])); p.mark.copy(to(d[1])); p.pale.copy(to(d[2], 0.3)); p.tip.copy(to(d[3], 0.5)); p.inner.copy(to(d[4], 0.5));
   };
+}
+
+// ---------------------------------------------------------------------------------------
+// Rooted animals
+
+export interface Seat { p: Vector3; n: Vector3; r: number; phase?: number }
+
+/**
+ * Open polyps or cups, one a seat: a stalk, a flare of `lobes` tentacles, a mouth. `lift` is the
+ * height of the flare over its width. All in one part.
+ */
+export function blooms(seats: Seat[], o: { lobes?: number; sides?: number; lift?: number; deep?: number; cut?: number; curl?: number; sway?: number; fold?: Vector3; paint(row: number, a: number, k: number, p: Paint): void; move?(k: number, p: Paint): void }): Part {
+  const lift = o.lift ?? 1, lobes = o.lobes ?? 8, cut = o.cut ?? 0.55, curl = o.curl ?? 0;
+  // Rows: foot, neck, cup, rim, petals, back in over the lip to the mouth.
+  const R = [0.34, 0.26, 0.5, 1, 0.92, 0.4, 0.14], H = [-0.15, 0.45, 0.72, 0.98 + curl, 1.03 + curl, 0.86, 0.86 - (o.deep ?? 0.25)];
+  const stems = seats.map((s): Stem => ({ from: s.p, to: s.p.clone().addScaledVector(s.n, s.r * lift), r: s.r, phase: s.phase }));
+  const m = R.length - 1, rowOf = (q: number) => { let b = 0; for (let i = 1; i <= m; i++) if (Math.abs(clamp01(H[i]) + i * 1e-4 - q) < Math.abs(clamp01(H[b]) + b * 1e-4 - q)) b = i; return b; };
+  return thicket(stems, {
+    rows: m, sides: o.sides ?? lobes * 2, sway: o.sway ?? 0, spread: (q) => { const i = Math.round(q * m); return clamp01(H[i]) + i * 1e-4; },
+    r: (q) => R[rowOf(q)], form: (q, a, k) => { const i = rowOf(q); return i === 3 || i === 4 ? 1 - cut * (0.5 - 0.5 * Math.cos(lobes * a + k)) : 1; },
+    paint: (q, a, k, p) => { o.move?.(k, p); o.paint(rowOf(q), a, k, p); },
+  });
+}
+
+/** The stone it stands on: lumpy, crusted, dark below. */
+export function perch(r: number, seed: number, flat = 0.55, tone: PaintFn = () => {}): Part {
+  const s = (seed % 97) * 0.7;
+  const lump = (x: number, y: number, z: number) => 0.11 * Math.sin(2.3 * x + s) * Math.sin(2.9 * z - s) + 0.07 * Math.sin(5.1 * y + 3.7 * x + s) + 0.045 * Math.sin(8.3 * z + 6.1 * x - s) + 0.025 * Math.sin(17 * x + 13 * y) * Math.sin(15 * z + s);
+  return turned({
+    base: new Vector3(0, 0, 0), axis: new Vector3(0, 1, 0), rows: 44, sides: 64, g: 1, thick: r, free: 0,
+    ring: (u, a, q) => { const th = u * Math.PI, y = -Math.cos(th), k = 1 + lump(Math.sin(th) * Math.cos(a), y, Math.sin(th) * Math.sin(a)) * Math.sin(th) ** 0.5; q[0] = r * Math.sin(th) ** 0.8 * k; q[1] = r * flat * y * (1 + 0.16 * Math.sin(2.1 * Math.cos(a) * Math.sin(th) + s) * Math.sin(th)); },
+paint: (u, a, at, p) => { const n = Math.sin(2.3 * Math.cos(a) + 5 * u + s) * Math.sin(3.1 * Math.sin(a) - 4 * u + s) + 0.3 * Math.sin(9 * a + 13 * u); p.grow = -1; p.mark = ease(0.15, 0.4, n) * ease(0.35, 0.55, u); p.pale = 0.7 * ease(0.45, 0.6, -n) * ease(0.4, 0.6, u); p.hollow = 0.6 * (1 - ease(0.25, 0.6, u)); tone(u, a, at, p); },
+  });
+}
+
+/** Freedom by height: everything at one height moves together, so nothing parts at a joint. */
+export function rooted(parts: Part[], from: number, height: number, most = 1): void {
+  for (const part of parts) {
+    const free = (y: number) => most * clamp01((y - from) / height) ** 0.8, site = part.site!, sample = part.sample;
+    part.site = (u, a, s) => { site(u, a, s); s.f = free(s.cy); };
+    part.sample = (u, a, s) => { sample(u, a, s); s.f = free(s.cy); return s; };
+  }
 }

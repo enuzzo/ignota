@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 //
 //   npm run bench                 all tiers, WebGPU and WebGL2, 1280x800 at pixel ratio 1.5
 //   npm run bench -- --seed 77    another species
+//   npm run bench -- --tier high  one tier only, for work in progress
 //   npm run bench -- --phone      also a 390x844 portrait frame at pixel ratio 3
 //   npm run bench -- --fish 300   aquarium at the requested fish count
 //   npm run bench -- --fish 300 --scape ryuboku   select a specific planted tank
@@ -129,7 +130,7 @@ try {
     try {
       for (const frame of frames) {
         for (const backend of ['webgpu', 'webgl2']) {
-          for (const tier of auto ? ['auto'] : ['high', 'medium', 'low']) {
+          for (const tier of auto ? ['auto'] : flag('tier') ? [value('tier')] : ['high', 'medium', 'low']) {
             const id = `${frame.name}-${backend}-${tier}`;
             const context = await browser.newContext({ viewport: { width: frame.width, height: frame.height }, deviceScaleFactor: frame.ratio });
             const page = await context.newPage();
