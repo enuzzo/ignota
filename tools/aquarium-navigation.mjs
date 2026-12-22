@@ -412,7 +412,7 @@ async function exercise(backend, touch) {
     assert.equal((await state()).follow, picked);
     await key('0');
     await click('#index-control');
-    await library('atlas', 68);
+    await library('atlas', 71);
     await click('nav [data-id=fauna]');
     await click('.print[data-id=crystal-red]');
     await mode('orbit');
@@ -425,7 +425,7 @@ async function exercise(backend, touch) {
     await click('#fish-control');
     await key('0');
     await click('#index-control');
-    await library('atlas', 68);
+    await library('atlas', 71);
     await click('nav [data-id=bed]');
     await click('.print[data-id=quartz]');
     await page.locator('#aquatic-atlas').waitFor({ state: 'detached' });
