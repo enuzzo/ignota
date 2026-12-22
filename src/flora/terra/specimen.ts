@@ -1,0 +1,129 @@
+import { Box3, Color, Group, Mesh, Vector3 } from 'three/webgpu';
+import type { Creature } from '../../creature/creature';
+import type { Palette } from '../../creature/palette';
+import type { Genome } from '../../genome/genome';
+import { unitAt } from '../../genome/hash';
+import type { LandFamily } from '../../genome/landFamilies';
+import { drawWaves, setWaves } from '../../motion/field';
+import { sway } from '../../motion/sway';
+import { LAND_RIGS } from '../../render/land';
+import { buildCarpet, type CarpetOptions, type Root } from '../carpet';
+import { flora } from '../materials';
+import { living, livingMaterial } from './living';
+import { dress, lightOf, PLACES, type PlaceName } from './places';
+import { scatterLitter } from './props';
+import { Seed } from './seed';
+import { Weave } from './weave';
+import type { gardenStage as Stage } from '../garden';
+
+/** What a family builder hands back. */
+export interface Species {
+  /** Draws the specimen at rest (0) or drawn in (1): the same calls in the same order. */
+  draw(w: Weave, pose: number): void;
+  /** Flesh colour and what lies under it: they set how light travels through the tissue. */
+  skin: Color;
+  inner: Color;
+  place: PlaceName;
+  roots?: Root[];
+  carpet?: Partial<CarpetOptions>;
+  /** Where the lens looks (weave space). Animals move it. */
+  focus?: Vector3;
+  /** The camera's offset direction. */
+  view?: Vector3;
+  /** Animals: writes the bones for time t. */
+  animate?(t: number, dt: number): void;
+}
+export type Builder = (seed: Seed) => Species;
+
+export function buildSpecimen(genome: Genome, family: LandFamily, builder: Builder, stage: typeof Stage): Creature {
+  const started = performance.now();
+  const seed = new Seed(genome);
+  const species = builder(seed);
+  const place = PLACES[species.place];
+  dress(place);
+  Object.assign(stage, {
+    rig: place.rig, surface: place.surface, relief: place.relief, detail: place.detail, sink: place.surface === 'crust' ? 0.004 : 0.01, view: species.view,
+    backdrop: place.backdrop, light: lightOf(place, LAND_RIGS[place.rig].keyFrom, seed.range('sun', -0.55, 0.55)), soil: place.soil, foliage: place.foliage,
+  });
+
+  const rest = new Weave(), closed = new Weave();
+  for (const [w, pose] of [[rest, 0], [closed, 1]] as const) {
+    species.draw(w, pose);
+    w.framed = false;
+    if (place.litter) scatterLitter(w, seed, place.litter.share, place.litter.colours, species.roots ?? []);
+  }
+  const geometry = rest.join(closed).geometry();
+  const mesh = new Mesh(geometry, livingMaterial(!!species.animate));
+  mesh.frustumCulled = false;
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+
+  const space = new Group();
+  space.add(mesh);
+  flora.groundReach.value = 7;
+  const options: CarpetOptions = { shoots: 12000, reach: 1.9, height: 0.045, stones: 26, grit: 400, setae: 14, ...place.carpet, ...species.carpet };
+  if (place.carpet.shoots !== undefined && species.carpet?.shoots === undefined) options.shoots = place.carpet.shoots * 2;
+  const carpet = buildCarpet((i, slot = 0) => unitAt(seed.key, i, slot), options, species.roots ?? []);
+  for (const part of carpet.parts) space.add(part.mesh);
+  if (carpet.soil) space.add(carpet.soil);
+  const counts = carpet.parts.map((p) => p.mesh.count);
+
+  const points = rest.outline.map((p) => new Vector3(p.x, Math.max(0, p.y), p.z));
+  points.push(new Vector3());
+  const bounds = new Box3().setFromPoints(points);
+  const middle = bounds.getCenter(new Vector3());
+  space.position.copy(middle).negate();
+  bounds.translate(middle.clone().negate());
+  for (const p of points) p.sub(middle);
+  const extent = bounds.getSize(new Vector3());
+  const size = Math.max(extent.x, extent.y, extent.z), reach = 0.5 * extent.length();
+  living.reach.value = reach;
+  living.wind.value.set(seed.s('wind'), seed.s('wind', 1) * 0.5, place.wind * 0.8, seed.range('gust', 0.45, 0.8));
+  living.sun.value.copy(stage.light!.keyFrom!).normalize();
+  const waves = drawWaves(genome.move.field, size * 0.85);
+  setWaves(waves);
+  sway.bodyLength.value = size * 0.85;
+
+  const group = new Group();
+  group.add(space);
+  const born = performance.now();
+  const buildMs = born - started;
+  let last = 0;
+  const focus = species.focus ? species.focus.clone().sub(middle) : null;
+  species.animate?.(0, 0);
+  const palette: Palette = {
+    skin: species.skin.clone(), mark: species.inner.clone(), tip: species.inner.clone(), pale: species.skin.clone().lerp(new Color(1, 1, 1), 0.4), inner: species.inner.clone(),
+    backdrop: new Color(place.floor), backdropEdge: new Color(place.floor).multiplyScalar(0.4), night: place.dark,
+  };
+  return {
+    genome, group, space, plan: 'flora', landmarks: focus ? [focus] : [], family, mode: 'rooted', bounds, size, outline: points, palette, waves, reach,
+    meanLength: size * 0.2, buildMs, timings: {}, instances: rest.count, bakedMs: 0,
+    work() {
+      const t = (performance.now() - born) / 1000;
+      flora.time.value = t;
+      living.time.value = t;
+      if (species.animate) {
+        species.animate(t, Math.min(t - last, 0.1));
+        if (focus && species.focus) focus.copy(species.focus).sub(middle);
+      }
+      last = t;
+    },
+    setDensity(share) {
+      // Fewer shoots, stones and grit on lower tiers; the specimen stays whole.
+      carpet.parts.forEach((part, i) => {
+        if (!part.thin) return;
+        const rank = part.mesh.geometry.getAttribute('shootRank');
+        if (!rank) { part.mesh.count = Math.max(1, Math.round(counts[i] * share)); return; }
+        const limit = Math.round(part.mesh.userData.fullCount * share);
+        let n = 0;
+        while (n < counts[i] && rank.getX(n) < limit) n++;
+        part.mesh.count = n;
+      });
+    },
+    dispose() {
+      geometry.dispose();
+      for (const part of carpet.parts) { part.mesh.geometry.dispose(); part.mesh.dispose(); }
+      carpet.soil?.geometry.dispose();
+    },
+  };
+}

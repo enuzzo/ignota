@@ -8,14 +8,14 @@ import type { N } from '../tsl';
  * broad variations in transmitted light survive defocus, small veins do
  * not. Bake those broad strokes into one indexed mesh for the whole set.
  */
-export function understory(seed: number, dry: boolean, night: boolean) {
+export function understory(seed: number, dry: boolean, night: boolean, own?: [string, string, string, string]) {
   const positions: number[] = [], colours: number[] = [], faces: number[] = [];
   const key = seed ^ 0x2f6b1c3d;
   const rand = (i: number, slot: number) => unitAt(key, i, slot);
   const tau = Math.PI * 2;
-  const palette = (dry ? ['#59463d','#ac7655','#c7936b','#eeb885'] :
+  const palette = (own ?? (dry ? ['#59463d','#ac7655','#c7936b','#eeb885'] :
     night ? ['#031114','#072626','#105856','#468c88'] :
-    ['#12220e','#334612','#657829','#cabe56']).map(hex => new Color(hex));
+    ['#12220e','#334612','#657829','#cabe56'])).map(hex => new Color(hex));
   function vertex(x: number, y: number, z: number, c: Color, light: number) {
     positions.push(x, y, z);
     colours.push(c.r * light, c.g * light, c.b * light);

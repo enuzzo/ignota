@@ -1,0 +1,257 @@
+import { BufferGeometry, Color, InterleavedBuffer, InterleavedBufferAttribute, Uint32BufferAttribute, Vector3 } from 'three/webgpu';
+import { along } from '../shapes';
+
+/**
+ * One specimen, one mesh. Every part of a land specimen (stem, leaf, hair, drop, log) is woven
+ * into a single vertex stream that carries its own colour, matter and way of moving, so a plant
+ * of a hundred parts is one draw call with one shader.
+ *
+ * A builder draws the specimen twice, at rest and drawn in. The same calls in the same order give
+ * the same vertices, and the shader travels between the two poses: breathing is a short trip,
+ * a touch is the whole way. Animals add bones (bones.ts) on top.
+ */
+
+/** Photographed tissues, in the order of their layers (tissue.ts). */
+export const LAYERS = ['vein', 'velvet', 'skin', 'bark', 'paper', 'thallus', 'stone', 'wax'] as const;
+export type Layer = (typeof LAYERS)[number];
+
+/** Floats per vertex: two positions, two normals, and five groups of four. */
+export const STRIDE = 32;
+
+export interface Ink {
+  colour: Color;
+  /** Thickness of the tissue here, world units: thin parts let the light through. */
+  thick: number;
+  /** 0 dry, 1 wet. */
+  gloss: number;
+  /** Light of its own, as a multiple of the colour. Negative: a thin film with structural colours. */
+  glow: number;
+  /** Down that catches the light at the edges. */
+  fuzz: number;
+  /** Strength of the photographed relief. */
+  grain: number;
+  layer: Layer;
+  /** Size of one repeat of the tissue, world units. */
+  repeat: number;
+  /** Share of the tissue eaten or rotted away. */
+  worn: number;
+  /** Where in its slow cycle the part is, radians. */
+  phase: number;
+  /** How far the breeze carries it, world units. */
+  sway: number;
+  /** Bone index; the fraction blends into the next one. -1 none, -2 a spore on its way. */
+  bone: number;
+  /** Share of the trip to the drawn-in pose made while breathing. */
+  breath: number;
+  /** Travelling swell: height (world units) and place along the wave, radians. */
+  swell: number;
+  along: number;
+  /** How much a touch draws the part in. */
+  shy: number;
+  /** Speed of the slow cycle, against 1. */
+  pace: number;
+}
+
+export const ink = (): Ink => ({
+  colour: new Color(1, 1, 1), thick: 0.02, gloss: 0.3, glow: 0, fuzz: 0, grain: 0.6, layer: 'wax', repeat: 0.25, worn: 0,
+  phase: 0, sway: 0, bone: -1, breath: 0.2, swell: 0, along: 0, shy: 1, pace: 1,
+});
+
+/** Copies an ink field by field: this runs once per vertex. */
+function refill(to: Ink, from: Ink) {
+  to.colour.copy(from.colour);
+  to.thick = from.thick; to.gloss = from.gloss; to.glow = from.glow; to.fuzz = from.fuzz; to.grain = from.grain; to.layer = from.layer;
+  to.repeat = from.repeat; to.worn = from.worn; to.phase = from.phase; to.sway = from.sway; to.bone = from.bone; to.breath = from.breath;
+  to.swell = from.swell; to.along = from.along; to.shy = from.shy; to.pace = from.pace;
+}
+
+/** Changes the ink for one vertex: u across or around, v along, p its place. */
+export type Dye = (ink: Ink, u: number, v: number, p: Vector3) => void;
+
+const TAU = Math.PI * 2;
+const a = new Vector3(), b = new Vector3(), n = new Vector3(), side = new Vector3(), t = new Vector3(), c = new Vector3();
+
+export class Weave {
+  data = new Float32Array(STRIDE * 4096);
+  index: number[] = [];
+  count = 0;
+  /** The current ink: set it, then draw. */
+  readonly ink = ink();
+  /** Points that frame the specimen. Scenery is drawn with `framed` off. */
+  framed = true;
+  outline: Vector3[] = [];
+  private pen = ink();
+  private spots: Vector3[] = [];
+
+  /** Sets part of the current ink. */
+  set(change: Partial<Ink>): this {
+    const { colour, ...rest } = change;
+    Object.assign(this.ink, rest);
+    if (colour) this.ink.colour.copy(colour);
+    return this;
+  }
+
+  private room(vertices: number) {
+    const need = (this.count + vertices) * STRIDE;
+    if (need <= this.data.length) return;
+    const next = new Float32Array(Math.max(need, this.data.length * 2));
+    next.set(this.data);
+    this.data = next;
+  }
+
+  /**
+   * A surface over [0, 1]^2, (columns + 1) x (rows + 1) vertices. `size` is its extent in world
+   * units across and along, so the tissue keeps its scale. `wrap` closes it round u.
+   */
+  grid(columns: number, rows: number, size: [number, number], at: (u: number, v: number, out: Vector3) => void, wrap = false, dye?: Dye) {
+    const w = columns + 1, start = this.count, total = w * (rows + 1);
+    this.room(total);
+    while (this.spots.length < total) this.spots.push(new Vector3());
+    const p = this.spots;
+    for (let j = 0; j <= rows; j++) for (let i = 0; i <= columns; i++) at(i / columns, j / rows, p[j * w + i]);
+    const aspect = [size[0] / this.ink.repeat, size[1] / this.ink.repeat];
+    // A closed shape needs a whole number of repeats, or a seam shows.
+    if (wrap) aspect[0] = Math.max(1, Math.round(aspect[0]));
+    const shift = (this.index.length * 0.137) % 1;
+    for (let j = 0; j <= rows; j++) for (let i = 0; i <= columns; i++) {
+      const k = j * w + i;
+      const left = wrap ? p[j * w + (i === 0 ? columns - 1 : i - 1)] : p[j * w + Math.max(i - 1, 0)];
+      const right = wrap ? p[j * w + (i === columns ? 1 : i + 1)] : p[j * w + Math.min(i + 1, columns)];
+      a.subVectors(right, left);
+      b.subVectors(p[Math.min(j + 1, rows) * w + i], p[Math.max(j - 1, 0) * w + i]);
+      n.crossVectors(a, b);
+      if (n.lengthSq() < 1e-20) {
+        // A pole: every column meets here. The next ring gives the direction.
+        n.subVectors(p[k], p[(j === 0 ? Math.min(1, rows) : j - 1) * w + i]);
+        for (let q = 1; q < columns; q += Math.max(1, columns >> 2)) n.add(c.subVectors(p[k], p[(j === 0 ? Math.min(1, rows) : j - 1) * w + q]));
+        if (n.lengthSq() < 1e-20) n.set(0, 1, 0);
+      }
+      n.normalize();
+      const u = i / columns, v = j / rows;
+      let pen = this.ink;
+      if (dye) {
+        pen = this.pen;
+        refill(pen, this.ink);
+        dye(pen, u, v, p[k]);
+      }
+      this.write(p[k], n, u * aspect[0] + shift, v * aspect[1] + shift * 3.1, pen);
+    }
+    for (let j = 0; j < rows; j++) for (let i = 0; i < columns; i++) {
+      const k = start + j * w + i;
+      this.index.push(k, k + 1, k + w, k + 1, k + w + 1, k + w);
+    }
+    if (this.framed) for (let k = 0; k < total; k += Math.max(1, Math.floor(total / 9))) this.outline.push(p[k].clone());
+  }
+
+  private write(p: Vector3, m: Vector3, u: number, v: number, s: Ink) {
+    const o = this.count++ * STRIDE, d = this.data;
+    d[o] = p.x; d[o + 1] = p.y; d[o + 2] = p.z;
+    d[o + 3] = p.x; d[o + 4] = p.y; d[o + 5] = p.z;
+    d[o + 6] = m.x; d[o + 7] = m.y; d[o + 8] = m.z;
+    d[o + 9] = m.x; d[o + 10] = m.y; d[o + 11] = m.z;
+    // Bark, paper and velvet were photographed with the grain across: turn it to run along the part.
+    const turned = s.layer === 'bark' || s.layer === 'paper' || s.layer === 'velvet';
+    d[o + 12] = turned ? v : u; d[o + 13] = turned ? u : v; d[o + 14] = LAYERS.indexOf(s.layer); d[o + 15] = s.worn;
+    d[o + 16] = s.colour.r; d[o + 17] = s.colour.g; d[o + 18] = s.colour.b; d[o + 19] = s.thick;
+    d[o + 20] = s.gloss; d[o + 21] = s.glow; d[o + 22] = s.fuzz; d[o + 23] = s.grain;
+    d[o + 24] = s.phase; d[o + 25] = s.sway; d[o + 26] = s.bone; d[o + 27] = s.breath;
+    d[o + 28] = s.swell; d[o + 29] = s.along; d[o + 30] = s.shy; d[o + 31] = s.pace;
+  }
+
+  /** A tube along control points (smoothed). `radius` runs over t; `flat` squashes it along the frame's normal. */
+  tube(control: Vector3[], radius: (t: number) => number, o: { rows?: number; radial?: number; flat?: number; dye?: Dye; lump?: (u: number, t: number) => number; up?: Vector3 } = {}) {
+    const rows = o.rows ?? 16, radial = o.radial ?? 8;
+    const points: Vector3[] = [], normals: Vector3[] = [], sides: Vector3[] = [];
+    let length = 0, wide = 0;
+    for (let j = 0; j <= rows; j++) {
+      points.push(along(control, j / rows, new Vector3()));
+      if (j) length += points[j].distanceTo(points[j - 1]);
+      wide = Math.max(wide, radius(j / rows));
+    }
+    let last = o.up ?? (Math.abs(t.subVectors(points[1], points[0]).normalize().y) < 0.9 ? new Vector3(0, 1, 0) : new Vector3(1, 0, 0));
+    for (let j = 0; j <= rows; j++) {
+      t.subVectors(points[Math.min(j + 1, rows)], points[Math.max(j - 1, 0)]).normalize();
+      const m = last.clone().addScaledVector(t, -last.dot(t)).normalize();
+      normals.push(m);
+      sides.push(new Vector3().crossVectors(m, t));
+      last = m;
+    }
+    const flat = o.flat ?? 1;
+    this.grid(radial, rows, [TAU * wide, length], (u, v, out) => {
+      const j = Math.round(v * rows), angle = u * TAU;
+      const r = Math.max(radius(v), 1e-5) * (o.lump ? 1 + o.lump(u, v) : 1);
+      out.copy(points[j]).addScaledVector(normals[j], Math.cos(angle) * r * flat).addScaledVector(sides[j], Math.sin(angle) * r);
+    }, true, o.dye);
+  }
+
+  /** A turned shape about `axis` from `at`: profile of (radius, height) pairs. */
+  turn(at: Vector3, axis: Vector3, profile: [number, number][], o: { rows?: number; radial?: number; dye?: Dye; lump?: (u: number, v: number) => number; spin?: number; lift?: (u: number, v: number) => number } = {}) {
+    const rows = o.rows ?? 14, radial = o.radial ?? 16;
+    const y = axis.clone().normalize();
+    const x = new Vector3(Math.abs(y.y) > 0.9 ? 1 : 0, Math.abs(y.y) > 0.9 ? 0 : 1, 0);
+    x.addScaledVector(y, -x.dot(y)).normalize();
+    const z = new Vector3().crossVectors(x, y);
+    const ctrl = profile.map(([r, h]) => new Vector3(r, h, 0));
+    let wide = 0, tall = 0;
+    profile.forEach(([r, h], i) => { wide = Math.max(wide, r); if (i) tall += Math.hypot(r - profile[i - 1][0], h - profile[i - 1][1]); });
+    const q = new Vector3();
+    this.grid(radial, rows, [TAU * wide, tall], (u, v, out) => {
+      along(ctrl, v, q);
+      const angle = u * TAU + (o.spin ?? 0), r = Math.max(q.x, 1e-5) * (o.lump ? 1 + o.lump(u, v) : 1);
+      out.copy(at).addScaledVector(x, Math.cos(angle) * r).addScaledVector(z, Math.sin(angle) * r).addScaledVector(y, q.y + (o.lift ? o.lift(u, v) : 0));
+    }, true, o.dye);
+  }
+
+  /** A ball, or an egg along `axis` when `long` is not 1. */
+  ball(at: Vector3, r: number, o: { detail?: number; axis?: Vector3; long?: number; dye?: Dye } = {}) {
+    const rows = o.detail ?? 5, long = (o.long ?? 1) * r;
+    const axis = o.axis ?? UP;
+    side.set(1, 0, 0);
+    if (Math.abs(axis.x) > 0.9 * axis.length()) side.set(0, 0, 1);
+    const y = axis.clone().normalize(), x = side.clone().addScaledVector(y, -side.dot(y)).normalize(), z = new Vector3().crossVectors(x, y);
+    this.grid(rows + 3, rows, [TAU * r, Math.PI * long], (u, v, out) => {
+      const e = v * Math.PI, s = Math.sin(e) * r;
+      out.copy(at).addScaledVector(x, Math.cos(u * TAU) * s).addScaledVector(z, Math.sin(u * TAU) * s).addScaledVector(y, -Math.cos(e) * long);
+    }, true, o.dye);
+  }
+
+  /** A hair: three sides, bending towards `bend` (world units at the tip). */
+  hair(root: Vector3, dir: Vector3, length: number, r: number, bend?: Vector3, rows = 3) {
+    const d = dir.clone().normalize();
+    side.set(d.y, d.z, d.x).cross(d);
+    if (side.lengthSq() < 1e-9) side.set(1, 0, 0);
+    const x = side.clone().normalize(), z = new Vector3().crossVectors(x, d);
+    this.grid(3, rows, [r * 6, length], (u, v, out) => {
+      const w = r * (1 - 0.82 * v), angle = u * TAU;
+      out.copy(root).addScaledVector(d, length * v).addScaledVector(x, Math.cos(angle) * w).addScaledVector(z, Math.sin(angle) * w);
+      if (bend) out.addScaledVector(bend, v * v);
+    }, true);
+  }
+
+  /** Joins the drawn-in pose of the same specimen, drawn by the same calls. */
+  join(closed: Weave): this {
+    if (closed.count !== this.count) throw new Error(`Poses differ: ${this.count} and ${closed.count} vertices`);
+    for (let i = 0; i < this.count; i++) {
+      const o = i * STRIDE;
+      for (let k = 0; k < 3; k++) {
+        this.data[o + 3 + k] = closed.data[o + k];
+        this.data[o + 9 + k] = closed.data[o + 6 + k];
+      }
+    }
+    return this;
+  }
+
+  geometry(): BufferGeometry {
+    const g = new BufferGeometry();
+    const buffer = new InterleavedBuffer(this.data.slice(0, this.count * STRIDE), STRIDE);
+    const parts: [string, number, number][] = [
+      ['position', 3, 0], ['closed', 3, 3], ['normal', 3, 6], ['closedNormal', 3, 9],
+      ['tissue', 4, 12], ['ink', 4, 16], ['matter', 4, 20], ['motion', 4, 24], ['beat', 4, 28],
+    ];
+    for (const [name, size, offset] of parts) g.setAttribute(name, new InterleavedBufferAttribute(buffer, size, offset));
+    g.setIndex(new Uint32BufferAttribute(this.index, 1));
+    return g;
+  }
+}
+
+export const UP = new Vector3(0, 1, 0);

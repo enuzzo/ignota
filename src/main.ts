@@ -204,6 +204,7 @@ function stageHabitat(genome: Genome) {
   enterLand(creature.palette, creature.reach, lowest, surfaceUnit, genome.seeds[0], shadow, garden?.rig, garden ? {
     view: garden.view, backdrop: garden.backdrop, relief: garden.relief, detail: garden.detail,
     sink: garden.sink, surface: named >= 0 ? undefined : garden.surface,
+    light: garden.light, soil: garden.soil, foliage: garden.foliage,
   } : { relief: 0.05, detail: 0.05, sink: creature.reach * 0.004 });
   if (!garden) {
     let foot = 0;

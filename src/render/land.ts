@@ -130,7 +130,8 @@ export function setLandBackdrop(rig: LandRig, dry: boolean, night: boolean, view
   horizon = 1.06 - (rig.plateLift ?? 0) - 2.12 * (1 - tiltShare) * view.y / view.length();
   floorTint.value.set(rig.low);
   skyTint.value.set(rig.high);
-  daylight.value = !dry && !night ? 1 : 0;
+  // The green wash belongs to the forest photograph; a plate of its own keeps its own colours.
+  daylight.value = !dry && !night && !rig.plate ? 1 : 0;
 }
 
 // One continuous lap per orbit. Use absolute angles so returning to a view

@@ -11,9 +11,12 @@ import type { Creature } from '../creature/creature';
 import { oklch, type Palette } from '../creature/palette';
 import type { Surface } from '../render/ground';
 import type { LandRig } from '../render/land';
+import type { SoilColours } from '../render/soil';
 import forestPlate from './plates/forest.jpg';
 import nightPlate from './plates/night.jpg';
 import desertPlate from './plates/desert.jpg';
+import { landFamily } from '../genome/landFamilies';
+import { buildSpecimen, TERRA } from './terra';
 import { papillaGeometry, stigma } from './stigma';
 import { corolla, rosetteGeometry } from './anemone';
 import { buildCarpet, type CarpetOptions, type Root } from './carpet';
@@ -177,6 +180,10 @@ export const gardenStage: {
   sink: number;
   /** The camera's offset from the subject, in place of the land default (LAND_VIEW). */
   view?: Vector3;
+  /** Its own hour of the day, floor colours and distant foliage (terra/places.ts). */
+  light?: Partial<LandRig>;
+  soil?: Partial<SoilColours>;
+  foliage?: [string, string, string, string];
 } = { rig: 'N', surface: 'soil', relief: 0.1, detail: 0.05, sink: 0.01 };
 
 /** Variants of one slab kind: the same shape with three different irregular margins. */
@@ -981,12 +988,15 @@ function heroOutline(parts: Part[]): Vector3[] {
 const BUILDERS: Record<FloraFamily, (rand: Rand, genome: Genome) => Built> = { lantern: lanterns, tuft: tufts, jaw: jaws, maw: maws };
 
 export function buildGarden(genome: Genome, family: FloraFamily): Creature {
+  // The woven families keep their own slice of the form unit (genome/landFamilies.ts).
+  const woven = landFamily(genome);
+  if (woven && TERRA[woven]) return buildSpecimen(genome, woven, TERRA[woven], gardenStage);
   const started = performance.now();
   const key = (creatureKey(genome) ^ 0x6a09e667) >>> 0;
   const rand: Rand = (i, slot = 0) => unitAt(key, i, slot);
   onLand = genome.habitat.kind === 'terrestrial';
   // Every family dresses the stage from scratch: nothing of the last garden's set carries over.
-  Object.assign(gardenStage, { backdrop: undefined, relief: 0.1, detail: 0.05, sink: 0.01, view: undefined });
+  Object.assign(gardenStage, { backdrop: undefined, relief: 0.1, detail: 0.05, sink: 0.01, view: undefined, light: undefined, soil: undefined, foliage: undefined });
   const built = BUILDERS[family](rand, genome);
 
   const space = new Group();

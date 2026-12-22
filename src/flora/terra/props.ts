@@ -1,0 +1,112 @@
+import { Color, Quaternion, Vector3 } from 'three/webgpu';
+import type { Root } from '../carpet';
+import { along } from '../shapes';
+import type { Seed } from './seed';
+import { type Dye, UP, type Weave } from './weave';
+
+/** Shapes the families share: blades, dew, twigs, logs, stones, fallen leaves. */
+export const TAU = Math.PI * 2;
+export const V = (x: number, y: number, z: number) => new Vector3(x, y, z);
+export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+export const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
+export const ease = (a: number, b: number, x: number) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+/** Smooth noise from a few sines, -1..1, for lumps and margins. */
+export const wob = (x: number, y: number, k: number) =>
+  0.5 * Math.sin(x * 1.7 + k) * Math.cos(y * 2.3 - k * 1.3) + 0.3 * Math.sin(x * 4.1 - y * 3.3 + k * 2.1) + 0.2 * Math.sin(x * 8.3 + y * 7.1 + k * 3.7);
+
+export interface BladeOptions {
+  columns?: number;
+  rows?: number;
+  /** Depth of the trough across the blade (share of its width). */
+  cup?: (t: number) => number;
+  /** Ripples of the margin: height (share of the width) and waves along. */
+  ruffle?: number;
+  waves?: number;
+  /** Shape of the margin itself: a factor on the width by side (-1, 1) and t. */
+  margin?: (side: number, t: number) => number;
+  salt?: number;
+  /** Turn of the blade about its spine, radians, along t. */
+  twist?: (t: number) => number;
+  dye?: Dye;
+}
+
+/** A leaf, petal or sepal: a sheet that follows a spine, its face towards `face`. */
+export function blade(w: Weave, spine: Vector3[], face: Vector3, width: (t: number) => number, o: BladeOptions = {}) {
+  const rows = o.rows ?? 18, columns = o.columns ?? 8, k = o.salt ?? 0;
+  const at: Vector3[] = [], across: Vector3[] = [], normal: Vector3[] = [];
+  let length = 0, wide = 0;
+  const t = new Vector3();
+  let n = face.clone().normalize();
+  for (let j = 0; j <= rows; j++) {
+    at.push(along(spine, j / rows, new Vector3()));
+    if (j) length += at[j].distanceTo(at[j - 1]);
+    wide = Math.max(wide, width(j / rows));
+  }
+  for (let j = 0; j <= rows; j++) {
+    t.subVectors(at[Math.min(j + 1, rows)], at[Math.max(j - 1, 0)]).normalize();
+    n = n.clone().addScaledVector(t, -n.dot(t)).normalize();
+    const side = new Vector3().crossVectors(t, n);
+    const turn = o.twist?.(j / rows) ?? 0;
+    normal.push(n.clone().multiplyScalar(Math.cos(turn)).addScaledVector(side, Math.sin(turn)));
+    across.push(side.multiplyScalar(Math.cos(turn)).addScaledVector(n, -Math.sin(turn)));
+  }
+  w.grid(columns, rows, [2 * wide, length], (u, v, out) => {
+    const j = Math.round(v * rows), s = u * 2 - 1;
+    const half = Math.max(width(v), 1e-5) * (o.margin ? o.margin(s, v) : 1);
+    const lift = (o.cup ? o.cup(v) * s * s : 0) + (o.ruffle ?? 0) * Math.abs(s) ** 2.5 * wob(v * (o.waves ?? 6) + s, s * 0.8, k);
+    out.copy(at[j]).addScaledVector(across[j], s * half).addScaledVector(normal[j], lift * half);
+  }, false, o.dye);
+}
+
+/** A drop of clear water lying on a surface, or hanging from it. */
+export function dew(w: Weave, at: Vector3, normal: Vector3, r: number, tint = new Color(1, 1, 1)) {
+  const keep = { ...w.ink, colour: w.ink.colour.clone() };
+  w.set({ colour: tint, glow: 10, gloss: 1, grain: 0, fuzz: 0, thick: r, layer: 'wax', worn: 0, swell: 0 });
+  w.ball(at.clone().addScaledVector(normal, r * 0.55), r, { detail: 6, axis: normal, long: 0.86 });
+  w.set(keep);
+}
+
+/** A stone: a ball flattened, faceted by a few planes and pitted. */
+export function stone(w: Weave, at: Vector3, size: Vector3, salt: number, detail = 22, yaw = 0) {
+  const planes = Array.from({ length: 9 }, (_, i) => {
+    const a = i * 2.4 + salt, y = Math.sin(i * 1.7 + salt * 3) * 0.8;
+    return { n: V(Math.cos(a), y, Math.sin(a)).normalize(), d: 0.72 + 0.2 * Math.sin(i * 5.1 + salt) };
+  });
+  const q = new Vector3(), turn = new Quaternion().setFromAxisAngle(UP, yaw);
+  w.grid(detail * 2, detail, [TAU * size.x, Math.PI * size.y], (u, v, out) => {
+    const e = v * Math.PI;
+    q.set(Math.cos(u * TAU) * Math.sin(e), -Math.cos(e), Math.sin(u * TAU) * Math.sin(e));
+    let r = 1;
+    for (const p of planes) { const c = q.dot(p.n); if (c > 0.05) r = Math.min(r, p.d / c); }
+    r *= 1 + 0.035 * wob(q.x * 5 + q.y * 3, q.z * 5, salt);
+    out.copy(q).multiplyScalar(r).multiply(size).applyQuaternion(turn).add(at);
+  }, true);
+}
+
+/** Bark round a log: long ridges, cracks and knots. Returns the point and normal of its top at x along it. */
+export function log(w: Weave, spine: Vector3[], radius: number, salt: number, o: { rows?: number; radial?: number } = {}) {
+  w.tube(spine, (t) => radius * (1 + 0.08 * Math.sin(t * 7 + salt)), {
+    rows: o.rows ?? 70, radial: o.radial ?? 44, up: UP,
+    lump: (u, t) => 0.05 * Math.abs(Math.sin(u * TAU * 5 + 1.6 * Math.sin(t * 9 + salt))) + 0.05 * wob(u * TAU * 2, t * 14, salt) + 0.02 * Math.sin(u * TAU * 17 + 3 * Math.sin(t * 21)),
+  });
+}
+
+/** Fallen leaves lying about on the floor. */
+export function scatterLitter(w: Weave, seed: Seed, share: number, colours: string[], roots: Root[]) {
+  const n = Math.round(130 * share);
+  for (let i = 0; i < n; i++) {
+    const a = seed.u('litter', i) * TAU, r = 0.12 + 1.75 * seed.u('litterR', i) ** 0.7;
+    const at = V(Math.cos(a) * r, 0.012 + 0.03 * seed.u('litterY', i), Math.sin(a) * r);
+    if (roots.some((root) => Math.hypot(root.at.x - at.x, root.at.z - at.z) < root.radius * 2 + 0.05)) continue;
+    const L = seed.range('litterL', 0.1, 0.24, i), yaw = seed.u('litterA', i) * TAU, curl = seed.range('litterC', 0.02, 0.35, i);
+    const d = V(Math.cos(yaw), 0, Math.sin(yaw));
+    const tone = new Color(colours[Math.floor(seed.u('litterK', i) * colours.length)]).multiplyScalar(seed.range('litterD', 0.55, 1.1, i));
+    w.set({ colour: tone, thick: 0.006, gloss: seed.u('litterW', i) * 0.6, glow: 0, fuzz: 0.1, grain: 1, layer: 'vein', repeat: 0.34, worn: seed.u('litterH', i) < 0.4 ? 0.55 : 0.1, sway: 0, breath: 0, shy: 0, swell: 0, bone: -1, phase: 0 });
+    const spine = [0, 0.33, 0.66, 1].map((t) => at.clone().addScaledVector(d, (t - 0.5) * L).add(V(0, curl * L * Math.sin(t * 2.6 + i) ** 2 + 0.012 * seed.s('litterT', i), 0)));
+    blade(w, spine, V(seed.s('litterN', i) * 0.4, 1, seed.s('litterM', i) * 0.4), (t) => L * 0.32 * Math.sin(Math.PI * Math.min(1, t * 0.96 + 0.02)) ** 0.7, {
+      columns: 6, rows: 9, cup: () => 0.35 * seed.s('litterU', i), ruffle: 0.22, waves: 5, salt: i,
+      margin: (s, t) => 1 + 0.16 * Math.sin(t * 38 + s) * Math.abs(s),
+      dye: (ink, u, v) => { const rib = Math.exp(-(((u - 0.5) * 14) ** 2)); ink.colour.multiplyScalar(1 - 0.35 * rib - 0.15 * Math.sin(v * 9 + i)); },
+    });
+  }
+}

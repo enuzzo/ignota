@@ -1,0 +1,155 @@
+import { Color, DoubleSide, Vector3, Vector4 } from 'three/webgpu';
+import * as TSL from 'three/tsl';
+import { FleshMaterial } from '../../creature/flesh';
+import { sway } from '../../motion/sway';
+import type { N } from '../../tsl';
+import { tissueTexture } from './tissue';
+
+// The whole graph is untyped (see tsl.ts): one cast here instead of one per node.
+const {
+  Fn, abs, attribute, cameraViewMatrix, cos, cross, dFdx, dFdy, dot, exp, float, floor, fract, frontFacing, int, max, mix, modelWorldMatrix, mx_noise_float,
+  normalize, positionView, positionViewDirection, saturate, select, sin, smoothstep, sqrt, texture, transformNormalToView, uniform, uniformArray, varying, vec3, vec4,
+} = TSL as N;
+
+/**
+ * The one shader of the woven land specimens (weave.ts). Everything alive about them happens in
+ * the vertex stage from a handful of uniforms: breathing between the two poses, a breeze, the
+ * ripple of a touch, swells that travel along a foot, spores that rise and fade, and for the
+ * animals the bones. The fragment stage dresses each vertex's ink in a photographed tissue.
+ */
+export const MAX_BONES = 200;
+
+export const living = {
+  time: uniform(0),
+  /** Size of the specimen: the touch runs over it in about half a second. */
+  reach: uniform(2),
+  /** Breeze: direction (x, z), strength, and how fast its gusts pass. */
+  wind: uniform(new Vector4(1, 0.3, 1, 0.6)),
+  /** Colours seen through drops and glass: the light above and the dark below. */
+  sky: uniform(new Color('#c9d6df')),
+  floor: uniform(new Color('#2a3018')),
+  /** Where the sun stands, seen from the specimen (group space). */
+  sun: uniform(new Vector3(-1, 1, -0.4).normalize()),
+};
+
+/** Rows of the bones' 3 x 4 matrices (animals). */
+export const boneRows: Vector4[] = Array.from({ length: MAX_BONES * 3 }, (_, i) => new Vector4(i % 3 === 0 ? 1 : 0, i % 3 === 1 ? 1 : 0, i % 3 === 2 ? 1 : 0, 0));
+
+function build(boned: boolean): FleshMaterial {
+  const m = new FleshMaterial();
+  m.side = DoubleSide;
+  const g = attribute('position', 'vec3'), closed = attribute('closed', 'vec3');
+  const n0 = attribute('normal', 'vec3'), n1 = attribute('closedNormal', 'vec3');
+  const tissue = attribute('tissue', 'vec4'), ink = attribute('ink', 'vec4'), matter = attribute('matter', 'vec4');
+  const motion = attribute('motion', 'vec4'), beat = attribute('beat', 'vec4');
+  const phase = motion.x, loose = motion.y, bone = motion.z, breath = motion.w;
+  const time = living.time as N;
+
+  /** How far this vertex has travelled to the drawn-in pose, 0 to 1. */
+  const drawn: N = Fn(() => {
+    const slow = sin(time.mul(0.55).mul(beat.w).add(phase)).mul(0.5).add(0.5).mul(breath);
+    // The touch spreads from the finger as a front, draws the part in, and lets it go slowly.
+    const d = g.sub(sway.tapPoint as N).length().div(living.reach);
+    const age = (sway.tap as N).x.sub(d.mul(0.7));
+    const flinch = smoothstep(0, 0.35, age).mul(exp(max(age.sub(0.5), 0).div(1.7).negate())).mul(beat.z).mul(exp(d.mul(d).mul(-0.8)));
+    return saturate(slow.add(flinch));
+  })();
+
+  const spore = select(bone.lessThan(-1.5), float(1), float(0));
+  const placed = Fn(() => {
+    // Plants: between the poses, along the breeze, with the swells of the foot.
+    const k = drawn.toVar();
+    const p = mix(g, closed, k).toVar();
+    const n = normalize(mix(n0, n1, k)).toVar();
+    const w = living.wind as N;
+    const gust = sin(time.mul(w.w).add(g.x.mul(0.7)).add(g.z.mul(0.5))).mul(0.6).add(sin(time.mul(w.w.mul(2.3)).add(phase)).mul(0.28)).add(0.25);
+    const push = gust.mul(w.z).mul(loose);
+    p.addAssign(vec3(w.x.mul(push), push.mul(push).mul(-0.35).div(max(loose, 1e-4)).mul(0.3), w.y.mul(push)));
+    p.addAssign(vec3(0, 0, 1).mul(sin(time.mul(1.31).add(phase.mul(1.7))).mul(loose).mul(0.12)));
+    p.addAssign(n.mul(beat.x).mul(sin(beat.y.sub(time.mul(beat.w).mul(1.9)))));
+    // Spores: leave their case, ride the breeze to the end of their path, and fade.
+    const lap = time.mul(beat.w).mul(0.05).add(phase);
+    const f = fract(lap);
+    const turn = floor(lap).mul(2.4).add(phase.mul(40));
+    const centre = mix(n1, closed, vec3(f, sqrt(f), f)).add(vec3(sin(f.mul(9).add(turn)), sin(f.mul(7).add(turn.mul(1.3))).mul(0.5), cos(f.mul(8).add(turn))).mul(f.mul(loose)));
+    const grown = smoothstep(0, 0.06, f).mul(smoothstep(1, 0.75, f));
+    p.assign(mix(p, centre.add(g.sub(n1).mul(grown)), spore));
+    n.assign(mix(n, n0, spore));
+    if (boned) {
+      const at = max(bone, 0), i = int(floor(at)), f1 = fract(at);
+      const rows = uniformArray(boneRows, 'vec4') as N;
+      const row = (k0: number): N => mix(rows.element(i.mul(3).add(k0)), rows.element(i.add(1).mul(3).add(k0)), f1);
+      const r0 = row(0).toVar(), r1 = row(1).toVar(), r2 = row(2).toVar();
+      const q = vec4(p, 1);
+      const on = select(bone.greaterThan(-0.5), float(1), float(0));
+      const moved = vec3(dot(r0, q), dot(r1, q), dot(r2, q));
+      p.assign(mix(p, moved, on));
+      n.assign(normalize(mix(n, vec3(dot(r0.xyz, n), dot(r1.xyz, n), dot(r2.xyz, n)), on)));
+    }
+    vNormal.assign(n);
+    return p;
+  });
+  const vNormal: N = varying(vec3(0, 1, 0), 'vTerraNormal');
+  m.positionNode = placed();
+
+  const T = varying(tissue, 'vTerraTissue'), I = varying(ink, 'vTerraInk'), M = varying(matter, 'vTerraMatter');
+  const rest = varying(g, 'vTerraRest');
+  const map = texture(tissueTexture()) as N;
+  const layer = int(T.z.add(0.5));
+  const grain = M.w, gloss = saturate(M.x), glow = M.y, fuzz = M.z, thick = I.w;
+  const detail = map.sample(T.xy).depth(layer) as N;
+
+  // Normal: the woven one, stirred by the height of the tissue (finite steps in the texture).
+  const facing = select(frontFacing, float(1), float(-1));
+  const smoothN = normalize(vNormal).mul(facing);
+  const viewN = normalize(transformNormalToView(smoothN));
+  const h0 = detail.a;
+  const hx = (map.sample(T.xy.add(dFdx(T.xy))).depth(layer) as N).a.sub(h0), hy = (map.sample(T.xy.add(dFdy(T.xy))).depth(layer) as N).a.sub(h0);
+  const px = dFdx(positionView), py = dFdy(positionView);
+  const r1 = cross(py, viewN), r2 = cross(viewN, px);
+  const det = dot(px, r1);
+  const lift = grain.mul(living.reach).mul(0.045);
+  const bent = normalize(abs(det).mul(viewN).sub(r1.mul(hx).add(r2.mul(hy)).mul(det.sign()).mul(lift)));
+  m.normalNode = bent;
+
+  const view = positionViewDirection;
+  const rimAt = saturate(float(1).sub(saturate(dot(bent, view))));
+
+  // Glass and water: what is behind, upside down, and a bright crescent opposite the sun.
+  const clear = saturate(glow.sub(9));
+  const worldN = cameraViewMatrix.transpose().mul(vec4(bent, 0)).xyz;
+  const worldV = cameraViewMatrix.transpose().mul(vec4(view, 0)).xyz;
+  const through = normalize(worldV.negate().sub(worldN.mul(0.85)));
+  const lamp = normalize(modelWorldMatrix.mul(vec4(living.sun as N, 0)).xyz);
+  const seen = mix(living.floor as N, living.sky as N, smoothstep(-0.45, 0.55, through.y));
+  const crescent = smoothstep(0.55, 0.95, dot(through, lamp)).mul(1.6).add(smoothstep(0.93, 0.99, dot(through, lamp)).mul(3));
+
+  // Films (slime moulds' cases): the colours of a soap bubble, by the angle and the thickness.
+  const film = saturate(glow.negate());
+  const bubble = cos(vec3(0, 2.1, 4.2).add(saturate(dot(bent, view)).mul(5.2)).add(h0.mul(3)).add(T.x.mul(0.8))).mul(0.5).add(0.5);
+
+  const tone = detail.rgb.mul(2).mul(grain).add(float(1).sub(grain).max(0));
+  let colour: N = I.rgb.mul(tone);
+  colour = mix(colour, colour.mul(0.35).add(bubble.mul(I.rgb).mul(0.9)), film);
+  // Down: a pale veil where the surface turns away.
+  colour = mix(colour, colour.mul(0.55).add(0.42), rimAt.mul(rimAt).mul(fuzz));
+  // Eaten and rotting tissue: holes with a brown edge.
+  const bite = mx_noise_float(rest.mul(float(5.5).div(living.reach))).mul(0.6).add(mx_noise_float(rest.mul(float(17).div(living.reach))).mul(0.25)).add(0.5);
+  const lost = bite.sub(T.w.mul(0.62));
+  const scorched = smoothstep(0.075, 0.005, lost).mul(smoothstep(0.02, 0.08, T.w));
+  colour = mix(colour, vec3(0.13, 0.065, 0.025), scorched.mul(0.9));
+  m.colorNode = mix(colour, vec3(0.01), clear.mul(0.85));
+  m.maskNode = lost.greaterThan(0).or(T.w.lessThan(0.02));
+  m.roughnessNode = mix(float(0.86), float(0.16), gloss).add(h0.sub(0.5).mul(-0.35).mul(grain)).clamp(0.04, 1).mul(mix(float(1), float(0.3), clear));
+  m.specularIntensityNode = mix(float(0.35), float(1), gloss);
+  m.clearcoatNode = smoothstep(0.62, 1, gloss).mul(0.85);
+  m.clearcoatRoughness = 0.07;
+  m.radiusNode = max(thick, 0.0025);
+  m.glowNode = float(1).sub(scorched);
+  m.emissiveNode = I.rgb.mul(saturate(glow).mul(max(glow, 0).min(8))).mul(float(1).sub(clear))
+    .add(seen.mul(I.rgb).add(I.rgb.mul(crescent)).mul(clear));
+  return m;
+}
+
+let plant: FleshMaterial | null = null, animal: FleshMaterial | null = null;
+export const livingMaterial = (boned = false): FleshMaterial => boned ? (animal ??= build(true)) : (plant ??= build(false));

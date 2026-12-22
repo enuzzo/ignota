@@ -41,7 +41,8 @@ export const soil = {
   wet: uniform(0.4),
 };
 
-const LOOKS: Record<SoilLook, { moss: string; tip: string; dry: string; peat: string; stones: [string, string, string]; lichen: number; litter: string; wet: number; dust?: number }> = {
+export interface SoilColours { moss: string; tip: string; dry: string; peat: string; stones: [string, string, string]; lichen: number; litter: string; wet: number; dust?: number }
+const LOOKS: Record<SoilLook, SoilColours> = {
   // Cool forest moss (hue about 150 to 165): deep green, teal-leaning tips, a little yellow in the drier cushions.
   moss: { moss: '#17483a', tip: '#58a884', dry: '#4f7a3e', peat: '#120f0b', stones: ['#5e6668', '#8a8378', '#34464b'], lichen: 1, litter: '#5a3a22', wet: 0.45 },
   // Dry desert: neutral brown silt and paler dust (the dusk light brings the warmth, not the
@@ -49,8 +50,9 @@ const LOOKS: Record<SoilLook, { moss: string; tip: string; dry: string; peat: st
   desert: { moss: '#7a6a4a', tip: '#aa8a6c', dry: '#8a6c55', peat: '#5e4a3c', stones: ['#7a5444', '#a39581', '#4d504e'], dust: 1, lichen: 0, litter: '#9a8466', wet: 0 },
 };
 
-export function setSoilLook(look: SoilLook) {
-  const l = LOOKS[look];
+/** Dresses the floor; a subject may bring some colours of its own (`own`). */
+export function setSoilLook(look: SoilLook, own?: Partial<SoilColours>) {
+  const l = { ...LOOKS[look], ...own };
   soil.moss.value.set(l.moss);
   soil.tip.value.set(l.tip);
   soil.dry.value.set(l.dry);

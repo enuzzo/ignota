@@ -295,9 +295,9 @@ export interface PlanGene {
  */
 export const LAND_FORMS: readonly [number, PlanKind][] = [
   // 2026-12-11: the stalked sporangia (owner's choice) replaced the aquatic stand-ins. [0, 0.2)
-  // is theirs for good; [0.2, 0.5) is kept for the next land animals (crawler, walker) and
-  // shows sporangia until one of them splits it.
-  [0.2, 'sporangia'], [0.5, 'sporangia'], [1, 'flora'],
+  // is theirs for good. 2026-12-22: [0.2, 0.5), kept until now, went to the woven families, ten
+  // plants and fungi and the first three land animals (landFamilies.ts splits it).
+  [0.2, 'sporangia'], [0.5, 'flora'], [1, 'flora'],
 ];
 
 /** The plan of a creature: water and land read the form unit against their own tables. */

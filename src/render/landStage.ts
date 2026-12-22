@@ -5,7 +5,7 @@ import { fog, rangeFogFactor, uniform } from 'three/tsl';
 import type { Palette } from '../creature/palette';
 import { growMoss, type Moss } from './moss';
 import { buildGround, SURFACES, type Ground, type Surface } from './ground';
-import { setSoilLook } from './soil';
+import { setSoilLook, type SoilColours } from './soil';
 import { LAND_RIGS, aimLandBackdrop, landBackdropNode, setLandBackdrop, type LandRig } from './land';
 import { fill, fitShadow, key, scene, setHabitat, setStudio } from './stage';
 import type { N } from '../tsl';
@@ -38,7 +38,10 @@ export const land = {
   get ground() { return ground; },
 };
 
-function rig(): LandRig { return LAND_RIGS[rigName]; }
+/** Changes the subject asked for on top of the rig (its own hour of the day). */
+let ownLight: Partial<LandRig> | undefined;
+
+function rig(): LandRig { return { ...LAND_RIGS[rigName], ...ownLight }; }
 
 /** Applies the land rig's lamps (again after anything that re-placed the rig, such as a tier change). */
 export function refreshLand() {
@@ -53,11 +56,12 @@ export function refreshLand() {
  * Puts the set on land for a creature of radius `radius` whose lowest point at rest is at
  * `lowest` (group space, upright). `surfaceUnit` picks the ground; `key` seeds its relief.
  */
-export function enterLand(palette: Palette, radius: number, lowest: number, surfaceUnit: number, seed: number, shadowSize: number, rigFor?: keyof typeof LAND_RIGS, own?: { view?: Vector3; backdrop?: Partial<LandRig>; relief?: number; detail?: number; sink?: number; surface?: Surface }): Surface {
+export function enterLand(palette: Palette, radius: number, lowest: number, surfaceUnit: number, seed: number, shadowSize: number, rigFor?: keyof typeof LAND_RIGS, own?: { view?: Vector3; backdrop?: Partial<LandRig>; relief?: number; detail?: number; sink?: number; surface?: Surface; light?: Partial<LandRig>; soil?: Partial<SoilColours>; foliage?: [string, string, string, string] }): Surface {
   if (savedKeyColour === null) savedKeyColour = key.color.getHex();
   dropMoss();
   // A subject may ask for its own light (glowing flora at night, desert maws in low sun).
   rigName = forced ?? rigFor ?? 'B';
+  ownLight = own?.light;
   reach = radius;
   lensUniforms.inverseLandRadius.value = 1 / Math.max(.01, radius);
   const r = rig();
@@ -78,14 +82,14 @@ export function enterLand(palette: Palette, radius: number, lowest: number, surf
   scene.fogNode = (fog as N)(landBackdropNode(), (rangeFogFactor as N)(fogRange.near, fogRange.far));
 
   // The ground cover's look follows the floor: dry desert on crust and sand, forest moss elsewhere.
-  setSoilLook(dry ? 'desert' : 'moss');
+  setSoilLook(dry ? 'desert' : 'moss', own?.soil);
   ground = buildGround(surface, radius * 7, seed, own?.relief ?? 1, own?.detail ?? 1);
   // A subject with its own ground cover sets the bed just under its feet (`sink`, world units).
   ground.mesh.position.y = own?.sink !== undefined ? lowest - own.sink : lowest + radius * 0.02;
   ground.setContact(0, 0, radius * 0.35);
   scene.add(ground.mesh);
   dropFoliage();
-  foliage = understory(seed, dry, night);
+  foliage = understory(seed, dry, night, own?.foliage);
   foliage.mesh.scale.setScalar(radius);
   foliage.mesh.position.y = ground.mesh.position.y;
   scene.add(foliage.mesh);

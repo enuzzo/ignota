@@ -1,3 +1,4 @@
+import { landFamily } from './landFamilies';
 import { fromSeed, isMicrobeSeed, newSeed, planOf, planPlace, MICRO_FIRST, MICRO_LAST, LIVE_FIRST, POND_FIRST, PISCES_FIRST, type Biome, type Genome } from './genome';
 
 // The four quarters of plan.family are frozen in link order for Pisces.
@@ -31,7 +32,12 @@ export const collections = {
     swimmer: 'Natantia', velifer: 'Velifera', pisces: 'Pisces', tube: 'Actinia', bell: 'Medusae', trumpet: 'Tuba', urchin: 'Echinus',
     frond: 'Frondes', basket: 'Corbis', crinoid: 'Crinoidea',
   },
-  terrestrial: { lantern: 'Luciflora', tuft: 'Plumosa', maw: 'Unciniloba', sporangia: 'Sporifera' },
+  terrestrial: {
+    lantern: 'Luciflora', tuft: 'Plumosa', maw: 'Unciniloba', sporangia: 'Sporifera',
+    crozier: 'Circinata', orchid: 'Labellifera', sundew: 'Rorifera', plasmodium: 'Plasmodia', lichen: 'Lichenaria', bracket: 'Conchifera',
+    succulent: 'Fenestrata', seedhead: 'Papposa', ghost: 'Exsanguia', crystal: 'Hyalophyta',
+    crawler: 'Onychopoda', slug: 'Limacina', walker: 'Phyllobata',
+  },
   micro: {
     valve: 'Silica', corona: 'Corona', lance: 'Lancea', lobe: 'Lobata',
     phage: 'Phagi', capsid: 'Capsida', spindle: 'Fusiformia', chain: 'Catena', rod: 'Bacilli', helix: 'Spirilla',
@@ -59,7 +65,7 @@ export function category(g: Genome): Collection {
   const p = planPlace(g.plan, g.habitat), f = g.plan.family;
   const plan = planOf(g);
   switch (plan) {
-    case 'flora': return (['lantern','lantern','tuft','tuft','lantern','tuft','maw','maw'] as const)[Math.floor(p*8)];
+    case 'flora': return landFamily(g) ?? (['lantern','lantern','tuft','tuft','lantern','tuft','maw','maw'] as const)[Math.floor(p*8)];
     case 'swimmer': return g.plan.pisces ? 'pisces' : p >= .2 && p < .5 ? 'velifer' : 'swimmer';
     case 'drifter': return g.plan.umbra ? 'umbra' : f < .45 ? 'radiolarian' : f < .8 ? 'siphon' : f < .9 ? 'veiled' : 'angel';
     case 'spiral': return f < .3 ? 'curler' : f < .55 ? 'ammonite' : f < .8 ? 'knot' : 'serpulid';
