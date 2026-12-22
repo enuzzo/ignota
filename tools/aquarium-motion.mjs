@@ -5,6 +5,8 @@
 //   node tools/aquarium-motion.mjs            all tanks, then the pelagic school
 //   node tools/aquarium-motion.mjs reef 300   one tank, one population
 //
+// It also reports where the fish are: thirds of the tank, height, neighbours.
+//
 // Ranges: Swanson et al. 2026 (J. Exp. Biol. 229, jeb251441) measured five
 // tetras: mean polarisation from about 0.4 to 0.8 by species, nearest
 // neighbour 1.2 to 1.8 BL, 15 to 75% of the time motionless. Miller and Gerlai
@@ -12,7 +14,7 @@
 // spells, larger groups less than small ones. The synchrony limits are ours.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { Recorder } from './schooling.mjs';
+import { Places, Recorder } from './schooling.mjs';
 import { createServer } from 'vite';
 import { Vector3 } from 'three/webgpu';
 
@@ -79,12 +81,15 @@ async function tank(name, requested, seed = 4821) {
     const { fish, update } = stream(seed, kind, terrain, front, undefined, alien ? [] : communityStock(layout));
     const pods = Map.groupBy(fish.slice(0, n), (f) => f.swarm);
     const recorders = [...pods.values()].filter((m) => m.length >= 4).map((m) => new Recorder(m));
+    const places = new Places(fish.slice(0, n)), opening = new Places(fish.slice(0, n));
     const cost = [];
     let buried = 0, outside = 0, samples = 0;
     for (let t = 0; t < 63 * 60; t++) {
       const start = performance.now();
       update(1 / 60, n, 'high', 1);
       cost.push(performance.now() - start);
+      if (t === 90) opening.sample();
+      if (t % 30 === 0 && t >= 180) places.sample();
       if (t < 180 || t % 3) continue;
       for (const r of recorders) r.sample();
       for (let i = 0; i < n; i++) {
@@ -95,17 +100,32 @@ async function tank(name, requested, seed = 4821) {
       }
     }
     cost.sort((a, b) => a - b);
-    return { name, n, buried, outside, samples, cpu: cost[cost.length >> 1],
+    return { name, n, buried, outside, samples, cpu: cost[cost.length >> 1], places: places.report(), opening: opening.report(),
       pods: recorders.map((r) => ({ id: r.members[0].specimen?.id ?? r.members[0].kind, k: r.members.length, ...r.report() })) };
   } finally { await vite.close(); }
 }
 
 // The guard. Small groups are noisy, so synchrony is judged from eight up.
-function judge({ name, n, buried, outside, pods }) {
+function judge({ name, n, buried, outside, pods, places, opening }) {
   const faults = [];
   const expect = (ok, text) => ok || faults.push(`${name} ${n}: ${text}`);
   expect(!buried, `${buried} samples inside rock or sand`);
   expect(!outside, `${outside} samples through the glass`);
+  // Nobody owns the tank: both ends are in use, from the first seconds on.
+  const ends = (t) => Math.min(t[0], t[2]);
+  expect(ends(opening.thirds) > 0.1, `opens with ${(100 * ends(opening.thirds)).toFixed(0)}% of the fish at one end`);
+  expect(ends(places.thirds) > 0.1, `one end holds ${(100 * ends(places.thirds)).toFixed(0)}% of the fish`);
+  expect(places.bare < 0.5, `one end bare ${(100 * places.bare).toFixed(0)}% of the time`);
+  // Who swims beside whom is judged at the stocked number only. At 300, about
+  // three times that, the crowd itself mixes the species.
+  for (const p of n < 150 ? places.species : []) {
+    if (p.id === 'hatchet') {
+      expect(p.lift > 0.08 && p.lift < 0.3, `hatchetfish height spread ${p.lift.toFixed(2)}`);
+      expect(p.pitch > 2, `hatchetfish pitch spread ${p.pitch.toFixed(1)} degrees`);
+    }
+    if (p.id === 'clown') expect(p.groups >= Math.min(4, p.k / 4), `clownfish in ${p.groups} groups`);
+    if (p.k >= 30) expect(p.own > 0.7, `${p.id} next to its own kind ${(100 * p.own).toFixed(0)}% of the time`);
+  }
   for (const p of pods) {
     const who = `${p.id} x${p.k}`;
     // One straying fish of four moves the mean a lot (2.2 to 3.4 over five seeds).
@@ -128,6 +148,7 @@ function judge({ name, n, buried, outside, pods }) {
 if (process.argv[2]) {
   const result = await tank(process.argv[2], Number(process.argv[3] || 0), Number(process.argv[4] || 4821));
   if (process.send) process.send(result);
+  else if (process.env.JSON_OUT) console.log(JSON.stringify({ ...result, faults: judge(result) }));
   else console.dir({ ...result, faults: judge(result) }, { depth: 5 });
   process.exit(0);
 }
@@ -145,6 +166,11 @@ results.sort((a, b) => tanks.indexOf(a.name) - tanks.indexOf(b.name) || a.n - b.
 const f2 = (v) => (Array.isArray(v) ? v.map(f2).join(' ') : v.toFixed(2));
 for (const r of results) {
   console.log(`\n${r.name} ${r.n}  cpu ${r.cpu.toFixed(2)} ms (processes in parallel)`);
+  const { places, opening } = r;
+  console.log(`  thirds ${f2(places.thirds)}  opening ${f2(opening.thirds)}  one end bare ${f2(places.bare)}`);
+  for (const p of places.species) {
+    if (p.k > 2) console.log(`  ${p.id.padEnd(9)}${String(p.k).padStart(3)}  x ${f2(p.x)}  next to own kind ${f2(p.own)}  height ${f2(p.lift)}  pitch ${p.pitch.toFixed(1)}  groups ${p.groups}`);
+  }
   for (const p of r.pods) {
     if (r.n === 300 && p.k < 12) continue;
     console.log(`  ${p.id.padEnd(9)}${String(p.k).padStart(3)}  polar ${f2(p.polarisation)}  parade ${f2(p.parade)}  nnd ${f2(p.spacing)} cv ${f2(p.uneven)}` +

@@ -149,3 +149,70 @@ export class Recorder {
     };
   }
 }
+
+// Where the fish are, seen from the front glass. One recorder per tank.
+// Columns are thirds of the length, so a tank with an empty half shows up.
+export class Places {
+  moments = [];
+  constructor(fish) {
+    this.fish = fish;
+  }
+
+  sample() {
+    this.moments.push(this.fish.map(({ group: { position: p }, yaw, pitch, droop }) => ({ x: p.x, y: p.y, z: p.z, yaw, pitch: pitch - droop })));
+  }
+
+  report() {
+    const { fish, moments } = this;
+    const kin = (i) => fish[i].specimen?.id ?? fish[i].kind;
+    const thirds = [0, 0, 0], emptiest = [], rows = new Map();
+    for (const fishes of moments) {
+      const now = [0, 0, 0];
+      fishes.forEach((p) => now[p.x < -1.75 ? 0 : p.x > 1.75 ? 2 : 1]++);
+      now.forEach((k, i) => (thirds[i] += k / fishes.length / moments.length));
+      emptiest.push(min(now[0], now[2]) / fishes.length);
+      const byKind = Map.groupBy(fishes.map((p, i) => i), kin);
+      for (const [id, list] of byKind) {
+        if (!rows.has(id)) rows.set(id, { k: list.length, x: [], own: [], core: [], lift: [], pitch: [], side: [], groups: [] });
+        const row = rows.get(id);
+        const height = mean(list.map((i) => fishes[i].y));
+        row.x.push(mean(list.map((i) => fishes[i].x)));
+        row.lift.push(sqrt(mean(list.map((i) => (fishes[i].y - height) ** 2))));
+        row.pitch.push(sqrt(mean(list.map((i) => fishes[i].pitch ** 2))) * 180 / PI);
+        row.side.push(mean(list.map((i) => abs(cos(fishes[i].yaw)))));
+        const gaps = list.map((i) => {
+          let best = Infinity, who = -1, own = Infinity;
+          for (let j = 0; j < fishes.length; j++) {
+            if (i === j) continue;
+            const d = hypot(fishes[i].x - fishes[j].x, fishes[i].y - fishes[j].y, fishes[i].z - fishes[j].z);
+            if (d < best) { best = d; who = j; }
+            if (kin(j) === id) own = min(own, d);
+          }
+          if (list.length > 1) row.own.push(kin(who) === id ? 1 : 0);
+          return own;
+        });
+        // Stragglers against the core: the loosest tenth over the median.
+        if (list.length > 7) row.core.push(quantile(gaps, 0.9) / quantile(gaps, 0.5));
+        // Groups: chains of fish closer than 1.1 units to one another.
+        const left = new Set(list);
+        let count = 0;
+        while (left.size) {
+          count++;
+          const open = [left.values().next().value];
+          left.delete(open[0]);
+          for (const i of open) for (const j of left) {
+            if (hypot(fishes[i].x - fishes[j].x, fishes[i].y - fishes[j].y, fishes[i].z - fishes[j].z) < 1.1) { left.delete(j); open.push(j); }
+          }
+        }
+        row.groups.push(count);
+      }
+    }
+    return {
+      thirds, emptiest: quantile(emptiest, 0.5), bare: emptiest.filter((e) => e < 0.06).length / moments.length,
+      species: [...rows].map(([id, r]) => ({
+        id, k: r.k, x: [0.1, 0.5, 0.9].map((q) => quantile(r.x, q)), own: mean(r.own), core: quantile(r.core, 0.5),
+        lift: quantile(r.lift, 0.5), pitch: quantile(r.pitch, 0.5), side: mean(r.side), groups: quantile(r.groups, 0.5),
+      })),
+    };
+  }
+}

@@ -9,7 +9,7 @@ import { night } from './nocturne';
 import { species } from '../school';
 import type { Pilot } from '../pilot';
 import type { Bed } from './stone';
-import { attend, decide, makePod, openPod, podStep, pursue, witness, FLEE, HOVER, REST, TRAVEL, CHASE, STRAY, type Act, type Pod } from './manners';
+import { attend, decide, homeOf, joinClan, makePod, openPods, podStep, pursue, roomOf, witness, FLEE, PECK, HOVER, REST, TRAVEL, CHASE, STRAY, type Act, type Pod } from './manners';
 import { abs, cos, exp, floor, min, max, sin, sqrt, PI, step } from './field';
 
 const capacity = 300, perPod = 44;
@@ -35,6 +35,7 @@ function member(seed: number, id: number, strain: ReturnType<typeof species>, ki
     act:HOVER as Act, count:0, since:0, until:2.4*r(17), goal:new Vector3(), urge:0, heed:0, gaze:0, glance:3*r(18),
     // Left and right pectoral, median fins, tail fan: see poise().
     fins:[0,0,.4,.5], twitch:3*r(19), organ:0,
+    clan:-1, company:0, under:.03+.43*r(20)**1.5,
     place:0, adopt:Infinity, mark:-1, fright:Infinity, calm:0, scare:0, wave:0, nod:0, back:0,
     // The engine: effort of the tail, and whether this bout is still pushing.
     phase:r(2)*tau, drive:.3, pushing:r(3)<.5, vigour:.9, fin:r(7)*tau, clock:new SwimClock(r(6)*tau),
@@ -138,9 +139,10 @@ function swim(f: Member, bed:Bed, time:number) {
   wish.y += positive(-1.38-p.y-.28*v.y)*3.6 - positive(p.y+.34*v.y-2.16)*3.4;
   wish.x -= sign(p.x)*positive(abs(ahead)-5.18)*4.2;
   if (f.zone==='surface') {
-    // Keep the straight dorsal contour just below the meniscus. A dash
-    // may dip a little, then the fish hangs back up under the surface.
-    wish.y=2.3*(2.235-.06*(f.phase/tau)+.02*sin(time*1.3+f.phase)-p.y)-.46*v.y-(f.act===FLEE?.5:0);
+    // Under the meniscus, each at a depth of its own that drifts slowly.
+    // A snap at food takes it right up, a dash may dip a little.
+    const under=f.act===PECK ? .02 : f.under*(1+.35*sin(time*.21+f.phase))+.02*sin(time*1.3+f.phase);
+    wish.y=2.3*(2.235-under-p.y)-.46*v.y-(f.act===FLEE?.5:0);
   } else if (search) {
     const floor=max(bed(p.x,p.z),bed(ahead,nose));
     const cling=f.manner.mode==='cling', crawl=f.manner.mode==='crawl';
@@ -254,7 +256,9 @@ function integrate(f: Member, dt:number, time:number, pilot?:Pilot){
   // Neon tetras filmed at rest hang a little head down, each at an angle
   // of its own, for seconds on end. Only the picture tilts: steering and
   // spacing never see it.
-  const droop=still&&m.mode==='tail' ? .03+3.4*f.latency*f.latency : 0;
+  // Hatchetfish see-saw a few degrees either way as they hang.
+  const droop=m.mode==='hang' ? (still?1:.4)*(1.3*(f.latency-.15)+.07*sin(time*.37+2*f.phase))
+    : still&&m.mode==='tail' ? .03+3.4*f.latency*f.latency : 0;
   f.droop+=(droop-f.droop)*(1-exp(-dt*3));
   f.group.rotation.set(f.roll,f.yaw,f.pitch-f.droop+.045*bob*sin(f.fin-.5));
   // Paired fins: busy when hovering, turning and braking, folded at speed.
@@ -316,13 +320,13 @@ export function stream(seed: number, kind:Tetra, bed:Bed, front:Bed, specimen?:S
   const fish=Array.from({length:capacity},(_,i)=>{
     const rank=specimen ? 0 : ranks[i%ranks.length];
     const swarm=rank+models.length*floor(numbers[rank]++/perPod);
-    pods[swarm]??=makePod(seed,swarm,models[rank]?.zone ?? 'open');
+    pods[swarm]??=makePod(seed,swarm,models[rank]?.zone ?? 'open',mannerOf(models[rank]?.id ?? kinds[rank],!!night).mode==='waddle');
     const f=member(seed,i,batches[rank],kinds[rank],rank,swarm,models[rank]);
+    joinClan(f,pods[swarm]);
     pods[swarm].members.push(f);
     return f;
   });
   const activePods=pods.filter(Boolean);
-  for (const s of activePods) openPod(s,bed,front);
   const clip = new Matrix4(), frustum = new Frustum(), body = new Sphere();
   const head = new Int16Array(17), next = new Int16Array(capacity);
   const visible:Member[] = [];
@@ -333,16 +337,17 @@ export function stream(seed: number, kind:Tetra, bed:Bed, front:Bed, specimen?:S
     const r = (j:number)=>unitAt(seed+741,f.id,j);
     const p = f.group.position;
     const specimen=f.specimen;
-    const home=s.places[0];
+    const home=homeOf(f,s,bed).clone();
+    const room=min(1,.42*roomOf(f,s)+.08), loose=f.sociable<.56 ? 1.6 : 1;
     let best = -1;
     // Best-candidate initial packing, discarded after the first step.
     for (let k=0;k<14;k++){
-      const x = limit(home.x+(r(3*k)-.5)*4.4,5.3);
+      const x = limit(home.x+(r(3*k)+r(3*k+60)-1)*3.6*room*loose,5.3);
       const taper = 1-.16*abs(home.x-x);
-      let y = limit(home.y + (r(3*k+1)-.5)*1.9*taper,2.04);
+      let y = limit(home.y + (r(3*k+1)-.5)*2*room*loose*taper,2.04);
       const bottom=specimen?.zone==='bottom'||specimen?.zone==='graze';
-      const z = max(bottom?1.01:-1.73,min(2.06,(bottom?1.58:home.z) + (r(3*k+2)-.5)*1.29*taper));
-      if (specimen?.zone==='surface') y=2.21+.18*(r(3*k+1)-.5);
+      const z = max(bottom?1.01:-1.73,min(2.06,(bottom?1.58:home.z) + (r(3*k+2)-.5)*1.5*min(1,room*1.3)*taper));
+      if (specimen?.zone==='surface') y=2.235-f.under;
       if (bottom) y=bed(x,z)+.19+.31*r(3*k+1);
       if (y < bed(x,z)+.15 || z < front(x,y)) continue;
       let gap = 10;
@@ -351,7 +356,9 @@ export function stream(seed: number, kind:Tetra, bed:Bed, front:Bed, specimen?:S
         gap = min(gap,(o.x-x)**2 + (o.y-y)**2 + (o.z-z)**2);
       }
       if(gap>best) { p.set(x,y,z); best = gap; }
-      if (gap > .39**2) break;
+      // Close company in the core, room at the edge.
+      const near=(.62+.75*r(51))*f.length;
+      if (gap > near*near) break;
     }
     if(best < 0) p.set(home.x,1.25,1.92);
     f.yaw = tau*r(50);
@@ -376,7 +383,7 @@ export function stream(seed: number, kind:Tetra, bed:Bed, front:Bed, specimen?:S
       for (let k=cell-2;k<=cell+2;k++) for(let j=head[k];j>=0;j=next[j]) touch(f,fish[j],age);
       next[i]=head[cell];head[cell]=i;
     }
-    for(const s of activePods) podStep(s,age,bed,front);
+    for(const s of activePods) podStep(s,age,bed,front,activePods);
     for(let i=0;i<count;i++){
       const f=fish[i],s=pods[f.swarm];
       attend(f,s,fish,age,seed,bed,front);
@@ -431,6 +438,9 @@ export function stream(seed: number, kind:Tetra, bed:Bed, front:Bed, specimen?:S
       clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
       frustum.setFromProjectionMatrix(clip,camera.coordinateSystem);
     }
+    for (const s of activePods) s.count=0;
+    for (let i=0;i<count;i++) pods[fish[i].swarm].count++;
+    openPods(activePods,bed,front);
     for (let i=0;i<count;i++) if(!fish[i].group.visible) spawn(fish[i],pods[fish[i].swarm]);
     for (let i=count;i<capacity;i++) fish[i].group.visible = false;
     // Resolve short thrust impulses even if a display frame runs long.

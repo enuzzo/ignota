@@ -710,3 +710,9 @@ archive checksum. Any scan failure or finding stops the deployment.
 - Discarded: a denser haze (Ryuboku turned milky) and a stronger brown spill on the wall. Steps through the water went from 6 to 4 on high to save time. Depth of field at tank distance is unchanged.
 - M4 Max, 300 fish, high, uncapped frame interval at 2304x1440, before and after, WebGPU then WebGL2: Ryuboku 4.64 to 5.23 and 6.57 to 7.15 ms, Corallium 4.01 to 4.74 and 5.47 to 6.10, Nemea 4.37 to 4.49 and 4.55 to 4.98, Sanzon 3.28 to 3.77 and 4.45 to 4.87, Iwagumi 3.31 to 3.79 and 4.55 to 4.97. Paced at 60 Hz after the change, Ryuboku and Corallium on both backends: 60 mean fps, 0% late, 16.8 ms worst, as before.
 - M2 and physical mobile devices remain untested.
+
+### 2026-12-22 | Schools share out the tank
+
+- Pods chose their places without seeing one another and all took the same corner: up to 78% of the fish began in the right third. They now avoid places that are already full, the largest shoal first. Hatchetfish hang in small companies at their own depths, clownfish stay at fixed dens on the reef, shoals have a core and stragglers. See [Who lives where](AQUARIUM-SCHOOLS.md#who-lives-where-2026-12-22).
+- Keep the weight on real journeys for big shoals. With less of it they stayed put and never swam aligned, which the motion check caught.
+- M4 Max, 300 fish at 2304x1440 high and scale 1, Ryuboku, Nemea and Corallium on WebGPU and WebGL2: 60 mean fps, 0% late, 16.8 ms worst with the change. The machine was busy (screen sharing): the base lost resolution or frames in some runs and matched in others, so read this as no loss, not as a gain. CPU step at 300 fish in the motion check: 1.67 to 1.77 ms in Ryuboku, 2.50 to 2.76 ms in Corallium. M2 and physical mobile devices remain untested.

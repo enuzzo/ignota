@@ -1,7 +1,7 @@
 import { Vector3 } from 'three/webgpu';
 import { unitAt } from '../../genome/hash';
 import type { Manner } from '../gaits';
-import { abs, cos, exp, floor, max, min, PI, sin, sqrt } from './field';
+import { abs, cos, exp, floor, max, min, PI, sin } from './field';
 import type { Bed } from './stone';
 
 // What each fish wants. Nothing here is shared by a pod except the place
@@ -41,6 +41,8 @@ export interface Mind {
   latency: number;
   pace: number;
   first: number;
+  clan: number; // small company inside the pod, or -1
+  company: number;
 }
 
 export interface Pod {
@@ -57,38 +59,82 @@ export interface Pod {
   level: number;
   depth: number;
   zone: string;
+  home: boolean; // lives at fixed dens instead of moving through the tank
+  open: boolean;
 }
 
 const tau = 2 * PI;
 const clamp = (x: number, a: number, b: number) => min(b, max(a, x));
 
-function settle(s: Pod, k: number, bed: Bed, front: Bed) {
+// Every pod weighs the same water, so without a look at the others they all
+// pick the same best corner. A crowded place loses to a fair one that is free.
+function settle(s: Pod, k: number, bed: Bed, front: Bed, pods: Pod[]) {
   const r = (j: number) => unitAt(s.field + 70, k, j);
-  const last = s.places[(k + 3) & 3];
+  const last = s.places[(k + 3) & 3], before = s.places[(k + 2) & 3];
   const p = s.places[k & 3];
-  let best = -Infinity;
-  for (let i = 0; i < 8; i++) {
-    const x = (r(3 * i) - 0.5) * 8.2;
+  let total = 0;
+  for (const o of pods) if (o !== s && !o.home) total += o.count;
+  let best = -Infinity, X = 0, Y = 0, Z = 0;
+  for (let i = 0; i < 14; i++) {
+    const x = (r(3 * i) - 0.5) * 8.8;
     const y = clamp(s.level + (r(3 * i + 1) - 0.5) * 1.5, -1.1, 1.75);
     const wall = front(x, y);
     const z = max(wall + 0.5, s.depth + (r(3 * i + 2) - 0.5) * 1.1);
-    // A new home is a real journey away and has open water around it.
+    let crowd = 0;
+    for (const o of pods) {
+      if (o === s || !o.count || o.home || (o.zone === 'surface') !== (s.zone === 'surface')) continue;
+      const q = o.places[o.place & 3];
+      crowd += (o.count / total) * exp(-(((x - q.x) / 2.1) ** 2) - ((y - q.y) / 2.8) ** 2);
+    }
     // Prefer water with nothing right behind it, where a shoal reads best.
     const open = min(1, (1.1 - wall) / 3);
-    const score = min(3.2, abs(x - last.x)) + 2.4 * open - 3 * max(0, z - 1.5) - 2 * max(0, bed(x, z) + 0.6 - y);
+    const journey = k ? (s.count > 24 ? 1.35 : 0.8) * min(3.4, abs(x - last.x)) + 0.35 * min(2.4, abs(x - before.x)) : 0;
+    const score = journey + 1.3 * open - 5.4 * crowd - 3 * max(0, z - 1.5) - 2 * max(0, bed(x, z) + 0.6 - y);
     if (score > best) {
       best = score;
-      p.set(x, y, min(1.6, z));
+      X = x; Y = y; Z = min(1.6, z);
     }
   }
+  p.set(X, Y, Z);
 }
 
-export function makePod(seed: number, slot: number, zone: string): Pod {
+// Anemones and soft corals of the reef (see coral.ts), the largest first.
+const dens = [[1.5, 0.67], [-2.18, 0.22], [4.73, 0.78], [-4.76, 0.76], [2.61, 0.05], [-0.36, 0.13], [-1.53, 0.55]];
+const den = new Vector3();
+
+// The middle of a fish's own world. Clownfish keep to one anemone for life,
+// hatchetfish hang in small companies with gaps between them.
+export function homeOf(f: Mind, s: Pod, bed: Bed) {
+  const home = s.places[f.place & 3];
+  if (f.clan < 0) return home;
+  if (s.home) {
+    const [x, z] = dens[f.clan % dens.length];
+    return den.set(x, bed(x, z) + 0.34, z + 0.3);
+  }
+  const r = (j: number) => unitAt(s.field + 90 + f.clan, f.place, j);
+  const x = home.x + (r(0) - 0.5) * 7.6;
+  // Fold back at the glass, so companies do not pile up in the corners.
+  return den.set(abs(x) > 4.6 ? Math.sign(x) * 9.2 - x : x, home.y, clamp(0.3 + (r(1) - 0.5) * 2.4, -1, 1.5));
+}
+
+// Uneven companies: pairs, threes, now and then one on its own.
+export function joinClan(f: Mind, s: Pod) {
+  if (f.manner.mode !== 'waddle' && f.manner.mode !== 'hang') return;
+  const mate = s.members.at(-1);
+  const [least, most] = s.home ? [2, 4] : [1, 5];
+  const size = (clan: number) => least + floor(unitAt(s.field, 80, clan) * (most - least + 1));
+  f.clan = mate ? mate.clan : 0;
+  const taken = s.members.filter((m) => m.clan === f.clan).length;
+  if (taken >= size(f.clan)) f.clan++;
+  f.company = size(f.clan);
+}
+
+export function makePod(seed: number, slot: number, zone: string, home: boolean): Pod {
   const i = slot % 7;
   const field = seed + 137 * slot;
   return {
-    members: [], count: 0, centre: new Vector3(), zone, field,
-    places: Array.from({ length: 4 }, () => new Vector3([0.97, -2.49, 2.97, -0.6, 0.19, 3.11, -3.48][i], 0, 1)),
+    members: [], count: 0, centre: new Vector3(), zone, field, home, open: false,
+    places: Array.from({ length: 4 }, () => new Vector3()),
     place: 0, since: 0, leave: 7 + 16 * unitAt(field, 1), leader: unitAt(field, 2),
     alarm: 11 + 40 * unitAt(field, 3),
     level: [0.3, -0.4, 1.05, 1.15, -0.5, -0.1, 0.72][i],
@@ -96,16 +142,25 @@ export function makePod(seed: number, slot: number, zone: string): Pod {
   };
 }
 
-export function openPod(s: Pod, bed: Bed, front: Bed) {
-  settle(s, 0, bed, front);
+// First homes, once it is known how many fish each pod has. The largest
+// shoal chooses first and the others arrange themselves around it.
+export function openPods(pods: Pod[], bed: Bed, front: Bed) {
+  const fresh = pods.filter((s) => s.count && !s.open).sort((a, b) => b.count - a.count || a.field - b.field);
+  if (!fresh.length) return;
+  const settled = pods.filter((s) => s.open);
+  for (const s of fresh) {
+    settle(s, s.place, bed, front, settled);
+    s.open = true;
+    settled.push(s);
+  }
 }
 
 // Pod clocks only: when does somebody leave, when does somebody jump.
-export function podStep(s: Pod, time: number, bed: Bed, front: Bed) {
+export function podStep(s: Pod, time: number, bed: Bed, front: Bed, pods: Pod[]) {
   if (!s.count) return;
-  if (time > s.leave) {
+  if (time > s.leave && !s.home) {
     s.place++;
-    settle(s, s.place, bed, front);
+    settle(s, s.place, bed, front, pods);
     s.since = time;
     s.leader = unitAt(s.field, 11, s.place);
     s.leave = time + 17 + 23 * unitAt(s.field, 12, s.place);
@@ -142,16 +197,21 @@ export function witness(a: Mind, b: Mind, x: number, z: number, d: number, time:
   b.wave = a.wave + 1;
 }
 
+export const roomOf = (f: Mind, s: Pod) =>
+  s.home ? 0.3 + 0.2 * Math.cbrt(f.company) : f.manner.spread * (0.42 + 0.48 * Math.cbrt(f.company || s.count));
+
 const probe = new Vector3();
 function scatter(f: Mind, home: Vector3, reach: number, draw: (j: number) => number, bed: Bed, front: Bed) {
   const p = f.position, c = cos(f.yaw), h = -sin(f.yaw);
+  // A dense core, a thin edge, and a few that keep well out of it.
+  const loose = f.sociable < 0.56 ? 1.75 : 0.62 + 0.9 * (1 - f.sociable);
   let best = -Infinity;
   for (let i = 0; i < 4; i++) {
-    const angle = draw(10 + 3 * i) * tau, r = sqrt(draw(11 + 3 * i));
+    const angle = draw(10 + 3 * i) * tau, r = loose * draw(11 + 3 * i) ** 0.7;
     const x = clamp(home.x + 1.55 * reach * r * cos(angle), -4.9, 4.9);
     // Shoals are flatter than they are long, and most changes of depth
     // are small compared with the way travelled.
-    let y = home.y + 1.25 * reach * (draw(12 + 3 * i) - 0.5);
+    let y = home.y + 1.4 * reach * loose * (draw(12 + 3 * i) - 0.5);
     y += 0.45 * (p.y - y);
     const bottom = f.zone === 'bottom' || f.zone === 'graze';
     y = clamp(y, -1.25, 1.95);
@@ -184,9 +244,9 @@ export function decide(f: Mind, s: Pod, all: Mind[], time: number, seed: number,
   const m = f.manner, p = f.position;
   const n = ++f.count;
   const draw = (j: number) => unitAt(seed + 911 + f.id, n, j);
-  const home = s.places[f.place & 3];
+  const home = homeOf(f, s, bed);
   // Room grows with the cube root of the number that share it.
-  const reach = m.spread * (0.42 + 0.48 * Math.cbrt(s.count));
+  const reach = roomOf(f, s);
   const away = p.distanceTo(home);
   f.nod = f.back = 0;
   f.mark = -1;
@@ -283,7 +343,7 @@ export function attend(f: Mind, s: Pod, all: Mind[], time: number, seed: number,
       f.place = s.place;
       const draw = (j: number) => unitAt(seed + 911 + f.id, f.count, j);
       f.count++;
-      scatter(f, s.places[f.place & 3], f.manner.spread * (0.3 + 0.38 * Math.cbrt(s.count)), draw, bed, front);
+      scatter(f, homeOf(f, s, bed), 0.8 * roomOf(f, s), draw, bed, front);
       f.mark = -1;
       f.nod = f.back = 0;
       begin(f, TRAVEL, time, 12, f.manner.travel * (0.72 + 0.4 * draw(1)), 0.5 + f.manner.heed);
@@ -313,7 +373,7 @@ export function pursue(f: Mind, all: Mind[], wish: Vector3, time: number, dt: nu
       if (time > f.glance) {
         const k = floor(time * 60);
         const u = unitAt(seed + f.id, k, 60);
-        f.gaze = f.yaw + (u - 0.5) * (f.act === REST ? 0.7 : 1.7);
+        f.gaze = f.yaw + (u - 0.5) * (f.act === REST ? 0.7 : f.zone === 'surface' ? 3.6 : 1.7);
         f.glance = time + 0.5 + 2.4 * unitAt(seed + f.id, k, 61) ** 2;
       }
       return time > f.until;

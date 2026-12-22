@@ -45,6 +45,25 @@ A nine-second stretch of [neon tetras in an aquarium](https://commons.wikimedia.
 shows the same picture by eye: most fish hold their spot for seconds, each with its own heading and a slight
 head-down tilt, while single fish cross at speed. Hovering tetras now keep such a tilt.
 
+## Who lives where, 2026-12-22
+
+The owner asked for more realism in the tank as a whole. Measured over a minute, in seven tanks with five seeds each:
+
+| | Before | Now |
+| --- | --- | --- |
+| Fish in the emptier end third, 1.5 s after loading | 18% on average, 0% at worst | 26%, 13% at worst |
+| The same, averaged over the minute | 19%, 3% at worst | 25%, 14% at worst |
+| Time with one end almost bare (under 6% of the fish) | 16%, 79% at worst | 6%, 42% at worst |
+| Hatchetfish: spread in height and pitch | 0.03 units, 1.1 degrees | 0.13 units, 4.4 degrees |
+| Chromis whose nearest neighbour is a chromis | 71% | 79% |
+
+- **Cause.** Every pod scored the same water on its own, so all chose the same open corner, already at the first frame. Now the largest shoal chooses first, and a place loses value with the share of the fish already there.
+- **Core and stragglers.** Places inside a shoal are drawn densest at the middle. About one fish in eight, the least sociable, keeps well outside.
+- **Hatchetfish** hang in companies of one to five with gaps between them, each at its own slowly drifting depth, see-sawing a few degrees and looking around. They still rise to the surface to snap.
+- **Clownfish** live in companies of two to four at fixed anemones and soft corals of the reef and never move house. The positions repeat those in `coral.ts`: move both together.
+- The motion check guards these figures. The company of each species is judged at the stocked number only: at 300 fish, about three times that, the crowd itself mixes them.
+- The shares and sizes are chosen by eye, not measured on animals.
+
 ## Shape in three dimensions
 
 [Ko et al., Scientific Reports, 2025](https://www.nature.com/articles/s41598-025-06150-2)
