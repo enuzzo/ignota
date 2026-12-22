@@ -1,7 +1,9 @@
 import './atlas.css';
 import { built, reveal } from '../ui/genesis';
-import { variants, changeLayout, layoutOf, layouts, saveTank, tankURL, type Layout } from './catalog';
-import { fishNames, plates, sections, titles, type Section, type Plate } from './plates';
+import {
+  changeLayout, evolves, layoutOf, layouts, photograph, places, saveTank, specimenURL, tankName, tankURL, titles, type Layout,
+} from './catalog';
+import { fishNames, plates, sections, type Section, type Plate } from './plates';
 
 import { screenNames, screenOf, screens, type Screen } from './screens';
 
@@ -23,12 +25,13 @@ const number = (i: number) => String(i + 1).padStart(2, '0');
 export function library(url: URL, start: Page, show?: (plate?: Plate) => void, applyScreen?: (id: Screen) => void) {
   const layout = layoutOf(url.searchParams);
   const alien = layout !== 'reef' && url.searchParams.has('alien');
-  let evolved = alien;
   const direct = !show && !applyScreen;
-  const italian = navigator.language.startsWith('it') || direct;
+  const italian = navigator.language.startsWith('it');
   const locale = Number(italian);
   const panel = document.createElement('dialog');
   panel.id = 'aquatic-atlas';
+  panel.tabIndex = -1;
+  panel.autofocus = true;
   panel.lang = italian ? 'it' : 'en';
   panel.innerHTML = `<div class="volume">
     <header>
@@ -41,12 +44,17 @@ export function library(url: URL, start: Page, show?: (plate?: Plate) => void, a
   </div>`;
   // A modal dialog covers the page, so it carries its own copy of the stamp.
   panel.append(document.querySelector('.version')!.cloneNode(true));
+  const doors = places('aquarium', () => location.assign(specimenURL()));
+  // The running tank keeps its own switch, with the same ids, under the dialog.
+  for (const door of doors.children) door.removeAttribute('id');
+  panel.querySelector('header')!.prepend(doors);
   const heading = panel.querySelector('h1')!;
   const next = panel.querySelector<HTMLButtonElement>('.other')!;
+  const leave = panel.querySelector<HTMLButtonElement>('.leave')!;
   const nav = panel.querySelector('nav')!;
   const grid = panel.querySelector<HTMLDivElement>('.plates')!;
   let filter: Section | 'all' = 'all';
-  function choose(id: Layout, plate?: Plate) {
+  function choose(id: Layout, plate?: Plate, evolved = false) {
     if (plate?.species) {
       const dest = changeLayout(url,id!=='reef' && layout!=='reef' ? layout : id,false);
       dest.searchParams.set('species',plate.species);
@@ -78,12 +86,12 @@ export function library(url: URL, start: Page, show?: (plate?: Plate) => void, a
     } else saveTank(dest);
     location.assign(dest);
   }
-  function card(id: Layout, i: number, plate?: Plate, screen?: Screen) {
+  function card(id: Layout, i: number, plate?: Plate, screen?: Screen, evolved = false) {
     const b = document.createElement('button');
     b.className = 'print';
-    b.dataset.id = plate?.id ?? id;
-    const variant = !plate && id !== 'reef' && (screen ? alien : evolved);
-    const label = variant ? variants[id] : plate?.name ?? titles[id];
+    b.dataset.id = plate?.id ?? photograph(id, evolved);
+    const variant = !plate && evolves(id) && (screen ? alien : evolved);
+    const label = plate?.name ?? tankName(id, variant);
     b.setAttribute('aria-label', plate ? plate.name + ' · ' + plate.detail[locale] : label);
     if (!plate && id === layout && variant === alien && !direct) b.setAttribute('aria-current', 'true');
     const photo = (variant ? 'alien-' : '') + (screen && (!variant || screen !== 'natural') ? id + '-' + screen : (plate?.id ?? id));
@@ -91,18 +99,24 @@ export function library(url: URL, start: Page, show?: (plate?: Plate) => void, a
     b.innerHTML = `<img src="${base + photo}.jpg" alt="" draggable="false" width="${plate ? 512 : 1280}" height="${plate ? 320 : 640}"/>
       <span class="legend"><small>${number(i)}</small>
       <span><em>${label}</em><span>${detail}</span></span>${arrow}</span>`;
-    b.onclick = () => choose(id, plate);
+    b.onclick = () => choose(id, plate, evolved);
     return b;
   }
   function render(page: Page) {
     const tanks = page === 'gallery';
     panel.dataset.page = page;
-    heading.textContent = page !== 'atlas' ? (italian ? 'SCEGLI' : 'CHOOSE') : italian ? 'INDICE' : 'INDEX';
+    heading.textContent = tanks
+      ? italian ? 'Acquari' : 'Aquariums'
+      : page === 'screens'
+        ? italian ? 'Sfondi' : 'Backgrounds'
+        : italian ? 'Indice naturale' : 'Natural history';
+    doors.hidden = !tanks;
+    leave.hidden = tanks && direct;
     panel.setAttribute('aria-label', heading.textContent);
     next.hidden = page === 'screens';
-    next.textContent = tanks ? (italian ? 'Indice naturale' : 'Natural history') : italian ? 'Vasche' : 'Aquariums';
+    next.textContent = tanks ? (italian ? 'Indice naturale' : 'Natural history') : italian ? 'Acquari' : 'Aquariums';
     next.onclick = () => render(tanks ? 'atlas' : 'gallery');
-    nav.hidden = page === 'screens';
+    nav.hidden = page !== 'atlas';
     nav.replaceChildren();
     panel.scrollTop = 0;
     if (page === 'screens') {
@@ -114,7 +128,7 @@ export function library(url: URL, start: Page, show?: (plate?: Plate) => void, a
           b.setAttribute('aria-label', label);
           b.setAttribute('aria-current', String(screenOf(url.searchParams.get('bg')) === id));
           b.querySelector('em')!.textContent = label;
-          b.querySelector('.legend span span')!.textContent = alien ? variants[layout] : titles[layout];
+          b.querySelector('.legend span span')!.textContent = tankName(layout, alien);
           b.onclick = () => {
             if (applyScreen) {
               panel.close();
@@ -131,19 +145,17 @@ export function library(url: URL, start: Page, show?: (plate?: Plate) => void, a
         })
       );
     } else if (tanks) {
-      const shelf = (on: boolean) => {
-        evolved = on;
-        for (const b of nav.querySelectorAll('button')) b.setAttribute('aria-pressed', String((b.dataset.id === 'alien') === on));
-        grid.replaceChildren(...layouts.filter(id => !on || id !== 'reef').map((id, i) => card(id, i)));
+      // Each natural tank beside its twin. The reef stands alone.
+      const kingdom = (name: string) => {
+        const h = document.createElement('h2');
+        h.textContent = name;
+        return h;
       };
-      for (const on of [false, true]) {
-        const b = document.createElement('button');
-        b.textContent = on ? 'Ignota' : italian ? 'Terra' : 'Earth';
-        b.dataset.id = on ? 'alien' : 'earth';
-        b.onclick = () => shelf(on);
-        nav.append(b);
-      }
-      shelf(evolved);
+      grid.replaceChildren(
+        kingdom(italian ? 'Natura' : 'Nature'),
+        kingdom('Ignota'),
+        ...layouts.flatMap((id, i) => [card(id, i), ...(evolves(id) ? [card(id, i, undefined, undefined, true)] : [])])
+      );
     } else {
       const apply = (key: Section | 'all') => {
         filter = key;
@@ -161,7 +173,7 @@ export function library(url: URL, start: Page, show?: (plate?: Plate) => void, a
       apply(filter);
     }
   }
-  const leave = () => {
+  function exit() {
     if (!direct) panel.close();
     else {
       const dest = new URL(url);
@@ -170,23 +182,26 @@ export function library(url: URL, start: Page, show?: (plate?: Plate) => void, a
       dest.searchParams.delete('screens');
       location.assign(dest);
     }
-  };
-  panel.querySelector<HTMLButtonElement>('.leave')!.onclick = leave;
+  }
+  leave.onclick = exit;
   panel.oncancel = (e) => {
     e.preventDefault();
-    leave();
+    exit();
   };
   panel.onclose = () => panel.remove();
   panel.addEventListener('keydown', (e) => e.stopPropagation());
   render(start);
   document.body.append(panel);
-  if (!direct) panel.showModal();
+  if (!direct) {
+    panel.showModal();
+    panel.focus();
+  }
   return panel;
 }
 
 export async function openIndex() {
   const url = tankURL();
-  document.title = 'SCEGLI · Aquarium · Vita Ignota';
+  document.title = 'Aquarium · Vita Ignota';
   document.body.classList.add('aquarium');
   for (const el of document.querySelectorAll('.chrome,#sheet')) el.remove();
   const panel = library(url, url.searchParams.has('screens') ? 'screens' : url.searchParams.has('atlas') ? 'atlas' : 'gallery');
@@ -195,5 +210,6 @@ export async function openIndex() {
   const shelf = Array.from(panel.querySelectorAll('img')).slice(0, 4);
   await Promise.allSettled(shelf.map((image) => image.decode()));
   panel.showModal();
+  panel.focus();
   reveal();
 }

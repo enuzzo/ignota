@@ -1,28 +1,74 @@
-.aquarium { background: #05070a; --safe: max(12px, env(safe-area-inset-bottom)); }
-#waterline, #animal, #population {
-  position: fixed; color: #faf8ee; background: #080f18df;
-  backdrop-filter: blur(18px); border: 1px solid #cbecff42;
+.aquarium {
+  background: #05070a; --safe: max(16px, env(safe-area-inset-bottom)); --rail: 58px; --edge: max(20px, env(safe-area-inset-right));
+  --drawer: calc(100vw - var(--rail) - var(--edge) - 20px);
 }
-#waterline, #animal {
-  left: 50%; transform: translateX(-50%); transition: opacity .6s;
-  align-items: center; white-space: nowrap;
+:is(#waterline, #whole, #dock) { color: #faf8ee; background: #080f18e6; border: 1px solid #cbecff42; }
+#animal, #population, #extras { position: fixed; color: #faf8ee; background: #080f18eb; border: 1px solid #cbecff42; }
+:is(#places, #tank-name, #waterline, #dock, #animal) { transition: opacity .6s; }
+.immersed :is(#places, #tank-name, #waterline, #dock, #animal) { opacity: 0; pointer-events: none; }
+.immersed :is(#places, #waterline, #dock, #animal) * { pointer-events: none; }
+.submerged :is(#places, #tank-name, #waterline, #dock) { display: none; }
+:is(#waterline, #animal, #population, #extras) svg {
+  width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.55; stroke-linecap: round; stroke-linejoin: round;
 }
-#waterline { display: flex; bottom: var(--safe); padding: 0 6px; border-radius: 4px; }
-#waterline button, #population button, #animal:not([hidden]) {
+
+/* Where you are: the place above, the name of the tank, the other tanks below. */
+#places { position: fixed; z-index: 2; }
+#tank-name {
+  position: fixed; margin: 0; right: 62px; top: 20px; font: italic 400 clamp(34px, 4vw, 52px)/1.1 var(--serif);
+  text-shadow: 0 1px 5px #000a; pointer-events: none;
+}
+#dock {
+  position: fixed; left: 50%; transform: translateX(-50%); bottom: var(--safe); z-index: 2;
+  display: flex; gap: 8px; padding: 8px;
+}
+#dock .kingdoms { display: flex; flex-direction: column; width: 112px; border: 1px solid #ffffff38; }
+#dock .kingdoms button { flex: 1; min-height: 44px; font: 13px var(--mono); }
+#dock .kingdoms button + button { border-top: 1px solid #ffffff38; }
+#dock .kingdoms [aria-current] { color: #ffa384; background: #ff784333; cursor: default; }
+#dock .tank { width: 128px; }
+#dock .tank img { display: block; width: 100%; height: 64px; object-fit: cover; }
+#dock .tank em { display: block; padding: 6px 0 2px; font: italic 20px/1 var(--serif); }
+#dock .tank[aria-current] { color: #ffa384; }
+#dock .tank[aria-current] img { outline: 2px solid #ff916b; outline-offset: -2px; }
+@media (hover: hover) {
+  #dock .kingdoms button:not([aria-current]):hover { background: #24303a; }
+  #dock .tank:hover img { filter: brightness(1.18); }
+}
+
+/* What you can do here: one rail, as beside a specimen. */
+#waterline {
+  position: fixed; z-index: 2; right: var(--edge); top: calc(50% - 160px); width: var(--rail);
+  display: flex; flex-direction: column;
+}
+#waterline button:not([hidden]) {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 100%; min-height: 54px;
+}
+#waterline span { font: 11px/1 var(--mono); }
+#waterline #whole { position: absolute; left: -1px; top: calc(100% + 8px); width: var(--rail); }
+#waterline button[aria-expanded=true] { background: #ff784333; }
+#waterline button[aria-expanded=true], .aquarium :is(#population, #optics, #extras, #animal) button[aria-pressed=true] { color: #ffa384; }
+@media (hover: hover) { :is(#waterline, #population, #optics, #extras, #animal) button:not(:disabled):hover { color: #ffa384; } }
+#population button, #animal:not([hidden]) {
   display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; gap: 8px;
 }
-#waterline button:first-child { padding: 0 14px 0 8px; }
-#waterline em, #animal em, #population button:not(:has(svg)) { font: italic 22px var(--serif); }
-#waterline svg, #animal svg, #population svg {
-  width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.55; stroke-linecap: round; stroke-linejoin: round;
+#animal em, #population button:not(:has(svg)) { font: italic 22px var(--serif); }
+#animal {
+  left: 50%; transform: translateX(-50%); z-index: 1; align-items: center; white-space: nowrap;
+  top: calc(max(var(--door), env(safe-area-inset-top)) + 54px);
 }
-#waterline output, #population { font-size: 12px; }
-#waterline #fish-control { padding: 0 12px; border-inline: 1px solid #ffffff33; }
-#waterline button[aria-expanded=true], .aquarium button[aria-pressed=true], .aquarium button:hover { color: #ff916b; }
-#animal { top: max(14px, env(safe-area-inset-top)); padding: 0 16px; border-radius: 4px; }
+.submerged #animal { top: max(14px, env(safe-area-inset-top)); }
+
+/* Drawers open beside the rail. */
+:is(#population, #optics, #extras) {
+  right: calc(var(--edge) + var(--rail) + 8px); top: 50%; transform: translateY(-50%); max-height: calc(100dvh - 24px);
+}
+#extras:not([hidden]) { display: flex; flex-direction: column; padding: 4px 0; z-index: 3; }
+#extras button { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 20px 0 16px; font: 13px var(--mono); }
+#population { font-size: 12px; }
 #population {
-  left: 50%; transform: translateX(-50%); width: min(325px, 96vw); bottom: calc(var(--safe) + 54px);
-  padding: 14px 16px 6px; border-radius: 4px; max-height: calc(100dvh - var(--safe) - 72px); overflow: auto;
+  width: min(325px, var(--drawer));
+  padding: 14px 16px 6px; border-radius: 4px; overflow: auto;
   overscroll-behavior: contain; touch-action: pan-y; z-index: 3;
 }
 #population > div { display: flex; justify-content: space-between; align-items: center; }
@@ -35,45 +81,18 @@
 #population input { width: 100%; accent-color: #ff845f; min-width: 0; height: 38px; touch-action: none; }
 #population #stock { border-bottom: 1px solid #fff3; }
 #population button:disabled { opacity: .3; }
-.immersed :is(#waterline,#animal) { opacity: 0; pointer-events: none; }
 .aquarium #debug { top: 8px; bottom: auto; left: 8px; pointer-events: none; }
-@media (max-width: 490px) {
-  #waterline button:first-child { padding: 0; }
-  #waterline em { display: none; }
-  #waterline #fish-control { padding: 0 7px; gap: 4px; }
-  #waterline { padding: 0; }
-}
-
 #animal { padding: 0 6px; }
 #animal button:not([hidden]) { display:flex; align-items:center; justify-content:center; gap:10px; padding:0 10px; min-height:44px; min-width:44px; }
 #animal button+button { border-inline-start:1px solid #ffffff33; }
 #animal em { max-width:calc(100vw - 125px); white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
-#waterline button:disabled { opacity:.31; cursor:default; }
-.submerged #waterline { display:none; }
 #swim-pad { display:none; }
 #swim-pad.active { display:block; position:fixed; pointer-events:none; width:99px; height:99px; border-radius:50%; border:1px solid #fff9; background:#09161739; transform:translate(-50%,-50%); box-shadow:0 0 32px #0002; }
 #swim-pad i { position:absolute; inset:32px; border-radius:50%; background:#fff9; border:1px solid #fffe; }
 
-#waterline #aquariums { padding-inline:10px 12px; }
-#waterline #index-control { margin-right: 4px; }
-#waterline #fish-control { gap: 6px; }
-#population #tank-options { justify-content:space-evenly; border-top:1px solid #fff3; }
-@media(max-width:615px) {
- #waterline { padding: 0; }
- #waterline em { display: none; }
- #waterline #aquariums,#waterline button:first-child { padding: 0; }
- #waterline #fish-control { padding-inline:6px; }
- #waterline #index-control { margin: 0; }
-}
-@media(max-width:320px) {
- #waterline #fish-control output { display:none; }
-}
-
 #optics {
-  position: fixed; z-index: 3; left: 50%; transform: translateX(-50%);
-  bottom: calc(var(--safe) + 54px); color: #faf8ee;
-  max-height: calc(100dvh - var(--safe) - 86px); overflow: auto; overscroll-behavior: contain;
-  width: min(344px,calc(100vw - 16px)); background: #080f18eb; backdrop-filter: blur(20px);
+  position: fixed; z-index: 3; color: #faf8ee; overflow: auto; overscroll-behavior: contain;
+  width: min(344px, var(--drawer)); background: #080f18eb; backdrop-filter: blur(20px);
   border: 1px solid #cbecff42; border-radius: 5px; padding: 9px 12px;
 }
 #optics :is(div,label) { display:flex; justify-content:space-between; align-items:center; gap:4px; }
@@ -102,20 +121,11 @@
 #optics .lens-zoom { border-top:1px solid #fff3; }
 #optics .lens-zoom button { flex:1; }
 #optics .lens-zoom output { min-width:64px; text-align:center; }
-.submerged #optics { top:calc(max(14px,env(safe-area-inset-top)) + 54px); bottom:auto; }
+.submerged #optics { left:50%; right:auto; top:calc(max(14px,env(safe-area-inset-top)) + 54px); transform:translateX(-50%); }
 .submerged #stage canvas { cursor: grab !important; }
 .submerged #stage canvas.looking { cursor:grabbing !important; }
 .submerged #animal em { max-width:calc(100vw - 222px); }
-#waterline button[aria-pressed=true],#animal button[aria-expanded=true] { color:#ff916b; }
-@media(max-width:680px) {
-  #waterline em { display:none; }
-  #waterline #aquariums { padding-inline:0; }
-}
-@media(max-width:365px) {
-  #waterline #fish-control output { display:none; }
-  #waterline #fish-control { padding-inline:0; }
-}
-
+#animal button[aria-expanded=true] { color:#ff916b; }
 #population .grazer { border-top: 1px solid #fff2; margin-right: -8px; }
 #population .grazer button:first-child { flex:1; justify-content:flex-start; padding-left: 0; }
 #population .grazer button:first-child svg { width:23px; height:23px; }
@@ -123,10 +133,40 @@
 #population .grazer output { min-width:23px; text-align:center; }
 #population #stock-snails { border-bottom:1px solid #fff2; margin-bottom:13px; }
 
-#whole span { font: 12px var(--mono); margin-right: 9px; }
-@media (max-width: 719px) { #whole span { display: none; } }
 #population #species {
   width: 100%; min-height: 40px; margin: 0 0 12px; padding: 0 8px;
   color-scheme: dark; background: #0c1921; color: inherit;
   border: 1px solid #ffffff40; border-radius: 4px; font: italic 18px var(--serif);
+}
+
+@media (max-width: 1000px) {
+  #tank-name { left: 24px; right: auto; top: 58px; font-size: 40px; }
+}
+@media (max-width: 720px) {
+  .aquarium { --edge: max(10px, env(safe-area-inset-right)); --rail: 54px; }
+  #dock { left: 10px; right: 10px; transform: none; flex-wrap: wrap; gap: 6px; padding: 6px; }
+  #dock .kingdoms { flex-direction: row; width: 100%; }
+  #dock .kingdoms button + button { border-top: 0; border-left: 1px solid #ffffff38; }
+  #dock .tank { width: calc((100% - 18px) / 4); }
+  #dock .tank img { height: auto; aspect-ratio: 1.9; }
+  #dock .tank em { font-size: 17px; }
+  #waterline { top: calc(50% - 190px); }
+  #tank-name { left: 14px; top: calc(max(var(--door), env(safe-area-inset-top)) + 54px); font-size: 36px; }
+  /* A followed animal takes the place of the tank's name. */
+  body:has(#animal:not([hidden])) #tank-name { display: none; }
+}
+@media (max-height: 560px) {
+  #tank-name { display: none; }
+  #dock { padding: 5px; }
+  #dock .tank { width: 96px; }
+  #dock .tank img { height: 42px; }
+  #dock .tank em { font-size: 16px; padding: 4px 0 0; }
+  #waterline { top: 8px; }
+  #waterline button:not([hidden]) { min-height: 44px; }
+  #waterline span { display: none; }
+}
+@media (max-width: 720px) and (max-height: 560px) {
+  #dock { flex-wrap: nowrap; right: 76px; }
+  #dock .kingdoms { flex-direction: column; width: 84px; flex: none; }
+  #dock .tank { width: auto; flex: 1; min-width: 0; }
 }

@@ -4,10 +4,12 @@ import { label, planOf, toHash } from '../genome/genome';
 import { category, draw } from '../genome/collection';
 import { specimenName } from '../genome/names';
 import type { Pacer, Tier } from '../render/pacer';
-import { variants, layoutOf, saveTank, slots, specimenURL } from './catalog';
+import {
+  evolves, layoutOf, layouts, photograph, places, rememberTwin, saveTank, slots, specimenURL, tankName, twinOf, visit,
+} from './catalog';
 import { limits, type colony } from './grazers/colony';
 import { library } from './atlas';
-import { fishNames, titles, type Plate } from './plates';
+import { fishNames, type Plate } from './plates';
 import { setScreen } from './backdrop';
 import { screenNames, screenOf, screens, type Screen } from './screens';
 import type { Animal, viewfinder } from './view';
@@ -28,6 +30,7 @@ const icons = {
   dusk: 'M3 15h18M6 19h12M7 15a5 5 0 0 1 10 0M12 4v2M3 8l2 2m14 0 2-2',
   night: 'M20 14a9 9 0 0 1-10-11 9 9 0 1 0 10 11Z',
   reset: 'M4 10a8.3 8.3 0 1 1 1 6M4 4v6h6',
+  more: 'M3.8 12a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0-2.4 0M10.8 12a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0-2.4 0M17.8 12a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0-2.4 0',
   frame: 'M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5M8 12h8',
   full: 'M4 9V4h5M4 4l5 5m6-5h5v5m0-5-5 5m5 6v5h-5m5 0-5-5m-6 5H4v-5m0 5 5-5',
   fish: 'M3 12C8 5 14 6 18 11l4-3v8l-4-3C14 18 8 19 3 12ZM8 12h.2',
@@ -66,8 +69,44 @@ export function controls(
     typeof a.kind === 'string' ? a.specimen?.name ?? species[a.kind] : specimenName(a.genome, planOf(a.genome), category(a.genome));
   const bar = document.createElement('nav');
   bar.id = 'waterline';
-  bar.setAttribute('aria-label', 'Aquarium');
-  document.body.append(bar);
+  bar.setAttribute('aria-label', tr('Tools', 'Strumenti'));
+  const scape = layoutOf(q);
+  const alien = evolves(scape) && q.has('alien');
+  if (alien) rememberTwin(scape);
+  // Wayfinding: the two places above, the tanks and their twins below.
+  const doors = places('aquarium', () => location.assign(specimenURL()));
+  const top = document.createElement('nav');
+  top.id = 'places';
+  top.setAttribute('aria-label', 'Vita Ignota');
+  top.append(doors);
+  const sign = document.createElement('h1');
+  sign.id = 'tank-name';
+  sign.textContent = tankName(scape, alien);
+  const dock = document.createElement('nav');
+  dock.id = 'dock';
+  dock.setAttribute('aria-label', tr('Aquariums', 'Acquari'));
+  const kingdoms = document.createElement('div');
+  kingdoms.className = 'kingdoms';
+  for (const wild of [false, true]) {
+    const b = document.createElement('button');
+    b.dataset.kingdom = wild ? 'ignota' : 'nature';
+    b.textContent = wild ? 'Ignota' : tr('Nature', 'Natura');
+    if (wild === alien) b.setAttribute('aria-current', 'true');
+    else b.onclick = () => visit(url, wild ? twinOf(scape) : scape, wild);
+    kingdoms.append(b);
+  }
+  dock.append(kingdoms);
+  for (const layout of layouts) {
+    const b = document.createElement('button');
+    b.className = 'tank';
+    b.dataset.tank = layout;
+    const src = import.meta.env.BASE_URL + 'aquarium/thumb-' + photograph(layout, alien) + '.jpg';
+    b.innerHTML = '<img src="' + src + '" alt="" width="360" height="180" draggable="false"/><em>' + tankName(layout, alien) + '</em>';
+    if (layout === scape) b.setAttribute('aria-current', 'true');
+    b.onclick = () => (layout === scape ? switchTo('front') : visit(url, layout, alien));
+    dock.append(b);
+  }
+  document.body.append(top, sign, bar, dock);
   const panel = document.createElement('section');
   panel.id = 'population';
   panel.hidden = true;
@@ -76,6 +115,10 @@ export function controls(
   optics.id = 'optics';
   optics.hidden = true;
   document.body.append(optics);
+  const extras = document.createElement('section');
+  extras.id = 'extras';
+  extras.hidden = true;
+  document.body.append(extras);
   const edit = (key: string, value: string) => {
     q.set(key, value);
     history.replaceState(null, '', url);
@@ -95,74 +138,86 @@ export function controls(
     parent.append(b);
     return b;
   }
-  action('back', tr('Specimen', 'Esemplare'), () => location.assign(specimenURL()));
+  // A tool of the rail carries its name under the drawing.
+  const tool = (key: keyof typeof icons, name: string, text: string, fn: () => void) => {
+    const b = action(key, text, fn);
+    b.innerHTML += '<span>' + name + '</span>';
+    return b;
+  };
   function browse(page: 'gallery' | 'atlas') {
     toggle(false);
     open(false);
     library(url, page, show);
   }
-  const album = action('album', tr('Aquariums', 'Vasche'), () => browse('gallery'));
-  album.id = 'aquariums';
-  const scape = layoutOf(q);
-  const tankName = scape !== 'reef' && q.has('alien') ? variants[scape] : titles[scape];
-  album.innerHTML += '<em>' + tankName + '</em>';
-  const atlas = action('leaf', tr('Natural history', 'Indice naturale'), () => browse('atlas'));
-  atlas.id = 'index-control';
-  const pop = action('fish', tr('Population and quality', 'Popolazione e qualità'), () => open(!!panel.hidden));
+  const pop = tool('fish', tr('Fish', 'Pesci'), tr('Population and quality', 'Popolazione e qualità'), () => open(!!panel.hidden));
   pop.id = 'fish-control';
   pop.setAttribute('aria-controls', panel.id);
   function open(on: boolean) {
     if (on) cameraMenu(false);
+    more(false);
     panel.hidden = !on;
     pop.setAttribute('aria-expanded', String(on));
   }
-  open(false);
-  const size = document.createElement('output');
-  pop.append(size);
   const enter = () => {
     toggle(false);
     open(false);
     view.dive();
   };
-  const lens = action('cube', tr('Views and backgrounds', 'Viste e sfondi'), () => cameraMenu(!!optics.hidden));
+  const lens = tool('cube', tr('View', 'Vista'), tr('Views and backgrounds', 'Viste e sfondi'), () => cameraMenu(!!optics.hidden));
   lens.id = 'camera-menu';
   lens.setAttribute('aria-controls', optics.id);
-  const eyes = action('eye', tr('Fish view (F)', 'Occhi del pesce (F)'), enter);
-  eyes.id = 'fish-view';
+  const rideLabel = tr('Fish view (F)', 'Occhi del pesce (F)');
+  let shoalless = false;
   const days = ['light', 'dusk', 'night'] as const;
-  const sun = action(days[lights], tr('Light', 'Luce'), () => {
+  const lamp = tr('Light', 'Luce');
+  const sun = tool(days[lights], lamp, lamp, () => {
     lights = (lights + 1) % 3;
     illuminate(lights);
-    sun.innerHTML = svg(days[lights]);
+    sun.innerHTML = svg(days[lights]) + '<span>' + lamp + '</span>';
     edit('light', String(lights));
   });
+  sun.id = 'lamp';
+  const atlas = tool('leaf', tr('Index', 'Indice'), tr('Natural history', 'Indice naturale'), () => browse('atlas'));
+  atlas.id = 'index-control';
+  const rest = tool('more', tr('More', 'Altro'), tr('More', 'Altro'), () => more(!!extras.hidden));
+  rest.id = 'more';
+  rest.setAttribute('aria-controls', extras.id);
+  function more(on: boolean) {
+    if (on) {
+      open(false);
+      cameraMenu(false);
+    }
+    extras.hidden = !on;
+    rest.setAttribute('aria-expanded', String(on));
+  }
+  const word = (b: HTMLElement, key: keyof typeof icons, text = b.title) => (b.innerHTML = svg(key) + '<span>' + text + '</span>');
   let playing = false;
-  const play = action('explore', tr('Tour', 'Esplora'), () => toggle(!playing));
+  const play = action('explore', tr('Tour', 'Esplora'), () => toggle(!playing), extras);
   play.id = 'tour';
   function toggle(on: boolean) {
     playing = on;
     tour(on);
     play.setAttribute('aria-pressed', String(on));
-    play.innerHTML = svg(on ? 'stop' : 'explore');
+    word(play, on ? 'stop' : 'explore');
     if (on) {
+      more(false);
       view.reset();
       open(false);
     }
   }
   const resetLabel = tr('Reset camera (R)', 'Reimposta camera (R)');
-  const whole = action('reset', resetLabel, () => switchTo('front'));
+  const whole = tool('frame', tr('Whole', 'Intera'), resetLabel, () => switchTo('front'));
   whole.id = 'whole';
   whole.setAttribute('aria-keyshortcuts', 'R 0');
-  whole.innerHTML += '<span>Reset</span>';
   const link = action('link', tr('Copy aquarium link', 'Copia link alla vasca'), async () => {
     try {
       await navigator.clipboard.writeText(url.href);
-      link.innerHTML = svg('check');
-      setTimeout(() => (link.innerHTML = svg('link')), 1300);
+      word(link, 'check');
+      setTimeout(() => word(link, 'link'), 1300);
     } catch {
       window.prompt(link.title, url.href);
     }
-  });
+  }, extras);
   const expand = action('full', tr('Full screen', 'Schermo intero'), async () => {
     try {
       if (document.fullscreenElement) await document.exitFullscreen();
@@ -171,25 +226,10 @@ export function controls(
     } catch {
       document.body.classList.add('immersed');
     }
-  });
-  // On compact screens keep the 44 px targets and move secondary
-  // functions into the population drawer.
-  const overflow = document.createElement('div');
-  overflow.id = 'tank-options';
-  const layoutBar = () => {
-    const narrow = innerWidth < 545;
-    if (narrow) {
-      panel.append(overflow);
-      overflow.append(play, link, expand);
-      if (innerWidth < 389) overflow.prepend(sun);
-      else bar.insertBefore(sun, whole);
-    } else {
-      bar.insertBefore(sun, whole);
-      bar.insertBefore(play, whole);
-      bar.append(link, expand);
-      overflow.remove();
-    }
-  };
+  }, extras);
+  word(play, 'explore');
+  word(link, 'link');
+  word(expand, 'full');
   const tag = document.createElement('div');
   document.body.append(tag);
   const caption = action(
@@ -203,7 +243,7 @@ export function controls(
     },
     tag
   );
-  const dive = action('eye', eyes.title, enter, tag);
+  const dive = action('eye', rideLabel, enter, tag);
   dive.id = 'onboard';
   const auto = action('fish', tr('Swim with the school (Space)', 'Nuoto automatico (Spazio)'), () => view.release(), tag);
   auto.id = 'schooling';
@@ -228,7 +268,7 @@ export function controls(
     if (mode === 'free') view.explore();
     if (mode === 'pov' && view.mode !== 'pov') {
       if (view.pilot.free) view.surface();
-      if (!eyes.disabled) view.dive();
+      if (!shoalless) view.dive();
     }
   }
   const modes = document.createElement('div');
@@ -313,21 +353,23 @@ export function controls(
   function reflectMode() {
     for (const el of modes.querySelectorAll('button')) {
       el.setAttribute('aria-pressed', String(el.dataset.mode === view.mode));
-      if (el.dataset.mode === 'pov') el.disabled = eyes.disabled;
+      if (el.dataset.mode === 'pov') el.disabled = shoalless;
     }
-    lens.setAttribute('aria-pressed', String(view.mode === 'orbit'));
     scale.value = (view.pilot.active ? view.pilot.power : view.zoom).toFixed(1) + '×';
   }
   function cameraMenu(on: boolean) {
     if (on) {
       toggle(false);
       open(false);
+      more(false);
       reflectMode();
     }
     optics.hidden = !on;
     for (const button of [lens, adjust]) button.setAttribute('aria-expanded', String(on));
   }
   cameraMenu(false);
+  open(false);
+  const reflectHome = () => (whole.hidden = view.home);
   function select(a?: Animal, inside = false, manual = false, plate?: Plate) {
     document.body.classList.toggle('submerged', inside);
     tag.hidden = !a && !plate && !inside;
@@ -358,7 +400,7 @@ export function controls(
       ? tr('Swim with the school (Space)', 'Nuoto automatico (Spazio)')
       : tr('Take control (Space)', 'Guida (Spazio)');
     auto.setAttribute('aria-label', auto.title);
-    caption.title = inside ? tr('Follow (Esc)', 'Segui (Esc)') : natural ? eyes.title : label(a.genome);
+    caption.title = inside ? tr('Follow (Esc)', 'Segui (Esc)') : natural ? rideLabel : label(a.genome);
     caption.setAttribute('aria-label', name(a) + ' · ' + caption.title);
     caption.innerHTML = (inside ? svg('back') : '') + '<em>' + name(a) + '</em>' + (natural || inside ? '' : svg('next'));
   }
@@ -393,8 +435,7 @@ export function controls(
   const total = panel.querySelector<HTMLElement>('#total')!;
   function amount(n: number) {
     count = Math.min(300, Math.max(0, n));
-    eyes.disabled = count === 0 && !residents.some((r) => r.genome.plan.pisces);
-    size.textContent = String(count);
+    shoalless = count === 0 && !residents.some((r) => r.genome.plan.pisces);
     total.textContent = count + ' / 300';
     input.value = String(count);
     setCount(count);
@@ -485,6 +526,7 @@ export function controls(
   reflectTier();
   const rate = panel.querySelector<HTMLElement>('#rate')!;
   window.setInterval(() => {
+    reflectHome();
     if (!optics.hidden) reflectMode();
     if (!panel.hidden)
       rate.textContent = Math.round(pacer().state.fps) + ' fps · ' + Math.round(pacer().state.scale * 100) + '%';
@@ -531,21 +573,20 @@ export function controls(
     );
     panel.append(line);
   });
-  layoutBar();
-  addEventListener('resize', layoutBar);
   let timer = 0;
+  const chrome = [top, dock, bar, tag];
   function wake() {
     document.body.classList.remove('immersed');
     clearTimeout(timer);
-    timer = window.setTimeout(() => {
-      if (
-        panel.hidden &&
-        optics.hidden &&
-        !bar.matches(':hover,:has(:focus-visible)') &&
-        !tag.matches(':hover,:has(:focus-visible)')
-      )
-        document.body.classList.add('immersed');
-    }, 4300);
+    // The way around stays long enough to be read. A film, a dive or full screen clears it sooner.
+    const watching = playing || view.pilot.active || !!document.fullscreenElement;
+    timer = window.setTimeout(
+      () => {
+        if (panel.hidden && optics.hidden && extras.hidden && !chrome.some((el) => el.matches(':hover,:has(:focus-visible)')))
+          document.body.classList.add('immersed');
+      },
+      watching ? 4300 : 14000
+    );
   }
   for (const event of ['wheel', 'keydown', 'focusin']) window.addEventListener(event, wake, { passive: true });
   window.addEventListener(
@@ -568,10 +609,11 @@ export function controls(
         }
       }
       if (view.pilot.active || !(e.target as Element).matches('canvas')) return;
-      // A tap on the sleeping toolbar or outside the panel should not
-      // simultaneously pick a fish under the finger.
-      if (!panel.hidden || (asleep && (e.clientY > innerHeight - 74 || e.clientY < 74))) {
+      // The tap that brings the controls back does nothing else.
+      if (asleep && e.pointerType === 'touch') view.wake();
+      if (!panel.hidden || !extras.hidden) {
         open(false);
+        more(false);
         e.stopPropagation();
         return;
       }
@@ -611,7 +653,7 @@ export function controls(
       browse('atlas');
       return;
     }
-    if (!e.repeat && e.code === 'KeyF' && !eyes.disabled) {
+    if (!e.repeat && e.code === 'KeyF' && !shoalless) {
       if (view.pilot.free) switchTo('pov');
       else enter();
       return;
@@ -628,8 +670,10 @@ export function controls(
       return;
     }
     if (e.key === 'Escape') {
-      if (!panel.hidden) open(false);
-      else whole.click();
+      if (!panel.hidden || !extras.hidden) {
+        open(false);
+        more(false);
+      } else whole.click();
     }
     if (e.key === '0') whole.click();
   });

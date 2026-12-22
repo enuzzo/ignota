@@ -292,6 +292,7 @@ export function viewfinder(
   }
   const fingers = new Map<number, Vector2>();
   let start: Vector2 | undefined;
+  let waking = false;
   let panning = false;
   const pinch = () => {
     const [a, b] = fingers.values();
@@ -347,12 +348,14 @@ export function viewfinder(
   canvas.onpointerup = (e) => {
     if (orbit.active) canvas.style.cursor = 'grab';
     fingers.delete(e.pointerId);
-    if (start) tap(e.clientX, e.clientY);
+    if (start && !waking) tap(e.clientX, e.clientY);
     start = undefined;
+    waking = false;
   };
   canvas.onpointercancel = (e) => {
     fingers.delete(e.pointerId);
     start = undefined;
+    waking = false;
   };
   canvas.onlostpointercapture = canvas.onpointercancel;
   canvas.oncontextmenu = (e) => e.preventDefault();
@@ -395,6 +398,14 @@ export function viewfinder(
     },
     magnify,
     inspect,
+    /** The next tap only brings the controls back. A drag still moves the camera. */
+    wake() {
+      waking = true;
+    },
+    /** The whole tank from the front, with nothing selected. */
+    get home() {
+      return mode() === 'front' && !tracking && !moving && target <= 1.01;
+    },
     get moving() {
       return moving;
     },

@@ -632,3 +632,12 @@ archive checksum. Any scan failure or finding stops the deployment.
   a wake in bioluminescent plankton (needs several seconds to read, most loads are shorter).
 - Checked in Chromium on WebGPU and WebGL2, desktop and 390 px, fast and throttled (4x CPU, 4 Mbit/s),
   and the gallery in WebKit. About 60 frames a second during the handover on M4 Max. No physical phone.
+
+### 2026-12-22 | Two places, one row of tanks, one switch for the twins
+
+- The owner found the way around hard to understand. Name the places first: a specimen, four tanks, and an Ignota twin for three of them. Give each move one control that is always in the same spot: the `Specimen / Aquariums` switch at the top, the photographs of the tanks at the bottom, `Nature / Ignota` beside them.
+- Compared with a map of all seven tanks (it covers more of the picture, and the photographs become too small on a phone) and with side arrows (two tanks out of three are more than one step away). The clickable prototypes are on the owner's review page.
+- The reef has no twin. Keep it in both rows, and let Ignota lead from the reef to the last nocturnal tank, rather than show a disabled control.
+- The Aquariums button enters the last tank directly. The gallery was a second choice before seeing any water, and its photographs are now in the dock.
+- Move the tools of the tank to a named rail at the right, where the specimen has its own. Drop the second eye, which repeated the Fish view, and the back arrow and grid, which the switch and the dock replace.
+- Links to the gallery and the index now follow the browser's language, as the tank does. They were always Italian.

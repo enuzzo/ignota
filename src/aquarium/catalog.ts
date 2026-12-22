@@ -9,9 +9,14 @@ export function layoutOf(query: URLSearchParams): Layout {
   const old = !query.has('scape') && (query.has('stock') || ['spawn', 'fish', 'light'].every((k) => query.has(k)));
   return layouts.find((id) => query.get('scape') === id) ?? (old ? 'reef' : 'iwagumi');
 }
+export const titles: Record<Layout, string> = { iwagumi: 'Iwagumi', ryuboku: 'Ryuboku', sanzon: 'Sanzon', reef: 'Corallium' };
 export const variants = { iwagumi: 'Selene', ryuboku: 'Nemea', sanzon: 'Vespera' };
 const fields = ['alien', 'species', 'fish', 'stock', 'light', 'spawn', 'scape', 'bg', 'shrimp', 'snails'];
 const lensFields = ['tour', 'follow', 'pov', 'focus', 'atlas', 'gallery', 'view', 'screens', 'individual'];
+
+export const evolves = (layout: Layout): layout is Fresh => layout !== 'reef';
+export const tankName = (layout: Layout, alien: boolean) => (alien && evolves(layout) ? variants[layout] : titles[layout]);
+export const photograph = (layout: Layout, alien: boolean) => (alien && evolves(layout) ? 'alien-' : '') + layout;
 
 const key = (layout: Layout, alien: boolean) => storageNamespace + '.' + layout + (alien ? '.alien' : '');
 const keyOf = (state: URLSearchParams) => key(layoutOf(state), state.has('alien'));
@@ -40,6 +45,51 @@ export function changeLayout(from: URL, layout: Layout, alien = from.searchParam
   else url.searchParams.delete('alien');
   url.searchParams.set('scape', layout);
   return url;
+}
+
+// The reef has no twin. From there, Ignota leads to the last nocturnal tank seen.
+const lastTwin = storageNamespace + '.twin';
+export function twinOf(layout: Layout): Fresh {
+  if (evolves(layout)) return layout;
+  try {
+    const last = localStorage.getItem(lastTwin) as Layout;
+    if (layouts.includes(last) && evolves(last)) return last;
+  } catch {
+    /* Private browser */
+  }
+  return 'iwagumi';
+}
+export function rememberTwin(layout: Layout) {
+  try {
+    localStorage.setItem(lastTwin, layout);
+  } catch {
+    /* Private browser */
+  }
+}
+export function visit(from: URL, layout: Layout, alien: boolean) {
+  const url = changeLayout(from, layout, alien);
+  saveTank(url);
+  location.assign(url);
+}
+
+// The two places. The same switch sits in the same spot on every screen.
+export function places(here: 'specimen' | 'aquarium', travel: () => void) {
+  const italian = navigator.language.startsWith('it');
+  const box = document.createElement('div');
+  box.className = 'places';
+  const doors = [
+    ['specimen', 'to-specimen', italian ? 'Esemplare' : 'Specimen', 'M3 13c4-7 12-7 16 0-4 6-12 6-16 0ZM19 13l3-3v6zM8 11.5h.1M10 8.5l3-3 2 4'],
+    ['aquarium', 'enter-tank', italian ? 'Acquari' : 'Aquariums', 'M3 4v16h18V4M3 8.5c3-2.2 6 2.2 9 0s6 2.2 9 0M8 14.5c2-2.5 5-2.5 7 0-2 2.5-5 2.5-7 0Zm7 0 2-1.5v3z'],
+  ] as const;
+  for (const [place, id, name, path] of doors) {
+    const b = document.createElement('button');
+    b.id = id;
+    b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + path + '"/></svg><span>' + name + '</span>';
+    if (place === here) b.setAttribute('aria-current', 'page');
+    else b.onclick = travel;
+    box.append(b);
+  }
+  return box;
 }
 
 // Aquarium links carry the whole population. A link opened for viewing
@@ -95,17 +145,12 @@ export function specimenURL(genome?: Genome) {
 }
 
 export function aquariumLink(current: () => Genome) {
-  const enter = document.getElementById('enter-tank')!;
+  const entry = document.getElementById('tank-entry')!;
   const add = document.getElementById('stock-tank') as HTMLButtonElement;
   const italian = navigator.language.startsWith('it');
-  const title = italian ? 'Acquari' : 'Aquariums';
-  enter.querySelector('span')!.textContent = enter.title = title;
-  enter.parentElement!.setAttribute('aria-label', title);
-  enter.onclick = () => {
-    const gallery = tankURL();
-    gallery.searchParams.set('gallery', '');
-    location.assign(gallery);
-  };
+  // Straight to the glass: the last tank, or the first one on a first visit.
+  entry.prepend(places('specimen', () => location.assign(tankURL())));
+  entry.setAttribute('aria-label', 'Vita Ignota');
   add.onclick = () => {
     const url = tankURL(current());
     saveTank(url);

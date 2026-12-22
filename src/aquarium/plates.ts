@@ -3,7 +3,6 @@ import type { Layout } from './catalog';
 import type { Kind } from './grazers/walk';
 import type { Tetra } from './anatomy';
 
-export const titles: Record<Layout,string> = {iwagumi:'Iwagumi', ryuboku:'Ryuboku', sanzon:'Sanzon', reef:'Corallium'};
 export const fishNames: Record<Tetra,string> = {
   cardinal:'Paracheirodon axelrodi',
   rummy:'Petitella bleheri',

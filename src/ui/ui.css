@@ -385,21 +385,45 @@ body.full #full .out { display: inline; }
   #readout .wide { display: none; }
 }
 
-#tank-entry {
-  top: 50%; transform: translateY(-50%); left: var(--m); display: flex; align-items: center;
-  color: #fffaf0; background: #09101abb; border: 1px solid #ffffff54;
+/* Two places, one switch. It keeps the same spot over the specimen and over the tanks. */
+:root { --door: 20px; }
+.places { display: flex; color: #fffaf0; background: #080f18e6; border: 1px solid #ffffff5c; }
+.places button { display: flex; align-items: center; justify-content: center; gap: 9px; height: 44px; padding: 0 17px; font: 13px var(--mono); }
+.places button + button { border-left: 1px solid #ffffff3d; }
+.places svg, #stock-tank svg { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.45; stroke-linejoin: round; stroke-linecap: round; }
+.places [aria-current] { color: #ffa384; background: #ff784333; cursor: default; }
+#tank-entry, #places { top: max(var(--door), env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); }
+#tank-entry { z-index: 1; }
+#stock-tank {
+  position: absolute; left: calc(100% + 8px); top: 0; width: 46px; height: 46px; color: #ffa384;
+  background: #080f18e6; border: 1px solid #ffffff5c;
 }
-#tank-entry button { min-width: 44px; height: 44px; }
-#enter-tank { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 11px; }
-#enter-tank svg { width: 27px; fill: none; stroke: currentColor; stroke-width: 1.45; stroke-linejoin: round; stroke-linecap: round; }
-#enter-tank .swimmer { stroke: #ff8561; }
-#enter-tank span { font-size: 12px; }
-#stock-tank { border-left: 1px solid #ffffff47; color: #ff987b; font-size: 21px; }
+#stock-tank:not([hidden]) { display: grid; place-items: center; }
 #stock-tank:disabled { opacity: .45; }
-#tank-entry button:hover { background: #fff2; }
-@media (max-width: 900px) {
-  #tank-entry { flex-direction: column; }
-  #enter-tank { flex-direction: column; gap: 2px; height: 55px; padding: 0 6px; }
-  #enter-tank span { font-size: 10px; }
-  #stock-tank { width: 100%; border-left: none; border-top: 1px solid #ffffff47; }
+@media (hover: hover) { .places button:not([aria-current]):hover, #stock-tank:not(:disabled):hover { background: #24303a; } }
+
+/* The specimen's name leaves room for the switch. */
+@media (min-width: 1001px) { #label { max-width: calc(50vw - var(--m) - 190px); } }
+@media (min-width: 641px) and (max-width: 1000px), (min-width: 641px) and (max-height: 690px) {
+  :root { --door: 8px; }
+  #readout .wide { display: none; }
+  #label, #label:has(#tag[aria-expanded=true]) { top: 58px; }
+}
+@media (max-width: 640px) {
+  :root { --door: 12px; }
+  #readout { top: calc(max(var(--door), env(safe-area-inset-top)) + 54px); }
+  #label, #label:has(#tag[aria-expanded=true]) { top: calc(max(var(--door), env(safe-area-inset-top)) + 72px); }
+}
+@media (max-width: 360px) {
+  .places button { padding: 0 12px; gap: 7px; }
+  #tank-entry { left: 10px; transform: none; }
+}
+@media (max-width: 640px) and (max-height: 480px) {
+  #tank-entry { top: auto; bottom: 72px; left: 14px; transform: none; }
+  #readout { top: 8px; }
+  #label { top: 56px; }
+}
+@media (max-width: 560px) and (max-height: 480px) {
+  #readout { top: 62px; }
+  #label { top: 78px; }
 }

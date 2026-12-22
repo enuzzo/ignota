@@ -84,7 +84,7 @@ try {
     const load = async (extra = '') => {
       await page.goto(new URL('?aquarium&scape=' + layout + '&tier=high' + (alien ? '&alien' : '') + extra, url).href, { waitUntil: 'domcontentloaded' });
       await page.waitForFunction(() => window.__ignota?.view, null, { timeout: 18000 });
-      await page.addStyleTag({ content: '#waterline,#animal,#debug{display:none!important}' });
+      await page.addStyleTag({ content: '#places,#tank-name,#dock,#waterline,#animal,#debug,.version{display:none!important}' });
       await wait(1180);
     };
     await load();

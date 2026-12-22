@@ -12,17 +12,17 @@
 #aquatic-atlas[data-page="gallery"] .volume { width: min(94vw, max(842px, 151dvh), 1720px); }
 #aquatic-atlas header, #aquatic-atlas .legend, #aquatic-atlas nav:not([hidden]) { display: flex; align-items: center; }
 #aquatic-atlas header { min-height: 52px; margin-bottom: clamp(12px, 2.6vh, 30px); border-bottom: 1px solid #e5eae32d; }
-#aquatic-atlas h1 { font: 400 14px/1.3 var(--mono); margin: 0 auto 0 0; letter-spacing: .23em; }
+#aquatic-atlas h1 { font: italic 400 30px/1.1 var(--serif); margin: 0 auto 0 0; }
 #aquatic-atlas button { min-height: 44px; touch-action: manipulation; }
-#aquatic-atlas header button, #aquatic-atlas nav button {
-  font: 400 11px var(--mono); letter-spacing: .12em; text-transform: uppercase;
+#aquatic-atlas header > button, #aquatic-atlas nav button {
+  font: 400 12px var(--mono);
 }
 #aquatic-atlas .other { padding: 0 14px; }
 #aquatic-atlas .leave { width: 44px; display: grid; place-items: center; margin-right: -8px; }
 #aquatic-atlas svg { width: 21px; height: 21px; stroke: currentColor; fill: none; stroke-width: 1.4; }
 #aquatic-atlas nav { gap: 4px 20px; flex-wrap: wrap; margin-top: -16px; padding: 0 0 16px; }
 #aquatic-atlas nav button { color: var(--hint); }
-#aquatic-atlas nav button[aria-pressed=true], #aquatic-atlas header button:hover,
+#aquatic-atlas nav button[aria-pressed=true], #aquatic-atlas header > button:hover,
 #aquatic-atlas nav button:hover, #aquatic-atlas button.print:hover svg, #aquatic-atlas button.print:hover small,
 #aquatic-atlas button[aria-current=true] small { color: var(--accent); }
 #aquatic-atlas[data-page="screens"] button[aria-current=true] img { outline: 1px solid var(--accent); outline-offset: 2px; }
@@ -66,16 +66,24 @@
   #aquatic-atlas[data-page="atlas"] em { font-size: 21px; overflow-wrap: anywhere; }
   #aquatic-atlas[data-page="atlas"] .legend svg,#aquatic-atlas[data-page="atlas"] .legend small { display: none; }
   #aquatic-atlas nav { padding-bottom: 9px; column-gap: 14px; }
-  #aquatic-atlas header button, #aquatic-atlas nav button { font-size: 10px; letter-spacing: .08em; }
 }
 @media (max-width: 379px) {
   #aquatic-atlas[data-page="atlas"] .plates { grid-template-columns: 1fr; }
 }
 
-@media (min-width: 681px) {
-  #aquatic-atlas[data-page="gallery"] .print:nth-child(3):last-child {
-    grid-column: 1 / -1;
-    width: calc(50% - 1.2vw);
-    justify-self: center;
-  }
+/* The gallery: one column per kingdom, twins side by side at every width. */
+#aquatic-atlas .places { margin-right: auto; background: none; }
+#aquatic-atlas .places button { min-height: 0; }
+#aquatic-atlas[data-page="gallery"] h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; }
+#aquatic-atlas[data-page="gallery"] header { padding-bottom: 12px; }
+#aquatic-atlas h2 { font: 400 13px var(--mono); margin: 0; }
+#aquatic-atlas h2 + .print { grid-column: 1; }
+#aquatic-atlas [hidden] { display: none; }
+@media (max-width: 680px) {
+  #aquatic-atlas[data-page="gallery"] .plates { grid-template-columns: 1fr 1fr; gap: 18px 10px; }
+  #aquatic-atlas[data-page="gallery"] .print img { aspect-ratio: 1.25; }
+  #aquatic-atlas[data-page="gallery"] .legend :is(small, svg) { display: none; }
+  #aquatic-atlas[data-page="gallery"] .legend > span > span { display: none; }
+  #aquatic-atlas .places button { padding: 0 12px; font-size: 12px; letter-spacing: 0; }
+  #aquatic-atlas[data-page="gallery"] .other { padding: 0 0 0 10px; text-align: right; }
 }

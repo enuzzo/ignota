@@ -1,6 +1,6 @@
 # Aquarium
 
-Launch with `npm run dev` and open `/?aquarium`. The specimen finder stays at the root. Its Aquariums button opens four natural layouts and three freshwater variants. The adjacent plus adds the current aquatic genome to the active tank. The bottom fish control sets the number of fish (0 through 300), recombines them, changes the quality setting and manages six additional aquatic residents. Each resident can be followed or removed. The selected resident label opens its original specimen link.
+Launch with `npm run dev` and open `/?aquarium`. The specimen finder stays at the root. Its Aquariums button opens the last tank visited, or Iwagumi the first time. The tank with a plus beside it adds the current aquatic genome to the active tank. The Fish tool sets the number of fish (0 through 300), recombines them, changes the quality setting and manages six additional aquatic residents. Each resident can be followed or removed. The selected resident label opens its original specimen link.
 
 Freshwater tanks start with eight Crystal Red shrimp and four ramshorn snails. The population panel changes their counts independently (0 to 24 and 0 to 12). Press the animal label to cycle between individuals. The [modelling notes](AQUARIUM-GRAZERS.md) track the remaining anatomy work.
 
@@ -27,6 +27,25 @@ The URL records the layout, variant, species, fish count, shrimp and snail count
 | Macro tour | `?aquarium&scape=reef&fish=18&tour` |
 | Empty reef at night on the fallback | `?aquarium&scape=reef&fish=0&stock=&light=2&webgl` |
 
+## Finding the way
+
+There are two places, a specimen and the aquariums. Four tanks stand in the aquariums, and three of them have an Ignota twin.
+
+| Move | Control | Where |
+| --- | --- | --- |
+| Specimen to aquariums and back | `Specimen / Aquariums` switch | Top centre, the same on the specimen, the tank and the gallery |
+| Tank to tank | A row of four photographs with their names | The dock at the bottom of the tank |
+| Natural to Ignota | `Nature / Ignota` switch | In the dock, before the photographs |
+
+- Each move is one click or tap from the specimen or the front of a tank. Inside a fish or in the free camera, the arrow at the top comes back to the glass first.
+- In Ignota the row shows the twins. The reef has none, so it stays in the row as itself. From the reef, Ignota opens the last nocturnal tank visited (Selene the first time), so no control is ever dead.
+- Tools for the current tank sit in a rail at the right with their names: Fish, View, Light, Index and More (tour, link, full screen). Whole appears only when the camera or the selection has left the opening view.
+- The controls fade after 14 seconds without input, 4.3 while a tour, a dive or full screen is on. The tap that brings them back on a touch screen does nothing else.
+- The gallery and the field plates remain at their links. The gallery pairs each natural tank with its twin.
+- The dock uses `public/aquarium/thumb-*.jpg`, 360 px wide. After a new photograph of a tank: `magick <id>.jpg -resize 360x180 -strip -quality 80 thumb-<id>.jpg`.
+
+`src/aquarium/catalog.ts` holds the switch (`places`), the names and the travel between tanks. `controls.ts` builds the dock and the rail.
+
 ## Communities and individual fish
 
 | Layout | Starting fish | Main and accompanying groups |
@@ -42,13 +61,13 @@ The [field guide](AQUARIUM-SPECIES.md) lists thirty additional profiles. Choose 
 
 ## Freshwater variants
 
-The gallery has two shelves, Earth and Ignota. The latter holds Selene (Iwagumi), Nemea (Ryuboku) and Vespera (Sanzon). The planting maps and the open swimming lanes anchor the three compositions. Selene has nested mineral sails, Nemea has ribs among the roots and Vespera has an open stone whorl. Each nocturnal tank carries three lineages. At default settings, individuals 1, 4 and 6 represent the three groups. Try `?aquarium&scape=ryuboku&alien&follow=4`. Overlapping sheets, twisted ribbons and branching thalli share the circulating velocity field with the carpet. Their veins and margins emit light directly from the moving tissue. Emission follows the mineral seams, leaf structure, shell pigment and fin rays. The original field index records the natural ancestors. Each variant has its own saved population, lamp and backdrop. The reef has no nocturnal variant.
+The Ignota twins are Selene (Iwagumi), Nemea (Ryuboku) and Vespera (Sanzon). The planting maps and the open swimming lanes anchor the three compositions. Selene has nested mineral sails, Nemea has ribs among the roots and Vespera has an open stone whorl. Each nocturnal tank carries three lineages. At default settings, individuals 1, 4 and 6 represent the three groups. Try `?aquarium&scape=ryuboku&alien&follow=4`. Overlapping sheets, twisted ribbons and branching thalli share the circulating velocity field with the carpet. Their veins and margins emit light directly from the moving tissue. Emission follows the mineral seams, leaf structure, shell pigment and fin rays. The original field index records the natural ancestors. Each variant has its own saved population, lamp and backdrop. The reef has no nocturnal variant.
 
 Run `node tools/aquarium-plates.mjs http://localhost:4286/ --alien` against the development server to photograph the three variants and their screens. Run `npm run bench -- --auto --scape ryuboku --fish 300 --alien --view orbit --spin` to measure a continuous drag across the waterline.
 
 ## Cameras and controls
 
-The cube opens the camera and backdrop controls. A wheel, trackpad, pinch, + or - works in all four modes. The menu includes zoom controls and a saved sensitivity for looking around underwater. The grid beside the backdrop name opens seven photographs of one frozen frame. Background choices are `natural`, `midnight`, `pelagic`, `opal`, `jade`, `tea` and `basalt`. A separate lamp selects daylight, dusk or night.
+The View tool opens the camera and backdrop controls. A wheel, trackpad, pinch, + or - works in all four modes. The menu includes zoom controls and a saved sensitivity for looking around underwater. The grid beside the backdrop name opens seven photographs of one frozen frame. Background choices are `natural`, `midnight`, `pelagic`, `opal`, `jade`, `tea` and `basalt`. A separate lamp selects daylight, dusk or night.
 
 | Key | View | Mouse or touch |
 | --- | --- | --- |
@@ -60,7 +79,7 @@ The cube opens the camera and backdrop controls. A wheel, trackpad, pinch, + or 
 
 Underwater, WASD or the arrows control propulsion and lateral movement. Q dives and E rises. Looking up or down while moving forward also changes depth. The left thumb drives and the right thumb looks. Pinch on the right to zoom. In a fish, Space exchanges control with the school. The viewing direction holds when the pointer reaches a screen edge. Turn rate, lens and velocity are damped in seconds. The camera retains a level horizon through a fish's banking turns. The free camera clips each small step against the terrain, glass and a solid occupancy field. It can slide along obstructions. Plant tips can brush through the lens.
 
-The front camera shifts the film plane with its projection centre fixed. Portrait initially crops to a full-height section. The orbit camera fits the cylinder swept by the tank at each elevation. Its field of view stays constant through horizontal turns at a fixed pivot and magnification. Drag angles use critically damped motion with no detents. The camera zooms optically once further approach would enter the glass. The circular arrow or R clears both the moving pivot and the zoom, including from inside the tank. Vertical glass transmits the chosen wall colour in every view. The surface mixes the reflection with light entering the critical cone. The own fish is hidden only for the final eye view. The tour alternates macro subjects and the whole tank.
+The front camera shifts the film plane with its projection centre fixed. Portrait initially crops to a full-height section. The orbit camera fits the cylinder swept by the tank at each elevation. Its field of view stays constant through horizontal turns at a fixed pivot and magnification. Drag angles use critically damped motion with no detents. The camera zooms optically once further approach would enter the glass. Whole or R clears both the moving pivot and the zoom, including from inside the tank. Vertical glass transmits the chosen wall colour in every view. The surface mixes the reflection with light entering the critical cone. The own fish is hidden only for the final eye view. The tour alternates macro subjects and the whole tank.
 
 See [aquascapes and the field index](AQUARIUM-NATURE.md) for planting, mineral and freshwater species references.
 
@@ -119,7 +138,7 @@ In the final 49-second tour, each backend held the high tier at 2304 x 1440 with
 
 ### Camera pass, 2026-12-20
 
-Run `node tools/aquarium-navigation.mjs http://localhost:4286/` to exercise the splash, specimen entry, paired backdrop photographs, filterable field index, camera controls, handoff to a swimmer, isolated browser storage and touch gestures. The test uses the real canvases and checks the active backend. Touch events and viewport changes are simulated.
+Run `node tools/aquarium-navigation.mjs http://localhost:4286/` to exercise the splash, the three moves between places, the controls at every screen size, paired backdrop photographs, filterable field index, camera controls, handoff to a swimmer, isolated browser storage and touch gestures. Add `webgpu` or `webgl2`, then `mouse` or `touch`, to run one part. The four parts can run at the same time. The test uses the real canvases and checks the active backend. Touch events and viewport changes are simulated.
 
 On the same M4 Max, the planted Ryuboku tank with 300 swimmers gave these results in the forced-tier bench. Browser frame intervals are measured in a second uncapped run. The two high-tier baselines before the camera work were 2.9 / 3.6 ms and 3.9 / 4.8 ms.
 
