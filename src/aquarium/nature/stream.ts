@@ -213,7 +213,7 @@ function integrate(f: Member, dt:number, time:number, pilot?:Pilot){
   f.drive+=((pushing?f.vigour:0)-f.drive)*(1-exp(-dt*(pushing?15:6)));
   const wantBeat=pushing ? max(m.beat*f.tempo,target*1.24/m.stride) : m.beat*(waddle?.8:.5)*f.tempo;
   const strength=pushing ? min(1,(fleeing?.98:.53)*(.8+.2*f.vigour)+.05*min(3,target)) : waddle?.36+.1*sin(time*.7+f.id):byTail?.16:oars?.09:.07;
-  f.clock.stroke(dt,min(8.5,wantBeat),strength*(1-.3*min(1,abs(f.bend))));
+  f.clock.stroke(dt,min(6.6,wantBeat),strength*(1-.3*min(1,abs(f.bend))));
   const push=m.stride*f.clock.frequency*min(1.1,1.16*f.drive);
   // Pectoral oars: a power stroke and a recovery, felt as a small surge.
   const power=positive(sin(f.fin));

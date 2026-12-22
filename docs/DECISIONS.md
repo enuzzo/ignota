@@ -692,3 +692,9 @@ archive checksum. Any scan failure or finding stops the deployment.
 - Bend long median rays less towards the tip. Turned whole, the angelfish sail folded into an S.
 - Tilt resting tetras in the picture only. Fed into the steering, the tilt made one group of eight embers swim aligned 57% of the time, over the limit of 55%.
 - M4 Max, 300 fish at 2304x1440 high and scale 1, before and after, Ryuboku, Nemea and Corallium on WebGPU and WebGL2: 60 mean fps, 0% late, 16.8 ms worst. CPU step at 300 fish, timed with the seven tanks running at once: 1.37 to 1.47 ms in Ryuboku, 2.47 to 2.54 ms in Corallium. M2 and physical mobile devices remain untested.
+
+### 2026-12-22 | A shorter wave and a calmer beat
+
+- The owner preferred the motion of the Godot tutorial. Shorten the delay along the body from 3.19-5.78 to 1.4-2.43 radians, let the tail fin trail its stalk by 0.4, let the head swing a little more, beat 22% slower with a longer stride. This reverses part of the lengthening of 2026-12-21, which had put nearly a full S on small fish. The tutorial's exact proportions were filmed too and looked stiff on detailed fish. See [One soft curve](AQUARIUM-SWIMMING.md#one-soft-curve-2026-12-22).
+- Correct the sign of the phase term in the swimming normals: flank light now follows the bend.
+- M4 Max, 300 fish at 2304x1440 high and scale 1, before and after, Ryuboku, Nemea and Corallium on WebGPU and WebGL2: 60 mean fps, 0% late, 16.8 ms worst. M2 and physical mobile devices remain untested.

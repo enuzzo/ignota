@@ -8,12 +8,12 @@ const tau = PI * 2;
 // time. A coast can fade the wave but never resets its angle or side.
 export class SwimClock {
   amplitude = .54;
-  frequency = 1.18;
+  frequency = .92;
   constructor(public phase: number) {}
 
   advance(dt: number, speed: number, drive: number, turn: number, tempo: number) {
     const cruising = 1 - exp(-max(0, speed) * .93);
-    const frequency = tempo * (.56 + 1.07 * cruising + .47 * drive + .16 * turn);
+    const frequency = tempo * (.44 + .83 * cruising + .37 * drive + .12 * turn);
     const next = this.frequency + (frequency - this.frequency) * (1 - exp(-dt * 5));
     this.phase = (this.phase + dt * PI * (next + this.frequency)) % tau;
     this.frequency = next;

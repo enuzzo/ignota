@@ -15,9 +15,12 @@ const below = (hi: N, lo: N, x: N): N => float(1).sub(smoothstep(lo, hi, x));
 export const swimWeights = uniform(new Vector4(1, 1, 1, 1));
 
 // Distances are in body lengths. Lag and roll are in radians.
-export const cruisingWave = { onset: .205, lag: 4.35, displacement: .166, roll: .167 };
-export const petitellaWave = { onset: .16, lag: 5.18, displacement: .186, roll: .182 };
-export type WaveShape = typeof cruisingWave & { reference?: boolean };
+export const cruisingWave = { onset: .205, lag: 1.83, displacement: .183, roll: .167 };
+export const petitellaWave = { onset: .16, lag: 2.18, displacement: .205, roll: .182 };
+export type WaveShape = typeof cruisingWave;
+// The fan of the tail is softer than the stalk that drives it, so its free
+// edge arrives late by this many radians.
+const caudalDelay = .4;
 
 interface Swimmer {
   phase: N;
@@ -52,7 +55,7 @@ export function swimVertex({ phase, breath, swim, batch, tetra, waveShape, speci
   const alternate = mode==='disc' || mode==='waddle' || specimen?.id==='chromis' || specimen?.id==='damsel';
   const stagger = alternate ? 1.45 : mode==='row' ? .12 : mode==='crawl' ? .9 : mode==='hang' ? 0 : .38;
   // How far the head swings with the tail.
-  const swing = mode==='waddle' ? .118 : mode==='disc' ? .034 : mode==='row' ? .038 : .055;
+  const swing = mode==='waddle' ? .104 : mode==='disc' ? .062 : mode==='row' ? .064 : .0725;
 
   // Local fin motion precedes the shared swimming transform.
   return Fn(() => {
@@ -132,19 +135,18 @@ export function swimVertex({ phase, breath, swim, batch, tetra, waveShape, speci
     const station=bind.add(float(-.5).sub(p.x).max(0).mul(tail));
     const bodyAxis=station.oneMinus();
     const strength=swim.x;
-    const released = waveShape.reference;
     const beat=cos(phase.x).mul(strength);
-    const pivot=beat.mul(released ? .098 : swing).mul(swimWeights.y);
+    const pivot=beat.mul(swing).mul(swimWeights.y);
     const ca=cos(pivot),sa=sin(pivot);
-    const offset=local.z.sub(beat.mul(released ? .024 : .015).mul(swimWeights.x));
+    const offset=local.z.sub(beat.mul(.02).mul(swimWeights.x));
     const axial=local.x.mul(ca).sub(offset.mul(sa));
     const lateral=offset.mul(ca).add(local.x.mul(sa));
-    // Increase the delay behind the shoulder without accelerating the
-    // beat, moving the snout farther or restarting the stroke on turns.
+    // A short delay from shoulder to tail stalk keeps the rear half in one
+    // soft curve. Only the tail fin trails, more so towards its free edge.
     const { onset, lag, displacement, roll } = waveShape;
-    const angle=phase.x.add(bodyAxis.mul(lag));
+    const angle=phase.x.add(bodyAxis.mul(lag)).sub(tail.mul(film.pow2()).mul(caudalDelay));
     const wave=cos(angle).mul(strength);
-    const end = released ? 1.04 : 1.19;
+    const end = 1.12;
     const mask=smoothstep(onset,end,station);
     const height=local.y;
     const amplitude=swimWeights.z.mul(displacement);
@@ -153,20 +155,19 @@ export function swimVertex({ phase, breath, swim, batch, tetra, waveShape, speci
     const width=end-onset;
     const ramp=station.sub(onset).div(width).clamp(0,1);
     const slope=ramp.mul(ramp.oneMinus()).mul(6/width).mul(wave)
-      .sub(sin(angle).mul(lag).mul(strength).mul(mask)).mul(amplitude);
+      .add(sin(angle).mul(tail.mul(film).mul(caudalDelay*10).add(lag)).mul(strength).mul(mask)).mul(amplitude);
     // Project the two half-interval chords onto X to compensate for
     // lateral travel. The tail follows the last bend through the fork.
     const half = station.add(onset).mul(.5);
     const rise = wave.mul(mask).mul(amplitude);
     const mid = cos(phase.x.add(half.oneMinus().mul(lag))).mul(strength)
       .mul(smoothstep(onset,end,half)).mul(amplitude);
-    const shortening = released ? float(0) : mid.pow2().add(rise.sub(mid).pow2())
+    const shortening = mid.pow2().add(rise.sub(mid).pow2())
       .div(station.sub(onset).max(.05)).mul(1.13);
     const twist=wave.mul(roll).mul(swimWeights.w);
     const ct=mix(float(1),cos(twist),mask), st=sin(twist).mul(mask);
-    const transverse=released ? lateral.add(rise) : lateral;
-    const z=transverse.mul(ct).add(height.mul(st)).add(released ? 0 : rise);
-    const y=height.mul(ct).sub(transverse.mul(st));
+    const z=lateral.mul(ct).add(height.mul(st)).add(rise);
+    const y=height.mul(ct).sub(lateral.mul(st));
 
     // Superimpose a steering arc, independent of tail timing. The
     // shoulder initiates the turn, the distal part follows with lag.

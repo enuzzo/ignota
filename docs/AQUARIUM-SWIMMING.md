@@ -28,8 +28,8 @@ The [reference aquarium](https://cda-social.github.io/aquarium/my-tank.html) and
 The [Godot tutorial](https://docs.godotengine.org/en/stable/tutorials/performance/vertex_animation/animating_thousands_of_fish.html) illustrates the four contributions separately. [WebGL Aquarium](https://github.com/WebGLSamples/WebGLSamples.github.io/blob/master/aquarium/aquarium.html) and [Gates](https://www.cs.ubc.ca/tr/2001/tr-2001-19) also describe travelling waves. [Frankiezafe](https://github.com/frankiezafe/Fish-shader/blob/master/addons/fish-shader/shader/fish.tres) uses additional per-axis controls. We implemented the Godot sequence independently in [Three.js TSL](../src/aquarium/fish.ts) for the small schools and all six large reef fish.
 
 - In Ignota the nose points along +X. Translate in Z and pivot around Y with a common cosine. Then displace Z by a travelling wave and blend with a rotated YZ cross section for the twist. Both travelling components use the same longitudinal phase and smooth mask. The fin roots keep their attachment and long streamers continue beyond the fork.
-- At full strength, lateral offset is -0.015 lengths and pivot is 0.055 radians. The main wave spans 4.35 radians per body length, with 0.166 displacement and 0.167 radians of roll. For Petitella the mask starts at 0.16 lengths, the phase spans 5.18 radians, displacement is 0.186 and roll is 0.182. The mask reaches full strength at 1.19 lengths. Two half-interval chords approximate the shortening of the projected spine during a bend. The normal correction uses the derivative of the mask and the phase.
-- The former 1.65 radian lag made the trunk and fork move nearly together. Lowering the pivot and increasing the lag separates their timing. Petitella has a 0.81 tempo multiplier. The [WebGL aquarium](https://github.com/WebGLSamples/WebGLSamples.github.io/blob/master/aquarium/aquarium.html) provides a useful wavelength comparison. [FishSim](https://github.com/nerk987/FishSim) illustrates paired fin control in hovering fish. The [flume recordings](https://www.nature.com/articles/s42003-020-01521-z) motivate alternating thrust and coasting. The selected constants are Ignota animation parameters.
+- At full strength, lateral offset is -0.02 lengths and pivot runs from 0.062 radians (deep bodies) to 0.104 (clownfish), 0.0725 for the tetras. The main wave spans 1.83 radians per body length, with 0.183 displacement and 0.167 radians of roll. For Petitella the mask starts at 0.16 lengths, the phase spans 2.18 radians, displacement is 0.205 and roll is 0.182. Other species run from 1.4 to 2.43 radians. The mask reaches full strength at 1.12 lengths. The tail fin trails its stalk by up to 0.4 radians at the free edge. Two half-interval chords approximate the shortening of the projected spine during a bend. The normal correction uses the derivative of the mask and the phase.
+- See "One soft curve" below for why the delay is short. Petitella has a 0.81 tempo multiplier. The [WebGL aquarium](https://github.com/WebGLSamples/WebGLSamples.github.io/blob/master/aquarium/aquarium.html) provides a useful wavelength comparison. [FishSim](https://github.com/nerk987/FishSim) illustrates paired fin control in hovering fish. The [flume recordings](https://www.nature.com/articles/s42003-020-01521-z) motivate alternating thrust and coasting. The selected constants are Ignota animation parameters.
 - The [thirty other studies](AQUARIUM-SPECIES.md) have individual wave, rowing and tempo parameters. They share one shader and navigation solver.
 - The [swim clock](../src/aquarium/fishMotion.ts) integrates speed-dependent frequency and filters effort. Each instance keeps its phase across coasts, lens changes and transfers between levels of detail. Mesh deformation happens in the vertex shader. The simulation still computes navigation on the CPU. No pose texture or per-fish bone palette is uploaded.
 - The shader trades exact arc-length preservation for a continuous visual wave. There is no simulated hydrodynamic force. Earlier measurements of the fitted burst solver below cannot validate this shader.
@@ -44,6 +44,25 @@ The [Godot tutorial](https://docs.godotengine.org/en/stable/tutorials/performanc
 - The mesh holds each back fin fully raised, and folding turns the rays back from there. Long rays turn by less towards the tip, so they bow in one curve instead of rippling like cloth.
 - Long veils and the angelfish sail fold less than a short dorsal. The six large reef fish have one braking pose for both sides, carried in the spare channel of their breath uniform.
 - The poses and their timings are artistic choices, not measurements.
+
+## One soft curve, 2026-12-22
+
+The owner found the motion in the [Godot tutorial](https://docs.godotengine.org/en/stable/tutorials/performance/vertex_animation/animating_thousands_of_fish.html) very natural. We had its four motions but not its proportions: its wave is delayed by 1 radian over the body, ours by 3.19 to 5.78. That puts nearly a full S on a small fish, which reads as wriggling.
+
+Three versions were filmed on the same mesh, clock and path: ours, the tutorial's proportions, and one between.
+
+| Tetra, cruising | Delay | Changes of bend along the body | Head sweep | Tail sweep |
+| --- | --- | --- | --- | --- |
+| Before | 4.35 rad | 1.17 | 0.015 lengths | 0.13 lengths |
+| Tutorial proportions | 1 rad | 0.75 | 0.030 | 0.12 |
+| Chosen | 1.83 rad | 0.79 | 0.019 | 0.15 |
+
+- The tutorial's own delay keeps body and tail almost rigid together, so on a detailed fish the tail looks like a hinged board. The chosen delay gives the rear half one soft curve and lets the tail fin finish it.
+- The fan of the tail trails its stalk, up to 0.4 radians at the free edge. [FishSim](https://github.com/nerk987/FishSim) also separates tail fin from stalk, by about a quarter beat. At 0.7 radians and above ours flopped on escapes.
+- Beats are 22% slower and each carries the fish 28% further, so speed hardly changes (Petitella median 0.49 to 0.50 lengths/s). The tutorial clip lasts 2.08 s, far too slow for a 3 cm tetra: its calm comes from shape more than from rate.
+- The surface normals used the wrong sign for the phase part of the slope, so light on the flanks did not follow the bend. Fixed.
+- Kept: integrated phase, one manner per body type, length compensation, thrust tied to the tail.
+- Ideas only were taken from the references. No code was copied or translated. The table comes from the wave formula at 0.6 strength. The constants are chosen by eye, not measured on animals.
 
 ## Historical models and measurements
 
