@@ -130,9 +130,9 @@ A lens also spreads a little light: 7% of the frame returns from a blur at one e
 
 In the Ignota tanks `daylight.ts` also outlines wood, stone and leaves with light from the water behind them and returns some light from the bed to their undersides. Dark pigments are lifted a little, and the wood keeps a violet cast that sets it apart from blue water and green leaves.
 
-`nature/scallop.ts` holds one tile of weathered relief: shallow bowls that meet in sharp crests, cracks and calcite threads. The ryuoh stones read it from three sides, so a slope is never a stretched projection. The river stones and the reef rock read it once, and on corals it stands for the cups of the polyps. Each ryuoh vertex also knows its height above the bed, which stains the foot of the stone with soil.
+`nature/scallop.ts` holds one tile of weathered relief: shallow bowls that meet in sharp crests, cracks and calcite threads. `nature/crag.ts` holds a second tile for the stones of Iwagumi by day: worn beds, fractures, a few long calcite veins, and hollows that differ in size, fade out at their own edge and are missing over whole areas. There the lamp draws the relief: only deep fractures and wide rubbed areas change the colour. A painted net of bowls reads as leopard spots. The ryuoh stones read their tile from three sides, so a slope is never a stretched projection. The river stones and the reef rock read it once, and on corals it stands for the cups of the polyps. Each ryuoh vertex also knows its height above the bed, which stains the foot of the stone with soil.
 
-Coral tissue dies back where the baked shade is deep, tans in drifts and loses some saturation. Fish cast soft shadows on ground, stone, plants and coral through `penumbra.ts`. They never shade one another. The skin of the fish belongs to `pelt.ts` and must not add haze of its own.
+Coral tissue dies back where the baked shade is deep, tans in drifts and loses some saturation. `vivid` in `makeCoral` keeps a few colonies in full colour among them. Fish cast soft shadows on ground, stone, plants and coral through `penumbra.ts`. They never shade one another. The skin of the fish belongs to `pelt.ts` and must not add haze of its own.
 
 | Tier | Steps through the water | Lens veil |
 | --- | --- | --- |

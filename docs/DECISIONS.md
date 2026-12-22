@@ -745,3 +745,11 @@ archive checksum. Any scan failure or finding stops the deployment.
 - Discarded: a wider lens stop with the whole tank in view. At 3 times the blur the planted tanks looked like models. In the reef, 2.2 times gave depth but also softened the rim, since clear glass writes no depth. Haze carries the depth instead.
 - Cost at 300 fish, high tier: at most 0.06 ms more per frame in Iwagumi, Ryuboku, Sanzon and Selene on both backends, one run each. The reef, four runs, showed no difference beyond the noise. Nemea and Vespera, two runs, at most 0.1 ms. Iwagumi, Ryuboku, Nemea and the reef hold 60 fps at 2304x1440 on both backends, with no late frames.
 - Judged by eye beside a contact sheet of aquarium photographs from Wikimedia Commons, not measured against them. M2 and physical mobile devices remain untested.
+
+### 2026-12-22 | Iwagumi stone without leopard spots, some corals in full colour
+
+- The owner saw leopard spots on the new stone. Rendered with one term off at a time: without caustics the spots stayed the same, without the slopes too, without the bowl height in the colour they were gone. They were the closed cells of `scallop.ts` painted pale on crests and dark in bowls, up to five times in brightness.
+- Iwagumi by day now reads `nature/crag.ts`. Relief comes from the lamp, not from the colour. Caustics on the stone are unchanged, since they were not the cause.
+- Ryuboku, Sanzon, Selene, Nemea and Vespera keep `scallop.ts`: the owner approved them, and the new tile took the glowing veins away from Selene. They differ from the previous build only as much as two shots of the same build.
+- Give chroma back to seven colonies of the reef (pink acropora, rose plates, cyan brain, two blue and two teal soft corals). Dead bases, tan drifts, grey rock and crusts stay.
+- M4 Max, 300 fish, high, uncapped at 2304x1440, before and after, WebGPU then WebGL2, medians of three: Iwagumi 4.92 to 4.92 and 6.46 to 6.41 ms, Corallium 4.55 to 4.53 and 5.94 to 5.94. M2 and physical mobile devices remain untested.

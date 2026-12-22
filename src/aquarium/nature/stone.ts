@@ -5,6 +5,7 @@ import { attribute, mix, normalWorld, normalize, positionWorld, smoothstep, vec2
 import { unitAt } from '../../genome/hash';
 import type { N } from '../../tsl';
 import { periphyton } from './periphyton';
+import { crag } from './crag';
 import { scallop } from './scallop';
 import { lamp } from '../light';
 import type { Fresh } from '../catalog';
@@ -137,9 +138,12 @@ export function rockery(layout: Fresh, bed: Bed, relief: Relief) {
   // bedding dips, and each stone reads its own part of the pattern.
   const flat: N = normalWorld;
   const axes = flat.abs().pow(5), share = axes.div(axes.x.add(axes.y).add(axes.z));
+  // Iwagumi is all stone, so it gets beds and fractures. Smaller or glowing
+  // stones keep the denser bowls.
+  const seiryu = layout === 'iwagumi' && !night, carve = seiryu ? crag : scallop;
   const q = p.add(vec3(site.x)).mul(.64);
-  const front = scallop(vec2(q.x.mul(.94).add(q.y.mul(.34)), q.y.mul(.94).sub(q.x.mul(.34)).mul(.72)));
-  const above = scallop(q.xz.mul(vec2(.8,1))), flank = scallop(q.zy.mul(vec2(1,.76)));
+  const front = carve(vec2(q.x.mul(.94).add(q.y.mul(.34)), q.y.mul(.94).sub(q.x.mul(.34)).mul(.72)));
+  const above = carve(q.xz.mul(vec2(.8,1))), flank = carve(q.zy.mul(vec2(1,.76)));
   const carved = front.mul(share.z).add(above.mul(share.y)).add(flank.mul(share.x));
   const cut = vec3(
     front.b.sub(.5).mul(share.z).add(above.b.sub(.5).mul(share.y)),
@@ -153,9 +157,13 @@ export function rockery(layout: Fresh, bed: Bed, relief: Relief) {
   const base = mix(vec3(.105,.122,.146), vec3(.262,.258,.25), smoothstep(.3,.68,weather));
   const moss = smoothstep(.51,.81,field.g.mul(.38).add(rough.r.mul(.62)).add(n.y.mul(.086)));
   const film = mix(base, vec3(.112,.138,.038), moss.mul(.5));
-  // Crests are rubbed pale, bowls hold silt and shade.
-  const worn = smoothstep(.12,.86,carved.r);
-  const outcrop = film.mul(worn.mul(1.6).add(.36)).mul(rough.r.mul(.7).add(.65))
+  // In seiryu the lamp draws the relief: colour only knows the deep fractures
+  // and the wide rubbed areas a whole face shares. Elsewhere crests are rubbed
+  // pale and bowls hold silt.
+  const worn = seiryu
+    ? smoothstep(.02,.34,carved.r).mul(.34).add(.66).mul(smoothstep(.34,.68,grain(q.xy.add(q.zx.mul(.6)).mul(.21)).r).mul(.75).add(.95))
+    : smoothstep(.12,.86,carved.r).mul(1.6).add(.36);
+  const outcrop = film.mul(worn).mul(rough.r.mul(.7).add(.65))
     .add(calcite.mul(vec3(.72,.7,.64))).mul(attr.z.min(1.15).pow(1.2));
   // Damp soil climbs the foot and the light dies where stone meets it.
   const soil = smoothstep(.02,.34,site.y.add(field.r.sub(.5).mul(.3)));
