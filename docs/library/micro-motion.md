@@ -115,5 +115,11 @@ frozen instants, which is how T7 infection was worked out
   [RPE1 atlas](https://pmc.ncbi.nlm.nih.gov/articles/PMC12935310/) (summary). In life this takes the best part
   of an hour. Here it takes 46 to 52 seconds, and 13 in the cleaving egg: a time lapse.
 
-The rotifers, stentors, trumpets, small green colonies and cleaving eggs follow general natural history
+- Rotifers: the jaws grind by fits with rests, the stomach is kneaded, the bladder fills slowly and empties at once,
+  flame cells flicker, and the wheels are crowds of cilia that travel. Anatomy from
+  [Invertebrate Anatomy OnLine](https://lanwebs.lander.edu/faculty/rsfox/invertebrates/bdelloidea.html) and the
+  [Quekett pages](https://www.quekett.org/starting/microscopic-life/bdelloid-rotifers); look from micrographs of
+  Philodina, Brachionus and Stephanoceros on Wikimedia Commons. The rates are judged by eye, not measured.
+
+The stentors, trumpets, small green colonies and cleaving eggs follow general natural history
 knowledge. No source was opened for them in this round.

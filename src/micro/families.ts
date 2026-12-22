@@ -27,7 +27,7 @@ export const families: Record<MicroForm, { build: (g: Genome) => Life; rows?: nu
   flow: { build: fluentia },
   stalk: { build: campanella },
   globe: { build: globatoria },
-  rotor: { build: rotatoria },
-  mitosis: { build: mitotica, room: { threads: 24000 } },
+  rotor: { build: rotatoria, room: { nuclei: 700 } },
+  mitosis: { build: mitotica, room: { threads: 30000, nuclei: 4200, skins: 36000 } },
   horn: { build: buccina, rows: 11 },
 };

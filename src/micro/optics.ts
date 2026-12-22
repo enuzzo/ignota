@@ -196,6 +196,7 @@ export class Threads {
   private y: number[] = [];
   private z: number[] = [];
   private w: number[] = [];
+  private k: number[] = [];
   private path = 0;
   private ink: Ink = [0, 0, 0];
   constructor(private limit: number, private focus: Focus) {
@@ -214,9 +215,10 @@ export class Threads {
   begin() { this.n = 0; }
   start(path: number, ink: Ink) {
     this.path = path; this.ink = ink;
-    this.x.length = this.y.length = this.z.length = this.w.length = 0;
+    this.x.length = this.y.length = this.z.length = this.w.length = this.k.length = 0;
   }
-  to(x: number, y: number, z: number, w: number) { this.x.push(x); this.y.push(y); this.z.push(z); this.w.push(w); }
+  /** `k` is how much stain or matter there is at this point: real fibres are never even. */
+  to(x: number, y: number, z: number, w: number, k = 1) { this.x.push(x); this.y.push(y); this.z.push(z); this.w.push(w); this.k.push(k); }
   private write(i: number, nx: number, ny: number, w: number, power: number) {
     const p = this.position.array, l = this.look.array, k = this.n * 6, j = this.n * 8;
     p[k] = this.x[i] - nx * w; p[k + 1] = this.y[i] - ny * w; p[k + 2] = -1;
@@ -235,7 +237,7 @@ export class Threads {
       const a = Math.max(0, i - 1), b = Math.min(last, i + 1);
       const dx = x[b] - x[a], dy = y[b] - y[a], d = Math.hypot(dx, dy) || 1;
       const wide = w[i] + Math.abs(z[i] - plane) * spread + px * .75;
-      this.write(i, -dy / d, dx / d, wide, w[i] / wide);
+      this.write(i, -dy / d, dx / d, wide, w[i] / wide * this.k[i]);
     }
     this.write(last, 0, 0, 0, 0);
   }
@@ -458,11 +460,22 @@ export class Eyepiece {
       const grey = float(.33).sub(dense.mul(.42)).add(tanh(relief.mul(.045)).mul(.11)).add(mottle).add(coarse.mul(.06)).add(noise.mul(.04));
       return grey.max(.006).mul(tint).mul(exp(here.yzw.min(3.2).mul(-.72))).mul(uneven).add(here.yzw.negate().exp().mul(tanh(here.y.add(here.z).add(here.w).mul(.6))).mul(.07));
     }
-    // Widefield fluorescence keeps the glow of what is out of focus. A confocal pinhole rejects it.
-    const confocal = technique === 'CLSM';
-    const stain = here.yzw.max(0).add(haze.yzw.max(0).mul(confocal ? .1 : .5));
-    const counts = stain.mul(gain).mul(confocal ? noise.mul(.3).add(1) : noise.mul(.14).add(1));
-    return float(1).sub(exp(counts.mul(-1.3))).add(vec3(.0025, .0035, .006)).add(noise.mul(confocal ? .012 : .008)).max(0);
+    if (technique === 'CLSM') {
+      // A point of light never gives a point: the lens spreads it, and the pinhole lets a little of the other planes through.
+      const wide = this.scale.mul(.0042).clamp(.55, 3.4), slant = wide.mul(1.25);
+      const ring = f(vec2(wide, 0)).add(f(vec2(wide.negate(), 0))).add(f(vec2(0, wide))).add(f(vec2(0, wide.negate())));
+      const far = f(vec2(slant, slant)).add(f(vec2(slant.negate(), slant))).add(f(vec2(slant, slant.negate()))).add(f(vec2(slant.negate(), slant.negate())));
+      const stain = here.mul(.2).add(ring.mul(.12)).add(far.mul(.08)).yzw.max(0).add(haze.yzw.max(0).mul(.3));
+      // Few photons in each pixel of the scan, counted apart in each channel: the grain grows as the root of the light.
+      const spot = (screenCoordinate as N).div(Math.max(1, Math.round(renderer.getPixelRatio() * .75))).floor();
+      const seed = spot.x.add(spot.y.mul(4099)).add(this.clock.mul(131)) as N;
+      const shot = vec3(hash(seed), hash(seed.add(7e5)), hash(seed.add(14e5))).add(vec3(hash(seed.add(21e5)), hash(seed.add(28e5)), hash(seed.add(35e5)))).sub(1) as N;
+      const counts = stain.mul(gain).mul(uneven).add(.005);
+      return float(1).sub(exp(counts.add(counts.sqrt().mul(shot).mul(.155)).max(0).mul(-1.15)));
+    }
+    // Widefield fluorescence keeps the glow of what is out of focus.
+    const counts = here.yzw.max(0).add(haze.yzw.max(0).mul(.5)).mul(gain).mul(noise.mul(.14).add(1));
+    return float(1).sub(exp(counts.mul(-1.3))).add(vec3(.0025, .0035, .006)).add(noise.mul(.008)).max(0);
   }
 
   /** Dust on the condenser: out of focus, fixed while the slide moves. */

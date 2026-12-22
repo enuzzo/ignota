@@ -19,7 +19,7 @@ try {
       const g = fromSeed(seed), life = families[family].build(g), drop = new Drop(keyOf(g), life.company), n = { ...peak }, at = { x: 0, y: 0 }; let start = 0;
       const sound = (where, ...v) => { for (const x of v.flat()) if (x !== undefined && !Number.isFinite(x)) faults.add(`${seed} ${where} not a number`); };
       const put = layer => ({ put: (...v) => { n[layer]++; sound(layer, ...v); }, ink: { value: { set: (...v) => sound('ink', ...v) } } });
-      const bench = { grains: put('grains'), nuclei: put('nuclei'), cilia: put('cilia'),
+      const bench = { view: { x: 0, y: 0, w: 2.6, h: 1.7 }, grains: put('grains'), nuclei: put('nuclei'), cilia: put('cilia'),
         threads: { start(...v) { start = n.threads; sound('threads', ...v); }, to(...v) { n.threads++; sound('threads', ...v); }, stop() { if (n.threads > start) n.threads += 3; } },
         skins: { add(shape, look, rings = 18, sectors = 120) { n.skins += rings * sectors + 1; const o = { x: 0, y: 0, z: 0 }; for (let i = 0; i < 24; i++) { const a = Math.PI * i / 12; sound('skin', shape(Math.cos(a), Math.sin(a), o), o.x, o.y); } sound('skin', look.ink ?? 0, look.rimInk ?? 0, look.path, look.rim); } } };
       for (let i = 0; i < minutes * 60 * 20; i++) {

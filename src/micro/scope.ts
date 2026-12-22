@@ -99,6 +99,7 @@ function light(genome: Genome, plan: MicroForm, life: Life, rows = 0, room?: Roo
     const x = middle.x * near + shift, y = middle.y * near;
     camera.top = y + half; camera.bottom = y - half; camera.left = x - width; camera.right = x + width;
     camera.updateProjectionMatrix();
+    Object.assign(bench.view, { x: camera.position.x + x, y: camera.position.y + y, w: width / camera.zoom, h: half / camera.zoom });
     eyepiece.render(camera);
   }
 

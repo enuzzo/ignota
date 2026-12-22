@@ -25,6 +25,10 @@ export function walk(seed: number) {
   return () => unitAt(n, i++, 7001);
 }
 
+/** Smooth random values along a line: how a stain takes on a fibre, how thick a skin is. */
+export const TABLE = Float32Array.from({ length: 2048 }, (_, i) => unitAt(77, i, 1499));
+export const grit = (x: number) => { const i = floor(x), f = x - i; return lerp(TABLE[i & 2047], TABLE[(i + 1) & 2047], f * f * (3 - 2 * f)); };
+
 export interface Life {
   light: Illumination;
   /** Micrometres across two world units. */
@@ -54,6 +58,8 @@ export class Bench {
   readonly skins: Skins;
   readonly cilia: Cilia;
   readonly threads: Threads;
+  /** What the eyepiece shows: centre and half sides. A crowded family draws nothing outside it. */
+  readonly view = { x: 0, y: 0, w: 2.6, h: 1.7 };
   constructor(light: Illumination, rows = 0, room: Room = {}) {
     const n = { ...ROOM, ...room };
     const e = this.eyepiece = new Eyepiece(light), f = e.focus;
