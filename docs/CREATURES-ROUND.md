@@ -71,6 +71,22 @@ stays (1000530, mottled, with antennae); the plain one (1000802) goes. Whether t
 All 17 families approved at `6bbb405`. Only the joint between snail and shell is still being corrected.
 The mottled Caudata (1000530) is confirmed as the one to keep.
 
+## Owner's choices on the microscope, 2026-12-22
+
+Approved: Corona, Lancea, Bacilli, phages, viruses, spindle viruses, amoebae, bells, trumpets.
+
+| Family | Choice | Work |
+| --- | --- | --- |
+| Diatoms | keep, but the movement is geometric and mechanical, the raft of the main example above all | natural gliding |
+| Lobata | "stupendous" | slightly slower cilia and inner bodies |
+| Spirilla | "crazy cool", a little too fast | slower |
+| Mitosis | promising, a bit fake | photorealistic or not at all |
+| Dividing tissue, gland | unsure; the gland has little appeal | gland retired; tissue stays only if the new mitosis carries it |
+| Rotifers | very beautiful, too much computer graphics | more realistic, the trap crown too |
+| Chains, globes | dull | retired for now |
+
+Retired means never drawn again by chance or offered in the interface. An old link still opens its specimen.
+
 ## Afterwards: the explainer page
 
 Do not start before the owner has approved the creatures. The model is the "engine" page of Inaudita
