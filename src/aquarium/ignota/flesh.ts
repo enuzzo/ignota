@@ -1,7 +1,8 @@
 import { Color, DoubleSide, FrontSide, MeshBasicNodeMaterial, Vector4, type Object3D } from 'three/webgpu';
-import { Fn, attribute, cameraPosition, float, max, mix, modelWorldMatrix, normalize, positionGeometry, positionWorld, sin, uniform, varying, vec2, vec4 } from 'three/tsl';
+import { Fn, attribute, cameraPosition, float, max, mix, modelWorldMatrix, normalize, positionGeometry, positionWorld, sin, smoothstep, uniform, varying, vec2, vec4 } from 'three/tsl';
 import { bodyPoint, sway } from '../../motion/sway';
 import type { N } from '../../tsl';
+import { lamp } from '../light';
 import { grain } from '../nature/daylight';
 
 /**
@@ -84,7 +85,8 @@ export function flesh(light: Lighting, see: boolean, swarm = false) {
   const lit = light(base, bump, matter.x).mul(pigment.a.mul(0.86).add(0.14));
   // Its own light runs along the body and dims behind the front, like the flash of a comb jelly.
   const run = sin((sway.time as N).mul(0.9).sub(place.x.mul(5.2))).mul(0.5).add(0.5);
-  const own = glow.mul(matter.z).mul(mix(float(1), run.pow(3).mul(1.8).add(0.16), wave)) as N;
+  // Their own light shows when the lamp goes down.
+  const own = glow.mul(matter.z).mul(mix(float(1), run.pow(3).mul(1.8).add(0.16), wave)).mul(mix(float(3.6), 1, smoothstep(0.1, 0.55, lamp.g))) as N;
   m.colorNode = lit.add(own);
   if (see) {
     m.transparent = true;
