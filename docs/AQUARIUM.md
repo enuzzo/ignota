@@ -75,7 +75,7 @@ The other two Ignota tanks hold the sea creatures of the studio, in `src/aquariu
 - `index.ts` holds the two compositions: seed, place, size. Numbers there were set by eye in the tank.
 - `&fish=<n>` sets how many of the drifting animals are shown.
 
-Bench on the M4 Max, 2026-12-22, uncapped median in ms at high, medium, low: Thalassa 3.9, 2.7, 1.3 on WebGPU and 4.2, 3.2, 2.3 on WebGL2. Galene 2.9, 2.1, 1.0 and 3.2, 2.9, 2.1. At the size of a phone both stay under 2.4. Paced runs hold 60 fps with no late frame. A base M2 and a phone remain unmeasured.
+Bench on the M4 Max, 2026-12-22, uncapped median in ms at high, medium, low: Thalassa 3.0, 2.3, 1.1 on WebGPU and 3.3, 2.9, 1.9 on WebGL2. Galene 2.9, 2.1, 1.0 and 3.2, 2.9, 2.1. At the size of a phone both stay under 2.4. Paced runs hold 60 fps with no late frame. A base M2 and a phone remain unmeasured.
 
 ## Cameras and controls
 

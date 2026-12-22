@@ -83,14 +83,17 @@ function indices(body: Body, data: Float32Array, rows: number, sides: number): U
 
 /** Families the studio shows as a colony on a stone, and the row their draws start from. */
 const settled: Record<string, [Record<string, (g: Grow) => unknown>, number]> = {
-  serpulid: [SERPULIDS, 1210], basket: [BASKETS, 910], trumpet: [TRUMPETS, 2010], anemone: [ANEMONES, 2210],
+  serpulid: [SERPULIDS, 1200], basket: [BASKETS, 900], trumpet: [TRUMPETS, 2000], anemone: [ANEMONES, 2200],
 };
-/** The tank has rock of its own: here the same species grows as one animal, foot on the ground. */
+/**
+ * The tank has rock of its own: here the same species grows as one animal, foot on the ground.
+ * It is the eldest of the studio's colony: same key, same rows (`buildPlan` and `colony`).
+ */
 function single(genome: Genome, key: number, plan: Plan): Plan {
   const [family, form] = (plan.family ?? '').split(' '), found = settled[family];
   if (!found || plan.mode !== 'rooted') return plan;
-  const parts: Part[] = [];
-  found[0][form](alone(genome.plan, (i, j = 0) => unitAt(key, found[1] + i, j), parts));
+  const parts: Part[] = [], pk = (key ^ 0x9e3779b9) >>> 0;
+  found[0][form](alone(genome.plan, (i, j = 0) => unitAt(pk, found[1] + (i < 10 ? 110 : 130) + i, j), parts));
   return { ...plan, body: new Body(parts, { origin: new Vector3(0, 2.4, 0), dir: new Vector3(0, -1, 0), length: 2.6 }) };
 }
 
