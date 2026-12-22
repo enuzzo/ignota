@@ -972,3 +972,12 @@ archive checksum. Any scan failure or finding stops the deployment.
   constant in every shader of every run.
 - 2026-12-23: the autofocus reads its 294 depths in real loops. Written out they made one shader of 300,000 characters,
   0.8 s in one piece on WebGL. Same frame time (6.9 ms against 6.8), same picture.
+
+### 2026-12-23 | The collection: a tank is a file of data
+
+- Out of 33 sketches the owner kept eight freshwater tanks (Keikoku, Mori, Nebari, Yamanami, Nagare, Momiji, Kohaku, Izumi) and three of the sea (Praeceps, Spelunca, Gorgonia). The dropped sketches are only in the git history. The eleven Ignota sketches are still waiting for an answer.
+- A tank is one file in `src/aquarium/scapes/tanks/`: water, lamp at three times of day, ground, company, and a `build` that calls shared builders (`kit.ts`). It loads when it is opened, so the first load carries only the names in `list.ts`.
+- `ready` in `list.ts` keeps an unfinished tank away from visitors. The dev server opens it anyway.
+- A new tank takes the lens, sound and rear glass of the first tank it is nearest to (`kin` in `catalog.ts`): Sanzon in fresh water, the reef at sea. It has no filter pipes, no shrimp or snails and no plate tour, because all three were drawn for one precise layout.
+- Colonies grow on the rock, never beside it. `anthozoa.ts` reads the visible face of the rock as a depth raster and seats every polyp on it. Sea fans grow by space colonisation in a plane, because recursive branching gave antlers.
+- Bark is geometry, not a texture: a trunk seen against the light shows its fissures on the outline. A living trunk grows straight, only dead wood keeps the twist of the first tanks.

@@ -19,7 +19,7 @@ import assert from 'node:assert/strict';
 // free to lower the resolution) and, from a second run with the display's pacing off, the
 // uncapped frame intervals. Stills go to bench-out/. Needs `npx playwright-core install chromium`.
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
@@ -39,12 +39,13 @@ if (!['front','orbit','free'].includes(view)) throw new Error('Expected --view f
 if (!['natural','midnight','pelagic','opal','jade','tea','basalt'].includes(bg)) throw new Error('Invalid --bg');
 if (view !== 'front' && (flag('tour') || flag('pov'))) throw new Error('Choose either --view, --tour or --pov');
 if ((flag('view') || flag('bg')) && fish === undefined) throw new Error('Aquarium options require --fish');
-if (!['iwagumi','ryuboku','sanzon','reef','galene'].includes(scape)) throw new Error('Invalid --scape');
+const known = [...readFileSync(new URL('../src/aquarium/scapes/list.ts', import.meta.url), 'utf8').matchAll(/scape: '(\w+)'/g)].map((m) => m[1]);
+if (!known.includes(scape)) throw new Error('Invalid --scape');
 if (fish !== undefined && (!Number.isInteger(fish) || fish < 0 || fish > 300)) throw new Error('Expected --fish 0..300');
 if (flag('tour') && fish === undefined) throw new Error('The tour requires --fish');
 if (flag('pov') && (!fish || flag('tour'))) throw new Error('--pov requires fish and a separate run from --tour');
 const macro = value('macro', '');
-if (flag('macro') && (!['crystal-red','planorbella'].includes(macro) || ['reef','galene'].includes(scape) || fish === undefined ||
+if (flag('macro') && (!['crystal-red','planorbella'].includes(macro) || !['iwagumi','ryuboku','sanzon'].includes(scape) || fish === undefined ||
   flag('view') || flag('tour') || flag('pov'))) throw new Error('--macro needs a freshwater tank with --fish and a grazer id');
 if (flag('feed') && fish === undefined) throw new Error('--feed needs --fish');
 if (flag('alien') && fish === undefined) throw new Error('--alien needs --fish');

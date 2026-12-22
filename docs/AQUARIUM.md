@@ -77,6 +77,19 @@ The other two Ignota tanks hold the sea creatures of the studio, in `src/aquariu
 
 Bench on the M4 Max, 2026-12-22, uncapped median in ms at high, medium, low: Thalassa 3.0, 2.3, 1.1 on WebGPU and 3.3, 2.9, 1.9 on WebGL2. Galene 2.9, 2.1, 1.0 and 3.2, 2.9, 2.1. At the size of a phone both stay under 2.4. Paced runs hold 60 fps with no late frame. A base M2 and a phone remain unmeasured.
 
+## The collection
+
+Eleven tanks chosen by the owner from sketches, one file each in `src/aquarium/scapes/tanks/`. The rules they follow are in
+[AQUASCAPING.md](AQUASCAPING.md).
+
+- `list.ts` holds the names, in the order of the shelves, and is the only part in the first load. `ready` opens a tank to visitors.
+- `open.ts` loads one tank and the builders when it is asked for.
+- `places.ts` has grounds, paths, waters and stone looks; `kit.ts` the builders (rock, wood, moss, lawn, herbs, litter, polyps).
+- `sketch.html?id=<id>&light=0|1|2` shows a tank without the interface. `node tools/scape-look.mjs local <folder> <ids>`
+  photographs it, `<id>@<name>/x/y/z/span` from near, `--live` in the real aquarium.
+
+To add a tank: a file in `tanks/`, a line in `list.ts`, a line in `open.ts`, two pictures in `public/aquarium/`.
+
 ## Cameras and controls
 
 The View tool opens the camera and backdrop controls. A wheel, trackpad, pinch, + or - works in all four modes. The menu includes zoom controls and a saved sensitivity for looking around underwater. The grid beside the backdrop name opens seven photographs of one frozen frame. Background choices are `natural`, `midnight`, `pelagic`, `opal`, `jade`, `tea` and `basalt`. A separate lamp selects daylight, dusk or night.
