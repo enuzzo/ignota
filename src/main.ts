@@ -255,7 +255,7 @@ function measureFraming(direction: Vector3) {
     clearance = Math.max(.5, Math.min(.8, 2 * edge / innerWidth - 1.045));
   }
   const roomX = Math.min(1.23, width * clearance);
-  const roomY = Math.min(1.21, height * (fish ? .76 : creature.family === 'umbra' ? .8 : .86));
+  const roomY = Math.min(1.21, height * (fish ? .76 : creature.family === 'umbra' ? .8 : creature.family === 'veiled' ? .77 : .86));
   const need = Math.max(2 * Math.max(-x0, x1) / roomX, 2 * Math.max(-y0, y1) / roomY, creature.size * 0.5);
   frameReach = (need * lens.fill) / 2;
 }

@@ -37,23 +37,27 @@ export function seaAngel(genome: Genome, pk: number, oddity: Oddity): Plan {
   bodyPart.aux = (u, _a, out) => { out[0] = Math.exp(-(((u - 0.47) / 0.075) ** 2)) + 0.12 * Math.exp(-(((u - 0.1) / 0.04) ** 2)); out[1] = 0; out[2] = 0; out[3] = 0; };
   const body = new Body([bodyPart], { origin: pts[0].clone(), dir: V(-1, 0, 0), length: L });
   const rings: Ring[] = [];
-  const wing = ORGAN_MOTION.wing;
-  const pairs = oddity === 'doubled' ? 2 : 1;
+  const pairs = oddity === 'doubled' ? 2 : 1, frills: FrillSpec[] = [], at = newSample();
   // Branching: each wing split into two lobes fanned apart, like a forked fin.
-  const lobesPer = oddity === 'branching' ? 2 : 1;
-  for (let w = 0; w < pairs; w++) {
-    // Just behind the neck, where the trunk is broad enough to hold both roots apart.
-    const u = (lobesPer > 1 ? 0.37 : 0.31) + 0.11 * w, ww = Rmax * (1.3 - 0.35 * w) * (lobesPer > 1 ? 0.6 : 1);
-    for (const side of [-1, 1]) for (let l = 0; l < lobesPer; l++) {
-      const fan = lobesPer > 1 ? (l - 0.5) * 0.9 : 0;
-      const want = V(0, 0.2, side).normalize();
-      rings.push({
-        part: 0, u: u + 0.15 * fan, count: 1, phase: aroundToward(bodyPart, u, want), kind: 'lappet', slot: 1, tone: 0, motion: wing, width: ww,
-        length: ringLength('lappet', ww, ww * (1.3 + 0.4 * P.reach)), ragged: 0,
-        // Raised in a V, so the wings show from the side as well as from above.
-        axis: (_at, o3) => { o3[0] = -0.15 - 0.6 * w + 1.2 * fan; o3[1] = 0.75; o3[2] = side; unitVec(o3); },
-      });
+  const lobesPer = oddity === 'branching' ? 2 : 1, broad = 0.8 + 0.4 * unitAt(pk, 88, 0), raked = 0.5 * (unitAt(pk, 88, 1) - 0.5);
+  for (let w = 0; w < pairs; w++) for (const side of [-1, 1]) for (let l = 0; l < lobesPer; l++) {
+    // A thin membrane on a short root just behind the neck, opening like a fan into a rounded
+    // blade. Both wings are listed so that their sheets rise and fall together.
+    const fan = lobesPer > 1 ? l - 0.5 : 0, n = 40, from = 0.27 + 0.15 * w + 0.07 * fan, chord = 0.1 / lobesPer ** 0.5;
+    const span = Rmax * (2.3 + 0.9 * P.reach) * (1 - 0.3 * w) * (lobesPer > 1 ? 0.86 : 1);
+    const points: Vector3[] = [], out: Vector3[] = [], width: number[] = [], gs: number[] = [], centres: Vector3[] = [];
+    for (let i = 0; i < n; i++) {
+      const t = side > 0 ? i / (n - 1) : 1 - i / (n - 1), u = from + chord * t;
+      body.sample(0, u, aroundToward(bodyPart, u, V(0, 0.3, side).normalize()), at);
+      const c = V(at.cx, at.cy, at.cz);
+      points.push(V(at.px, at.py, at.pz).lerp(c, 0.25));
+      out.push(V((0.62 - 1.25 * t) * broad / lobesPer ** 0.5 + raked - 0.12 - 0.45 * w - 1.1 * fan, 0.3, side).normalize());
+      width.push(span * (0.05 + 0.95 * Math.sin(Math.PI * (0.06 + 0.88 * t ** 0.86)) ** 0.5));
+      gs.push(at.g); centres.push(c);
     }
+    const turn = 0.16 * TAU, start = 0.9 * w + 0.35 * l;
+    frills.push({ points, out, width, closed: false, folds: side * 0.16, swing: 0.72, phase: side > 0 ? start : start + turn, free: 1,
+      centre: V(0, 0, 0), g: 0.3, thick: 0.05 * Rmax, gs, centres, ruling: 'fan' });
   }
   // Two small horns on the head (cephalic tentacles), leaning forwards.
   const hw = Rmax * 0.22;
@@ -81,10 +85,10 @@ export function seaAngel(genome: Genome, pk: number, oddity: Oddity): Plan {
   const gutHue = oddity === 'true' ? 32 + 14 * unitAt(pk, 87, 1) : unitAt(pk, 87, 2) * 360;
   const spotted = abyssal(genome);
   return {
-    kind: 'drifter', mode: 'drift', body, zones, zoneAt, rings, frills: [], budget: 200, room: false,
+    kind: 'drifter', mode: 'drift', body, zones, zoneAt, rings, frills, budget: 200, room: false,
     // Abyssal angels wear reference 36's spots on clear cobalt flesh; the rest stay glass.
     livery: spotted ? 'leopard' : 'glass', clear: 0.45,
-    motion: { axis: [0, 1, 0], beat: { rate: 0.9 + 0.8 * P.lean, around: 0, along: 0, amp: 1.1, power: 0.5 } }, family: 'sea angel', oddity,
+    motion: { axis: [0, 1, 0], beat: { rate: 0.36 + 0.2 * P.lean, around: 0, along: 0, amp: 1.05, power: 0.5 } }, family: 'sea angel', oddity,
     // A spotted angel's gut shows faint and cool through the cobalt, as in reference 36.
     glow: { lit: spotted ? light(0.8, 0.05, 250, 0.25) : light(0.62, 0.2, gutHue, 1.1) },
   };
@@ -143,12 +147,14 @@ export function veiled(genome: Genome, pk: number, oddity: Oddity): Plan {
   // its root, so the rib can run back from the body and the blade face the side). The rib
   // leaves the trunk at `around`, curves back to lie within about 20 degrees of the axis, and
   // the half-blades are widest about 40% along it, drawn to a sharp, slightly curled tip.
-  const petal = (u: number, around: number, len: number, sweep: number, key: number) => {
-    const n = 64;
+  // Each animal has a cut of its own: long narrow streamers, leaves, or broad short sails.
+  const cut = unitAt(pk, 105, 0), broad = 0.55 + 0.75 * cut, reach = 1.2 - 0.36 * cut, spreadBy = 0.24 * (unitAt(pk, 106, 0) - 0.5);
+  const petal = (u: number, around: number, plain: number, closed: number, key: number) => {
+    const n = 64, len = plain * reach, sweep = closed + spreadBy;
     body.sample(0, u, aroundToward(bodyPart, u, V(0, Math.cos(around), Math.sin(around))), root);
     const c = V(root.cx, root.cy, root.cz), r = root.r;
     const radial = V(root.px, root.py, root.pz).sub(c).normalize();
-    const curl = 0.43 * (unitAt(pk, 97, key) - 0.3), halfW = len * (0.14 + 0.05 * unitAt(pk, 98, key));
+    const curl = 0.43 * (unitAt(pk, 97, key) - 0.3), halfW = len * broad * (0.14 + 0.05 * unitAt(pk, 98, key));
     const twist = 0.8 * (unitAt(pk, 102, key) - 0.5), phase = unitAt(pk, 93, key) * TAU;
     const rib: Vector3[] = [], dirs: Vector3[] = [];
     const plane = radial.clone().cross(V(1, 0, 0)).normalize();
@@ -176,7 +182,7 @@ export function veiled(genome: Genome, pk: number, oddity: Oddity): Plan {
         width.push(halfW * (0.008 + 0.992 * leaf) * (1 + 0.055 * Math.sin(17 * t + phase + side)) * (side > 0 ? 1 : 0.8 + 0.3 * unitAt(pk, 100, key)));
         gs.push(root.g + (1 - root.g) * t); centres.push(c);
       }
-      frills.push({ points: rib, out: outs, width, closed: false, folds: 2, swing: 0.12 + 0.08 * unitAt(pk, 92, key),
+      frills.push({ points: rib, out: outs, width, closed: false, folds: 2, swing: (0.12 + 0.08 * unitAt(pk, 92, key)) / Math.max(broad, 1) ** 1.5,
         phase: unitAt(pk, 93, key) * TAU + side, free: 1, centre: V(0, 0, 0), g: 0.5, thick: 0.01 * Rmax, gs, centres });
     }
   };
@@ -407,7 +413,9 @@ export function velifer(genome: Genome, pk: number): Plan {
   const ribbon = (k: number, el: number, side: number, from: number, wide: number, trail: number) => {
     const id = k * 2 + (side > 0 ? 1 : 0), n = 220, points: Vector3[] = [], outs: Vector3[] = [], width: number[] = [], gs: number[] = [], centres: Vector3[] = [];
     const run = L * (1 - from), total = run + trail, ph = unitAt(pk, 223, id) * TAU, waves = 1.2 + 1.6 * unitAt(pk, 222, id);
-    const hang = V(0, 0, 0), last = V(0, 0, 0);
+    const hang = V(0, 0, 0), last = V(0, 0, 0), free = V(0, 0, 0);
+    // The layers part behind the body: the upper pair rises, the lower one sinks, each to its side.
+    const spread = V(0, 0.34 - 0.72 * ((0.35 - el) / 1.55), side * (0.1 + 0.16 * unitAt(pk, 224, id)));
     for (let i = 0; i < n; i++) {
       const t = i / (n - 1), d = t * total;
       let p: Vector3, c: Vector3, g: number;
@@ -417,22 +425,24 @@ export function velifer(genome: Genome, pk: number): Plan {
         const dir = V(s.px - s.cx, s.py - s.cy, s.pz - s.cz).normalize();
         p = c.clone().addScaledVector(dir, s.r * 0.8);
         // It hangs out and down from the flank, and a little back.
-        hang.copy(dir).multiplyScalar(0.75).add(V(0, -0.65, 0)).addScaledVector(V(s.tx, s.ty, s.tz), 0.35).normalize();
+        hang.copy(dir).multiplyScalar(0.75).add(V(0, -0.65, 0)).addScaledVector(V(s.tx, s.ty, s.tz), 0.35 + 1.4 * (1 - smooth(0, 0.26, t))).normalize();
         last.copy(p);
       } else {
         // Free water: on along the tail's heading, sinking and wandering, each ribbon its own way.
         const x = d - run, e = x / trail;
         c = tail; g = 1;
-        p = last.clone().addScaledVector(aft, x)
-          .add(V(0, -0.1 * trail * e * e + 0.05 * L * Math.sin(waves * TAU * e + ph) * e, side * 0.06 * L * Math.sin(0.8 * waves * TAU * e + 2 * ph) * e + side * 0.12 * trail * e * (0.4 + unitAt(pk, 224, id))));
+        p = last.clone().addScaledVector(aft, x).addScaledVector(spread, trail * e ** 1.4)
+          .add(V(0, 0.05 * L * Math.sin(waves * TAU * e + ph) * e, side * 0.06 * L * Math.sin(0.8 * waves * TAU * e + 2 * ph) * e));
+        // The sheet turns slowly about its own length, showing now its face, now its edge.
+        free.copy(hang).applyAxisAngle(aft, side * (0.75 * Math.sin(0.55 * waves * TAU * e + ph) - 0.75 * Math.sin(ph)) * e);
       }
-      const rise = Math.sin((Math.PI / 2) * Math.min(t / 0.22, 1)) ** 0.8, fall = Math.sin((Math.PI / 2) * Math.min((1 - t) / 0.4, 1)) ** 0.9;
+      const rise = smooth(0, 0.4, t), fall = Math.sin((Math.PI / 2) * Math.min((1 - t) / 0.55, 1)) ** 1.1;
       const wave = 1 - 0.22 * (0.5 + 0.5 * Math.sin(TAU * (1.2 + waves) * t + ph)) * (0.5 + 0.5 * Math.sin(TAU * 0.7 * t + 2 * ph));
-      points.push(p); outs.push(hang.clone()); width.push(wide * (0.03 + 0.97 * rise * fall) * wave); gs.push(g); centres.push(c);
+      points.push(p); outs.push((d <= run ? hang : free).clone()); width.push(wide * (0.004 + 0.996 * rise * fall) * wave); gs.push(g); centres.push(c);
     }
     frills.push({
-      points, out: outs, width, closed: false, folds: Math.max(3, Math.round((total / wide) * (0.32 + 0.22 * unitAt(pk, 226, id)))),
-      swing: 0.1 + 0.08 * unitAt(pk, 227, id), phase: unitAt(pk, 228, id) * TAU, free: 1, centre: V(0, 0, 0), g: 0.5,
+      points, out: outs, width, closed: false, folds: Math.max(3, Math.round((total / wide) * (0.2 + 0.13 * unitAt(pk, 226, id)))),
+      swing: 0.15 + 0.09 * unitAt(pk, 227, id), phase: unitAt(pk, 228, id) * TAU, free: 1, centre: V(0, 0, 0), g: 0.5,
       thick: 0.01 * R, gs, centres,
     });
   };
@@ -441,7 +451,7 @@ export function velifer(genome: Genome, pk: number): Plan {
     const f = k / (layers - 1), el = 0.35 - 1.5 * f - 0.1 * unitAt(pk, 229, k);
     for (const side of [-1, 1]) {
       const id = k * 2 + (side > 0 ? 1 : 0);
-      ribbon(k, el, side, 0.3 + 0.16 * f + 0.05 * unitAt(pk, 230, id), R * (2.3 + 1.7 * f) * gain, L * (0.8 + 0.8 * f + 0.6 * unitAt(pk, 231, id)));
+      ribbon(k, el, side, 0.3 + 0.16 * f + 0.05 * unitAt(pk, 230, id), R * (1.9 + 1.3 * f) * gain, L * (0.75 + 0.55 * f + 0.5 * unitAt(pk, 231, id)));
     }
   }
 

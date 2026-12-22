@@ -34,3 +34,29 @@ organs swell half a wave behind them. Below about three pixels a sac becomes its
 nothing crawls at a distance.
 
 `node tools/umbra-motion.mjs` checks finite values, seams, arm length, the still head and frame jumps.
+
+## Veils, silk and wings (`src/motion/veil.ts`)
+
+The sheets of Velata, Velifera, Angelus and Caudata share one function, `veilFold`. Pleats travel
+tailward and a long billow at half their pace lifts several of them. Both start at the root and reach
+the margin about a fifth of a cycle later. Strokes come in groups, with a glide between (16 s cycle).
+
+Mean beats a second of the sheets over 55 s, four seeds each, from `node tools/sheet-rates.mjs .`:
+
+| Family | Before | Now | Note |
+| --- | --- | --- | --- |
+| Velata | 0.62 to 0.78 | 0.14 to 0.18 | the fan also gathers in turn round the body, one tour in 8.5 s |
+| Velifera | 0.35 to 0.90 | 0.09 to 0.24 | trunk held almost still, trails part and twist |
+| Angelus | another wing | 0.19 to 0.43 | one membrane rows about its root and keeps its length |
+| Caudata | 0.10 to 0.16 | 0.11 to 0.18 | already slow, only the phrasing changed |
+
+- Living animals are far smaller and faster. Clione, a few centimetres long, beats at about 1 to 2 Hz
+  in slow swimming (J. Exp. Biol. 208:2939 and later reviews). Ours are read as large, so rates
+  fall with size as (4 / size)^0.6. This is a choice for the eye, not a fitted law.
+- Black ghost knifefish hold the trunk rigid while the ribbon fin works (Ruiz-Torres et al. 2013).
+  Velifera now does the same.
+- Aurelia pulses more slowly as it grows, from above 3 Hz in ephyrae to about 0.24 Hz in mature
+  animals. Our bells were already at 0.19 to 0.69 Hz: only the largest slow down.
+- `sway.rowing` is 1 for wings: no billow, and the sheet turns about its root instead of stretching.
+- Known limit: in Velata with the broadest veils two sheets can cross and show a small bright sliver
+  (seed 1035856).

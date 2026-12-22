@@ -2,6 +2,7 @@ import { Vector3, Vector4 } from 'three/webgpu';
 import { Fn, If, abs, atan, attribute, pow, cos, cross, dot, exp, float, fract, max, min, normalize, select, sign, sin, smoothstep, sqrt, step, uniform, uniformArray, vec3 } from 'three/tsl';
 import { fieldNode } from './field';
 import type { N } from '../tsl';
+import { fanMotion } from './veil';
 
 /**
  * Deformation shared by every material of a creature: how the body moves (ambient field,
@@ -17,6 +18,8 @@ export const sway = {
   /** Amplitude of the ambient field, world units. */
   fieldAmp: uniform(0.1),
   finRatio: uniform(2.5),
+  /** 1 when the sheets are wings that row (sea angel) rather than veils that ripple. */
+  rowing: uniform(0),
   /** A fish holds its head steady and drives the tail across local Z. */
   lateral: uniform(0),
   /** Stroke: (phase in radians, amplitude in world units, waves along the body, rad/s). */
@@ -227,7 +230,9 @@ export const bodyPoint = Fn(([rest, u, centre, free]: N[]) => {
     const { x, y, z } = sway.veil;
     const close = x.mul(smoothstep(.24, .41, u)).add(y.sub(x).mul(smoothstep(.45, .72, u)))
       .add(z.sub(y).mul(smoothstep(.72, 1, u)));
-    contract.addAssign(p.sub(centre).mul(vec3(.105, -1, -1)).mul(close));
+    const arm = p.sub(centre);
+    contract.addAssign(arm.mul(vec3(.105, -1, -1)).mul(close));
+    contract.addAssign(fanMotion(arm, atan(arm.z, arm.y), u, y.mul(2.6).clamp(0, 1)));
   });
   return rest.add(p.sub(rest).add(drift.add(stroke).add(contract).mul(free)));
 });

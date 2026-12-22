@@ -147,6 +147,8 @@ export class Behaviour {
     const bell = sway.bell.value.x > 0.5;
     // A slowly changing effort within a mood. Keep phase precision even for large field keys.
     const phase = (move.field % 65536) * (Math.PI / 32768);
+    // Strokes come in groups with a glide between them.
+    const groups = 1 + .42 * Math.sin(this.born * .39 + phase);
     const effort = 1 + 0.14 * Math.sin(this.born * 0.61 + phase) + 0.07 * Math.sin(this.born * 1.37 + phase * 2);
     // Long fins carry a slow travelling wave. Limit the effort of an escape too,
     // so it can accelerate smoothly without a sudden flutter of the membranes.
@@ -155,16 +157,22 @@ export class Behaviour {
     // 3.2 seconds before modulation by effort and glides.
     const waves = this.fish ? .5 + .3 * move.waves : move.waves;
     const cadence = this.fish ? .31 + .45 * move.rate
-      : bell ? 0.22 + 0.32 * move.rate : finned ? Math.min(.43, move.rate * .65) : move.rate;
+      : bell ? (0.2 + 0.28 * move.rate) * Math.min(1.1, (4 / Math.max(size, 1)) ** .5) : finned ? Math.min(.43, move.rate * .65) : move.rate;
     const urgency = finned ? Math.min(1.42, mood.rate) : mood.rate;
     sway.lateral.value = this.fish ? 1 : 0;
-    sway.finRatio.value = this.fish ? 1 : finned ? .84 : 2.5;
+    const angel = this.body.family === 'sea angel';
+    sway.rowing.value = angel ? 1 : 0;
+    // Sheets are heavy in water: the larger the animal, the slower they roll. Veils
+    // trailing free are slower still than a fin that drives the body.
+    const heavy = Math.min(1.15, Math.max(.7, (4 / Math.max(size, 1)) ** .6));
+    sway.finRatio.value = this.fish ? 1 : heavy * (veiled ? .5 : angel ? 1.25 : finned ? .84 : .95);
     this.rate += (urgency * cadence * effort - this.rate) * follow;
     this.reach += (mood.reach * wake * (0.5 + 0.5 * effort) - this.reach) * follow;
 
     const jet = this.body.mode === 'jet' || (!this.fish && this.body.mode === 'swim' && move.gait === 'jet');
     const drifter = sessile || (!this.fish && this.body.mode === 'swim' && move.gait === 'drift');
-    this.strokePhase += dt * this.rate * Math.PI * 2 * (jet ? 0.5 : 0.7);
+    const pace = this.rate * (finned || veiled || angel ? groups : 1);
+    this.strokePhase += dt * pace * Math.PI * 2 * (jet ? 0.5 : 0.7);
     this.pulseClock += dt * this.rate * (jet ? 1 : 0.5);
 
     // Reach of the stroke (world units) and depth of the contraction, by gait.
@@ -176,7 +184,8 @@ export class Behaviour {
       : Math.min(Math.max(0.105 / waves, 0.05), 0.1) * (0.6 + 0.4 * move.vigor);
     // A transverse stroke along world Y would compress the inside of a
     // curved spine. Reduce the excursion as the resting curl increases.
-    const freedom = this.fish ? 1 : curler ? .55 : finned ? 1 / (1 + .7 * this.genome.body.curl ** 2) : 1;
+    // An animal that swims with ribbons holds its trunk almost still, as knifefish do.
+    const freedom = this.fish ? 1 : this.body.family === 'velifer' ? .3 : curler ? .55 : finned ? 1 / (1 + .7 * this.genome.body.curl ** 2) : 1;
     const strokeReach = sessile || bell ? 0 : this.reach * size * (jet ? 0.015 * move.vigor : drifter ? 0.025 * move.vigor : tail * freedom);
     // Rowing folds a broad, shallow bell mainly around its lip. Keep jet squeezing for the
     // elongated nectophores. An inverted bell still pulses gently without travelling.
@@ -285,7 +294,7 @@ export class Behaviour {
       const { bearing, tilt } = this.follows ? this.gaze.view(dt) : this.gaze;
       sway.gaze.value.set(Math.cos(bearing), -Math.sin(bearing), Math.cos(tilt), Math.sin(tilt));
     } else sway.gaze.value.set(1, 0, 1, 0);
-    sway.fieldAmp.value = umbra ? 0 : size * 0.018 * this.genome.habitat.current * (0.5 + 0.5 * wake);
+    sway.fieldAmp.value = umbra ? 0 : size * 0.018 * this.genome.habitat.current * (0.5 + 0.5 * wake) * (this.body.family?.startsWith('siphonophore') ? 2.4 : 1);
     // The coat trails acceleration and turns. Semi-implicit steps no longer than 1/60 s,
     // 0.72 Hz, damping ratio 0.65. One spring per axis for the entire animal.
     const count = Math.ceil(dt * 60);
@@ -300,7 +309,7 @@ export class Behaviour {
     }
     const gust = Math.max(0, Math.cos(0.47 * this.born + phase)) ** 4;
     const wind = wake * (0.72 + 0.68 * gust + 0.18 * Math.sin(0.77 * this.born + phase));
-    sway.stroke.value.set(this.strokePhase, strokeReach, waves, this.rate * Math.PI * (jet ? 1 : 1.4));
+    sway.stroke.value.set(this.strokePhase, strokeReach, waves, pace * Math.PI * (jet ? 1 : 1.4));
     sway.pulse.value.set(this.pulseClock, this.squeeze, jet ? 0.55 : 0.3, release);
     // The umbrella profile is built in plans.ts with height Rb * (0.5 + 0.5 * tall).
     const height = (1 + 0.5 * this.genome.plan.size) * (0.5 + 0.5 * this.genome.plan.tall);
@@ -321,9 +330,9 @@ export class Behaviour {
     if (veiled && pulse) {
       // Three samples of the same jet travel from the shoulder to the free
       // tips. The fan narrows on the glide and flares as the water catches up.
-      const tip = jetStroke(clock - .57);
-      sway.veil.value.set(.19 * pulse.squeeze - .045 * jetStroke(clock + .34).squeeze,
-        .27 * jetStroke(clock - .24).coast, .35 * tip.coast - .08 * jetStroke(clock - 1.36).squeeze, 1);
+      const tip = jetStroke(clock - .57, fright - .57);
+      sway.veil.value.set(.19 * pulse.squeeze - .06 * pulse.intake,
+        .3 * jetStroke(clock - .24, fright - .24).coast, .46 * tip.coast - .2 * tip.bloom, 1);
       sway.stroke.value.y = size * .016 * (.6 + pulse.coast);
       sway.stroke.value.z = .79;
     } else sway.veil.value.set(0, 0, 0, 0);

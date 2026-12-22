@@ -1,3 +1,4 @@
+import { touchLight, veilFold } from '../motion/veil';
 import { Color, DoubleSide } from 'three/webgpu';
 import { FleshMaterial } from './flesh';
 import { Fn, If, abs, attribute, cameraPosition, cos, cross, dot, float, normalView, positionViewDirection, fwidth, length, max, min, mix, modelWorldMatrixInverse, mx_noise_float, normalLocal, normalize, positionGeometry, select, sin, smoothstep, uniform, varying, vec3, vec4, vertexStage } from 'three/tsl';
@@ -459,13 +460,10 @@ export function frillMaterial(): FleshMaterial {
   const fold = attribute('fold', 'vec4') as N, T = attribute('ftan', 'vec3') as N, S = attribute('normal', 'vec3') as N;
   const along = attribute('along', 'vec3') as N, part = attribute('part', 'vec2') as N;
   material.positionNode = Fn(() => {
-    // A wave travels tailward down each sheet in phase with the gait, as a ribbon fin's
-    // does (docs/library/marine-locomotion.md, A1: fold.y grows from the head end), over a slow
-    // breathing of its own. Animals that do not stroke keep only the breathing.
-    const phase = fold.y.sub((sway.stroke.x as N).mul(sway.finRatio)).add(sin(sway.time.mul(0.6).add(fold.y.mul(0.37))).mul(0.15));
-    const folded = (positionGeometry as N).add(S.mul(fold.x.mul(sin(phase))));
-    const O = cross(S, T);
-    normalLocal.assign(normalize(S.sub(T.mul(fold.z.mul(cos(phase)))).sub(O.mul(fold.w.mul(sin(phase))))));
+    // The motion of the sheet is one definition for every frill (motion/veil.ts).
+    const { offset, normal } = veilFold(fold, along.y, S, T);
+    const folded = (positionGeometry as N).add(offset);
+    normalLocal.assign(normal);
     return bodyPoint(folded, along.x, attribute('centre', 'vec3'), part.x);
   })();
   const slow = drift(positionGeometry);
@@ -506,7 +504,8 @@ export function frillMaterial(): FleshMaterial {
   const vein = rays.mul(0.5).add(0.5).pow(4).mul(root);
   const lip = smoothstep(0.97, 1, along.y);
   const filament = vein.mul(0.45).add(root.mul(0.16)).add(lip.mul(0.09)).mul(blade);
-  material.emissiveNode = photophoreLight(p, length(fwidth(p))).add(frosted(base, along.y)).add((livery.pale as N).mul(filament));
+  material.emissiveNode = photophoreLight(p, length(fwidth(p))).add(frosted(base, along.y)).add((livery.pale as N).mul(filament))
+    .add((look.tip as N).mul(touchLight(p).mul(along.y.mul(0.7).add(0.5))));
   // Thin sheets of clear animals let what lies behind them show: the body, the backdrop, and
   // (drawn before them) other veils. Thinner towards the free edge, solid under pigment. The
   // depth is still written, so the depth of field focuses on the veil itself.

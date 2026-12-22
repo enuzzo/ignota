@@ -2,6 +2,7 @@ import { Color, DoubleSide } from 'three/webgpu';
 import { abs, attribute, cos, dot, exp, float, floor, fract, fwidth, length, max, mix, mx_noise_float, normalView, positionGeometry, positionViewDirection, select, sin, smoothstep, step, uniform, vec3 } from 'three/tsl';
 import { cephalopod, type CephForm } from '../genome/cephalopod';
 import type { Genome } from '../genome/genome';
+import { unitAt } from '../genome/hash';
 import { sway } from '../motion/sway';
 import type { N } from '../tsl';
 import type { FleshMaterial } from './flesh';
@@ -56,6 +57,15 @@ export function dressUmbra(palette: Palette, genome: Genome) {
   hue.glass.value = d.glass;
   hue.web.value = form === 'spindle' || form === 'glass' ? 0 : 1;
   hue.suckers.value = 20 + Math.round(10 * genome.plan.fringe);
+}
+
+/** Velata: half keep the cobalt of the owner's reference, the others turn to sea green, violet or wine. */
+export function dressVeiled(palette: Palette, genome: Genome) {
+  const pick = unitAt(genome.seeds[0], 0, 640), own = 0.04 * (unitAt(genome.seeds[0], 1, 640) - 0.5);
+  const turn = own + (pick < 0.46 ? 0 : pick < 0.64 ? -0.13 : pick < 0.84 ? 0.11 : 0.3);
+  // Reds and violets of the deep are dull: at the reference's saturation they read as neon.
+  const calm = turn > 0.2 ? -0.34 : turn > 0.08 ? -0.22 : 0;
+  for (const c of [palette.skin, palette.pale, palette.mark, palette.inner]) c.offsetHSL(turn, calm, 0);
 }
 
 const hash = (p: N): N => {

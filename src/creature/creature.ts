@@ -1,6 +1,6 @@
 import { closeFish, fishPalette } from './pisces';
 import { animateUmbra } from './umbra';
-import { dressUmbra, umbraMaterial } from './umbraSkin';
+import { dressUmbra, dressVeiled, umbraMaterial } from './umbraSkin';
 import { Box3, BufferAttribute, type BufferGeometry, Group, InstancedBufferAttribute, InstancedInterleavedBuffer, InterleavedBufferAttribute, Mesh, type Material, Vector3 } from 'three/webgpu';
 import { abyssal, planOf, planPlace, type Genome, type PlanKind } from '../genome/genome';
 import { buildGarden, FLORA_FAMILIES } from '../flora/garden';
@@ -170,6 +170,7 @@ export function buildCreature(genome: Genome): Creature {
   const fish = plan.family === 'pisces';
   if (fish) fishPalette(palette, genome);
   if (plan.family === 'umbra') dressUmbra(palette, genome);
+  if (plan.family === 'veiled') dressVeiled(palette, genome);
   plan.tissue?.dye?.(palette);
   // A plan may dress every animal of it in a livery of its own (clear pelagic animals in glass).
   planLivery(plan.livery);

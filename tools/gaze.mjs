@@ -88,9 +88,9 @@ try {
             assert.ok(sign * delta(world(set), world(before)) > .06, 'eye led the wrong way');
             const drift = delta(world(held), world(set));
             const fixed = delta(world(held, set.direction), world(set));
-            // A jet also pitches the body, which the eyes do not correct: allow a quarter of a degree for it.
-            const jetting = plan.family === 'umbra' ? .25 / deg : 0;
-            assert.ok(Math.abs(drift) < Math.abs(fixed) + jetting, 'world drift increased');
+            // A stroke rocks the head and a jet pitches it (measured excess up to 0.4 degrees). The eyes do not
+            // correct either, and where they fall in the hold depends on the phase: allow half a degree.
+            assert.ok(Math.abs(drift) < Math.abs(fixed) + .5 / deg, 'world drift increased');
           }
         }
       }
