@@ -1,9 +1,15 @@
 // Run node tools/specimen-labels.mjs from the project root. No browser or GPU.
+// Add aquatic, terrestrial or micro to check one kingdom alone.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createServer } from 'vite';
 
-const vite = await createServer({ configFile: false, appType: 'custom',
+const only = process.argv[2];
+assert.ok(!only || ['aquatic', 'terrestrial', 'micro'].includes(only), only);
+
+const noScreen = { name: 'no-screen', enforce: 'pre', load: id => id.endsWith('/render/stage.ts')
+  ? 'export const renderer = {}, forceWebGL = false, stage = {};' : null };
+const vite = await createServer({ configFile: false, appType: 'custom', plugins: [noScreen],
   server: { middlewareMode: true, hmr: false, ws: false, watch: null } });
 try {
   const { fromSeed, cross, planOf } = await vite.ssrLoadModule('/src/genome/genome.ts');
@@ -11,11 +17,12 @@ try {
   const { specimenName, specimenLabel } = await vite.ssrLoadModule('/src/genome/names.ts');
   const { buildPlan } = await vite.ssrLoadModule('/src/creature/plans.ts');
   const { creatureKey } = await vite.ssrLoadModule('/src/creature/coat.ts');
-  const { underLens, underScope } = await vite.ssrLoadModule('/src/ui/observation.ts');
-  const digest = createHash('sha256'), seen = new Set(), names = new Set();
+  const { underLens } = await vite.ssrLoadModule('/src/ui/observation.ts');
+  const digests = { aquatic: createHash('sha256'), terrestrial: createHash('sha256'), micro: createHash('sha256') }, seen = new Set(), names = new Set();
   const ancestry = new Map(), genera = new Set(), species = new Set();
   const kingdoms = { aquatic: 'Pelagia', terrestrial: 'Telluria', micro: 'Microsomia' };
   function check(g) {
+    if (only && g.habitat.kind !== only) return;
     const id = category(g), link = g.seeds.join('x');
     // Use the real builder's family, which can be finer than the draw filter.
     const { kind, family, mode } = g.habitat.kind === 'micro' ? { kind: id }
@@ -53,7 +60,7 @@ try {
       assert.doesNotMatch(note, /undefined|null|NaN/, link);
     }
     assert.notEqual(label.meaningIt, label.meaning, link);
-    digest.update(link + ' ' + label.name + '\n');
+    digests[g.habitat.kind].update(link + ' ' + label.name + '\n');
     seen.add(id);
     names.add(label.name);
   }
@@ -62,16 +69,31 @@ try {
     for (let i = 0; i < (a < 2000000 ? 512 : 64); i++) check(fromSeed(a + i));
     for (const b of bases) for (let i = 0; i < 8; i++) check(cross(a + i, b + 2 * i + 1));
   }
-  // Frozen with the previous specimenName at c3d6c0d, including 392 crosses.
-  assert.equal(digest.digest('hex'), '87fffab2ada9c13fb6e940afa7190718e8d1892abdec3fb895a9e795c9a1038c');
-  const families = new Set(Object.values(collections).flatMap(Object.keys));
+  // The pond and tissue families live in seeds of their own.
+  for (let i = 0; i < 96; i++) check(fromSeed(2130000000 + i));
+  // Names frozen by kingdom, including 392 crosses. Sea and land: specimenName at c3d6c0d.
+  // Micro: 2026-12-22, when new architectures took names of their own (docs/DECISIONS.md).
+  const frozen = {
+    aquatic: 'e7efc7af230fcab13b627616322c657a581416591aefbc881274365edaec5c9e',
+    micro: '7c3796fca652fae0e6eda4603bc1bccea8d5f5f26068c4446d2f8d4219e41a45',
+    terrestrial: 'ab63e500881dd1a282b77a3fe1d9a8a43052f3d63939f0c9d13d16c07773e6a7',
+  };
+  for (const [kingdom, names] of Object.entries(frozen)) if (!only || only === kingdom)
+    assert.equal(digests[kingdom].digest('hex'), names, kingdom + ' names moved');
+  const families = new Set(Object.entries(collections).filter(([kingdom]) => !only || only === kingdom).flatMap(([, list]) => Object.keys(list)));
   families.delete('cephalopods'); // A group filter for Umbra and Velata.
   assert.deepEqual(seen, families);
   assert.equal(genera.size, families.size);
   assert.deepEqual(specimenLabel(fromSeed(14), 'spiral', 'shell').form, ['Coiled shell', 'Guscio a spirale']);
-  assert.equal(underScope({ plan: 'spindle', technique: 'SEM', substrate: 'water' }).motus[1], 'Alla deriva');
-  assert.equal(underScope({ plan: 'helix', technique: 'DF', substrate: 'water' }).motus[1], 'Rotazione assiale');
-  assert.equal(underScope({ plan: 'lance', technique: 'DF', substrate: 'water' }).motus[1], 'Battito ciliare');
+  // Every microscope family says how it moves, in both languages.
+  const { families: builders } = await vite.ssrLoadModule('/src/micro/families.ts');
+  for (const form of Object.keys(collections.micro)) {
+    let seed = form in builders ? 0 : assert.fail(form);
+    for (const from of [1000000000, 2100000000, 2120000000, 2130000000]) for (let i = 0; !seed && i < 200; i++) if (category(fromSeed(from + i)) === form) seed = from + i;
+    const { motus } = builders[form].build(fromSeed(seed));
+    for (const text of motus) assert.match(text, /[a-z]{3}/i, form);
+    assert.notEqual(motus[0], motus[1], form);
+  }
   // The ?umbra preview overrides the ordinary draw category of #1685.
   const preview = fromSeed(1685);
   assert.equal(category(preview), 'veiled');
@@ -92,25 +114,22 @@ try {
   assert.notDeepEqual(example.detail, one.detail);
   assert.notEqual(one.meaning, two.meaning);
   assert.notEqual(one.meaningIt, two.meaningIt);
-  const { Tissue } = await vite.ssrLoadModule('/src/micro/tissue.ts');
-  const { virion } = await vite.ssrLoadModule('/src/micro/virions.ts');
-  class Spindle extends Tissue {
-    balls = 0;
-    filaments = 0;
-    ball(...args) { this.balls++; super.ball(...args); }
-    tube(...args) { this.filaments++; super.tube(...args); }
+  // The label counts the filaments that the drawing ends with a small bead, on the one in focus.
+  const { fusiformia } = await vite.ssrLoadModule('/src/micro/virus.ts');
+  const { spindleKind } = await vite.ssrLoadModule('/src/genome/microKinds.ts');
+  let growers = 0;
+  for (let seed = 2120000000; seed < 2120000200; seed++) {
+    const specimen = fromSeed(seed);
+    if (category(specimen) !== 'spindle' || spindleKind(specimen) !== 'grower') continue;
+    const label = specimenLabel(specimen, 'spindle');
+    let tips = 0;
+    const none = () => {}, pen = { add: none, start: none, to: none, stop: none, put: none };
+    fusiformia(specimen).draw({ skins: pen, threads: pen, cilia: pen, nuclei: pen, grains: { put: (...a) => { if (a[2] === 0 && a[3] === .012) tips++; } } });
+    const count = +label.meaning.match(/\d+/)[0];
+    assert.equal(+label.meaningIt.match(/\d+/)[0], count);
+    assert.equal(tips, count * (label.name === two.name ? 2 : 1), String(seed));
+    growers++;
   }
-  for (const [seed, count, name] of [[2120000017, 7, one.name], [2120000032, 5, one.name], [2120000006, 3, two.name]]) {
-    const specimen = fromSeed(seed), label = specimenLabel(specimen, 'spindle');
-    assert.equal(label.name, name);
-    assert.ok(label.meaning.includes(count + ' filaments'), label.meaning);
-    assert.ok(label.meaningIt.includes(count + ' filamenti'), label.meaningIt);
-    const mesh = new Spindle();
-    virion(mesh, specimen, 'spindle');
-    const [ribs, beads] = label.detail[0].match(/\d+/g).map(Number);
-    assert.equal(mesh.filaments, count * (name === one.name ? 1 : 2));
-    // Subtract the two polar caps and the bead at each filament tip.
-    assert.equal(mesh.balls - 2 - mesh.filaments, ribs * beads);
-  }
+  assert.ok(growers > 3);
   console.log(`Verified ${names.size} plate names, ${species.size} binomials and ${genera.size} genera, including crosses and spindle polarity.`);
 } finally { await vite.close(); }

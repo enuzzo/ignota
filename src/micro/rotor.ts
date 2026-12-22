@@ -1,6 +1,6 @@
 import type { Genome } from '../genome/genome';
 import { unitAt } from '../genome/hash';
-import { pondKind, rotorArms, rotorSpines } from '../genome/microKinds';
+import { pondKind, rotorArms, rotorFolds, rotorSpines } from '../genome/microKinds';
 import { Axis } from './axis';
 import { Swimmer, TAU, atan2, cos, ease, exp, floor, hypot, ink, keyOf, lerp, max, min, PI, sin, sqrt, wave, type Bench, type Life, type Point } from './life';
 import { dark, dim } from './lobata';
@@ -44,7 +44,7 @@ export function rotatoria(g: Genome): Life { const k = pondKind(g, 'rotor'); ret
 /** After the bdelloids: it holds by the toes, feeds with two wheels, folds up like a telescope and walks like a leech. */
 function creeper(g: Genome): Life {
   const p = g.plan, key = keyOf(g), at = (i: number, k = 0) => unitAt(key, i, 1310 + k), d = dyes(g), L = 1.25 + .75 * p.tall, W = .15 + .19 * p.flare, thorns = p.gap > .55 ? 3 + floor(4 * p.oddity) : 0, axis = new Axis(44);
-  let t = 0, open = 1, tall = 1, toe = { x: -.55, y: -.35 }, head = .55 + 1.2 * (at(1) - .5), mode: 'feed' | 'walk' = 'feed', until = 9 + 5 * at(2), step = 0; const mouth = { x: 0, y: 0, a: 0 }, folds = 9 + floor(7 * p.ribs);
+  let t = 0, open = 1, tall = 1, toe = { x: -.55, y: -.35 }, head = .55 + 1.2 * (at(1) - .5), mode: 'feed' | 'walk' = 'feed', until = 9 + 5 * at(2), step = 0; const mouth = { x: 0, y: 0, a: 0 }, folds = rotorFolds(g);
   const girth = (u: number) => {
     const f = (u + 1) / 2, foot = .16 + .1 * ease(f / .2), trunk = lerp(foot, 1, ease((f - .16) / .2)) * (1 - .1 * ease((f - .55) / .2)), neck = lerp(trunk, .56, ease((f - .68) / .14)), collar = lerp(neck, lerp(.3, .82, open), ease((f - .88) / .1));
     return W * collar * (1 + .3 * (1 - tall)) * min(1, (1 - f) * 26 + .3);

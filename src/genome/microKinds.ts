@@ -20,6 +20,8 @@ export const valveRows = (g: Genome) => 14 + floor(6 * g.plan.ribs);
 export const valveCorners = (g: Genome) => 3 + floor(3 * g.plan.count);
 export const raftCells = (g: Genome) => 7 + floor(9 * g.plan.count);
 export const boatStriae = (g: Genome) => 34 + 2 * floor(16 * g.plan.ribs);
+/** Rays of a sun: on a sphere they stand out in every direction. */
+export const coronaRays = (g: Genome) => coronaLobes(g) * (g.plan.gap > .5 ? 4 : 2) + 6;
 export const rodWhips = (g: Genome) => 4 + floor(5 * g.plan.skirt);
 export const sporeCells = (g: Genome) => 4 + floor(5 * g.plan.count);
 export const chainCells = (g: Genome) => ({ beads: 26, stack: 52, coil: 130 })[chainKind(g)] + floor(22 * g.plan.count);
@@ -41,10 +43,13 @@ const ponds = {
 } as const;
 export type PondForm = keyof typeof ponds;
 export const pondKind = <F extends PondForm>(g: Genome, family: F) => pick(ponds[family], g.plan.whorl) as typeof ponds[F][number];
+/** Some sheets close into a ring round a hollow, as in a gland cut across. */
+export const mitosisGland = (g: Genome) => pondKind(g, 'mitosis') === 'sheet' && g.plan.gap < .32;
 export const flowArms = (g: Genome) => pondKind(g, 'flow') === 'stream' ? 2 : 4 + floor(4 * g.plan.count);
 export const stalkBells = (g: Genome) => ({ meadow: 3 + floor(4 * g.plan.count), tree: 7 + floor(8 * g.plan.count), lodge: 1 + floor(3 * g.plan.count) })[pondKind(g, 'stalk')];
 export const globeCells = (g: Genome) => ({ world: 380 + 40 * floor(10 * g.plan.count), cluster: g.plan.count > .5 ? 32 : 16, plate: 16 })[pondKind(g, 'globe')];
 export const globeDaughters = (g: Genome) => 3 + floor(6 * g.plan.skirt);
+export const rotorFolds = (g: Genome) => 9 + floor(7 * g.plan.ribs);
 export const rotorSpines = (g: Genome) => 2 + 2 * floor(3 * g.plan.count);
 export const rotorArms = (g: Genome) => 5 + floor(4 * g.plan.count);
 export const hornBells = (g: Genome) => pondKind(g, 'horn') === 'choir' ? 3 + floor(4 * g.plan.count) : 1;

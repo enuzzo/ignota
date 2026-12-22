@@ -1,5 +1,5 @@
 import type { Genome } from '../genome/genome';
-import { coronaKind, coronaLobes } from '../genome/microKinds';
+import { coronaKind, coronaLobes, coronaRays } from '../genome/microKinds';
 import { unitAt } from '../genome/hash';
 import { CLEAR, Cytoplasm, Pump, Swimmer, TAU, absorb, clamp, cos, ease, exp, floor, hypot, keyOf, lerp, max, min, PI, sin, sqrt, wave, type Life, type Point } from './life';
 import type { Illumination, Ink } from './optics';
@@ -22,7 +22,7 @@ const o = { x: 0, y: 0 };
 /** After the heliozoans: a frothy ball. Granules run both ways along the rays, and prey is reeled in. */
 function sun(g: Genome): Life {
   const p = g.plan, key = keyOf(g), at = (i: number, k = 0) => unitAt(key, i, 540 + k);
-  const R = .42 + .17 * p.flare, rays = coronaLobes(g) * (p.gap > .5 ? 4 : 2) + 6, span = .42 + .55 * p.reach;
+  const R = .42 + .17 * p.flare, rays = coronaRays(g), span = .42 + .55 * p.reach;
   const froth = 46 + floor(50 * p.ribs), tinge = absorb(.8, .12, g.palette.hue, .22), meal = absorb(.65, .16, 130 - 90 * p.lean, .9);
   const nuclei = p.oddity > .6 ? 3 + floor(5 * p.size) : 1;
   const swimmer = new Swimmer(key, { speed: .045, roll: .5, wander: .5, graze: .4, startle: 0 });

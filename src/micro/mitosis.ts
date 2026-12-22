@@ -1,6 +1,6 @@
 import type { Genome } from '../genome/genome';
 import { unitAt } from '../genome/hash';
-import { chromosomes, pondKind } from '../genome/microKinds';
+import { chromosomes, mitosisGland, pondKind } from '../genome/microKinds';
 import { TAU, atan2, clamp, cos, ease, hypot, ink, keyOf, lerp, max, min, PI, sin, sqrt, walk, wave, type Bench, type Life } from './life';
 import { dim } from './lobata';
 
@@ -17,7 +17,7 @@ const span = (m: number, a: number, b: number) => ease((m - a) / (b - a));
  */
 export function mitotica(g: Genome): Life {
   const p = g.plan, kind = pondKind(g, 'mitosis'), key = keyOf(g), at = (i: number, k = 0) => unitAt(key, i, 1400 + k), random = walk(key ^ 0x6d17), pairs = chromosomes(g);
-  const egg = kind === 'egg', close = kind === 'spindle', gland = kind === 'sheet' && p.gap < .32, size = close ? .98 + .16 * p.size : gland ? .3 + .07 * p.size : .24 + .22 * p.size, shellR = 1.12 + .12 * p.size, lasts = egg ? 13 : close ? 52 : 46;
+  const egg = kind === 'egg', close = kind === 'spindle', gland = mitosisGland(g), size = close ? .98 + .16 * p.size : gland ? .3 + .07 * p.size : .24 + .22 * p.size, shellR = 1.12 + .12 * p.size, lasts = egg ? 13 : close ? 52 : 46;
   const h = g.palette.hue, choice = [[250, 145, 15], [190, 325, 75], [215, 60, 330], [165, 300, 45], [285, 130, 60]][Math.floor(h / 72) % 5];
   // A gland is a ring of cells round a hollow. Some preparations show the net of tubules, others the mitochondria.
   const hollow = gland ? .2 + .5 * p.flare : 0, outer = gland ? hollow + size * (p.reach > .6 ? 3.5 : 1.95) : 9, powered = kind !== 'egg' && p.rise > .5; let most = 0;

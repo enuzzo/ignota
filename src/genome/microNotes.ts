@@ -1,6 +1,6 @@
 import { spindleRelief, type MicroForm } from './collection';
 import type { Genome } from './genome';
-import { boatStriae, capsidKind, capsidOrder, chainCells, chainKind, chromosomes, ciliaCount, coronaKind, coronaLobes, crownSpikes, flowArms, globeCells, globeDaughters, helixKind, helixTuft, helixTurns, hornBeads, hornBells, lanceKind, lobeArms, lobeKind, phageFibres, phageKind, phageRows, pondKind, raftCells, rodKind, rodWhips, rosetteBodies, rotorArms, rotorSpines, spindleKind, sporeCells, stalkBells, valveCorners, valveKind, valveRows } from './microKinds';
+import { boatStriae, capsidKind, capsidOrder, chainCells, chainKind, chromosomes, ciliaCount, coronaKind, coronaLobes, coronaRays, crownSpikes, flowArms, globeCells, globeDaughters, helixKind, helixTuft, helixTurns, hornBeads, hornBells, lanceKind, lobeArms, lobeKind, mitosisGland, phageFibres, phageKind, phageRows, pondKind, raftCells, rodKind, rodWhips, rosetteBodies, rotorArms, rotorFolds, rotorSpines, spindleKind, sporeCells, stalkBells, valveCorners, valveKind, valveRows } from './microKinds';
 
 type Note = [english: string, italian: string];
 
@@ -28,7 +28,7 @@ export function microNotes(g: Genome, group: MicroForm): { form: Note, detail: N
     case 'corona': {
       const lobes = coronaLobes(g), cilia = ciliaCount(g, 190, 140);
       return {
-        sun: note(['Frothy ball with stiff rays', 'Sfera schiumosa a raggi rigidi'], 'Granules run along every ray', 'Granuli in corsa su ogni raggio'),
+        sun: note(['Frothy ball with stiff rays', 'Sfera schiumosa a raggi rigidi'], `Granules run along ${coronaRays(g)} rays`, `Granuli in corsa su ${coronaRays(g)} raggi`),
         wheel: note(['Toothed wheel inside a fringe', 'Ruota dentata entro una frangia'], `${lobes + 6} teeth, ${cilia} cilia`, `${lobes + 6} denti, ${cilia} ciglia`),
         rosette: note(['Plate of cells with a horned rim', 'Lastra di cellule dal bordo cornuto'], `${lobes} cells on the rim`, `${lobes} cellule sul bordo`),
       }[coronaKind(g)];
@@ -69,7 +69,7 @@ export function microNotes(g: Genome, group: MicroForm): { form: Note, detail: N
       const whips = rodWhips(g), cells = sporeCells(g);
       return {
         runner: note(['Rod driven by a bundle of whips', 'Bastoncino spinto da un fascio di flagelli'], `${whips} whips`, `${whips} flagelli`),
-        colony: note(['Rods packed in one layer', 'Bastoncini stipati in un solo strato'], 'Divides at mid length', 'Si divide a metà lunghezza'),
+        colony: note(['Rods packed in one layer', 'Bastoncini stipati in un solo strato'], 'Each cell divides into 2', 'Ogni cellula si divide in 2'),
         spores: note(['Chain that ripens spores', 'Catena che matura spore'], `${cells} cells, one spore each`, `${cells} cellule, una spora ciascuna`),
       }[rodKind(g)];
     }
@@ -92,21 +92,21 @@ export function microNotes(g: Genome, group: MicroForm): { form: Note, detail: N
       return {
         meadow: note(['Bells on springing stalks', 'Campane su steli a molla'], `${n} bells`, `${n} campane`),
         tree: note(['Branched colony of bells', 'Colonia ramificata di campane'], `${n} bells on one tree`, `${n} campane su un solo albero`),
-        lodge: note(['Long bell in a glass vase', 'Lunga campana in un vaso di vetro'], n > 1 ? `${n} vases` : 'One vase', n > 1 ? `${n} vasi` : 'Un vaso'),
+        lodge: note(['Long bell in a glass vase', 'Lunga campana in un vaso di vetro'], n > 1 ? `${n} vases` : '1 vase', n > 1 ? `${n} vasi` : '1 vaso'),
       }[kind];
     }
     case 'globe': {
       const n = globeCells(g), k = globeDaughters(g);
       return {
-        world: note(['Hollow sphere of linked cells', 'Sfera cava di cellule collegate'], `${n} cells, ${k} daughters inside`, `${n} cellule, ${k} figlie all'interno`),
+        world: note(['Hollow sphere of linked cells', 'Sfera cava di cellule collegate'], `${n} cells, ${k} daughters inside`, `${n} cellule, ${k} figlie all’interno`),
         cluster: note(['Ball of cells in clear jelly', 'Grappolo di cellule in gelatina limpida'], `${n} cells, two whips each`, `${n} cellule, due flagelli ciascuna`),
         plate: note(['Flat tablet of cells', 'Tavoletta piatta di cellule'], `${n} cells, two whips each`, `${n} cellule, due flagelli ciascuna`),
       }[pondKind(g, 'globe')];
     }
     case 'rotor': {
-      const spines = rotorSpines(g), arms = rotorArms(g);
+      const spines = rotorSpines(g), folds = rotorFolds(g), arms = rotorArms(g);
       return {
-        wheels: note(['Telescoping body with two wheels', 'Corpo a cannocchiale con due ruote'], 'Jaws at work behind the mouth', 'Mascelle al lavoro dietro la bocca'),
+        wheels: note(['Telescoping body with two wheels', 'Corpo a cannocchiale con due ruote'], `Folds up in ${folds} rings`, `Si ripiega in ${folds} anelli`),
         urn: note(['Swimmer in a glassy box', 'Nuotatore in una scatola vitrea'], `${spines} spines in front`, `${spines} spine frontali`),
         crown: note(['Funnel of bristled arms', 'Imbuto di braccia setolose'], `${arms} arms`, `${arms} braccia`),
       }[pondKind(g, 'rotor')];
@@ -121,7 +121,7 @@ export function microNotes(g: Genome, group: MicroForm): { form: Note, detail: N
     case 'mitosis': {
       const n = chromosomes(g);
       return note({
-        sheet: ['Sheet of cells that renews itself', 'Foglietto di cellule che si rinnova'], spindle: ['Cell caught as it divides', 'Cellula colta mentre si divide'],
+        sheet: mitosisGland(g) ? ['Ring of cells round a hollow', 'Anello di cellule attorno a una cavità'] : ['Sheet of cells that renews itself', 'Foglietto di cellule che si rinnova'], spindle: ['Cell caught as it divides', 'Cellula colta mentre si divide'],
         egg: ['Egg cleaving inside its envelope', 'Uovo che si segmenta nel suo involucro'],
       }[pondKind(g, 'mitosis')] as Note, `${n} pairs of chromosomes`, `${n} coppie di cromosomi`);
     }
