@@ -107,7 +107,7 @@ export function illuminate(base: N, normal: N, receiver = false): N {
   const shade = receiver ? float(1).sub(shadeAt(p)) : float(1);
   const sun = incidence.mul(ripple).mul(beam).mul(open.mul(0.9).add(0.1)).mul(shade);
   const up = normal.y.mul(0.5).add(0.5);
-  const sky = mix(vec3(0.21, 0.22, 0.25), vec3(0.32, 0.46, 0.7), up).mul(open.mul(0.65).add(0.35)).mul(beam.mul(0.6).add(0.4));
+  const sky = mix(vec3(0.21, 0.22, 0.25), vec3(0.32, 0.46, 0.7), up).mul(open.mul(0.65).add(0.35)).mul(beam.mul(0.6).add(0.4)).mul(shade.mul(0.45).add(0.55));
   const radiance = sun.mul(vec3(3, 2.9, 2.85)).add(sky);
   // Polyps and films stand off the skeleton and catch light at the silhouette.
   const view = (cameraPosition as N).sub(p).normalize();

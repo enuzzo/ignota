@@ -40,7 +40,7 @@ export function shadows(animals: Animal[]) {
       const r = radius * 16,
         w = 1 / (r * r),
         l = 1 / ((length * 0.21 + penumbra) * 16) ** 2;
-      const strength = 172 * (length / radius) ** 1.65 * Math.min(1, gap * 2.4) * 0.43;
+      const strength = 172 * (length / radius) ** 1.65 * Math.min(1, gap * 5) * 0.8;
       const x1 = Math.min(width, u + r),
         y1 = Math.min(height, v + r);
       for (let y = Math.max(0, Math.floor(v - r)); y < y1; y++)
@@ -50,7 +50,7 @@ export function shadows(animals: Animal[]) {
           const f = 1 - (dx * c - dy * s) ** 2 * w - (dx * s + dy * c) ** 2 * l;
           if (f <= 0) continue;
           const k = (y * width + x) * 4 + plane;
-          image[k] = Math.min(184, image[k] + strength * f * f);
+          image[k] = Math.min(196, image[k] + strength * f * f);
         }
     }
   }

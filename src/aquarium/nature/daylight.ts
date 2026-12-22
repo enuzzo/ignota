@@ -63,13 +63,14 @@ export function daylight(colour: N, sky: N, incidence: N, caustic = 0.48): N {
     .sub(1)
     .mul(caustic * 0.85)
     .add(1)
-    .mul(beam)
-    .mul(float(1).sub(shadeAt(p)));
+    .mul(beam);
+  // A fish overhead takes most of the direct light and some of the sky.
+  const clear = float(1).sub(shadeAt(p));
   const exposure = canopy(p);
-  const direct = incidence.mul(light).mul(exposure.mul(0.93).add(0.17));
+  const direct = incidence.mul(light).mul(clear).mul(exposure.mul(0.93).add(0.17));
   const cast = direct
     .mul(vec3(2.05, 1.98, 1.86))
-    .add(vec3(0.15, 0.185, 0.21).mul(exposure.mul(0.75).add(0.3)).mul(beam.mul(0.6).add(0.4)))
+    .add(vec3(0.15, 0.185, 0.21).mul(exposure.mul(0.75).add(0.3)).mul(beam.mul(0.6).add(0.4)).mul(clear.mul(0.45).add(0.55)))
     .mul(sky);
   if (night) {
     // Reflect blue light from leaf tissue, retain warm mineral inclusions.
