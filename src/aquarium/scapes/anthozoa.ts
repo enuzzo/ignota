@@ -237,11 +237,11 @@ export class Anthozoa {
       this.cord(points, points.map((_, i) => radius * (1 - 0.42 * (i / 6)) * (1 + 0.16 * sin(i * 2 + n))), flex, level ? 7 : 12, tone * 1.1);
       const last = points[6], end = base + length;
       if (level === 2) {
-        const bunch = height * (0.05 + 0.022 * r(n, 4));
+        const bunch = height * (0.036 + 0.026 * r(n, 4)), shade = 0.7 + 0.6 * r(n, 9);
         for (let i = 0; i < 24; i++) {
           const h = 1 - (2 * (i + 0.5)) / 24, a = i * 2.4 + n, w = sqrt(1 - h * h), out = new Vector3(w * cos(a), h, w * sin(a));
           if (out.dot(way) < -0.55) continue;
-          seats.push({ p: last.clone().addScaledVector(out, bunch), up: out, width: polyp * (0.8 + 0.45 * r(n * 40 + i, 5)), flex: 0.34 * end ** 2 / height, tone: tone * (0.72 + 0.5 * r(n * 40 + i, 6)) });
+          seats.push({ p: last.clone().addScaledVector(out, bunch), up: out, width: polyp * (0.8 + 0.45 * r(n * 40 + i, 5)), flex: 0.34 * end ** 2 / height, tone: tone * shade * (0.8 + 0.35 * r(n * 40 + i, 6)) * (0.8 + 0.3 * h) });
         }
         return;
       }
@@ -253,7 +253,10 @@ export class Anthozoa {
       }
     };
     grow(foot.clone().addScaledVector(up, -0.06), up.clone().normalize(), height * 0.62, height * 0.085, 0, 0);
-    this.colony(seats, 1);
+    // The heart of the tree lies in its own shade: that is what gives it depth from afar.
+    const heart = seats.reduce((c, s) => c.add(s.p), new Vector3()).divideScalar(seats.length || 1), reach = Math.max(...seats.map((s) => s.p.distanceTo(heart)));
+    for (const s of seats) s.tone *= 0.3 + 0.85 * (s.p.distanceTo(heart) / reach) ** 1.4;
+    this.colony(seats, 0.7);
     return this;
   }
 

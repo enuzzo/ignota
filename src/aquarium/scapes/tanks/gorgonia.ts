@@ -18,13 +18,13 @@ export const scape: Scape = {
     });
     kit.polyps({ form: 'star', tissue: '#8e0f22', polyp: '#c2203a', tip: '#e8566a' }, 5650, (c, rock) => {
       for (let i = 0; i < 13; i++) {
-        const q = (k: number) => unitAt(5650 + i, k), t = 0.03 + (0.86 * (i + 0.5 * q(0))) / 13, [x, y] = edge(t), h = (1.75 - 0.95 * t) * (0.75 + 0.45 * q(2));
+        const q = (k: number) => unitAt(5650 + i, k), g = i < 6 ? 0 : i < 10 ? 1 : 2, t = [0.03, 0.4, 0.74][g] + [0.24, 0.17, 0.12][g] * q(0), [x, y] = edge(t), h = (1.75 - 0.95 * t) * (0.75 + 0.45 * q(2));
         const at = rock.at(x, y - 0.35 - 0.7 * q(1));
         if (at) c.fan(at.p.addScaledVector(at.n, -0.05), new Vector3(-0.55 - 0.25 * q(3), 0.85, 0.3), h, 0.9 * (q(4) - 0.5));
       }
     });
     kit.polyps({ form: 'cup', tissue: '#b8780c', polyp: '#e8a512', tip: '#ffd84a' }, 5700, (c) => {
-      for (let i = 0; i < 16; i++) { const q = (k: number) => unitAt(5700 + i, k); c.patch(-1.8 + 7.2 * q(0), -2.1 + 2.6 * q(1) * q(0), 0.22 + 0.26 * q(2), 0.075, { count: 70, dome: 0.12 }); }
+      for (let i = 0; i < 16; i++) { const q = (k: number) => unitAt(5700 + i, k); const g = i < 9 ? 0 : i < 13 ? 1 : 2; c.patch([1.2, 3.9, -1.3][g] + [2.0, 1.5, 0.7][g] * (q(0) - 0.5), [-1.75, -0.35, -2.15][g] + [0.9, 1.0, 0.3][g] * (q(1) - 0.5), 0.22 + 0.26 * q(2), 0.075, { count: 70, dome: 0.12 }); }
     });
   },
 };

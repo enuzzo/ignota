@@ -26,17 +26,17 @@ const first = [
 
 /** The collection. `ready` is set in the commit that lets a visitor open the tank, never before. */
 export const collection = [
-  { id: 'keikoku', name: 'Keikoku', kind: 'fresh', scape: 'keikoku', ready: false },
-  { id: 'mori', name: 'Mori', kind: 'fresh', scape: 'mori', ready: false },
-  { id: 'nebari', name: 'Nebari', kind: 'fresh', scape: 'nebari', ready: false },
-  { id: 'yamanami', name: 'Yamanami', kind: 'fresh', scape: 'yamanami', ready: false },
-  { id: 'nagare', name: 'Nagare', kind: 'fresh', scape: 'nagare', ready: false },
-  { id: 'momiji', name: 'Momiji', kind: 'fresh', scape: 'momiji', ready: false },
-  { id: 'kohaku', name: 'Kohaku', kind: 'fresh', scape: 'kohaku', ready: false },
-  { id: 'izumi', name: 'Izumi', kind: 'fresh', scape: 'izumi', ready: false },
-  { id: 'praeceps', name: 'Praeceps', kind: 'sea', scape: 'praeceps', ready: false },
-  { id: 'spelunca', name: 'Spelunca', kind: 'sea', scape: 'spelunca', ready: false },
-  { id: 'gorgonia', name: 'Gorgonia', kind: 'sea', scape: 'gorgonia', ready: false },
+  { id: 'keikoku', name: 'Keikoku', kind: 'fresh', scape: 'keikoku', ready: true },
+  { id: 'mori', name: 'Mori', kind: 'fresh', scape: 'mori', ready: true },
+  { id: 'nebari', name: 'Nebari', kind: 'fresh', scape: 'nebari', ready: true },
+  { id: 'yamanami', name: 'Yamanami', kind: 'fresh', scape: 'yamanami', ready: true },
+  { id: 'nagare', name: 'Nagare', kind: 'fresh', scape: 'nagare', ready: true },
+  { id: 'momiji', name: 'Momiji', kind: 'fresh', scape: 'momiji', ready: true },
+  { id: 'kohaku', name: 'Kohaku', kind: 'fresh', scape: 'kohaku', ready: true },
+  { id: 'izumi', name: 'Izumi', kind: 'fresh', scape: 'izumi', ready: true },
+  { id: 'praeceps', name: 'Praeceps', kind: 'sea', scape: 'praeceps', ready: true },
+  { id: 'spelunca', name: 'Spelunca', kind: 'sea', scape: 'spelunca', ready: true },
+  { id: 'gorgonia', name: 'Gorgonia', kind: 'sea', scape: 'gorgonia', ready: true },
 ] as const satisfies readonly (Entry & { ready: boolean })[];
 export type TankId = (typeof collection)[number]['id'];
 
