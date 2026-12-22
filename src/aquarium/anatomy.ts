@@ -27,7 +27,7 @@ const nocturnal = {
 // Every fish is cast from a specimen plate: its own species, a tetra of the day or of
 // the night, or one of the four body plans that crossed genomes can take.
 export const plateId = (g: Genome, tetra?: Tetra, specimen?: Species) =>
-  specimen?.id ?? (tetra ? (night ? 'alien-' + tetra : tetra) : 'ignota-' + fishForm(g));
+  specimen?.plate ?? specimen?.id ?? (tetra ? (night ? 'alien-' + tetra : tetra) : 'ignota-' + fishForm(g));
 
 export function proportions(g: Genome, tetra?: Tetra, specimen?: Species) {
   const plate = plateOf(plateId(g, tetra, specimen))!;

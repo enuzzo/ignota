@@ -116,6 +116,10 @@ def fanned(fin, alpha):
 for name in ids:
     spec = json.loads((root / f'tools/specimens/{name}.json').read_text())
     raw, colour, alpha = matte(plates / f"{spec['image']}.png", spec['key'])
+    if 'fill' in spec:
+        # Skin too close to the key for the matte, outlined by hand.
+        patch = Image.new('L', (W, H)); ImageDraw.Draw(patch).polygon([tuple(v) for v in spec['fill']], fill=255)
+        alpha = np.maximum(alpha, np.asarray(patch, np.float32) / 255)
     spec['dorsal'] = [fanned(f, alpha) for f in spec['dorsal']]
     for k in ('anal', 'caudal', 'pelvic', 'adipose'):
         if k in spec: spec[k] = fanned(spec[k], alpha)

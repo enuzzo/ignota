@@ -8,7 +8,7 @@ import { SwimClock } from '../fishMotion';
 import { mannerOf } from '../gaits';
 import { night } from './nocturne';
 import { levels, species } from '../school';
-import { freshwater, marine } from '../species';
+import { freshwater, linesOf, marine } from '../species';
 import { capacity, type Population } from '../population';
 import { plateId } from '../anatomy';
 import { skinReady } from '../specimen';
@@ -61,7 +61,7 @@ type Member = ReturnType<typeof member>;
 // Rank candidates by angular area, bearing and persistence of attention.
 // A fish can respond to a close follower, but it mostly watches ahead.
 function notice(f: Member, other: Member, x:number,z:number,d:number) {
-  if (other.rank !== f.rank || d > f.length*5.2) return;
+  if (other.kind !== f.kind || other.specimen?.id !== f.specimen?.id || d > f.length*5.2) return;
   const gaze = (x*f.hx+z*f.hz) / (d + .0001);
   if (gaze < -.969) return;
   const aspect = abs(x*other.hx+z*other.hz)/(d+.0001);
@@ -360,14 +360,27 @@ export function stream(seed: number, kind:Tetra, bed:Bed, front:Bed, specimen?:S
   const ranks=[0,0,0,1,0,2,0,1,0,0,2,0];
   if(community.length) ranks.push(3,4,0,3,4,5,0,3,0,4,3,0);
   const strains:Strain[]=[];
-  function strain(id:string, whole:boolean) {
-    const model=modelOf(id), kind=(model?'rummy':id) as Tetra;
+  function strain(id:string, whole:boolean, model=modelOf(id)) {
+    const kind=(model?'rummy':id) as Tetra;
     const batch=species(seed,kind==='ember'?7:kind==='rummy'?6:4,group,kind,model,whole);
     const s:Strain={id,kind,model,batch,ready:whole};
     strains.push(s);
     return s;
   }
-  models.forEach((m,i)=>strain(m?.id ?? core[i],true));
+  // A species with several lines has a batch for each, and they shoal together.
+  function family(id:string, whole:boolean) {
+    const model=modelOf(id);
+    return model ? linesOf(model).map(line=>strain(id,whole,line)) : [strain(id,whole)];
+  }
+  // The next to come is of the line with the fewest in the water.
+  function lineOf(id:string) {
+    const lines=strains.filter(s=>s.id===id&&s.ready);
+    if(lines.length<2) return lines[0];
+    const n=(s:Strain)=>roster.reduce((sum,f)=>sum+Number(f.leaving===Infinity&&strains[f.rank]===s),0);
+    return lines.reduce((a,b)=>n(b)<n(a)?b:a);
+  }
+  if(specimen&&!population) for(const line of specimen.plate ? [specimen] : linesOf(specimen)) strain(specimen.id,true,line);
+  else models.forEach((m,i)=>strain(m?.id ?? core[i],true));
   const pods:Pod[]=[];
   const pod=(swarm:number,slot:number,s:Strain)=>pods[swarm]??=
     makePod(seed,slot,s.id,s.model?.zone ?? 'open',mannerOf(s.id,!!night).mode==='waddle');
@@ -378,8 +391,8 @@ export function stream(seed: number, kind:Tetra, bed:Bed, front:Bed, specimen?:S
   const idle=population && breed(seed,36,{form:'ribbon',hue:32});
   const fish=Array.from({length:capacity},(_,i)=>{
     if(idle) return member(seed,i,{genome:idle},'rummy',-1,0);
-    const rank=specimen ? 0 : ranks[i%ranks.length], s=strains[rank];
-    const swarm=rank+models.length*floor(numbers[rank]++/perPod);
+    const rank=specimen ? i%strains.length : ranks[i%ranks.length], s=strains[rank];
+    const swarm=specimen ? floor(i/perPod) : rank+models.length*floor(numbers[rank]++/perPod);
     const f=member(seed,i,s.batch,s.kind,rank,swarm,s.model);
     const p=pod(swarm,swarm,s);
     joinClan(f,p);
@@ -407,21 +420,26 @@ export function stream(seed: number, kind:Tetra, bed:Bed, front:Bed, specimen?:S
     const busy=preparing.get(id);
     if(busy) return busy;
     const work=(async()=>{
-      const s=strain(id,false);
-      s.batch.mesh.visible=false;
-      try {
-        await skinReady(plateId(s.batch.genome,s.kind,s.model));
-        for(let i=0;i<levels.length;i++) if(!s.batch.meshes[i]) { await frame(); s.batch.shape(i); }
-        await frame();
-        await warm?.(s.batch.mesh);
-        s.ready=true;
-      } catch(error) {
-        // No skin, no fish. Forget the attempt, so that asking again tries again.
-        group.remove(s.batch.mesh);
-        s.id='';
-        if(wanted) delete wanted[id];
-        console.warn('Species '+id+' could not be prepared',error);
-      } finally { preparing.delete(id); }
+      const lines=family(id,false), able:Strain[]=[];
+      for(const s of lines) s.batch.mesh.visible=false;
+      for(const s of lines) {
+        try {
+          await skinReady(plateId(s.batch.genome,s.kind,s.model));
+          for(let i=0;i<levels.length;i++) if(!s.batch.meshes[i]) { await frame(); s.batch.shape(i); }
+          await frame();
+          await warm?.(s.batch.mesh);
+          able.push(s);
+        } catch(error) {
+          // No skin, no fish. Forget the attempt, so that asking again tries again.
+          group.remove(s.batch.mesh);
+          s.id='';
+          console.warn('Species '+id+' could not be prepared',error);
+        }
+      }
+      // All lines at once, or the first to load would fill the shoal.
+      for(const s of able) s.ready=true;
+      if(!able.length && wanted) delete wanted[id];
+      preparing.delete(id);
     })();
     preparing.set(id,work);
     return work;
@@ -458,7 +476,7 @@ export function stream(seed: number, kind:Tetra, bed:Bed, front:Bed, specimen?:S
       for(const f of roster) if(lack>0 && f.leaving<Infinity && strains[f.rank].id===id && f.position.y<1.7) {
         f.leaving=Infinity; f.until=0; lack--;
       }
-      const s=strains.find(s=>s.id===id&&s.ready);
+      const s=lineOf(id);
       missing+=lack;
       if(s&&lack>0) short.push([s,lack]);
     }
@@ -469,7 +487,7 @@ export function stream(seed: number, kind:Tetra, bed:Bed, front:Bed, specimen?:S
     while(pour>=1 && short.length && roster.length<capacity) {
       pour--;
       const next=short.reduce((a,b)=>b[1]>a[1]?b:a);
-      admit(next[0],true);
+      admit(lineOf(next[0].id)!,true);
       if(--next[1]<=0) short.splice(short.indexOf(next),1);
     }
   }
@@ -500,7 +518,7 @@ export function stream(seed: number, kind:Tetra, bed:Bed, front:Bed, specimen?:S
     return Promise.all(Object.keys(wanted).map(prepare)).then(()=>{});
   }
   if(population) {
-    for(const id of Object.keys(population)) if(swims(id)) strain(id,true);
+    for(const id of Object.keys(population)) if(swims(id)) family(id,true);
     wanted={...population};
   }
   const clip = new Matrix4(), frustum = new Frustum(), body = new Sphere();
@@ -509,7 +527,7 @@ export function stream(seed: number, kind:Tetra, bed:Bed, front:Bed, specimen?:S
   const viewing = new Vector3(0,0,-1);
   const byDepth = (a:Member,b:Member) => b.group.position.dot(viewing)-a.group.position.dot(viewing);
   let age = 0, lod = 2, tick = 0;
-  if(population) for(const s of strains.slice()) for(let i=0;i<(population[s.id]??0);i++) admit(s,false);
+  if(population) for(const id of new Set(strains.map(s=>s.id))) for(let i=0;i<(population[id]??0);i++) admit(lineOf(id)!,false);
   // Let in from above, over the place where the others are.
   function arrive(f:Member,s:Pod) {
     const r=(j:number)=>unitAt(seed+742,f.id,j), p=f.position;

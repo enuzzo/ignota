@@ -26,7 +26,8 @@ function entry(id: string, name: string, common: string, zone: Zone, profile: Pr
   const plate = plateOf(id);
   return {id,name,common,zone,form:plate ? measure(plate,form.girth) : form,fins,...gaitOf(id,form.hinge)};
 }
-export type Species = ReturnType<typeof entry>;
+/** `plate` names the picture an animal is cast from, when it is not the first of its species. */
+export type Species = ReturnType<typeof entry> & { plate?: string };
 
 export const freshwater = [
   entry('hatchet','Carnegiella strigata','Pesce accetta','surface',
@@ -118,6 +119,19 @@ export const marine = [
     [2,99,144,129,96,121,96,46,76],[83,26,37,225],[198,682,109,491,102,164,112,200]),
 ];
 
+// Lines fixed by breeders: one species, one shoal, another livery and another tail.
+const bred: Record<string, string[]> = {
+  guppy:['guppyred','guppyemerald','guppymoscow','guppylace','guppyjapan','guppyplatinum','guppytuxedo'],
+};
+const families = new Map<string, Species[]>();
+/** Every line of a species, the first being the species as listed. */
+export function linesOf(model: Species): Species[] {
+  let lines = families.get(model.id);
+  if (!lines) families.set(model.id, lines = [model, ...(bred[model.id] ?? []).filter(plateOf).map((plate) =>
+    ({ ...model, plate, form: measure(plateOf(plate)!, model.form.girth) }))]);
+  return lines;
+}
+
 export function strain(query: URLSearchParams) {
   if (query.has('alien')) return;
   const list = query.get('scape') === 'reef' ? marine : freshwater;
@@ -129,7 +143,7 @@ export const defaultCount = { iwagumi:96, ryuboku:84, sanzon:72, reef:90, galene
 
 /** Who lives in each tank when nobody has chosen. Sizes, levels and shapes differ on purpose. */
 export const communities: Record<'iwagumi' | 'ryuboku' | 'sanzon' | 'reef', Population> = {
-  iwagumi:{cardinal:64,danio:20,boesemani:8,guppy:12,platy:8,sword:6,molly:4,loach:5,oto:6},
+  iwagumi:{cardinal:64,danio:20,boesemani:8,guppy:24,platy:8,sword:6,molly:4,loach:5,oto:6},
   ryuboku:{rummy:44,hatchet:12,angel:5,discus:4,cory:10,apisto:3,bristle:2,twig:2,oto:6},
   sanzon:{ember:40,rasbora:16,galaxy:24,congo:9,pearl:4,killi:5,ram:3,kuhli:8},
   reef:{chromis:26,anthias:22,damsel:8,banggai:6,clown:4,fire:3,yellow:3,regal:2,purple:1,gramma:2,
@@ -155,7 +169,7 @@ export function fit(population: Population, total: number): Population {
 
 // How many come with one tap, and how many of them a tank can bear.
 const company: Record<string, [portion: number, most: number]> = {
-  cardinal:[12,200],rummy:[12,200],ember:[12,200],danio:[8,80],rasbora:[8,80],galaxy:[8,80],guppy:[6,60],
+  cardinal:[12,200],rummy:[12,200],ember:[12,200],danio:[8,80],rasbora:[8,80],galaxy:[8,80],guppy:[8,64],
   hatchet:[6,40],barb:[6,40],platy:[4,40],molly:[4,24],sword:[4,24],congo:[5,24],boesemani:[5,20],
   cory:[6,40],kuhli:[5,30],loach:[3,12],oto:[4,30],bristle:[1,5],twig:[1,5],
   honey:[2,12],pearl:[2,8],killi:[2,16],apisto:[2,8],ram:[2,12],angel:[2,8],discus:[2,8],betta:[1,1],

@@ -106,11 +106,22 @@ export function swimVertex({ phase, breath, swim, batch, tetra, waveShape, speci
       const x=v.x.mul(cp).sub(v.y.mul(sp));
       return vec3(x.mul(cy).add(v.z.mul(sy)),v.x.mul(sp).add(v.y.mul(cp)),v.z.mul(cy).sub(x.mul(sy)));
     };
+    // No two fan tails grow alike: one lobe outgrows the other, some rays stop short,
+    // and the web hangs in soft folds instead of lying in a plane.
+    const own:N = tetra && specimen?.id==='guppy' ? attribute('individual','vec4') : vec4(.5,.5,.5,.5);
+    const veiled:N = specimen?.id==='guppy' ? tail : float(0);
+    const cut:N = own.x.mul(.3).add(own.y.sub(.5).mul(h).mul(.3)).sub(.17)
+      .add(sin(h.mul(5.3).add(own.z.mul(19))).mul(film).mul(.055)).mul(veiled);
+    const grown:N = p.sub(socket).mul(vec3(cut.add(1),cut.add(1).mul(own.z.sub(.5).mul(.26).mul(veiled).add(1)),1));
+    const folds:N = h.mul(4.1).add(own.x.mul(23)), hang:N = film.pow2().mul(veiled).mul(.034);
+    const fold:N = sin(folds).add(sin(folds.mul(1.9).add(own.y.mul(9))).mul(.45)).mul(hang);
+    const crease:N = cos(folds).add(cos(folds.mul(1.9).add(own.y.mul(9))).mul(.86)).mul(hang).mul(13);
     // The paired fins pivot at the shoulder. Along the back the base
     // follows the spine, while the distal edge yields to the water.
     const bind=mix(u,float(.5).sub(socket.x),paddle);
-    const localPoint=socket.add(rotateRay(p.sub(socket)));
-    const n:N=rotateRay(attribute('normal','vec3'));
+    const localPoint=socket.add(rotateRay(specimen?.id==='guppy' ? grown.add(vec3(0,0,fold)) : p.sub(socket)));
+    const face:N=attribute('normal','vec3');
+    const n:N=rotateRay(specimen?.id==='guppy' ? normalize(face.sub(vec3(0,crease.mul(face.z),0))) : face);
     const flutter=sway.mul(.7).sub(sweep.mul(1.2)).add(phase.z.mul(.37))
       .mul(aux.w).mul(web).mul(tail.mul(-.68).add(1));
     const ventilation = sin(tetra ? breath.x.add(phase.w.mul(.06)).add(attribute('fishCentre','vec4').w.mul(54)) : breath.x).mul(0.5).add(0.5);

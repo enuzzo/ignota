@@ -11,7 +11,7 @@ The transverse and longitudinal sections in [The Zebrafish, figures 2.1A and 2.1
 | [Carnegiella strigata](https://www.seriouslyfish.com/species/carnegiella-strigata) | `hatchet` | Low back, deep marbled keel and long high pectorals | Near-surface track with shallow axial excursions |
 | [Pterophyllum scalare](https://www.fishbase.org/summary/Pterophyllum-scalare.html) | `angel` | Tall dorsal and anal sails, ventral threads | Slow suspended turns and strong pectoral strokes |
 | [Gastrodermus pygmaeus](https://www.scotcat.com/factsheets/gastrodermus_pygmaeus.htm) | `cory` | Short broad head, low mouth and longitudinal stripe | Rise above the bed between passes |
-| [Poecilia reticulata](https://www.fishbase.org/physiology/Poecilia_reticulata) | `guppy` | Small trunk, wide delta caudal | Flexible fan trailing the peduncle |
+| [Poecilia reticulata](https://www.fishbase.org/physiology/Poecilia_reticulata) | `guppy` | Small trunk, large caudal of eight bred shapes ([lines](#guppy-lines)) | Flexible fan trailing the peduncle |
 | [Betta splendens](https://www.fishbase.org/summary/Betta_splendens.html) | `betta` | Extended anal membrane and broad rounded caudal | Slow turns with active paired fins |
 | [Danio rerio](https://www.fishbase.org/physiology/Danio_rerio) | `danio` | Narrow striped trunk, rear dorsal | Quick strokes with a strong posterior delay |
 | [Trigonostigma heteromorpha](https://www.fishbase.se/Fieldguide/FieldGuideSummary.php?c_code=764&genusname=Trigonostigma&speciesname=heteromorpha) | `rasbora` | Copper flank and dark triangular wedge | Midwater cruising with a forked tail |
@@ -82,12 +82,39 @@ A long filament that stands clear of its fin needs `"trim": false` on that fin, 
 
 | Tank | Character | Species | Fish |
 | --- | --- | --- | --- |
-| Iwagumi | Bright open water over stone | cardinal, danio, boesemani, guppy, platy, sword, molly, loach, oto | 133 |
+| Iwagumi | Bright open water over stone | cardinal, danio, boesemani, guppy, platy, sword, molly, loach, oto | 145 |
 | Ryuboku | Warm Amazon, wood and sand | rummy, hatchet, angel, discus, cory, apisto, bristle, twig, oto | 88 |
 | Sanzon | Dark quiet water, small and precious | ember, rasbora, galaxy, congo, pearl, killi, ram, kuhli | 109 |
 | Reef | Colour at every level | chromis, anthias, damsel, banggai, clown, fire, yellow, regal, purple, gramma, cleaner, sixline, fairy, flame, copper, mandarin, goby | 89 |
 
 `node tools/aquarium-species.mjs` checks these tables, the groups and the portraits.
+
+## Guppy lines
+
+A guppy is one species with many liveries, so it stays one entry: one card on the shelf, one number in a link,
+one shoal. `linesOf(guppy)` in `species.ts` gives its lines, each a copy of the species with its own `plate`
+and measured body. The tank keeps them even: the next guppy to arrive is of the line with the fewest present.
+
+| Plate | Line | Tail |
+| --- | --- | --- |
+| `guppy` | Blue Mosaic | Soft fan, lower lobe longer |
+| `guppyred` | Albino Full Red (RREA) | Long drooping veil |
+| `guppymoscow` | Blue Moscow | Broad round fan, scalloped |
+| `guppyemerald` | Vienna Emerald | Double sword, lower sword longer |
+| `guppylace` | Yellow King Cobra lace | Round fan |
+| `guppyjapan` | Japan Blue | Lyre, orange edges |
+| `guppyplatinum` | Platinum Red Mosaic, big ear | Large ragged fan, oversized pectorals |
+| `guppytuxedo` | German Yellow Tuxedo | Flag with a wavy margin |
+
+No two tails of a line are equal either. From its own traits each fish gets a tail up to a sixth shorter or longer,
+one lobe outgrowing the other, a wider or narrower spread, an uneven margin and still folds in the web
+(`swimVertex.ts`). It is done on the vertices, with the attributes every fish already had.
+
+Shapes and liveries were studied on breeders' pages and drawn anew; none of their pictures is used or was given to
+a generator: [strain types](https://higuppy.com/guppy-strains-types/),
+[Vienna Emerald pattern](https://rudiesreflekties.be/ResearchAndStudyOfTheViennaEmeraldPattern.html),
+[double sword standard](https://www.biologische-gesellschaft-linne-hannover.de/guppy/doppelschwert/),
+[Moscow guppies](https://www.keepingfish.com/?p=1107), [types of guppies](https://www.tankarium.com/types-of-guppies/).
 
 ## Reproduction
 

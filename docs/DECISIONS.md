@@ -897,3 +897,20 @@ archive checksum. Any scan failure or finding stops the deployment.
 
 - The dock is one row that scrolls, with fresh water, sea and Ignota beside it. The owner chose eleven more tanks, and the old dock divided its width between them: at ten a thumbnail on a phone could no longer be read. The `Nature / Ignota` switch is gone with it, because it needed every tank to have a twin.
 - The three names do not filter. They bring their part of the row into view, and the lit one holds the open tank: lighting what is in view was tried, and with nine tanks all three were lit at once. Every tank stays a swipe away and nothing is hidden behind a tab. On a window of little height they leave their room to the photographs.
+
+### 2026-12-22 | Guppies of many lines
+
+- The owner approved the twelve new species and the four communities as shipped, with one remark: real guppies differ
+  a lot from each other and their tails are not geometric.
+- Eight real lines instead of one: Blue Mosaic, Albino Full Red, Blue Moscow, Vienna Emerald, King Cobra lace, Japan
+  Blue, Platinum Red Mosaic, German Yellow Tuxedo. Chosen for being prized and for having different tails: fan, veil,
+  double sword, lyre, flag. The old Blue Mosaic plate was the triangle the owner saw, so it was redrawn.
+- The lines are not eight species. On the shelf, in links and in a shoal a guppy is a guppy; only the plate differs.
+  Otherwise the shelf would fill with near duplicates and old links with `guppy:12` would change meaning.
+- Lines are balanced on arrival (fewest first) rather than drawn at random, so even eight guppies show every colour.
+- Tail differences between siblings are made on the vertices from traits the fish already carried: no new attribute,
+  no new picture.
+- Iwagumi keeps 24 guppies instead of 12, three of each line; the tank holds 145 fish.
+- Cost, 300 guppies, uncapped, tier high at 1280 x 800, one line against eight, four alternating runs each on a busy
+  Mac: median frame about 6.0 and 6.1 ms on WebGPU, 7.5 and 7.8 on WebGL2. Each line adds one draw and two pictures
+  (0.2 to 0.4 MB to download), fetched only when guppies are in the tank.

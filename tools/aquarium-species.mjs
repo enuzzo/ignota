@@ -6,7 +6,7 @@ import { createServer } from 'vite';
 globalThis.location = new URL('http://localhost/?aquarium');
 const server = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
 try {
-  const { freshwater, marine, communities, fit, groupOf, strain } =
+  const { freshwater, marine, communities, fit, groupOf, linesOf, strain } =
     await server.ssrLoadModule('/src/aquarium/species.ts');
   const { headcount } = await server.ssrLoadModule('/src/aquarium/population.ts');
   const { stream } = await server.ssrLoadModule('/src/aquarium/nature/stream.ts');
@@ -33,9 +33,11 @@ try {
     assert(existsSync(new URL(`../public/aquarium/portraits/${id}.webp`, import.meta.url)), id + ' portrait');
   }
   const depths = {};
-  for (const f of all) {
+  const lines = all.flatMap(linesOf);
+  assert(linesOf(all.find(f => f.id === 'guppy')).length >= 6);
+  for (const f of lines) {
     const query = new URLSearchParams({ scape: marine.includes(f) ? 'reef' : 'ryuboku', species: f.id });
-    assert.equal(strain(query), f);
+    assert.equal(strain(query)?.id, f.id);
     query.set('alien', '');
     assert.equal(strain(query), undefined);
     const { fish, update } = stream(4821, 'rummy', () => -2.2, () => -2.5, f);
@@ -64,11 +66,19 @@ try {
       const d = clock.phase - before;
       assert(Math.atan2(Math.sin(d), Math.cos(d)) > 0, f.id);
     }
-    assert(fish.slice(0,8).every(a => a.specimen === f && a.group.visible));
-    depths[f.id] = fish.slice(0,8).reduce((y, a) => y + a.group.position.y / 8, 0);
+    assert(fish.slice(0,8).every((a, i) => a.specimen === (f.plate ? f : linesOf(f)[i % linesOf(f).length]) && a.group.visible));
+    if (!f.plate) depths[f.id] = fish.slice(0,8).reduce((y, a) => y + a.group.position.y / 8, 0);
   }
+  // A mixed shoal holds the same number of every line, and stays one shoal.
+  const guppy = linesOf(all.find(f => f.id === 'guppy'));
+  const tank = stream(4821, 'rummy', () => -2.2, () => -2.5, undefined, [], { guppy: guppy.length * 3 });
+  tank.update(1/60, 300, 'high', 6);
+  const seen = tank.fish.filter(a => a.specimen?.id === 'guppy');
+  assert.equal(seen.length, guppy.length * 3);
+  for (const line of guppy) assert.equal(seen.filter(a => a.specimen === line).length, 3, line.plate);
+  assert.deepEqual(tank.census(), { guppy: guppy.length * 3 });
   assert(depths.hatchet > depths.cory + 1);
-  console.log('Passed', all.length, 'profiles at four mesh densities and three seconds of swimming each.');
+  console.log('Passed', all.length, 'profiles and', lines.length - all.length, 'bred lines at four mesh densities and three seconds of swimming each.');
 } finally {
   await server.close();
 }

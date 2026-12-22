@@ -2,7 +2,7 @@
 // under even light. Rendered in linear light with coverage, so its edges hold no backdrop.
 // Called by aquarium-portraits.mjs through Vite.
 import { DataUtils, HalfFloatType, OrthographicCamera, RenderTarget, Scene, WebGPURenderer } from 'three/webgpu';
-import { freshwater, marine } from '../src/aquarium/species';
+import { freshwater, linesOf, marine } from '../src/aquarium/species';
 import { lamp, sea, seconds } from '../src/aquarium/light';
 import { species } from '../src/aquarium/school';
 import { skinsReady } from '../src/aquarium/specimen';
@@ -28,7 +28,8 @@ function develop(c) {
 }
 
 function fish(scene, id) {
-  const model = [...freshwater, ...marine].find((f) => f.id === id);
+  // A line of a species is asked for by the name of its plate.
+  const model = [...freshwater, ...marine].flatMap(linesOf).find((f) => (f.plate ?? f.id) === id);
   const b = species(4821, 6, scene, model ? 'rummy' : id, model);
   b.mesh.geometry = b.meshes[3];
   b.mesh.count = 1;
