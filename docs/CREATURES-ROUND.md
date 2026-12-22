@@ -66,6 +66,11 @@ New tanks are added; the tanks and fish already approved stay as they are.
 Approved: Umbra, Velata, Velifera, Angelus, Pisces, Medusae, Siphonophora. Caudata: only the decorated livery
 stays (1000530, mottled, with antennae); the plain one (1000802) goes. Whether to retire the family is still open.
 
+## Owner's choices on the land, 2026-12-22
+
+All 17 families approved at `6bbb405`. Only the joint between snail and shell is still being corrected.
+The mottled Caudata (1000530) is confirmed as the one to keep.
+
 ## Afterwards: the explainer page
 
 Do not start before the owner has approved the creatures. The model is the "engine" page of Inaudita
