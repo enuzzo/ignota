@@ -926,6 +926,7 @@ archive checksum. Any scan failure or finding stops the deployment.
 - Cost, 152 fish in the reef, uncapped, tier high at 1280 x 800, chromis, anthias and fairy against these three, four
   alternating runs each on a busy Mac: median frame 3.2 to 4.0 against 3.5 to 3.9 ms on WebGPU, 4.5 to 5.0 against
   4.0 to 4.3 on WebGL2.
+- The owner approved the three fish, alone and together, as shipped.
 
 ### 2026-12-23 | Fish come and go as bubbles
 
