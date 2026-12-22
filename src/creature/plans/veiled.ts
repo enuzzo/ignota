@@ -365,8 +365,8 @@ export function curler(genome: Genome, pk: number): Plan {
       }
     }
   }
-  // Two horns on the crown, on some.
-  if (unitAt(pk, 243, 0) < 0.6) {
+  // Two horns on the crown.
+  {
     const wh = 0.2 * R;
     for (const side of [-1, 1]) {
       rings.push({

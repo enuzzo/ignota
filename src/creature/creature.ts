@@ -13,6 +13,7 @@ import { ELEMENTS, elementGeometry, type ElementKind } from './elements';
 import type { Element } from './fit';
 import { frillGeometry } from './frill';
 import { planLivery } from './livery';
+import { curlerPattern, dressCurler, lightCurler } from './curlerCoat';
 import { fishMaterial, bodyMaterial, clearFrost, coatMaterial, frillMaterial, setClear, setGlow, setLook } from './material';
 import { setDetail, setMicroPattern } from './micro';
 import { OcclusionField, type Capsule } from './occlusion';
@@ -71,7 +72,7 @@ export interface Creature {
 }
 
 /** One shared material per kind: creatures differ by uniforms and attributes only. */
-let materials: { fish?: Material; curler?: Material; umbra?: Material; tissue?: Material; clearTissue?: Material; body: Material; coat: Material; cilia?: Material; frill: Material } | null = null;
+let materials: { fish?: Material; curler?: Material; umbra?: Material; tissue?: Material; clearTissue?: Material; body: Material; coat: Material; cilia?: Material; frill: Material; crest?: Material } | null = null;
 
 // Three drops a shader when its last mesh is disposed. Keep at most one
 // detached mesh per shared surface material (four skins and the frill).
@@ -176,10 +177,13 @@ export function buildCreature(genome: Genome): Creature {
   if (fish) fishPalette(palette, genome);
   if (plan.family === 'umbra') dressUmbra(palette, genome);
   if (plan.family === 'veiled') dressVeiled(palette, genome);
+  const curled = plan.family === 'curler';
+  if (curled) dressCurler(palette, genome, key);
   plan.tissue?.dye?.(palette);
   // A plan may dress every animal of it in a livery of its own (clear pelagic animals in glass).
   planLivery(plan.livery);
-  setLook(palette, plan.family === 'umbra' ? { ...genome.pattern, stars: .63 + .33 * genome.pattern.stars } : genome.pattern);
+  setLook(palette, plan.family === 'umbra' ? { ...genome.pattern, stars: .63 + .33 * genome.pattern.stars } : curled ? curlerPattern(genome.pattern) : genome.pattern);
+  if (curled) lightCurler(genome);
   setGlow(plan.glow);
   setClear(plan.clear ?? 0, palette.backdrop);
   clearFrost(palette.night);
@@ -212,7 +216,7 @@ export function buildCreature(genome: Genome): Creature {
   for (const mesh of meshes) space.add(mesh);
   let frill: SurfaceMesh | null = null;
   if (plan.frills.length > 0) {
-    frill = surfaceMesh(frillGeometry(plan.frills), materials.frill);
+    frill = surfaceMesh(frillGeometry(plan.frills), curled ? (materials.crest ??= frillMaterial('curler')) : materials.frill);
     frill.frustumCulled = false;
     frill.castShadow = true;
     frill.receiveShadow = true;

@@ -5,6 +5,7 @@ import { Fn, If, abs, attribute, cameraPosition, cos, cross, dot, float, normalV
 import { leopardAt, livery, liveryAt, pigment, setLivery, wear } from './livery';
 import { bend, crest, hollow, micro, pool, relief, setMicroPattern, slopeToView } from './micro';
 import { photophoreLight, setPhotophores } from './photophores';
+import { crestTone, curlerCoat, mottled } from './curlerCoat';
 import { azimuth, bodyPoint, curlPoint, elementPoint, sway } from '../motion/sway';
 import { underwater, water } from '../render/water';
 import type { PatternGene } from '../genome/genome';
@@ -212,7 +213,8 @@ export function bodyMaterial(form: 'body' | 'curler' = 'body'): FleshMaterial {
   const ratio = curler ? aux.x.add(1) : length((positionGeometry as N).sub(centre)).div(max(part.y, 1e-3));
   const up = (attribute('normal', 'vec3') as N).y;
   const edge = smoothstep(1.9, 2.85, ratio);
-  const masks = liveryAt(positionGeometry, along.y, ratio, up, pixel(positionGeometry));
+  const drawn = liveryAt(positionGeometry, along.y, ratio, up, pixel(positionGeometry));
+  const masks = curler ? mottled(drawn, positionGeometry) : drawn;
   const worn = wear(masks, look.skin, look.mark, look.tip);
   // Thin margins carry less pigment and let more light through.
   material.colorNode = mix(worn, worn.mul(1.08).add(0.02), edge.mul(0.35)).mul(mottle.mul(0.12).add(0.9)).mul(slow.mul(0.16).add(1));
@@ -226,7 +228,7 @@ export function bodyMaterial(form: 'body' | 'curler' = 'body'): FleshMaterial {
   material.aoNode = open.mul(0.85).add(0.15);
   material.colorNode = (material.colorNode as N).mul(open.mul(0.15).add(0.85));
   // Abyssal look: a coral flush on the underside, where the references glow warm through the flesh.
-  const belly = smoothstep(0.25, -0.65, up).mul(float(1).sub(edge.mul(0.6))).mul(look.frost as N).mul(1.6);
+  const belly = smoothstep(0.25, -0.65, up).mul(float(1).sub(edge.mul(0.6))).mul(curler ? (look.frost as N).mul(1.6).max(curlerCoat.y) : (look.frost as N).mul(1.6));
   material.colorNode = mix(material.colorNode as N, look.inner as N, belly.mul(0.55).min(0.7));
   // The leopard mantle has a dense pale throat broken by pigment. Fine
   // chromatophores accumulate under its orbit and follow the neck.
@@ -438,7 +440,8 @@ export function coatMaterial(cilia = false): FleshMaterial {
  * the pleat along, slope of the amplitude across), `ftan` (along the strip), and the body's
  * `centre`, `along` (place, share across), `part`, `shade`. The pleats breathe slowly.
  */
-export function frillMaterial(): FleshMaterial {
+export function frillMaterial(form: 'veil' | 'curler' = 'veil'): FleshMaterial {
+  const crest = form === 'curler';
   const material = flesh();
   material.side = DoubleSide;
   const fold = attribute('fold', 'vec4') as N, T = attribute('ftan', 'vec3') as N, S = attribute('normal', 'vec3') as N;
@@ -453,7 +456,8 @@ export function frillMaterial(): FleshMaterial {
   const slow = drift(positionGeometry);
   // The frill's free edge reads as a margin; lines run across it, round the creature's axis.
   const p = positionGeometry as N;
-  const masks = liveryAt(p, azimuth(p), along.y.mul(1.7).add(1.2), float(0.5), pixel(p));
+  const drawn = liveryAt(p, azimuth(p), along.y.mul(1.7).add(1.2), float(0.5), pixel(p));
+  const masks = crest ? mottled(drawn, p) : drawn;
   const base = wear(masks, look.skin, look.mark, look.tip);
   // Paler towards the free edge, where the sheet is thinnest.
   // Opaque sheets pale towards the free edge, where they are thinnest. Clear veils go the other
@@ -464,7 +468,7 @@ export function frillMaterial(): FleshMaterial {
   material.colorNode = mix(opaqueTone, clearTone, min((look.clear as N).mul(2), 1)).mul(slow.mul(0.12).add(1));
   // Abyssal opaque sheets blush pink towards the free edge, over the last third (owner, sp. 4).
   const blush = smoothstep(0.55, 1, along.y).mul(look.frost as N).mul(float(1).sub(min((look.clear as N).mul(2), 1))).mul(1.1).min(0.55);
-  material.colorNode = mix(material.colorNode as N, look.tip as N, blush);
+  material.colorNode = mix(material.colorNode as N, look.tip as N, crest ? max(blush, crestTone(along.y)) : blush);
   // Fine rays root to tip (fin rays, the fibres of a veil): across the root line, about 120 to
   // the length of a body, a few percent deep, faded where they would shimmer.
   // Arc distance on the actual root line avoids the sign flips and compressed
