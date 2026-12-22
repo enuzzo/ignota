@@ -255,6 +255,8 @@ export async function aquarium() {
   async function restock(next: Population) {
     if (!('stock' in school)) {
       // The old link to a shoal of the studio's own fish knows no other company.
+      // Its link is complete once the shelf has written the rest of the tank.
+      await Promise.resolve();
       saveTank(url);
       location.replace(url);
       return;

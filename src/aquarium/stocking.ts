@@ -107,7 +107,7 @@ export function stocking(options: {
     if (!same(swimming, only(now, swims))) {
       const native = same(swimming, only(own(), swims));
       for (const field of ['pop', 'fish', 'species']) query.delete(field);
-      if (!native) writePopulation(query, swimming);
+      if (!native) writePopulation(query, only(swimming, (id) => id !== 'pelagic'));
       if (drifters) for (const id of seeds) kin(id).forEach((d, i) => (d.absent = i >= (swimming[id] ?? 0)));
       else restock(swimming);
     }
