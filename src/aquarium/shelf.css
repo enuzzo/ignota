@@ -56,13 +56,14 @@
 #shelf .unknown::after { content: ''; flex: none; height: 44px; }
 
 /* Food falls from a button of its own: it stays when the other controls withdraw. */
-#feed:not([hidden]) {
+#feed {
   position: fixed; z-index: 2; left: var(--edge); bottom: var(--safe); width: 74px; height: 74px; border-radius: 50%;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
   color: #faf8ee; background: #080f18e6; border: 1px solid #cbecff42; transition: opacity .6s;
 }
 #feed svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.55; stroke-linecap: round; stroke-linejoin: round; }
 #feed span { font: 11px/1 var(--mono); }
+#feed[hidden] { display: none; }
 #feed:active { background: #7a3a26; }
 @media (hover: hover) { #feed:hover { color: #ffa384; } }
 .immersed #feed { opacity: .5; }
