@@ -1,5 +1,5 @@
 // Renders the sound of the tanks to files and measures it, since a script cannot listen.
-// node tools/sound.mjs [out folder] [seconds]    exits 1 when a limit is broken
+// node tools/sound.mjs [out folder] [seconds] [--soak]    exits 1 when a limit is broken
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { characters, synth } from '../src/aquarium/sound.ts';
@@ -128,11 +128,26 @@ if (process.argv[1] === import.meta.filename) {
     const id = name + (inside ? ' inside' : ''), file = out + '/' + id.replace(' ', '-') + '.wav';
     wav(file, sound);
     const m = (rows[id] = { ...measure(sound), ...loudness(file), 'cpu %': cost });
+    // Splashes and touches are sharp on purpose, so clicks are looked for without them.
+    m.jump = measure(render({ ...character, splash: 0, trickle: 0 }, 30, 7, (s, t) => t === 0 && s.inside(inside))).jump;
     check(id, {
       'peak over -6 dBFS': m.peak < -6, 'offset': m.dc < 1e-3, 'click': m.jump < 0.5, 'loudness outside -36..-24 LUFS': m.lufs > -36 && m.lufs < -24,
       'hiss above 4 kHz': m.above4k < -14, 'flat like noise': m.flatness < 0.2, 'steady like noise': m.leap > 5.5,
       'repeats': m.again < 0.2,
     });
+  }
+  // An hour of each: one bad number would echo in the room for ever.
+  if (process.argv.includes('--soak')) for (const [name, character] of Object.entries(characters)) {
+    const s = synth(RATE, character, 99), L = new Float32Array(6144), R = new Float32Array(6144);
+    let ok = true;
+    for (let i = 0; i < (3600 * RATE) / 6144 && ok; i++) {
+      s.inside(i % 2000 > 1000);
+      if (i % 16 === 0) s.plop(0);
+      s.nibble(0, 1);
+      s.fill(L, R);
+      ok = Number.isFinite(L[6143] + R[6143]);
+    }
+    check(name, { 'breaks within an hour': ok });
   }
   // The gestures over a silent tank, and the worst case: a shoal at the food.
   const quiet = { ...characters.planted, flow: 0.001, gulps: 0.001, murmur: 0, hum: 0 };

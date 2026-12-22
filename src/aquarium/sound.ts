@@ -14,6 +14,10 @@ export interface Character {
   size: [number, number]; fine: number;
   /** Climb in pitch over its life, and how long a bubble rings compared with a real one. */
   rise: number; ring: number;
+  /** What keeps a bubble from being a note: the splash as it is born, and the unrest of its pitch. */
+  splash: number; unrest: number;
+  /** The thin run of water between the bubbles: countless small touches, never a hiss. */
+  trickle: number;
   /** Air drawn in: swallows a minute, with the radii of their bubbles. */
   gulps: number; gulp: [number, number];
   /** Water moving, without bubbles: level and pitch in Hz. */
@@ -29,16 +33,16 @@ export interface Character {
 export type Water = 'planted' | 'reef' | 'ignota';
 export const characters: Record<Water, Character> = {
   planted: {
-    flow: 30, sway: 0.5, size: [1.3, 5.2], fine: 1.35, rise: 0.13, ring: 1.15, gulps: 6, gulp: [2, 5],
-    murmur: 0.05, depth: 300, hum: 0.0012, room: 0.38, wet: 0.26, glow: 0, level: 1.8,
+    flow: 45, sway: 0.2, size: [1.8, 7], fine: 1.5, rise: 0.05, ring: 0.6, splash: 0.65, unrest: 0.3, trickle: 0, gulps: 7, gulp: [2, 5.4],
+    murmur: 0.06, depth: 300, hum: 0.003, room: 0.6, wet: 0.5, glow: 0, level: 2.3,
   },
   reef: {
-    flow: 70, sway: 0.65, size: [1.05, 6.4], fine: 1.55, rise: 0.14, ring: 1, gulps: 11, gulp: [1.8, 6.5],
-    murmur: 0.13, depth: 380, hum: 0.0014, room: 0.42, wet: 0.24, glow: 0, level: 1.35,
+    flow: 95, sway: 0.25, size: [1.7, 8.4], fine: 1.5, rise: 0.05, ring: 0.6, splash: 0.65, unrest: 0.3, trickle: 0, gulps: 14, gulp: [2.2, 7.5],
+    murmur: 0.12, depth: 360, hum: 0.004, room: 0.65, wet: 0.5, glow: 0, level: 1.45,
   },
   ignota: {
-    flow: 6, sway: 0.8, size: [2, 10], fine: 1.05, rise: 0.2, ring: 2.6, gulps: 3, gulp: [3.5, 10],
-    murmur: 0.09, depth: 190, hum: 0, room: 2.8, wet: 0.5, glow: 0.011, level: 0.8,
+    flow: 9, sway: 0.9, size: [1.8, 10], fine: 1.2, rise: 0.09, ring: 1.15, splash: 0.5, unrest: 0.3, trickle: 0, gulps: 4, gulp: [3.2, 10],
+    murmur: 0.1, depth: 190, hum: 0, room: 2.8, wet: 0.55, glow: 0.011, level: 1.35,
   },
 };
 
@@ -63,7 +67,7 @@ export function synth(rate: number, c: Character, seed: number) {
     return () => (x = x * keep + (chance() + chance() + chance() - 1.5) * kick);
   };
 
-  interface Bubble { wait: number; env: number; fall: number; soft: number; bite: number; phase: number; turn: number; climb: number; left: number; right: number }
+  interface Bubble { wait: number; env: number; fall: number; soft: number; bite: number; phase: number; turn: number; climb: number; left: number; right: number; spray: number; dry: number; unrest: number }
   const bubbles: Bubble[] = [];
   const spare: Bubble[] = [];
   function bubble(delay: number, mm: number, loud: number, pan: number, rise: number, ring: number) {
@@ -72,21 +76,24 @@ export function synth(rate: number, c: Character, seed: number) {
     // Lost to sound, heat and viscosity (after van den Doel, 2005).
     const loss = (0.13 / r + 0.0072 * pow(r, -1.5)) / ring;
     const b = spare.pop() ?? ({} as Bubble);
-    b.wait = floor(delay);
+    b.wait = max(0, floor(delay));
     b.env = loud;
     b.fall = exp(-loss / rate);
     b.soft = 0;
-    b.bite = 1 - exp(-f / (0.7 * rate));
+    b.bite = 1 - exp(-f / (between(0.5, 1.6) * rate));
     b.phase = 0;
     b.turn = (2 * PI * f) / rate;
     b.climb = (b.turn * rise * loss) / rate;
     const angle = (pan + 1) * PI * 0.25;
     b.left = cos(angle);
     b.right = sin(angle);
+    b.spray = loud * c.splash * between(0.3, 1.7);
+    b.dry = exp(-1 / (rate * between(0.0012, 0.005)));
+    b.unrest = c.unrest * (chance() < 0.5 ? -1 : 1) * between(0.4, 1.6);
     bubbles.push(b);
   }
   const radius = ([a, b]: [number, number], fine: number) => a * pow(b / a, pow(chance(), fine));
-  const loudness = (mm: number) => pow(mm / 8, 0.75) * (0.2 + 0.8 * pow(chance(), 1.8));
+  const loudness = (mm: number) => pow(mm / 8, 1.05) * (0.1 + 0.7 * pow(chance(), 2.4));
 
   // Eight delays that feed each other are the room.
   const lengths = [0.0113, 0.0151, 0.0197, 0.0239, 0.0293, 0.0341, 0.0389, 0.0433].map((s) => floor(s * (0.75 + c.room * 0.22) * rate) | 1);
@@ -103,7 +110,11 @@ export function synth(rate: number, c: Character, seed: number) {
   const water = { l1: 0, l2: 0, l3: 0, r1: 0, r2: 0, r3: 0 };
   const lid = { l1: 0, l2: 0, r1: 0, r2: 0 };
   let cut = 1, murmurCut = 0;
-  const dryL = new Float32Array(STEP), dryR = new Float32Array(STEP);
+  const dryL = new Float32Array(STEP), dryR = new Float32Array(STEP), sprayL = new Float32Array(STEP), sprayR = new Float32Array(STEP), rough = new Float32Array(STEP);
+  const mist = { l1: 0, l2: 0, r1: 0, r2: 0 };
+  const mistTop = 1 - exp((-2 * PI * 2300) / rate), mistFoot = 1 - exp((-2 * PI * 420) / rate), roughCut = 1 - exp((-2 * PI * 170) / rate);
+  let shake = 0, runL = 0, runR = 0;
+  const runFall = exp(-1 / (0.006 * rate));
 
   function schedule() {
     within += (target - within) * (1 - exp(-dt / 0.28));
@@ -111,12 +122,19 @@ export function synth(rate: number, c: Character, seed: number) {
     const scale = exp(0.13 * size()), at = 0.28 + 0.16 * where();
     while (nextBubble < STEP) {
       const mm = radius(c.size, c.fine) * scale;
-      bubble(nextBubble, mm, loudness(mm) * 0.17, max(-1, min(1, at + between(-0.42, 0.42))), c.rise * between(0.2, 1.9), c.ring * between(0.75, 1.3));
+      const loud = loudness(mm) * 0.17, pan = max(-1, min(1, at + between(-0.42, 0.42)));
+      bubble(nextBubble, mm, loud, pan, c.rise * between(0.1, 1.8), c.ring * between(0.35, 1.7));
+      // Bubbles that touch pull each other out of tune, and no longer sing one note.
+      let t = nextBubble;
+      for (let near = floor(chance() * 3.4); near > 0; near--) {
+        t += between(0.001, 0.014) * rate;
+        bubble(t, mm * between(0.78, 1.3), loud * between(0.3, 0.9), pan, c.rise * between(0.1, 1.8), c.ring * between(0.3, 1.2));
+      }
       nextBubble += wait(max(0.3, flow));
     }
     nextBubble -= STEP;
     // A swallow: a few bubbles tumble out together, no two alike.
-    if (nextGulp < STEP) {
+    while (nextGulp < STEP) {
       const n = floor(between(3, 9)), span = between(0.16, 0.7), side = between(-0.55, 0.65), first = radius(c.gulp, 0.8);
       let t = nextGulp;
       for (let i = 0; i < n; i++) {
@@ -128,11 +146,11 @@ export function synth(rate: number, c: Character, seed: number) {
     }
     nextGulp -= STEP;
     // Under water they pass close to the ear.
-    if (nextNear < STEP) {
+    while (nextNear < STEP) {
       if (chance() < within) {
         const mm = between(4.5, 12), side = between(-0.95, 0.95);
-        bubble(nextNear, mm, loudness(mm) * 0.2, side, 0.16, c.ring * 1.3);
-        if (chance() < 0.5) bubble(nextNear + between(0.03, 0.13) * rate, mm * between(0.6, 0.9), loudness(mm) * 0.13, side, 0.16, c.ring * 1.2);
+        bubble(nextNear, mm, loudness(mm) * 0.13, side, 0.16, c.ring * 1.3);
+        if (chance() < 0.5) bubble(nextNear + between(0.03, 0.13) * rate, mm * between(0.6, 0.9), loudness(mm) * 0.09, side, 0.16, c.ring * 1.2);
       }
       nextNear += wait(1.4);
     }
@@ -144,27 +162,38 @@ export function synth(rate: number, c: Character, seed: number) {
 
   function step(L: Float32Array, R: Float32Array, from: number) {
     schedule();
+    const lapNow = lap();
     dryL.fill(0);
     dryR.fill(0);
+    sprayL.fill(0);
+    sprayR.fill(0);
+    for (let i = 0; i < STEP; i++) rough[i] = shake += (chance() - 0.5 - shake) * roughCut;
     for (let k = bubbles.length - 1; k >= 0; k--) {
       const b = bubbles[k];
       if (b.wait >= STEP) {
         b.wait -= STEP;
         continue;
       }
-      let { env, soft, phase, turn, climb } = b;
+      let { env, soft, phase, turn, climb, spray } = b;
       for (let i = b.wait; i < STEP; i++) {
         soft += (1 - soft) * b.bite;
-        const s = sin(phase) * env * soft;
-        phase += turn;
+        const s = sin(phase) * env * soft * (1 + 4 * rough[i] * b.unrest);
+        phase += turn * (1 + 1.6 * rough[i] * b.unrest);
         turn += climb;
         climb *= b.fall;
         env *= b.fall;
         dryL[i] += s * b.left;
         dryR[i] += s * b.right;
+        if (spray > 1e-6) {
+          const n = (chance() - 0.5) * spray;
+          spray *= b.dry;
+          sprayL[i] += n * b.left;
+          sprayR[i] += n * b.right;
+        }
       }
       b.wait = 0;
       b.env = env;
+      b.spray = spray;
       b.soft = soft;
       b.phase = phase % (2 * PI);
       b.turn = turn;
@@ -175,8 +204,10 @@ export function synth(rate: number, c: Character, seed: number) {
         spare.push(b);
       }
     }
+    // Heavy-tailed touches, a few hundred a second, more when the flow swells.
+    const touch = (260 * exp(0.5 * lapNow)) / rate;
     const still = 1 - exp(-3 / STEP);
-    const murmurGoal = c.murmur * exp(0.38 * lap() - 0.07) * (1 + 0.6 * within) * 3.2;
+    const murmurGoal = c.murmur * exp(0.38 * lapNow - 0.07) * (1 + 0.6 * within) * 3.2;
     const humGoal = c.hum * (1 + 0.25 * motor()) * (1 + within);
     const goals = tones.map((t) => {
       const s = t.swell();
@@ -196,9 +227,22 @@ export function synth(rate: number, c: Character, seed: number) {
       water.r3 += (water.r2 - water.r3) * 0.013;
       hum += (2 * PI * 50) / rate;
       if (hum > 2 * PI) hum -= 2 * PI;
-      const pump = (sin(hum) + 0.6 * sin(2 * hum + 0.7) + 0.12 * sin(4 * hum)) * humLevel;
-      let left = dryL[i] + (water.l2 - water.l3) * murmurLevel + pump;
-      let right = dryR[i] + (water.r2 - water.r3) * murmurLevel + pump;
+      const pump = (0.5 * sin(hum) + sin(2 * hum + 0.7) + 0.3 * sin(4 * hum) + 0.16 * sin(6 * hum + 1.9)) * humLevel;
+      runL *= runFall;
+      runR *= runFall;
+      if (chance() < touch) {
+        const hit = 0.04 * c.trickle * min(6, 1 / sqrt(chance() + 0.02)), side = chance();
+        runL += hit * (1 - 0.7 * side);
+        runR += hit * (0.3 + 0.7 * side);
+      }
+      sprayL[i] += (chance() - 0.5) * runL;
+      sprayR[i] += (chance() - 0.5) * runR;
+      mist.l1 += (sprayL[i] - mist.l1) * mistTop;
+      mist.l2 += (mist.l1 - mist.l2) * mistFoot;
+      mist.r1 += (sprayR[i] - mist.r1) * mistTop;
+      mist.r2 += (mist.r1 - mist.r2) * mistFoot;
+      let left = dryL[i] + mist.l1 - mist.l2 + (water.l2 - water.l3) * murmurLevel + pump;
+      let right = dryR[i] + mist.r1 - mist.r2 + (water.r2 - water.r3) * murmurLevel + pump;
       if (c.glow) for (let k = 0; k < tones.length; k++) {
         const t = tones[k];
         t.level += (goals[k] - t.level) * 0.00004;

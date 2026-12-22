@@ -854,3 +854,9 @@ archive checksum. Any scan failure or finding stops the deployment.
 - The link carries a population only after somebody changed it. An untouched tank keeps no list, so it receives richer communities when they come.
 - In the Ignota seas the shelf offers only the animals each sea already has, photographed once on the visitor's own GPU, because they come from seeds and no file of them exists.
 - The food button appears only where the animals of the tank know how to eat.
+
+### 2026-12-22 | The sound of the tanks, after a blind listening
+
+- 2026-12-22: the water was then judged by a blind listener (Astra, an audio model: unnamed 10 second mono clips, a fresh session for each, filtered noise as decoys). It called the first version too musical and rejected the hiss decoy (realism 4). Bubbles now come in clusters that detune each other, with a splash at birth, uneven attacks and decays, larger radii and more room. Final clips: planted and reef heard first as an aquarium with an air pump, Ignota as bubbles under water in a quiet place, all three realism 7 of 10. Earlier takes of nearly the same settings were heard as a stream two times in eight, and "a little too tuned" never went away. The owner's ear still decides.
+- 2026-12-22: a thin continuous run of touches (`trickle`) raised realism but moved the scene outdoors, to a stream. It stays at zero in the tanks and is kept for the alternatives.
+- 2026-12-22: `tools/sound.mjs --soak` runs an hour of each tank. Two near bubbles in one block once gave a negative delay, and one bad number in the room's delays silences the water for good.
