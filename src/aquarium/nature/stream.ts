@@ -205,10 +205,11 @@ function integrate(f: Member, dt:number, time:number, pilot?:Pilot){
   } else f.pushing=false;
   const waddle=m.mode==='waddle';
   const steady=target>1.9 || waddle&&byTail;
+  // A clownfish never quite stops wriggling, even over its own anemone.
   const pushing=byTail&&(f.pushing||steady);
   f.drive+=((pushing?f.vigour:0)-f.drive)*(1-exp(-dt*(pushing?15:6)));
-  const wantBeat=pushing ? max(m.beat*f.tempo,target*1.24/m.stride) : m.beat*.5*f.tempo;
-  const strength=pushing ? min(1,(fleeing?.98:.53)*(.8+.2*f.vigour)+.05*min(3,target)) : byTail?.16:oars?.09:.07;
+  const wantBeat=pushing ? max(m.beat*f.tempo,target*1.24/m.stride) : m.beat*(waddle?.8:.5)*f.tempo;
+  const strength=pushing ? min(1,(fleeing?.98:.53)*(.8+.2*f.vigour)+.05*min(3,target)) : waddle?.36+.1*sin(time*.7+f.id):byTail?.16:oars?.09:.07;
   f.clock.stroke(dt,min(8.5,wantBeat),strength*(1-.3*min(1,abs(f.bend))));
   const push=m.stride*f.clock.frequency*min(1.1,1.16*f.drive);
   // Pectoral oars: a power stroke and a recovery, felt as a small surge.
@@ -243,12 +244,17 @@ function integrate(f: Member, dt:number, time:number, pilot?:Pilot){
   f.pitch+=(.8*limit(climb,.42)+f.nod+rest-f.pitch)*(1-exp(-dt*(f.nod?13:5)));
   const lean=(m.mode==='disc'?.2:.34)*f.bend+(waddle?.1*sin(f.clock.phase+.7)*f.clock.amplitude:0);
   f.roll+=(lean-f.roll)*(1-exp(-dt*8));
-  f.group.rotation.set(f.roll,f.yaw,f.pitch);
+  // Each pull of the oars lifts the shoulders a little: labriform swimmers
+  // bob along. The recovery stroke lets them down again.
+  const bob=oars ? f.scull*(1-.6*f.drive)*min(1,.3+u)*(night?.6:1) : 0;
+  p.y+=dt*.085*L*bob*cos(f.fin);
+  f.group.rotation.set(f.roll,f.yaw,f.pitch+.045*bob*sin(f.fin-.5));
   // Paired fins: busy when hovering, turning and braking, folded at speed.
   const opening=min(1,(oars?.62:.1)+(still?.42:0)+.5*abs(f.bend)+.6*min(1,brake)+(f.back>0?.5:0)-(oars&&byTail?.5:0));
   f.scull+=(opening-f.scull)*(1-exp(-dt*9));
   const row=f.specimen?.rowing ?? 1;
-  const cadence=oars ? 1.15+1.05*min(2.4,abs(u)) : m.mode==='disc' ? 1.5+.5*abs(f.command) : 2.1+.8*abs(f.command);
+  // Bluegill row at 1.2 Hz at 0.3 lengths per second and 2.1 Hz at 1.
+  const cadence=oars ? .82+1.28*min(2.1,abs(u)) : m.mode==='disc' ? 1.5+.5*abs(f.command) : 2.1+.8*abs(f.command);
   f.fin+=dt*tau*cadence*(oars?1:.7+.3*row)*(.72+.28*f.tempo)*(f.act===REST?.28:1)*(night?.55:1);
 }
 

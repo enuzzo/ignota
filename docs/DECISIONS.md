@@ -674,3 +674,9 @@ archive checksum. Any scan failure or finding stops the deployment.
   before the first frame. Phones decode them at two thirds of the width.
 - Eight vertex buffers are now in use, the WebGPU default limit. New data per fish goes in the
   interleaved instance buffer.
+
+### 2026-12-22 | Each body type swims its own way
+
+- Rowers, clownfish and tetras shared one stroke with different numbers. Oar timing, how far the head swings, bobbing and hovering now follow the swimming mode. See [swimming](AQUARIUM-SWIMMING.md).
+- The six large reef fish look around while they linger instead of pointing at one spot.
+- M4 Max, 300 fish at 2304x1440 high and scale 1, before and after, Ryuboku, Nemea and Corallium on WebGPU and WebGL2: 60 mean fps, 0% late, 16.8 ms worst. M2 and physical mobile devices remain untested.

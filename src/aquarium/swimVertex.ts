@@ -2,6 +2,7 @@ import type { Species } from './species';
 import type { Tetra } from './anatomy';
 import type { N } from '../tsl';
 import { Vector4 } from 'three/webgpu';
+import { mannerOf } from './gaits';
 import { Fn, abs, attribute, cos, cross, float, mix, normalLocal, normalize, positionGeometry, sin, smoothstep, uniform, vec3 } from 'three/tsl';
 
 // How a fish moves: fin joints, gill ventilation and the travelling wave.
@@ -44,6 +45,14 @@ export function swimVertex({ phase, breath, swim, batch, tetra, waveShape, speci
     paddle = region(5),
     ventral = region(6);
 
+  const mode = tetra ? mannerOf(specimen?.id ?? tetra, false).mode : 'tail';
+  // Wrasses and tangs pull both oars together. Angelfish row left and right
+  // in turn, and so do damselfishes and clownfish at tank speeds.
+  const alternate = mode==='disc' || mode==='waddle' || specimen?.id==='chromis' || specimen?.id==='damsel';
+  const stagger = alternate ? 1.45 : mode==='row' ? .12 : mode==='crawl' ? .9 : mode==='hang' ? 0 : .38;
+  // How far the head swings with the tail.
+  const swing = mode==='waddle' ? .118 : mode==='disc' ? .034 : mode==='row' ? .038 : .055;
+
   // Local fin motion precedes the shared swimming transform.
   return Fn(() => {
     const p: N = positionGeometry;
@@ -56,7 +65,7 @@ export function swimVertex({ phase, breath, swim, batch, tetra, waveShape, speci
     // along each ray cups the web and feathers it on the return stroke.
     const chord = organ.x.sub(.5).mul(2);
     const cycle = phase.w.add(bank.mul(.83))
-      .add(side.mul(specimen?.zone==='hover' ? 1.33 : specimen?.zone==='surface' ? 0 : .38)).sub(film.mul(.98))
+      .add(side.mul(stagger)).sub(film.mul(.98))
       .add(chord.pow2().mul(.67)).add(chord.mul(.38));
     const outward = sin(cycle).mul(.5).add(.5);
     const recoil = specimen?.id==='hatchet' ? sweep.abs().mul(.21) : 0;
@@ -110,7 +119,7 @@ export function swimVertex({ phase, breath, swim, batch, tetra, waveShape, speci
     const strength=swim.x;
     const released = waveShape.reference;
     const beat=cos(phase.x).mul(strength);
-    const pivot=beat.mul(released ? .098 : .055).mul(swimWeights.y);
+    const pivot=beat.mul(released ? .098 : swing).mul(swimWeights.y);
     const ca=cos(pivot),sa=sin(pivot);
     const offset=local.z.sub(beat.mul(released ? .024 : .015).mul(swimWeights.x));
     const axial=local.x.mul(ca).sub(offset.mul(sa));

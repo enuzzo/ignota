@@ -4,6 +4,25 @@
 
 The [reference aquarium](https://cda-social.github.io/aquarium/my-tank.html) and its [published movement module](https://cda-social.github.io/aquarium/assets/school-d5aLSKss.js) distinguish cruising, coasting, hovering and turning. These behavioural distinctions informed the controls. The steering, wave transport and parameter choices here are original.
 
+## Swimming by body type, 2026-12-22
+
+[`gaits.ts`](../src/aquarium/gaits.ts) gives each species a mode and [`stream.ts`](../src/aquarium/nature/stream.ts) turns it into motion. Speed is stride length times tail beat frequency, so the tail never slips against the water. Curvature follows the path actually swum.
+
+| Mode | Who | What it does |
+|---|---|---|
+| tail | tetras, danio, rasbora, livebearers | smooth bouts of beats, then a glide |
+| row | tangs, wrasses, chromis, damsel | pectoral oars below 2.1 lengths/s, tail above. The body bobs with each pull |
+| disc | angelfish, discus, gourami, ram | hovers, pivots slowly, single tail strokes, stops quickly |
+| waddle | clownfish | much tail and head swing for little way, never quite still |
+| hang | hatchetfish | hangs under the surface, dashes |
+| hop | cory, loach | rests on the bottom, hops, a rare gulp at the surface |
+| cling, crawl, perch | oto and bristlenose, mandarin, fire goby and gramma | holds on, creeps over sand, keeps station and darts |
+
+- Bluegill row at 1.2 Hz at 0.3 lengths/s and 2.1 Hz at 1 length/s ([Gibb et al. 1994](https://sites.harvard.edu/glauder/files/2022/03/Gibb.et_.alPect.fin1994.pdf)). The oars follow that line up to 2.1 lengths/s.
+- Angelfish row with alternate pectorals ([Blake 1979](https://cob.silverchair.com/jeb/article-pdf/82/1/255/3275898/jexbio_82_1_255.pdf)), and [juvenile damselfish](https://sicb.org/abstracts/alternative-patterns-of-fin-based-locomotion-fin-coordination-and-gait-transitions-in-juvenile-fishes/) alternate until about 3 lengths/s. Tangs and wrasses pull both together here. These figures come from abstracts and search excerpts, the full papers were not read.
+- We found no published kinematics for clownfish. Their waddle, and all timings not cited here, are judged by eye.
+- Escape turns are capped at 13 rad/s. Ignota fish use the same modes at about half the tail beat, with wider turns and longer pauses.
+
 ## Current implementation, 2026-12-21
 
 The [Godot tutorial](https://docs.godotengine.org/en/stable/tutorials/performance/vertex_animation/animating_thousands_of_fish.html) illustrates the four contributions separately. [WebGL Aquarium](https://github.com/WebGLSamples/WebGLSamples.github.io/blob/master/aquarium/aquarium.html) and [Gates](https://www.cs.ubc.ca/tr/2001/tr-2001-19) also describe travelling waves. [Frankiezafe](https://github.com/frankiezafe/Fish-shader/blob/master/addons/fish-shader/shader/fish.tres) uses additional per-axis controls. We implemented the Godot sequence independently in [Three.js TSL](../src/aquarium/fish.ts) for the small schools and all six large reef fish.

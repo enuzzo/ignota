@@ -86,6 +86,8 @@ function swimmer(niche: Niche, index: number, seed: number) {
     hold = 0,
     pivot = 0,
     pace = 1;
+  let gaze = heading,
+    glance = 0;
   let bout = 0,
     boutTime = 0,
     thrust = 0.6,
@@ -175,8 +177,10 @@ function swimmer(niche: Niche, index: number, seed: number) {
         depart();
       }
     } else if (direction * (target.x - current.x) < 0.43 * length) {
-      if (risk < 0.18 && unitAt(field, leg, 7) < niche.pause) hold = 1.06 + 1.85 * unitAt(field, leg, 8);
-      else depart();
+      if (risk < 0.18 && unitAt(field, leg, 7) < niche.pause) {
+        hold = 1.06 + 1.85 * unitAt(field, leg, 8);
+        gaze = heading;
+      } else depart();
     }
 
     // Turn on a finite radius. Commit to the open side until broadside
@@ -191,7 +195,12 @@ function swimmer(niche: Niche, index: number, seed: number) {
     if (pivot && abs(error) < 1.44) pivot = 0;
     if (pivot && pivot * error < 0) error += pivot * 2 * PI;
     const maxYaw = 2.31 + 1.22 * move.restless;
-    const wantYaw = hold ? 0.041 * sin(1.82 * age + index) : maxYaw * tanh(error * 1.45);
+    if (hold && age > glance) {
+      // Lingering is not freezing: look at something else now and then.
+      gaze = heading + 1.5 * (unitAt(field, Math.floor(age * 60), 13) - 0.5);
+      glance = age + 0.6 + 1.5 * unitAt(field, Math.floor(age * 60), 14);
+    }
+    const wantYaw = hold ? 0.9 * tanh(1.6 * signed(gaze - heading)) : maxYaw * tanh(error * 1.45);
     yawRate += (wantYaw - yawRate) * (1 - exp(-dt * 8.3));
     heading = signed(heading + yawRate * dt);
     const turning = abs(yawRate) / maxYaw;
