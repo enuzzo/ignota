@@ -157,7 +157,7 @@ export function tissueMaterial(clear: boolean): FleshMaterial {
   // Paint.grow below zero marks the stone an animal stands on: dry-looking, colours of its own.
   const stone = grow.lessThan(-0.5);
   const isHard = shell.greaterThan(0.5);
-  const layer = select(stone, float(ORDER.indexOf('sponge')), select(isHard, own.hardLayer, own.layer)).toInt(), size = select(stone, float(0.55), select(isHard, own.hardScale, own.scale));
+  const layer = select(stone, float(ORDER.indexOf('sponge')), select(isHard, own.hardLayer, own.layer)).toInt(), size = select(stone, float(0.36), select(isHard, own.hardScale, own.scale));
   const q = p.div(size), w0 = pow(abs(normal), vec3(5)), w = w0.div(max(w0.x.add(w0.y).add(w0.z), 1e-4)).toVar() as N;
   const tap = (uv: N): N => skins.sample(uv).depth(layer);
   const a = tap(q.zy) as N, b = tap(q.xz.add(vec2(0.37, 0.11))) as N, c = tap(q.xy.add(vec2(0.71, 0.53))) as N;
@@ -166,7 +166,7 @@ export function tissueMaterial(clear: boolean): FleshMaterial {
   const grown = grow.greaterThan(1e-4);
   const flat3 = a.mul(w.x).add(b.mul(w.y)).add(c.mul(w.z));
   const skin = select(grown, s, flat3).toVar() as N;
-  const deepness = select(stone, float(1.5), select(isHard, own.hardRelief, own.relief)).mul(float(1).sub(thin.mul(0.6)));
+  const deepness = select(stone, float(1.9), select(isHard, own.hardRelief, own.relief)).mul(float(1).sub(thin.mul(0.6)));
   const h = skin.x.mul(2).sub(1).mul(deepness).toVar() as N;
   const d = (t: N): N => t.yz.mul(2).sub(1);
   const da = d(a) as N, db = d(b) as N, dc = d(c) as N, ds = d(s) as N;
@@ -216,10 +216,16 @@ export function tissueMaterial(clear: boolean): FleshMaterial {
     // Light between the layers of a shell: hues that turn with the view.
     const hue = facing.mul(1.35).add(slow.mul(0.5)).add(h.mul(0.12)).add(vec3(0, 0.33, 0.67)).mul(Math.PI * 2);
     l.assign(mix(l, l.mul(cos(hue).mul(0.42).add(1)).add(cos(hue).mul(0.02).add(0.02)), shell.mul(own.nacre)));
-    // Stone: grey-brown, crusted with pink algae and pale lime, whatever the animal's colours are.
-    const bed = mix(vec3(0.035, 0.03, 0.028), vec3(0.2, 0.165, 0.13), h.mul(0.35).add(slow.mul(0.3)).add(0.42).clamp(0, 1)).toVar() as N;
-    bed.assign(mix(bed, vec3(0.3, 0.1, 0.135).mul(h.mul(0.3).add(0.85)), tint.x.mul(0.8)));
-    bed.assign(mix(bed, vec3(0.42, 0.37, 0.28).mul(h.mul(0.35).add(0.8)), tint.z));
+    // Stone: limestone that weathers from buff to basalt grey (how dark, below grow -1), with pink
+    // coralline plates, olive turf, rust and lime. The texture bites into the edges of each.
+    const age = grow.negate().sub(1).clamp(0, 1), bite = (v: N, from: number): N => smoothstep(from, from + 0.3, v.add(h.mul(0.22)));
+    const bed = mix(vec3(0.05, 0.042, 0.036), vec3(0.3, 0.255, 0.2), h.mul(0.42).add(slow.mul(0.3)).add(0.42).clamp(0, 1)).toVar() as N;
+    bed.assign(mix(bed, bed.mul(vec3(0.4, 0.44, 0.5)), age));
+    bed.assign(mix(bed, vec3(0.27, 0.105, 0.045).mul(h.mul(0.4).add(0.8)), bite(tint.y, 0.3).mul(0.7)));
+    bed.assign(mix(bed, vec3(0.46, 0.4, 0.31).mul(h.mul(0.35).add(0.8)), bite(tint.z, 0.35).mul(0.85)));
+    bed.assign(mix(bed, mix(vec3(0.075, 0.08, 0.026), vec3(0.17, 0.16, 0.05), h.add(0.5).clamp(0, 1)), bite(tint.w, 0.35).mul(0.85)));
+    bed.assign(mix(bed, mix(vec3(0.2, 0.062, 0.1), vec3(0.46, 0.2, 0.27), h.mul(0.6).add(slow.mul(0.35)).add(0.4).clamp(0, 1)), bite(tint.x, 0.35).mul(0.9)));
+    bed.mulAssign(float(1).sub(groove.mul(0.65)));
     l.assign(select(stone, bed, l));
     return l.mul(open.mul(0.2).add(0.8));
   })().toVar() as N;

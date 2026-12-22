@@ -149,7 +149,7 @@ export function thicket(stems: Stem[], o: {
   });
   const row = (u: number) => Math.min(Math.max(Math.round(u * R), 0), R);
   const len = stems.map((s) => s.from.distanceTo(s.to)), side = stems.map((s) => basis(t.subVectors(s.to, s.from).normalize())[0].clone());
-  return skinPart({
+  const part = skinPart({
     rows: R, sides: o.sides, balls, g: stems[0]?.g === undefined ? undefined : (u) => stems[Math.floor(row(u) / m)].g!,
     at: (u, a, out) => {
       const i = row(u), k = Math.floor(i / m), f = i * 10, w = F[f + 9] * (o.form && F[f + 9] > 0 ? o.form(place(i % m), a, k) : 1), c = Math.cos(a) * w * ox, s = Math.sin(a) * w * oy;
@@ -163,6 +163,37 @@ export function thicket(stems: Stem[], o: {
       o.paint?.(q, a, k, out);
     },
   });
+  RUNS.add(part);
+  return part;
+}
+/** Parts whose rows are stations of many stems: their number is not a matter of taste. */
+const RUNS = new WeakSet<Part>();
+
+/** Fewer rows and sides for animals that stand small in the picture. */
+export function coarse(parts: Part[], k: number): void {
+  for (const p of parts) { if (!RUNS.has(p)) p.rows = Math.max(Math.round(p.rows * k), Math.min(p.rows, 8)); p.sides = Math.max(Math.round(p.sides * k), Math.min(p.sides, RUNS.has(p) ? 4 : 7)); }
+}
+
+/** Sets finished parts down elsewhere: a place, three axes at right angles, a size. */
+export function placed(parts: Part[], o: { p: Vector3; x: Vector3; y: Vector3; z: Vector3; s: number }): void {
+  const { p: c, x: X, y: Y, z: Z, s: k } = o, w = [0, 0, 0];
+  const turn = (x: number, y: number, z: number, m: number) => { w[0] = (X.x * x + Y.x * y + Z.x * z) * m; w[1] = (X.y * x + Y.y * y + Z.y * z) * m; w[2] = (X.z * x + Y.z * y + Z.z * z) * m; };
+  for (const part of parts) {
+    const { at, site, sample, sd, paint, bound: b } = part, size = (s: SurfaceSample) => { turn(s.cx, s.cy, s.cz, k); s.cx = w[0] + c.x; s.cy = w[1] + c.y; s.cz = w[2] + c.z; s.r *= k; };
+    if (at) part.at = (u, a, out) => { at(u, a, out); turn(out[0], out[1], out[2], k); out[0] = w[0] + c.x; out[1] = w[1] + c.y; out[2] = w[2] + c.z; };
+    if (site) part.site = (u, a, s) => { site(u, a, s); size(s); };
+    part.sample = (u, a, s) => {
+      sample(u, a, s); size(s); s.lu *= k; s.la *= k;
+      turn(s.px, s.py, s.pz, k); s.px = w[0] + c.x; s.py = w[1] + c.y; s.pz = w[2] + c.z;
+      turn(s.nx, s.ny, s.nz, 1); s.nx = w[0]; s.ny = w[1]; s.nz = w[2];
+      turn(s.tx, s.ty, s.tz, 1); s.tx = w[0]; s.ty = w[1]; s.tz = w[2];
+      turn(s.ax, s.ay, s.az, 1); s.ax = w[0]; s.ay = w[1]; s.az = w[2];
+      return s;
+    };
+    part.sd = (x, y, z) => { const dx = x - c.x, dy = y - c.y, dz = z - c.z; return k * sd((dx * X.x + dy * X.y + dz * X.z) / k, (dx * Y.x + dy * Y.y + dz * Y.z) / k, (dx * Z.x + dy * Z.y + dz * Z.z) / k); };
+    if (paint) part.paint = (u, a, s, p) => { paint(u, a, s, p); if (p.fx || p.fy || p.fz) { turn(p.fx, p.fy, p.fz, k); p.fx = w[0]; p.fy = w[1]; p.fz = w[2]; } };
+    turn(b.x, b.y, b.z, k); part.bound = { x: w[0] + c.x, y: w[1] + c.y, z: w[2] + c.z, r: b.r * k };
+  }
 }
 
 /** No sown coat: the whole animal is modelled. */

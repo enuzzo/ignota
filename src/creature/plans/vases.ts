@@ -3,7 +3,8 @@ import type { Genome } from '../../genome/genome';
 import { unitAt } from '../../genome/hash';
 import { Body, type Part } from '../parts';
 import type { TissueSpec } from '../tissue';
-import { BARE, bare, blooms, bump, clamp01, curve, dyed, ease, limb, perch, rooted, spot, thicket, trails, turned, turnTo, type Dye, type Seat, type Stem } from './kit';
+import { BARE, bare, blooms, bump, clamp01, curve, dyed, ease, limb, rooted, spot, thicket, trails, turned, turnTo, type Dye, type Seat, type Stem } from './kit';
+import { colony, type Grow, type Settle } from './reef';
 import { TAU, V } from './shared';
 import type { Plan } from './types';
 
@@ -54,17 +55,15 @@ const DYES: Record<Form, Dye[]> = {
   ],
 };
 
-interface Make { P: Genome['plan']; U(i: number, j?: number): number; parts: Part[] }
+type Make = Grow;
 type Made = Omit<TissueSpec, 'dye'>;
 const out = (a: number) => V(Math.cos(a), 0, Math.sin(a));
-const stone = (m: Make, r: number, flat = 0.45) => m.parts.push(perch(r, Math.floor(m.U(1) * 97), flat));
 
 function goblet(m: Make): Made {
   // Haliclystus, Lucernaria: a jelly that stands on a stalk, eight arms in four pairs, each with
   // a pompom of clubbed tentacles, an anchor knob between them.
-  const { P, U, parts } = m, S = 0.7 + 0.8 * P.tall, R = 0.75 + 0.3 * P.flare, D = 0.55 + 0.4 * P.gap, pair = 0.35 * U(2), nod = (U(3) - 0.5) * 0.9, axis = V(Math.sin(nod), Math.cos(nod), 0.25).normalize(), top = V(nod * 0.45, 0.2 + S, 0.1), pom: Stem[] = [], seats: { p: Vector3; d: Vector3 }[] = [];
-  stone(m, 0.42);
-  parts.push(limb({ points: curve([V(0, 0.08, 0), V(0.05, 0.2 + S * 0.5, 0), top.clone().addScaledVector(axis, 0.06)]), rows: 44, sides: 28, close: 'none', r: (u) => 0.085 + 0.08 * bump(u, 0.12) + 0.05 * u * u, form: (u, a) => 1 + 0.09 * Math.cos(4 * a) + 0.03 * Math.sin(u * 60), paint: (u, a, _s, p) => { p.mark = 0.5 * ease(0, 0.8, Math.cos(4 * a)); p.pale = 0.2 * Math.max(0, Math.sin(u * 60)); } }));
+  const { P, U, parts } = m, S = 0.7 + 0.8 * P.tall, R = 0.75 + 0.3 * P.flare, D = 0.55 + 0.4 * P.gap, pair = 0.35 * U(2), nod = (U(10) - 0.5) * 0.9, axis = V(Math.sin(nod), Math.cos(nod), 0.25).normalize(), top = V(nod * 0.45, 0.1 + S, 0.1), pom: Stem[] = [], seats: { p: Vector3; d: Vector3 }[] = [];
+  parts.push(limb({ points: curve([V(0, -0.04, 0), V(0.05, 0.1 + S * 0.5, 0), top.clone().addScaledVector(axis, 0.06)]), rows: 44, sides: 28, close: 'none', r: (u) => 0.085 + 0.08 * bump(u, 0.12) + 0.05 * u * u, form: (u, a) => 1 + 0.09 * Math.cos(4 * a) + 0.03 * Math.sin(u * 60), paint: (u, a, _s, p) => { p.mark = 0.5 * ease(0, 0.8, Math.cos(4 * a)); p.pale = 0.2 * Math.max(0, Math.sin(u * 60)); } }));
   const arm = (a: number) => { let best = 0; for (let k = 0; k < 8; k++) best = Math.max(best, bump(turnTo(a, armAt(k)), 0.2)); return best; }, armAt = (k: number) => ((k + 0.5) / 8) * TAU + (k % 2 ? -1 : 1) * pair * 0.4;
   const bowl = turned({
     base: top, axis, dorsal: V(1, 0, 0), rows: 84, sides: 144, thick: 0.3,
@@ -74,7 +73,7 @@ function goblet(m: Make): Made {
   parts.push(bowl);
   const [bx, bz] = [V(1, 0, 0).addScaledVector(axis, -axis.x).normalize(), V(0, 0, 0)]; bz.crossVectors(axis, bx);
   for (let k = 0; k < 8; k++) { const s = spot(bowl, 0.5, armAt(k)), d = bx.clone().multiplyScalar(Math.cos(armAt(k))).addScaledVector(bz, Math.sin(armAt(k))); seats.push({ p: s.p, d }); }
-  const n = 34 + Math.round(24 * P.fringe), size = R * (0.2 + 0.1 * P.reach);
+  const n = Math.round((36 + 24 * P.fringe) * m.D ** 0.7), size = R * (0.2 + 0.1 * P.reach);
   seats.forEach(({ p, d }, k) => { for (let i = 0; i < n; i++) { const z = 1 - (1.35 * (i + 0.5)) / n, a = i * 2.4, e = d.clone().multiplyScalar(z).addScaledVector(axis, Math.sqrt(1 - z * z) * Math.cos(a)).addScaledVector(new Vector3().crossVectors(d, axis), Math.sqrt(1 - z * z) * Math.sin(a)).normalize(); pom.push({ from: p, to: p.clone().addScaledVector(e, size * (0.75 + 0.4 * U(20 + k, i))), r: size * 0.055, phase: k + i * 0.2 }); } });
   parts.push(trails(pom, { rows: 7, sides: 7, waves: 0.2, swing: 0.08, r: (q) => (q < 0.75 ? 0.75 : 1.9) * (q > 0.96 ? 0.6 : 1), paint: (q, _a, _k, p) => { p.pale = 0.6 * (1 - ease(0.7, 0.8, q)); p.tip = ease(0.72, 0.8, q); } }));
   const anchors: Stem[] = []; for (let k = 0; k < 8; k++) { const s = spot(bowl, 0.5, (k / 8) * TAU); anchors.push({ from: s.p, to: s.p.clone().addScaledVector(axis, 0.06), r: 0.045 }); }
@@ -87,10 +86,10 @@ function goblet(m: Make): Made {
 
 function trap(m: Make): Made {
   // Megalodicopia: the front siphon has become a hood of two lips that shuts on what swims in.
-  const { P, U, parts } = m, n = 1 + Math.floor(3.4 * U(2)); stone(m, 0.5);
+  const { P, U, parts } = m, n = 1;
   const inner: Part[] = [], outer: Part[] = [], whisk: Stem[] = [];
   for (let i = 0; i < n; i++) {
-    const s = (n === 1 ? 1 : i ? 0.55 + 0.25 * U(10, i) : 0.85) * (0.85 + 0.3 * P.size), a = i * 2.3 + U(3) * 2, o = out(a).multiplyScalar(n === 1 ? 0 : 0.34), face = V(Math.sin(i * 1.1) * 0.5, 0, 1).normalize(), side = V(face.z, 0, -face.x), h = (0.5 + 0.9 * P.tall) * s, b = o.clone().setY(0.12), c = o.clone().multiplyScalar(1.7).setY(0.15 + h), R = 0.55 * s * (0.85 + 0.35 * P.flare), gape = 0.45 + 0.5 * U(4, i);
+    const s = (n === 1 ? 1 : i ? 0.55 + 0.25 * U(10, i) : 0.85) * (0.85 + 0.3 * P.size), a = i * 2.3 + U(3) * 2, o = out(a).multiplyScalar(n === 1 ? 0 : 0.34), face = V(Math.sin(i * 1.1) * 0.5, 0, 1).normalize(), side = V(face.z, 0, -face.x), h = (0.5 + 0.9 * P.tall) * s, b = o.clone().setY(-0.03), c = o.clone().multiplyScalar(1.7).setY(0.05 + h), R = 0.55 * s * (0.85 + 0.35 * P.flare), gape = 0.45 + 0.5 * U(14, i);
     inner.push(limb({ points: curve([b, b.clone().lerp(c, 0.5).addScaledVector(side, 0.08 * s), c]), rows: 34, sides: 16, close: 'none', r: (u) => s * (0.075 + 0.05 * bump(u, 0.12) + 0.07 * u ** 3), form: (u) => 1 + 0.05 * Math.sin(u * 50), paint: (_u, _a, _s, p) => { p.pale = 0.4; p.thin = 0.4; } }));
     // The gut, folded in the body, and a woven gullet.
     inner.push(limb({ points: curve([V(0, 0.05, 0), V(0.35, 0.3, 0.1), V(-0.3, 0.35, 0), V(-0.1, 0.62, -0.3)].map((v) => c.clone().addScaledVector(side, v.x * R).add(V(0, v.y * R, 0)).addScaledVector(face, v.z * R))), rows: 40, sides: 12, r: (u) => R * (0.12 + 0.05 * Math.sin(u * 20)), paint: (u, _a, _s, p) => { p.tip = 0.9; p.deep = 0.3 * Math.max(0, Math.sin(u * 20)); } }));
@@ -112,9 +111,9 @@ function trap(m: Make): Made {
 
 function gourd(m: Make): Made {
   // Polycarpa, Rhopalaea, Pyura: a leathery flask with two spouts, veins that run together towards them.
-  const { P, U, parts } = m, n = 1 + Math.floor(2.99 * U(2)), habit = Math.floor(U(3) * 3), hair: Stem[] = []; stone(m, 0.56);
+  const { P, U, parts, D } = m, n = 1, habit = Math.floor(U(3) * 3), hair: Stem[] = [];
   for (let i = 0; i < n; i++) {
-    const s = (i ? 0.5 + 0.2 * U(10, i) : n > 1 ? 0.8 : 1) * (0.85 + 0.3 * P.size), a = i * 2.2 + 0.6, o = n > 1 ? out(a).multiplyScalar(i ? 0.42 : 0.2) : V(0, 0, 0), H = s * (0.95 + 0.7 * P.tall), W = s * (0.42 + 0.2 * P.flare), tilt = o.clone().multiplyScalar(0.7).add(V((U(11, i) - 0.5) * 0.3, 1, 0.08)).normalize(), b = o.clone().setY(0.08), vein = 5 + Math.floor(4 * U(4));
+    const s = (i ? 0.5 + 0.2 * U(10, i) : n > 1 ? 0.8 : 1) * (0.85 + 0.3 * P.size), a = i * 2.2 + 0.6, o = n > 1 ? out(a).multiplyScalar(i ? 0.42 : 0.2) : V(0, 0, 0), H = s * (0.95 + 0.7 * P.tall), W = s * (0.42 + 0.2 * P.flare), tilt = o.clone().multiplyScalar(0.7).add(V((U(11, i) - 0.5) * 0.3, 1, 0.08)).normalize(), b = o.clone().setY(-0.06), vein = 5 + Math.floor(4 * U(4));
     const net = (x: number, a2: number) => { const w1 = Math.abs(Math.sin(vein * a2 + 3.2 * Math.sin(x * 5 + i) + x * 6)), w2 = Math.abs(Math.sin(vein * a2 * 0.5 + 2.6 * Math.cos(x * 7 + a2) - x * 9)); return Math.max(1 - ease(0.05, 0.28, w1), 1 - ease(0.04, 0.22, w2)); };
     const body = turned({
       base: b, axis: tilt, dorsal: V(1, 0, 0), rows: 84, sides: 96, thick: W * 0.8,
@@ -129,7 +128,7 @@ function gourd(m: Make): Made {
         paint: (t, a2, _s, p) => { const in2 = clamp01((t - 0.62) / 0.38); p.mark = habit === 0 ? 0.8 * ease(0.2, 0.7, Math.cos(8 * a2)) * (1 - in2) : 0.5 * bump(t - 0.45, 0.1); p.tip = 0.95 * bump(t - 0.63, 0.12) + 0.6 * in2; p.deep = 0.7 * ease(0.5, 1, in2); p.hollow = in2; },
       }));
     }
-    if (habit === 1) for (let k = 0; k < 170; k++) { const f = spot(body, 0.12 + 0.78 * U(20 + i, k), U(24 + i, k) * TAU); hair.push({ from: f.p, to: f.p.clone().addScaledVector(f.n, s * (0.03 + 0.05 * U(28 + i, k))), r: s * 0.013 }); }
+    if (habit === 1) for (let k = 0; k < 170 * D ** 0.6; k++) { const f = spot(body, 0.12 + 0.78 * U(20 + i, k), U(24 + i, k) * TAU); hair.push({ from: f.p, to: f.p.clone().addScaledVector(f.n, s * (0.03 + 0.05 * U(28 + i, k))), r: s * 0.013 }); }
   }
   if (hair.length) parts.push(thicket(hair, { rows: 3, sides: 5, r: (q) => 1.2 - 0.8 * q, paint: (q, _a, _k, p) => { p.pale = 0.75 * q; p.mark = 0.5 * (1 - q); } }));
   rooted(parts, 0.15, 1.8, 0.45);
@@ -138,12 +137,12 @@ function gourd(m: Make): Made {
 
 function vase(m: Make): Made {
   // Callyspongia, Niphates: a vase of pleats and valleys, a frill at the lip, a smooth dark well.
-  const { P, U, parts } = m, n = 1 + Math.floor(2.7 * U(2)), pleat = Math.floor(U(3) * 3), brittle: Seat[] = []; stone(m, 0.55, 0.4);
+  const { P, U, parts } = m, n = 1, pleat = Math.floor(U(3) * 3), brittle: Seat[] = [];
   for (let i = 0; i < n; i++) {
     const s = i ? 0.45 + 0.3 * U(10, i) : 1, a = i * 2.5 + 1, o = n > 1 ? out(a).multiplyScalar(i ? 0.52 : 0.16) : V(0, 0, 0), H = s * (1.15 + 0.9 * P.tall), W = s * (0.42 + 0.35 * P.flare), ax = o.clone().multiplyScalar(0.6).add(V(0.12 * (U(11, i) - 0.5), 1, 0.12)).normalize(), folds = 9 + Math.floor(8 * P.ribs), oval = 0.1 + 0.2 * U(12, i);
     const ridge = (u: number, q: number) => pleat === 0 ? 0.5 + 0.5 * Math.sin(folds * q + 2.4 * Math.sin(u * 6 + q) + i) : pleat === 1 ? 0.5 + 0.5 * Math.sin(u * 30 + 1.5 * Math.sin(3 * q + i) + 0.8 * Math.sin(7 * q)) : Math.abs(Math.sin(folds * 0.5 * q + u * 5) * Math.sin(-folds * 0.5 * q + u * 9));
     parts.push(turned({
-      base: o.clone().setY(0.1), axis: ax, dorsal: V(1, 0, 0), rows: 110, sides: 150, thick: 0.1 * s,
+      base: o.clone().setY(-0.08), axis: ax, dorsal: V(1, 0, 0), rows: 110, sides: 150, thick: 0.1 * s,
       ring: (u, q, w) => { const inside = u > 0.6, t = inside ? 1 - (u - 0.6) / 0.4 : u / 0.6, g = ridge(t, q), r = W * (0.34 + 0.75 * t ** 1.15 + 0.12 * bump(t, 0.08)) * (1 + oval * Math.cos(2 * q)); w[0] = inside ? Math.max(r * 0.8 - 0.05 * s, 0.02) * (t < 0.1 ? t / 0.1 : 1) : r * (1 + 0.17 * (g - 0.35) * ease(0, 0.15, t)); w[1] = H * (inside ? 0.12 + 0.88 * t : t) + 0.03 * H * (g - 0.5) * ease(0.8, 1, t) + 0.05 * H * Math.sin(2 * q + 1) * t; },
       paint: (u, q, _s, p) => { const inside = u > 0.6, t = inside ? 1 - (u - 0.6) / 0.4 : u / 0.6, g = ridge(t, q); if (inside) { p.deep = 0.55 * (1 - t); p.hollow = 0.9 * (1 - ease(0.5, 1, t)); p.mark = 0.6 * (1 - t); p.pale = 0.4 * ease(0.9, 1, t) + 0.35 * ease(0.8, 0.95, Math.sin(30 * q) * Math.sin(40 * t)); } else { p.pale = 0.55 * ease(0.6, 1, g); p.mark = 0.75 * (1 - ease(0.1, 0.5, g)); p.hollow = 0.75 * (1 - ease(0, 0.45, g)); p.tip = 0.6 * ease(0.93, 1, t); } p.thin = 0.35 * ease(0.85, 1, t); },
     }));
@@ -158,13 +157,13 @@ function vase(m: Make): Made {
 function hydroid(m: Make): Made {
   // Tubularia, Corymorpha: a flower head on a horny straw, long tentacles below, short ones round
   // the mouth, and bunches of buds between the two.
-  const { P, U, parts } = m, alone = U(2) < 0.4, n = alone ? 1 : 3 + Math.floor(5 * P.count), low: Stem[] = [], high: Stem[] = [], grapes: Stem[] = []; stone(m, 0.45);
+  const { P, U, parts, D, ground } = m, alone = U(2) < 0.4, n = alone ? 1 : Math.max(Math.round((4 + 6 * P.count) * D), 1), low: Stem[] = [], high: Stem[] = [], grapes: Stem[] = [];
   for (let i = 0; i < n; i++) {
-    const k = Math.sqrt((i + 0.2) / n), a = i * 2.4 + U(3) * 3, o = out(a), s = (alone ? 0.36 : 0.19 + 0.07 * U(10, i)) * (0.85 + 0.3 * P.size), H = (alone ? 1.2 + 0.7 * P.tall : (0.7 + 0.9 * P.tall) * (0.6 + 0.6 * U(11, i))), b = o.clone().multiplyScalar(alone ? 0 : 0.26 * k).setY(0.12), top = o.clone().multiplyScalar(alone ? 0.15 : 0.75 * k).setY(0.15 + H), nod = o.clone().multiplyScalar(alone ? 0.7 : 0.3 + 0.8 * k).add(V(0, 1, 0.25)).normalize();
+    const k = Math.sqrt((i + 0.2) / n), a = i * 2.4 + U(3) * 3, o = out(a), s = (alone ? 0.36 : 0.19 + 0.07 * U(10, i)) * (0.85 + 0.3 * P.size), H = (alone ? 1.2 + 0.7 * P.tall : (0.7 + 0.9 * P.tall) * (0.6 + 0.6 * U(11, i))), b = o.clone().multiplyScalar(alone ? 0 : 0.26 * k), top = o.clone().multiplyScalar(alone ? 0.15 : 0.75 * k).setY(0.15 + H), nod = o.clone().multiplyScalar(alone ? 0.7 : 0.3 + 0.8 * k).add(V(0, 1, 0.25)).normalize(); b.y = ground(b.x, b.z) - 0.03;
     parts.push(limb({ points: curve([b, b.clone().lerp(top, 0.5).add(V(0.09 * Math.sin(i * 3), 0, 0.09 * Math.cos(i * 5))), top.clone().addScaledVector(nod, 0.03)]), rows: 54, sides: 12, close: 'none', r: (u) => s * (alone ? 0.34 - 0.12 * u + 0.2 * bump(u, 0.15) : 0.16 + 0.03 * u), form: (u) => 1 + 0.07 * Math.sin(u * 60) * (alone ? 0.4 : 1), paint: (u, q, _s, p) => { p.shell = alone ? 0 : 0.35; p.mark = alone ? 0.7 * ease(0.5, 0.9, Math.cos(8 * q)) * u : 0.35; p.pale = 0.45 * bump(u - 1, 0.1); } }));
     parts.push(turned({ base: top, axis: nod, rows: 34, sides: 30, thick: s * 0.6, ring: (u, q, w) => { w[0] = s * (0.62 * Math.sin(Math.PI * clamp01(0.08 + 0.6 * u)) ** 1.1 * (1 - ease(0.45, 1, u) * 0.62) + 0.02 * Math.cos(10 * q)); w[1] = s * 1.65 * u; }, paint: (u, _q, _s, p) => { p.tip = 0.9 * ease(0.05, 0.25, u); p.mark = 0.4 * bump(u - 0.45, 0.12); p.pale = 0.6 * ease(0.92, 1, u); } }));
     const e1 = new Vector3().crossVectors(nod, V(0.3, 0.1, 1)).normalize(), e2 = new Vector3().crossVectors(nod, e1), at = (q: number) => e1.clone().multiplyScalar(Math.cos(q)).addScaledVector(e2, Math.sin(q));
-    const c = alone ? 44 : 22; for (let j = 0; j < c; j++) { const d = at((j / c) * TAU), L = s * (1.9 + 1.6 * P.reach) * (0.85 + 0.3 * U(20 + i, j)), f = top.clone().addScaledVector(nod, s * 0.28).addScaledVector(d, s * 0.42); low.push({ from: f, via: f.clone().addScaledVector(d, L * 0.6).addScaledVector(nod, L * 0.18), to: f.clone().addScaledVector(d, L).addScaledVector(nod, -L * (0.05 + 0.35 * P.lean)), r: s * 0.055, phase: i + j * 0.3 }); }
+    const c = Math.round(alone ? 16 + 30 * D : 22); for (let j = 0; j < c; j++) { const d = at((j / c) * TAU), L = s * (1.9 + 1.6 * P.reach) * (0.85 + 0.3 * U(20 + i, j)), f = top.clone().addScaledVector(nod, s * 0.28).addScaledVector(d, s * 0.42); low.push({ from: f, via: f.clone().addScaledVector(d, L * 0.6).addScaledVector(nod, L * 0.18), to: f.clone().addScaledVector(d, L).addScaledVector(nod, -L * (0.05 + 0.35 * P.lean)), r: s * 0.055, phase: i + j * 0.3 }); }
     for (let j = 0; j < c; j++) { const d = at((j / c) * TAU * 1.02), row = j % 2, f = top.clone().addScaledVector(nod, s * (1.3 + 0.18 * row)).addScaledVector(d, s * 0.16); high.push({ from: f, to: f.clone().addScaledVector(d, s * 0.42).addScaledVector(nod, s * (0.34 + 0.2 * row)), r: s * 0.036, phase: i + j }); }
     const g = alone ? 14 : 8; for (let j = 0; j < g; j++) { const d = at((j / g) * TAU + 0.2), f = top.clone().addScaledVector(nod, s * 0.62).addScaledVector(d, s * 0.45); for (let k2 = 0; k2 < 7; k2++) { const t = (k2 + 1) / 7, x = f.clone().addScaledVector(d, s * 0.75 * t).addScaledVector(nod, s * (0.12 - 0.6 * t * t)).addScaledVector(at(k2 * 2.4), s * 0.07); grapes.push({ from: x.clone().addScaledVector(nod, s * 0.09), to: x.clone().addScaledVector(nod, -s * 0.09), r: s * 0.09 * (1.15 - 0.5 * t) }); } }
   }
@@ -175,9 +174,9 @@ function hydroid(m: Make): Made {
 
 function pipes(m: Make): Made {
   // Aplysina, Kallypilidion: tall tubes in a bunch, cratered or combed, each with its dark mouth.
-  const { P, U, parts } = m, n = 4 + Math.round(6 * P.count), skin = Math.floor(U(2) * 3); stone(m, 0.55, 0.42);
+  const { P, U, parts, D, ground } = m, n = Math.max(Math.round((6 + 7 * P.count) * D), 2), skin = Math.floor(U(2) * 3);
   for (let i = 0; i < n; i++) {
-    const k = Math.sqrt((i + 0.1) / n), a = i * 2.399 + U(3) * 5, o = out(a), H = (0.9 + 1.2 * P.tall) * (1.1 - 0.5 * k) * (0.7 + 0.5 * U(10, i)), r = (0.12 + 0.07 * P.flare) * (0.8 + 0.4 * U(11, i)), b = o.clone().multiplyScalar(0.34 * k).setY(0.08), top = o.clone().multiplyScalar(0.34 * k + 0.42 * k * (0.4 + P.lean)).setY(0.1 + H), bow = V(Math.sin(i * 7), 0, Math.cos(i * 4)).multiplyScalar(0.1), ph = i * 1.9;
+    const k = Math.sqrt((i + 0.1) / n), a = i * 2.399 + U(3) * 5, o = out(a), H = (0.9 + 1.2 * P.tall) * (1.1 - 0.5 * k) * (0.7 + 0.5 * U(10, i)), r = (0.12 + 0.07 * P.flare) * (0.8 + 0.4 * U(11, i)), b = V(o.x * 0.34 * k, ground(o.x * 0.34 * k, o.z * 0.34 * k) - 0.05, o.z * 0.34 * k), top = o.clone().multiplyScalar(0.34 * k + 0.42 * k * (0.4 + P.lean)).setY(0.1 + H), bow = V(Math.sin(i * 7), 0, Math.cos(i * 4)).multiplyScalar(0.1), ph = i * 1.9;
     const d = top.clone().sub(b).normalize();
     parts.push(limb({
       points: curve([b, b.clone().lerp(top, 0.5).add(bow), top, top.clone().addScaledVector(d, 0.001)]), rows: 78, sides: 36, spread: 'even', close: 'none', balls: 10,
@@ -195,9 +194,9 @@ function pipes(m: Make): Made {
 function horn(m: Make): Made {
   // Caninia, Siphonophyllia: a curved horn of lime with growth rings and ribs; from the calice a
   // polyp opens its ranks of tentacles over the septa.
-  const { P, U, parts } = m, n = 1 + Math.floor(2.5 * U(2)), arms: Stem[] = []; stone(m, 0.55, 0.42);
+  const { P, U, parts } = m, n = 1, arms: Stem[] = [];
   for (let i = 0; i < n; i++) {
-    const s = (i ? 0.55 + 0.25 * U(10, i) : 1) * (0.8 + 0.3 * P.size), a = U(3) * TAU + i * 2.2, o = out(a), L = s * (1.2 + 0.9 * P.tall), R = s * (0.36 + 0.2 * P.flare), b = o.clone().multiplyScalar(n > 1 ? 0.1 + 0.2 * i : -0.05).setY(0.14), bend = 0.35 + 0.6 * P.lean, ribs = 20 + 4 * Math.floor(4 * P.ribs), rings = 7 + Math.floor(8 * U(11, i));
+    const s = (i ? 0.55 + 0.25 * U(10, i) : 1) * (0.8 + 0.3 * P.size), a = U(10) * TAU, o = out(a), L = s * (1.2 + 0.9 * P.tall), R = s * (0.36 + 0.2 * P.flare), b = o.clone().multiplyScalar(n > 1 ? 0.1 + 0.2 * i : -0.05).setY(-0.02), bend = 0.35 + 0.6 * P.lean, ribs = 20 + 4 * Math.floor(4 * P.ribs), rings = 7 + Math.floor(8 * U(11, i));
     const pts = curve([b, b.clone().addScaledVector(o, L * bend * 0.75).add(V(0, L * 0.28, 0)), b.clone().addScaledVector(o, L * bend * 0.85).add(V(0, L * 0.68, 0)), b.clone().addScaledVector(o, L * bend * 0.55).add(V(0, L, 0))], 40), grow = (u: number) => R * (0.12 + 0.92 * u ** 0.8) * (1 + 0.075 * Math.sin(u * rings * TAU + 0.6 * Math.sin(u * 23)) + 0.02 * Math.sin(u * 170));
     const cup = limb({ points: pts, rows: 120, sides: ribs * 4, spread: 'even', close: 'none', r: grow, form: (_u, q) => 1 + 0.028 * Math.cos(ribs * q), paint: (u, q, _s, p) => { const g = Math.sin(u * rings * TAU + 0.6 * Math.sin(u * 23)); p.shell = 1; p.mark = 0.6 * ease(0.1, -0.8, g) + 0.2 * ease(0.2, 1, -Math.cos(ribs * q)); p.pale = 0.5 * ease(0.3, 1, g) + 0.5 * ease(0.95, 1, u); p.hollow = 0.45 * ease(0, -0.9, g); } }); parts.push(cup);
     const f = cup.frame(1), t = f.tangent, C = f.point, e = grow(1);
@@ -210,11 +209,24 @@ function horn(m: Make): Made {
   return { soft: 'mantle', hard: 'stereom', scale: 0.32, hardScale: 0.25, print: 0.04, stain: 0.35, relief: 1.1, rate: 0.9 };
 }
 
+const crust = (u: number, a: number, p: import('../parts').Paint) => { p.mark = 0.4 * (1 - u); p.pale = 0.35 * ease(0.5, 0.95, Math.sin(7 * a + 14 * u)); p.hollow = 0.25; };
+/** How each kind settles (reef.ts). */
+const LIFE: Record<Form, Settle> = {
+  goblet: { n: [3, 6], room: 0.62, foot: 0.17, size: 0.75, budget: 1.7, rise: 0.4, crust },
+  trap: { n: [3, 6], room: 0.55, foot: 0.17, size: 0.85, budget: 1.6, rise: 0.6, crust: (_u, _a, p) => { p.thin = 0.3; p.pale = 0.4; } },
+  gourd: { n: [3, 6], room: 0.52, foot: 0.3, size: 0.8, budget: 1.4, rise: 0.35, crust },
+  vase: { n: [2, 5], room: 0.6, foot: 0.24, size: 0.72, budget: 1.4, rise: 0.6, crust },
+  hydroid: { n: [2, 4], room: 0.62, foot: 0.26, size: 0.8, budget: 1.35, rise: 0.4, crust },
+  pipes: { n: [2, 4], room: 0.6, foot: 0.42, size: 0.75, budget: 1.4, rise: 0.5, crust },
+  horn: { n: [3, 5], room: 0.6, foot: 0.12, size: 0.75, budget: 1.6, rise: 0.4, crust: (u, a, p) => { p.shell = 1; p.pale = 0.5; p.mark = 0.3 * Math.sin(5 * a + 20 * u); } },
+};
 const MAKE: Record<Form, (m: Make) => Made> = { goblet, trap, gourd, vase, hydroid, pipes, horn };
+/** One of each kind, without a stone (see `alone` in reef.ts). */
+export const TRUMPETS = MAKE;
 
 export function trumpet(genome: Genome, pk: number): Plan {
   const U = (i: number, j = 0) => unitAt(pk, 2000 + i, j), form = FORMS[Math.floor(U(0) * FORMS.length)], parts: Part[] = [];
-  const made = MAKE[form]({ P: genome.plan, U: (i, j) => U(10 + i, j), parts });
+  const { made } = colony(genome.plan, (i, j) => U(10 + i, j), parts, LIFE[form], MAKE[form]);
   return {
     kind: 'trumpet', mode: 'rooted', body: new Body(parts, { origin: V(0, 2.2, 0), dir: V(0, -1, 0), length: 2.4 }), zones: BARE, zoneAt: bare, rings: [], frills: [], budget: 200, room: false,
     family: `trumpet ${form}`, oddity: form, tissue: { ...made, dye: dyed(DYES[form], U(1), [U(2), U(3)], 0.15) },
