@@ -30,11 +30,11 @@
       to { -webkit-backdrop-filter: blur(0); backdrop-filter: blur(0); }
     }
     .version {
-      position: fixed; z-index: 1001; right: max(10px, env(safe-area-inset-right)); bottom: max(6px, env(safe-area-inset-bottom));
-      font: 10px/1 'Space Mono', ui-monospace, Menlo, monospace; letter-spacing: .04em; color: #fff; opacity: .72;
-      text-shadow: 0 0 3px #000, 0 0 2px #000; pointer-events: none;
+      position: fixed; z-index: 1001; right: max(6px, env(safe-area-inset-right)); bottom: max(4px, env(safe-area-inset-bottom));
+      font: 10px/1 'Space Mono', ui-monospace, Menlo, monospace; letter-spacing: .04em; color: #f3f5f2; padding: 3px 5px;
+      background: #0b0f14c7; pointer-events: none;
     }
-    @media (max-width: 680px) { .version { font-size: 9px; bottom: max(2px, calc(env(safe-area-inset-bottom) - 12px)); } }
+    @media (max-width: 680px) { .version { font-size: 9px; padding: 2px 4px; bottom: max(1px, calc(env(safe-area-inset-bottom) - 12px)); } }
   </style>
 </head>
 <body>

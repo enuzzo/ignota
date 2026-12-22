@@ -5,6 +5,7 @@ import { microForm, type MicroForm } from '../genome/collection';
 import { renderer } from '../render/stage';
 import { Bench, Drop, keyOf, type Life, type Reading, type Room } from './life';
 import { families } from './families';
+import { placeInRoom, room } from '../ui/room';
 
 /** The scale bar and the reading beside the lens. Nominal magnification at a print 100 mm wide. */
 export function calibration(technique: string, span: number) {
@@ -22,11 +23,16 @@ export function calibration(technique: string, span: number) {
   };
 }
 
-/** Half height of the field at zoom 1, and the strip that the tools cover on a narrow screen. */
-export function field() {
-  const inset = innerWidth <= 640 && innerHeight > 480 && !document.body.classList.contains('bare') ? Math.min(66, innerWidth * .21) : 0;
-  const half = inset ? Math.max(1.48, 1.32 * innerHeight / (innerWidth - inset)) : 1.48 / Math.min(1, innerWidth / innerHeight);
-  return { inset, half };
+/** Half height of the field at zoom 1, and where its middle stands, in pixels from the middle of the window. */
+let known = { boxes: room.boxes, bare: true, reach: 0, x: 0, y: 0, half: 1.48 };
+export function field(reach = 0) {
+  const bare = document.body.classList.contains('bare'), { boxes } = room;
+  if (known.boxes === boxes && known.bare === bare && known.reach === reach) return known;
+  // A body needs a tenth of air round it.
+  const wide = Math.max(2.64, reach * 2.1);
+  if (bare) return known = { boxes, bare, reach, x: 0, y: 0, half: wide * .56 / Math.min(1, innerWidth / innerHeight) };
+  const { x, y, scale } = placeInRoom(wide, wide, Math.min(innerWidth, innerHeight) / (wide * 1.12), 1);
+  return known = { boxes, bare, reach, x: x - innerWidth / 2, y: y - innerHeight / 2, half: innerHeight / (2 * scale) };
 }
 
 export interface Microscope {
@@ -91,12 +97,12 @@ function light(genome: Genome, plan: MicroForm, life: Life, rows = 0, room?: Roo
   for (let i = 0; i < 90; i++) { t += 1 / 30; life.step(1 / 30, bench, drop); drop.step(1 / 30, life.current && ((x, y, out) => life.current!(x, y, out))); }
   pose(0);
 
-  function draw(half: number, shift: number) {
+  function draw(half: number, across: number, down: number) {
     const width = half * innerWidth / innerHeight;
     // Closing in, the field settles on the living part of the body.
     const near = 1 - 1 / Math.max(1, camera.zoom) ** 2;
     life.centre(middle);
-    const x = middle.x * near + shift, y = middle.y * near;
+    const x = middle.x * near - across, y = middle.y * near + down;
     camera.top = y + half; camera.bottom = y - half; camera.left = x - width; camera.right = x + width;
     camera.updateProjectionMatrix();
     Object.assign(bench.view, { x: camera.position.x + x, y: camera.position.y + y, w: width / camera.zoom, h: half / camera.zoom });
@@ -123,10 +129,10 @@ function light(genome: Genome, plan: MicroForm, life: Life, rows = 0, room?: Roo
       plane = reduce.matches ? goal : goal + (from - goal) * Math.cos(f * 4.71) * (1 - f) ** 2;
       eyepiece.focus.plane.value = plane + (reduce.matches ? 0 : .035 * Math.sin(t * .31));
       eyepiece.focus.spread.value = (life.spread ?? .14) * (1 + .22 * Math.log2(Math.max(1, camera.zoom)));
-      const { inset, half } = field();
+      const { x, y, half } = field(life.reach), pixel = 2 * half / (innerHeight * camera.zoom);
       read(half, camera.zoom);
-      if (capture) { draw(half, 0); capture(); if (!inset) return; }
-      draw(half, half * inset / (innerHeight * camera.zoom));
+      if (capture) { draw(half, 0, 0); capture(); if (!x && !y) return; }
+      draw(half, x * pixel, y * pixel);
     },
     focus(px, py) {
       const x = camera.position.x + (camera.left + camera.right) / 2 + (px / innerWidth - .5) * (camera.right - camera.left) / camera.zoom;

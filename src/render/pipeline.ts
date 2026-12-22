@@ -85,10 +85,8 @@ focusMaterial.fragmentNode = Fn(() => {
   // band. The front of the animal is always sharp, the far side may fall soft; averaging a
   // band rather than taking the single nearest sample keeps one waving tip from pulling it.
   const at = (x: number, y: number): N => (post.focusPoint as N).add(vec2(x, y).mul(vec2(post.focusStep).div(vec2(post.aspect, 1))));
-  const depthAt = (x: number, y: number): N => {
-    const p = at(x, y);
-    return sceneDepthRaw.sample(vec2(p.x, float(1).sub(p.y))).r;
-  };
+  // The point counts from the top of the picture, as every pass here reads its textures.
+  const depthAt = (x: number, y: number): N => sceneDepthRaw.sample(at(x, y)).r;
   const nearest = float(1e6).toVar(), farthest = float(0).toVar(), hits = float(0).toVar();
   for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) {
     const raw = depthAt(x, y);

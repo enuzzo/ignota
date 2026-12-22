@@ -22,6 +22,7 @@ import { colonyStage, gardenStage } from './flora/garden';
 import { initUi, setSpecimen, showLens, showReticle, type Specimen } from './ui/ui';
 import { underLens, underScope } from './ui/observation';
 import { composePlate } from './ui/plate';
+import { measureRoom, placeInRoom } from './ui/room';
 import { setFlesh } from './creature/flesh';
 
 const query = new URLSearchParams(location.search);
@@ -44,6 +45,12 @@ let specimen: Specimen;
 let focusAge = 2;
 let focusZoom = 1;
 const crop = new Vector2();
+/** Where the subject stands on the film, from the middle of the window: the middle of the room the controls leave. */
+const stand = new Vector2();
+/** A subject that asks to be focused above its middle, in the same units, framed on the whole window. */
+let lift = 0;
+/** Height of the ground under a land subject, from the middle of the subject; null in the water. */
+let soil: number | null = null;
 const anchor = new Vector2();
 const tapCrop = new Vector2();
 const tapOffset = new Vector2();
@@ -128,6 +135,9 @@ function show(genome: Genome, record = true) {
   }
   setSpecimen(specimen);
   syncTank?.();
+  // The name and the tank button are up: frame the subject in the room they leave.
+  measureRoom();
+  placeCamera();
   if (record) {
     history.replaceState(null, '', toHash(genome));
     if (genome.seeds.length === 1 && seen[seen.length - 1] !== genome.seeds[0]) seen.push(genome.seeds[0]);
@@ -165,6 +175,8 @@ function showMacro(genome: Genome) {
   crop.set(0, 0);
   anchor.set(0, 0);
   tracked = undefined;
+  lift = 0;
+  soil = null;
   manualFocus = false;
   camera.clearViewOffset();
   zoom = focusZoom = 1;
@@ -190,14 +202,14 @@ function stageHabitat(genome: Genome) {
   restPose.copy(behaviour.quaternion);
   let lowest = Infinity;
   for (const p of creature.outline) lowest = Math.min(lowest, p.y);
+  soil = lowest;
   const named = (SURFACES as readonly string[]).indexOf(query.get('suolo') ?? '');
   // A garden chooses its ground and light by family (flora/garden.ts gardenStage), a Sporifera its hour and weather.
   const colony = creature.plan === 'sporangia' ? colonyStage(genome) : null;
   const garden = creature.plan === 'flora' ? gardenStage : null;
   if (garden?.surface === 'crust') {
-    const y = innerWidth < innerHeight ? 0.5 - 0.33 * innerWidth / innerHeight : 0.2;
-    post.focusPoint.value.set(0.48, y);
-    anchor.set(-0.02, y - 0.5);
+    lift = innerWidth < innerHeight ? 0.33 * innerWidth / innerHeight : 0.3;
+    anchor.x = -0.02;
   }
   const own = garden ? (SURFACES as readonly string[]).indexOf(garden.surface) : -1;
   const moss = (SURFACES as readonly string[]).indexOf('moss');
@@ -237,30 +249,39 @@ function measureFraming(direction: Vector3) {
   right.crossVectors(camera.up, direction).normalize();
   up.crossVectors(direction, right).normalize();
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  const afar = framingDistance(creature.size * .6);
   for (const p of creature.outline) {
     corner.copy(p).applyQuaternion(behaviour.quaternion);
-    const x = corner.dot(right), y = corner.dot(up);
+    // What is nearer the lens than the middle of the animal is drawn larger.
+    const near = 1 / (1 - corner.dot(direction) / afar);
+    const x = corner.dot(right) * near, y = corner.dot(up) * near;
     x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
   }
-  // A portrait sensor is 36 mm high, but the screen may crop its width to
-  // substantially less than 24 mm. Fit both sides of the optical axis separately.
-  const aspect = innerWidth / innerHeight;
-  const height = aspect >= 1 ? 1 : 1.5;
-  const width = aspect * height;
-  // The rest outline misses the moving fin crest. Leave space for it
-  // and the specimen label on a tall phone, without reducing macro reach.
-  const fish = creature.family === 'pisces';
-  let clearance = creature.family === 'umbra' && aspect < .8 ? .68 : .89;
-  if (fish) {
-    // Short windows put the habitat controls in a second column. Fit the
-    // snout inside their actual edge with a little room for a bank.
-    const edge = document.getElementById('biome')?.offsetLeft ?? innerWidth;
-    clearance = Math.max(.5, Math.min(.8, 2 * edge / innerWidth - 1.045));
+  // Both sides of the optical axis alike: the animal turns, and so does the camera.
+  const wide = 2 * Math.max(-x0, x1), tall = 2 * Math.max(-y0, y1);
+  // Pixels of one unit of the frame. A portrait sensor is 36 mm high, a landscape one 24 mm.
+  const portrait = innerWidth < innerHeight;
+  const unit = portrait ? innerHeight / 1.5 : innerHeight;
+  // The rest outline misses the moving fin crest, the swing of an arm and the tips of the leaves: leave room for them.
+  const fish = creature.family === 'pisces', umbra = creature.family === 'umbra';
+  const high = fish ? .76 : umbra ? .8 : creature.family === 'veiled' ? .77 : .86;
+  const most = Math.min(1.23 * unit / wide, Math.min(1.21 * unit, high * innerHeight) / tall, unit / (creature.size * 0.5));
+  const give = creature.family === 'maw' || creature.family === 'walker' ? 1.45 : creature.plan === 'flora' ? 1.22 : creature.plan === 'bell' ? 1.22 : fish ? 1.18 : umbra ? 1.14 : 1.12;
+  const place = placeInRoom(wide * give, tall * 1.04, most, 8);
+  if (soil !== null) {
+    // A small subject on a tall window is shot from beyond the near edge of its ground (seven reaches
+    // away, render/landStage.ts): it stands lower in its room, so the edge falls below the window.
+    const far = framingDistance(unit / place.scale * lens.fill / 2);
+    corner.set(0, soil, creature.reach * 7);
+    const depth = far - corner.dot(direction);
+    if (depth > 0) {
+      const edge = place.y - corner.dot(up) * place.scale * far / depth;
+      place.y = Math.min(Math.max(place.y, place.low), place.y + Math.max(0, innerHeight + 12 - edge));
+    }
   }
-  const roomX = Math.min(1.23, width * clearance);
-  const roomY = Math.min(1.21, height * (fish ? .76 : creature.family === 'umbra' ? .8 : creature.family === 'veiled' ? .77 : .86));
-  const need = Math.max(2 * Math.max(-x0, x1) / roomX, 2 * Math.max(-y0, y1) / roomY, creature.size * 0.5);
-  frameReach = (need * lens.fill) / 2;
+  stand.set(place.x / innerWidth - .5, place.y / innerHeight - .5);
+  if (lift) anchor.y = -lift * place.scale / Math.min(most, .89 * innerWidth / wide);
+  frameReach = (unit / place.scale * lens.fill) / 2;
 }
 
 /** Puts the camera where the current lens frames the subject, keeping the viewing direction and zoom. */
@@ -407,11 +428,10 @@ function step(frameDt: number) {
           .add(creature.group.position).applyMatrix4(camera.matrixWorldInverse);
         const scale = -0.5 / (feature.z * Math.tan(camera.fov * Math.PI / 360));
         anchor.set(feature.x * scale / camera.aspect, -feature.y * scale).multiplyScalar(zoom);
-        // At distances beyond framing the film is no longer shifted.
-        // The actual projected eye then lies at anchor / zoom.
-        post.focusPoint.value.copy(anchor).multiplyScalar(zoom < 1 ? zoom*zoom : 1/zoom).addScalar(0.5);
       }
     }
+    // At distances beyond framing the film no longer follows the eye, which then lies at anchor / zoom.
+    if (!manualFocus) post.focusPoint.value.copy(anchor).multiplyScalar(zoom < 1 ? zoom * zoom : 1 / zoom).add(stand).addScalar(.5);
     const shift = Math.max(0, 1 / zoom - zoom * zoom);
     if (manualFocus) {
       const ratio = tapZoom / zoom;
@@ -420,10 +440,12 @@ function step(frameDt: number) {
         post.focusPoint.value.copy(tapOffset).addScalar(.5);
       } else {
         // Release the film shift continuously when returning to the wide view.
-        crop.copy(tapCrop).multiplyScalar(Math.max(0, (1 - zoom) / Math.max(.001, 1 - tapZoom)));
+        crop.copy(tapCrop).add(stand).multiplyScalar(Math.max(0, (1 - zoom) / Math.max(.001, 1 - tapZoom))).sub(stand);
         post.focusPoint.value.copy(tapOffset).add(tapCrop).multiplyScalar(ratio).sub(crop).addScalar(.5);
       }
-    } else crop.copy(anchor).multiplyScalar(shift);
+    } else crop.copy(anchor).multiplyScalar(shift).sub(stand);
+    // A plate has no controls round it: its subject stands in the middle.
+    if (wantStill) { crop.add(stand); post.focusPoint.value.sub(stand); }
     if (crop.lengthSq() > 0 || camera.view?.enabled) {
       camera.setViewOffset(innerWidth, innerHeight, crop.x * innerWidth, crop.y * innerHeight, innerWidth, innerHeight);
     }
@@ -458,7 +480,12 @@ function frame(now: number) {
     retired.dispose();
     retired = null;
   }
-  if (wantStill) { wantStill = false; saveStill(); }
+  if (wantStill) {
+    saveStill();
+    wantStill = false;
+    // Drawn again before the screen shows it, with the subject back in its room.
+    step(0);
+  }
   if (debug || fpsOnly) showDebug();
 }
 
@@ -480,6 +507,7 @@ function resize() {
   renderer.setSize(window.innerWidth, window.innerHeight);
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
+  measureRoom();
   if (creature) placeCamera();
 }
 
@@ -512,6 +540,8 @@ async function start() {
   applyTier(first);
   window.addEventListener('resize', resize);
   document.addEventListener('visibilitychange', () => pacer.grace());
+  // The name takes its real width when its typeface arrives.
+  document.fonts.addEventListener('loadingdone', () => { measureRoom(); placeCamera(); });
 
   const drawSpecimen = initBiome(show);
   initUi({
@@ -561,6 +591,17 @@ async function start() {
     hold: (on: boolean) => { held = on; },
     /** Field width relative to framing (stills and A/B tools). */
     zoomTo: (z: number) => { if (micro) micro.camera.zoom = 1 / z; else { zoom = z; placeCamera(); } },
+    /** Where the animal's outline falls on the screen, in CSS pixels (tools/specimen-framing.mjs). */
+    outline: () => {
+      if (!creature) return null;
+      let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
+      for (const p of creature.outline) {
+        const q = corner.copy(p).applyQuaternion(creature.group.quaternion).add(creature.group.position).project(camera);
+        const x = (q.x + 1) / 2 * innerWidth, y = (1 - q.y) / 2 * innerHeight;
+        left = Math.min(left, x); right = Math.max(right, x); top = Math.min(top, y); bottom = Math.max(bottom, y);
+      }
+      return { left, top, right, bottom };
+    },
     /** The scene and camera, for inspection by tools. */
     scene: () => micro?.scene ?? scene,
     camera: () => micro?.camera ?? camera,
