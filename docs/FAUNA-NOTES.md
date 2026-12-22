@@ -30,6 +30,9 @@ with bracts, feeding polyps and fishing tentacles ending in lures) and **sea ang
 gymnosome with two flapping wings). The ctenophore and salp were tried the same day and
 dropped by the owner. Sections 3.1, 3.2 and 3.7 stay as references only.
 
+Update 2026-12-22: thirteen sea families were rebuilt, each with five to nine body plans. Part 7
+lists them with their models; where it differs from an older part, part 7 describes the code.
+
 ---
 
 ## Part 1. Sea anemones (Actiniaria and allies)
@@ -973,3 +976,73 @@ the pulse. The bright cyan belt is gone, but transmitted oral organs still look 
 The iris sits on a recessed globe, with a dark pupil, two spatial frequencies of radial
 fibres and a clear corneal highlight from the actual light rig. Its fine texture fades
 with pixel footprint. The close-up review still found the pigment around the orbit coarse.
+
+## Part 7. The sea animals rebuilt (2026-12-22)
+
+Before this round most families were one recipe: a body covered with fingers, bulbs and beads. Now
+each family draws a **form** from its creature key (`FORMS` in each builder), and each form is a
+body plan of its own, with its own dyes. Proportions, counts and livery come from the genome. The
+real animals below are the models; the anatomy is theirs, the combinations are ours.
+
+### 7.1 The matter
+
+One geometry per animal (`plans/kit.ts`: limbs, turned walls, thickets, blooms, ruffles, trails) and
+one material (`tissue.ts`). What keeps it from reading as plastic:
+
+- **Pigment follows anatomy.** Every part paints what it is: ridge, groove, seam, tip, organ. Tints
+  mix in OKLCH from five dyes per animal, never one colour over the whole.
+- **Thin edges pass light.** Each point states how thin it is. Bells, lips, webs and leaves clear
+  where the eye looks straight through, and thicken to the rim. Organs are drawn first, so they show.
+- **Two skins on one body.** Hard (nacre, carapace, stereom) and soft (mantle, leather, sponge,
+  jelly), chosen per point, with relief of irregular scale from macro skins.
+- **Everything has an inside.** A mouth has a throat, a tube a well, a shell a chamber.
+
+### 7.2 Families, forms and models
+
+| Family | Form | Model | What was taken |
+| --- | --- | --- | --- |
+| Ammonita | ribbed, disc, spiny, hook, tower, open | *Dactylioceras*, *Oxynoticeras*, *Kosmoceras*, *Ancyloceras*, *Turrilites*, *Crioceratites* | Raup coils (part 2), ribs and growth lines spaced by tube width, septal sutures |
+| | nautilus | *Nautilus* | Last whorl hides the rest, leathery hood, sheathed cirri |
+| Natantia | scaleworm | *Eunoe*, *Iphione* | Pairs of overlapping scales, bristle feet |
+| | glassworm | *Tomopteris* | Clear trunk, forked paddles in a travelling wave |
+| | radiodont | *Anomalocaris*, *Peytoia* | Swimming lobes with gill blades, stalked eyes, ringed appendages |
+| | slug | *Nembrotha*, *Chromodoris*, *Flabellina* | Mantle skirt, ringed horns, gill plume or cerata |
+| | comb | *Bolinopsis*, *Beroe* | Eight rows of plates that split the light |
+| | isopod | *Bathynomus*, trilobites | Arched plates, each hind edge over the next |
+| | cucumber | *Enypniastes* | Webbed veil, looped gut seen through the wall |
+| Echinus | pencil, needle, fire, flower | *Eucidaris*, *Diadema*, *Asthenosoma*, *Toxopneustes* | Spine shapes, milled rings, open jaws like flowers |
+| | dollar, heart, shingle | *Rotula*, *Lovenia*, *Colobocentrotus* | Petals, lunules, spines worn to tiles |
+| Nodus | ribbon, hag, serpent | *Tubulanus*, *Eptatretus*, *Astrobrachion* | A real knot, slime pores, arms wound on a sea whip |
+| | horse, salp, manytail | *Hippocampus*, *Salpa*, *Ramisyllis* | Armour rings, chains of barrels, one head and a forked body |
+| Serpula | tree, fan, twist | *Spirobranchus*, *Sabellastarte*, *Sabella spallanzanii* | Two spiral crowns, banded funnel, one climbing lobe |
+| | stopper, snail, lace | *Serpula vermicularis*, vermetids, *Filograna* | The cork, the uncoiled shell, threads of lime |
+| Frondes | pen, soft, fan | *Ptilosarcus*, *Dendronephthya*, gorgonians | Leaves of polyps, clear trunks, a fan grown towards food |
+| | plume, wire, harp | hydroids, black coral, *Chondrocladia lyra* | Feather branching, whip coils, strings with a ball on each |
+| Corbis | gorgon, glass, net | *Gorgonocephalus*, *Euplectella*, *Clathrina* | Forked arms, the square lattice with its diagonals, fused tubes |
+| | barnacle, squirt | *Lepas*, *Pollicipes*, *Clavelina* | Five plates and a hand of cirri, clear bottles with a woven throat |
+| Crinoidea | lily, feather, cup, bud, fist | *Metacrinus*, comatulids, camerates, *Pentremites*, *Holopus* | Pinnules, cirri, plated cups, five petals, arms like fingers |
+| Tuba | goblet, trap, gourd | *Haliclystus*, *Megalodicopia*, *Polycarpa* | Eight arms with pompoms, two lips that shut, veins that run to the spouts |
+| | vase, pipes, hydroid, horn | *Callyspongia*, *Aplysina*, *Ectopleura*, rugose corals | Pleats, wells, two rings of tentacles with buds between, septa and growth rings |
+| Actinia | plumose, bubble, felt, dahlia | *Metridium*, *Entacmaea*, *Cerianthus*, *Urticina* | Parts 1.5 to 1.9, now as one skin from foot to throat |
+| | carpet, flytrap, jewel, pompom | *Stichodactyla*, *Actinoscyphia*, *Corynactis*, *Liponema* | Folded sheet, hinged disc with a double fringe, beads on stalks, a ball that rolls |
+| Medusae | crown, nettle, box | *Atolla*, *Periphylla*, *Chrysaora*, cubozoans | Coronal groove, chevrons, square bell with bladed corners and eyes |
+| | crystal, moon, egg | *Aequorea*, *Aurelia*, *Cotylorhiza*, *Cephea* | Ribs and lit margin, horseshoe gonads and forked canals, cauliflower arms |
+| | plate, hat, upside | *Solmissus*, *Olindias*, *Cassiopea* | Tentacles held forward, pinstripes and bright tips, a bell on its back |
+| Siphonophora | war, skirt, rocket | *Physalia*, *Physophora*, *Marrus* | Crested float, skirt of palpons, two files of bells |
+| | cone, twin, spiral | *Forskalia*, *Praya*, *Apolemia* | Bells in a spiral cone, two great bells, the feeding coil, flat or drawn out into a screw |
+| | sailor, button | *Velella*, *Porpita* | Not siphonophores but hydroids of the surface: the slanting sail, the ribbed coin with knobbed rays |
+| Radiolaria | nest, tower, star | *Hexacontium*, Nassellaria, Acantharia | Balls held apart by beams, chambers under a horn, twenty spicules by Mueller's law |
+| | geodesic, arms, ring, shrub | *Aulosphaera*, *Euchitonia*, *Saturnalis*, *Coelodendrum* | Haeckel's plates (1887) of the Challenger report |
+
+Haeckel's *Aulosphaera* and *Coelodendrum* are now placed in the Phaeodaria (Cercozoa), and the
+Acantharia build with strontium sulphate, not silica. They stay together here, as on his plates.
+
+### 7.3 Rules of construction worth keeping
+
+- **Mueller's law** (star): five circles of latitude, four spicules on each, at 0, 30 and 60 degrees
+  north and south, every other circle turned by 45 degrees.
+- **Cages** (nest, geodesic, ring, shrub): the dual of an icosahedron split n times has
+  `20 * 4^n` knots, all of three bars, with twelve pentagons among the hexagons.
+- **Spiral cone** (cone, crowded crowns): seats turn by the golden angle, 2.39996 radians (part 4.1).
+- **A hollow clear shell must not shade its contents.** Its shade field is switched off (`part.sd`),
+  otherwise the organs of a glass animal turn black.

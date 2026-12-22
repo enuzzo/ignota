@@ -775,3 +775,8 @@ archive checksum. Any scan failure or finding stops the deployment.
 - `tools/petals.mjs` skips woven seeds, whose petals it cannot reach, and shares the work among four processes.
 - Discarded: a slime trail behind the slug (a bright ribbon stole the picture), mounds of peat on bare rock, bright glass (large faces burnt to white).
 
+- 2026-12-22: thirteen sea families (Ammonita, Natantia, Echinus, Nodus, Serpula, Frondes, Corbis, Crinoidea, Tuba, Actinia, Medusae, Siphonophora, Radiolaria) leave the shared recipe of fingers and beads. The owner found them too similar. Each family now draws one of five to nine body plans from its creature key, so no gene moved and seeds keep genes, family and Latin name. Models and rules: docs/FAUNA-NOTES.md, part 7.
+- 2026-12-22: these animals are one mesh with one tissue material instead of a body plus an instanced coat. Pigment, thickness and hardness are written per point by the part that knows its own anatomy. A texture laid over the whole animal could not follow a groove or stop at a lip.
+- 2026-12-22: only animals with clear parts draw transparent. Drawing every tissue transparent cost the flower urchin its frame rate on WebGL2.
+- 2026-12-22: a hollow clear shell casts no baked shade on what it holds. With it, the organs of glass medusae turned black.
+- 2026-12-22: *Velella* and *Porpita* sit with the siphonophores although they are hydroids: same surface life, same colour, and a family of their own would have had to split a frozen slice.
