@@ -3,18 +3,8 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { Genome } from '../genome/genome';
 import { microForm, type MicroForm } from '../genome/collection';
 import { renderer } from '../render/stage';
-import { Bench, Drop, keyOf, type Life, type Reading } from './life';
-import { bacilli, catena, spirilla } from './bacteria';
-import { fluentia } from './amoeba';
-import { buccina, campanella } from './bells';
-import { corona } from './corona';
-import { globatoria } from './globe';
-import { lancea } from './lancea';
-import { lobata } from './lobata';
-import { mitotica } from './mitosis';
-import { rotatoria } from './rotor';
-import { silica } from './silica';
-import { capsida, fusiformia, phagi } from './virus';
+import { Bench, Drop, keyOf, type Life, type Reading, type Room } from './life';
+import { families } from './families';
 
 /** The scale bar and the reading beside the lens. Nominal magnification at a print 100 mm wide. */
 export function calibration(technique: string, span: number) {
@@ -61,32 +51,13 @@ const methods: Record<string, Reading> = {
   ET: ['Electron tomography', 'Tomografia elettronica'],
 };
 
-const families: Record<MicroForm, { build: (g: Genome) => Life; rows?: number }> = {
-  lance: { build: lancea, rows: 13 },
-  corona: { build: corona },
-  lobe: { build: lobata },
-  valve: { build: silica },
-  rod: { build: bacilli },
-  chain: { build: catena },
-  helix: { build: spirilla },
-  phage: { build: phagi },
-  capsid: { build: capsida },
-  spindle: { build: fusiformia },
-  flow: { build: fluentia },
-  stalk: { build: campanella },
-  globe: { build: globatoria },
-  rotor: { build: rotatoria },
-  mitosis: { build: mitotica },
-  horn: { build: buccina, rows: 11 },
-};
-
 export function microscope(genome: Genome): Microscope {
   const plan = microForm(genome), family = families[plan];
-  return light(genome, plan, family.build(genome), family.rows);
+  return light(genome, plan, family.build(genome), family.rows, family.room);
 }
 
-function light(genome: Genome, plan: MicroForm, life: Life, rows = 0): Microscope {
-  const bench = new Bench(life.light, rows), { eyepiece } = bench;
+function light(genome: Genome, plan: MicroForm, life: Life, rows = 0, room?: Room): Microscope {
+  const bench = new Bench(life.light, rows, room), { eyepiece } = bench;
   const drop = new Drop(keyOf(genome), life.company);
   const camera = new OrthographicCamera(-1, 1, 1, -1, .1, 20);
   camera.position.set(0, 0, 10);

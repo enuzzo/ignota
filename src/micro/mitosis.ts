@@ -22,7 +22,7 @@ export function mitotica(g: Genome): Life {
   const dna = ink(.72, .17, choice[0]), tubule = ink(.78, .18, choice[1]), skin = ink(.7, .19, choice[2]), white = ink(.96, .04, choice[0]);
   let t = 0, id = 0, cells: Cell[] = [], fade = 1, hush = 0;
   const born = (x: number, y: number, r: number, rest: number, light = 1): Cell => ({ x, y, a: PI * random(), age: 0, rest, m: -1, r, id: id++, light, apart: 0 });
-  const wait = () => egg ? 3.2 + .7 * random() : close ? 11 + 6 * random() : 24 + 85 * random();
+  const wait = () => egg ? 3.2 + .7 * random() : close ? 11 + 6 * random() : 30 + 300 * random();
   function start() {
     cells = [];
     if (egg) { cells.push(born(0, 0, shellR * .93, 4)); return; }
@@ -30,7 +30,8 @@ export function mitotica(g: Genome): Life {
     // Something is already going on when the shutter opens.
     cells.sort((a, b) => hypot(a.x, a.y) - hypot(b.x, b.y)); cells[0].m = close ? .12 : .3; cells[0].x *= .3; cells[0].y *= .3; if (!close) { cells[4].m = .55; cells[9].m = .02; cells[14].m = .7; }
   }
-  const sites: Site[] = [];
+  // The eye stays with one division to its end, then moves on slowly to another.
+  let star = {} as Cell; const eye = { x: 0, y: 0 }, sites: Site[] = [];
   function gather() {
     sites.length = 0;
     for (const c of cells) {
@@ -44,7 +45,7 @@ export function mitotica(g: Genome): Life {
     t += dt;
     for (const c of [...cells]) {
       c.age += dt;
-      if (c.m < 0) { if (c.age > c.rest && (!close || cells.filter(k => k.m >= 0).length < 2)) { c.m = 0; } }
+      if (c.m < 0) { if (c.age > c.rest && cells.filter(k => k.m >= 0).length < (egg ? 99 : close ? 2 : 7)) { c.m = 0; } }
       else {
         c.m += dt / lasts; c.apart = c.r * (.02 + .74 * span(c.m, .62, .92));
         if (c.m >= 1) {
@@ -67,7 +68,9 @@ export function mitotica(g: Genome): Life {
     }
     if (!egg) {
       // The sheet slides so that the cell worth watching comes to the middle.
-      const star = cells.reduce((a, b) => score(b) > score(a) ? b : a), k = dt * .16, dx = star.x * k, dy = star.y * k; for (const c of cells) { c.x -= dx; c.y -= dy; }
+      if (star.m < 0 || !cells.includes(star)) star = cells.reduce((a, b) => score(b) > score(a) ? b : a);
+      const k = dt * .16, dx = star.x * k, dy = star.y * k; for (const c of cells) { c.x -= dx; c.y -= dy; }
+      eye.x += (star.x - eye.x) * dt * .35 - dx; eye.y += (star.y - eye.y) * dt * .35 - dy;
       cells = cells.filter(c => hypot(c.x, c.y) < 3.7);
       // Cells arrive at the edge, out of sight, where there is room.
       if (random() < dt * 5) { const a = TAU * random(), r = 2.9 + .5 * random(), x = r * cos(a), y = r * sin(a); if (cells.every(c => hypot(c.x - x, c.y - y) > size * 1.45)) cells.push(born(x, y, size, wait())); }
@@ -76,13 +79,13 @@ export function mitotica(g: Genome): Life {
       if (hush > 9) { fade -= dt * .7; if (fade <= 0) { hush = 0; start(); } } else fade = min(1, fade + dt * .7);
     }
   }
-  const score = (c: Cell) => (c.m >= 0 ? 2 - Math.abs(c.m - .5) : 0) - hypot(c.x, c.y) * .55;
+  const score = (c: Cell) => (c.m >= 0 ? 2 - Math.abs(c.m - .5) : 0) - hypot(c.x, c.y) * 1.1;
   const push = (s: Site, dx: number, dy: number) => {
     const c = s.cell; c.x += dx; c.y += dy;
     if (s.twin >= 0) { const ox = s.x - c.x, oy = s.y - c.y, l = max(.02, ox * ox + oy * oy); c.a += clamp((ox * dy - oy * dx) / l, -.02, .02) * .5; }
     s.x += dx; s.y += dy; if (s.twin >= 0) { sites[s.twin].x += dx; sites[s.twin].y += dy; }
   };
-  start(); const ahead = egg ? 60 + 900 * at(3) : 240; for (let i = 0; i < ahead; i++) { const was = cells.map(c => c.m); live(egg ? .05 : .04); if (!egg) cells.forEach((c, k) => { if (k < was.length && was[k] >= 0 && c.m > was[k]) c.m = was[k]; }); }
+  start(); star = cells[0]; const ahead = egg ? 60 + 900 * at(3) : 240; for (let i = 0; i < ahead; i++) { const was = cells.map(c => c.m); live(egg ? .05 : .04); if (!egg) cells.forEach((c, k) => { if (k < was.length && was[k] >= 0 && c.m > was[k]) c.m = was[k]; }); }
 
   const edge = new Float32Array(RAYS);
   function outline(i: number) {
@@ -122,7 +125,7 @@ export function mitotica(g: Genome): Life {
     // Microtubules grow out from the centrosome, waver, stop short, and start again.
     for (let i = 0; i < n; i++) {
       const life = (t * (.05 + .05 * unitAt(key, i + seed, 1432)) + unitAt(key, i + seed, 1433)) % 1, len = min(1, life * 1.7) * (life > .93 ? (1 - life) / .07 : 1), a = TAU * (i + .6 * unitAt(key, i + seed, 1434)) / n, R = room(a) * .94 * len, turn = swirl * 1.5 * (unitAt(key, i + seed, 1435) - .5);
-      b.threads.start(0, dim(tubule, .3 * light)); const m = close ? 9 : 6; for (let j = 0; j <= m; j++) { const f = j / m, k = a + turn * f * f + .06 * sin(f * 7 + t * .6 + i); b.threads.to(x + cos(k) * R * f, y + sin(k) * R * f, 0, close ? .0045 : .0035); } b.threads.stop();
+      b.threads.start(0, dim(tubule, .3 * light)); const m = close ? 9 : 5; for (let j = 0; j <= m; j++) { const f = j / m, k = a + turn * f * f + .06 * sin(f * 7 + t * .6 + i); b.threads.to(x + cos(k) * R * f, y + sin(k) * R * f, 0, close ? .0045 : .0035); } b.threads.stop();
     }
   }
   /** Everything inside a dividing cell, laid out along its axis. */
@@ -162,7 +165,7 @@ export function mitotica(g: Genome): Life {
   return {
     light: { technique: 'CLSM', gain: 1.1 }, span: egg ? 88 : close ? 24 : 64, motus: egg ? ['Cleaves in step', 'Si segmenta a tempo'] : ['Divides without hurry', 'Si divide senza fretta'], spread: .12,
     company: { specks: 0, bacteria: 0, neighbours: 0 },
-    centre(out) { if (egg) { out.x = out.y = 0; return; } const s = cells.reduce((a, b) => score(b) > score(a) ? b : a); out.x = s.x; out.y = s.y; },
+    centre(out) { if (egg) { out.x = out.y = 0; return; } out.x = eye.x; out.y = eye.y; },
     step(dt) { live(dt); gather(); },
     draw(b) {
       if (egg) {
@@ -171,7 +174,7 @@ export function mitotica(g: Genome): Life {
         for (let i = 0; i < hairs; i++) { const a = TAU * i / hairs; b.threads.start(0, dim(skin, .22 * fade)); for (const r of [1.04, 1.04 + coat]) b.threads.to(shellR * r * cos(a + .03 * r), shellR * r * sin(a + .03 * r), 0, .004); b.threads.stop(); }
         for (let i = 0; i < 26; i++) { const a = TAU * at(i, 5) + .02 * t, r = shellR * (1.08 + coat + .12 * at(i, 6)); b.grains.put(r * cos(a), r * sin(a), .2, .016 + .014 * at(i, 7), 0, dim(dna, .5 * fade), 0, .7, i); }
       }
-      const seen = innerWidth / innerHeight * 1.7 + .6;
+      const seen = innerWidth / innerHeight * 1.7 + .3;
       sites.forEach((s, i) => {
         const c = s.cell; if (Math.abs(s.x) > seen + s.r || Math.abs(s.y) > 2.2 + s.r) return;
         outline(i); const shape = edge.slice(), light = c.light * fade, at = (a: number) => { const f = ((a / TAU) % 1 + 1) % 1 * RAYS, k = Math.floor(f) % RAYS; return lerp(shape[k], shape[(k + 1) % RAYS], f - Math.floor(f)); };
@@ -187,7 +190,7 @@ export function mitotica(g: Genome): Life {
         if (twin && s.furrow > .04 && s.twin > i) { b.threads.start(0, dim(skin, tone * dividing * s.furrow * light)); spot(PI / 2); spot(-PI / 2); b.threads.stop(); }
         if (c.m < 0) {
           const wake = ease(c.age / 3), x = c.x + .02 * wave(t * .2, c.id) * s.r, y = c.y + .02 * wave(t * .23, c.id + 9) * s.r, e = c.id * 2.4, r = s.r * lerp(.36, .44, wake); nucleus(b, c, x, y, r, light * tone, 0, c.id % 50);
-          const ox = x + cos(e) * r * 1.12, oy = y + sin(e) * r * 1.0; b.grains.put(ox, oy, 0, s.r * .05, 0, dim(tubule, 1.1 * light)); web(b, ox, oy, light * wake * tone, close ? 40 : 17, c.id * 7 % 900, a => { const q = at(a); return max(.05, q - (cos(a) * (ox - s.x) + sin(a) * (oy - s.y))); });
+          const ox = x + cos(e) * r * 1.12, oy = y + sin(e) * r * 1.0; b.grains.put(ox, oy, 0, s.r * .05, 0, dim(tubule, 1.1 * light)); web(b, ox, oy, light * wake * tone, close ? 40 : 13, c.id * 7 % 900, a => { const q = at(a); return max(.05, q - (cos(a) * (ox - s.x) + sin(a) * (oy - s.y))); });
           for (let j = 0; j < (close ? 26 : 8); j++) { const a = TAU * unitAt(key, j + c.id * 3, 1451) + .1 * wave(t * .2, j), q = lerp(r * 1.15, at(a) * .9, unitAt(key, j + c.id, 1452)); b.grains.put(s.x + cos(a) * q, s.y + sin(a) * q, 0, s.r * .035, 0, dim(skin, .5 * light), 0, .4, a + j); }
         } else if (s.twin < 0 || s.twin > i) division(b, c, light, () => s.r * .75);
       });

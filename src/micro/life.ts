@@ -43,6 +43,10 @@ export interface Life {
 }
 
 /** The buffers every family writes to. */
+/** How much a layer can hold. A family that needs more says so, since every layer is sent to the GPU whole. */
+export const ROOM = { grains: 2800, nuclei: 320, skins: 30000, cilia: 900, threads: 14000 };
+export type Room = Partial<typeof ROOM>;
+
 export class Bench {
   readonly eyepiece: Eyepiece;
   readonly grains: Grains;
@@ -50,13 +54,14 @@ export class Bench {
   readonly skins: Skins;
   readonly cilia: Cilia;
   readonly threads: Threads;
-  constructor(light: Illumination, rows = 0) {
+  constructor(light: Illumination, rows = 0, room: Room = {}) {
+    const n = { ...ROOM, ...room };
     const e = this.eyepiece = new Eyepiece(light), f = e.focus;
-    this.grains = new Grains(2800, f, false);
-    this.nuclei = new Grains(320, f, true);
-    this.skins = new Skins(30000, f, rows);
-    this.cilia = new Cilia(900, f);
-    this.threads = new Threads(14000, f);
+    this.grains = new Grains(n.grains, f, false);
+    this.nuclei = new Grains(n.nuclei, f, true);
+    this.skins = new Skins(n.skins, f, rows);
+    this.cilia = new Cilia(n.cilia, f);
+    this.threads = new Threads(n.threads, f);
     for (const part of [this.skins, this.nuclei, this.grains, this.threads, this.cilia]) e.scene.add(part.mesh);
   }
   private get parts() { return [this.grains, this.nuclei, this.skins, this.cilia, this.threads]; }
