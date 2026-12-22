@@ -253,19 +253,21 @@ export function driftwood(relief: Relief, own?: { limbs: Limb[]; roots?: Limb[];
         radius = rings[start][3] * (1 - fraction) + rings[start + 1][3] * fraction;
         radius = max(tear * (1 + 0.27 * noise(phase, t * 19)), radius);
         curve.getPointAt(t, b);
-        const ripple = noise(t * length * 6, phase) * min(0.014, radius * 0.25);
+        const ripple = noise(t * length * (rind0 ? 1.5 : 6), phase) * min(0.014, radius * 0.25);
         b.addScaledVector(frame.normals[j], ripple);
-        b.addScaledVector(frame.binormals[j], min(0.024, radius * 0.29) * noise(phase, t * length * 8));
+        b.addScaledVector(frame.binormals[j], min(0.024, radius * 0.29) * noise(phase, t * length * (rind0 ? 2 : 8)));
       }
-      const a = s * tau + 1.7 * t + 0.74 * sin(phase + t * 5);
+      // Living trunks grow straight: only dead wood shows its twist.
+      const calm = twig ? 1 : 1 - 0.85 * rind0;
+      const a = s * tau + calm * (1.7 * t + 0.74 * sin(phase + t * 5));
       const x = cos(a),
         y = sin(a);
-      const strand = 0.087 * sin(3 * a + t * 8.2) + 0.062 * cos(6 * a - t * 6) + 0.037 * sin(11 * a + phase + t * 11);
-      const cleavage = abs(sin(2.5 * a + cos(phase + t * 7))) ** 0.46;
-      const warp = noise(phase + 3 * x + t, 3 * y + length * t * 3.6);
+      const strand = 0.087 * sin(3 * a + calm * t * 8.2) + 0.062 * cos(6 * a - calm * t * 6) + 0.037 * sin(11 * a + phase + calm * t * 11);
+      const cleavage = abs(sin(2.5 * a + calm * cos(phase + t * 7))) ** 0.46;
+      const warp = noise(phase + 3 * x + t, 3 * y + length * t * (rind0 ? 0.9 : 3.6));
       const broken = step(0.89, 1, t) * noise(phase + x * 6, y * 6);
       const torn = step(0.51, 0.937, noise(x * 4 + phase + t * 1.3, y * 4 + t * length * 0.89));
-      const open = 0.057 * noise(13 * x + phase, 11 * y + t * length * 8) - 0.187 * torn;
+      const open = 0.057 * noise(13 * x + phase, 11 * y + t * length * (rind0 ? 1.6 : 8)) - 0.187 * torn * calm;
       const flake = step(0.932, 1, t) * step(0.6, 0.91, noise(3.41 * x + phase, 4.26 * y + t * 1.37));
       // Plates of bark, long with the trunk, part along narrow cracks.
       const run = t * length, plate = rind0 && !twig ? min(1, abs(noise(phase + x * radius * 9, y * radius * 9 + run * 0.55) + 0.35 * noise(phase + x * radius * 21, y * radius * 21 + run * 1.3)) * 4.2) ** 0.7 : 0.72;
@@ -286,7 +288,7 @@ export function driftwood(relief: Relief, own?: { limbs: Limb[]; roots?: Limb[];
       surface.traits.push(
         s * turns + phase,
         t * length * 0.862 + 0.12 * id,
-        max(0.21, 0.63 + strand + cleavage * 0.38 + warp * 0.136 - 0.36 * torn) * (1 + rind0 * 0.62 * (plate - 0.72)),
+        max(0.21, 0.63 + strand + cleavage * 0.38 + warp * 0.136 - 0.36 * torn * calm) * (1 + rind0 * 0.62 * (plate - 0.72)),
         1
       );
     });

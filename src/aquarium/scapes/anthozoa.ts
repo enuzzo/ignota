@@ -77,8 +77,9 @@ function template(form: Form, fine: boolean) {
       ring(7, [[0.2, -0.1, 0, 0], [0.19, 0.14, 0, 0], [0.12, 0.3, 0, 0], [0.02, 0.27, 0, 0.5]]);
       for (let i = 0; i < 8; i++) arm((i / 8) * 2 * PI, [[0.1, 0.27, 0.05], [0.28, 0.43, 0.085], [0.44, 0.49, 0.07], [0.55, 0.44, 0.012]], i);
     } else for (let i = 0; i < 5; i++) {
-      const a = (i / 5) * 2 * PI, l = put(0.12 * cos(a + 0.9), 0, 0.12 * sin(a + 0.9), 0, 0), r = put(0.12 * cos(a - 0.9), 0, 0.12 * sin(a - 0.9), 0, 0);
-      faces.push(l, r, put(0.5 * cos(a), 0.42, 0.5 * sin(a), 1, 1));
+      // Seen from afar a polyp is a fleck, wider than its tentacles.
+      const a = (i / 5) * 2 * PI, l = put(0.34 * cos(a + 0.8), 0.08, 0.34 * sin(a + 0.8), 0, 0.6), r = put(0.34 * cos(a - 0.8), 0.08, 0.34 * sin(a - 0.8), 0, 0.6);
+      faces.push(l, r, put(0.62 * cos(a), 0.36, 0.62 * sin(a), 0.8, 1));
     }
   } else {
     ring(fine ? 18 : 9, fine ? [[0.36, -0.7, 0, 0], [0.33, -0.2, 0, 0], [0.36, 0.16, 0, 0], [0.4, 0.36, 0, 0], [0.37, 0.44, 0, 0.25], [0.24, 0.41, 0, 0.45], [0.1, 0.46, 0, 0.5], [0.015, 0.4, 0, 0.2]] : [[0.36, -0.7, 0, 0], [0.36, 0.12, 0, 0], [0.38, 0.42, 0, 0.25], [0.02, 0.41, 0, 0.45]]);
@@ -252,7 +253,7 @@ export class Anthozoa {
       }
     };
     grow(foot.clone().addScaledVector(up, -0.06), up.clone().normalize(), height * 0.62, height * 0.085, 0, 0);
-    this.colony(seats, 0.6);
+    this.colony(seats, 1);
     return this;
   }
 

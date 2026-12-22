@@ -78,9 +78,15 @@ addEventListener('resize', size);
 nature.quality('high');
 const count = school.fish.length;
 const state = { steps: Number(query.get('steps') ?? 1e9), built: performance.now() - t0, backend: () => (isWebGPU() ? 'webgpu' : 'webgl2'), view, triangles: () => renderer.info.render.triangles, calls: () => renderer.info.render.drawCalls };
-let first = true;
+let first = true, sick = false;
 function frame() {
   if (state.steps-- > 0) {
+    // One animal lost to NaN takes the focus of the whole picture with it.
+    const lost = sick ? -1 : school.fish.findIndex((f) => !Number.isFinite(f.group.position.length() + f.group.quaternion.length()));
+    if (lost >= 0 || (!sick && !first && !Number.isFinite(view.optics.focus + view.optics.stop))) {
+      sick = true;
+      console.error('not finite', lost, JSON.stringify(view.optics), JSON.stringify(scape.people));
+    }
     const dt = 1 / 30;
     seconds.value += dt;
     view.navigate(dt);
