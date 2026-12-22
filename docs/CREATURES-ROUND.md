@@ -61,6 +61,11 @@ Approved as they are: Ammonita, Siphonophora, Radiolaria, Echinus, Frondes (the 
 All of this material also goes into the Ignota aquariums, mixed, "magic and crazy": track `tank-light`.
 New tanks are added; the tanks and fish already approved stay as they are.
 
+## Owner's choices on the sea motion, 2026-12-22
+
+Approved: Umbra, Velata, Velifera, Angelus, Pisces, Medusae, Siphonophora. Caudata: only the decorated livery
+stays (1000530, mottled, with antennae); the plain one (1000802) goes. Whether to retire the family is still open.
+
 ## Afterwards: the explainer page
 
 Do not start before the owner has approved the creatures. The model is the "engine" page of Inaudita
