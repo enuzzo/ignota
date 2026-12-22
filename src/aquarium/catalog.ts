@@ -15,7 +15,7 @@ export function layoutOf(query: URLSearchParams): Layout {
 }
 export const titles: Record<Layout, string> = { iwagumi: 'Iwagumi', ryuboku: 'Ryuboku', sanzon: 'Sanzon', reef: 'Corallium', galene: 'Galene' };
 export const variants = { iwagumi: 'Selene', ryuboku: 'Nemea', sanzon: 'Vespera', reef: 'Thalassa', galene: 'Galene' };
-const fields = ['alien', 'species', 'fish', 'stock', 'light', 'spawn', 'scape', 'bg', 'shrimp', 'snails'];
+const fields = ['alien', 'species', 'fish', 'pop', 'stock', 'light', 'spawn', 'scape', 'bg', 'shrimp', 'snails'];
 const lensFields = ['tour', 'follow', 'pov', 'focus', 'atlas', 'gallery', 'view', 'screens', 'individual'];
 
 export const tankName = (layout: Layout, alien: boolean) => (alien ? variants : titles)[layout];
