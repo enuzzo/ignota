@@ -49,15 +49,15 @@ try {
     }));
   });
   await page.goto(`${base}?aquarium&tier=high&${option('query', '')}`);
-  await page.waitForFunction(() => window.__ignota?.school, null, { timeout: 40000 });
+  await page.waitForFunction(() => window.__ignota?.view, null, { timeout: 60000 });
   await page.addStyleTag({ content: 'body > *:not(#stage), #stage > *:not(canvas) { visibility: hidden !important }' });
   await page.evaluate(() => window.__hold());
   if (zoom) await page.evaluate((z) => window.__ignota.view.magnify(z), zoom);
   const quick = 1000 / 60;
   // Let the school settle without drawing, then draw a few frames.
   await page.evaluate(async ([n, ms]) => {
-    const { school } = window.__ignota, count = school.fish.filter((f) => f.group.visible).length;
-    for (let i = 0; i < n; i++) school.update(ms / 1000, count, 'high', 1);
+    const { school } = window.__ignota, count = school?.fish.filter((f) => f.group.visible).length;
+    if (school) for (let i = 0; i < n; i++) school.update(ms / 1000, count, 'high', 1);
     for (let i = 0; i < 20; i++) await window.__step(ms);
   }, [skip * 60, quick]);
   const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(fps), '-c:v', 'mjpeg', '-i', '-',
