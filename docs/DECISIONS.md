@@ -871,6 +871,7 @@ archive checksum. Any scan failure or finding stops the deployment.
 - `fish=` keeps asking for a number, of the new company.
 - Membranes keyed on green came out olive: `web` in the landmarks takes the green out.
 - 300 fish of the new company, tier high, 2304 x 1440: 60 fps, worst frame 16.8 ms, in the reef (17 species) and Sanzon, on WebGPU and WebGL2, as before the change. One simulated minute a tank: no fish in the rock, 13 contacts in 712,000 observations.
+- Uncapped cost of a frame with 300 fish, before and after, tier high at laptop size: reef 4.1 and 4.0 ms on WebGPU, 4.0 and 3.6 on WebGL2; Iwagumi 3.2 and 3.4, 4.0 and 4.2. More species cost nothing measurable, the number of fish does.
 
 ### 2026-12-22 | Feeding
 
