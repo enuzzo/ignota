@@ -50,6 +50,8 @@ export const sway = {
   /** How far a sessile animal has drawn in (0 open, 1 withdrawn): the flesh contracts and the
    * organs shorten. */
   retract: uniform(0),
+  /** Polyps: share of its length a tentacle loses when the animal is touched. Their mesh has `u` below zero and `centre` at the root. */
+  fold: uniform(0),
   /** Plan motions (setMotion), all from published models (docs/MOTION-MATH.md). */
   /** Organ beat: (rate Hz, waves round a ring, waves along the body, amplitude). */
   beat: uniform(new Vector4(0, 0, 0, 0)),
@@ -99,6 +101,8 @@ export interface MotionSpec {
   surge?: { angle: number; amp: number; period: number; feed: number; depth: number };
   /** The bell of a medusa. */
   bell?: BellSpec;
+  /** Tentacles that draw in at a touch: share of their length. */
+  fold?: number;
   /** Arms that row in turns, of an animal that drifts. */
   arms?: ArmsSpec;
   /** Coil breathing: axis, a point on it, amplitude rad at the far end, period s. */
@@ -119,6 +123,7 @@ export function setMotion(spec: MotionSpec = {}) {
   sway.surge.value.set(Math.cos(s?.angle ?? 0), Math.sin(s?.angle ?? 0), s?.amp ?? 0, (Math.PI * 2) / (s?.period ?? 8));
   sway.feed.value.set(s?.feed ?? 30, s?.feed ? s.depth : 0, 0, 0);
   sway.bell.value = spec.bell ? 1 : 0;
+  sway.fold.value = spec.fold ?? 0;
   sway.armsAxis.value.w = spec.arms ? 1 : 0;
   const c = spec.coil;
   sway.coil.value.set(c?.axis[0] ?? 0, c?.axis[1] ?? 1, c?.axis[2] ?? 0, c?.amp ?? 0);
@@ -214,14 +219,17 @@ export const bodyPoint = Fn(([rest, u, centre, free]: N[]) => {
     const turnBy = sway.coil.w.mul(sin(sway.time.mul(sway.coilAt.w))).mul(u).mul(free);
     const v = rest.sub(c);
     const p = c.add(v.mul(cos(turnBy)).add(cross(k, v).mul(sin(turnBy))).add(k.mul(dot(k, v)).mul(float(1).sub(cos(turnBy)))));
-    const drift = fieldNode(p, sway.time).mul(sway.fieldAmp).mul(float(0.45).add(u.clamp(0, 1).mul(0.55)));
+    const drift = fieldNode(p, sway.time).mul(sway.fieldAmp).mul(float(0.45).add(u.abs().clamp(0, 1).mul(0.55)));
     const angle = strokeAngle(u);
     const reach = sway.stroke.y.mul(strokeEnvelope(u));
     const swing = sin(angle), lift = sin(angle.add(1.1));
     const stroke = select(sway.lateral.greaterThan(.5), vec3(0, lift.mul(.12), swing),
       vec3(0, swing, lift.mul(.3))).mul(reach);
     const beat = pulseShape(fract(sway.pulse.x.sub(u.mul(sway.pulse.z)))).mul(sway.pulse.y);
-    const squeeze = beat.add(sway.retract.mul(0.16));
+    const squeeze = select(sway.fold.greaterThan(0), 0, beat.add(sway.retract.mul(0.16)));
+    // Touched, the tentacles under the finger draw in most, those further off a little less.
+    const near = float(1).sub(smoothstep(0.4, 2.2, centre.sub(sway.tapPoint).length()).mul(0.35));
+    const drawn = p.sub(centre).mul(sway.fold.mul(sway.retract).mul(near).mul(step(u, 0)).negate());
     const contract = p.sub(centre).mul(squeeze.negate()).toVar();
     If(sway.veil.w.greaterThan(.5), () => {
       // The rostrum stays rigid. At each root the mantle, both halves of the
@@ -233,7 +241,7 @@ export const bodyPoint = Fn(([rest, u, centre, free]: N[]) => {
       contract.addAssign(arm.mul(vec3(.105, -1, -1)).mul(close));
       contract.addAssign(fanMotion(arm, atan(arm.z, arm.y), u, y.mul(2.6).clamp(0, 1)));
     });
-    moved.assign(rest.add(p.sub(rest).add(drift.add(stroke).add(contract).mul(free))));
+    moved.assign(rest.add(p.sub(rest).add(drift.add(stroke).add(contract).mul(free))).add(drawn));
   });
   return moved;
 });

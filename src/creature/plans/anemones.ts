@@ -1,7 +1,7 @@
 import { Vector3 } from 'three/webgpu';
 import type { Genome } from '../../genome/genome';
 import { unitAt } from '../../genome/hash';
-import { Body, type Paint, type Part } from '../parts';
+import { Body, type Paint, type Part, type SurfaceSample } from '../parts';
 import type { ArmsSpec } from '../../motion/arms';
 import type { TissueSpec } from '../tissue';
 import { BARE, bare, bump, clamp01, dyed, ease, held, lerp, loose, oared, rooted, thicket, tilted, turned, type Dye, type Stem } from './kit';
@@ -96,11 +96,20 @@ function column(parts: Part[], o: Column) {
   /** A place on the disc, and which way is up there. */
   return (t: number, a: number) => { at(t, a, q); const [r, y] = q; at(Math.min(t + 0.03, 1), a, q); const slope = (q[1] - y) / Math.max(q[0] - r, 1e-3), o2 = out(-a); return { p: V(r * Math.cos(a), y, -r * Math.sin(a)).add(b).add(V(bend(y), 0, 0)), n: o2.clone().multiplyScalar(-slope).add(V(0, 1, 0)).normalize(), o: o2 }; };
 }
+/** Every tentacle knows its root, so that it can draw in at a touch (motion/sway.ts, `fold`). */
+function drawn(part: Part): Part {
+  const { site, sample } = part, q = [0, 0, 0, 0, 0];
+  const tie = (u: number, s: SurfaceSample) => { part.hold!(u, q); s.cx = q[0]; s.cy = q[1]; s.cz = q[2]; s.g = -0.01 - q[3]; };
+  part.ownG = true;
+  part.site = (u, a, s) => { site!(u, a, s); tie(u, s); };
+  part.sample = (u, a, s) => { sample(u, a, s); tie(u, s); return s; };
+  return part;
+}
 /** Tentacles: they sway in a slow wave that crosses the crown, tips most. */
-const crown = (stems: Stem[], o: { rows?: number; sides?: number; swing?: number; r(q: number, k: number): number; paint(q: number, a: number, k: number, p: Paint): void }): Part => thicket(stems, {
+const crown = (stems: Stem[], o: { rows?: number; sides?: number; swing?: number; r(q: number, k: number): number; paint(q: number, a: number, k: number, p: Paint): void }): Part => drawn(thicket(stems, {
   rows: o.rows ?? 11, sides: o.sides ?? 8, r: o.r,
   paint: (q, a, k, p) => { const s = stems[k], l = s.from.distanceTo(s.to) * (o.swing ?? 0.13) * q ** 1.5; p.fx = l * 0.8; p.fz = l * 0.6; p.fy = l * 0.25; p.phase = s.from.x * 1.9 + s.from.z * 1.3 - q * 1.1 + (k % 5) * 0.12; o.paint(q, a, k, p); },
-});
+}));
 const arch = (s: { p: Vector3; n: Vector3; o: Vector3 }, l: number, lean: number, r: number, droop = 0, phase?: number): Stem => { const d = s.n.clone().addScaledVector(s.o, lean).normalize(); return { from: s.p.clone().addScaledVector(d, -r), via: s.p.clone().addScaledVector(d, l * 0.6), to: s.p.clone().addScaledVector(d, l * 0.85).addScaledVector(s.o, l * (0.25 * lean + droop)).add(V(0, l * (0.12 - droop), 0)), r, phase }; };
 
 function plumose(m: Make): Made {
@@ -237,7 +246,7 @@ export function anemone(genome: Genome, pk: number): Plan {
   const { arms, ...made } = form === 'pompom' ? MAKE.pompom(alone(genome.plan, V0, parts)) : colony(genome.plan, V0, parts, LIFE[form], MAKE[form]).made;
   return {
     kind: 'tube', mode: free ? 'drift' : 'rooted', body: new Body(parts, { origin: V(0, 2, 0), dir: V(0, -1, 0), length: 2.2 }), zones: BARE, zoneAt: bare, rings: [], frills: [], budget: 200, room: false,
-    motion: arms && { arms: { ...arms, seed: pk } },
+    motion: arms ? { arms: { ...arms, seed: pk } } : { fold: 0.6 },
     family: `anemone ${form}`, oddity: form, tissue: { ...made, dye: dyed(DYES[form], U(1), [U(2), U(3)], 0.15) },
   };
 }
