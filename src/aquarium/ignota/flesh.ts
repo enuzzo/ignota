@@ -1,0 +1,96 @@
+import { Color, DoubleSide, FrontSide, MeshBasicNodeMaterial, Vector4, type Object3D } from 'three/webgpu';
+import { Fn, attribute, cameraPosition, float, max, mix, modelWorldMatrix, normalize, positionGeometry, positionWorld, sin, uniform, varying, vec2, vec4 } from 'three/tsl';
+import { bodyPoint, sway } from '../../motion/sway';
+import type { N } from '../../tsl';
+import { grain } from '../nature/daylight';
+
+/**
+ * The tissue of the impossible animals under tank light. The studio poses one specimen with
+ * one set of uniforms (motion/sway.ts). Here every animal carries its own values, and the
+ * renderer reads them again before it draws each one, so the approved law of the bell and of
+ * the soft bodies is the same code in both places.
+ */
+export class Pose {
+  time = 0;
+  fieldAmp = 0;
+  retract = 0;
+  rate = 0.9;
+  clear = 0;
+  /** Light of its own: colour, and how much it swells and fades as it travels through the body. */
+  readonly glow = new Color(0, 0, 0);
+  wave = 0;
+  /** Seconds since a touch, or since the light last woke. */
+  readonly pulse = new Vector4(0, 0, 0.55, 0.84);
+  readonly response = new Vector4(1, 0, 1, 0);
+  readonly bell = new Vector4(0, 1, 8, 0);
+  readonly stroke = new Vector4(0, 0, 0.7, 0);
+  readonly coil = new Vector4(0, 1, 0, 0);
+  readonly coilAt = new Vector4(0, 0, 0, 0);
+}
+
+const poses = new WeakMap<Object3D, Pose>();
+export const wear = (object: Object3D, pose: Pose) => void poses.set(object, pose);
+
+type Slot = { onObjectUpdate(read: (frame: { object: Object3D }) => unknown): unknown };
+function personal<T>(slot: unknown, read: (pose: Pose) => T) {
+  (slot as Slot).onObjectUpdate(({ object }) => {
+    const pose = poses.get(object);
+    return pose && read(pose);
+  });
+}
+const rate = uniform(0.9), clear = uniform(0), wave = uniform(0), glow = uniform(new Color());
+let bound = false;
+function bind() {
+  if (bound) return;
+  bound = true;
+  personal(sway.time, (p) => p.time);
+  personal(sway.fieldAmp, (p) => p.fieldAmp);
+  personal(sway.retract, (p) => p.retract);
+  personal(sway.pulse, (p) => p.pulse);
+  personal(sway.response, (p) => p.response);
+  personal(sway.bell, (p) => p.bell);
+  personal(sway.stroke, (p) => p.stroke);
+  personal(sway.coil, (p) => p.coil);
+  personal(sway.coilAt, (p) => p.coilAt);
+  personal(rate, (p) => p.rate);
+  personal(clear, (p) => p.clear);
+  personal(wave, (p) => p.wave);
+  personal(glow, (p) => p.glow);
+}
+
+/** Light that falls on a surface: (base colour, world normal, how much crosses it) to radiance. */
+export type Lighting = (base: N, normal: N, thin: N) => N;
+
+export function flesh(light: Lighting, see: boolean, swarm = false) {
+  bind();
+  const m = new MeshBasicNodeMaterial({ side: see ? DoubleSide : FrontSide });
+  const flex = attribute('flex', 'vec4') as N, place = attribute('place', 'vec2') as N;
+  const pigment = attribute('pigment', 'vec4') as N, matter = attribute('matter', 'vec4') as N;
+  // A swarm keeps the renderer's own matrix per animal and does not bend: each is a few millimetres wide.
+  if (!swarm) m.positionNode = Fn(() => {
+    const now = (sway.time as N).mul(rate).add(flex.w);
+    const own = (flex.xyz as N).mul(sin(now).mul(0.85).add(sin(now.mul(0.53).add(1.7)).mul(0.25)));
+    return bodyPoint((positionGeometry as N).add(own), place.x, attribute('centre', 'vec3'), place.y);
+  })();
+  const rest = positionGeometry as N;
+  const facing = normalize(varying((modelWorldMatrix as N).mul(vec4((attribute('facet', 'vec4') as N).xyz, 0)).xyz) as N) as N;
+  const view: N = normalize((cameraPosition as N).sub(positionWorld));
+  const turned = facing.dot(view), normal: N = see ? facing.mul(turned.sign()) : facing;
+  const open = turned.abs().clamp(0, 1).toVar() as N;
+  // Fine texture of the skin: seen close, gone at the width of the tank.
+  const speck = grain(vec2(rest.x.add(rest.z.mul(0.71)), rest.y.sub(rest.z.mul(0.37))).mul(0.62));
+  const bump = normalize(normal.add(facing.yzx.mul(speck.b.sub(0.5)).add(facing.zxy.mul(speck.a.sub(0.5))).mul(0.7)));
+  const base = pigment.rgb.pow(2.222).mul(speck.r.mul(0.7).add(0.65));
+  const lit = light(base, bump, matter.x).mul(pigment.a.mul(0.86).add(0.14));
+  // Its own light runs along the body and dims behind the front, like the flash of a comb jelly.
+  const run = sin((sway.time as N).mul(0.9).sub(place.x.mul(5.2))).mul(0.5).add(0.5);
+  const own = glow.mul(matter.z).mul(mix(float(1), run.pow(3).mul(1.8).add(0.16), wave)) as N;
+  m.colorNode = lit.add(own);
+  if (see) {
+    m.transparent = true;
+    m.forceSinglePass = true;
+    const through = clear.mul(matter.x).mul(open.mul(0.72).add(0.12)).mul(float(1).sub(max(matter.w, matter.z.mul(0.6))));
+    m.opacityNode = float(1).sub(through).clamp(0.1, 1);
+  }
+  return m;
+}

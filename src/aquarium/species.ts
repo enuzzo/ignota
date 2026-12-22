@@ -111,4 +111,4 @@ export function communityStock(layout:keyof typeof roster) {
   const list=layout==='reef'?marine:freshwater;
   return roster[layout].map(id=>list.find(model=>model.id===id)!);
 }
-export const defaultCount = { iwagumi:96, ryuboku:84, sanzon:72, reef:90 } as const;
+export const defaultCount = { iwagumi:96, ryuboku:84, sanzon:72, reef:90, galene:0 } as const;

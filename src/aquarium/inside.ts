@@ -24,11 +24,12 @@ import { irradiance } from './irradiance';
 import type { N } from '../tsl';
 import type { Layout } from './catalog';
 import { wall, waterTint } from './backdrop';
+import { realm, seas } from './ignota/realm';
 
 const p: N = positionWorld;
 const waterColour = (layout: Layout) =>
   waterTint(
-    layout === 'reef' ? vec3(0.016, 0.187, 0.34) : layout === 'sanzon' ? vec3(0.018, 0.094, 0.092) : vec3(0.217, 0.461, 0.463)
+    realm ? vec3(...seas[realm].glow) : layout === 'reef' ? vec3(0.016, 0.187, 0.34) : layout === 'sanzon' ? vec3(0.018, 0.094, 0.092) : vec3(0.217, 0.461, 0.463)
   );
 const immersion = uniform(0);
 
@@ -62,7 +63,7 @@ export function column(layout: Layout) {
   const density = length
     .sub(0.16)
     .max(0)
-    .mul(layout === 'reef' ? -0.127 : -0.102)
+    .mul(layout === 'reef' || realm ? -0.127 : -0.102)
     .exp()
     .oneMinus();
   scene.fogNode = fog(fogColour, density.mul(immersion));

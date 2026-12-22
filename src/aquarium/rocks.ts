@@ -14,6 +14,8 @@ import {
 import { attribute, float, mix, normalWorld, positionLocal, smoothstep, texture, vec3 } from 'three/tsl';
 import { unitAt } from '../genome/hash';
 import type { N } from '../tsl';
+import { realm } from './ignota/realm';
+import { colonyLight } from './nature/nocturne';
 import { illuminate } from './light';
 import { grain as speckle } from './nature/daylight';
 import { scallop } from './nature/scallop';
@@ -303,6 +305,7 @@ function grain(rock: boolean) {
   return tile;
 }
 
+// Two tanks share this rock: its body is the same, its skin is not (see `realm`).
 function mineral(rock: boolean) {
   const mat = new MeshBasicNodeMaterial();
   const tile = grain(rock);
@@ -332,10 +335,17 @@ function mineral(rock: boolean) {
   const stony = base.g.mul(vec3(2.75, 2.45, 2.05));
   const encrusted = mix(stony, base.mul(vec3(1.5, 1.2, 1.12)), plate.mul(0.82));
   const rust = rock ? smoothstep(0.6, 0.72, coat) : float(0);
-  const albedo = rock
+  // The twin's rock is dark glassy basalt with a violet crust, and light lives in its seams.
+  const seam: N = rock && realm ? smoothstep(0.42, 0.66, growth.g).mul(smoothstep(0.66, 0.3, pits.r)).mul(plate.mul(0.6).add(0.4)) : float(0);
+  const albedo = realm
+    ? rock
+      ? mix(base.g.mul(vec3(0.85, 0.75, 1.5)), base.g.mul(vec3(1.55, 0.42, 1.5)), plate.mul(0.75)).mul(pits.r.mul(1.7).add(0.25))
+      : base.g.mul(vec3(0.3, 0.24, 0.4))
+    : rock
     ? mix(mix(mix(encrusted, base.g.mul(vec3(3.1, 1.25, 1)), rust.mul(0.55)), base.g.mul(vec3(1.35, 1.32, 0.62)), turf.mul(0.62)), stony.mul(1.35), bare.mul(0.62)).mul(pits.r.mul(1.5).add(0.3))
     : base.mul(vec3(0.66, 0.635, 0.58));
   mat.colorNode = illuminate(albedo.mul(value), n.add(slope.mul(rock ? 1.34 : 0.42)).add(rock ? vec3(pits.b.sub(0.5), pits.a.sub(0.5), 0).mul(2) : vec3(0)).normalize(), true);
+  if (rock && realm) mat.colorNode = (mat.colorNode as N).add(colonyLight(seam, vec3(0.06, 0.95, 1.15)));
   mat.addEventListener('dispose', () => tile.dispose());
   return mat;
 }

@@ -17,7 +17,7 @@ import { interior, column } from './inside';
 import { rimless } from './rimless';
 import { level, slopeField, undulation } from './interface';
 import { currentScreen, wall, showcase, surfaceLight, waterTint } from './backdrop';
-import type { Layout } from './catalog';
+import { planted, type Layout } from './catalog';
 
 const p = positionWorld as N,
   t = seconds as N;
@@ -85,7 +85,7 @@ function reflection(x: number, y: number, w: number, h: number, distance = 15) {
 }
 
 export function glass(animals: Animal[], distance: number, layout: Layout, rear: Mesh) {
-  const fresh = layout !== 'reef';
+  const fresh = planted(layout);
   const dark = layout === 'sanzon';
   for (const a of animals) a.group.traverse((o) => o.layers.enable(3));
   const height = (2.7 * 5) / (distance + 2.5);

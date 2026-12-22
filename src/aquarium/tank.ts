@@ -16,7 +16,7 @@ import { skylight } from './nature/canopy';
 import { rockHeight, makeRocks } from './rocks';
 import { makeCoral, coralDetail } from './coral';
 import { inhabitant } from './residents';
-import { layoutOf, readStock, tankURL } from './catalog';
+import { layoutOf, natural, planted, readStock, tankURL } from './catalog';
 import { garden } from './nature/garden';
 import { stream } from './nature/stream';
 import { makeSchool } from './school';
@@ -32,6 +32,7 @@ import { findPlate, tours, type Plate } from './plates';
 import { controls } from './controls';
 import { seconds, lamp, sea } from './light';
 import { viewfinder, type Animal } from './view';
+import { enter, floor, seas } from './ignota/realm';
 
 export async function aquarium() {
   document.title = 'Aquarium · Vita Ignota';
@@ -47,12 +48,16 @@ export async function aquarium() {
   const query = url.searchParams;
   const layout = layoutOf(query);
   query.set('scape', layout);
-  const fresh = layout !== 'reef';
-  const alien = fresh && query.has('alien');
-  if (!fresh) query.delete('alien');
-  nocturne(alien ? layout : undefined);
+  if (!natural(layout)) query.set('alien', '');
+  const fresh = planted(layout);
+  const alien = query.has('alien');
+  nocturne(alien && planted(layout) ? layout : undefined);
+  const realm = !alien || fresh ? undefined : layout === 'galene' ? 'galene' : 'thalassa';
+  enter(realm);
   const distance = fresh ? 42 : 15;
-  const lighting = alien
+  const lighting = realm
+    ? seas[realm].lighting
+    : alien
     ? [
         [new Vector3(0.31, 0.62, 1.08), new Vector3(0.055, 0.25, 0.43)],
         [new Vector3(0.64, 0.36, 0.61), new Vector3(0.28, 0.14, 0.32)],
@@ -75,31 +80,37 @@ export async function aquarium() {
   const rear = waterColumn(layout);
   const water = medium(layout);
   scene.add(room());
-  const nature = fresh ? garden(layout) : null;
-  const reef = nature ? null : makeCoral();
+  const nature = planted(layout) ? garden(layout) : null;
+  const life = realm ? await (await import('./ignota')).inhabit(realm, seed) : undefined;
+  const reef = nature || realm ? null : makeCoral();
+  const open = realm === 'galene';
   if (nature) scene.add(nature.group);
-  else scene.add(makeRocks(), reef!);
-  scene.add(filtration(fresh, !alien && (layout === 'iwagumi' || layout === 'ryuboku')));
+  else if (!open) scene.add(makeRocks());
+  if (reef) scene.add(reef);
+  if (life) scene.add(life.garden);
+  if (open) scene.add(floor());
+  if (!open) scene.add(filtration(fresh, !alien && (layout === 'iwagumi' || layout === 'ryuboku')));
   built('habitat');
-  const colonies: BufferGeometry[] = [];
+  const colonies: BufferGeometry[] = [...(life?.shade ?? [])];
   if (reef) for (const o of reef.children) {
     if (o instanceof Mesh && o.geometry.index) colonies.push(o.geometry);
   }
-  const substrate = nature ?? { bed:rockHeight, gap:skylight(colonies,[]) };
+  const substrate = nature ?? { bed:open ? () => -2.7 : rockHeight, gap:skylight(colonies,[]) };
   const habitat = {
     bed: substrate.bed,
     gap(x: number, y: number, z: number, radius: number) {
-      return Math.min(substrate.gap(x, y, z, radius), fittings(x, y, z, fresh));
+      const free = substrate.gap(x, y, z, radius);
+      return open ? free : Math.min(free, fittings(x, y, z, fresh));
     },
   };
   const flow = pump(substrate, !fresh);
   const chosen=strain(query);
-  const pelagic=!fresh && query.get('species')==='pelagic';
+  const pelagic=!fresh && !realm && query.get('species')==='pelagic';
   if (!chosen && !pelagic) query.delete('species');
-  const shoal = fresh || chosen ? { group: new Group(), fish: [] as Animal[], update: () => {} } : makeShoal(seed);
+  const shoal = fresh || realm || chosen ? { group: new Group(), fish: [] as Animal[], update: () => {} } : makeShoal(seed);
   const species = layout === 'iwagumi' ? 'cardinal' : layout === 'sanzon' ? 'ember' : 'rummy';
   function community(){
-    const stock=alien||chosen ? [] : communityStock(layout);
+    const stock=alien||chosen ? [] : communityStock(layout as Exclude<typeof layout, 'galene'>);
     if(nature) return stream(seed,species,nature.terrain,nature.front,chosen,stock);
     if(pelagic) return makeSchool(seed);
     const relief=new Relief();
@@ -107,11 +118,12 @@ export async function aquarium() {
     const front=relief.front();
     return stream(seed,'rummy',(x,z)=>Math.max(rockHeight(x,z),relief.top(x,z)),front,chosen,stock);
   }
-  const school=community();
-  await skinsReady();
-  const initial = defaultCount[layout];
-  let count = Math.max(0, Math.min(300, Math.floor(Number(query.get('fish') ?? initial) || 0)));
-  const residents = readStock(query).map((g, i) => inhabitant(g, i, nature?.terrain));
+  const residentGenes = readStock(query);
+  const school=life ? { group:life.water, fish:life.drifters as Animal[], update:() => {} } : community();
+  if (!life || residentGenes.length) await skinsReady();
+  const initial = life ? life.drifters.length : defaultCount[layout];
+  let count = Math.max(0, Math.min(life?.drifters.length ?? 300, Math.floor(Number(query.get('fish') ?? initial) || 0)));
+  const residents = residentGenes.map((g, i) => inhabitant(g, i, nature?.terrain));
   const large = [...shoal.fish, ...residents];
   built('bodies');
   lamp.value.copy(lighting[0][0]);
@@ -128,7 +140,7 @@ export async function aquarium() {
   scene.add(shoal.group, school.group);
   const study = (import.meta.env.DEV || import.meta.env.MODE === 'study') && fresh && query.has('hybrid');
   const graft = study ? await import('./grazers/transfer').then(m => m.loadGraft()) : undefined;
-  const grazers = nature && layout !== 'reef' ? colony(layout, nature, query, seed, graft) : undefined;
+  const grazers = nature && planted(layout) ? colony(layout, nature, query, seed, graft) : undefined;
   if (grazers) scene.add(grazers.group);
   const population: Animal[] = [...shoal.fish, ...school.fish, ...residents];
   const view = viewfinder(
@@ -192,7 +204,7 @@ export async function aquarium() {
   }
   const tour = [
     () => view.reset(),
-    ...tours[layout].map((id) => () => show(findPlate(id))),
+    ...(realm ? [] : tours[layout]).map((id) => () => show(findPlate(id))),
     () => {
       const fish = population.find((a) => a.group.visible);
       if (fish) view.follow(fish);
@@ -200,6 +212,7 @@ export async function aquarium() {
     },
     () => {
       if (residents.length) view.follow(residents[0]);
+      else if (life) view.follow(life.drifters[1]);
       else if (fresh && count > 1) view.follow(school.fish[Math.floor(count * 0.47)]);
       else if (fresh) view.reset();
       else view.examine(-2.7, -1.33, 0.65, 1.45);
@@ -227,7 +240,8 @@ export async function aquarium() {
       history.replaceState(null, '', url);
     },
     show,
-    grazers
+    grazers,
+    life?.drifters.length
   );
   const perspective = query.get('view');
   const focal = findPlate(query.get('focus'));
@@ -246,7 +260,7 @@ export async function aquarium() {
   if (fresh) print.saturation.value = alien ? 1.035 : 0.894;
   print.black.value = fresh ? -0.009 : -0.017;
   print.aberration.value = fresh ? 0.00021 : 0.0003;
-  const particles = suspension(seed, !fresh, flow, nature?.floor ?? rockHeight);
+  const particles = suspension(seed, !fresh, flow, nature?.floor ?? substrate.bed);
   window.addEventListener('resize', resize);
   document.addEventListener('visibilitychange', () => pacer.grace());
   const debug = document.getElementById('debug')!;
@@ -272,7 +286,8 @@ export async function aquarium() {
     view.update(dt);
     grazers?.draw(camera);
     nature?.focus(pilot.active ? 1 : view.zoom, pacer.state.tier);
-    if (!fresh) coralDetail(camera);
+    if (reef) coralDetail(camera);
+    life?.update(dt, count, pacer.state.tier, camera, open ? undefined : habitat.gap, view.tracking?.group);
     school.update(dt, count - shoal.fish.length, pacer.state.tier, pilot.active ? 3.6 : view.zoom, camera, large, pilot);
     flow.update(dt, seconds.value, population);
     particles.update(dt, seconds.value, pacer.state.tier);
@@ -313,6 +328,7 @@ export async function aquarium() {
       school,
       residents,
       nature,
+      life,
       grazers,
       show,
       flow,

@@ -20,6 +20,7 @@ import { inlet, undulation } from './interface';
 import { pool } from './lamp';
 import { canopy } from './nature/canopy';
 import { surface } from './surface';
+import { pane, realm } from './ignota/realm';
 
 import { screens, type Screen } from './screens';
 
@@ -53,6 +54,7 @@ export function surfaceLight(original: N, reflection: N): N {
 // The vertical glass transmits only the wall colour. Keep the same
 // colour field in tracking, orbit and underwater views. No scene UVs.
 export function wall(layout: Layout) {
+  if (realm) return mix(pane(p), mix(nadir, zenith, smoothstep(-2.7, 2.7, p.y)).mul(pool(p).pow(1.7).add(.12)).mul(lamp), weight);
   const daylight = layout === 'reef' ? vec3(.012,.094,.214)
     : layout === 'sanzon' ? vec3(.006,.024,.034)
     : layout === 'ryuboku' ? vec3(.6,.78,.71) : vec3(.68,.88,1);

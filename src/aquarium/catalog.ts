@@ -2,21 +2,24 @@ import { fromHash, toHash, type Genome } from '../genome/genome';
 
 export const slots = 6;
 const storageNamespace = 'ignota.aquarium.v1';
-export const layouts = ['iwagumi', 'ryuboku', 'sanzon', 'reef'] as const;
+export const layouts = ['iwagumi', 'ryuboku', 'sanzon', 'reef', 'galene'] as const;
 export type Layout = (typeof layouts)[number];
-export type Fresh = Exclude<Layout, 'reef'>;
+export type Fresh = Exclude<Layout, 'reef' | 'galene'>;
+/** Planted tanks. The others are sea water, without plants or grazers. */
+export const planted = (layout: Layout): layout is Fresh => layout !== 'reef' && layout !== 'galene';
+/** Open water has no natural counterpart: it exists on the Ignota side only. */
+export const natural = (layout: Layout) => layout !== 'galene';
 export function layoutOf(query: URLSearchParams): Layout {
   const old = !query.has('scape') && (query.has('stock') || ['spawn', 'fish', 'light'].every((k) => query.has(k)));
   return layouts.find((id) => query.get('scape') === id) ?? (old ? 'reef' : 'iwagumi');
 }
-export const titles: Record<Layout, string> = { iwagumi: 'Iwagumi', ryuboku: 'Ryuboku', sanzon: 'Sanzon', reef: 'Corallium' };
-export const variants = { iwagumi: 'Selene', ryuboku: 'Nemea', sanzon: 'Vespera' };
+export const titles: Record<Layout, string> = { iwagumi: 'Iwagumi', ryuboku: 'Ryuboku', sanzon: 'Sanzon', reef: 'Corallium', galene: 'Galene' };
+export const variants = { iwagumi: 'Selene', ryuboku: 'Nemea', sanzon: 'Vespera', reef: 'Thalassa', galene: 'Galene' };
 const fields = ['alien', 'species', 'fish', 'stock', 'light', 'spawn', 'scape', 'bg', 'shrimp', 'snails'];
 const lensFields = ['tour', 'follow', 'pov', 'focus', 'atlas', 'gallery', 'view', 'screens', 'individual'];
 
-export const evolves = (layout: Layout): layout is Fresh => layout !== 'reef';
-export const tankName = (layout: Layout, alien: boolean) => (alien && evolves(layout) ? variants[layout] : titles[layout]);
-export const photograph = (layout: Layout, alien: boolean) => (alien && evolves(layout) ? 'alien-' : '') + layout;
+export const tankName = (layout: Layout, alien: boolean) => (alien ? variants : titles)[layout];
+export const photograph = (layout: Layout, alien: boolean) => (alien ? 'alien-' : '') + layout;
 
 const key = (layout: Layout, alien: boolean) => storageNamespace + '.' + layout + (alien ? '.alien' : '');
 const keyOf = (state: URLSearchParams) => key(layoutOf(state), state.has('alien'));
@@ -31,7 +34,7 @@ function stored(layout?: Layout, alien = false) {
 }
 
 export function changeLayout(from: URL, layout: Layout, alien = from.searchParams.has('alien')) {
-  if (layout === 'reef') alien = false;
+  if (!natural(layout)) alien = true;
   const url = new URL(from);
   for (const field of lensFields) url.searchParams.delete(field);
   if (keyOf(from.searchParams) !== key(layout, alien)) {
@@ -47,25 +50,8 @@ export function changeLayout(from: URL, layout: Layout, alien = from.searchParam
   return url;
 }
 
-// The reef has no twin. From there, Ignota leads to the last nocturnal tank seen.
-const lastTwin = storageNamespace + '.twin';
-export function twinOf(layout: Layout): Fresh {
-  if (evolves(layout)) return layout;
-  try {
-    const last = localStorage.getItem(lastTwin) as Layout;
-    if (layouts.includes(last) && evolves(last)) return last;
-  } catch {
-    /* Private browser */
-  }
-  return 'iwagumi';
-}
-export function rememberTwin(layout: Layout) {
-  try {
-    localStorage.setItem(lastTwin, layout);
-  } catch {
-    /* Private browser */
-  }
-}
+/** The same place on the other side of the switch. Open water leads back to the reef. */
+export const twinOf = (layout: Layout, alien: boolean): Layout => (alien || natural(layout) ? layout : 'reef');
 export function visit(from: URL, layout: Layout, alien: boolean) {
   const url = changeLayout(from, layout, alien);
   saveTank(url);
@@ -113,7 +99,7 @@ export function tankURL(add?: Genome) {
 }
 
 export function readStock(query: URLSearchParams) {
-  const ids = (query.get('stock') ?? (layoutOf(query) === 'reef' ? '2000001685' : '')).split(',').slice(0, slots);
+  const ids = (query.get('stock') ?? (layoutOf(query) === 'reef' && !query.has('alien') ? '2000001685' : '')).split(',').slice(0, slots);
   const animals: Genome[] = [];
   for (const id of new Set(ids)) {
     if (!/^\d{1,10}(x\d{1,10})?$/.test(id)) continue;

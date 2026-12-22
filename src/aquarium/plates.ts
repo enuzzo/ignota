@@ -66,6 +66,7 @@ export const plates:Plate[] = [
 ];
 
 export const tours:Record<Layout,string[]> = {
+  galene:[],
   iwagumi:['ryuoh','vivipara','periphyton','riccia'],
   ryuboku:['root','trident','petite','quartz'],
   sanzon:['hakkai','mini','aquasoil'],

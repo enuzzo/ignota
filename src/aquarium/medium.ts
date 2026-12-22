@@ -10,6 +10,7 @@ import { lamp } from './light';
 import { pool } from './lamp';
 import { canopy } from './nature/canopy';
 import { night } from './nature/nocturne';
+import { flank, realm, seas } from './ignota/realm';
 
 const inverse = uniform(camera.projectionMatrixInverse),
   world = uniform(camera.matrixWorld);
@@ -24,7 +25,7 @@ interface Water {
   /** Contrast of the shafts under the ripples. */
   shafts: number;
 }
-const waters: Record<Layout, Water> = {
+const waters: Record<Exclude<Layout, 'galene'>, Water> = {
   iwagumi: { loss: [0.02, 0.0136, 0.012], glow: [0.72, 0.86, 0.93], shafts: 0.3 },
   ryuboku: { loss: [0.0208, 0.0136, 0.016], glow: [0.66, 0.8, 0.7], shafts: 0.3 },
   sanzon: { loss: [0.085, 0.058, 0.062], glow: [0.05, 0.13, 0.12], shafts: 0.55 },
@@ -36,7 +37,7 @@ const nocturnal: Water = { loss: [0.1, 0.062, 0.05], glow: [0.06, 0.34, 0.55], s
 // pixel after the scene. Fish, leaves, stone and the rear pane fade by the same
 // law, and overlapping blades of grass cost nothing extra.
 export function medium(layout: Layout) {
-  const { loss, glow, shafts } = night ? nocturnal : waters[layout];
+  const { loss, glow, shafts } = realm ? seas[realm] : night ? nocturnal : waters[layout as keyof typeof waters];
   const sigma = vec3(...loss);
   develop((colour: N, at: N, distance: N) => {
     const lens: N = (inverse as N).mul(vec4(at.x.mul(2).sub(1), at.y.mul(2).oneMinus(), 0.5, 1));
@@ -53,7 +54,7 @@ export function medium(layout: Layout) {
     const leave = far.x.min(far.y).min(far.z).clamp(0, 1);
     const share = leave.sub(enter).max(0).toVar();
     const path = share.mul(reach.length()).toVar();
-    const light = float(0).toVar(),
+    const light = (realm === 'galene' ? vec3(0) : float(0)).toVar() as N,
       weight = float(0).toVar();
     Loop({ start: int(0), end: steps, type: 'int', condition: '<' }, ({ i }: { i: N }) => {
       const s = float(i).add(0.5).div(float(steps));
@@ -61,7 +62,10 @@ export function medium(layout: Layout) {
       const beam = irradiance(q).sub(1).mul(shafts).add(1).max(0.05);
       const open = canopy(q).mul(0.72).add(0.28);
       const w = path.mul(s).mul(-0.06).exp();
-      light.addAssign(beam.mul(open).mul(pool(q)).mul(w));
+      if (realm === 'galene') {
+        const { left, right } = flank(q);
+        light.addAssign(left.add(right).mul(0.85).add(pool(q).mul(0.32)).mul(w));
+      } else light.addAssign(beam.mul(open).mul(pool(q)).mul(w));
       weight.addAssign(w);
     });
     const through = sigma.mul(path).negate().exp();

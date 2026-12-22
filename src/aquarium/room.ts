@@ -4,6 +4,7 @@ import { cameraPosition, normalLocal, normalize, positionWorld, select, smoothst
 import type { N } from '../tsl';
 import { lamp } from './light';
 import { waterTint } from './backdrop';
+import { realm } from './ignota/realm';
 
 // The dark room around the tank, seen only by the light the tank gives away:
 // lamp spill on the wall behind, the glow of the water on the stand below.
@@ -12,13 +13,13 @@ const dark = vec3(0.0062, 0.0064, 0.0068);
 const table = -2.968,
   lip = 3.05;
 export function room() {
-  const tint: N = waterTint(vec3(0.5, 0.45, 0.42));
+  const tint: N = waterTint(realm ? vec3(0.1, 0.17, 0.42) : vec3(0.5, 0.45, 0.42));
   const spill = vec2(p.x.abs().sub(3.4).max(0).mul(0.42), p.y.sub(4.1).mul(0.5)).length().pow(1.7).negate().exp();
   const halo = vec2(p.x.abs().sub(5).max(0).mul(0.36), p.y.abs().sub(2).max(0).mul(0.5)).length().pow(1.6).negate().exp()
     .mul(smoothstep(table - 0.9, table, p.y)); // the stand shades the wall below it
   // Seen steeply the glow would float apart from the tank, so it needs a level view.
   const level = (normalize(p.sub(cameraPosition)) as N).z.abs().pow(4);
-  const plaster = dark.add((lamp as N).mul(vec3(0.085, 0.07, 0.061).mul(spill).add(tint.mul(halo).mul(0.05))).mul(level));
+  const plaster = dark.add((lamp as N).mul((realm ? vec3(0.018, 0.024, 0.05) : vec3(0.085, 0.07, 0.061)).mul(spill).add(tint.mul(halo).mul(0.05))).mul(level));
   // Light leaving through the panes falls on the stand and dies within a hand's width.
   const out = vec2(p.x.abs().sub(6.1).max(0), p.z.abs().sub(2.6).max(0)).length();
   const top = dark.add((lamp as N).mul(tint).mul(out.mul(-1.9).exp().mul(0.2).add(out.mul(-0.5).exp().mul(0.07))));

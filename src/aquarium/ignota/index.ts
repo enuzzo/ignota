@@ -1,0 +1,168 @@
+import { BufferAttribute, BufferGeometry, Group, InstancedMesh, Matrix4, Quaternion, Vector3, type Material, type PerspectiveCamera } from 'three/webgpu';
+import { unitAt } from '../../genome/hash';
+import type { Tier } from '../../render/pacer';
+import { rockHeight } from '../rocks';
+import { cast, type Cast } from './cast';
+import { advance, drifter, living, resolve, type Current, type Drifter, type Living, type Way } from './drift';
+import { flesh, wear } from './flesh';
+import { drawWaves, setWaves } from '../../motion/field';
+import { lightingOf, type Realm } from './realm';
+
+/** seed, x, z, size, turn, how deep the foot sits in the rock, share of its own light */
+type Colony = [seed: number, x: number, z: number, size: number, turn: number, sink: number, glow: number];
+/** seed, way, size, x, y, z, share of its own light */
+type Swimmer = [seed: number, way: Way, size: number, x: number, y: number, z: number, glow: number];
+
+const reef: Colony[] = [
+  // The left summit carries the eye: a hill of tubes in flower before a tower of glass.
+  [1000275, -2.3, -0.92, 2.95, 0.4, 0.2, 0.9],
+  [1006939, -4.05, -1.35, 3.1, 0.2, 0.12, 0.3],
+  // The right one answers lower down, with a tree that leans into the open water.
+  [1003097, 3.75, -0.85, 2.7, 0, 0.1, 0.45],
+  [1000190, 2.3, -0.9, 2.05, 0.9, 0.12, 0.6],
+  [1001890, 1.05, -1.05, 2.1, 0.6, 0.06, 0.6],
+  [1000037, -0.45, -1.05, 1.6, 0.3, 0.08, 0.6],
+  // At their feet the young of the same species, close together and small.
+  [1002179, 0.95, 0.2, 1.05, 0.5, 0.06, 0.8],
+  [1000343, -2.75, 0.5, 1.25, 0.2, 0.12, 0.9],
+  [1000343, 1.6, 0.85, 0.85, 1.9, 0.1, 0.9],
+  [1000343, 3.4, 0.35, 0.7, 4.1, 0.08, 0.9],
+  [1005426, -4.2, 0.35, 1.5, 0.3, 0.05, 0.6],
+  [1005426, -3.75, 0.72, 0.85, 2.3, 0.05, 0.6],
+  [1005426, 4.55, 0.2, 1.05, 2.2, 0.05, 0.6],
+  [1000275, 2.75, 0.45, 0.8, 1.4, 0.06, 0.9],
+  [1000275, -1.3, 0.72, 0.66, 2.8, 0.05, 0.9],
+  [1000275, -0.75, 0.98, 0.4, 0.8, 0.03, 0.9],
+  [1000037, 0.35, 0.72, 0.6, 1.6, 0.04, 0.6],
+  [1000190, -1.75, 0.15, 0.85, 2.0, 0.06, 0.6],
+];
+const reefSwimmers: Swimmer[] = [
+  [1001482, 'feather', 1.6, 0.75, 1.35, 0.5, 0.7], [1000088, 'shell', 1.05, -0.5, 0.75, 1.2, 0.1], [1004440, 'feather', 1.05, 4.4, 1.3, 0.3, 0.7],
+  [1002043, 'shell', 0.85, 2.7, 0.9, 1.0, 0.2], [1002944, 'oar', 1.1, 1.9, 1.75, -0.2, 0.7], [1001482, 'feather', 0.62, -1.1, 1.75, -0.8, 0.7],
+  [1004440, 'feather', 0.55, 2.2, 0.35, 0.7, 0.7], [1000496, 'oar', 0.9, -3.2, 1.95, 0.9, 0.3], [1002944, 'oar', 0.6, -4.9, 0.9, 0.8, 0.7],
+];
+const drum: Swimmer[] = [
+  // One animal as large as the water allows, one long chain far behind it, and a cloud of small bells.
+  [1000717, 'bell', 4.3, -2.2, 0.35, 0.3, 0.45],
+  [1000122, 'chain', 3.1, 3.1, 0.3, -1.3, 0.9],
+  [1000836, 'bell', 1.5, 4.1, 1.0, 1.0, 1.1],
+  [1000972, 'bell', 1.15, 1.0, -1.15, 1.1, 0.7],
+  ...Array.from({ length: 18 }, (_, i): Swimmer => {
+    const r = (k: number) => unitAt(5519, i, k), a = 2.4 * i;
+    return [1000224, 'bell', 0.2 + 0.72 * r(0) ** 2.2, 0.9 + (0.8 + 3.7 * r(1)) * Math.cos(a), 0.05 + 1.75 * Math.sin(a), -1.9 + 3.2 * r(2), 0.7];
+  }),
+  [1004440, 'feather', 0.95, -4.7, -1.35, 0.8, 0.9], [1001482, 'feather', 0.8, 0.7, 1.7, -0.9, 0.9],
+  [1003216, 'chain', 1.25, -4.7, 1.3, -1.0, 1], [1000224, 'bell', 1.45, 2.0, 0.55, 0.7, 0.8],
+];
+const plankton = [1002213, 1004202];
+
+/** A turn of the event loop. A timer would wait a whole second each time in a page that is not in front. */
+const pause = () =>
+  new Promise<void>((done) => {
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = () => {
+      port1.close();
+      done();
+    };
+    port2.postMessage(0);
+  });
+
+export async function inhabit(realm: Realm, seed: number) {
+  const light = lightingOf(realm), solid = flesh(light, false), glassy = flesh(light, true), spicule = flesh(light, false, true);
+  // One field of water for all: each animal crosses it at a time of its own.
+  setWaves(drawWaves(seed, 4));
+  const library = new Map<number, Cast>();
+  const stock = realm === 'galene' ? drum : reefSwimmers, seats = realm === 'galene' ? [] : reef;
+  const started = performance.now();
+  for (const id of new Set([...seats, ...stock].map((s) => s[0]).concat(plankton))) {
+    library.set(id, cast(id));
+    // The page stays alive between two births.
+    await pause();
+  }
+  const birth = performance.now() - started;
+  const skin = (c: Cast): Material => (c.clear > 0 ? glassy : solid);
+  const garden = new Group(), water = new Group(), shade: BufferGeometry[] = [];
+  const colonies: Living[] = seats.map(([id, x, z, size, turn, sink, glow], i) => {
+    const c = library.get(id)!, a = living(c, size, 700 + i, skin(c), glow);
+    a.group.position.set(x, rockHeight(x, z) - sink + (c.height / c.size) * size * 0.5, z);
+    a.group.rotation.y = turn;
+    a.group.updateMatrixWorld(true);
+    garden.add(a.group);
+    // What stands on the rock keeps light and swimmers out of its own volume.
+    const g = new BufferGeometry(), from = c.levels[2].getAttribute('position'), p = new Float32Array(from.count * 3), q = new Vector3();
+    for (let k = 0; k < from.count; k++) q.fromBufferAttribute(from, k).applyMatrix4(a.mesh.matrixWorld).toArray(p, k * 3);
+    g.setAttribute('position', new BufferAttribute(p, 3));
+    g.setIndex(c.levels[2].index);
+    shade.push(g);
+    return a;
+  });
+  const drifters: Drifter[] = stock.map(([id, way, size, x, y, z, glow], i) => {
+    const c = library.get(id)!, a = drifter(living(c, size, seed + i * 31, skin(c), glow), way, seed + i * 31, new Vector3(x, y, z), realm === 'galene' && i > 3);
+    water.add(a.group);
+    return a;
+  });
+
+  // Skeletons of glass, a few millimetres wide, drifting everywhere: the plankton of the place.
+  const dust = plankton.map((id, k) => {
+    const c = library.get(id)!, n = realm === 'galene' ? 22 : 26, m = new InstancedMesh(c.levels[2], spicule, n);
+    m.frustumCulled = false;
+    m.userData.sites = Float32Array.from({ length: n * 5 }, (_, i) => unitAt(6011 + k, i));
+    const shell = living(c, 1, 9 + k, spicule, realm === 'galene' ? 1.6 : 1.1);
+    shell.pose.clear = 0;
+    m.userData.pose = shell.pose;
+    m.userData.size = c.size;
+    m.userData.pivot = c.pivot;
+    water.add(m);
+    return m;
+  });
+  for (const m of dust) wear(m, m.userData.pose);
+
+  const current: Current = realm === 'galene'
+    // One slow wheel of water, as in the round tanks built for animals that must never touch a wall.
+    ? (x, y, z, out) => out.set(0.03 * y + 0.012 * Math.sin(z * 2), -0.008 * x, 0.02 * Math.sin(x * 0.7 + y))
+    : (x, y, z, out) => out.set(0.05 * Math.sin(y * 1.1 + 0.4) + 0.02 * Math.sin(z * 2), 0.018 * Math.sin(x * 0.9), 0.03 * Math.cos(x * 0.8 + y));
+
+  const matrix = new Matrix4(), at = new Vector3(), q = new Quaternion(), scale = new Vector3(), spin = new Vector3();
+  let time = 0, woken = 0;
+  let last: Group | undefined;
+  return {
+    garden, water, shade, colonies, drifters, current, birth, casts: library,
+    update(dt: number, count: number, tier: Tier, camera: PerspectiveCamera, gap?: (x: number, y: number, z: number, r: number) => number, touched?: Group) {
+      time += dt;
+      drifters.forEach((a, i) => (a.group.visible = i < count));
+      advance(drifters, dt, time, current, gap);
+      for (const a of colonies) {
+        a.pose.time += dt;
+        a.pose.wave = 1;
+      }
+      // An animal that is touched lights up, then forgets.
+      if (touched !== last) {
+        last = touched;
+        woken = 1;
+      }
+      woken *= Math.exp(-dt * 0.7);
+      drifters.forEach((a, i) => {
+        a.pose.wave = a.way === 'bell' ? 0.6 : 1;
+        a.pose.glow.copy(a.cast.accent).multiplyScalar(stock[i][6] * (a.group === touched ? 1 + 2.2 * woken : 1));
+      });
+      resolve(colonies, camera, tier);
+      resolve(drifters, camera, tier);
+      for (const m of dust) {
+        m.userData.pose.time += dt;
+        const s = m.userData.sites as Float32Array;
+        m.count = Math.round((m.instanceMatrix.count * (tier === 'high' ? 1 : tier === 'medium' ? 0.7 : 0.4)));
+        for (let i = 0; i < m.count; i++) {
+          const k = i * 5, f = 6.283 * s[k + 3];
+          at.set((((s[k] + time * 0.0016 * (0.4 + s[k + 4])) % 1) - 0.5) * 11.2, -1.4 + 3.7 * s[k + 1] + 0.16 * Math.sin(time * 0.17 + f), (s[k + 2] - 0.5) * 4.5);
+          const w = (0.05 + 0.13 * s[k + 4] ** 3) / m.userData.size;
+          q.setFromAxisAngle(spin.set(Math.sin(f), Math.cos(f), 0.4).normalize(), f + time * 0.12);
+          matrix.compose(at, q, scale.setScalar(w));
+          m.setMatrixAt(i, matrix);
+        }
+        m.instanceMatrix.needsUpdate = true;
+      }
+    },
+    dispose: () => void [solid, glassy, spicule].map((m) => m.dispose()),
+  };
+}
+export type Inhabited = Awaited<ReturnType<typeof inhabit>>;

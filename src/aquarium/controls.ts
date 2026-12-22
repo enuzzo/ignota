@@ -5,7 +5,7 @@ import { category, draw } from '../genome/collection';
 import { specimenName } from '../genome/names';
 import type { Pacer, Tier } from '../render/pacer';
 import {
-  evolves, layoutOf, layouts, photograph, places, rememberTwin, saveTank, slots, specimenURL, tankName, twinOf, visit,
+  layoutOf, layouts, natural, photograph, places, saveTank, slots, specimenURL, tankName, twinOf, visit,
 } from './catalog';
 import { limits, type colony } from './grazers/colony';
 import { library } from './atlas';
@@ -61,7 +61,8 @@ export function controls(
   illuminate: (i: number) => void,
   tour: (active: boolean) => void,
   show: (p?: Plate) => void,
-  grazers?: ReturnType<typeof colony>
+  grazers?: ReturnType<typeof colony>,
+  most = 300
 ) {
   const q = url.searchParams;
   const species = q.has('alien') ? nocturnalFish : fishNames;
@@ -71,8 +72,7 @@ export function controls(
   bar.id = 'waterline';
   bar.setAttribute('aria-label', tr('Tools', 'Strumenti'));
   const scape = layoutOf(q);
-  const alien = evolves(scape) && q.has('alien');
-  if (alien) rememberTwin(scape);
+  const alien = q.has('alien');
   // Wayfinding: the two places above, the tanks and their twins below.
   const doors = places('aquarium', () => location.assign(specimenURL()));
   const top = document.createElement('nav');
@@ -92,11 +92,12 @@ export function controls(
     b.dataset.kingdom = wild ? 'ignota' : 'nature';
     b.textContent = wild ? 'Ignota' : tr('Nature', 'Natura');
     if (wild === alien) b.setAttribute('aria-current', 'true');
-    else b.onclick = () => visit(url, wild ? twinOf(scape) : scape, wild);
+    else b.onclick = () => visit(url, twinOf(scape, wild), wild);
     kingdoms.append(b);
   }
   dock.append(kingdoms);
   for (const layout of layouts) {
+    if (!alien && !natural(layout)) continue;
     const b = document.createElement('button');
     b.className = 'tank';
     b.dataset.tank = layout;
@@ -405,10 +406,10 @@ export function controls(
     caption.innerHTML = (inside ? svg('back') : '') + '<em>' + name(a) + '</em>' + (natural || inside ? '' : svg('next'));
   }
 
-  const title = tr('Fish', 'Pesci'),
+  const title = most < 300 ? tr('Animals', 'Animali') : tr('Fish', 'Pesci'),
     quality = tr('Quality', 'Qualità');
   panel.innerHTML = `<div><label for="fish-count">${title}</label><output id="total"></output></div>
-    <div id="quantity"><input type="range" id="fish-count" min="0" max="300" step="1"></div>
+    <div id="quantity"><input type="range" id="fish-count" min="0" max="${most}" step="1"></div>
     <div><span>${quality}</span><output id="rate"></output></div>
     <div id="tiers" role="group" aria-label="${quality}"></div>
     <div id="stock"><span>Aquatica</span></div>`;
@@ -434,9 +435,9 @@ export function controls(
   const input = panel.querySelector('input')!;
   const total = panel.querySelector<HTMLElement>('#total')!;
   function amount(n: number) {
-    count = Math.min(300, Math.max(0, n));
+    count = Math.min(most, Math.max(0, n));
     shoalless = count === 0 && !residents.some((r) => r.genome.plan.pisces);
-    total.textContent = count + ' / 300';
+    total.textContent = count + ' / ' + most;
     input.value = String(count);
     setCount(count);
   }

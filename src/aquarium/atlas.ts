@@ -1,7 +1,7 @@
 import './atlas.css';
 import { built, reveal } from '../ui/genesis';
 import {
-  changeLayout, evolves, layoutOf, layouts, photograph, places, saveTank, specimenURL, tankName, tankURL, titles, type Layout,
+  changeLayout, layoutOf, layouts, natural, photograph, planted, places, saveTank, specimenURL, tankName, tankURL, titles, type Layout,
 } from './catalog';
 import { fishNames, plates, sections, type Section, type Plate } from './plates';
 
@@ -17,14 +17,17 @@ const caption: Record<Layout, string> = {
   ryuboku: fishNames.rummy,
   sanzon: fishNames.ember,
   reef: 'Ignota spp.',
+  galene: 'Medusae',
 };
+// What lives on the Ignota side, where a tank is not the night of a planted one.
+const wild: Partial<Record<Layout, string>> = { reef: 'Tubuli · Crinoidea', galene: 'Medusae · Siphonophora' };
 const number = (i: number) => String(i + 1).padStart(2, '0');
 
 // A dedicated index link can open before the renderer is started.
 // When used at the glass the same book sits above the running scene.
 export function library(url: URL, start: Page, show?: (plate?: Plate) => void, applyScreen?: (id: Screen) => void) {
   const layout = layoutOf(url.searchParams);
-  const alien = layout !== 'reef' && url.searchParams.has('alien');
+  const alien = !natural(layout) || url.searchParams.has('alien');
   const direct = !show && !applyScreen;
   const italian = navigator.language.startsWith('it');
   const locale = Number(italian);
@@ -56,17 +59,17 @@ export function library(url: URL, start: Page, show?: (plate?: Plate) => void, a
   let filter: Section | 'all' = 'all';
   function choose(id: Layout, plate?: Plate, evolved = false) {
     if (plate?.species) {
-      const dest = changeLayout(url,id!=='reef' && layout!=='reef' ? layout : id,false);
+      const dest = changeLayout(url,planted(id) && planted(layout) ? layout : id,false);
       dest.searchParams.set('species',plate.species);
       dest.searchParams.set('fish','1');
       dest.searchParams.set('follow','1');
       location.assign(dest);
       return;
     }
-    if (plate?.micro && layout!=='reef') id=layout;
+    if (plate?.micro && planted(layout)) id=layout;
     const absent=plate?.micro && url.searchParams.get(plate.micro)==='0';
     const ownFish = plate?.section === 'fish';
-    const nocturnal = !ownFish && id !== 'reef' && (plate ? alien : evolved);
+    const nocturnal = !ownFish && (plate ? alien && planted(id) : evolved);
     if (id === layout && nocturnal === alien && show && !absent && !(ownFish && url.searchParams.has('species')) && !(plate?.section === 'fish' && url.searchParams.get('fish') === '0')) {
       panel.close();
       show(plate);
@@ -90,12 +93,12 @@ export function library(url: URL, start: Page, show?: (plate?: Plate) => void, a
     const b = document.createElement('button');
     b.className = 'print';
     b.dataset.id = plate?.id ?? photograph(id, evolved);
-    const variant = !plate && evolves(id) && (screen ? alien : evolved);
+    const variant = !plate && (screen ? alien : evolved);
     const label = plate?.name ?? tankName(id, variant);
     b.setAttribute('aria-label', plate ? plate.name + ' · ' + plate.detail[locale] : label);
     if (!plate && id === layout && variant === alien && !direct) b.setAttribute('aria-current', 'true');
     const photo = (variant ? 'alien-' : '') + (screen && (!variant || screen !== 'natural') ? id + '-' + screen : (plate?.id ?? id));
-    const detail = variant ? titles[id] : plate ? plate.detail[locale] : caption[id];
+    const detail = variant ? wild[id] ?? titles[id] : plate ? plate.detail[locale] : caption[id];
     b.innerHTML = `<img src="${base + photo}.jpg" alt="" draggable="false" width="${plate ? 512 : 1280}" height="${plate ? 320 : 640}"/>
       <span class="legend"><small>${number(i)}</small>
       <span><em>${label}</em><span>${detail}</span></span>${arrow}</span>`;
@@ -145,7 +148,7 @@ export function library(url: URL, start: Page, show?: (plate?: Plate) => void, a
         })
       );
     } else if (tanks) {
-      // Each natural tank beside its twin. The reef stands alone.
+      // Each natural tank beside its twin. Open water has none and takes the full width.
       const kingdom = (name: string) => {
         const h = document.createElement('h2');
         h.textContent = name;
@@ -154,7 +157,7 @@ export function library(url: URL, start: Page, show?: (plate?: Plate) => void, a
       grid.replaceChildren(
         kingdom(italian ? 'Natura' : 'Nature'),
         kingdom('Ignota'),
-        ...layouts.flatMap((id, i) => [card(id, i), ...(evolves(id) ? [card(id, i, undefined, undefined, true)] : [])])
+        ...layouts.flatMap((id, i) => [...(natural(id) ? [card(id, i)] : []), card(id, i, undefined, undefined, true)])
       );
     } else {
       const apply = (key: Section | 'all') => {
