@@ -305,10 +305,21 @@ function setOcclusion(taps: number) {
   }
 }
 
+// A scene may stand in water. Its medium is resolved here, once per pixel, over the finished
+// surfaces and their occlusion. Set before the first frame; without one the graph is unchanged.
+type Medium = (colour: N, at: N, distance: N) => N;
+let medium: Medium | undefined;
+/** Share of the frame scattered by the glass of the lens, only for a scene with a medium. */
+const veil = uniform(0.07);
+export function develop(through: Medium) {
+  medium = through;
+}
+
 const prepared = intermediate(Fn(() => {
   const at = uv();
   const d = distanceFromDepth(depth.sample(at).r);
-  return vec4(denoised.sample(at).rgb.mul(occlusionSoft.sample(at).r), clamp(cocRadius(d), post.maxRadius.negate(), post.maxRadius));
+  const surface = denoised.sample(at).rgb.mul(occlusionSoft.sample(at).r);
+  return vec4(medium ? medium(surface, at, d) : surface, clamp(cocRadius(d), post.maxRadius.negate(), post.maxRadius));
 })()) as N;
 
 // Tiles: the largest circle of confusion of the subject in each block of 8x8 pixels, then
@@ -431,11 +442,41 @@ const motes=buildMotes(particulateOptics);
 const motesPass = pass(motes.scene, camera, { depthBuffer: false });
 const motesColour = motesPass.getTextureNode('output') as N;
 
+// Veiling glare. Bright water bleeds a little over the dark branch in front of it, as it does
+// through any real lens. An eighth of the resolution, energy taken from the picture itself.
+const VEIL = 8;
+const small = intermediate(Fn(() => {
+  const at = uv();
+  const sum = vec3(0).toVar();
+  for (const [x, y] of [[-2, -2], [2, -2], [-2, 2], [2, 2]]) sum.addAssign(prepared.sample(at.add(vec2(x, y).mul(post.texel))).rgb.min(8));
+  return vec4(sum.mul(0.25), 1);
+})()).setResolutionScale(1 / VEIL) as N;
+const spreadVeil = (source: N, x: number, y: number) => intermediate(Fn(() => {
+  const at = uv();
+  const sum = vec3(0).toVar();
+  let total = 0;
+  for (let i = -6; i <= 6; i++) {
+    const w = Math.exp(-(i * i) / 14);
+    total += w;
+    sum.addAssign(source.sample(at.add(vec2(x * i, y * i).mul(post.texel).mul(VEIL * 1.5))).rgb.mul(w));
+  }
+  return vec4(sum.div(total), 1);
+})()).setResolutionScale(1 / VEIL) as N;
+const glareX = spreadVeil(small, 1, 0);
+const glare = spreadVeil(glareX, 0, 1);
+/** At zero the three small passes stop. */
+export function setVeil(share: number) {
+  if (veil.value === share) return;
+  veil.value = share;
+  for (const pass of [small, glareX, glare]) pass.autoUpdate = share > 0;
+}
+
 const graded = Fn(() => {
   const at = uv();
   // Motes over the picture: alpha is what they leave of it (1 on dark water, where they only add).
   const m = motesColour.sample(at);
-  return vec4((smoothed as N).mul(m.a).add(m.rgb), 1);
+  const picture = medium ? mix(smoothed as N, glare.sample(at).rgb, veil) : (smoothed as N);
+  return vec4(picture.mul(m.a).add(m.rgb), 1);
 })();
 
 // SMAA: follows thin edges far better than FXAA, which smeared fine hairs.

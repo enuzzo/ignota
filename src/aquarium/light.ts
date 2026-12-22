@@ -1,7 +1,9 @@
 import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, Vector3 } from 'three/webgpu';
-import { cameraPosition, float, positionWorld, smoothstep, texture, uniform, vec3 } from 'three/tsl';
+import { cameraPosition, float, mix, positionWorld, texture, uniform, vec3 } from 'three/tsl';
 import { irradiance } from './irradiance';
 import { shadeAt } from './penumbra';
+import { pool } from './lamp';
+import { canopy } from './nature/canopy';
 import type { N } from '../tsl';
 
 export const seconds = uniform(0);
@@ -83,35 +85,33 @@ export function wetDistance(p: N): N {
   return exit.x.min(exit.y).min(exit.z).min(1).mul(toEye.length());
 }
 
+// Refracted light on a swimmer or a fitting, .318 on average at mid height.
+// It carries the falloff of the lamp, so a fish near the surface is brighter
+// than one over the sand. Skins read it as .62 of itself plus .8.
 export function shimmer(p:N):N{
-  return irradiance(p).sub(1).mul(.327).add(.318);
+  return irradiance(p).sub(1).mul(.42).mul(pool(p).min(1.4)).add(pool(p).clamp(.5,1.55).sub(1).mul(.85)).add(.318);
 }
 
-// The two light bars send down overlapping cones. Only light passing
-// through water is attenuated, regardless of the lens extension.
+// Reef scenery. The lamp comes from above through ripples, colonies shade one
+// another, sand and rock return a little light upwards. The water between the
+// subject and the lens is added later, in medium.ts.
 export function illuminate(base: N, normal: N, receiver = false): N {
   const p = positionWorld as N;
-  const light = shimmer(p);
-  const incidence = normal
-    .dot(vec3(-0.31, 0.825, 0.468))
-    .mul(0.77)
-    .add(0.23)
-    .max(0);
-  const rim = normal.dot(vec3(0.48, 0.66, -0.57)).max(0);
-  const field = p.x.abs().sub(2.36).mul(0.33).abs().pow(2).mul(-0.62).exp().mul(0.46).add(0.64);
-  const sun = incidence.mul(light.mul(1.63).add(0.5)).mul(field);
-  const direct = receiver ? sun.mul(float(1).sub(shadeAt(p))) : sun;
-  const radiance = vec3(0.19, 0.238, 0.365)
-    .add(direct.mul(vec3(1.19, 1.14, 1.09)))
-    .add(rim.mul(vec3(0.42, 0.54, 0.69)));
-  const path = wetDistance(p);
-  const transmission = path.mul(vec3(-0.083, -0.037, -0.019)).exp();
-  const scatter = path.mul(0.014).mul(smoothstep(-2.8, 2.7, p.y).add(0.26));
-  const sheen = normal
-    .dot(vec3(-0.18, 0.53, 0.828))
-    .max(0)
-    .pow(28)
-    .mul(0.079)
-    .mul(field);
-  return base.mul(radiance).add(sheen).mul(transmission).mul(lamp).add(scatter.mul(sea));
+  const open = canopy(p.add(normal.mul(0.09)));
+  const beam = pool(p);
+  const facing = normal.dot(vec3(-0.27, 0.87, 0.41));
+  // Tissue and algae scatter inside: the terminator is soft and warm.
+  const wrap = vec3(0.36, 0.25, 0.22);
+  const incidence = facing.add(wrap).div(wrap.add(1)).max(0).pow(1.25);
+  const ripple = irradiance(p).sub(1).mul(facing.max(0).mul(1.1).add(0.15)).add(1).max(0.12);
+  const shade = receiver ? float(1).sub(shadeAt(p)) : float(1);
+  const sun = incidence.mul(ripple).mul(beam).mul(open.mul(0.9).add(0.1)).mul(shade);
+  const up = normal.y.mul(0.5).add(0.5);
+  const sky = mix(vec3(0.21, 0.22, 0.25), vec3(0.32, 0.46, 0.7), up).mul(open.mul(0.65).add(0.35)).mul(beam.mul(0.6).add(0.4));
+  const radiance = sun.mul(vec3(3, 2.9, 2.85)).add(sky);
+  // Polyps and films stand off the skeleton and catch light at the silhouette.
+  const view = (cameraPosition as N).sub(p).normalize();
+  const fuzz = float(1).sub(normal.dot(view).abs()).pow(2.6).mul(0.42);
+  const nap = base.mul(0.8).add(0.03).mul(fuzz).mul(sky.add(sun.mul(0.5)));
+  return base.mul(radiance).add(nap).mul(lamp);
 }

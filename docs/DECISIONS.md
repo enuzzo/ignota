@@ -700,3 +700,13 @@ archive checksum. Any scan failure or finding stops the deployment.
 - The owner preferred the motion of the Godot tutorial. Shorten the delay along the body from 3.19-5.78 to 1.4-2.43 radians, let the tail fin trail its stalk by 0.4, let the head swing a little more, beat 22% slower with a longer stride. This reverses part of the lengthening of 2026-12-21, which had put nearly a full S on small fish. The tutorial's exact proportions were filmed too and looked stiff on detailed fish. See [One soft curve](AQUARIUM-SWIMMING.md#one-soft-curve-2026-12-22).
 - Correct the sign of the phase term in the swimming normals: flank light now follows the bend.
 - M4 Max, 300 fish at 2304x1440 high and scale 1, before and after, Ryuboku, Nemea and Corallium on WebGPU and WebGL2: 60 mean fps, 0% late, 16.8 ms worst. M2 and physical mobile devices remain untested.
+
+### 2026-12-22 | One lamp, a body of water and a dark room
+
+- Give the tank one lamp field, read by scenery, fish, rear pane, glass and haze. Each had its own even light, so nothing shared a direction or a falloff.
+- Move absorption and haze from the materials to one pass after the scene. The path through the water is exact for every pixel, shafts and shadows show in it, and overlapping leaves cost nothing. Inside the water the fog on the materials stays.
+- Add a lens veil of 7% and a wall and stand lit only by the tank. The specimen gets neither: with a stopped clock, three seeds are identical pixel by pixel on both backends.
+- Stronger lamp and weaker fill in the reef, mottled coral tissue, bare limestone between the crusts, darker sand so that caustics show.
+- Discarded: a denser haze (Ryuboku turned milky) and a stronger brown spill on the wall. Steps through the water went from 6 to 4 on high to save time. Depth of field at tank distance is unchanged.
+- M4 Max, 300 fish, high, uncapped frame interval at 2304x1440, before and after, WebGPU then WebGL2: Ryuboku 4.64 to 5.23 and 6.57 to 7.15 ms, Corallium 4.01 to 4.74 and 5.47 to 6.10, Nemea 4.37 to 4.49 and 4.55 to 4.98, Sanzon 3.28 to 3.77 and 4.45 to 4.87, Iwagumi 3.31 to 3.79 and 4.55 to 4.97. Paced at 60 Hz after the change, Ryuboku and Corallium on both backends: 60 mean fps, 0% late, 16.8 ms worst, as before.
+- M2 and physical mobile devices remain untested.

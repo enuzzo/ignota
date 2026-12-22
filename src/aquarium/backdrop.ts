@@ -16,6 +16,8 @@ import type { N } from '../tsl';
 import { lamp } from './light';
 import type { Layout } from './catalog';
 import { undulation } from './interface';
+import { pool } from './lamp';
+import { canopy } from './nature/canopy';
 import { surface } from './surface';
 
 import { screens, type Screen } from './screens';
@@ -52,10 +54,14 @@ export function surfaceLight(original: N, reflection: N): N {
 export function wall(layout: Layout) {
   const daylight = layout === 'reef' ? vec3(.012,.094,.214)
     : layout === 'sanzon' ? vec3(.006,.024,.034)
-    : layout === 'ryuboku' ? vec3(.47,.64,.59) : vec3(.55,.76,.89);
+    : layout === 'ryuboku' ? vec3(.6,.78,.71) : vec3(.68,.88,1);
   const base = night ? vec3(.009,.053,.113) : daylight;
   const height = smoothstep(-2.7,2.7,p.y);
-  return mix(base.mul(height.mul(.28).add(.86)),mix(nadir,zenith,height),weight).mul(lamp);
+  // The lamp grazes the pane: brightest under the bars, dying towards the
+  // lower corners, dimmed where plants and stone stand in its way.
+  const fall = layout === 'reef' || layout === 'sanzon' || night ? pool(p).pow(1.7).mul(1.05).add(.12) : pool(p).pow(1.35).mul(.86).add(.24);
+  const graze = fall.mul(canopy(p.mul(vec3(.985,1,.96))).mul(.5).add(.5));
+  return mix(base,mix(nadir,zenith,height),weight).mul(graze).mul(lamp);
 }
 
 export function showcase(layout: Layout) {

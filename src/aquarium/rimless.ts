@@ -13,7 +13,10 @@ import {
   vec3,
 } from 'three/tsl';
 import type { N } from '../tsl';
-import { lamp } from './light';
+import { lamp, sea } from './light';
+import { pool } from './lamp';
+import { waterTint } from './backdrop';
+import { grain } from './nature/daylight';
 import { Surface } from './nature/field';
 import { base, gauge, level, reflectedRoom, rim, undulation } from './interface';
 
@@ -115,9 +118,15 @@ function clearGlass(sheet: Surface) {
   const far = mix(vec3(0.027, 0.102, 0.103), vec3(0.158, 0.23, 0.252), fade).mul(lamp);
   const fresnel = glancing.mul(0.43).add(0.027).add(dry.mul(0.057));
   const face = room.mul(0.85).add(far.mul(dry.mul(0.41)));
-  const bond = mix(jade, colour, cosine).mul(0.62).add(bright.mul(backing)).mul(lamp);
+  // The thickness of a pane carries the lamp down its length and mixes in the
+  // water beside it: bright at the rim, broken by streaks, nearly dark at the foot.
+  const piped = pool(p).pow(1.6).mul(0.85).add(0.08);
+  const across = p.x.abs().sub(6).add(p.z.abs().sub(2.5)).mul(5.2);
+  const streak = grain(vec2(across, p.y.mul(0.045))).r.sub(0.36).max(0).mul(2.6);
+  const water = waterTint(sea).mul(vec3(0.3, 0.34, 0.34)).mul(across.mul(2.4).clamp(0, 1).oneMinus());
+  const bond = mix(jade, colour, cosine).mul(streak.add(0.18)).add(water).add(bright.mul(backing)).mul(piped).mul(lamp);
   const join = mix(face, bond, end.mul(0.86));
-  const line = glint.mul(0.789).add(seam.mul(0.588)).add(bottom.mul(0.48)).add(top.mul(0.91));
+  const line = glint.mul(0.789).add(seam.mul(piped.mul(0.62).add(0.05))).add(bottom.mul(0.3)).add(top.mul(0.91));
   material.colorNode = join.mul(dark.mul(-0.85).add(1)).add(bright.mul(line).mul(lamp));
   material.opacityNode = fresnel
     .add(dry.mul(0.073))
@@ -147,7 +156,9 @@ function plinth() {
   const shine = polish(depth.sub(0.104), 0.062)
     .mul(0.205)
     .add(polish(depth.sub(0.908), 0.04).mul(0.092));
-  const glass = vec3(0.074, 0.18, 0.148)
+  const run = grain(vec2(p.x.add(p.z).mul(0.11), p.y.mul(0.7))).r.mul(1.5).add(0.12).mul(pool(p).mul(1.5));
+  const glass = vec3(0.066, 0.13, 0.112)
+    .mul(run)
     .mul(depth.mul(-0.39).add(0.56))
     .add(shine)
     .add(reflectedRoom(n, 0.13).mul(0.086))

@@ -29,6 +29,7 @@ import {
   texture,
   uniform,
   uv,
+  vec2,
   vec3,
 } from 'three/tsl';
 import { unitAt } from '../genome/hash';
@@ -36,6 +37,7 @@ import type { N } from '../tsl';
 import { current, vibration } from './current';
 import { illuminate, seconds } from './light';
 import { rockHeight } from './rocks';
+import { grain } from './nature/daylight';
 
 const { cos, sin, PI, sqrt, pow, exp } = Math;
 const tau = PI * 2,
@@ -207,8 +209,17 @@ class Colony {
       const detail = texture(relief(surface)) as N;
       const slope = detail.xy.sub(0.498).mul(2.85);
       const n = normalWorld as N;
-      const normal = n.add(vec3(n.z.mul(slope.x), slope.y, n.x.mul(slope.x).negate())).normalize();
-      const tissue = color.rgb.mul(detail.b.mul(2));
+      // Living colonies are never one colour: older tissue, grazed patches, a crust of polyps.
+      const q = vec2(p.x.add(p.z.mul(0.73)), p.y.sub(p.z.mul(0.41)));
+      const broad = grain(q.mul(0.53)),
+        crust = grain(q.mul(2.9).add(broad.gr.mul(0.12)));
+      const rough = vec3(crust.b.sub(0.5), broad.b.sub(0.5), crust.a.sub(0.5)).mul(1.15);
+      const normal = n.add(vec3(n.z.mul(slope.x), slope.y, n.x.mul(slope.x).negate())).add(rough).normalize();
+      const age = broad.r.mul(1.15).add(crust.r.mul(1.05)).sub(0.36).clamp(0.4, 1.5);
+      const tone = color.rgb.dot(vec3(0.3, 0.59, 0.11));
+      const tissue = mix(vec3(tone).mul(vec3(1.06, 0.98, 0.84)), color.rgb, smoothstep(0.3, 0.56, crust.g).mul(0.6).add(0.72))
+        .mul(detail.b.mul(2))
+        .mul(age);
       // Thin shelves pass the overhead lamp through to the sheltered side.
       const underside = surface === 'calices' ? normal.y.min(0).mul(color.w) : 0;
       mat.colorNode = illuminate(tissue, normal.sub(vec3(0, underside, 0)).normalize(), true);

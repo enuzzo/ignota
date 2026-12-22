@@ -118,7 +118,23 @@ A ray grid refracts light through the same moving slope field used by the surfac
 
 The legacy pelagic reef school shares three instanced draws. Each additional species in a community has its own instanced batch. Small fish send their phase, amplitude, fin and steering state through instance attributes. Culling and geometry density change with the lens while offscreen fish keep swimming. The tank retains GPU autofocus, depth of field and colour processing. It omits two shadow denoise passes. Quality starts at high and the pacer lowers resolution before changing tier. Forced tiers lock the tier only. No frame skipping or in-loop GPU readback is used.
 
-Changing the backing re-exposes the surface reflection once. The moving exterior view uses a separate thin shell with low-iron edges and a disturbed reflection of two overhead emitters. Extinction is computed from the line segment inside water. The free camera adds a three-sample estimate of scattered light in the water column. The environment and caustics are approximations for real-time rendering.
+Changing the backing re-exposes the surface reflection once. The moving exterior view uses a separate thin shell with low-iron edges and a disturbed reflection of two overhead emitters. The environment and caustics are approximations for real-time rendering.
+
+### Light, water and room
+
+One lamp lights everything. `lamp.ts` describes a row of lights above the tank: brightest under the bars, weaker towards the foot and the ends. Scenery, fish, the rear pane, the glass edges and the haze all read the same field, together with the shade volume (`canopy`) and the caustics (`irradiance`).
+
+Water is resolved once per pixel, after the scene, in `medium.ts`. The line of sight is clipped to the water box, then the picture loses light by wavelength along that length and gains the light the water sends to the lens. The lit part samples lamp, shade and caustics along the ray, so shafts and shadows show in the haze. Overlapping grass costs nothing extra. Each tank has its own loss, glow and shaft contrast. Inside the water the older fog on the materials takes over.
+
+A lens also spreads a little light: 7% of the frame returns from a blur at one eighth of the resolution. Outside the tank `room.ts` adds a wall and a stand that show only the light the tank gives away.
+
+| Tier | Steps through the water | Lens veil |
+| --- | --- | --- |
+| high | 4 | yes |
+| medium | 3 | yes |
+| low | 2 | no |
+
+`node tools/aquarium-light.mjs <url> <folder>` photographs every tank at the same instant, from the front, close, on a fish, in orbit, from behind, above and below, with `--webgl`, `--phone`, `--tier` and `--with 'bg=tea&light=1'`. Run it on two builds to compare light.
 
 ## Frame checks
 

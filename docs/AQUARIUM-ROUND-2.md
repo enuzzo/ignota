@@ -9,8 +9,9 @@ Owner's brief, 2026-12-22. Four problems, split between sessions that run at the
 | `fish-look` | Believable skin, livery, eyes and fins, on natural and Ignota fish | `src/aquarium/{fish,anatomy,livery,integument,species,light}.ts`, `src/aquarium/nature/{tetra,nocturne}.ts` |
 | `fish-motion` | Natural strokes, fins and turns, schools that are not in unison | `src/aquarium/{swimVertex,fishMotion,shoal,school}.ts`, `src/aquarium/nature/{stream,stroke,spine}.ts` |
 
-A fifth track, light and water across the whole tank (exposure, volume, caustics, glass, depth of
-field), starts once the fish have landed, because it has to be judged on the new fish.
+The fifth track, `tank-light`, started once the fish had landed, because light has to be judged on the
+new fish. It owns the light, water, glass and scenery files of `src/aquarium/`, plus `src/render/` where the
+aquarium needs it. The result is described in [Light, water and room](AQUARIUM.md#light-water-and-room).
 
 ## What was seen on 2026-12-22
 
@@ -24,6 +25,9 @@ field), starts once the fish have landed, because it has to be judged on the new
   and join the body at a visible seam.
 - Motion: every fish runs the same travelling wave with similar tempo, neighbours keep matching
   headings and spacing, and the pod turns as one.
+- Light and water: an even pale panel behind the planted tanks, no visible volume of water, the back as
+  crisp as the front. Corallium stood before a flat blue wall, its corals looked moulded, Nemea was too
+  dark to read, and the glass was a thin green line on pure black.
 
 ## Rules for every track
 

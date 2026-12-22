@@ -2,7 +2,9 @@ import { night } from './nocturne';
 import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping } from 'three/webgpu';
 import { float, positionWorld, texture, vec3 } from 'three/tsl';
 import type { N } from '../../tsl';
-import { lamp, sea, shimmer, wetDistance } from '../light';
+import { lamp } from '../light';
+import { irradiance } from '../irradiance';
+import { pool } from '../lamp';
 import { shadeAt } from '../penumbra';
 import { noise, saturate } from './field';
 import { unitAt } from '../../genome/hash';
@@ -52,34 +54,29 @@ function mineralMap() {
 let mineral: N;
 export const grain = (uv: N): N => (mineral ??= mineralMap()).sample(uv);
 
-// Broad skylight plus a subdued trace of moving refracted sunlight.
-// The scatter term depends only on the path in water.
+// Broad skylight plus moving refracted light from the bars. The water in
+// front of the subject is added later for the whole picture, in medium.ts.
 export function daylight(colour: N, sky: N, incidence: N, caustic = 0.48): N {
   const p: N = positionWorld;
-  const path = wetDistance(p);
-  const beam = p.x.mul(0.119).pow2().mul(-0.43).exp();
-  const flux = shimmer(p);
-  const light = flux
-    .sub(0.318)
-    .mul(caustic)
+  const beam = pool(p);
+  const light = irradiance(p)
+    .sub(1)
+    .mul(caustic * 0.85)
     .add(1)
     .mul(beam)
     .mul(float(1).sub(shadeAt(p)));
   const exposure = canopy(p);
   const direct = incidence.mul(light).mul(exposure.mul(0.93).add(0.17));
   const cast = direct
-    .mul(1.28)
-    .add(vec3(0.185, 0.228, 0.26).mul(exposure.mul(0.53).add(0.615)))
+    .mul(vec3(2.05, 1.98, 1.86))
+    .add(vec3(0.15, 0.185, 0.21).mul(exposure.mul(0.75).add(0.3)).mul(beam.mul(0.6).add(0.4)))
     .mul(sky);
-  const absorption = vec3(-0.039, -0.015, -0.024).mul(path).exp();
-  // The longest rays travel along the tank. Bound in-scatter at depth.
-  const mist = vec3(0.057, 0.103, 0.091).mul(path.pow2().mul(-0.019).exp().oneMinus());
   if (night) {
     // Reflect blue light from leaf tissue, retain warm mineral inclusions.
-    const pool = p.x.sub(p.y.mul(0.42)).sub(night === 'ryuboku' ? 1.04 : 0).mul(0.49).pow2().negate().exp();
+    const spot = p.x.sub(p.y.mul(0.42)).sub(night === 'ryuboku' ? 1.04 : 0).mul(0.49).pow2().negate().exp();
     colour = vec3(colour.r.mul(0.93).add(colour.b.mul(0.34)), colour.g.mul(0.81),
       colour.b.mul(0.61).add(colour.g.mul(night === 'sanzon' ? 0.74 : 0.33)).add(colour.r.mul(0.27)))
-      .mul(pool.mul(0.76).add(0.77));
+      .mul(spot.mul(0.76).add(0.94));
   }
-  return colour.mul(cast).mul(absorption).mul(lamp).add(mist.mul(sea));
+  return colour.mul(cast).mul(lamp);
 }

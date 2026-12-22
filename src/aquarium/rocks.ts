@@ -11,7 +11,7 @@ import {
   RepeatWrapping,
   Vector3,
 } from 'three/webgpu';
-import { attribute, normalWorld, positionLocal, texture, vec3 } from 'three/tsl';
+import { attribute, mix, normalWorld, positionLocal, smoothstep, texture, vec3 } from 'three/tsl';
 import { unitAt } from '../genome/hash';
 import type { N } from '../tsl';
 import { illuminate } from './light';
@@ -313,12 +313,19 @@ function mineral(rock: boolean) {
   const s = xy.mul(weights.z).add(xz.mul(weights.y)).add(zy.mul(weights.x));
   const base: N = attribute('mineral', 'vec3');
   const value = rock ? s.b.mul(1.32).add(0.37).mul(s.a.mul(-0.77).add(1)) : s.b.mul(0.66).add(0.66).add(s.a.mul(0.33));
+  const coat: N = texture(tile, (positionLocal as N).xy.add((positionLocal as N).z.mul(0.7)).mul(0.23)).b;
   const slope = vec3(
     xy.r.sub(0.5).mul(weights.z).add(xz.r.sub(0.5).mul(weights.y)),
     xy.g.sub(0.5).mul(weights.z).add(zy.g.sub(0.5).mul(weights.x)),
     zy.r.sub(0.5).mul(weights.x).add(xz.g.sub(0.5).mul(weights.y))
   );
-  mat.colorNode = illuminate(base.mul(value), n.add(slope.mul(rock ? 1.34 : 0.42)).normalize(), true);
+  // Coralline crust over bare limestone. Sand stays a mid grey: the lamp makes it white,
+  // and the ripples keep room to show.
+  const bare = smoothstep(0.44, 0.7, xy.b.mul(weights.z).add(xz.b.mul(weights.y)).add(zy.b.mul(weights.x)).mul(0.5).add(coat.mul(0.5)));
+  const albedo = rock
+    ? mix(base.mul(1.25), vec3(base.g.mul(3.4), base.g.mul(2.7), base.g.mul(1.95)), bare.mul(0.8))
+    : base.mul(vec3(0.66, 0.635, 0.58));
+  mat.colorNode = illuminate(albedo.mul(value), n.add(slope.mul(rock ? 1.34 : 0.42)).normalize(), true);
   mat.addEventListener('dispose', () => tile.dispose());
   return mat;
 }

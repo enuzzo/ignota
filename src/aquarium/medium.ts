@@ -1,0 +1,77 @@
+import { Loop, float, int, mix, smoothstep, uniform, vec3, vec4 } from 'three/tsl';
+import { camera } from '../render/stage';
+import { develop, setVeil } from '../render/pipeline';
+import type { Tier } from '../render/pacer';
+import type { N } from '../tsl';
+import type { Layout } from './catalog';
+import { waterTint } from './backdrop';
+import { irradiance } from './irradiance';
+import { lamp } from './light';
+import { pool } from './lamp';
+import { canopy } from './nature/canopy';
+import { night } from './nature/nocturne';
+
+const inverse = uniform(camera.projectionMatrixInverse),
+  world = uniform(camera.matrixWorld);
+const steps = uniform(4, 'int'),
+  wet = uniform(1);
+
+interface Water {
+  /** Share of light lost per decimetre, by channel. */
+  loss: [number, number, number];
+  /** Colour of the light the water sends to the lens. */
+  glow: [number, number, number];
+  /** Contrast of the shafts under the ripples. */
+  shafts: number;
+}
+const waters: Record<Layout, Water> = {
+  iwagumi: { loss: [0.05, 0.034, 0.03], glow: [0.72, 0.86, 0.93], shafts: 0.3 },
+  ryuboku: { loss: [0.052, 0.034, 0.04], glow: [0.66, 0.8, 0.7], shafts: 0.3 },
+  sanzon: { loss: [0.085, 0.058, 0.062], glow: [0.05, 0.13, 0.12], shafts: 0.55 },
+  reef: { loss: [0.12, 0.06, 0.044], glow: [0.012, 0.17, 0.36], shafts: 0.85 },
+};
+const nocturnal: Water = { loss: [0.1, 0.062, 0.05], glow: [0.06, 0.34, 0.55], shafts: 0.9 };
+
+// Water between the front pane and whatever a pixel shows, resolved once per
+// pixel after the scene. Fish, leaves, stone and the rear pane fade by the same
+// law, and overlapping blades of grass cost nothing extra.
+export function medium(layout: Layout) {
+  const { loss, glow, shafts } = night ? nocturnal : waters[layout];
+  const sigma = vec3(...loss);
+  develop((colour: N, at: N, distance: N) => {
+    const lens: N = (inverse as N).mul(vec4(at.x.mul(2).sub(1), at.y.mul(2).oneMinus(), 0.5, 1));
+    const ray: N = lens.xyz.div(lens.z.negate());
+    const eye: N = (world as N).mul(vec4(0, 0, 0, 1)).xyz;
+    const reach: N = (world as N).mul(vec4(ray.mul(distance), 0)).xyz.toVar();
+    // Clip the line of sight to the body of water.
+    const safe = reach.add(reach.sign().mul(1e-5)).add(1e-6);
+    const a = vec3(-6, -2.7, -2.5).sub(eye).div(safe),
+      b = vec3(6, 2.7, 2.5).sub(eye).div(safe);
+    const near = a.min(b),
+      far = a.max(b);
+    const enter = near.x.max(near.y).max(near.z).clamp(0, 1).toVar();
+    const leave = far.x.min(far.y).min(far.z).clamp(0, 1);
+    const share = leave.sub(enter).max(0).toVar();
+    const path = share.mul(reach.length()).toVar();
+    const light = float(0).toVar(),
+      weight = float(0).toVar();
+    Loop({ start: int(0), end: steps, type: 'int', condition: '<' }, ({ i }: { i: N }) => {
+      const s = float(i).add(0.5).div(float(steps));
+      const q: N = eye.add(reach.mul(enter.add(share.mul(s)))).toVar();
+      const beam = irradiance(q).sub(1).mul(shafts).add(1).max(0.05);
+      const open = canopy(q).mul(0.72).add(0.28);
+      const w = path.mul(s).mul(-0.06).exp();
+      light.addAssign(beam.mul(open).mul(pool(q)).mul(w));
+      weight.addAssign(w);
+    });
+    const through = sigma.mul(path).negate().exp();
+    const haze = waterTint(vec3(...glow)).mul(lamp).mul(light.div(weight));
+    const seen = colour.mul(through).add(haze.mul(float(1).sub(through)));
+    return mix(colour, seen, (wet as N).mul(smoothstep(0, 0.01, path)));
+  });
+  return (submerged: boolean, tier: Tier) => {
+    wet.value = submerged ? 0 : 1;
+    steps.value = tier === 'high' ? 4 : tier === 'medium' ? 3 : 2;
+    setVeil(submerged || tier === 'low' ? 0 : 0.07);
+  };
+}

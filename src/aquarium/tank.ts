@@ -23,6 +23,8 @@ import { makeSchool } from './school';
 import { skinsReady } from './specimen';
 import { makeShoal } from './shoal';
 import { glass, waterColumn } from './glass';
+import { medium } from './medium';
+import { room } from './room';
 import { filtration, fittings } from './filtration';
 import { screenOf } from './screens';
 import { setScreen } from './backdrop';
@@ -52,7 +54,7 @@ export async function aquarium() {
   const distance = fresh ? 42 : 15;
   const lighting = alien
     ? [
-        [new Vector3(0.185, 0.42, 0.79), new Vector3(0.042, 0.21, 0.37)],
+        [new Vector3(0.31, 0.62, 1.08), new Vector3(0.055, 0.25, 0.43)],
         [new Vector3(0.64, 0.36, 0.61), new Vector3(0.28, 0.14, 0.32)],
         [new Vector3(0.078, 0.16, 0.39), new Vector3(0.012, 0.064, 0.16)],
       ]
@@ -71,6 +73,8 @@ export async function aquarium() {
   if (!Number.isInteger(light) || !lighting[light]) light = 0;
   const seed = Number(query.get('spawn') ?? 4821) >>> 0;
   const rear = waterColumn(layout);
+  const water = medium(layout);
+  scene.add(room());
   const nature = fresh ? garden(layout) : null;
   const reef = nature ? null : makeCoral();
   if (nature) scene.add(nature.group);
@@ -241,7 +245,7 @@ export async function aquarium() {
   print.contrast.value = fresh ? 1.11 : 1.19;
   if (fresh) print.saturation.value = alien ? 1.035 : 0.894;
   print.black.value = fresh ? -0.009 : -0.017;
-  print.aberration.value = fresh ? 0.00021 : 0.00054;
+  print.aberration.value = fresh ? 0.00021 : 0.0003;
   const particles = suspension(seed, !fresh, flow, nature?.floor ?? rockHeight);
   window.addEventListener('resize', resize);
   document.addEventListener('visibilitychange', () => pacer.grace());
@@ -274,6 +278,7 @@ export async function aquarium() {
     particles.update(dt, seconds.value, pacer.state.tier);
     shadows(population);
     expose(pacer.state.tier);
+    water(pilot.active, pacer.state.tier);
     const samples = pacer.state.tier === 'high' ? 10 : pacer.state.tier === 'medium' ? 6 : 0;
     // Compile both faces of the moving surface and allocate the mirror while
     // the splash still covers the stage. A first drag must never do this work.
