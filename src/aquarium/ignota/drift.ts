@@ -90,6 +90,8 @@ export interface Drifter extends Living {
   roam: number;
   /** Its mean speed. Most of it is spent against its own weight, so it never climbs out of its station. */
   coast: number;
+  /** Taken out of the tank by its owner. */
+  absent?: boolean;
 }
 
 /** The water that carries them: velocity in decimetres per second. */

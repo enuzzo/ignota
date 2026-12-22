@@ -179,6 +179,50 @@ async function exercise(backend, touch) {
     assert.equal(new URL(page.url()).hash, '#100405');
     await travel('#enter-tank', 'tank', 'Ryuboku');
   };
+  // The whole of stocking: a mix, live, that the link carries; emptying, its undo, and the way back home.
+  const stocking = async () => {
+    await go('?aquarium&scape=ryuboku');
+    await ready('tank');
+    await page.evaluate(() => (window.staying = true));
+    const card = (id) => `#shelf [data-id=${id}] `;
+    const count = (id) => page.locator(card(id) + 'output').textContent();
+    const query = () => new URL(page.url()).searchParams;
+    const here = (test) => page.waitForFunction(`(${test})(__ignota.school.census())`);
+    await click('#fish-control');
+    await legible('#shelf .cap', '#feed', '#waterline', '#places');
+    const before = Number(await count('rummy'));
+    await click('#empty-tank');
+    assert.equal(query().get('pop'), '');
+    assert.equal(query().get('shrimp') + query().get('snails') + query().get('stock'), '00');
+    await here('(c) => !Object.keys(c).length');
+    await click('#empty-tank');
+    assert.equal(Number(await count('rummy')), before);
+    assert(!query().has('pop'));
+    await click('#empty-tank');
+    for (const id of ['discus', 'danio', 'danio', 'oto']) await click(card(id) + '.portrait');
+    await click(card('oto') + '.less');
+    await here('(c) => c.discus === 2 && c.danio === 16 && !c.oto');
+    assert.equal(query().get('pop'), 'discus:2,danio:16');
+    // The button is there only where somebody eats.
+    if (await page.locator('#feed').isVisible()) for (let i = 0; i < 3; i++) await click('#feed');
+    const heard = await page.locator('#sound').getAttribute('aria-pressed');
+    await click('#sound');
+    await page.waitForFunction((was) => document.querySelector('#sound').getAttribute('aria-pressed') !== was, heard);
+    assert(await page.evaluate(() => window.staying), 'stocking must not reload the page');
+    await page.reload();
+    await ready('tank');
+    await here('(c) => c.discus === 2 && c.danio === 16');
+    await click('#fish-control');
+    await click('#own-community');
+    await here('(c) => c.angel > 0 && !c.discus');
+    assert(!query().has('pop'));
+    // An emptied tank stays empty, and opens with the shelf.
+    await click('#empty-tank');
+    await page.reload();
+    await ready('tank');
+    await page.locator('#shelf.vacant').waitFor();
+    await click('#own-community');
+  };
   const drag = async (sx, sy, x, y) => {
     await page.mouse.move(sx, sy);
     await page.mouse.down();
@@ -227,9 +271,13 @@ async function exercise(backend, touch) {
       for (const [width, height] of sizes) {
         await page.setViewportSize({ width, height });
         await wait(120);
-        await legible('#places', '#dock', '#waterline');
+        await legible('#places', '#dock', '#waterline', '#feed');
+        await click('#fish-control');
+        await legible('#places', '#shelf .cap', '#waterline', '#feed');
+        await click('#fish-control');
       }
       await page.setViewportSize(viewport);
+      await stocking();
       await go('?aquarium&scape=ryuboku&focus=crystal-red&fish=0');
       await ready('tank');
       await mode('orbit');
@@ -249,7 +297,7 @@ async function exercise(backend, touch) {
     for (const [width, height] of [[1440, 900], [1920, 1080], [1024, 768], [1280, 600]]) {
       await page.setViewportSize({ width, height });
       await wait(120);
-      await legible('#places', '#dock', '#waterline', '#tank-name');
+      await legible('#places', '#dock', '#waterline', '#tank-name', '#feed');
     }
     await go('?biome=aquatic#100405');
     await ready('specimen');
@@ -368,13 +416,10 @@ async function exercise(backend, touch) {
     assert.equal(new URL(page.url()).searchParams.get('focus'), 'crystal-red');
     assert.equal(await page.evaluate(() => window.__ignota.view.moving?.kind), 'shrimp');
     await click('#fish-control');
-    await click('#stock-shrimp button:last-child');
-    assert.equal(await page.locator('#stock-shrimp output').textContent(), '9');
-    await click('#stock-shrimp button:first-child');
-    assert.equal(new URL(page.url()).searchParams.get('individual'), '2');
+    await click('#shelf [data-id=shrimp] .portrait');
+    assert.equal(await page.locator('#shelf [data-id=shrimp] output').textContent(), '12');
+    assert.equal(new URL(page.url()).searchParams.get('shrimp'), '12');
     await click('#fish-control');
-    await click('#stock-snails button:first-child');
-    assert.equal(new URL(page.url()).searchParams.get('focus'), 'planorbella');
     await key('0');
     await click('#index-control');
     await library('atlas', 56);
@@ -408,17 +453,13 @@ async function exercise(backend, touch) {
     await click('.print[data-id=species-angel]');
     await page.waitForURL(/species=angel/);
     await ready('tank');
-    await click('#fish-control');
-    await page.selectOption('#species', 'cory');
-    await page.waitForURL(/species=cory/);
-    await ready('tank');
-    assert.equal(await page.evaluate(() => __ignota.view.tracking?.specimen?.id), 'cory');
+    await stocking();
     await go('?aquarium&scape=reef&fish=0&stock=&view=orbit');
     await ready('tank');
     await click('#camera-menu');
     assert(await page.locator('[data-mode=pov]').isDisabled());
     await click('#camera-menu');
-    assert.equal(await page.locator('#stock-shrimp, #stock-snails').count(), 0);
+    assert.equal(await page.locator('#shelf :is([data-id=shrimp], [data-id=snails])').count(), 0);
     await key('f');
     await mode('orbit');
     await key('v');

@@ -60,6 +60,7 @@ export function library(url: URL, start: Page, show?: (plate?: Plate) => void, a
   function choose(id: Layout, plate?: Plate, evolved = false) {
     if (plate?.species) {
       const dest = changeLayout(url,planted(id) && planted(layout) ? layout : id,false);
+      dest.searchParams.delete('pop');
       dest.searchParams.set('species',plate.species);
       dest.searchParams.set('fish','1');
       dest.searchParams.set('follow','1');
@@ -70,7 +71,7 @@ export function library(url: URL, start: Page, show?: (plate?: Plate) => void, a
     const absent=plate?.micro && url.searchParams.get(plate.micro)==='0';
     const ownFish = plate?.section === 'fish';
     const nocturnal = !ownFish && (plate ? alien && planted(id) : evolved);
-    if (id === layout && nocturnal === alien && show && !absent && !(ownFish && url.searchParams.has('species')) && !(plate?.section === 'fish' && url.searchParams.get('fish') === '0')) {
+    if (id === layout && nocturnal === alien && show && !absent && !(ownFish && (url.searchParams.has('species') || url.searchParams.has('pop'))) && !(plate?.section === 'fish' && url.searchParams.get('fish') === '0')) {
       panel.close();
       show(plate);
       return;
@@ -79,7 +80,7 @@ export function library(url: URL, start: Page, show?: (plate?: Plate) => void, a
     // Inspecting a plate is a visit. It should never stock a user's
     // empty tank or change a saved choice of light or population.
     if (plate) {
-      if(ownFish) dest.searchParams.delete('species');
+      if(ownFish) for (const field of ['species','pop']) dest.searchParams.delete(field);
       if(plate.micro&&dest.searchParams.get(plate.micro)==='0')dest.searchParams.set(plate.micro,'1');
       if (plate.at||plate.micro) dest.searchParams.set('focus', plate.id);
       else {

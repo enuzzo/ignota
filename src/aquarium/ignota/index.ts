@@ -138,7 +138,7 @@ export async function inhabit(realm: Realm, seed: number) {
     },
     update(dt: number, count: number, tier: Tier, camera: PerspectiveCamera, gap?: (x: number, y: number, z: number, r: number) => number, touched?: Group) {
       time += dt;
-      drifters.forEach((a, i) => (a.group.visible = i < count));
+      drifters.forEach((a, i) => (a.group.visible = i < count && !a.absent));
       advance(drifters, dt, time, current, gap);
       colonies.forEach((a, i) => {
         a.pose.time += dt;

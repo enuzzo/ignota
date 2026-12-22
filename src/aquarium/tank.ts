@@ -1,4 +1,4 @@
-import { communityStock, defaultCount, strain } from './species';
+import { communityStock, defaultCount, freshwater, marine, strain } from './species';
 import { Relief } from './nature/field';
 import { nocturne } from './nature/nocturne';
 import { type BufferGeometry, Group, Mesh, NeutralToneMapping, Vector2, Vector3 } from 'three/webgpu';
@@ -16,10 +16,13 @@ import { skylight } from './nature/canopy';
 import { rockHeight, makeRocks } from './rocks';
 import { makeCoral, coralDetail } from './coral';
 import { inhabitant } from './residents';
-import { layoutOf, natural, planted, readStock, tankURL } from './catalog';
+import { layoutOf, natural, planted, readStock, saveTank, tankURL } from './catalog';
 import { garden } from './nature/garden';
-import { stream, swims } from './nature/stream';
-import { readPopulation, type Population } from './population';
+import { stream } from './nature/stream';
+import { headcount, readPopulation, type Population } from './population';
+import { communityOf, stocking, tetras, type Resident } from './stocking';
+import { inside as underwater, pour } from './sound';
+import { toHash, type Genome } from '../genome/genome';
 import { makeSchool } from './school';
 import { skinsReady } from './specimen';
 import { makeShoal } from './shoal';
@@ -107,7 +110,11 @@ export async function aquarium() {
   const flow = pump(substrate, !fresh);
   const chosen=strain(query);
   // A tank its owner has stocked holds exactly that, and nothing else that swims.
-  const people = realm ? undefined : readPopulation(query, swims);
+  const known = (id: string) =>
+    life ? life.drifters.some((d) => toHash(d.genome).slice(1) === id)
+    : layout === 'reef' ? marine.some((f) => f.id === id)
+    : tetras.some(([tetra]) => tetra === id) || (!alien && freshwater.some((f) => f.id === id));
+  const people = readPopulation(query, known);
   const pelagic=!people && !fresh && !realm && query.get('species')==='pelagic';
   if (!chosen && !pelagic) query.delete('species');
   const shoal = fresh || realm || chosen || people ? { group: new Group(), fish: [] as Animal[], update: () => {}, dismissed: true, dismiss: () => {} } : makeShoal(seed);
@@ -125,9 +132,17 @@ export async function aquarium() {
   const school=life ? { group:life.water, fish:life.drifters as Animal[], update:() => {} } : community();
   if (!life || residentGenes.length) await skinsReady();
   const initial = life ? life.drifters.length : defaultCount[layout];
-  let count = Math.max(0, Math.min(life?.drifters.length ?? 300, Math.floor(Number(query.get('fish') ?? initial) || 0)));
-  const residents = residentGenes.map((g, i) => inhabitant(g, i, nature?.terrain));
-  const large = [...shoal.fish, ...residents];
+  let count = people ? headcount(people) : Math.max(0, Math.min(life?.drifters.length ?? 300, Math.floor(Number(query.get('fish') ?? initial) || 0)));
+  if (life) {
+    const left: Population = { ...people };
+    life.drifters.forEach((d, i) => {
+      const id = toHash(d.genome).slice(1);
+      d.absent = people ? !(left[id]-- > 0) : i >= count;
+    });
+    count = life.drifters.length;
+  }
+  const residents: (Resident & ReturnType<typeof inhabitant>)[] = residentGenes.map((g, i) => inhabitant(g, i, nature?.terrain));
+  const large: Animal[] = [...shoal.fish, ...residents];
   built('bodies');
   lamp.value.copy(lighting[0][0]);
   sea.value.copy(lighting[0][1]);
@@ -152,6 +167,7 @@ export async function aquarium() {
     () => population,
     (a, inside, manual, plate) => {
       ui.select(a, inside, manual, plate);
+      underwater(!!inside);
       if (plate?.micro && view.moving) query.set('individual', String(view.moving.index + 1));
       else query.delete('individual');
       if (plate) query.set('focus', plate.id);
@@ -203,7 +219,10 @@ export async function aquarium() {
       return;
     }
     if (plate.at) view.examine(...plate.at, plate);
-    else if (count > 0) view.follow(school.fish[0]);
+    else {
+      const fish = school.fish.find((f) => f.group.visible);
+      if (fish) view.follow(fish);
+    }
   }
   const tour = [
     () => view.reset(),
@@ -214,25 +233,52 @@ export async function aquarium() {
       else view.reset();
     },
     () => {
-      if (residents.length) view.follow(residents[0]);
-      else if (life) view.follow(life.drifters[1]);
-      else if (fresh && count > 1) view.follow(school.fish[Math.floor(count * 0.47)]);
+      const company = residents.filter((r) => !r.absent), others = school.fish.filter((f) => f.group.visible);
+      if (company.length) view.follow(company[0]);
+      else if (life && others.length) view.follow(others[Math.min(1, others.length - 1)]);
+      else if (fresh && others.length > 1) view.follow(others[Math.floor(others.length * 0.47)]);
       else if (fresh) view.reset();
       else view.examine(-2.7, -1.33, 0.65, 1.45);
     },
   ];
+  /** Live: who swims in this tank from now on. */
+  async function restock(next: Population) {
+    if (!('stock' in school)) {
+      // The old link to a shoal of the studio's own fish knows no other company.
+      saveTank(url);
+      location.replace(url);
+      return;
+    }
+    shoal.dismiss();
+    count = headcount(next);
+    await school.stock(next, view.tracking);
+  }
+  /** One more animal of the studio, without leaving the page. */
+  function welcome(genome: Genome) {
+    const r = inhabitant(genome, residents.length, nature?.terrain);
+    r.group.traverse((o) => o.layers.enable(3));
+    residents.push(r);
+    large.push(r);
+    population.push(r);
+    scene.add(r.group);
+    pacer.grace();
+    return r;
+  }
+  const stock = stocking({
+    query,
+    swimmers: people ?? (chosen ? { [chosen.id]: count } : life ? {} : pelagic ? { pelagic: count } : communityOf(layout, alien, Math.max(0, count - shoal.fish.length))),
+    pelagic: layout === 'reef' && !alien ? 6 : 0,
+    residents,
+    drifters: life?.drifters,
+    grazers,
+    restock: (next) => void restock(next),
+    welcome,
+  });
   const ui = controls(
     url,
     view,
-    residents,
     () => pacer,
-    count,
     light,
-    (n) => {
-      count = n;
-      if (view.tracking && !residents.some((r) => r === view.tracking) && population.indexOf(view.tracking) >= count)
-        view.reset();
-    },
     changeTier,
     (i) => (light = i),
     (on) => {
@@ -243,9 +289,24 @@ export async function aquarium() {
       history.replaceState(null, '', url);
     },
     show,
-    grazers,
-    life?.drifters.length
+    {
+      ...stock,
+      write(next) {
+        stock.write(next);
+        // A fish that leaves releases the view by itself, a grazer does not.
+        const watched = view.moving;
+        if (watched && (watched.kind === 'shrimp' || watched.kind === 'snails') && watched.index >= (next[watched.kind] ?? 0))
+          view.reset();
+      },
+    },
+    () => feed()
   );
+  // Food is offered only where somebody knows how to eat it.
+  const eaters = [school, life].filter((place) => place && 'feed' in place) as unknown as { feed(): void }[];
+  function feed() {
+    for (const place of eaters) place.feed();
+  }
+  document.getElementById('feed')!.hidden = !eaters.length;
   const perspective = query.get('view');
   const focal = findPlate(query.get('focus'));
   if (!query.has('tour') && (focal?.layout === layout || (focal?.micro && grazers))) {
@@ -282,7 +343,7 @@ export async function aquarium() {
     }
     view.navigate(dt);
     const pilot = view.pilot;
-    for (const r of residents) r.update(dt, pilot);
+    for (const r of residents) if (!r.absent) r.update(dt, pilot);
     if (!shoal.dismissed) shoal.fish.forEach((a, i) => (a.group.visible = i < count));
     shoal.update(dt, residents, pilot);
     grazers?.advance(dt);
@@ -314,12 +375,7 @@ export async function aquarium() {
     if (!debug.hidden) debug.textContent = pacer.state.fps.toFixed(1) + ' fps ' + pacer.state.tier;
     requestAnimationFrame(frame);
   }
-  /** Live: who swims in this tank from now on. Resolves when every species is ready to be let in. */
-  async function restock(population: Population) {
-    if (!('stock' in school)) return;
-    shoal.dismiss();
-    await school.stock(population, view.tracking);
-  }
+  pour(layout, alien);
   built('camera');
   frame(performance.now());
   if (board) view.dive();
@@ -346,6 +402,8 @@ export async function aquarium() {
       school,
       restock,
       residents,
+      stock,
+      feed,
       nature,
       life,
       grazers,

@@ -3,12 +3,12 @@
   --drawer: calc(100vw - var(--rail) - var(--edge) - 20px);
 }
 :is(#waterline, #whole, #dock) { color: #faf8ee; background: #080f18e6; border: 1px solid #cbecff42; }
-#animal, #population, #extras { position: fixed; color: #faf8ee; background: #080f18eb; border: 1px solid #cbecff42; }
+#animal, #extras { position: fixed; color: #faf8ee; background: #080f18eb; border: 1px solid #cbecff42; }
 :is(#places, #tank-name, #waterline, #dock, #animal) { transition: opacity .6s; }
 .immersed :is(#places, #tank-name, #waterline, #dock, #animal) { opacity: 0; pointer-events: none; }
 .immersed :is(#places, #waterline, #dock, #animal) * { pointer-events: none; }
 .submerged :is(#places, #tank-name, #waterline, #dock) { display: none; }
-:is(#waterline, #animal, #population, #extras) svg {
+:is(#waterline, #animal, #extras) svg {
   width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.55; stroke-linecap: round; stroke-linejoin: round;
 }
 
@@ -38,7 +38,7 @@
 
 /* What you can do here: one rail, as beside a specimen. */
 #waterline {
-  position: fixed; z-index: 2; right: var(--edge); top: calc(50% - 160px); width: var(--rail);
+  position: fixed; z-index: 2; right: var(--edge); top: calc(50% - 190px); width: var(--rail);
   display: flex; flex-direction: column;
 }
 #waterline button:not([hidden]) {
@@ -47,12 +47,12 @@
 #waterline span { font: 11px/1 var(--mono); }
 #waterline #whole { position: absolute; left: -1px; top: calc(100% + 8px); width: var(--rail); }
 #waterline button[aria-expanded=true] { background: #ff784333; }
-#waterline button[aria-expanded=true], .aquarium :is(#population, #optics, #extras, #animal) button[aria-pressed=true] { color: #ffa384; }
-@media (hover: hover) { :is(#waterline, #population, #optics, #extras, #animal) button:not(:disabled):hover { color: #ffa384; } }
-#population button, #animal:not([hidden]) {
+#waterline button[aria-expanded=true], .aquarium :is(#optics, #extras, #animal) button[aria-pressed=true] { color: #ffa384; }
+@media (hover: hover) { :is(#waterline, #optics, #extras, #animal) button:not(:disabled):hover { color: #ffa384; } }
+#animal:not([hidden]) {
   display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; gap: 8px;
 }
-#animal em, #population button:not(:has(svg)) { font: italic 22px var(--serif); }
+#animal em { font: italic 22px var(--serif); }
 #animal {
   left: 50%; transform: translateX(-50%); z-index: 1; align-items: center; white-space: nowrap;
   top: calc(max(var(--door), env(safe-area-inset-top)) + 54px);
@@ -60,27 +60,18 @@
 .submerged #animal { top: max(14px, env(safe-area-inset-top)); }
 
 /* Drawers open beside the rail. */
-:is(#population, #optics, #extras) {
+:is(#optics, #extras) {
   right: calc(var(--edge) + var(--rail) + 8px); top: 50%; transform: translateY(-50%); max-height: calc(100dvh - 24px);
 }
 #extras:not([hidden]) { display: flex; flex-direction: column; padding: 4px 0; z-index: 3; }
 #extras button { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 20px 0 16px; font: 13px var(--mono); }
-#population { font-size: 12px; }
-#population {
-  width: min(325px, var(--drawer));
-  padding: 14px 16px 6px; border-radius: 4px; overflow: auto;
-  overscroll-behavior: contain; touch-action: pan-y; z-index: 3;
-}
-#population > div { display: flex; justify-content: space-between; align-items: center; }
-#population span, #population label { font-size: 11px; text-transform: uppercase; letter-spacing: .16em; margin-right: auto; }
-#population output { color: #b1c9d1; }
-#population #tiers { margin: 8px 0; border: 1px solid #ffffff30; }
-#population #tiers button { flex: 1; font: 12px var(--mono); }
-#population #tiers button[aria-pressed=true] { background: #ff784328; }
-#population #quantity { margin: 2px -8px 9px; }
-#population input { width: 100%; accent-color: #ff845f; min-width: 0; height: 38px; touch-action: none; }
-#population #stock { border-bottom: 1px solid #fff3; }
-#population button:disabled { opacity: .3; }
+#quality { padding: 10px 16px 8px; border-top: 1px solid #fff3; }
+#quality > div { display: flex; justify-content: space-between; align-items: center; }
+#quality :is(span, output) { font: 11px var(--mono); }
+#quality output { color: #b1c9d1; }
+#quality #tiers { margin: 8px 0 0; border: 1px solid #ffffff30; }
+#extras #tiers button { flex: 1; justify-content: center; min-height: 44px; padding: 0 9px; font-size: 12px; }
+#extras #tiers button[aria-pressed=true] { background: #ff784328; }
 .aquarium #debug { top: 8px; bottom: auto; left: 8px; pointer-events: none; }
 #animal { padding: 0 6px; }
 #animal button:not([hidden]) { display:flex; align-items:center; justify-content:center; gap:10px; padding:0 10px; min-height:44px; min-width:44px; }
@@ -126,19 +117,6 @@
 .submerged #stage canvas.looking { cursor:grabbing !important; }
 .submerged #animal em { max-width:calc(100vw - 222px); }
 #animal button[aria-expanded=true] { color:#ff916b; }
-#population .grazer { border-top: 1px solid #fff2; margin-right: -8px; }
-#population .grazer button:first-child { flex:1; justify-content:flex-start; padding-left: 0; }
-#population .grazer button:first-child svg { width:23px; height:23px; }
-#population .grazer span { letter-spacing:.108em; }
-#population .grazer output { min-width:23px; text-align:center; }
-#population #stock-snails { border-bottom:1px solid #fff2; margin-bottom:13px; }
-
-#population #species {
-  width: 100%; min-height: 40px; margin: 0 0 12px; padding: 0 8px;
-  color-scheme: dark; background: #0c1921; color: inherit;
-  border: 1px solid #ffffff40; border-radius: 4px; font: italic 18px var(--serif);
-}
-
 @media (max-width: 1000px) {
   #tank-name { left: 24px; right: auto; top: 58px; font-size: 40px; }
 }

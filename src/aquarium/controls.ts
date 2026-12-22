@@ -1,24 +1,20 @@
-import { freshwater, marine } from './species';
 import './controls.css';
-import { label, planOf, toHash } from '../genome/genome';
-import { category, draw } from '../genome/collection';
-import { specimenName } from '../genome/names';
+import { label } from '../genome/genome';
 import type { Pacer, Tier } from '../render/pacer';
 import {
-  layoutOf, layouts, natural, photograph, places, saveTank, slots, specimenURL, tankName, twinOf, visit,
+  layoutOf, layouts, natural, photograph, places, saveTank, specimenURL, tankName, twinOf, visit,
 } from './catalog';
-import { limits, type colony } from './grazers/colony';
 import { library } from './atlas';
 import { fishNames, type Plate } from './plates';
+import { shelf } from './shelf';
+import { listen, watch } from './sound';
+import { nameOf } from './stocking';
 import { setScreen } from './backdrop';
 import { screenNames, screenOf, screens, type Screen } from './screens';
+import type { Population } from './population';
 import type { Animal, viewfinder } from './view';
 
 const icons = {
-  shrimp:
-    'M17 5c-6-2-14 0-14 6s6 6 9 5c3-1 4 0 5 3l-6 .7 1-3.7M3 11l12-1 3-4.9-6 .1M8 5.1l1 5m-3-3.6 1.1 4.2M17 6c3-3 5-2 5-2m-6 5c3-1 5 0 6 1m-10 .4-1 2.2m-1.9-2.2-1 2.2M14.3 6.7h.2',
-  snails:
-    'M13 16c3-6-2-13-8-9-4 3-2 9 2 9 5 0 4-7 .9-6-1.6.6-1.4 2.6-.1 2.8M6 16l-4 2v1h18c3-2 1-5-.1-6.2l1.3-4m-7.6 7L17 13l-.8-3.6M21 9h.1M16.2 9h.1',
   cube: 'M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10',
   compass: 'M12 2v3m0 14v3M2 12h3m14 0h3M21 12a9 9 0 1 0-18 0 9 9 0 0 0 18 0ZM8 16l2-6 6-2-2 6z',
   adjust: 'M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0M17 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0',
@@ -37,9 +33,11 @@ const icons = {
   next: 'M5 6h3c4 0 4 12 9 12h3m-3-3 3 3-3 3M5 18h3l2-2m4-8 2-2h4m-3-3 3 3-3 3',
   link: 'M10 14a4 4 0 0 0 6 0l4-4a4 4 0 0 0-6-6l-2 2m2 4a4 4 0 0 0-6 0l-4 4a4 4 0 1 0 6 6l2-2',
   check: 'M4 12l5 5L20 6',
+  feed: 'M8 3h8M9 3c0 3-3 4-3 7a6 6 0 0 0 12 0c0-3-3-4-3-7M8 20h.1M12 19h.1M16 20h.1M10 22h.1M14 22h.1',
+  sound: 'M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6m2-9a8 8 0 0 1 0 12',
+  silence: 'M4 9v6h4l5 4V5L8 9zM16 9l6 6m0-6-6 6',
   minus: 'M6 12h12',
   plus: 'M6 12h12M12 6v12',
-  close: 'M6 6l12 12M6 18 18 6',
   explore: 'M6 4v16l13-8z',
   stop: 'M8 5v14m8-14v14',
 };
@@ -47,27 +45,27 @@ const svg = (key: keyof typeof icons) => `<svg viewBox="0 0 24 24" aria-hidden="
 const it = navigator.language.startsWith('it');
 const tr = (en: string, italian: string) => (it ? italian : en);
 const nocturnalFish = { cardinal: 'Ignota selene', rummy: 'Ignota nemea', ember: 'Ignota vespera' };
-const id = (g: Animal['genome']) => toHash(g).slice(1);
 
 export function controls(
   url: URL,
   view: ReturnType<typeof viewfinder>,
-  residents: Animal[],
   pacer: () => Pacer,
-  count: number,
   lights: number,
-  setCount: (n: number) => void,
   setTier: (tier: Tier | 'auto') => void,
   illuminate: (i: number) => void,
   tour: (active: boolean) => void,
   show: (p?: Plate) => void,
-  grazers?: ReturnType<typeof colony>,
-  most = 300
+  stocking: Omit<Parameters<typeof shelf>[0], 'write'> & {
+    write: (next: Population) => void;
+    /** Whether any fish is left to follow or to ride. */
+    fish: () => boolean;
+  },
+  feed: () => void
 ) {
   const q = url.searchParams;
   const species = q.has('alien') ? nocturnalFish : fishNames;
   const name = (a: Animal) =>
-    typeof a.kind === 'string' ? a.specimen?.name ?? species[a.kind] : specimenName(a.genome, planOf(a.genome), category(a.genome));
+    typeof a.kind === 'string' ? a.specimen?.name ?? species[a.kind] : nameOf(a.genome);
   const bar = document.createElement('nav');
   bar.id = 'waterline';
   bar.setAttribute('aria-label', tr('Tools', 'Strumenti'));
@@ -108,10 +106,16 @@ export function controls(
     dock.append(b);
   }
   document.body.append(top, sign, bar, dock);
-  const panel = document.createElement('section');
-  panel.id = 'population';
-  panel.hidden = true;
-  document.body.append(panel);
+  const animals = shelf({
+    ...stocking,
+    write(next) {
+      toggle(false);
+      stocking.write(next);
+      history.replaceState(null, '', url);
+      saveTank(url);
+    },
+  });
+  const panel = animals.root;
   const optics = document.createElement('section');
   optics.id = 'optics';
   optics.hidden = true;
@@ -150,13 +154,13 @@ export function controls(
     open(false);
     library(url, page, show);
   }
-  const pop = tool('fish', tr('Fish', 'Pesci'), tr('Population and quality', 'Popolazione e qualità'), () => open(!!panel.hidden));
+  const pop = tool('fish', tr('Fish', 'Pesci'), tr('Choose the animals', 'Scegli gli animali'), () => open(!!panel.hidden));
   pop.id = 'fish-control';
   pop.setAttribute('aria-controls', panel.id);
   function open(on: boolean) {
     if (on) cameraMenu(false);
     more(false);
-    panel.hidden = !on;
+    animals.show(on);
     pop.setAttribute('aria-expanded', String(on));
   }
   const enter = () => {
@@ -168,7 +172,7 @@ export function controls(
   lens.id = 'camera-menu';
   lens.setAttribute('aria-controls', optics.id);
   const rideLabel = tr('Fish view (F)', 'Occhi del pesce (F)');
-  let shoalless = false;
+  const shoalless = () => !stocking.fish();
   const days = ['light', 'dusk', 'night'] as const;
   const lamp = tr('Light', 'Luce');
   const sun = tool(days[lights], lamp, lamp, () => {
@@ -178,6 +182,14 @@ export function controls(
     edit('light', String(lights));
   });
   sun.id = 'lamp';
+  const voice = tr('Sound', 'Suono');
+  const speaker = tool('silence', voice, voice, () => listen(speaker.getAttribute('aria-pressed') !== 'true'));
+  speaker.id = 'sound';
+  speaker.dataset.sound = '';
+  watch((on) => {
+    speaker.innerHTML = svg(on ? 'sound' : 'silence') + '<span>' + voice + '</span>';
+    speaker.setAttribute('aria-pressed', String(on));
+  });
   const atlas = tool('leaf', tr('Index', 'Indice'), tr('Natural history', 'Indice naturale'), () => browse('atlas'));
   atlas.id = 'index-control';
   const rest = tool('more', tr('More', 'Altro'), tr('More', 'Altro'), () => more(!!extras.hidden));
@@ -196,7 +208,9 @@ export function controls(
   const play = action('explore', tr('Tour', 'Esplora'), () => toggle(!playing), extras);
   play.id = 'tour';
   function toggle(on: boolean) {
+    if (on === playing) return;
     playing = on;
+    document.body.classList.toggle('touring', on);
     tour(on);
     play.setAttribute('aria-pressed', String(on));
     word(play, on ? 'stop' : 'explore');
@@ -231,6 +245,9 @@ export function controls(
   word(play, 'explore');
   word(link, 'link');
   word(expand, 'full');
+  const pinch = action('feed', tr('Feed', 'Dai da mangiare'), feed, document.body);
+  pinch.id = 'feed';
+  pinch.innerHTML += '<span>' + tr('Feed', 'Cibo') + '</span>';
   const tag = document.createElement('div');
   document.body.append(tag);
   const caption = action(
@@ -269,7 +286,7 @@ export function controls(
     if (mode === 'free') view.explore();
     if (mode === 'pov' && view.mode !== 'pov') {
       if (view.pilot.free) view.surface();
-      if (!shoalless) view.dive();
+      if (!shoalless()) view.dive();
     }
   }
   const modes = document.createElement('div');
@@ -354,7 +371,7 @@ export function controls(
   function reflectMode() {
     for (const el of modes.querySelectorAll('button')) {
       el.setAttribute('aria-pressed', String(el.dataset.mode === view.mode));
-      if (el.dataset.mode === 'pov') el.disabled = shoalless;
+      if (el.dataset.mode === 'pov') el.disabled = shoalless();
     }
     scale.value = (view.pilot.active ? view.pilot.power : view.zoom).toFixed(1) + '×';
   }
@@ -406,108 +423,13 @@ export function controls(
     caption.innerHTML = (inside ? svg('back') : '') + '<em>' + name(a) + '</em>' + (natural || inside ? '' : svg('next'));
   }
 
-  const title = most < 300 ? tr('Animals', 'Animali') : tr('Fish', 'Pesci'),
-    quality = tr('Quality', 'Qualità');
-  panel.innerHTML = `<div><label for="fish-count">${title}</label><output id="total"></output></div>
-    <div id="quantity"><input type="range" id="fish-count" min="0" max="${most}" step="1"></div>
-    <div><span>${quality}</span><output id="rate"></output></div>
-    <div id="tiers" role="group" aria-label="${quality}"></div>
-    <div id="stock"><span>Aquatica</span></div>`;
-  if(!q.has('alien')) {
-    const picker=document.createElement('select');
-    picker.id='species';
-    picker.setAttribute('aria-label',tr('Fish species','Specie di pesce'));
-    picker.add(new Option(tr('Mixed school','Branco misto'),''));
-    for(const f of scape==='reef'?marine:freshwater) picker.add(new Option(it?f.common:f.name,f.id));
-    if(scape==='reef') picker.add(new Option('Ignota spp.','pelagic'));
-    picker.value=q.get('species') ?? '';
-    picker.onchange=()=>{
-      const tracked = Number(q.get('follow'));
-      for (const key of ['follow','pov','focus','tour','individual']) q.delete(key);
-      if (tracked > 0 && tracked <= count) q.set('follow',String(tracked));
-      if(picker.value) q.set('species',picker.value);
-      else q.delete('species');
-      saveTank(url);
-      location.replace(url);
-    };
-    panel.prepend(picker);
-  }
-  const input = panel.querySelector('input')!;
-  const total = panel.querySelector<HTMLElement>('#total')!;
-  function amount(n: number) {
-    count = Math.min(most, Math.max(0, n));
-    shoalless = count === 0 && !residents.some((r) => r.genome.plan.pisces);
-    total.textContent = count + ' / ' + most;
-    input.value = String(count);
-    setCount(count);
-  }
-  amount(count);
-  const change = (n: number) => {
-    amount(n);
-    edit('fish', String(count));
-  };
-  input.oninput = () => change(input.valueAsNumber);
-  const row = input.parentElement!;
-  row.prepend(action('minus', tr('Remove a fish', 'Togli un pesce'), () => change(count - 1), row));
-  action('plus', tr('Add a fish', 'Aggiungi un pesce'), () => change(count + 1), row);
-  if (grazers) {
-    let previous = row;
-    for (const kind of ['shrimp', 'snails'] as const) {
-      const shrimp = kind === 'shrimp';
-      const group = document.createElement('div');
-      group.id = 'stock-' + kind;
-      group.className = 'grazer';
-      previous.after(group);
-      previous = group;
-      const label = shrimp ? tr('Shrimp', 'Gamberetti') : tr('Snails', 'Chiocciole');
-      const focus = action(
-        kind,
-        tr('Find', 'Trova') + ' ' + label.toLowerCase(),
-        () => {
-          const selected = view.moving;
-          const i = selected?.kind === kind ? (selected.index + 1) % grazers.count(kind) : 0;
-          const o = grazers.get(kind, i);
-          if (!o) return;
-          toggle(false);
-          open(false);
-          view.inspect(o);
-        },
-        group
-      );
-      focus.innerHTML += '<span>' + label + '</span>';
-      const refresh = () => {
-        const n = grazers.count(kind);
-        focus.disabled = minus.disabled = n === 0;
-        plus.disabled = n === limits[kind];
-        display.textContent = String(n);
-        q.set(kind, String(n));
-      };
-      function set(increment: number) {
-        if (!grazers) return;
-        grazers.change(kind, grazers.count(kind) + increment);
-        refresh();
-        if (view.moving?.kind === kind && view.moving.index >= grazers.count(kind)) view.reset();
-        edit(kind, String(grazers.count(kind)));
-      }
-      const minus = action(
-        'minus',
-        shrimp ? tr('Remove a shrimp', 'Togli un gamberetto') : tr('Remove a snail', 'Togli una chiocciola'),
-        () => set(-1),
-        group
-      );
-      const display = document.createElement('output');
-      display.setAttribute('aria-label', label);
-      group.append(display);
-      const plus = action(
-        'plus',
-        shrimp ? tr('Add a shrimp', 'Aggiungi un gamberetto') : tr('Add a snail', 'Aggiungi una chiocciola'),
-        () => set(1),
-        group
-      );
-      refresh();
-    }
-  }
-  const tierBox = panel.querySelector<HTMLElement>('#tiers')!;
+  const quality = tr('Quality', 'Qualità');
+  const picture = document.createElement('div');
+  picture.id = 'quality';
+  picture.innerHTML = `<div><span>${quality}</span><output id="rate"></output></div>
+    <div id="tiers" role="group" aria-label="${quality}"></div>`;
+  extras.append(picture);
+  const tierBox = picture.querySelector<HTMLElement>('#tiers')!;
   function reflectTier() {
     for (const el of tierBox.children) el.setAttribute('aria-pressed', String(el.id === (q.get('tier') || 'auto')));
   }
@@ -525,57 +447,21 @@ export function controls(
     tierBox.append(b);
   });
   reflectTier();
-  const rate = panel.querySelector<HTMLElement>('#rate')!;
+  const rate = picture.querySelector<HTMLElement>('#rate')!;
   window.setInterval(() => {
     reflectHome();
     if (!optics.hidden) reflectMode();
-    if (!panel.hidden)
+    if (!extras.hidden)
       rate.textContent = Math.round(pacer().state.fps) + ' fps · ' + Math.round(pacer().state.scale * 100) + '%';
   }, 500);
-  const stock = panel.querySelector<HTMLElement>('#stock')!;
-  const ids = residents.map((a) => id(a.genome));
   // A shared link must work even if the visitor has a different saved tank.
-  q.set('stock', ids.join(','));
-  q.set('fish', String(count));
   q.set('light', String(lights));
   history.replaceState(null, '', url);
-  action(
-    'next',
-    tr('Recombine fish', 'Ricombina pesci'),
-    () => reload('spawn', String(Math.floor(Math.random() * 1e9))),
-    stock
-  );
-  const add = action(
-    'plus',
-    tr('New specimen', 'Nuovo esemplare'),
-    () => {
-      const next = draw('aquatic', '');
-      reload('stock', [...ids, id(next)].join(','));
-    },
-    stock
-  );
-  add.disabled = ids.length >= slots;
-  residents.forEach((a, i) => {
-    const line = document.createElement('div'),
-      item = document.createElement('button');
-    item.textContent = name(a);
-    item.title = label(a.genome);
-    item.onclick = () => {
-      toggle(false);
-      view.follow(a);
-      open(false);
-    };
-    line.append(item);
-    action(
-      'close',
-      tr('Remove', 'Rimuovi') + ' ' + label(a.genome),
-      () => reload('stock', ids.filter((_, j) => j !== i).join(',')),
-      line
-    );
-    panel.append(line);
-  });
+  const mix = action('next', tr('Another arrangement', 'Altra disposizione'), () => reload('spawn', String(Math.floor(Math.random() * 1e9))), extras);
+  word(mix, 'next');
+  picture.before(mix);
   let timer = 0;
-  const chrome = [top, dock, bar, tag];
+  const chrome = [top, dock, bar, tag, pinch];
   function wake() {
     document.body.classList.remove('immersed');
     clearTimeout(timer);
@@ -612,8 +498,8 @@ export function controls(
       if (view.pilot.active || !(e.target as Element).matches('canvas')) return;
       // The tap that brings the controls back does nothing else.
       if (asleep && e.pointerType === 'touch') view.wake();
-      if (!panel.hidden || !extras.hidden) {
-        open(false);
+      // The shelf stays: whoever is choosing goes on looking at the fish.
+      if (!extras.hidden) {
         more(false);
         e.stopPropagation();
         return;
@@ -654,7 +540,7 @@ export function controls(
       browse('atlas');
       return;
     }
-    if (!e.repeat && e.code === 'KeyF' && !shoalless) {
+    if (!e.repeat && e.code === 'KeyF' && !shoalless()) {
       if (view.pilot.free) switchTo('pov');
       else enter();
       return;
@@ -680,5 +566,7 @@ export function controls(
   });
   wake();
   if (q.has('tour')) toggle(true);
-  return { select };
+  // An empty tank asks for its fish.
+  if (!Object.values(stocking.read()).some((n) => n > 0) && !q.has('tour')) open(true);
+  return { select, animals };
 }

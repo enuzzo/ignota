@@ -846,3 +846,11 @@ archive checksum. Any scan failure or finding stops the deployment.
 - 2026-12-22: a tank is stocked live (`stock` on the school, `restock` in `src/aquarium/tank.ts`). Only the wish is stored: every frame compares who is there with who should be, so quick clicks cannot pile up and a fish still climbing out is called back. The 300 slots never move, so whoever follows a fish or casts its shadow keeps a valid animal; a slot is used again only after its fish has left the water. A followed fish is the last of its species to go, and when it goes the view returns to the tank.
 - 2026-12-22: a species nobody has seen yet is prepared before its first fish enters: skin, body one level at a time, then shaders and pipelines through `warm()` in `src/render/pipeline.ts`. While three compiles between frames it leaves its own render target set, so `renderFrame` always returns to the screen; without that the picture froze with perfect frame times, which is why `tools/aquarium-stock.mjs` also compares screenshots. On WebGL2 the very first use of a shader on a machine can still cost one frame of about 80 ms: the driver translates it at the first draw.
 - 2026-12-22: fish are poured in at the surface over their group and leave by climbing through it. That is the only place where a fish changes size. The crossed fish and the residents of the reef leave with the first change of stock: a stocked tank holds exactly what was asked.
+
+### 2026-12-22 | The shelf: the animal is the control
+
+- Stocking happens on a strip of portraits at the foot of the tank, never in a panel over it: what one chooses and where it goes are seen together. A tap adds a group that suits the species (a shoal, a pair, one), minus takes the same group away.
+- Emptying asks nothing and can be undone for eight seconds on the same button. An emptied tank opens the shelf by itself: the portraits are the invitation, so no words are needed.
+- The link carries a population only after somebody changed it. An untouched tank keeps no list, so it receives richer communities when they come.
+- In the Ignota seas the shelf offers only the animals each sea already has, photographed once on the visitor's own GPU, because they come from seeds and no file of them exists.
+- The food button appears only where the animals of the tank know how to eat.
