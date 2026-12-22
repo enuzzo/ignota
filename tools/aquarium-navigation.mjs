@@ -462,6 +462,15 @@ async function exercise(backend, touch) {
     await click('.print[data-id=species-angel]');
     await page.waitForURL(/species=angel/);
     await ready('tank');
+    // A fish of the right water visits the open tank, whatever its plate was taken in.
+    await go('?aquarium&scape=mori&atlas');
+    await page.locator('#aquatic-atlas nav [data-id=fish]').click();
+    await click('.print[data-id=species-angel]');
+    await page.waitForURL(/species=angel/);
+    await ready('tank');
+    assert.equal(await page.locator('#tank-name').textContent(), 'Mori');
+    await go('?aquarium&scape=ryuboku&fish=84');
+    await ready('tank');
     await stocking();
     await go('?aquarium&scape=reef&fish=0&stock=&view=orbit');
     await ready('tank');
