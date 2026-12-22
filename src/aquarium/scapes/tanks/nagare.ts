@@ -15,7 +15,7 @@ export const scape: Scape = {
     // One current, one gesture: every ribbon leaves the bed on the left and lies down to the right.
     kit.blades((b) => {
       for (let i = 0; i < 520; i++) {
-        const r = (k: number) => b.random(i, k), tuft = Math.floor(i / 9), t = (k: number) => b.random(4000 + tuft, k), back = t(0), z = 1.1 - 3.3 * back + 0.16 * (r(0) - 0.5), x = -5.6 + 4.3 * t(1) ** 1.15 + 0.2 * z + 1.9 * t(8) ** 7 + 0.2 * (r(1) - 0.5);
+        const r = (k: number) => b.random(i, k), tuft = Math.floor(i / 9), t = (k: number) => b.random(4000 + tuft, k), back = t(0), z = 1.1 - 3.3 * back + 0.3 * (r(0) - 0.5), x = -5.6 + 4.3 * t(1) ** 1.15 + 0.2 * z + 1.9 * t(8) ** 7 + 0.36 * (r(1) - 0.5);
         const l = (1.2 + 3.4 * t(2) + 0.9 * r(2)) * (0.45 + 0.55 * step(-0.1, 0.55, back)), y = kit.bed(x, z);
         b.ribbon(new Vector3(x, y - 0.04, z), { length: l, width: 0.03 + 0.017 * r(3), heading: -0.12 + 0.5 * (t(4) - 0.5) + 0.35 * (r(4) - 0.5), bow: 1.0 + 0.45 * t(5) + 0.35 * r(5), twist: 0.6, ruffle: 0.12, low: [0.05, 0.13, 0.025], high: r(6) < 0.12 ? [0.3, 0.17, 0.06] : [0.17, 0.36, 0.06], ceiling: 2.45, strap: true });
       }
