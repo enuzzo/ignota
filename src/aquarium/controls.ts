@@ -2,10 +2,11 @@ import './controls.css';
 import { label } from '../genome/genome';
 import type { Pacer, Tier } from '../render/pacer';
 import {
-  layoutOf, layouts, natural, photograph, places, saveTank, specimenURL, tankName, twinOf, visit,
+  layoutOf, places, saveTank, specimenURL, tankName,
 } from './catalog';
 import { library } from './atlas';
 import { fishNames, type Plate } from './plates';
+import { harbour } from './dock';
 import { shelf } from './shelf';
 import { listen, watch } from './sound';
 import { nameOf } from './stocking';
@@ -71,7 +72,7 @@ export function controls(
   bar.setAttribute('aria-label', tr('Tools', 'Strumenti'));
   const scape = layoutOf(q);
   const alien = q.has('alien');
-  // Wayfinding: the two places above, the tanks and their twins below.
+  // Wayfinding: the two places above, the other tanks below.
   const doors = places('aquarium', () => location.assign(specimenURL()));
   const top = document.createElement('nav');
   top.id = 'places';
@@ -80,31 +81,7 @@ export function controls(
   const sign = document.createElement('h1');
   sign.id = 'tank-name';
   sign.textContent = tankName(scape, alien);
-  const dock = document.createElement('nav');
-  dock.id = 'dock';
-  dock.setAttribute('aria-label', tr('Aquariums', 'Acquari'));
-  const kingdoms = document.createElement('div');
-  kingdoms.className = 'kingdoms';
-  for (const wild of [false, true]) {
-    const b = document.createElement('button');
-    b.dataset.kingdom = wild ? 'ignota' : 'nature';
-    b.textContent = wild ? 'Ignota' : tr('Nature', 'Natura');
-    if (wild === alien) b.setAttribute('aria-current', 'true');
-    else b.onclick = () => visit(url, twinOf(scape, wild), wild);
-    kingdoms.append(b);
-  }
-  dock.append(kingdoms);
-  for (const layout of layouts) {
-    if (!alien && !natural(layout)) continue;
-    const b = document.createElement('button');
-    b.className = 'tank';
-    b.dataset.tank = layout;
-    const src = import.meta.env.BASE_URL + 'aquarium/thumb-' + photograph(layout, alien) + '.jpg';
-    b.innerHTML = '<img src="' + src + '" alt="" width="360" height="180" draggable="false"/><em>' + tankName(layout, alien) + '</em>';
-    if (layout === scape) b.setAttribute('aria-current', 'true');
-    b.onclick = () => (layout === scape ? switchTo('front') : visit(url, layout, alien));
-    dock.append(b);
-  }
+  const dock = harbour(url, () => switchTo('front'));
   document.body.append(top, sign, bar, dock);
   const animals = shelf({
     ...stocking,

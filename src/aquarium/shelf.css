@@ -74,7 +74,7 @@ body:has(#aquatic-atlas[open]) #feed { visibility: hidden; }
 
 @media (max-width: 1000px) {
   .aquarium { --shelf: 146px; --band: 74px; }
-  #feed { bottom: calc(var(--safe) + 126px); }
+  #feed { bottom: calc(var(--safe) + 142px); }
 }
 @media (max-width: 720px) {
   #shelf:not([hidden]) { left: 10px; right: 10px; width: auto; max-width: none; transform: none; }
@@ -96,7 +96,7 @@ body:has(#aquatic-atlas[open]) #feed { visibility: hidden; }
   #shelf .cap { width: 74px; }
   #shelf .cap span { display: none; }
   #shelf .portrait { padding-top: 2px; }
-  #feed { width: 54px; height: 54px; bottom: calc(var(--safe) + 84px); }
+  #feed { width: 54px; height: 54px; bottom: calc(var(--safe) + 92px); }
   .stocking #waterline { top: 8px; }
 }
 @media (max-width: 720px) and (max-height: 560px) {

@@ -29,22 +29,22 @@ The URL records the layout, variant, species, fish count, shrimp and snail count
 
 ## Finding the way
 
-There are two places, a specimen and the aquariums. Four natural tanks stand in the aquariums and each has an Ignota twin. A fifth, Galene, is open water and exists only in Ignota.
+There are two places, a specimen and the aquariums. The tanks stand in three groups: fresh water, sea and Ignota. A tank need not have a counterpart in another group.
 
 | Move | Control | Where |
 | --- | --- | --- |
 | Specimen to aquariums and back | `Specimen / Aquariums` switch | Top centre, the same on the specimen, the tank and the gallery |
-| Tank to tank | A row of photographs with their names, four natural or five in Ignota | The dock at the bottom of the tank |
-| Natural to Ignota | `Nature / Ignota` switch | In the dock, before the photographs |
+| Tank to tank | One row of photographs with their names, which scrolls sideways | The dock at the bottom of the tank |
+| Fresh water, sea, Ignota | Three names that bring their part of the row into view | In the dock, before the photographs |
 
 - Each move is one click or tap from the specimen or the front of a tank. Inside a fish or in the free camera, the arrow at the top comes back to the glass first.
-- In Ignota the row shows the twins and Galene. From Galene, Nature leads to the reef, so no control is ever dead.
+- The row opens with the current tank in the middle. A tank is in the list only when it can be opened, so no control is ever dead.
 - Tools for the current tank sit in a rail at the right with their names: Fish, View, Light, Index and More (tour, link, full screen). Whole appears only when the camera or the selection has left the opening view.
 - The controls fade after 14 seconds without input, 4.3 while a tour, a dive or full screen is on. The tap that brings them back on a touch screen does nothing else.
-- The gallery and the field plates remain at their links. The gallery pairs each natural tank with its twin.
+- The gallery and the field plates remain at their links. The gallery shows the same three groups, in the same order.
 - The dock uses `public/aquarium/thumb-*.jpg`, 360 px wide. After a new photograph of a tank: `magick <id>.jpg -resize 360x180 -strip -quality 80 thumb-<id>.jpg`.
 
-`src/aquarium/catalog.ts` holds the switch (`places`), the names and the travel between tanks. `controls.ts` builds the dock and the rail.
+`src/aquarium/catalog.ts` holds the switch (`places`), the names and the travel between tanks. `scapes/list.ts` is the list of tanks, `dock.ts` builds the dock from it, `controls.ts` the rail.
 
 ## Communities and individual fish
 

@@ -892,3 +892,8 @@ archive checksum. Any scan failure or finding stops the deployment.
 - Focus and aperture move as critically damped springs, never at a fixed rate, so they start gently and arrive without overshooting.
 - Leaves are not in the CPU grid. There the autofocus on the GPU still decides, limited to a slice around the depth the grid gives.
 - The diver's view keeps its own optics. The specimen pages share the pipeline through new uniforms whose defaults are the old constants.
+
+### 2026-12-22 | One row for every tank
+
+- The dock is one row that scrolls, with fresh water, sea and Ignota beside it. The owner chose eleven more tanks, and the old dock divided its width between them: at ten a thumbnail on a phone could no longer be read. The `Nature / Ignota` switch is gone with it, because it needed every tank to have a twin.
+- The three names do not filter. They bring their part of the row into view, and the lit one holds the open tank: lighting what is in view was tried, and with nine tanks all three were lit at once. Every tank stays a swipe away and nothing is hidden behind a tab. On a window of little height they leave their room to the photographs.

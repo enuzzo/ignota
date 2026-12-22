@@ -143,8 +143,12 @@ async function exercise(backend, touch) {
       const box = (el) => el.getBoundingClientRect();
       const seen = (selector) => [...document.querySelectorAll(selector)].filter((el) => box(el).width);
       const problems = [];
+      const row = document.querySelector('#dock .row');
       for (const b of groups.flatMap((g) => seen(g + ' button'))) {
         const r = box(b);
+        // The rest of the row is a swipe away. The open tank must be whole.
+        if (b.parentElement === row && !b.hasAttribute('aria-current') && (r.left < box(row).left || r.right > box(row).right)) continue;
+        if (b.parentElement === row && (r.left < box(row).left - 0.5 || r.right > box(row).right + 0.5)) problems.push([b.dataset.tank, 'cut']);
         if (r.left < 0 || r.top < 0 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5 || r.width < 40 || r.height < 40)
           problems.push([b.id || b.textContent, innerWidth, innerHeight, r.left, r.top, r.width, r.height]);
       }
@@ -165,15 +169,14 @@ async function exercise(backend, touch) {
     assert.equal(await page.locator('#enter-tank').textContent(), 'Acquari');
     await travel('#enter-tank', 'tank', 'Iwagumi');
     await travel('[data-tank=sanzon]', 'tank', 'Sanzon');
-    assert((await travel('[data-kingdom=ignota]', 'tank', 'Vespera')).has('alien'));
-    await travel('[data-tank=ryuboku]', 'tank', 'Nemea');
-    // Every natural tank has a twin. Open water exists on the Ignota side only and leads back to the reef.
-    assert((await travel('[data-tank=reef]', 'tank', 'Thalassa')).has('alien'));
+    assert((await travel('[data-tank=vespera]', 'tank', 'Vespera')).has('alien'));
+    assert((await travel('[data-tank=thalassa]', 'tank', 'Thalassa')).has('alien'));
     assert((await travel('[data-tank=galene]', 'tank', 'Galene')).has('alien'));
-    assert(!(await travel('[data-kingdom=nature]', 'tank', 'Corallium')).has('alien'));
-    assert.equal(await page.locator('[data-tank=galene]').count(), 0);
-    assert((await travel('[data-kingdom=ignota]', 'tank', 'Thalassa')).has('alien'));
-    await travel('[data-kingdom=nature]', 'tank', 'Corallium');
+    // A name brings its part of the row into view. The lit one holds the open tank.
+    assert.equal(await page.locator('#dock .shores [aria-current]').getAttribute('data-shore'), 'ignota');
+    await click('[data-shore=fresh]');
+    await page.waitForFunction(() => document.querySelector('#dock .row').scrollLeft < 2);
+    assert(!(await travel('[data-tank=reef]', 'tank', 'Corallium')).has('alien'));
     await travel('[data-tank=ryuboku]', 'tank', 'Ryuboku');
     await travel('#to-specimen', 'specimen');
     assert.equal(new URL(page.url()).hash, '#100405');
@@ -437,13 +440,13 @@ async function exercise(backend, touch) {
     assert.equal((await state()).riders, 1);
     assert.equal(new URL(page.url()).searchParams.get('bg'), 'midnight');
     // Twins keep separate residents and backdrops.
-    await travel('[data-kingdom=ignota]', 'tank', 'Nemea');
+    await travel('[data-tank=nemea]', 'tank', 'Nemea');
     assert.equal((await state()).riders, 0);
     await click('#camera-menu');
     await click('#backdrops');
     await library('screens', 7);
     await click('.print[data-id=jade]');
-    await travel('[data-kingdom=nature]', 'tank', 'Ryuboku');
+    await travel('[data-tank=ryuboku]', 'tank', 'Ryuboku');
     assert.equal((await state()).riders, 1);
     assert.equal(new URL(page.url()).searchParams.get('bg'), 'midnight');
     await go('?aquarium&scape=ryuboku&fish=84');

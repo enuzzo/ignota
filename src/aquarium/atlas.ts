@@ -1,8 +1,10 @@
 import './atlas.css';
 import { built, reveal } from '../ui/genesis';
 import {
-  changeLayout, layoutOf, layouts, natural, photograph, planted, places, saveTank, specimenURL, tankName, tankURL, titles, type Layout,
+  changeLayout, layoutOf, natural, photograph, planted, places, saveTank, specimenURL, tankName, tankURL, titles, type Layout,
 } from './catalog';
+import { shores } from './dock';
+import { tanks } from './scapes/list';
 import { fishNames, plates, sections, type Section, type Plate } from './plates';
 
 import { screenNames, screenOf, screens, type Screen } from './screens';
@@ -95,11 +97,11 @@ export function library(url: URL, start: Page, show?: (plate?: Plate) => void, a
     b.className = 'print';
     b.dataset.id = plate?.id ?? photograph(id, evolved);
     const variant = !plate && (screen ? alien : evolved);
-    const label = plate?.name ?? tankName(id, variant);
+    const label = plate?.name ?? tanks.find((t) => t.scape === id && !!t.alien === variant)?.name ?? tankName(id, variant);
     b.setAttribute('aria-label', plate ? plate.name + ' · ' + plate.detail[locale] : label);
     if (!plate && id === layout && variant === alien && !direct) b.setAttribute('aria-current', 'true');
     const photo = (variant ? 'alien-' : '') + (screen && (!variant || screen !== 'natural') ? id + '-' + screen : (plate?.id ?? id));
-    const detail = variant ? wild[id] ?? titles[id] : plate ? plate.detail[locale] : caption[id];
+    const detail = variant ? wild[id] ?? titles[id] : plate ? plate.detail[locale] : caption[id] ?? '';
     b.innerHTML = `<img src="${base + photo}.jpg" alt="" draggable="false" width="${plate ? 512 : 1280}" height="${plate ? 320 : 640}"/>
       <span class="legend"><small>${number(i)}</small>
       <span><em>${label}</em><span>${detail}</span></span>${arrow}</span>`;
@@ -107,19 +109,19 @@ export function library(url: URL, start: Page, show?: (plate?: Plate) => void, a
     return b;
   }
   function render(page: Page) {
-    const tanks = page === 'gallery';
+    const gallery = page === 'gallery';
     panel.dataset.page = page;
-    heading.textContent = tanks
+    heading.textContent = gallery
       ? italian ? 'Acquari' : 'Aquariums'
       : page === 'screens'
         ? italian ? 'Sfondi' : 'Backgrounds'
         : italian ? 'Indice naturale' : 'Natural history';
-    doors.hidden = !tanks;
-    leave.hidden = tanks && direct;
+    doors.hidden = !gallery;
+    leave.hidden = gallery && direct;
     panel.setAttribute('aria-label', heading.textContent);
     next.hidden = page === 'screens';
-    next.textContent = tanks ? (italian ? 'Indice naturale' : 'Natural history') : italian ? 'Acquari' : 'Aquariums';
-    next.onclick = () => render(tanks ? 'atlas' : 'gallery');
+    next.textContent = gallery ? (italian ? 'Indice naturale' : 'Natural history') : italian ? 'Acquari' : 'Aquariums';
+    next.onclick = () => render(gallery ? 'atlas' : 'gallery');
     nav.hidden = page !== 'atlas';
     nav.replaceChildren();
     panel.scrollTop = 0;
@@ -148,17 +150,17 @@ export function library(url: URL, start: Page, show?: (plate?: Plate) => void, a
           return b;
         })
       );
-    } else if (tanks) {
-      // Each natural tank beside its twin. Open water has none and takes the full width.
-      const kingdom = (name: string) => {
+    } else if (gallery) {
+      const shore = (name: string) => {
         const h = document.createElement('h2');
         h.textContent = name;
         return h;
       };
       grid.replaceChildren(
-        kingdom(italian ? 'Natura' : 'Nature'),
-        kingdom('Ignota'),
-        ...layouts.flatMap((id, i) => [...(natural(id) ? [card(id, i)] : []), card(id, i, undefined, undefined, true)])
+        ...tanks.flatMap((t, i) => [
+          ...(t.kind === tanks[i - 1]?.kind ? [] : [shore(shores[t.kind])]),
+          card(t.scape as Layout, i, undefined, undefined, !!t.alien),
+        ])
       );
     } else {
       const apply = (key: Section | 'all') => {

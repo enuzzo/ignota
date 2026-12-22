@@ -71,13 +71,14 @@
   #aquatic-atlas[data-page="atlas"] .plates { grid-template-columns: 1fr; }
 }
 
-/* The gallery: one column per kingdom, twins side by side at every width. */
+/* The gallery: fresh water, sea and Ignota, one after the other. */
 #aquatic-atlas .places { margin-right: auto; background: none; }
 #aquatic-atlas .places button { min-height: 0; }
 #aquatic-atlas[data-page="gallery"] h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; }
 #aquatic-atlas[data-page="gallery"] header { padding-bottom: 12px; }
-#aquatic-atlas h2 { font: 400 13px var(--mono); margin: 0; }
-#aquatic-atlas h2 + .print { grid-column: 1; }
+#aquatic-atlas h2 { grid-column: 1 / -1; font: 400 13px var(--mono); margin: 0; }
+#aquatic-atlas h2:not(:first-child) { margin-top: 18px; }
+@media (min-width: 1100px) { #aquatic-atlas[data-page="gallery"] .plates { grid-template-columns: repeat(3,minmax(0,1fr)); } }
 #aquatic-atlas [hidden] { display: none; }
 @media (max-width: 680px) {
   #aquatic-atlas[data-page="gallery"] .plates { grid-template-columns: 1fr 1fr; gap: 18px 10px; }
