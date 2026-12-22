@@ -75,6 +75,8 @@ The other two Ignota tanks hold the sea creatures of the studio, in `src/aquariu
 - `index.ts` holds the two compositions: seed, place, size. Numbers there were set by eye in the tank.
 - `&fish=<n>` sets how many of the drifting animals are shown.
 
+Bench on the M4 Max, 2026-12-22, uncapped median in ms at high, medium, low: Thalassa 3.0, 2.3, 1.1 on WebGPU and 3.3, 2.9, 1.9 on WebGL2. Galene 2.7, 2.0, 0.9 and 3.0, 2.7, 2.0. Paced runs hold 60 fps with no late frame. A base M2 and a phone remain unmeasured.
+
 ## Cameras and controls
 
 The View tool opens the camera and backdrop controls. A wheel, trackpad, pinch, + or - works in all four modes. The menu includes zoom controls and a saved sensitivity for looking around underwater. The grid beside the backdrop name opens seven photographs of one frozen frame. Background choices are `natural`, `midnight`, `pelagic`, `opal`, `jade`, `tea` and `basalt`. A separate lamp selects daylight, dusk or night.

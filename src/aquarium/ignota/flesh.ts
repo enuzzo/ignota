@@ -85,8 +85,9 @@ export function flesh(light: Lighting, see: boolean, swarm = false) {
   const lit = light(base, bump, matter.x).mul(pigment.a.mul(0.86).add(0.14));
   // Its own light runs along the body and dims behind the front, like the flash of a comb jelly.
   const run = sin((sway.time as N).mul(0.9).sub(place.x.mul(5.2))).mul(0.5).add(0.5);
-  // Their own light shows when the lamp goes down.
-  const own = glow.mul(matter.z).mul(mix(float(1), run.pow(3).mul(1.8).add(0.16), wave)).mul(mix(float(3.6), 1, smoothstep(0.1, 0.55, lamp.g))) as N;
+  // Their own light shows when the lamp goes down. Folds and edges stay darker, so a bright body keeps its volume.
+  const relief = pigment.a.pow(1.6).mul(open.mul(0.72).add(0.28)).mul(speck.r.mul(0.6).add(0.7));
+  const own = glow.mul(matter.z).mul(mix(float(1), run.pow(3).mul(1.8).add(0.16), wave)).mul(mix(float(2.7), 1, smoothstep(0.1, 0.55, lamp.g))).mul(relief) as N;
   m.colorNode = lit.add(own);
   if (see) {
     m.transparent = true;

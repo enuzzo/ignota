@@ -814,3 +814,4 @@ archive checksum. Any scan failure or finding stops the deployment.
 - 2026-12-22: Galene has no natural twin. Its Nature side leads to the reef and the natural dock leaves it out, so the dock never offers an empty choice.
 - 2026-12-22: in the tanks the studio creatures are baked per species with three index buffers over the same vertices, and each animal carries its own motion uniforms. Instancing was discarded for the large ones: every animal of a scene is a different species. Only the plankton is instanced.
 - 2026-12-22: in Galene the current carries the small bells on tracks of their own. A free velocity field alone pushed them all to one side of the glass within ten minutes.
+- 2026-12-22: the light of the Ignota sea animals grows as the lamp goes down and follows folds and edges. An even glow turned the pink colony into a flat cut-out at night.
