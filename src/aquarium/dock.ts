@@ -1,4 +1,4 @@
-import { layoutOf, photograph, visit, type Layout } from './catalog';
+import { photograph, placeOf, visit, type Place } from './catalog';
 import { tanks } from './scapes/list';
 import { strip } from './strip';
 
@@ -15,7 +15,7 @@ type Shore = keyof typeof shores;
  * names beside it bring their part of the row into view. The lit one holds the open tank.
  */
 export function harbour(url: URL, home: () => void) {
-  const scape = layoutOf(url.searchParams), alien = url.searchParams.has('alien');
+  const scape = placeOf(url.searchParams), alien = url.searchParams.has('alien');
   const dock = document.createElement('nav'), names = document.createElement('div'), row = document.createElement('div');
   dock.id = 'dock';
   dock.setAttribute('aria-label', it ? 'Acquari' : 'Aquariums');
@@ -30,9 +30,9 @@ export function harbour(url: URL, home: () => void) {
     b.dataset.tank = tank.id;
     const here = tank.scape === scape && !!tank.alien === alien;
     b.innerHTML =
-      '<img src="' + import.meta.env.BASE_URL + 'aquarium/thumb-' + photograph(tank.scape as Layout, !!tank.alien) +
+      '<img src="' + import.meta.env.BASE_URL + 'aquarium/thumb-' + photograph(tank.scape as Place, !!tank.alien) +
       '.jpg" alt="" width="360" height="180" loading="lazy" draggable="false"/><em>' + tank.name + '</em>';
-    b.onclick = () => (here ? home() : visit(url, tank.scape as Layout, !!tank.alien));
+    b.onclick = () => (here ? home() : visit(url, tank.scape as Place, !!tank.alien));
     if (!quays.has(tank.kind)) {
       b.classList.add('first');
       const name = document.createElement('button');

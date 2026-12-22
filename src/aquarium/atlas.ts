@@ -2,11 +2,12 @@ import './atlas.css';
 import { built, reveal } from '../ui/genesis';
 import { travel } from '../ui/travel';
 import {
-  changeLayout, layoutOf, natural, photograph, planted, places, saveTank, specimenURL, tankName, tankURL, titles, type Layout,
+  changeLayout, kin, natural, photograph, placeOf, planted, places, saveTank, specimenURL, tankName, tankOf, tankURL, titles, type Layout, type Place,
 } from './catalog';
 import { shores } from './dock';
 import { tanks } from './scapes/list';
 import { fishNames, plates, sections, type Section, type Plate } from './plates';
+import { freshwater, marine } from './species';
 
 import { screenNames, screenOf, screens, type Screen } from './screens';
 
@@ -15,12 +16,25 @@ const glyph = (path: string) => '<svg viewBox="0 0 24 24" aria-hidden="true"><pa
 const close = glyph('M5 5l14 14M5 19 19 5');
 const arrow = glyph('M5 18 18 5m-11 0h11v11');
 const base = import.meta.env.BASE_URL + 'aquarium/';
-const caption: Record<Layout, string> = {
+/** The fish that makes a tank. */
+const host = (id: string) => [...freshwater, ...marine].find((f) => f.id === id)!.name;
+const caption: Record<Place, string> = {
   iwagumi: fishNames.cardinal,
   ryuboku: fishNames.rummy,
   sanzon: fishNames.ember,
   reef: 'Ignota spp.',
   galene: 'Medusae',
+  keikoku: host('danio'),
+  mori: fishNames.ember,
+  nebari: host('angel'),
+  yamanami: host('galaxy'),
+  nagare: host('boesemani'),
+  momiji: fishNames.cardinal,
+  kohaku: host('discus'),
+  izumi: host('sword'),
+  praeceps: host('regal'),
+  spelunca: host('fire'),
+  gorgonia: host('anthias'),
 };
 // What lives on the Ignota side, where a tank is not the night of a planted one.
 const wild: Partial<Record<Layout, string>> = { reef: 'Tubuli · Crinoidea', galene: 'Medusae · Siphonophora' };
@@ -29,7 +43,7 @@ const number = (i: number) => String(i + 1).padStart(2, '0');
 // A dedicated index link can open before the renderer is started.
 // When used at the glass the same book sits above the running scene.
 export function library(url: URL, start: Page, show?: (plate?: Plate) => void, applyScreen?: (id: Screen) => void) {
-  const layout = layoutOf(url.searchParams);
+  const open = placeOf(url.searchParams), layout = kin(open);
   const alien = !natural(layout) || url.searchParams.has('alien');
   const direct = !show && !applyScreen;
   const italian = navigator.language.startsWith('it');
@@ -60,9 +74,11 @@ export function library(url: URL, start: Page, show?: (plate?: Plate) => void, a
   const nav = panel.querySelector('nav')!;
   const grid = panel.querySelector<HTMLDivElement>('.plates')!;
   let filter: Section | 'all' = 'all';
-  function choose(id: Layout, plate?: Plate, evolved = false) {
+  function choose(id: Place, plate?: Plate, evolved = false) {
+    const water = kin(id);
     if (plate?.species) {
-      const dest = changeLayout(url,planted(id) && planted(layout) ? layout : id,false);
+      // A fish visits the open tank where the water suits it.
+      const dest = changeLayout(url, water === layout || (planted(water) && planted(layout)) ? open : id, false);
       dest.searchParams.delete('pop');
       dest.searchParams.set('species',plate.species);
       dest.searchParams.set('fish','1');
@@ -70,11 +86,12 @@ export function library(url: URL, start: Page, show?: (plate?: Plate) => void, a
       travel(dest);
       return;
     }
-    if (plate?.micro && planted(layout)) id=layout;
+    // Grazers live in the first planted tanks only.
+    if (plate?.micro && planted(layout) && !tankOf(open)) id = open;
     const absent=plate?.micro && url.searchParams.get(plate.micro)==='0';
     const ownFish = plate?.section === 'fish';
-    const nocturnal = !ownFish && (plate ? alien && planted(id) : evolved);
-    if (id === layout && nocturnal === alien && show && !absent && !(ownFish && (url.searchParams.has('species') || url.searchParams.has('pop'))) && !(plate?.section === 'fish' && url.searchParams.get('fish') === '0')) {
+    const nocturnal = !ownFish && (plate ? alien && planted(water) : evolved);
+    if (id === open && nocturnal === alien && show && !absent && !(ownFish && (url.searchParams.has('species') || url.searchParams.has('pop'))) && !(plate?.section === 'fish' && url.searchParams.get('fish') === '0')) {
       panel.close();
       show(plate);
       return;
@@ -93,16 +110,16 @@ export function library(url: URL, start: Page, show?: (plate?: Plate) => void, a
     } else saveTank(dest);
     travel(dest);
   }
-  function card(id: Layout, i: number, plate?: Plate, screen?: Screen, evolved = false) {
+  function card(id: Place, i: number, plate?: Plate, screen?: Screen, evolved = false) {
     const b = document.createElement('button');
     b.className = 'print';
     b.dataset.id = plate?.id ?? photograph(id, evolved);
     const variant = !plate && (screen ? alien : evolved);
     const label = plate?.name ?? tanks.find((t) => t.scape === id && !!t.alien === variant)?.name ?? tankName(id, variant);
     b.setAttribute('aria-label', plate ? plate.name + ' · ' + plate.detail[locale] : label);
-    if (!plate && id === layout && variant === alien && !direct) b.setAttribute('aria-current', 'true');
+    if (!plate && id === open && variant === alien && !direct) b.setAttribute('aria-current', 'true');
     const photo = (variant ? 'alien-' : '') + (screen && (!variant || screen !== 'natural') ? id + '-' + screen : (plate?.id ?? id));
-    const detail = variant ? wild[id] ?? titles[id] : plate ? plate.detail[locale] : caption[id] ?? '';
+    const detail = variant ? wild[id as Layout] ?? titles[id as Layout] : plate ? plate.detail[locale] : caption[id];
     b.innerHTML = `<img src="${base + photo}.jpg" alt="" draggable="false" width="${plate ? 512 : 1280}" height="${plate ? 320 : 640}"/>
       <span class="legend"><small>${number(i)}</small>
       <span><em>${label}</em><span>${detail}</span></span>${arrow}</span>`;
@@ -135,7 +152,7 @@ export function library(url: URL, start: Page, show?: (plate?: Plate) => void, a
           b.setAttribute('aria-label', label);
           b.setAttribute('aria-current', String(screenOf(url.searchParams.get('bg')) === id));
           b.querySelector('em')!.textContent = label;
-          b.querySelector('.legend span span')!.textContent = tankName(layout, alien);
+          b.querySelector('.legend span span')!.textContent = tankName(open, alien);
           b.onclick = () => {
             if (applyScreen) {
               panel.close();
@@ -160,7 +177,7 @@ export function library(url: URL, start: Page, show?: (plate?: Plate) => void, a
       grid.replaceChildren(
         ...tanks.flatMap((t, i) => [
           ...(t.kind === tanks[i - 1]?.kind ? [] : [shore(shores[t.kind])]),
-          card(t.scape as Layout, i, undefined, undefined, !!t.alien),
+          card(t.scape as Place, i, undefined, undefined, !!t.alien),
         ])
       );
     } else {

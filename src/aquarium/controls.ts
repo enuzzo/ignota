@@ -3,7 +3,7 @@ import './controls.css';
 import { label } from '../genome/genome';
 import type { Pacer, Tier } from '../render/pacer';
 import {
-  layoutOf, places, saveTank, specimenURL, tankName,
+  placeOf, places, saveTank, specimenURL, tankName,
 } from './catalog';
 import { library } from './atlas';
 import { fishNames, type Plate } from './plates';
@@ -71,7 +71,7 @@ export function controls(
   const bar = document.createElement('nav');
   bar.id = 'waterline';
   bar.setAttribute('aria-label', tr('Tools', 'Strumenti'));
-  const scape = layoutOf(q);
+  const scape = placeOf(q);
   const alien = q.has('alien');
   // Wayfinding: the two places above, the other tanks below.
   const doors = places('aquarium', () => travel(specimenURL()));

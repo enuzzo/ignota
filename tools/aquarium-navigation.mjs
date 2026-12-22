@@ -8,6 +8,7 @@ import { readdirSync, existsSync } from 'node:fs';
 import { tmpdir, homedir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
+import { tanks } from '../src/aquarium/scapes/list.ts';
 
 const base = new URL(process.argv[2] || 'http://localhost:4286/');
 const clones = () => {
@@ -177,6 +178,11 @@ async function exercise(backend, touch) {
     await click('[data-shore=fresh]');
     await page.waitForFunction(() => document.querySelector('#dock .row').scrollLeft < 2);
     assert(!(await travel('[data-tank=reef]', 'tank', 'Corallium')).has('alien'));
+    for (const [id, name] of [['mori', 'Mori'], ['gorgonia', 'Gorgonia'], ['izumi', 'Izumi']]) {
+      assert(!(await travel(`[data-tank=${id}]`, 'tank', name)).has('alien'));
+      assert.equal(await page.locator('#dock .tank[aria-current]').getAttribute('data-tank'), id);
+      await legible('#places', '#dock');
+    }
     await travel('[data-tank=ryuboku]', 'tank', 'Ryuboku');
     await travel('#to-specimen', 'specimen');
     assert.equal(new URL(page.url()).hash, '#100405');
@@ -312,7 +318,7 @@ async function exercise(backend, touch) {
     await page.setViewportSize(viewport);
     assert(await page.locator('#stock-tank').isVisible());
     await go('?aquarium&gallery#100405');
-    await library('gallery', 9);
+    await library('gallery', tanks.length);
     await travel('.print[data-id=ryuboku]', 'tank', 'Ryuboku');
     assert.equal((await state()).riders, 0);
     await click('#camera-menu');

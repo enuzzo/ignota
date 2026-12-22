@@ -63,8 +63,6 @@ export function changeLayout(from: URL, layout: Place, alien = from.searchParams
   return url;
 }
 
-/** The same place on the other side of the switch. Open water leads back to the reef, and a tank without a twin to itself. */
-export const twinOf = <T extends Place>(layout: T, alien: boolean): T | 'reef' => (tankOf(layout) || alien || natural(layout as Layout) ? layout : 'reef');
 export function visit(from: URL, layout: Place, alien: boolean) {
   const url = changeLayout(from, layout, alien);
   saveTank(url);
