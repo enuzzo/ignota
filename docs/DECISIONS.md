@@ -680,3 +680,10 @@ archive checksum. Any scan failure or finding stops the deployment.
 - Rowers, clownfish and tetras shared one stroke with different numbers. Oar timing, how far the head swings, bobbing and hovering now follow the swimming mode. See [swimming](AQUARIUM-SWIMMING.md).
 - The six large reef fish look around while they linger instead of pointing at one spot.
 - M4 Max, 300 fish at 2304x1440 high and scale 1, before and after, Ryuboku, Nemea and Corallium on WebGPU and WebGL2: 60 mean fps, 0% late, 16.8 ms worst. M2 and physical mobile devices remain untested.
+
+### 2026-12-22 | Every fin moves on its own
+
+- Fins followed one shared cycle. Each fish now poses its left and right pectorals, median fins and tail separately, from braking, turning, speed and mood. Four floats join the interleaved pose record (22 floats). With the plate coordinates of the cast fish, that fills the 8 vertex buffers WebGPU guarantees: new per-fish data goes into the pose record.
+- Bend long median rays less towards the tip. Turned whole, the angelfish sail folded into an S.
+- Tilt resting tetras in the picture only. Fed into the steering, the tilt made one group of eight embers swim aligned 57% of the time, over the limit of 55%.
+- M4 Max, 300 fish at 2304x1440 high and scale 1, before and after, Ryuboku, Nemea and Corallium on WebGPU and WebGL2: 60 mean fps, 0% late, 16.8 ms worst. CPU step at 300 fish, timed with the seven tanks running at once: 1.37 to 1.47 ms in Ryuboku, 2.47 to 2.54 ms in Corallium. M2 and physical mobile devices remain untested.

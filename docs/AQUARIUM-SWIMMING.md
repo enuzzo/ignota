@@ -35,6 +35,16 @@ The [Godot tutorial](https://docs.godotengine.org/en/stable/tutorials/performanc
 - The shader trades exact arc-length preservation for a continuous visual wave. There is no simulated hydrodynamic force. Earlier measurements of the fitted burst solver below cannot validate this shader.
 - Run `node tools/aquarium-anatomy.mjs`, `node tools/aquarium-motion.mjs` and `node tools/aquarium-stream.mjs 60` with and without `--alien`. These check clocks, instance data, geometry and navigation. The local motion study uses the production fish shader with a controlled speed and turn, separate from the actual tank.
 
+## Independent fins, 2026-12-22
+
+`poise()` in `stream.ts` gives every fish four fin poses, uploaded as `fishFins`: left pectoral, right pectoral, median fins raised, tail fanned. The vertex shader rotates each ray around its own root.
+
+- Braking opens both pectorals and the pelvics, raises the back and fans the tail. On a turn the inner pectoral digs in alone. At speed everything folds.
+- Now and then one fin flicks by itself. Chases raise the median fins fully. Fins open about twice as fast as they close, and Ignota wings move at a third of that pace.
+- The mesh holds each back fin fully raised, and folding turns the rays back from there. Long rays turn by less towards the tip, so they bow in one curve instead of rippling like cloth.
+- Long veils and the angelfish sail fold less than a short dorsal. The six large reef fish have one braking pose for both sides, carried in the spare channel of their breath uniform.
+- The poses and their timings are artistic choices, not measurements.
+
 ## Historical models and measurements
 
 The sections below document earlier experiments, including the now offline solver in `nature/spine.ts` and `nature/stroke.ts` retained for the film comparison.

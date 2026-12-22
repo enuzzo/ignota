@@ -41,6 +41,10 @@ polarisation 0.97, above 0.8 for 93% of the time, speeds of neighbours correlate
 as they get used to a tank, and that larger groups are less polarised. Our tanks sit at the loose, habituated end, with
 spacing slightly tighter than the measured fish. The synchrony limits and all behaviour timings are our own choices. Groups under eight fish may average up to 4 BL apart, since one straying animal moves their mean a lot (2.2 to 3.4 over five seeds).
 
+A nine-second stretch of [neon tetras in an aquarium](https://commons.wikimedia.org/wiki/File:Neon_tetra_(Paracheirodon_innesi)_in_an_aquarium.webm)
+shows the same picture by eye: most fish hold their spot for seconds, each with its own heading and a slight
+head-down tilt, while single fish cross at speed. Hovering tetras now keep such a tilt.
+
 ## Shape in three dimensions
 
 [Ko et al., Scientific Reports, 2025](https://www.nature.com/articles/s41598-025-06150-2)

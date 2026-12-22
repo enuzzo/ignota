@@ -9,7 +9,7 @@ import { night } from './nocturne';
 import { species } from '../school';
 import type { Pilot } from '../pilot';
 import type { Bed } from './stone';
-import { attend, decide, makePod, openPod, podStep, pursue, witness, FLEE, HOVER, REST, TRAVEL, type Act, type Pod } from './manners';
+import { attend, decide, makePod, openPod, podStep, pursue, witness, FLEE, HOVER, REST, TRAVEL, CHASE, STRAY, type Act, type Pod } from './manners';
 import { abs, cos, exp, floor, min, max, sin, sqrt, PI, step } from './field';
 
 const capacity = 300, perPod = 44;
@@ -33,11 +33,13 @@ function member(seed: number, id: number, strain: ReturnType<typeof species>, ki
     velocity:new Vector3(), desire:new Vector3(), pressure:new Vector3(), slip:new Vector3(),
     // The mind: see manners.ts.
     act:HOVER as Act, count:0, since:0, until:2.4*r(17), goal:new Vector3(), urge:0, heed:0, gaze:0, glance:3*r(18),
+    // Left and right pectoral, median fins, tail fan: see poise().
+    fins:[0,0,.4,.5], twitch:3*r(19), organ:0,
     place:0, adopt:Infinity, mark:-1, fright:Infinity, calm:0, scare:0, wave:0, nod:0, back:0,
     // The engine: effort of the tail, and whether this bout is still pushing.
     phase:r(2)*tau, drive:.3, pushing:r(3)<.5, vigour:.9, fin:r(7)*tau, clock:new SwimClock(r(6)*tau),
     tempo:(.86+.28*r(4))*(specimen?.tempo ?? (kind==='ember'?1.1:kind==='cardinal'?1:.93)),
-    speed:0, hx:1, hz:0, room:.5*length*(.8+.4*r(11)), rate:0, command:0, scull:.5, yaw:0, pitch:0, bend:0, curl:0, roll:0, bob:0,
+    speed:0, hx:1, hz:0, room:.5*length*(.8+.4*r(11)), rate:0, command:0, scull:.5, yaw:0, pitch:0, droop:0, bend:0, curl:0, roll:0, bob:0,
     first:-1, second:-1, score:0, runnerUp:0,
     pace:.82 + .38*r(8), sociable:.5+.5*r(9), latency:.035 + .23*r(10),
     depth:.72*r(0)+.28*r(13), hue:r(14), reflectance:r(15), iris:r(16),
@@ -169,6 +171,7 @@ function integrate(f: Member, dt:number, time:number, pilot?:Pilot){
     f.clock.stroke(dt,max(m.beat*.6,f.speed/m.stride*1.1),.2+.45*f.drive);
     f.scull += (min(1,.75-.5*f.drive+.5*abs(f.bend))-f.scull)*(1-exp(-dt*8));
     f.fin += dt*(9+3*f.drive);
+    poise(f,dt,time,0,f.speed<.2,f.speed);
     return;
   }
   const wish=f.desire, fleeing=f.act===FLEE;
@@ -248,14 +251,53 @@ function integrate(f: Member, dt:number, time:number, pilot?:Pilot){
   // bob along. The recovery stroke lets them down again.
   const bob=oars ? f.scull*(1-.6*f.drive)*min(1,.3+u)*(night?.6:1) : 0;
   p.y+=dt*.085*L*bob*cos(f.fin);
-  f.group.rotation.set(f.roll,f.yaw,f.pitch+.045*bob*sin(f.fin-.5));
+  // Neon tetras filmed at rest hang a little head down, each at an angle
+  // of its own, for seconds on end. Only the picture tilts: steering and
+  // spacing never see it.
+  const droop=still&&m.mode==='tail' ? .03+3.4*f.latency*f.latency : 0;
+  f.droop+=(droop-f.droop)*(1-exp(-dt*3));
+  f.group.rotation.set(f.roll,f.yaw,f.pitch-f.droop+.045*bob*sin(f.fin-.5));
   // Paired fins: busy when hovering, turning and braking, folded at speed.
   const opening=min(1,(oars?.62:.1)+(still?.42:0)+.5*abs(f.bend)+.6*min(1,brake)+(f.back>0?.5:0)-(oars&&byTail?.5:0));
   f.scull+=(opening-f.scull)*(1-exp(-dt*9));
+  poise(f,dt,time,min(1,brake),still,positive(u));
   const row=f.specimen?.rowing ?? 1;
   // Bluegill row at 1.2 Hz at 0.3 lengths per second and 2.1 Hz at 1.
   const cadence=oars ? .82+1.28*min(2.1,abs(u)) : m.mode==='disc' ? 1.5+.5*abs(f.command) : 2.1+.8*abs(f.command);
   f.fin+=dt*tau*cadence*(oars?1:.7+.3*row)*(.72+.28*f.tempo)*(f.act===REST?.28:1)*(night?.55:1);
+}
+
+// Every fin has its own muscles. They spread to brake, the inner one
+// digs in on a turn, all fold for speed, and now and then a single fin
+// flicks for no visible reason. Displays raise the back fins fully.
+function poise(f:Member, dt:number, time:number, brake:number, still:boolean, u:number) {
+  const slow=step(2.3,.5,u), a=f.fins, w=f.id*1.9;
+  const inner=min(1,1.15*abs(f.command)/f.manner.turn)*(.35+.65*slow);
+  const stop=min(1,1.2*brake+(f.back>0?.75:0));
+  const idle=still?.16:.03, beat=time*(.7+.6*f.latency);
+  let left=stop+(f.command<0?inner:0)+idle*(1+sin(beat+w));
+  let right=stop+(f.command>0?inner:0)+idle*(1+sin(beat*1.13+2.2*w));
+  const display=f.act===CHASE||f.act===STRAY&&time-f.since<1.4;
+  let back=display?1:.12+.4*slow*(.6+.4*sin(beat*.6+w))+.6*stop+.45*abs(f.bend);
+  let fan=display?.95:.34+.5*stop+.4*abs(f.bend)+.24*f.drive*slow;
+  const beatTime=night?.95:.34, t=(time-f.twitch)/beatTime;
+  if (t>=0) {
+    const pulse=sin(PI*min(1,t));
+    if (f.organ===0) left+=.75*pulse;
+    else if (f.organ===1) right+=.75*pulse;
+    else if (f.organ===2) back+=(back>.6?-1:.9)*pulse;
+    else fan+=.6*pulse;
+    if (t>=1) {
+      const k=floor(time*60);
+      f.organ=floor(4*unitAt(f.id+87,k));
+      f.twitch=time+(night?1.7:.5)+(u<1.2?2.8:6)*unitAt(f.id+88,k);
+    }
+  }
+  const quick=1-exp(-dt*(night?6:17)), ease=1-exp(-dt*(night?2.6:7));
+  a[0]+=(min(1,left)-a[0])*(left>a[0]?quick:ease);
+  a[1]+=(min(1,right)-a[1])*(right>a[1]?quick:ease);
+  a[2]+=(max(0,min(1,back))-a[2])*(back>a[2]?quick:ease);
+  a[3]+=(min(1,fan)-a[3])*(fan>a[3]?quick:ease);
 }
 
 export function stream(seed: number, kind:Tetra, bed:Bed, front:Bed, specimen?:Species, community:Species[]=[]) {
@@ -426,6 +468,7 @@ export function stream(seed: number, kind:Tetra, bed:Bed, front:Bed, specimen?:S
       a[start+13]=f.hue;
       a[start+14]=f.reflectance;
       a[start+15]=f.iris;
+      a[start+18]=f.fins[0]; a[start+19]=f.fins[1]; a[start+20]=f.fins[2]; a[start+21]=f.fins[3];
     }
     const n=visible.length, budget = tier==='high'?56:tier==='medium'?36:21;
     lod = zoom>=3 && n < budget + (lod===0?8:0) ? 0 : zoom>1.53 || n<=2*budget ? 1 : 2;

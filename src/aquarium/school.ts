@@ -38,7 +38,7 @@ export function species(seed: number, index: number, group: Group, tetra?: Tetra
   const genome = breed(seed, 30 + index, tetra ? { form: 'ribbon', hue: tetra === 'cardinal' ? 195 : 32 } : stock[index]);
   const breath = uniform(new Vector4());
   const material = fishSkin(genome, attribute('fishPulse', 'vec4'), breath, true, attribute('fishSwim','vec2'), tetra, specimen?.wave, specimen);
-  const record = tetra ? 18 : stride;
+  const record = tetra ? 22 : stride;
   const poses = new InstancedInterleavedBuffer(new Float32Array(record * (tetra ? 300 : perSpecies)), record, 1);
   const densities = tetra?['near','mid','far','macro'] as const:['near','mid','far'] as const;
   const meshes = densities.map((level) => {
@@ -46,8 +46,11 @@ export function species(seed: number, index: number, group: Group, tetra?: Tetra
     geo.setAttribute('fishCentre', new InterleavedBufferAttribute(poses, 4, 0));
     geo.setAttribute('fishRotation', new InterleavedBufferAttribute(poses, 4, 4));
     geo.setAttribute('fishPulse', new InterleavedBufferAttribute(poses, 4, 8));
-    geo.setAttribute('fishSwim', new InterleavedBufferAttribute(poses, 2, record-2));
-    if(tetra) geo.setAttribute('individual', new InterleavedBufferAttribute(poses,4,12));
+    geo.setAttribute('fishSwim', new InterleavedBufferAttribute(poses, 2, tetra ? 16 : 12));
+    if(tetra) {
+      geo.setAttribute('individual', new InterleavedBufferAttribute(poses,4,12));
+      geo.setAttribute('fishFins', new InterleavedBufferAttribute(poses,4,18));
+    }
     return geo;
   });
   // Render bodies back to front before their membranes. The layer

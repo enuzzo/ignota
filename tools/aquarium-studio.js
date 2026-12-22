@@ -34,7 +34,7 @@ export async function studio() {
     const scale=Math.min(3/(model.id==='sword'?1.49:1.14),1.76/height);
     const x=model.id==='sword'?.116:0;
     const y=model.id==='hatchet'?.069:model.id==='fire'?-.1:0;
-    b.poses.array.set([x*scale,y*scale,0,scale,0,0,0,1,.54,.68,0,.72,.5,.58,.42,.38,.54,0]);
+    b.poses.array.set([x*scale,y*scale,0,scale,0,0,0,1,.54,.68,0,.72,.5,.58,.42,.38,.54,0,0,0,.7,.7]);
     b.poses.needsUpdate=true;
     await renderer.compileAsync(scene,camera);
     renderer.render(scene,camera);

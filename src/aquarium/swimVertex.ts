@@ -3,7 +3,8 @@ import type { Tetra } from './anatomy';
 import type { N } from '../tsl';
 import { Vector4 } from 'three/webgpu';
 import { mannerOf } from './gaits';
-import { Fn, abs, attribute, cos, cross, float, mix, normalLocal, normalize, positionGeometry, sin, smoothstep, uniform, vec3 } from 'three/tsl';
+import { night } from './nature/nocturne';
+import { Fn, abs, attribute, cos, cross, float, mix, normalLocal, normalize, positionGeometry, sin, smoothstep, uniform, vec3, vec4 } from 'three/tsl';
 
 // How a fish moves: fin joints, gill ventilation and the travelling wave.
 // How it looks lives in fish.ts, livery.ts and nature/tetra.ts.
@@ -60,6 +61,14 @@ export function swimVertex({ phase, breath, swim, batch, tetra, waveShape, speci
     const side = p.z.sign();
     const bank = side.mul(phase.z);
     const reach = phase.y;
+    // The pose each fin holds on its own: left and right pectoral open,
+    // median fins raised, tail fanned. The six large fish keep one
+    // braking pose in the spare channel of their breath.
+    const pose:N = tetra ? attribute('fishFins','vec4')
+      : batch ? vec4(0,0,.5,.5) : vec4(breath.w,breath.w,breath.w.mul(.6).add(.35),breath.w.mul(.4).add(.45));
+    const hold:N = mix(pose.y,pose.x,smoothstep(-.001,.001,p.z));
+    // The leading rays rise first and pull the membrane up after them.
+    const raise = pose.z.mul(1.25).sub(organ.x.mul(.25)).clamp(0,1);
     const sweep = cos(phase.x).mul(swim.x).mul(.48);
     // The margins start to open before the middle. A phase gradient
     // along each ray cups the web and feathers it on the return stroke.
@@ -71,18 +80,24 @@ export function swimVertex({ phase, breath, swim, batch, tetra, waveShape, speci
     const recoil = specimen?.id==='hatchet' ? sweep.abs().mul(.21) : 0;
     const spread = outward.mul(reach).mul(bank.mul(.34).add(1)).add(recoil);
     const row = specimen?.rowing ?? 1;
-    const open = spread.mul(specimen?.id==='hatchet' ? .41 : .98*row)
+    const open = spread.mul(hold.mul(-.55).add(1)).mul(specimen?.id==='hatchet' ? .41 : .98*row).add(hold.mul(specimen?.id==='hatchet' ? .5 : .92))
       .sub(specimen?.id==='hatchet' ? .08 : tetra ? .21*row : .16);
     const trailing = specimen?.id==='betta' || specimen?.id==='guppy';
-    const finAngle = phase.w.mul(trailing ? .46 : .63).sub(u.mul(trailing ? 13 : 9.5)).sub(film.mul(trailing ? 3.5 : 2.3));
+    const finAngle = phase.w.mul(trailing ? .46 : .63).sub(u.mul(trailing ? 13 : 9.5)).sub(film.mul(trailing ? 3.5 : 1.2));
     const sway = sin(finAngle);
     const median = region(2).sub(region(3));
+    // Long veils and tall sails fold less than a short spiny dorsal.
+    const foldable = trailing || specimen?.id==='angel' || night ? .3 : .52;
+    // A long ray turns by less towards its tip, so it bows in one curve
+    // where a short one swings whole.
+    const stiff = float(.13).div(p.distance(socket).max(.13));
     const thread = specimen?.id==='angel'||specimen?.id==='honey';
-    const yaw = paddle.mul(open).add(ventral.mul(sway.mul(thread ? .085 : .21))).mul(side);
+    const yaw = paddle.mul(open).add(ventral.mul(sway.mul(thread ? .085 : .21).add(hold.mul(thread ? .16 : .45)))).mul(side);
     const pitch = paddle.mul(cos(cycle).mul(reach).mul(specimen?.id==='hatchet' ? .216 : .47)
       .add(chord.mul(spread.sub(.5)).mul(.31)))
-      .add(median.mul(sway.mul(specimen?.zone==='hover' ? .184 : .11).sub(reach.mul(.24)).add(.23)))
-      .add(ventral.mul(cos(finAngle).mul(.19)));
+      .add(median.mul(sway.mul(specimen?.zone==='hover' ? .184 : .11).add(raise.oneMinus().mul(foldable)).sub(foldable*.12)).mul(stiff))
+      .add(tail.mul(h).mul(pose.w.oneMinus().mul(.3).sub(.12)))
+      .add(ventral.mul(cos(finAngle).mul(.19)).mul(thread ? 1 : stiff));
     const cy=cos(yaw), sy=sin(yaw), cp=cos(pitch), sp=sin(pitch);
     const rotateRay=(v:N)=>{
       const x=v.x.mul(cp).sub(v.y.mul(sp));

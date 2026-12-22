@@ -38,6 +38,7 @@ export function fishMotion(move: MoveGene) {
   const phase = new Vector4(clock.phase, .7, 0, move.field % 19);
   const motion = new Vector2(clock.amplitude, 0);
   const breath = new Vector4(move.field % 6, 0, 0, 0);
+  let last = 0;
   function beat(dt: number, effort: number, turn: number, lengthsPerSecond = effort) {
     const steering = max(-1, min(1, turn));
     phase.z += (steering - phase.z) * (1 - exp(-dt * 9));
@@ -49,6 +50,11 @@ export function fishMotion(move: MoveGene) {
     phase.y += (min(1, .93 - .53 * effort + .34 * bank) - phase.y) * (1 - exp(-dt * 8));
     const scull = 6.1 + move.rate * 4 + 1.7 * effort + 4.2 * bank;
     phase.w = (phase.w + dt * scull) % (100 * tau);
+    // Fins spread while the fish slows or banks, and fold as it speeds up.
+    const slowing = max(0, last - lengthsPerSecond) / max(dt, .001);
+    last = lengthsPerSecond;
+    const open = min(1, slowing * .55 + .7 * bank + .3 * exp(-lengthsPerSecond * 3));
+    breath.w += (open - breath.w) * (1 - exp(-dt * (open > breath.w ? 12 : 4)));
     breath.x += dt * (4.7 + move.rate * 2 + effort * .64);
     breath.y = .089 * Math.tanh(sin(breath.x * .32) * 4) + phase.z * .082;
     breath.z = .072 * sin(breath.x * .39);
