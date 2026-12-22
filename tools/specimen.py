@@ -168,12 +168,22 @@ for name in ids:
         # Erythrophores under water read carmine, not rust.
         hot = np.clip((skin[..., 0] - np.maximum(skin[..., 1], skin[..., 2]) - .12) * 3, 0, 1)[..., None]
         skin = np.clip(skin * (1 + hot * (np.array([spec['red'], .9, 1.0]) - 1)) + hot * skin[..., :1] * np.array([0, 0, .1]), 0, 1).astype(np.float32)
+    # Per species corrections against photographs, as gains on red, green and blue.
+    flesh = nd.gaussian_filter(inside.astype(np.float32), 2)[..., None]
+    gain = np.array(spec.get('body', [1, 1, 1]), np.float32) * flesh + np.array(spec.get('web', [1, 1, 1]), np.float32) * (1 - flesh)
+    if spec.get('cool'):
+        # Leave yellow fins alone: only bluish membranes take the correction.
+        gain = 1 + (gain - 1) * np.clip((skin[..., 2] - np.minimum(skin[..., 0], skin[..., 1])) * 6 + .3, 0, 1)[..., None]
+    skin = np.clip(skin * gain, 0, 1).astype(np.float32)
+    for x, y, rx, ry, *tint in spec.get('marks', []):
+        spot = np.clip(1.6 - 1.6 * np.hypot((np.arange(W) - x) / rx, (np.arange(H)[:, None] - y) / ry), 0, 1)[..., None]
+        skin = (skin * (1 - spot) + np.array(tint, np.float32) * spot).astype(np.float32)
     gx, gy = slopes(skin)
     # Fine shading belongs to the light of the tank. Calm it in the pigment, keep the markings.
     tone = np.log(skin @ np.array([.3, .55, .15], np.float32) + .04)
     fine = tone - nd.gaussian_filter(tone, 4)
     calm = nd.gaussian_filter((nd.binary_erosion(inside, iterations=4) & (np.hypot(np.arange(W) - spec['eye'][0], np.arange(H)[:, None] - spec['eye'][1]) > spec['eye'][2] * 1.3)).astype(np.float32), 3)
-    skin = np.clip(skin * np.exp(-np.clip(fine, -.3, .3) * calm * spec.get('calm', .45))[..., None], 0, 1).astype(np.float32)
+    skin = np.clip(skin * np.exp(-np.clip(fine, -.3, .3) * calm * spec.get('calm', .62))[..., None], 0, 1).astype(np.float32)
     # A membrane is never a hole. How much of it shows between the rays depends on the species.
     gap = spec.get('gap', 8)
     reach = nd.distance_transform_edt(alpha < .5) <= gap
@@ -224,7 +234,7 @@ for name in ids:
     rib = lambda v: [f(c) for i, c in enumerate(v) for f in [(X, Y)[i % 2]]]
     ex, ey, er = spec['eye']
     data = {
-        'unit': R(unit), 'snout': [sx, axis], 'eye': [X(ex), Y(ey), R(er / unit)], 'gill': X(spec['gill']),
+        'unit': R(unit), 'snout': [sx, axis], 'eye': [X(ex), Y(ey), R(er / unit)], 'gill': X(spec['gill']), **({'matte': spec['matte']} if 'matte' in spec else {}),
         'at': [R(v) for v in stations], 'upper': [Y(v) for v in upper], 'lower': [Y(v) for v in lower],
         'dorsal': [[rib(v) for v in ribs] for ribs in spec['dorsal']],
         **{k: [rib(v) for v in ribs] for k, ribs in fins.items()},

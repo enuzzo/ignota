@@ -51,7 +51,7 @@ export function pelt(material: MeshBasicNodeMaterial, id: string, plate: Plate) 
     const T = qx.mul(sx.x).add(qy.mul(sy.x)).toVar(), B = qx.mul(sx.y).add(qy.mul(sy.y)).toVar();
     const size = inverseSqrt(dot(T, T).max(dot(B, B)).max(1e-20));
     const world = (v: N): N => (cameraWorldMatrix as N).mul((v as N).toVec4(0)).xyz.normalize();
-    const slope = surface.rg.sub(0.5).mul(mix(float(0.42), float(0.5), web)).mul(float(1).sub(eye));
+    const slope = surface.rg.sub(0.5).mul(mix(float(0.34), float(0.5), web)).mul(float(1).sub(eye));
     const normal = world(smooth.add(T.mul(size).mul(slope.x)).sub(B.mul(size).mul(slope.y))).toVar();
     const base = world(smooth).toVar();
     const facing = dot(base, toEye).abs().clamp(0, 1);
@@ -64,7 +64,7 @@ export function pelt(material: MeshBasicNodeMaterial, id: string, plate: Plate) 
     albedo.assign(albedo.mul(traits.y.sub(0.5).mul(0.24).add(1)));
 
     // Structural colour is what reflects short wavelengths in a fish.
-    const crystal = smoothstep(0.05, 0.62, albedo.b.max(albedo.g.mul(0.72))).mul(body).toVar();
+    const crystal = smoothstep(0.05, 0.62, albedo.b.max(albedo.g.mul(0.72))).mul(body).mul(1 - (plate.matte ?? 0)).toVar();
     const hue = albedo.div(albedo.r.max(albedo.g).max(albedo.b).max(0.04));
     const water: N = positionWorld;
     const shade = (canopy(water) as N).mul(0.72).add(0.28);
@@ -83,7 +83,7 @@ export function pelt(material: MeshBasicNodeMaterial, id: string, plate: Plate) 
     const gill = float(1).sub(smoothstep(0, 0.011, organ.x.sub(0.002).abs()).oneMinus().mul(0.3)
       .mul(smoothstep(0.95, 0.55, along.y.abs())));
     const crease = mix(float(1), orbit.mul(gill), body);
-    const flesh = albedo.mul(mix(lit(normal), through, web)).mul(crease);
+    const flesh = albedo.mul(mix(lit(normal), through, web)).mul(crease).mul(body.mul(-0.2 * (plate.matte ?? 0)).add(1));
 
     const ray: N = reflect(toEye.negate(), normal);
     const gleam = surroundings(ray.y, float(0.2)).mul(shade);

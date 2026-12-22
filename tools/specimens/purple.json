@@ -1,5 +1,8 @@
 {"veil": 0.8,
 "gap": 16,
+"web": [1, 0.72, 1.05],
+"matte": 0.75,
+"cool": true,
 "image": "purple-1",
 "key": "green",
 "snout": [1464, 611],

@@ -1,5 +1,7 @@
 {"veil": 0.4,
 "gap": 10,
+"web": [1.03, 0.84, 0.9],
+"matte": 0.3,
 "image": "boesemani-1",
 "key": "green",
 "snout": [1501, 473],

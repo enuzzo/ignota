@@ -1,5 +1,7 @@
 {"veil": 0.5,
 "gap": 12,
+"web": [1.05, 0.8, 0.9],
+"matte": 0.5,
 "image": "sixline-1",
 "key": "green",
 "snout": [1493, 522],

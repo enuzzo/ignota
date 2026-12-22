@@ -1,5 +1,7 @@
 {"veil": 0.6,
 "gap": 14,
+"web": [1, 0.92, 1],
+"matte": 0.7,
 "image": "gramma-1",
 "key": "green",
 "snout": [1498, 461],

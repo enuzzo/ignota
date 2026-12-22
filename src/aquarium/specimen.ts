@@ -12,6 +12,7 @@ export interface Plate {
   snout: [px: number, py: number];
   eye: [u: number, y: number, radius: number];
   gill: number;
+  matte?: number; // share of the skin that is pigment without mirrors, 0 to 1
   at: number[];
   upper: number[];
   lower: number[];

@@ -1,6 +1,7 @@
 {"veil": 0.45,
 "gap": 10,
 "calm": 0.25,
+"web": [1.03, 0.87, 0.95],
 "image": "bristle-1",
 "key": "green",
 "snout": [1456, 676],

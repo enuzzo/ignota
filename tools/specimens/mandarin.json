@@ -1,6 +1,8 @@
 {"veil": 0.7,
 "gap": 12,
 "calm": 0.3,
+"web": [1, 0.88, 1],
+"matte": 0.7,
 "image": "mandarin-1",
 "key": "green",
 "snout": [1510, 504],
