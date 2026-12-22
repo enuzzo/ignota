@@ -1,7 +1,7 @@
 import type { MeshBasicNodeMaterial } from 'three/webgpu';
 import {
-  Fn, abs, attribute, cameraPosition, cameraWorldMatrix, cross, dFdx, dFdy, dot, float, inverseSqrt, mix, normalView,
-  positionGeometry, positionView, positionWorld, reflect, sin, smoothstep, varying, vec2, vec3,
+  Fn, abs, attribute, cameraPosition, cameraWorldMatrix, cross, dFdx, dFdy, dot, float, fract, inverseSqrt, mix, normalView,
+  positionGeometry, positionView, positionWorld, reflect, sin, smoothstep, varying, vec2, vec3, vec4,
 } from 'three/tsl';
 import type { N } from '../tsl';
 import { lamp, sea, seconds, shimmer } from './light';
@@ -21,17 +21,21 @@ function surroundings(up: N, blur: N): N {
 
 // Skin photographed flat, lit in the tank. Pigment absorbs. Guanine platelets reflect
 // the surroundings, scale by scale. Red light travels furthest through the flesh.
-export function pelt(material: MeshBasicNodeMaterial, id: string, plate: Plate) {
+// A crossed fish wears the plate of its body plan in the hue of its own genes.
+interface Cross { dye: N; height: number; batch: boolean; seed: number }
+export function pelt(material: MeshBasicNodeMaterial, id: string, plate: Plate, hybrid?: Cross) {
   const { pigment, relief } = skinOf(id);
   const organ: N = attribute('organ', 'vec3'), aux: N = attribute('aux', 'vec4'), along: N = attribute('along', 'vec2');
-  const traits: N = varying(attribute('individual', 'vec4') as N);
+  // Schools of crosses upload no traits: their size, unique to each animal, tells them apart.
+  const traits: N = !hybrid ? varying(attribute('individual', 'vec4') as N)
+    : hybrid.batch ? varying(fract((attribute('fishCentre', 'vec4') as N).w.mul(vec4(911, 577, 313, 743)))) : vec4(hybrid.seed, 0.5, 0.5, hybrid.seed);
   const region = (i: number) => float(1).sub(abs(organ.z.sub(i))).clamp(0, 1);
   const eye = region(1), web = smoothstep(1, 2, organ.z), film = aux.x;
   const flat: N = varying(attribute('skin', 'vec2') as N);
   const body = float(1).sub(web).mul(float(1).sub(eye));
   const p: N = positionGeometry;
   const [eyeX, eyeY, eyeR] = plate.eye;
-  const socket = vec2(float(0.5).sub(p.x).sub(eyeX), p.y.sub(eyeY)).length().div(eyeR);
+  const socket = vec2(float(0.5).sub(p.x).sub(eyeX), p.y.div(hybrid?.height ?? 1).sub(eyeY)).length().div(eyeR);
   // No two animals wear their markings in exactly the same place.
   const shift = vec2(sin(flat.y.mul(27).add(traits.x.mul(6.3))), sin(flat.x.mul(21).add(traits.y.mul(6.3))))
     .mul(0.0042).mul(body).mul(smoothstep(1.2, 2.6, socket));
@@ -61,6 +65,7 @@ export function pelt(material: MeshBasicNodeMaterial, id: string, plate: Plate) 
     const depth = float(1).sub(organ.xy.dot(organ.xy)).max(0).mul(eyeR * plate.unit * 0.24);
     const tilt = vec2(dot(view, T.mul(size)).div(1536), dot(view, B.mul(size)).div(1024)).mul(depth).mul(eye);
     const albedo: N = pigment.sample(uv.sub(tilt)).rgb.toVar();
+    if (hybrid) albedo.assign(hybrid.dye.mul(albedo).max(0));
     albedo.assign(albedo.mul(traits.y.sub(0.5).mul(0.24).add(1)));
 
     // Structural colour is what reflects short wavelengths in a fish.

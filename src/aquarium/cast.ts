@@ -29,7 +29,7 @@ function curve(at: number[], values: number[]) {
 
 // Cast a swimming body from its plate. The attributes read by the motion keep the
 // meaning they have in anatomy.ts. `skin` is the place on the plate.
-export function cast(plate: Plate, girth: number[], level: 'macro' | 'near' | 'mid' | 'far', supple = 1, thread = 1) {
+export function cast(plate: Plate, girth: number[], level: 'macro' | 'near' | 'mid' | 'far', supple = 1, thread = 1, height = 1) {
   const macro = level === 'macro', near = level === 'near', far = level === 'far', detail = macro || near;
   const res = (a: number, b: number, c: number, d: number) => (macro ? a : near ? b : far ? d : c);
   const top = curve(plate.at, plate.upper), bottom = curve(plate.at, plate.lower);
@@ -58,7 +58,7 @@ export function cast(plate: Plate, girth: number[], level: 'macro' | 'near' | 'm
   ];
   function vertex(u: number, y: number, z: number, h: number, x: number, b: number, region: number,
     film = 0, ray = 0, flap = 0, flutter = 0, uv = place(u, y)) {
-    position.push(0.5 - u, y, z);
+    position.push(0.5 - u, y * height, z);
     along.push(max(0, min(1, u)), h);
     aux.push(film, ray, flap, flutter);
     organ.push(x, b, region);
