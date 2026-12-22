@@ -2,6 +2,7 @@
 //
 //   node tools/creature-film.mjs <out dir> <seed[,seed...]> [--seconds 14] [--fps 30] [--tap 9]
 //        [--webgl] [--size 960x600] [--strip 8] [--root <checkout>] [--stills]
+//        [--jobs 3]   pages filmed at once, from one dev server (vite allows one per checkout)
 //
 // Every frame advances the page by exactly 1/fps and Math.random is seeded, so two builds filmed
 // with the same arguments stay in step frame by frame and can be played side by side. Writes
@@ -40,7 +41,7 @@ const run = (command, argv) => new Promise((ok, no) => {
 });
 
 const server = spawn('node', [join(root, 'node_modules/vite/bin/vite.js'), '--port', String(port), '--strictPort'], { cwd: root, stdio: 'ignore' });
-let browser;
+const browsers = [];
 try {
   let base;
   for (let i = 0; i < 80 && !base; i++) {
@@ -50,39 +51,44 @@ try {
     }
     if (!base) await new Promise((r) => setTimeout(r, 200));
   }
-  if (!base) throw Error('dev server did not start');
-  browser = await chromium.launch({
-    headless: true, executablePath: browserPath(),
-    args: ['--enable-unsafe-webgpu', '--enable-gpu', '--use-angle=metal', '--ignore-gpu-blocklist', '--headless=new'],
-  });
-  const context = await browser.newContext({ viewport: { width, height } });
-  await context.addInitScript(() => {
-    let state = 1234567;
-    Math.random = () => ((state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296);
-    const native = window.requestAnimationFrame.bind(window);
-    let queue = [], now = 0, manual = false;
-    window.requestAnimationFrame = (f) => {
-      if (manual) { queue.push(f); return queue.length; }
-      return native((t) => { now = t; if (manual) queue.push(f); else f(t); });
-    };
-    // The page adds `live` within its first frame: hold everything from there.
-    addEventListener('DOMContentLoaded', () => {
-      const stage = document.getElementById('stage');
-      new MutationObserver(() => { if (stage.classList.contains('live')) manual = true; }).observe(stage, { attributes: true });
+  if (!base) throw Error('dev server did not start: is another one running in this checkout?');
+  // One browser per job: pages behind another one in the same window get no frames.
+  const open = async () => {
+    const browser = await chromium.launch({
+      headless: true, executablePath: browserPath(),
+      args: ['--enable-unsafe-webgpu', '--enable-gpu', '--use-angle=metal', '--ignore-gpu-blocklist', '--headless=new'],
     });
-    const still = document.createElement('canvas');
-    window.__film = async (ms, grab) => {
-      now += ms;
-      const due = queue; queue = [];
-      for (const f of due) f(now);
-      if (!grab) return '';
-      const source = document.querySelector('#stage canvas') ?? document.querySelector('canvas');
-      still.width = innerWidth; still.height = innerHeight;
-      still.getContext('2d').drawImage(source, 0, 0, innerWidth, innerHeight);
-      return still.toDataURL('image/jpeg', 0.93).slice(23);
-    };
-  });
-  for (const seed of list.split(',')) {
+    browsers.push(browser);
+    const context = await browser.newContext({ viewport: { width, height } });
+    await context.addInitScript(() => {
+      let state = 1234567;
+      Math.random = () => ((state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296);
+      const native = window.requestAnimationFrame.bind(window);
+      let queue = [], now = 0, manual = false;
+      window.requestAnimationFrame = (f) => {
+        if (manual) { queue.push(f); return queue.length; }
+        return native((t) => { now = t; if (manual) queue.push(f); else f(t); });
+      };
+      // The page adds `live` within its first frame: hold everything from there.
+      addEventListener('DOMContentLoaded', () => {
+        const stage = document.getElementById('stage');
+        new MutationObserver(() => { if (stage.classList.contains('live')) manual = true; }).observe(stage, { attributes: true });
+      });
+      const still = document.createElement('canvas');
+      window.__film = async (ms, grab) => {
+        now += ms;
+        const due = queue; queue = [];
+        for (const f of due) f(now);
+        if (!grab) return '';
+        const source = document.querySelector('#stage canvas') ?? document.querySelector('canvas');
+        still.width = innerWidth; still.height = innerHeight;
+        still.getContext('2d').drawImage(source, 0, 0, innerWidth, innerHeight);
+        return still.toDataURL('image/jpeg', 0.93).slice(23);
+      };
+    });
+    return context;
+  };
+  const film = async (context, seed) => {
     const page = await context.newPage(), dir = mkdtempSync(join(tmpdir(), 'film-'));
     try {
       page.on('pageerror', (e) => console.log(seed, 'error', String(e)));
@@ -90,6 +96,9 @@ try {
       await page.goto(`${base}?tier=high${flag('webgl') ? '&webgl' : ''}${value('query', '') ? '&' + value('query', '') : ''}#${seed}`);
       await page.waitForFunction(() => document.getElementById('stage').classList.contains('live'), null, { timeout: 60000 });
       if (zoom) await page.evaluate((z) => window.__ignota.zoomTo(z), zoom);
+      // The canvas is still empty in the frame that goes live.
+      await page.waitForTimeout(150);
+      await page.evaluate(() => window.__film(0, false));
       const count = Math.round(seconds * fps);
       for (let i = 0; i < count; i++) {
         if (i === Math.round(tap * fps)) {
@@ -110,8 +119,13 @@ try {
       await run('ffmpeg', [...input, '-vf', `select=not(mod(n\\,${step})),scale=480:-1,tile=${columns}x${Math.ceil(cells / columns)}`, '-frames:v', '1', '-q:v', '3', join(out, `${seed}-strip.jpg`)]);
       console.log(seed, 'done');
     } finally { rmSync(dir, { recursive: true, force: true }); await page.close(); }
-  }
+  };
+  const waiting = list.split(',');
+  await Promise.all(Array.from({ length: Math.min(waiting.length, Number(value('jobs', 3))) }, async () => {
+    const context = await open();
+    while (waiting.length) await film(context, waiting.shift());
+  }));
 } finally {
-  await browser?.close();
+  await Promise.all(browsers.map((b) => b.close()));
   server.kill();
 }
