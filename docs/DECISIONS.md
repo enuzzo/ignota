@@ -830,3 +830,8 @@ archive checksum. Any scan failure or finding stops the deployment.
 - 2026-12-22: in the Ignota tanks a medusa is moved by its own stroke (`Bell`): travel, lean and shape come from one clock. The pulse rate follows the width each bell has in the tank, so the young of Galene beat about three times as fast as the large one. Three quarters of the mean speed is spent against its weight, or it would climb out of its station.
 - 2026-12-22: in Thalassa a tap also reaches what grows on the rock: any animal there lights up, and an anemone draws its tentacles in under the finger, then opens again in a few seconds. One ray is cast per tap, on the triangles, never in the frame loop.
 - 2026-12-22: every Caudata wears a livery as rich as seed 1000530, the one the owner kept: mottling over the seed's own livery (its name comes from that, so it stays legible), points of light, a crest and a belly of another colour, horns on all (`src/creature/curlerCoat.ts`). The deep ones spread from teal to violet, the others from rose to olive instead of cream. 1000530 is unchanged. Whether the family stays is still open.
+
+### 2026-12-22 | Portraits for the picker
+
+- Every animal has a portrait rendered by this engine, not a photograph or a drawing: what one taps is what will swim. Clear ground in linear light, because a picture cut from a coloured ground keeps a halo. WebP at roughly 20 to 35 KiB, the lace fins of the guppy and the mandarin a little more.
+- Two plate defects showed at this size and are mended in the landmarks: the pelvic threads of the angelfish and the honey gourami broke where the mesh left the painted thread, and the clear hem of the clownfish goes from 0.3 to 0.12.

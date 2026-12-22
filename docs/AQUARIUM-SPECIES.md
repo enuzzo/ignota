@@ -67,3 +67,7 @@ uv run --with numpy --with scipy --with pillow python tools/specimen.py refs/pes
 The fish panel selects a community or one species. The atlas opens a single tracked animal. Use `?aquarium&scape=ryuboku&species=hatchet&fish=1&follow=1` for a surface pass, `?aquarium&scape=reef&species=chromis&fish=96` for a marine school. The [swimming notes](AQUARIUM-SWIMMING.md) distinguish observations from animation choices.
 
 Run `node tools/aquarium-species.mjs` for profile selection, mesh attributes, fin anchors, swim clocks and a surface versus bottom check. Use `node tools/aquarium-plates.mjs http://localhost:4286/ --portraits` to render the species plates from the development server.
+
+## Portraits
+
+`node tools/aquarium-portraits.mjs [url] [id ...]` renders `public/aquarium/portraits/<id>.webp` from the development server: 640 x 400, clear ground, true profile, one even light, the same mesh and skin that swim. It renders in linear light with coverage at four times the size, frees the colours from their coverage before the tone curve and only then writes 8 bits, so edges carry no backdrop on dark or light. Run it again for a species whenever its plate, its cast or `pelt.ts` changes.
