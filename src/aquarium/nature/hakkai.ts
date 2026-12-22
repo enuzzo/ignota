@@ -5,6 +5,7 @@ import { attribute, float, mix, normalWorld, normalize, positionWorld, smoothste
 import type { N } from '../../tsl';
 import { Surface, PI, abs, cos, max, min, noise, sin, step, type Relief } from './field';
 import { daylight, grain } from './daylight';
+import { scallop } from './scallop';
 import { unitAt } from '../../genome/hash';
 import type { Bed } from './stone';
 
@@ -63,6 +64,8 @@ export function sanzon(bed:Bed, relief:Relief) {
   relief.bake(geo);
   const p:N=positionWorld,a:N=attribute('traits','vec4');
   const q=vec2(p.x.add(p.z.mul(.43)).add(p.y.mul(.21)).add(a.x),p.y.sub(p.z.mul(.56)));
+  // River stone is smoother than ryuoh: shallow bowls, no calcite.
+  const worn=scallop(q.mul(.71));
   const wash=grain(q.mul(.416)),spot=grain(q.mul(2.71).add(wash.rg.mul(.214)));
   const grains=grain(q.yx.mul(4.35));
   const hard = smoothstep(.32,.78,wash.r.add(spot.g.mul(.29)).sub(.136));
@@ -70,8 +73,8 @@ export function sanzon(bed:Bed, relief:Relief) {
   const skin=mix(vec3(.054,.065,.069),vec3(.117,.136,.152),hard);
   const ore = float(1).sub(smoothstep(.004,.027,wash.g.add(spot.g.mul(.116)).sub(.57).abs()));
   const oxide = smoothstep(.44,.83,spot.g.add(wash.r.mul(.464)).sub(.092));
-  const colour=mix(skin,vec3(.157,.123,.086),oxide.mul(.37)).mul(texture.pow(1.59)).add(ore.mul(.117)).add(grains.b.pow(8).mul(.087));
-  const bump=vec3(grains.a.sub(.5),spot.a.sub(.5),spot.b.sub(.5)).mul(.31);
+  const colour=mix(skin,vec3(.157,.123,.086),oxide.mul(.37)).mul(texture.pow(1.59)).mul(smoothstep(.1,.9,worn.r).mul(1.15).add(.46)).add(ore.mul(.117)).add(grains.b.pow(8).mul(.087));
+  const bump=vec3(grains.a.sub(.5),spot.a.sub(.5),spot.b.sub(.5)).mul(.31).add(vec3(worn.b.sub(.5),worn.a.sub(.5),0).mul(1.5));
   const n=normalize((normalWorld as N).add(bump));
   const key=n.dot(vec3(-.376,.857,.346)).max(0);
   const glint=n.dot(vec3(-.168,.612,.771)).max(0).pow(12).mul(.119);

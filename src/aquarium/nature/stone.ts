@@ -1,10 +1,12 @@
 import { relic } from './relic';
 import { night, colonyLight } from './nocturne';
-import { DoubleSide, Mesh, MeshBasicNodeMaterial, Vector3 } from 'three/webgpu';
-import { attribute, float, mix, normalWorld, normalize, positionWorld, smoothstep, vec2, vec3 } from 'three/tsl';
+import { DoubleSide, Float32BufferAttribute, Mesh, MeshBasicNodeMaterial, Vector3 } from 'three/webgpu';
+import { attribute, mix, normalWorld, normalize, positionWorld, smoothstep, vec2, vec3 } from 'three/tsl';
 import { unitAt } from '../../genome/hash';
 import type { N } from '../../tsl';
 import { periphyton } from './periphyton';
+import { scallop } from './scallop';
+import { lamp } from '../light';
 import type { Fresh } from '../catalog';
 import { daylight, grain } from './daylight';
 import { Relief, Surface, PI, abs, cos, max, min, noise, sin, sqrt } from './field';
@@ -41,6 +43,7 @@ export type Bed = (x: number, z: number) => number;
 
 export function rockery(layout: Fresh, bed: Bed, relief: Relief) {
   const surface = new Surface();
+  const place: number[] = [];
   function split(stone: Stone, k: number) {
     const [x, z, height, w, d, lean, strike, roll] = stone;
     const foot = bed(x,z) - height * .28;
@@ -80,24 +83,33 @@ export function rockery(layout: Fresh, bed: Bed, relief: Relief) {
       const y = foot + h * axial;
       surface.position.push(px,y,pz);
       surface.traits.push(px + roll * y - lean * axial + pz * .39 + phase, y - roll * px - pz * .24, .52 + .57 * fracture + .18 * chip, 1);
+      place.push(phase * .137, y - bed(px,pz));
     }, true);
+  }
+  function sail(...a: Parameters<typeof relic> extends [Surface, Bed, ...infer R] ? R : never) {
+    const from = surface.count;
+    relic(surface,bed,...a);
+    for (let i = from; i < surface.count; i++) {
+      const [x,y,z] = surface.position.slice(i*3,i*3+3);
+      place.push(a[7] * 1.37, y - bed(x,z));
+    }
   }
   const arrangement = layout === 'iwagumi' ? iwagumi : roots;
   if (night==='iwagumi') {
     // Nested mineral sails lean into the central valley.
-    relic(surface,bed,-3.37,-.37,4.04,.62,.69,-.27,1.69,1);
-    relic(surface,bed,-2.73,-.18,3.06,.36,.55,-.19,1.67,2);
-    relic(surface,bed,-2.18,-.05,2.16,.25,.39,-.12,1.52,3);
-    relic(surface,bed,3.73,-.51,2.44,.51,.61,.04,-1.54,5);
-    relic(surface,bed,3.15,-.22,1.67,.27,.36,.12,-1.62,6);
+    sail(-3.37,-.37,4.04,.62,.69,-.27,1.69,1);
+    sail(-2.73,-.18,3.06,.36,.55,-.19,1.67,2);
+    sail(-2.18,-.05,2.16,.25,.39,-.12,1.52,3);
+    sail(3.73,-.51,2.44,.51,.61,.04,-1.54,5);
+    sail(3.15,-.22,1.67,.27,.36,.12,-1.62,6);
     arrangement.forEach((stone,i)=>{ if(i!==0 && i!==1 && i!==8) split(stone,i); });
   } else {
     arrangement.forEach(split);
     if(night) {
       // Lower ribs surface through the roots, leaving the channel clear.
       for(let i=0;i<4;i++) {
-        relic(surface,bed,-4.56+.52*i,.83-.14*i,2.24-.32*i,.28,.33,.13,1.41,11+i);
-        relic(surface,bed,4.41-.39*i,.43-.09*i,1.89-.24*i,.23,.29,-.14,-1.6,20+i);
+        sail(-4.56+.52*i,.83-.14*i,2.24-.32*i,.28,.33,.13,1.41,11+i);
+        sail(4.41-.39*i,.43-.09*i,1.89-.24*i,.23,.29,-.14,-1.6,20+i);
       }
     }
   }
@@ -112,33 +124,46 @@ export function rockery(layout: Fresh, bed: Bed, relief: Relief) {
     split([u,v,size*(.51 + r(6)),size,size*.78,size*lean*.5,r(7)*2,roll], 50+i);
   }
   const geo = surface.geometry();
+  geo.setAttribute('site', new Float32BufferAttribute(place,2));
   relief.raster(geo);
   relief.bake(geo);
   const stone = new MeshBasicNodeMaterial({ side: DoubleSide });
   const p: N = positionWorld;
   const attr: N = attribute('traits','vec4');
   const ridge = attr.xy.mul(vec2(1.12,.72));
-  const rough = grain(ridge.mul(.48));
-  const warped = ridge.add(rough.gr.sub(.5).mul(.105));
-  const field = grain(warped.mul(1.68)), fleck = grain(warped.yx.mul(4.11));
-  const n = normalize((normalWorld as N).add(vec3(field.b.sub(.5),field.a.sub(.5),fleck.b.sub(.5)).mul(.93)));
+  const site: N = attribute('site','vec2');
+  const rough = grain(ridge.mul(.48)), field = grain(ridge.add(rough.gr.sub(.5).mul(.105)).mul(1.68));
+  // Relief from three sides, so a slope is never a stretched projection. The
+  // bedding dips, and each stone reads its own part of the pattern.
+  const flat: N = normalWorld;
+  const axes = flat.abs().pow(5), share = axes.div(axes.x.add(axes.y).add(axes.z));
+  const q = p.add(vec3(site.x)).mul(.64);
+  const front = scallop(vec2(q.x.mul(.94).add(q.y.mul(.34)), q.y.mul(.94).sub(q.x.mul(.34)).mul(.72)));
+  const above = scallop(q.xz.mul(vec2(.8,1))), flank = scallop(q.zy.mul(vec2(1,.76)));
+  const carved = front.mul(share.z).add(above.mul(share.y)).add(flank.mul(share.x));
+  const cut = vec3(
+    front.b.sub(.5).mul(share.z).add(above.b.sub(.5).mul(share.y)),
+    front.a.sub(.5).mul(share.z).add(flank.a.sub(.5).mul(share.x)),
+    above.a.sub(.5).mul(share.y).add(flank.b.sub(.5).mul(share.x)));
+  const n = normalize(flat.add(cut.mul(2.7)).add(vec3(field.b.sub(.5),field.a.sub(.5),rough.b.sub(.5)).mul(.4)));
   const incidence = n.dot(vec3(-.48,.816,.322)).mul(.93).add(.07).max(0).pow(1.15);
-  const mica = n.dot(vec3(-.26,.634,.728)).max(0).pow(14).mul(fleck.r.pow(2)).mul(.24);
-  const line = ridge.x.mul(1.76).add(ridge.y.mul(.55)).add(rough.g.mul(.81)).add(field.g.mul(.3)).add(fleck.g.mul(.12));
-  const fault = line.fract().sub(.5).abs();
-  const fibre = rough.g.mul(1.6).add(field.a.mul(.03)).add(field.g.mul(.47)).sub(1.102).abs();
-  const calcite = float(1).sub(smoothstep(.009,.043,fault)).mul(smoothstep(.34,.61,rough.r))
-    .add(float(1).sub(smoothstep(.002,.029,fibre)).mul(.67));
-  const seam = smoothstep(.003,.062,fault.sub(.078).abs()).mul(.78).add(.22);
+  const mica = n.dot(vec3(-.26,.634,.728)).max(0).pow(14).mul(carved.r.pow(2)).mul(.16);
+  const calcite = smoothstep(.12,.5,carved.g).mul(smoothstep(.26,.46,rough.r));
   const weather = rough.g.mul(.68).add(field.g.mul(.32));
-  const base = mix(vec3(.099,.112,.135), vec3(.291,.267,.242), smoothstep(.28,.69,weather));
+  const base = mix(vec3(.105,.122,.146), vec3(.262,.258,.25), smoothstep(.3,.68,weather));
   const moss = smoothstep(.51,.81,field.g.mul(.38).add(rough.r.mul(.62)).add(n.y.mul(.086)));
-  const film = mix(base, vec3(.112,.138,.038), moss.mul(.65));
-  const mineral = field.r.mul(.71).add(rough.r.mul(.69)).add(fleck.r.mul(.61));
-  const outcrop = film.mul(mineral.pow(2.76)).mul(seam).add(calcite.mul(vec3(.697,.661,.59))).mul(attr.z.pow(1.53));
+  const film = mix(base, vec3(.112,.138,.038), moss.mul(.5));
+  // Crests are rubbed pale, bowls hold silt and shade.
+  const worn = smoothstep(.12,.86,carved.r);
+  const outcrop = film.mul(worn.mul(1.6).add(.36)).mul(rough.r.mul(.7).add(.65))
+    .add(calcite.mul(vec3(.72,.7,.64))).mul(attr.z.min(1.15).pow(1.2));
+  // Damp soil climbs the foot and the light dies where stone meets it.
+  const soil = smoothstep(.02,.34,site.y.add(field.r.sub(.5).mul(.3)));
   const skirt = smoothstep(-2.3,-.76,p.y).mul(.29).add(.71);
   const patina=periphyton(outcrop,p,ridge,field,attr.w);
-  stone.colorNode = daylight(patina.mul(skirt), attr.w.mul(.72).add(.42), incidence).add(mica.mul(attr.w).mul(skirt));
+  // Grass and the lit water behind the tank reach the side the lamp cannot.
+  const fill = patina.mul(vec3(.2,.235,.2)).mul(n.x.mul(.3).add(n.y.mul(-.2)).add(.5)).mul(attr.w.mul(.5).add(.5)).mul(lamp);
+  stone.colorNode = daylight(mix(vec3(.034,.036,.02), patina, soil.mul(.72).add(.28)).mul(skirt).mul(soil.mul(.35).add(.65)), attr.w.mul(.72).add(.42), incidence).add(fill).add(mica.mul(attr.w).mul(skirt));
   if (night) stone.colorNode = (stone.colorNode as N).add(colonyLight(calcite.mul(attr.z).mul(.64)));
   const mesh = new Mesh(geo,stone);
   mesh.name = 'Ryuoh';
