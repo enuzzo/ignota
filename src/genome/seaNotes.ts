@@ -18,10 +18,10 @@ const NOTES: Record<string, SeaNote> = {
   'ammonite disc': note('Thin disc with a sharp keel', 'Disco sottile a carena tagliente', '2 eyes under the shell mouth', '2 occhi sotto la bocca del guscio'),
   'ammonite tower': note('Tall tower of round whorls', 'Alta torre di giri tondi', '2 eyes under the shell mouth', '2 occhi sotto la bocca del guscio'),
   'ammonite open': note('Open coil, whorls apart', 'Spirale aperta a giri staccati', '2 eyes under the shell mouth', '2 occhi sotto la bocca del guscio'),
-  'swimmer slug': note('Soft body on a creeping foot', 'Corpo molle su un piede', '2 ringed horns on the head', '2 corni ad anelli sul capo'),
+  'swimmer slug': note('Sea slug that has let go', 'Lumaca di mare in volo', '2 ringed horns on the head', '2 corni ad anelli sul capo'),
   'swimmer radiodont': note('Overlapping lobes on each flank', 'Lobi sovrapposti sui fianchi', '2 grasping limbs, 2 stalked eyes', '2 arti prensili, 2 occhi peduncolati'),
   'swimmer scaleworm': note('Long back roofed with scales', 'Lungo dorso coperto di squame', '2 rows of overlapping scales', '2 file di squame sovrapposte'),
-  'swimmer glassworm': note('Clear trunk, forked paddles', 'Tronco trasparente, remi biforcuti', '2 long trailing cirri', '2 lunghi cirri'),
+  'swimmer glassworm': note('Worm that rows on forked oars', 'Verme che voga, remi biforcuti', '2 long trailing cirri', '2 lunghi cirri'),
   'swimmer comb': note('Clear body, wide mouth', 'Corpo trasparente, ampia bocca', '8 rows of beating combs', '8 file di pettini battenti'),
   'swimmer isopod': note('Arched, jointed armour', 'Corazza arcuata e articolata', '2 shields, at head and tail', '2 scudi, sul capo e sulla coda'),
   'swimmer cucumber': note('Clear sack, webbed front veil', 'Sacco trasparente, velo anteriore', '2 webbed veils, front and rear', '2 veli palmati, davanti e dietro'),
@@ -51,7 +51,9 @@ const NOTES: Record<string, SeaNote> = {
   'knot ribbon': note('Smooth ribbon in an open knot', 'Nastro liscio in un nodo aperto', '2 loose ends, head and tail', '2 capi liberi, testa e coda'),
   'knot hag': note('Jawless eel tied in a knot', 'Anguilla senza mascelle, annodata', '2 rows of slime pores', '2 file di pori mucosi'),
   'knot serpent': note('Arms wound round a sea whip', 'Braccia avvolte a una gorgonia', '5 banded arms', '5 braccia ad anelli'),
-  'knot horse': note('Ringed armour, gripping tail', 'Corazza ad anelli, coda prensile', '7 ridges along the trunk', '7 creste lungo il tronco'),
+  'knot fireworm': note('Worm in full bristle, knotted', 'Verme irto di setole, annodato', '5 feelers on the head', '5 antenne sul capo'),
+  'knot krait': note('Tiled snake with an oar tail', 'Serpente a scaglie, coda a remo', '14 files of scales round the body', '14 file di scaglie attorno al corpo'),
+  'knot plait': note('Garden eels in one plait', 'Anguille giardiniere in treccia', '3 heads, 3 tails', '3 teste, 3 code'),
   'knot salp': note('Chain of clear barrels', 'Catena di barili trasparenti', '2 open ends on each barrel', '2 aperture per ogni barile'),
   'knot manytail': note('One head, a body that forks', 'Una testa, un corpo che si dirama', '1 head for all the tails', '1 testa per tutte le code'),
   'serpulid tree': note('Twin firs rooted in coral', 'Abeti gemelli nel corallo', '2 spiral crowns on each worm', '2 corone a spirale per verme'),
@@ -98,7 +100,7 @@ const NOTES: Record<string, SeaNote> = {
   'anemone carpet': note('Wide sheet laid in folds', 'Ampio telo steso a pieghe', '1 mouth amid the folds', '1 bocca fra le pieghe'),
   'anemone flytrap': note('Disc folded like a trap', 'Disco piegato a trappola', '2 rows along the rim', '2 file lungo il bordo'),
   'anemone jewel': note('Crowd of small beaded discs', 'Folla di piccoli dischi perlati', '4 rings of beads on each disc', '4 giri di perle per disco'),
-  'anemone pompom': note('Loose ball of thick tentacles', 'Palla libera di tentacoli grossi', '1 mouth on the ball', '1 bocca sulla palla'),
+  'anemone pompom': note('Anemone that lets go and swims', 'Attinia che si stacca e nuota', '1 mouth on the ball', '1 bocca sulla palla'),
 };
 
 export const seaNote = (family: string): SeaNote | undefined => NOTES[family.replace(/ \([a-z]+\)/, '')];
