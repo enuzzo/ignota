@@ -167,10 +167,14 @@ async function exercise(backend, touch) {
     await travel('[data-tank=sanzon]', 'tank', 'Sanzon');
     assert((await travel('[data-kingdom=ignota]', 'tank', 'Vespera')).has('alien'));
     await travel('[data-tank=ryuboku]', 'tank', 'Nemea');
-    // The reef has no twin: it stays within reach, and Ignota goes back to the last one seen.
-    assert(!(await travel('[data-tank=reef]', 'tank', 'Corallium')).has('alien'));
-    await travel('[data-kingdom=ignota]', 'tank', 'Nemea');
-    assert(!(await travel('[data-kingdom=nature]', 'tank', 'Ryuboku')).has('alien'));
+    // Every natural tank has a twin. Open water exists on the Ignota side only and leads back to the reef.
+    assert((await travel('[data-tank=reef]', 'tank', 'Thalassa')).has('alien'));
+    assert((await travel('[data-tank=galene]', 'tank', 'Galene')).has('alien'));
+    assert(!(await travel('[data-kingdom=nature]', 'tank', 'Corallium')).has('alien'));
+    assert.equal(await page.locator('[data-tank=galene]').count(), 0);
+    assert((await travel('[data-kingdom=ignota]', 'tank', 'Thalassa')).has('alien'));
+    await travel('[data-kingdom=nature]', 'tank', 'Corallium');
+    await travel('[data-tank=ryuboku]', 'tank', 'Ryuboku');
     await travel('#to-specimen', 'specimen');
     assert.equal(new URL(page.url()).hash, '#100405');
     await travel('#enter-tank', 'tank', 'Ryuboku');
@@ -257,7 +261,7 @@ async function exercise(backend, touch) {
     await page.setViewportSize(viewport);
     assert(await page.locator('#stock-tank').isVisible());
     await go('?aquarium&gallery#100405');
-    await library('gallery', 7);
+    await library('gallery', 9);
     await travel('.print[data-id=ryuboku]', 'tank', 'Ryuboku');
     assert.equal((await state()).riders, 0);
     await click('#camera-menu');

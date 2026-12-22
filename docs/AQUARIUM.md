@@ -29,16 +29,16 @@ The URL records the layout, variant, species, fish count, shrimp and snail count
 
 ## Finding the way
 
-There are two places, a specimen and the aquariums. Four tanks stand in the aquariums, and three of them have an Ignota twin.
+There are two places, a specimen and the aquariums. Four natural tanks stand in the aquariums and each has an Ignota twin. A fifth, Galene, is open water and exists only in Ignota.
 
 | Move | Control | Where |
 | --- | --- | --- |
 | Specimen to aquariums and back | `Specimen / Aquariums` switch | Top centre, the same on the specimen, the tank and the gallery |
-| Tank to tank | A row of four photographs with their names | The dock at the bottom of the tank |
+| Tank to tank | A row of photographs with their names, four natural or five in Ignota | The dock at the bottom of the tank |
 | Natural to Ignota | `Nature / Ignota` switch | In the dock, before the photographs |
 
 - Each move is one click or tap from the specimen or the front of a tank. Inside a fish or in the free camera, the arrow at the top comes back to the glass first.
-- In Ignota the row shows the twins. The reef has none, so it stays in the row as itself. From the reef, Ignota opens the last nocturnal tank visited (Selene the first time), so no control is ever dead.
+- In Ignota the row shows the twins and Galene. From Galene, Nature leads to the reef, so no control is ever dead.
 - Tools for the current tank sit in a rail at the right with their names: Fish, View, Light, Index and More (tour, link, full screen). Whole appears only when the camera or the selection has left the opening view.
 - The controls fade after 14 seconds without input, 4.3 while a tour, a dive or full screen is on. The tap that brings them back on a touch screen does nothing else.
 - The gallery and the field plates remain at their links. The gallery pairs each natural tank with its twin.
@@ -61,9 +61,19 @@ The [field guide](AQUARIUM-SPECIES.md) lists thirty additional profiles. Choose 
 
 ## Freshwater variants
 
-The Ignota twins are Selene (Iwagumi), Nemea (Ryuboku) and Vespera (Sanzon). The planting maps and the open swimming lanes anchor the three compositions. Selene has nested mineral sails, Nemea has ribs among the roots and Vespera has an open stone whorl. Each nocturnal tank carries three lineages. At default settings, individuals 1, 4 and 6 represent the three groups. Try `?aquarium&scape=ryuboku&alien&follow=4`. Overlapping sheets, twisted ribbons and branching thalli share the circulating velocity field with the carpet. Their veins and margins emit light directly from the moving tissue. Emission follows the mineral seams, leaf structure, shell pigment and fin rays. The original field index records the natural ancestors. Each variant has its own saved population, lamp and backdrop. The reef has no nocturnal variant.
+The Ignota twins are Selene (Iwagumi), Nemea (Ryuboku) and Vespera (Sanzon). The planting maps and the open swimming lanes anchor the three compositions. Selene has nested mineral sails, Nemea has ribs among the roots and Vespera has an open stone whorl. Each nocturnal tank carries three lineages. At default settings, individuals 1, 4 and 6 represent the three groups. Try `?aquarium&scape=ryuboku&alien&follow=4`. Overlapping sheets, twisted ribbons and branching thalli share the circulating velocity field with the carpet. Their veins and margins emit light directly from the moving tissue. Emission follows the mineral seams, leaf structure, shell pigment and fin rays. The original field index records the natural ancestors. Each variant has its own saved population, lamp and backdrop.
 
 Run `node tools/aquarium-plates.mjs http://localhost:4286/ --alien` against the development server to photograph the three variants and their screens. Run `npm run bench -- --auto --scape ryuboku --fish 300 --alien --view orbit --spin` to measure a continuous drag across the waterline.
+
+## Thalassa and Galene
+
+The other two Ignota tanks hold the sea creatures of the studio, in `src/aquarium/ignota/`. Thalassa (`?aquarium&scape=reef&alien`) is the twin of the reef: colonies on dark basalt, crinoids adrift, ammonites and swimmers. Galene (`?aquarium&scape=galene&alien`) is a drum of open water without an aquascape, lit from the sides, where a slow wheel of current carries the small bells round a few large animals.
+
+- `cast.ts` bakes a species once from its seed. Three levels of detail share one set of vertices.
+- `flesh.ts` lights and moves it. Each animal has a `Pose`, read through per-object uniforms, so one material serves all.
+- `drift.ts` swims them. A `carried` animal rounds the drum, the others keep near a station. `realm.ts` holds water, lamps and walls.
+- `index.ts` holds the two compositions: seed, place, size. Numbers there were set by eye in the tank.
+- `&fish=<n>` sets how many of the drifting animals are shown.
 
 ## Cameras and controls
 

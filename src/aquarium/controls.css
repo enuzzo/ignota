@@ -147,7 +147,8 @@
   #dock { left: 10px; right: 10px; transform: none; flex-wrap: wrap; gap: 6px; padding: 6px; }
   #dock .kingdoms { flex-direction: row; width: 100%; }
   #dock .kingdoms button + button { border-top: 0; border-left: 1px solid #ffffff38; }
-  #dock .tank { width: calc((100% - 18px) / 4); }
+  /* One row, whether it holds the four natural tanks or the five of Ignota. */
+  #dock .tank { width: 0; flex: 1; min-width: 0; }
   #dock .tank img { height: auto; aspect-ratio: 1.9; }
   #dock .tank em { font-size: 17px; }
   #waterline { top: calc(50% - 190px); }

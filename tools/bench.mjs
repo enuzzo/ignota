@@ -38,14 +38,14 @@ if (!['front','orbit','free'].includes(view)) throw new Error('Expected --view f
 if (!['natural','midnight','pelagic','opal','jade','tea','basalt'].includes(bg)) throw new Error('Invalid --bg');
 if (view !== 'front' && (flag('tour') || flag('pov'))) throw new Error('Choose either --view, --tour or --pov');
 if ((flag('view') || flag('bg')) && fish === undefined) throw new Error('Aquarium options require --fish');
-if (!['iwagumi','ryuboku','sanzon','reef'].includes(scape)) throw new Error('Invalid --scape');
+if (!['iwagumi','ryuboku','sanzon','reef','galene'].includes(scape)) throw new Error('Invalid --scape');
 if (fish !== undefined && (!Number.isInteger(fish) || fish < 0 || fish > 300)) throw new Error('Expected --fish 0..300');
 if (flag('tour') && fish === undefined) throw new Error('The tour requires --fish');
 if (flag('pov') && (!fish || flag('tour'))) throw new Error('--pov requires fish and a separate run from --tour');
 const macro = value('macro', '');
-if (flag('macro') && (!['crystal-red','planorbella'].includes(macro) || scape === 'reef' || fish === undefined ||
+if (flag('macro') && (!['crystal-red','planorbella'].includes(macro) || ['reef','galene'].includes(scape) || fish === undefined ||
   flag('view') || flag('tour') || flag('pov'))) throw new Error('--macro needs a freshwater tank with --fish and a grazer id');
-if (flag('alien') && (fish === undefined || scape === 'reef')) throw new Error('--alien needs a freshwater tank with --fish');
+if (flag('alien') && fish === undefined) throw new Error('--alien needs --fish');
 if (flag('spin') && view !== 'orbit') throw new Error('--spin requires --view orbit');
 const suffix = flag('spin') ? 'spin' : macro || (flag('tour') ? 'tour' : flag('pov') ? 'pov' : view);
 const out = fish !== undefined ? `bench-out/aquarium-${scape}${species ? '-'+species : ''}${flag('alien') ? '-alien' : ''}-${fish}-${suffix}-${bg}` : 'bench-out';

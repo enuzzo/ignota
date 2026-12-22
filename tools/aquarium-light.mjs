@@ -20,6 +20,8 @@ const tanks = {
   corallium: { scape: 'reef', at: [-2.7, -1.2, 0.4, 2.6] },
   selene: { scape: 'iwagumi', alien: true, at: [-2.4, -0.9, 0.2, 2.6] },
   nemea: { scape: 'ryuboku', alien: true, at: [-2.2, -0.7, 0.2, 2.6] },
+  thalassa: { scape: 'reef', alien: true, at: [-2.3, 0.1, -0.9, 2.9] },
+  galene: { scape: 'galene', alien: true, at: [-2.2, 0.3, 0.3, 3.6] },
   vespera: { scape: 'sanzon', alien: true, at: [2.1, -0.9, 0, 2.6] },
 };
 function chromiumPath() {

@@ -76,16 +76,18 @@ try {
       await shoot(p.id,65);
     }
   }
-  for (const layout of ['iwagumi', 'ryuboku', 'sanzon', 'reef']) {
-    if (alien && layout === 'reef') continue;
+  for (const layout of ['iwagumi', 'ryuboku', 'sanzon', 'reef', 'galene']) {
+    if (!alien && layout === 'galene') continue;
     const list = alien ? [] : plates.filter((p) => !p.species && p.layout === layout && wanted(p.id));
     if (!list.length && !wanted(layout) && !wanted('screens')) continue;
     await page.setViewportSize({ width: 1280, height: 640 });
     const load = async (extra = '') => {
       await page.goto(new URL('?aquarium&scape=' + layout + '&tier=high' + (alien ? '&alien' : '') + extra, url).href, { waitUntil: 'domcontentloaded' });
-      await page.waitForFunction(() => window.__ignota?.view, null, { timeout: 18000 });
+      await page.waitForFunction(() => window.__ignota?.view, null, { timeout: 60000 });
       await page.addStyleTag({ content: '#places,#tank-name,#dock,#waterline,#animal,#debug,.version{display:none!important}' });
       await wait(1180);
+      // The photographs of the picker are taken once the first pipelines have settled.
+      await page.waitForFunction(() => !document.getElementById('genesis'), null, { timeout: 30000 });
     };
     await load();
     if (wanted(layout)) await shoot(prefix + layout, 350);
