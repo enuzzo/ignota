@@ -200,7 +200,7 @@ function skin({ dark, pale, relief = 'crag', scale = 0.64, bump = 2.7, vein, fil
   }
   if (seam) {
     const pulse = p.x.mul(1.3).add(p.y.mul(1.7)).sub((seconds as N).mul(0.5)).sin().mul(0.25).add(0.75);
-    mat.colorNode = (mat.colorNode as N).add(vec3(...seam).mul(smoothstep(0.3, 0.52, carved.r).oneMinus()).mul(smoothstep(0.42, 0.62, wide.r)).mul(smoothstep(0.1, 2.2, site.y).oneMinus().mul(0.85).add(0.15)).mul(pulse));
+    mat.colorNode = (mat.colorNode as N).add(vec3(...seam).mul(smoothstep(0.001, 0.013, wide.r.sub(0.5).add(fine.r.sub(0.5).mul(0.022)).abs()).oneMinus().mul(1.6).add(smoothstep(0, 0.05, wide.r.sub(0.5).abs()).oneMinus().mul(0.06))).mul(smoothstep(0.44, 0.58, wide.g)).mul(smoothstep(0, 2.4, site.y).oneMinus()).mul(pulse));
   }
   return mat;
 }

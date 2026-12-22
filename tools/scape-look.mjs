@@ -37,7 +37,7 @@ try {
       const page = await context.newPage(), errors = [], t = Date.now();
       page.on('pageerror', (e) => errors.push(String(e)));
       page.on('response', (r) => r.status() >= 400 && errors.push(r.status() + ' ' + r.url()));
-      page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+      page.on('console', (m) => m.type() === 'error' && !m.location().url.endsWith('/favicon.ico') && errors.push(m.text() + ' ' + m.location().url));
       try {
         if (live) {
           const [scape, alien] = id.split(':');

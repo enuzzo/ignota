@@ -50,7 +50,7 @@ const amalthea: Scape = {
   build(kit) {
     // One shell, taller than a man would believe, half sunk in its sand.
     const at: [number, number] = [1.55, -0.45], rings: Ring[] = [];
-    for (let i = 0; i <= 74; i++) { const a = i * 0.262, q = 0.17 * Math.exp(0.1435 * a), rib = 1 + 0.1 * (i % 2 ? 1 : -1); rings.push([at[0] + q * cos(a + 2.35), at[1] + q * sin(a + 2.35), -0.55 + 0.05 * sin(a), q * 0.27 * rib]); }
+    for (let i = 0; i <= 194; i++) { const a = i * 0.1, q = 0.17 * Math.exp(0.1435 * a), rib = i % 3 === 1 ? 1.07 : 0.93; rings.push([at[0] + q * cos(a + 2.35), at[1] + q * sin(a + 2.35), -0.55, q * 0.31 * rib]); }
     kit.rock({ dark: [0.15, 0.085, 0.045], pale: [0.72, 0.52, 0.34], relief: 'crag', bump: 0.9, scale: 0.5 }, (r) => r.sweep(rings, { flat: 1.46, rough: 0.1, density: 30, sides: 36 }));
     kit.rock({ dark: [0.12, 0.08, 0.05], pale: [0.42, 0.3, 0.19], relief: 'scallop', scale: 0.7, bump: 2.6 }, (r) => r.blobs([[-2.35, -2.15, 0.25, 0.6, 0.35, 0.5], [3.95, -2.1, 0.45, 0.7, 0.4, 0.5], [-1.75, -2.35, 0.75, 0.35, 0.2, 0.3], [-4.4, -2.1, -0.2, 0.65, 0.35, 0.5]]), false, 8200);
     ([[1002148, -2.35, 0.3, 0.95], [1000118, 3.8, 0.5, 1.1], [1000151, 4.35, 0.15, 0.75], [1000185, -1.75, 0.8, 0.42], [1000190, 0.6, 1.05, 0.7], [1000118, -4.5, -0.15, 0.85], [1000343, 2.6, 1.05, 0.45]] as number[][]).forEach(([seed, x, z, size], i) => kit.settlers.push({ seed, x, z, size, turn: i, glow: 0.7 }));
