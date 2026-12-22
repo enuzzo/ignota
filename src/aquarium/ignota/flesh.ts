@@ -23,7 +23,17 @@ export class Pose {
   /** Seconds since a touch, or since the light last woke. */
   readonly pulse = new Vector4(0, 0, 0.55, 0.84);
   readonly response = new Vector4(1, 0, 1, 0);
-  readonly bell = new Vector4(0, 1, 8, 0);
+  /** Stroke of a medusa (motion/bell.ts), when it is one. */
+  bell = 0;
+  readonly bellShape = new Vector4(1, 1, 0, 0);
+  readonly bellLip = new Vector4(0.3, 0.4, 1, 0);
+  readonly bellBeat = new Vector4();
+  readonly bellWake = new Vector4();
+  /** Arms that row in turns (motion/arms.ts): the axis carries the switch in w. */
+  readonly armsAxis = new Vector4(0, 1, 0, 0);
+  readonly armsHeart = new Vector4();
+  readonly armsBeat = new Vector4(0, 0, 0.33, 0.33);
+  readonly armsRest = new Vector4(0, 0, 0, 3);
   readonly stroke = new Vector4(0, 0, 0.7, 0);
   readonly coil = new Vector4(0, 1, 0, 0);
   readonly coilAt = new Vector4(0, 0, 0, 0);
@@ -50,6 +60,14 @@ function bind() {
   personal(sway.pulse, (p) => p.pulse);
   personal(sway.response, (p) => p.response);
   personal(sway.bell, (p) => p.bell);
+  personal(sway.bellShape, (p) => p.bellShape);
+  personal(sway.bellLip, (p) => p.bellLip);
+  personal(sway.bellBeat, (p) => p.bellBeat);
+  personal(sway.bellWake, (p) => p.bellWake);
+  personal(sway.armsAxis, (p) => p.armsAxis);
+  personal(sway.armsHeart, (p) => p.armsHeart);
+  personal(sway.armsBeat, (p) => p.armsBeat);
+  personal(sway.armsRest, (p) => p.armsRest);
   personal(sway.stroke, (p) => p.stroke);
   personal(sway.coil, (p) => p.coil);
   personal(sway.coilAt, (p) => p.coilAt);

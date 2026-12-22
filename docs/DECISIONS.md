@@ -827,3 +827,4 @@ archive checksum. Any scan failure or finding stops the deployment.
 - 2026-12-22: box jellies beat near 1 Hz, not at the 2 to 3 Hz of the living ones: the owner wants slow and harmonious movement.
 - 2026-12-22: crinoids drift, tumble, and now and then swim with three sets of arms in turn (`src/motion/arms.ts`). The bouts start after a few seconds and rests last half a minute, not minutes, so that a visitor sees one.
 - 2026-12-22: `bodyPoint` takes one path per build (bell, arms, or the common one), so that a medusa does not pay for strokes it does not make.
+- 2026-12-22: in the Ignota tanks a medusa is moved by its own stroke (`Bell`): travel, lean and shape come from one clock. The pulse rate follows the width each bell has in the tank, so the young of Galene beat about three times as fast as the large one. Three quarters of the mean speed is spent against its weight, or it would climb out of its station.

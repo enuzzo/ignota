@@ -139,6 +139,9 @@ export async function inhabit(realm: Realm, seed: number) {
       if (touched !== last) {
         last = touched;
         woken = 1;
+        const a = drifters.find((d) => d.group === touched);
+        a?.bell?.startle(0.6);
+        a?.arms?.startle();
       }
       woken *= Math.exp(-dt * 0.7);
       drifters.forEach((a, i) => {

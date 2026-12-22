@@ -1,6 +1,8 @@
 import { Group, Mesh, Quaternion, Vector3, type Material, type PerspectiveCamera } from 'three/webgpu';
 import { unitAt } from '../../genome/hash';
 import type { Genome } from '../../genome/genome';
+import { Arms } from '../../motion/arms';
+import { Bell } from '../../motion/bell';
 import type { Tier } from '../../render/pacer';
 import type { Cast } from './cast';
 import { Pose, wear } from './flesh';
@@ -15,13 +17,16 @@ export interface Living {
   cast: Cast;
   pose: Pose;
   level: number;
+  /** What it swims with: the stroke gives the shape and the travel together. */
+  bell?: Bell;
+  arms?: Arms;
 }
 
 const axis = new Vector3(), up = new Vector3(0, 1, 0);
 
 export function living(cast: Cast, size: number, key: number, material: Material, share = 1): Living {
   const group = new Group(), mesh = new Mesh(cast.levels[1], material), pose = new Pose();
-  const { plan, genome } = cast, bell = plan.motion?.bell, coil = plan.motion?.coil;
+  const { plan, genome } = cast, { bell: bells, arms: oars, coil } = plan.motion ?? {};
   // The group is what the lens follows: its middle is the animal's, its scale the animal's length.
   group.scale.setScalar(size);
   mesh.scale.setScalar(1 / cast.size);
@@ -33,16 +38,27 @@ export function living(cast: Cast, size: number, key: number, material: Material
   pose.clear = cast.clear;
   pose.fieldAmp = cast.size * 0.018 * (plan.family?.startsWith('siphonophore') ? 2.4 : 1);
   pose.glow.copy(cast.accent).multiplyScalar(share);
+  // A beat of its own for each animal, or a cloud of siblings would pulse as one. The rate goes
+  // with the width of the bell in this tank (a unit is a decimetre): the young beat faster.
+  const cm = (20 * (bells?.radius ?? 0) * size) / cast.size;
+  const bell = bells && new Bell({ ...bells, cm, seed: key }), arms = oars && new Arms({ ...oars, seed: key });
   if (bell) {
-    pose.bell.set(1, bell.rim, bell.waves, bell.amp);
-    pose.response.z = 1 / ((1 + 0.5 * genome.plan.size) * (0.5 + 0.5 * genome.plan.tall));
+    pose.bell = 1;
+    pose.bellShape.copy(bell.shape);
+    pose.bellLip.copy(bell.lip);
+  }
+  if (arms) {
+    pose.armsAxis.copy(arms.axis);
+    pose.armsHeart.copy(arms.heart);
+    pose.armsBeat.copy(arms.beat);
+    pose.armsRest.copy(arms.rest);
   }
   if (coil) {
     pose.coil.set(...coil.axis, coil.amp);
     pose.coilAt.set(...coil.at, (2 * PI) / coil.period);
   }
   wear(mesh, pose);
-  return { group, genome, mesh, cast, pose, level: 1 };
+  return { group, genome, mesh, cast, pose, level: 1, bell, arms };
 }
 
 /** The mesh each animal deserves at the size it has on screen. Two thresholds, so a slow zoom never flickers. */
@@ -71,19 +87,21 @@ export interface Drifter extends Living {
   carried: boolean;
   /** How far it strays from its station. */
   roam: number;
+  /** Its mean speed. Most of it is spent against its own weight, so it never climbs out of its station. */
+  coast: number;
 }
 
 /** The water that carries them: velocity in decimetres per second. */
 export type Current = (x: number, y: number, z: number, out: Vector3) => Vector3;
 
-const flow = new Vector3(), wish = new Vector3(), side = new Vector3(), post = new Vector3(), aim = new Quaternion(), roll = new Quaternion();
+const flow = new Vector3(), wish = new Vector3(), side = new Vector3(), post = new Vector3(), aim = new Quaternion(), roll = new Quaternion(), toward = { x: 0, z: 0 };
 const half = new Vector3(5.7, 2.35, 2.1);
 
 export function drifter(body: Living, way: Way, key: number, at: Vector3, carried = false, roam = 0.7): Drifter {
   const r = (i: number) => unitAt(key, i);
   const heading = way === 'shell' || way === 'oar' ? new Vector3(r(2) < 0.5 ? -1 : 1, 0, 0.4 * (r(3) - 0.5)).normalize() : new Vector3(r(2) - 0.5, 1.5, 0.6 * (r(3) - 0.5)).normalize();
   body.group.position.copy(at);
-  return { ...body, way, velocity: new Vector3(), heading, turn: 2 * PI * r(4), clock: r(5), key, home: at.clone(), carried, roam };
+  return { ...body, way, velocity: new Vector3(), heading, turn: 2 * PI * r(4), clock: r(5), key, home: at.clone(), carried, roam, coast: 0 };
 }
 
 export function advance(swarm: Drifter[], dt: number, time: number, current: Current, gap?: (x: number, y: number, z: number, r: number) => number) {
@@ -94,15 +112,14 @@ export function advance(swarm: Drifter[], dt: number, time: number, current: Cur
     const r = (i: number) => unitAt(key, i), phase = 6.28 * r(6);
     current(p.x, p.y, p.z, flow);
     pose.time += step;
-    let thrust = 0;
-    if (a.way === 'bell' || a.way === 'chain') {
+    let thrust = 0, travel = 0;
+    if (a.way === 'chain') {
       const cadence = (0.2 + 0.28 * move.rate) * min(1.1, (4 / cast.size) ** 0.5) * (1 + 0.16 * sin(time * 0.41 + phase));
       a.clock += step * cadence;
-      const c = a.clock % 1, bell = a.way === 'bell';
+      const c = a.clock % 1;
       const drive = c < 0.34 ? sin((c / 0.34) * PI) : c > 0.48 && c < 0.84 ? 0.24 * sin(((c - 0.48) * PI) / 0.36) ** 2 : 0;
-      pose.pulse.set(a.clock, bell ? 0.15 + 0.09 * move.vigor : 0.1, 0.55, 0.84);
-      pose.response.w = 0.058 * sin(time * 0.73 + phase);
-      thrust = drive * (bell ? 0.3 : 0.1) * (0.55 + 0.45 * move.vigor) * min(1, 0.45 + 0.4 * size);
+      pose.pulse.set(a.clock, 0.1, 0.55, 0.84);
+      thrust = drive * 0.1 * (0.55 + 0.45 * move.vigor) * min(1, 0.45 + 0.4 * size);
     } else if (a.way === 'shell') {
       a.clock += step * 0.42;
       const c = a.clock % 1;
@@ -149,9 +166,25 @@ export function advance(swarm: Drifter[], dt: number, time: number, current: Cur
     } else {
       const lean = a.way === 'feather' ? 0.28 : 0.55;
       side.set(lean * sin(time * 0.071 + phase) + wish.x * 0.35 + flow.x * 1.2, 1.15, 0.5 * lean * sin(time * 0.053 + 2 * phase) + wish.z * 0.35 + 0.18).normalize();
-      h.lerp(side, min(1, step * 0.45)).normalize();
       a.turn += step * (0.05 + 0.08 * (r(7) - 0.5));
-      aim.setFromUnitVectors(up, h).multiply(roll.setFromAxisAngle(up, a.turn));
+      roll.setFromAxisAngle(up, a.turn);
+      if (a.bell) {
+        // Only an uneven stroke turns a bell: it is told where to lean, and gets there beat by beat.
+        const { bell } = a, c = cos(a.turn), q = sin(a.turn);
+        toward.x = Math.asin(side.x);
+        toward.z = Math.asin(side.z);
+        bell.step(step, 0.92 + 0.14 * sin(time * 0.41 + phase), toward);
+        const { beat, wake } = bell;
+        // Sides of the bell are named in its own space, turns in the tank's.
+        pose.bellBeat.set(beat.x, beat.y, beat.z * c - beat.w * q, beat.z * q + beat.w * c);
+        pose.bellWake.set(wake.x, wake.y, wake.z * c - wake.w * q, wake.z * q + wake.w * c);
+        h.copy(up).applyQuaternion(bell.tilt);
+        aim.copy(bell.tilt).multiply(roll);
+        travel = bell.speed;
+      } else {
+        h.lerp(side, min(1, step * 0.45)).normalize();
+        aim.setFromUnitVectors(up, h).multiply(roll);
+      }
     }
     group.quaternion.slerp(aim, dt ? min(1, step * 2.6) : 1);
     const ease = 1 - exp(-step / 1.1);
@@ -159,6 +192,21 @@ export function advance(swarm: Drifter[], dt: number, time: number, current: Cur
     v.y += (flow.y + wish.y - v.y) * ease + h.y * thrust * step * 1.6;
     v.z += (flow.z + wish.z - v.z) * ease + h.z * thrust * step * 1.6;
     if (a.way === 'oar' || a.way === 'shell') { v.x += h.x * 0.12 * step; v.z += h.z * 0.12 * step; }
+    if (a.arms) {
+      const { arms } = a;
+      arms.step(step);
+      pose.armsBeat.copy(arms.beat);
+      pose.armsRest.copy(arms.rest);
+      travel = arms.speed;
+      // It swims mouth first, whichever way the mouth of this one looks.
+      side.copy(arms.spec.axis).applyQuaternion(group.quaternion);
+    } else side.copy(h);
     p.addScaledVector(v, step);
+    if (travel) {
+      // The stroke carries it in surges and glides. It is a little heavier than water and sinks as it goes.
+      const scale = size / cast.size;
+      a.coast += (travel - a.coast) * (1 - exp(-step / 4));
+      p.addScaledVector(side, (travel - 0.75 * a.coast) * scale * step);
+    }
   }
 }
