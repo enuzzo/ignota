@@ -32,7 +32,7 @@ try {
     assert.match(name, /^Ignota [a-z]+$/);
     assert.equal(name, specimenName(fromHash(toHash(g)), plan, family));
   }
-  const { collections, category, draw, microForm, fishForm } = await vite.ssrLoadModule('/src/genome/collection.ts');
+  const { collections, category, draw, groups, crossing, isRetired, microForm, fishForm } = await vite.ssrLoadModule('/src/genome/collection.ts');
   const fish = [
     [2020000015, 'sail', 'velidorsa'], [2020000002, 'wing', 'alipinna'],
     [2020000000, 'ribbon', 'taeniura'], [2020000006, 'moon', 'lunipinnis'],
@@ -70,6 +70,7 @@ try {
   assert.deepEqual(forms, new Set(Object.keys(collections.micro)));
   for (const [biome, list] of Object.entries(collections)) {
     for (const family of Object.keys(list)) {
+      if (family === 'chain' || family === 'globe') continue;
       for (let i=0; i<12; i++) {
         const g = draw(biome, family);
         assert.equal(g.habitat.kind,biome);
@@ -78,6 +79,26 @@ try {
       }
     }
   }
+  // Retired families: out of every draw, cross and list, yet their links still open them.
+  const gone = { chain: 2120000001, globe: 2130005798, gland: 2130039993 };
+  for (const [form, seed] of Object.entries(gone)) {
+    const g = fromHash('#' + seed);
+    assert.equal(microForm(g), form === 'gland' ? 'mitosis' : form);
+    assert.ok(isRetired(g), form);
+    // A retired specimen on the page, or among those seen, never passes its form on.
+    for (const seen of [[], [seed], [2120000022, seed], Object.values(gone)]) for (const a of [seed, 2130005798, 2120000022, 100405]) {
+      const child = crossing(a, seen, 'micro');
+      assert.ok(!isRetired(child), toHash(child));
+      assert.deepEqual(fromHash(toHash(child)), child);
+    }
+  }
+  for (const b of BIOMES) {
+    const offered = groups(b).flatMap(([, list]) => Object.keys(list));
+    assert.ok(!offered.includes('chain') && !offered.includes('globe'));
+    for (let i = 0; i < 800; i++) assert.ok(!isRetired(draw(b, '')));
+  }
+  // An old address that names a retired family falls back on the whole biome.
+  for (let i = 0; i < 100; i++) for (const family of ['chain', 'globe', 'mitosis']) assert.ok(!isRetired(draw('micro', family)));
   for (const seed of [2100000000,2109999999]) {
     assert.deepEqual(fromHash(toHash(cross(seed,100405))),cross(seed,100405));
   }

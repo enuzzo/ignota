@@ -1,5 +1,6 @@
 import { landFamily } from './landFamilies';
-import { fromSeed, isMicrobeSeed, newSeed, planOf, planPlace, MICRO_FIRST, MICRO_LAST, LIVE_FIRST, POND_FIRST, PISCES_FIRST, type Biome, type Genome } from './genome';
+import { mitosisGland } from './microKinds';
+import { cross, fromSeed, isMicrobeSeed, newSeed, planOf, planPlace, MICRO_FIRST, MICRO_LAST, LIVE_FIRST, POND_FIRST, PISCES_FIRST, type Biome, type Genome } from './genome';
 
 // The four quarters of plan.family are frozen in link order for Pisces.
 const fishForms = ['sail', 'wing', 'ribbon', 'moon'] as const;
@@ -73,18 +74,42 @@ export function category(g: Genome): Collection {
     default: return plan;
   }
 }
-export function groups(b: Biome) {
-  return Object.entries(collections).filter(([k]) => b === k || b === 'all' || (b === 'both' && k !== 'micro'));
+/**
+ * Retired families: never drawn, never born of a cross, never offered. Their seeds, genes and slices
+ * stay where they are, so a link that already exists opens the same specimen as before.
+ */
+const retiredForms: ReadonlySet<string> = new Set(['chain', 'globe']);
+export function isRetired(g: Genome) {
+  const form = category(g);
+  return retiredForms.has(form) || (form === 'mitosis' && mitosisGland(g));
+}
+/** Any species in use, from the whole of a biome. */
+export function stranger(b: Biome): Genome {
+  for (;;) { const g = fromSeed(newSeed(b)); if (!isRetired(g)) return g; }
+}
+/** Crosses a species with the last one seen that gives a form in use, or else with a stranger. */
+export function crossing(a: number, seen: readonly number[], b: Biome): Genome {
+  const mates = [...new Set([...seen].reverse())].filter(s => s !== a);
+  for (let i = 0; i < mates.length + 60; i++) {
+    const mate = mates[i] ?? stranger(b).seeds[0];
+    for (const child of [cross(a, mate), cross(mate, a)]) if (!isRetired(child)) return child;
+  }
+  return stranger(b);
+}
+/** The families on offer. */
+export function groups(b: Biome): [string, Record<string, string>][] {
+  return Object.entries(collections).filter(([k]) => b === k || b === 'all' || (b === 'both' && k !== 'micro'))
+    .map(([k, list]) => [k, Object.fromEntries(Object.entries(list).filter(([form]) => !retiredForms.has(form)))]);
 }
 export function draw(b: Biome, family: string) {
   const group = groups(b).find(([, list]) => Object.hasOwn(list, family));
-  if (!group) return fromSeed(newSeed(b));
+  if (!group) return stranger(b);
   if (family === 'cephalopods') family = Math.random() < .5 ? 'umbra' : 'veiled';
   if (family === 'umbra') return fromSeed(2_000_000_000 + Math.floor(Math.random()*10_000_000));
   if (family === 'pisces') return fromSeed(PISCES_FIRST + Math.floor(Math.random()*10_000_000));
   if (family === 'valve') return fromSeed(MICRO_FIRST + Math.floor(Math.random()*(MICRO_LAST-MICRO_FIRST+1)));
   for (;;) {
     const candidate = fromSeed(newSeed(group[0] as Biome));
-    if (category(candidate) === family) return candidate;
+    if (category(candidate) === family && !isRetired(candidate)) return candidate;
   }
 }

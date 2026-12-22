@@ -791,3 +791,7 @@ archive checksum. Any scan failure or finding stops the deployment.
 - 2026-12-22: every land note counts parts of its own specimen (fronds, legs, caps, rays). The builders and the notes read the same numbers in `src/genome/landCounts.ts`, and `tools/specimen-labels.mjs` weaves each land specimen of its list and compares the note with the parts drawn. No seed changed look: the draws kept their names. Discarded: sizes in millimetres, because nothing in the scene has a real scale.
 - 2026-12-22: the order of the slime moulds is *Venifera*. *Fluentia*, its first name, is also a microscope family, and a name has one place in the system.
 - 2026-12-22: Crinoidea are never attached (owner). Each form gets an underside of its own: a let-go stalk, hooks, a chambered float (*Scyphocrinites*), a short tail, a winged cup (*Roveacrinus*). Arms carry their stroke in `Paint.fx` and `phase`, in three sets a third of a cycle apart, for the movement track to drive.
+
+### 2026-12-22 | The microscope, second round (owner's choices)
+
+- Retired means: never drawn by the shuffle, never born of a cross made on the page, never offered by the filters or a gallery. A link that exists opens its specimen as before, crosses included, and no seed, gene or family slice moves. Retired now: Catena (`chain`), Globatoria (`globe`), and the glands of Mitotica (`mitosisGland`). The rule lives in `isRetired`, `stranger`, `crossing` and `groups` (`src/genome/collection.ts`); `tools/biomes.mjs` checks it. To bring a family back, take it out of `isRetired`.

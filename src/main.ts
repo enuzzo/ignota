@@ -7,7 +7,8 @@ import { initBiome } from './ui/biome';
 import { Quaternion, Vector2, Vector3 } from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { buildCreature, type Creature } from './creature/creature';
-import { cross, fromHash, label, newSeed, toHash, type Genome } from './genome/genome';
+import { crossing } from './genome/collection';
+import { fromHash, label, toHash, type Genome } from './genome/genome';
 import { Pupil } from './motion/pupil';
 import { Behaviour } from './motion/behaviour';
 import { setCurrent, sway } from './motion/sway';
@@ -516,10 +517,8 @@ async function start() {
   initUi({
     newSpecies: () => show(drawSpecimen()),
     cross: () => {
-      const a = current.seeds[0];
       // With the species seen before this one; a stranger if there is none.
-      const before = [...seen].reverse().find((s) => s !== a);
-      show(cross(a, before ?? newSeed(micro ? 'micro' : 'both')));
+      show(crossing(current.seeds[0], seen, micro ? 'micro' : 'both'));
     },
     lensChanged: () => {
       applyLens(camera, post.subjectDistance.value, frameHeight());
