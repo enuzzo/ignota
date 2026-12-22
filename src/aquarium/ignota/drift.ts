@@ -31,7 +31,11 @@ export function living(cast: Cast, size: number, key: number, material: Material
   group.scale.setScalar(size);
   mesh.scale.setScalar(1 / cast.size);
   mesh.position.copy(cast.pivot).multiplyScalar(-1 / cast.size);
-  if (plan.mode === 'rooted') mesh.position.y -= cast.height / cast.size / 2;
+  if (plan.mode === 'rooted') {
+    mesh.position.y -= cast.height / cast.size / 2;
+    pose.crown = cast.pivot.y + 0.35 * cast.height;
+    pose.neck = 0.4 * cast.height;
+  }
   group.add(mesh);
   pose.time = 40 * unitAt(key, 1);
   pose.rate = plan.tissue?.rate ?? 0.9;
@@ -90,6 +94,9 @@ export interface Drifter extends Living {
   roam: number;
   /** Its mean speed. Most of it is spent against its own weight, so it never climbs out of its station. */
   coast: number;
+  /** Food it smells: where, and how much it wants it (0 to 1). */
+  lure: Vector3;
+  appetite: number;
   /** Taken out of the tank by its owner. */
   absent?: boolean;
 }
@@ -104,7 +111,7 @@ export function drifter(body: Living, way: Way, key: number, at: Vector3, carrie
   const r = (i: number) => unitAt(key, i);
   const heading = way === 'shell' || way === 'oar' ? new Vector3(r(2) < 0.5 ? -1 : 1, 0, 0.4 * (r(3) - 0.5)).normalize() : new Vector3(r(2) - 0.5, 1.5, 0.6 * (r(3) - 0.5)).normalize();
   body.group.position.copy(at);
-  return { ...body, way, velocity: new Vector3(), heading, turn: 2 * PI * r(4), clock: r(5), key, home: at.clone(), carried, roam, coast: 0 };
+  return { ...body, way, velocity: new Vector3(), heading, turn: 2 * PI * r(4), clock: r(5), key, home: at.clone(), carried, roam, coast: 0, lure: at.clone(), appetite: 0 };
 }
 
 export function advance(swarm: Drifter[], dt: number, time: number, current: Current, gap?: (x: number, y: number, z: number, r: number) => number) {
@@ -139,17 +146,20 @@ export function advance(swarm: Drifter[], dt: number, time: number, current: Cur
       const rx = max(1.2, hypot(a.home.x - 0.4, a.home.y * 1.9)), angle = Math.atan2(a.home.y * 1.9, a.home.x - 0.4) - time * 0.042;
       post.set(0.4 + min(4.7, rx) * cos(angle), min(1.95, rx * 0.52) * sin(angle) - 0.2, a.home.z);
     } else post.set(a.home.x + a.roam * sin(time * 0.031 + phase), a.home.y + a.roam * 0.4 * sin(time * 0.043 + phase * 1.7), a.home.z);
+    // Food changes where it wants to be, never how it moves.
+    const lured = a.appetite;
+    post.lerp(a.lure, lured);
     wish.set(swims ? 0 : max(-0.22, min(0.22, (post.x - p.x) * 0.4)), max(-0.22, min(0.22, (post.y - p.y) * 0.5)), 0);
     const reach = size * 0.42;
     wish.x -= Math.sign(p.x) * max(0, abs(p.x) + reach - half.x) * 2.2;
     wish.y -= Math.sign(p.y) * max(0, abs(p.y) + reach - half.y) * 2.2;
-    wish.z += (a.home.z - p.z) * 0.12 - Math.sign(p.z) * max(0, abs(p.z) + reach - half.z) * 2.2;
+    wish.z += max(-0.2, min(0.2, (post.z - p.z) * (0.12 + 0.3 * lured))) - Math.sign(p.z) * max(0, abs(p.z) + reach - half.z) * 2.2;
     for (const b of swarm) {
       if (b === a || !b.group.visible) continue;
       side.subVectors(p, b.group.position);
       side.z *= 0.6;
       const room = (size + b.group.scale.x) * 0.47, d = side.length();
-      if (d < room && d > 1e-4) wish.addScaledVector(side, ((room - d) / d / room) * 0.9);
+      if (d < room && d > 1e-4) wish.addScaledVector(side, ((room - d) / d / room) * (0.9 + 1.3 * lured));
     }
     if (gap) {
       const need = reach + 0.1, clear = gap(p.x, p.y, p.z, need);
@@ -157,12 +167,15 @@ export function advance(swarm: Drifter[], dt: number, time: number, current: Cur
     }
     // A bell steers by leaning, slowly. A swimmer turns its head towards where it goes.
     if (swims) {
-      const bend = 0.32 * sin(time * 0.11 + phase) + (abs(p.x) > half.x - reach - 0.5 && h.x * p.x > 0 ? 1.1 : 0);
-      a.turn = bend * step;
+      const bend = 0.32 * sin(time * 0.11 + phase) + (abs(p.x) > half.x - reach - 0.5 && h.x * p.x > 0 ? 0.55 : 0);
+      // The shorter way round to the food, at the pace it always turns.
+      const x = a.lure.x - p.x, z = a.lure.z - p.z, far = hypot(x, z) + 1e-4;
+      const wants = max(-0.6, min(0.6, 1.6 * Math.atan2(h.x * z - h.z * x, h.x * x + h.z * z))) * min(1, far / (0.3 * size));
+      a.turn = (bend + (wants - bend) * lured) * step;
       side.set(h.x * cos(a.turn) - h.z * sin(a.turn), 0, h.x * sin(a.turn) + h.z * cos(a.turn));
-      side.y = max(-0.3, min(0.3, wish.y * 0.6));
       side.z += wish.z * step;
-      h.lerp(side.normalize(), min(1, step * 2)).normalize();
+      side.normalize();
+      h.set(side.x, h.y + (max(-0.3, min(0.3, wish.y * 0.6)) - h.y) * min(1, step * 2), side.z).normalize();
       aim.setFromAxisAngle(up, Math.atan2(-h.z, h.x));
       axis.set(-h.z, 0, h.x).normalize();
       aim.premultiply(roll.setFromAxisAngle(axis, Math.asin(max(-0.6, min(0.6, h.y)))));

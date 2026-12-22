@@ -38,6 +38,18 @@ At most 140 flakes exist. A new pinch replaces the oldest leftovers, and settled
 
 Not done: the six large crossed fish of the reef, the shrimp and the snails ignore the food. Shrimp walk a fixed ring around their stone, so leftovers would need a second way of walking.
 
+## Thalassa and Galene
+
+The same food, eaten another way (`src/aquarium/ignota/supper.ts`). Nobody strikes. These are choices made by eye, not measurements.
+
+1. The scent spreads at 0.8 seconds a decimetre, plus a pause of its own for each animal.
+2. Whoever swims or drifts changes where it wants to be, never how it moves: the same stroke, the same turning rate, the same top speed. It leaves to the others the flake they are after, and gives them more room than usual.
+3. What touches soft tissue sticks. The net is up to 520 points of the animal's own mesh: the crown of a colony, the arms of a crinoid, what hangs below a bell, never a shell or the top of a bell.
+4. The flake rests where it was caught, then travels to the root of the very tentacle that holds it, in 1.6 to 7.3 seconds. The specimen says where that is: every vertex carries the root of its organ.
+5. Tissue near a flake leans to it and closes round it, and the animal glows a little as it swallows. A colony cannot go to its food, so more of it bends: the crown closes over the catch, an anemone also draws in its tentacles by half, and both open again.
+
+Food has a light of its own there, faint by day and clearer when the lamp goes down. With no food in the water nothing of this runs.
+
 ## Reuse
 
 `feeder(seed, floor, flow, { land, bite })` returns `{ mesh, flakes, pinch, take, spit, update }`. Add `mesh` to the scene, call `update(dt)` before the animals move, and let them read `flakes` and `take()` one. `land(x, z)` and `bite(x, y, z)` are where the sound hangs.

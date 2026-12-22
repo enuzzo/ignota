@@ -40,6 +40,12 @@ export class Pose {
   readonly stroke = new Vector4(0, 0, 0.7, 0);
   readonly coil = new Vector4(0, 1, 0, 0);
   readonly coilAt = new Vector4(0, 0, 0, 0);
+  /** What its soft parts lean to (its own space) and how much, and how far round it they do. */
+  readonly prey = new Vector4(0, 99, 0, 0);
+  grasp = 1;
+  /** On the rock: height of the crown and of the part below it that gives a little. */
+  crown = 1e6;
+  neck = 1;
 }
 
 const poses = new WeakMap<Object3D, Pose>();
@@ -52,7 +58,7 @@ function personal<T>(slot: unknown, read: (pose: Pose) => T) {
     return pose && read(pose);
   });
 }
-const rate = uniform(0.9), clear = uniform(0), wave = uniform(0), glow = uniform(new Color());
+const rate = uniform(0.9), clear = uniform(0), wave = uniform(0), glow = uniform(new Color()), prey = uniform(new Vector4(0, 99, 0, 0)), grasp = uniform(1), crown = uniform(1e6), neck = uniform(1);
 let bound = false;
 function bind() {
   if (bound) return;
@@ -80,6 +86,10 @@ function bind() {
   personal(clear, (p) => p.clear);
   personal(wave, (p) => p.wave);
   personal(glow, (p) => p.glow);
+  personal(prey, (p) => p.prey);
+  personal(grasp, (p) => p.grasp);
+  personal(crown, (p) => p.crown);
+  personal(neck, (p) => p.neck);
 }
 
 /** Light that falls on a surface: (base colour, world normal, how much crosses it) to radiance. */
@@ -94,7 +104,10 @@ export function flesh(light: Lighting, see: boolean, swarm = false) {
   if (!swarm) m.positionNode = Fn(() => {
     const now = (sway.time as N).mul(rate).add(flex.w);
     const own = (flex.xyz as N).mul(sin(now).mul(0.85).add(sin(now.mul(0.53).add(1.7)).mul(0.25)));
-    return bodyPoint((positionGeometry as N).add(own), place.x, attribute('centre', 'vec3'), place.y);
+    const p = bodyPoint((positionGeometry as N).add(own), place.x, attribute('centre', 'vec3'), place.y).toVar() as N;
+    // Soft parts close round a particle: the nearer, the more. Shells and feet stay where they are.
+    const way = (prey as N).xyz.sub(p), near = way.dot(way).div((grasp as N).mul(grasp)).negate().exp();
+    return p.add(way.mul(near).mul((prey as N).w).mul(max(place.y.clamp(0, 1), (positionGeometry as N).y.sub(crown).div(neck).clamp(0, 1)) as N).mul(float(1).sub(matter.y.mul(0.8))));
   })();
   const rest = positionGeometry as N;
   const facing = normalize(varying((modelWorldMatrix as N).mul(vec4((attribute('facet', 'vec4') as N).xyz, 0)).xyz) as N) as N;

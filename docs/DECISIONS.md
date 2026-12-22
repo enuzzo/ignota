@@ -939,3 +939,10 @@ archive checksum. Any scan failure or finding stops the deployment.
   aquariums (fish counts from the sources, coral counts estimated by eye and marked so). The owner picks two or three to
   reproduce, and our own language for further tanks comes from those. Other people's photographs and pages stay on the
   local disk, for study only.
+
+### 2026-12-23 | The invented animals eat slowly
+
+- Thalassa and Galene use the food of the other tanks (`feed.ts`), not a second one. Only the eating is theirs: a flake sticks to the tissue it touches and travels along that organ to its root.
+- Food moves the place an animal wants to be and leaves its stroke, its turning rate and its top speed alone. A faster approach was not tried: the brief was slow and harmonious, never frantic.
+- Flakes catch on a sample of the mesh at rest, so a tentacle bent by the current may take one a little beside it. Following the bend would mean running the vertex shader again on the CPU.
+- Food glows faintly in these two tanks, because in Galene a brown flake could not be seen against the dark.

@@ -5,6 +5,8 @@ import { rockHeight } from '../rocks';
 import { cast, type Cast } from './cast';
 import { advance, drifter, living, resolve, type Current, type Drifter, type Living, type Way } from './drift';
 import { flesh, wear } from './flesh';
+import { ember, type Food } from '../feed';
+import { table } from './supper';
 import { drawWaves, setWaves } from '../../motion/field';
 import { lightingOf, type Realm } from './realm';
 
@@ -125,9 +127,19 @@ export async function inhabit(realm: Realm, seed: number) {
   const matrix = new Matrix4(), at = new Vector3(), q = new Quaternion(), scale = new Vector3(), spin = new Vector3();
   let time = 0, woken = 0;
   const ray = new Raycaster(), finger = new Vector2(), felt = colonies.map(() => 99);
-  let last: Group | undefined;
+  let last: Group | undefined, supper: ReturnType<typeof table> | undefined;
   return {
     garden, water, shade, colonies, drifters, current, birth, casts: library,
+    /** What a flake comes to rest on. It passes among the branches, which may catch it. */
+    ground: realm === 'galene' ? () => -2.69 : rockHeight,
+    serve(food: Food) {
+      supper = table(food, colonies, drifters);
+      ember.value = realm === 'galene' ? 2.4 : 0.8;
+    },
+    feed: (x?: number, z?: number) => supper?.feed(x, z),
+    get table() {
+      return supper;
+    },
     /** A finger on what grows on the rock, in clip space: it lights up, and an anemone draws in. */
     touch(x: number, y: number, camera: PerspectiveCamera) {
       ray.setFromCamera(finger.set(x, y), camera);
@@ -140,13 +152,17 @@ export async function inhabit(realm: Realm, seed: number) {
       time += dt;
       drifters.forEach((a, i) => (a.group.visible = i < count && !a.absent));
       advance(drifters, dt, time, current, gap);
+      supper?.update(dt);
       colonies.forEach((a, i) => {
         a.pose.time += dt;
         a.pose.wave = 1;
         // In within a fifth of a second, out again over a few.
         const shy = (felt[i] += dt) < 1.4;
-        a.pose.retract += ((shy && a.pose.fold ? 1 : 0) - a.pose.retract) * (1 - Math.exp(-dt / (shy ? 0.18 : 1.6)));
-        a.pose.glow.copy(a.cast.accent).multiplyScalar(seats[i][6] * (1 + 2.2 * Math.min(1, felt[i] * 6) * Math.exp(-felt[i] * 0.7)));
+        // Round a mouthful it closes by half, at leisure.
+        const meal = shy ? undefined : supper?.closing(i), shut = !a.pose.fold ? 0 : shy ? 1 : meal ? 0.5 : 0;
+        if (meal && a.pose.retract < 0.08) a.pose.tapPoint.copy(meal.from);
+        a.pose.retract += (shut - a.pose.retract) * (1 - Math.exp(-dt / (shy ? 0.18 : 1.6)));
+        a.pose.glow.copy(a.cast.accent).multiplyScalar(seats[i][6] * (1 + 2.2 * Math.min(1, felt[i] * 6) * Math.exp(-felt[i] * 0.7) + 0.9 * (supper?.joy(i) ?? 0)));
       });
       // An animal that is touched lights up, then forgets.
       if (touched !== last) {
@@ -159,7 +175,7 @@ export async function inhabit(realm: Realm, seed: number) {
       woken *= Math.exp(-dt * 0.7);
       drifters.forEach((a, i) => {
         a.pose.wave = a.way === 'bell' ? 0.6 : 1;
-        a.pose.glow.copy(a.cast.accent).multiplyScalar(stock[i][6] * (a.group === touched ? 1 + 2.2 * woken : 1));
+        a.pose.glow.copy(a.cast.accent).multiplyScalar(stock[i][6] * ((a.group === touched ? 1 + 2.2 * woken : 1) + 0.9 * (supper?.joy(colonies.length + i) ?? 0)));
       });
       resolve(colonies, camera, tier);
       resolve(drifters, camera, tier);

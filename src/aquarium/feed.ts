@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, DynamicDrawUsage, Euler, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshBasicNodeMaterial, Quaternion, Vector3 } from 'three/webgpu';
-import { attribute, cameraPosition, float, mix, normalWorld, positionWorld, smoothstep, varying, vec3 } from 'three/tsl';
+import { attribute, cameraPosition, float, mix, normalWorld, positionWorld, smoothstep, uniform, varying, vec3 } from 'three/tsl';
 import { unitAt } from '../genome/hash';
 import type { N } from '../tsl';
 import { level } from './interface';
@@ -33,6 +33,8 @@ export interface Events {
 type Height = (x: number, z: number) => number;
 type Flow = (x: number, y: number, z: number, out: Vector3) => unknown;
 
+/** Light of its own, for waters where a lamp hardly reaches. */
+export const ember = uniform(0);
 export const mostFlakes = 140;
 const { min, max, exp, cos, sin, abs, PI } = Math;
 const float0 = level - 0.035;
@@ -70,7 +72,9 @@ export function feeder(seed: number, floor: Height, flow: Flow, events: Events =
     const rim = (varying((attribute('position', 'vec3') as N).xz.length()) as N);
     // The batch multiplies this by the colour of each flake.
     material.colorNode = vec3(1).mul(mix(float(1.12), float(0.78), smoothstep(0.3, 1, rim))).mul((lamp as N).mul(light).add((sea as N).mul(0.18)))
-      .add((lamp as N).mul(up.dot(vec3(-0.27, 0.87, 0.41).normalize()).max(0).pow(14).mul(0.1)));
+      .add((lamp as N).mul(up.dot(vec3(-0.27, 0.87, 0.41).normalize()).max(0).pow(14).mul(0.1)))
+      // Seen when the lamp goes down, a hint of it before.
+      .add(vec3(0.9, 1.5, 2.1).mul(ember).mul(mix(float(1), 0.4, smoothstep(0.2, 0.9, (lamp as N).y))));
   }
 
   const flakes: Flake[] = [];

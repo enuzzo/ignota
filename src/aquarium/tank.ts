@@ -125,9 +125,10 @@ export async function aquarium() {
   const shoal = fresh || realm || chosen || people ? { group: new Group(), fish: [] as Animal[], update: () => {}, dismissed: true, dismiss: (_?: unknown) => {} } : makeShoal(seed);
   const species = layout === 'iwagumi' ? 'cardinal' : layout === 'sanzon' ? 'ember' : 'rummy';
   // Food lies where the fish that look for it can stand.
-  let ground = habitat.bed;
+  let ground: (x: number, z: number) => number = life?.ground ?? habitat.bed;
   const food = feeder(seed, (x, z) => ground(x, z), flow.at, { land: (x) => plop(x / 6), bite: (x) => nibble(x / 6) });
   const bubbles = froth(seed, (x) => nibble(x / 6));
+  life?.serve(food);
   function community(){
     if(nature) {
       ground=nature.terrain;
