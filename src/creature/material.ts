@@ -190,8 +190,8 @@ function coatSkin(material: FleshMaterial, params: N, own: N, grad: N, root: N) 
 }
 
 /** Material of the body. Geometry attributes: `centre`, `along`, `part` (freedom, thickness). */
-export function bodyMaterial(form: 'body' | 'medusa' | 'curler' = 'body'): FleshMaterial {
-  const medusa = form === 'medusa', curler = form === 'curler';
+export function bodyMaterial(form: 'body' | 'curler' = 'body'): FleshMaterial {
+  const curler = form === 'curler';
   const material = flesh();
   const along = attribute('along', 'vec2') as N;
   const part = attribute('part', 'vec2') as N;
@@ -211,13 +211,8 @@ export function bodyMaterial(form: 'body' | 'medusa' | 'curler' = 'body'): Flesh
   // bell's rim or a disc's edge, 1 on a tube. The livery reads margins from it.
   const ratio = curler ? aux.x.add(1) : length((positionGeometry as N).sub(centre)).div(max(part.y, 1e-3));
   const up = (attribute('normal', 'vec3') as N).y;
-  // A broad bell stays near its maximum radius for a long way. Radius
-  // alone paints a wide opaque belt. Use axial depth for its optical rim.
-  const margin = medusa ? smoothstep(0.88, 1.03, along.x) : smoothstep(1.9, 2.85, ratio);
-  const raw = liveryAt(positionGeometry, medusa ? along.y.add(slow.mul(0.075)) : along.y,
-    medusa ? min(ratio, 1.75) : ratio, up, pixel(positionGeometry));
-  const masks = medusa ? raw.mul(vec4(0.25, 0.4, 0.12, 0.42)).mul(slow.mul(0.7).add(0.56).clamp(0, 1)) : raw;
-  const edge = margin;
+  const edge = smoothstep(1.9, 2.85, ratio);
+  const masks = liveryAt(positionGeometry, along.y, ratio, up, pixel(positionGeometry));
   const worn = wear(masks, look.skin, look.mark, look.tip);
   // Thin margins carry less pigment and let more light through.
   material.colorNode = mix(worn, worn.mul(1.08).add(0.02), edge.mul(0.35)).mul(mottle.mul(0.12).add(0.9)).mul(slow.mul(0.16).add(1));
@@ -245,19 +240,8 @@ export function bodyMaterial(form: 'body' | 'medusa' | 'curler' = 'body'): Flesh
   // The body's rest space is the model's own: its slope needs no turning. Under a dense patch
   // of pigment the relief lies lower: the pigment and the skin it sits in are one surface.
   // Clear tissue is smooth: its relief fades with it, so it reads as a membrane, not a hide.
-  const flat = medusa ? float(0) : float(1).sub(pigment(masks).mul(0.45)).mul(float(1).sub((look.clear as N).mul(1.1)).max(0.15));
+  const flat = float(1).sub(pigment(masks).mul(0.45)).mul(float(1).sub((look.clear as N).mul(1.1)).max(0.15));
   skin(material, relief(positionGeometry, length(fwidth(positionGeometry)), float(1)).mul(vec4(flat, flat, flat, flat)), (g) => g, filmAt(slow));
-  if (medusa) {
-    // A smooth bell transmits the actual tentacles behind it. The margin and
-    // radial canals stay dense. Keep writing depth for the autofocus target.
-    const facing = abs(dot(normalView, positionViewDirection));
-    material.transparent = true;
-    const effort = sin(sway.pulse.x.mul(Math.PI * 2)).mul(0.045);
-    const thickness = mx_noise_float(positionGeometry.mul(2.8).add(vec3(0, effort, 0))).mul(0.22).add(0.32);
-    const transmission = float(1).sub(thickness).mul(facing).mul(float(1).sub(pigment(masks)));
-    material.opacityNode = float(1).sub(transmission).clamp(0.18, 1);
-    material.colorNode = (material.colorNode as N).mul(thickness.add(0.42));
-  }
   // A gut or a lantern seen through the flesh: unclamped, so out of focus it opens into a disc.
   material.emissiveNode = (look.lit as N).mul(curler ? 0 : aux.x).add(photophoreLight(positionGeometry, length(fwidth(positionGeometry))))
     .add(frosted(worn, edge)).add((look.inner as N).mul(belly.mul(0.18)));

@@ -232,3 +232,40 @@ export function rooted(parts: Part[], from: number, height: number, most = 1): v
     part.sample = (u, a, s) => { sample(u, a, s); s.f = free(s.cy); return s; };
   }
 }
+
+/** Long threads with waves that travel down them: tentacles that trail in the water. */
+export function trails(stems: Stem[], o: { rows?: number; sides?: number; oval?: [number, number]; waves?: number; swing?: number; r?(q: number, k: number): number; paint(q: number, a: number, k: number, p: Paint): void }): Part {
+  const side = stems.map((s, k) => { const [x, y] = basis(new Vector3().subVectors(s.to, s.from).normalize()); return x.clone().multiplyScalar(Math.cos(k * 2.4)).addScaledVector(y, Math.sin(k * 2.4)).multiplyScalar((o.swing ?? 0.05) * s.from.distanceTo(s.to)); });
+  return thicket(stems, {
+    rows: o.rows ?? 22, sides: o.sides ?? 5, oval: o.oval, r: o.r ?? ((q) => 1.15 - 0.85 * q),
+    paint: (q, a, k, p) => { const w = q ** 0.8; p.fx = side[k].x * w; p.fy = side[k].y * w; p.fz = side[k].z * w; p.phase = (stems[k].phase ?? k * 1.7) - q * (o.waves ?? 1.3) * TAU; o.paint(q, a, k, p); },
+  });
+}
+
+/** A frilled band: two wings that ripple more towards their edges (an oral arm, a curtain of gonads). */
+export function ruffle(o: { points: Vector3[]; width(u: number): number; folds: number; deep?: number; fold?: number; dorsal?: Vector3; phase?: number; rows?: number; sway?: number; paint(u: number, edge: number, p: Paint): void }): Sweep {
+  const ph = o.phase ?? 0, deep = o.deep ?? 0.5, V = o.fold ?? 0.35;
+  return sweep({
+    points: o.points, rows: o.rows ?? 96, sides: 14, dorsal: o.dorsal, spread: 'even', balls: 8, radius: (u) => o.width(u) * 0.4 + 1e-3,
+    section: (u, a, w) => {
+      const W = o.width(u) * ease(0, 0.02, u) * ease(1, 0.97, u), x = Math.cos(a), e = Math.abs(x), k = deep * e ** 1.6 * W, f = o.folds * TAU * u + ph + (x > 0 ? 0 : 1.9);
+      w[1] = W * x * (1 + 0.14 * Math.sin(f * 1.7)); w[0] = W * (V * e + 0.1 * Math.sin(a) * (1 - 0.6 * e)) + k * Math.sin(f); w[2] = 0.6 * k * Math.cos(f * 0.9);
+    },
+    paint: (u, a, _s, p) => { const s = (o.sway ?? 0.06) * u; p.thin = 0.75; p.fx = s * Math.cos(ph); p.fz = s * Math.sin(ph); p.phase = ph - u * 6; o.paint(u, Math.abs(Math.cos(a)), p); },
+  });
+}
+
+/** Turns finished parts together about a horizontal axis, to show a flat animal's face. */
+export function tilted(parts: Part[], angle: number, axis = new Vector3(1, 0, 0)): void {
+  const v = new Vector3(), turnBy = (s: SurfaceSample, keys: [keyof SurfaceSample, keyof SurfaceSample, keyof SurfaceSample][]) => {
+    for (const [x, y, z] of keys) { v.set(s[x] as number, s[y] as number, s[z] as number).applyAxisAngle(axis, angle); (s[x] as number) = v.x; (s[y] as number) = v.y; (s[z] as number) = v.z; }
+  };
+  for (const part of parts) {
+    const { at, site, sample, sd } = part;
+    part.at = at && ((u, a, out) => { at(u, a, out); v.fromArray(out).applyAxisAngle(axis, angle).toArray(out); });
+    part.site = site && ((u, a, s) => { site(u, a, s); turnBy(s, [['cx', 'cy', 'cz']]); });
+    part.sample = (u, a, s) => { sample(u, a, s); turnBy(s, [['px', 'py', 'pz'], ['nx', 'ny', 'nz'], ['cx', 'cy', 'cz'], ['tx', 'ty', 'tz'], ['ax', 'ay', 'az']]); return s; };
+    part.sd = (x, y, z) => { v.set(x, y, z).applyAxisAngle(axis, -angle); return sd(v.x, v.y, v.z); };
+    const b = part.bound; if (b) { v.set(b.x, b.y, b.z).applyAxisAngle(axis, angle); part.bound = { x: v.x, y: v.y, z: v.z, r: b.r }; }
+  }
+}

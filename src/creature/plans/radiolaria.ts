@@ -1,0 +1,160 @@
+import { Vector3 } from 'three/webgpu';
+import type { Genome } from '../../genome/genome';
+import { unitAt } from '../../genome/hash';
+import { Body, type Paint, type Part } from '../parts';
+import type { TissueSpec } from '../tissue';
+import { BARE, bare, bump, clamp01, dyed, ease, lerp, thicket, trails, turned, type Dye, type Stem } from './kit';
+import { sphereDir, TAU, V, type Oddity } from './shared';
+import type { Plan } from './types';
+
+/**
+ * Radiolaria (docs/FAUNA-NOTES.md, part 7, after Haeckel's plates): glass houses of single
+ * cells. Lattice balls one inside the other, jointed towers, crystal stars, a geodesic of hollow
+ * needles, three-armed discs, a ring round a ball, a shrub of forked spines.
+ */
+type Form = 'nest' | 'tower' | 'star' | 'geodesic' | 'arms' | 'ring' | 'shrub';
+const FORMS: Form[] = ['nest', 'tower', 'star', 'geodesic', 'arms', 'ring', 'shrub'];
+const DYES: Dye[] = [
+  [[0.92, 0.015, 220], [0.7, 0.06, 230], [0.99, 0.005, 210], [0.78, 0.17, 45], [0.78, 0.16, 50]],
+  [[0.9, 0.04, 85], [0.7, 0.1, 65], [0.99, 0.01, 90], [0.62, 0.2, 20], [0.7, 0.2, 30]],
+  [[0.86, 0.06, 300], [0.6, 0.13, 300], [0.98, 0.01, 300], [0.84, 0.16, 90], [0.75, 0.17, 330]],
+  [[0.88, 0.06, 180], [0.6, 0.1, 200], [0.98, 0.01, 180], [0.78, 0.19, 350], [0.7, 0.18, 345]],
+  [[0.84, 0.1, 50], [0.6, 0.15, 35], [0.97, 0.03, 70], [0.78, 0.13, 200], [0.72, 0.17, 60]],
+  [[0.82, 0.09, 250], [0.55, 0.14, 262], [0.97, 0.02, 240], [0.82, 0.18, 130], [0.7, 0.16, 150]],
+];
+
+interface Make { P: Genome['plan']; U(i: number, j?: number): number; parts: Part[] }
+type Made = Omit<TissueSpec, 'dye'>;
+
+/** Nodes and bars of a cage of hexagons and twelve pentagons: the dual of an icosahedron split `level` times. */
+function cage(level: 0 | 1 | 2): { nodes: Vector3[]; bars: [number, number][] } {
+  const g = (1 + Math.sqrt(5)) / 2;
+  const verts = [[-1, g, 0], [1, g, 0], [-1, -g, 0], [1, -g, 0], [0, -1, g], [0, 1, g], [0, -1, -g], [0, 1, -g], [g, 0, -1], [g, 0, 1], [-g, 0, -1], [-g, 0, 1]].map(([x, y, z]) => V(x, y, z).normalize());
+  let faces = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
+  for (let l = 0; l < level; l++) {
+    const seen = new Map<number, number>(), mid = (a: number, b: number) => { const key = Math.min(a, b) * 4096 + Math.max(a, b); let i = seen.get(key); if (i === undefined) { i = verts.length; verts.push(verts[a].clone().add(verts[b]).normalize()); seen.set(key, i); } return i; };
+    faces = faces.flatMap(([a, b, c]) => { const p = mid(a, b), q = mid(b, c), r = mid(c, a); return [[a, p, r], [b, q, p], [c, r, q], [p, q, r]]; });
+  }
+  const nodes = faces.map(([a, b, c]) => verts[a].clone().add(verts[b]).add(verts[c]).normalize()), owner = new Map<number, number>(), bars: [number, number][] = [];
+  faces.forEach((f, i) => { for (let e = 0; e < 3; e++) { const a = f[e], b = f[(e + 1) % 3], key = Math.min(a, b) * 4096 + Math.max(a, b), j = owner.get(key); if (j === undefined) owner.set(key, i); else bars.push([j, i]); } });
+  return { nodes, bars };
+}
+
+const glass = (p: Paint, pale = 0.5) => { p.shell = 1; p.pale = pale; };
+/** Bars thick at both ends, so that they run together in rounded knots and leave round pores. */
+const lattice = (stems: Stem[], swell = 0.9, sides = 5): Part => thicket(stems, { rows: 4, sides, r: (q) => 1 + swell * Math.abs(2 * q - 1) ** 2.5, paint: (q, _a, _k, p) => { glass(p, 0.25 + 0.6 * Math.abs(2 * q - 1)); p.mark = 0.2 * (1 - Math.abs(2 * q - 1)); } });
+const needles = (stems: Stem[], sides = 6, blade = 0): Part => thicket(stems, { rows: 9, sides, r: (q) => (1.15 - 1.05 * q) * (1 + 0.8 * bump(q, 0.07)), form: blade ? (_q, a) => 1 - blade + blade * Math.abs(Math.cos(1.5 * a)) : undefined, paint: (q, _a, _k, p) => { glass(p, 0.7 * q + 0.15); p.mark = 0.5 * (1 - q); } });
+/** The living cell inside: a coloured capsule crowded with grains. */
+const cell = (parts: Part[], r: number, at = V(0, 0, 0), tall = 1): void => { parts.push(turned({ base: at.clone().add(V(0, -r * tall, 0)), axis: V(0, 1, 0), rows: 40, sides: 48, ring: (u, a, q) => { const y = u * Math.PI, g = 1 + 0.045 * Math.sin(11 * a + 5 * Math.sin(y * 3)) * Math.sin(13 * y); q[0] = r * Math.sin(y) * g; q[1] = r * tall * (1 - Math.cos(y) * g); }, paint: (u, a, _s, p) => { const n = Math.sin(11 * a + 5 * Math.sin(u * 9.4)) * Math.sin(41 * u); p.tip = 0.75; p.deep = 0.45 * ease(0, -0.8, n); p.pale = 0.5 * ease(0.5, 0.9, n); p.glow = 0.22; } })); };
+/** Fine living threads that leave the shell on all sides. */
+function rays(m: Make, at: (d: Vector3) => Vector3, n: number, long: number, r = 0.006): void {
+  const s: Stem[] = []; for (let i = 0; i < n; i++) { const d = sphereDir((i + 0.5) / n, (i * 0.618034) % 1), b = at(d), l = long * (0.5 + 0.8 * m.U(90, i)); s.push({ from: b, to: b.clone().addScaledVector(d, l), r }); }
+  m.parts.push(trails(s, { rows: 6, sides: 4, waves: 0.5, swing: 0.05, paint: (q, _a, _k, p) => { p.pale = 0.8; p.tip = 0.3 * q; p.thin = 0.6; } }));
+}
+
+function nest(m: Make): Made {
+  // Actinomma, Hexacontium: two or three balls held apart by beams that go on as main spines.
+  const { P, U, parts } = m, shells = 2 + Math.floor(2 * U(1)), six = U(2) < 0.55, open = 0.012 + 0.012 * U(3), R = 1, mains = six ? [V(1, 0, 0), V(-1, 0, 0), V(0, 1, 0), V(0, -1, 0), V(0, 0, 1), V(0, 0, -1)] : cage(0).nodes.filter((_, i) => i % 2 === 0), beams: Stem[] = [], small: Stem[] = [];
+  const radii = shells === 3 ? [R, 0.6 * R, 0.32 * R] : [R, 0.52 * R];
+  radii.forEach((r, i) => { const c = cage(i === 0 ? 2 : i === 1 && shells === 3 ? 1 : i === 1 ? 1 : 0); parts.push(lattice(c.bars.map(([a, b]) => ({ from: c.nodes[a].clone().multiplyScalar(r), to: c.nodes[b].clone().multiplyScalar(r), r: open * (i ? 1.3 : 1) * (0.7 + 0.5 * r) })))); if (!i) c.nodes.forEach((d, j) => { if (U(20, j) < 0.35 + 0.4 * P.fringe) small.push({ from: d.clone().multiplyScalar(r), to: d.clone().multiplyScalar(r * (1.1 + 0.16 * U(21, j))), r: 0.012 }); }); });
+  const tilt = V(0.3, 1, 0.2).normalize(), turn = 0.7, long = 0.5 + 1 * P.reach;
+  for (const [k, d0] of mains.entries()) { const d = d0.clone().applyAxisAngle(tilt, turn).normalize(), l = long * (0.85 + 0.3 * U(22, k)); beams.push({ from: d.clone().multiplyScalar(R * 0.97), to: d.clone().multiplyScalar(R + l), r: six ? 0.085 : 0.05 }); parts.push(thicket([{ from: d.clone().multiplyScalar(radii[radii.length - 1]), to: d.clone().multiplyScalar(R), r: 0.018 }], { rows: 3, sides: 6, r: () => 1, paint: (_q, _a, _k, p) => glass(p) })); }
+  parts.push(needles(beams, 18, 0.55), needles(small, 5)); cell(parts, radii[radii.length - 1] * 0.82);
+  return { soft: 'jelly', hard: 'nacre', scale: 0.4, hardScale: 0.3, print: 0, stain: 0.1, relief: 0.5, nacre: 0.35, rate: 0.8 };
+}
+
+function tower(m: Make): Made {
+  // Nassellaria: chambers stacked under a horn, each wider than the last, feet or a skirt below.
+  const { P, U, parts } = m, n = 3 + Math.floor(4 * P.count), H = 1.7 + 0.9 * P.tall, flare = 0.55 + 0.55 * P.flare, close = U(1) < 0.4, across = 16 + 2 * Math.floor(4 * U(2)), rows = Math.round(H * 9), bars: Stem[] = [], frame: Stem[] = [], feet: Stem[] = [];
+  const r = (t: number) => (0.12 + flare * 0.62 * t ** 0.75 * (close ? 1 - 0.55 * ease(0.7, 1, t) : 1)) * (1 - 0.17 * bump((((t * n) % 1) + 1) % 1 > 0.5 ? ((t * n) % 1) - 1 : (t * n) % 1, 0.16) * (t > 0.04 && t < 0.97 ? 1 : 0)), at = (i: number, j: number) => { const t = i / rows, a = ((j + (i % 2) / 2) / across) * TAU; return V(r(t) * Math.cos(a), H * (0.5 - t), r(t) * Math.sin(a)); };
+  for (let i = 0; i <= rows; i++) for (let j = 0; j < across; j++) { const w = 0.011 + 0.008 * (i / rows), here = at(i, j); if (i < rows) { bars.push({ from: here, to: at(i + 1, i % 2 ? j + 1 : j), r: w }, { from: here, to: at(i + 1, i % 2 ? j : j - 1), r: w }); } if (i === rows || Math.abs(((i / rows) * n) % 1) < n / rows) frame.push({ from: here, to: at(i, j + 1), r: w * 1.7 }); }
+  parts.push(lattice(bars, 0.8), lattice(frame, 0.3));
+  // The solid cap and its horn.
+  parts.push(turned({ base: V(0, H * 0.5 - 0.03, 0), axis: V(0, 1, 0), rows: 26, sides: 24, ring: (u, a, q) => { const h = u < 0.35 ? u / 0.35 : 1, k = clamp01((u - 0.35) / 0.65); q[0] = u < 0.35 ? 0.135 * Math.cos(h * 1.15) + 0.01 * Math.sin(8 * a) * (1 - h) : 0.055 * (1 - k) * (1 + 0.25 * Math.cos(3 * a)); q[1] = 0.17 * Math.sin(h * 1.4) + k * (0.35 + 0.6 * P.reach); }, paint: (u, _a, _s, p) => { glass(p, 0.4 + 0.4 * u); p.mark = 0.35 * (1 - u); } }));
+  const f = [3, 6, 9, 12][Math.floor(U(3) * 4)]; for (let k = 0; k < f; k++) { const a = (k / f) * TAU + 0.3, o = V(Math.cos(a), 0, Math.sin(a)), b = o.clone().multiplyScalar(r(1)).setY(-H / 2), l = (0.35 + 0.8 * P.reach) * (f > 6 ? 0.6 : 1); feet.push({ from: b.clone().add(V(0, 0.08, 0)), via: b.clone().addScaledVector(o, l * 0.55).add(V(0, -l * 0.3, 0)), to: b.clone().addScaledVector(o, l * (close ? 0.2 : 0.65)).add(V(0, -l, 0)), r: f > 6 ? 0.03 : 0.05 }); }
+  parts.push(needles(feet, 12, 0.45)); cell(parts, r(0.45) * 0.62, V(0, H * 0.08, 0), 1.5);
+  return { soft: 'jelly', hard: 'nacre', scale: 0.4, hardScale: 0.3, print: 0, stain: 0.1, relief: 0.5, nacre: 0.35, rate: 0.8 };
+}
+
+function star(m: Make): Made {
+  // Acantharia: twenty spicules set by Mueller's law in five rings of four, a capsule with golden
+  // algae, and a clear coat drawn up each spicule like a tent.
+  const { P, U, parts } = m, spicules: Stem[] = [], dirs: Vector3[] = [], blade = U(1), uneven = U(2) < 0.4, turn = U(3) * TAU;
+  for (const [lat, off] of [[0, 0], [0.52, 45], [-0.52, 45], [1.05, 0], [-1.05, 0]]) for (let k = 0; k < 4; k++) { const a = turn + ((off + 90 * k) * Math.PI) / 180, d = V(Math.cos(lat) * Math.cos(a), Math.sin(lat), Math.cos(lat) * Math.sin(a)), l = (1.1 + 0.9 * P.reach) * (uneven && lat === 0 && k % 2 === 0 ? 1.7 : uneven ? 0.75 : 1); dirs.push(d); spicules.push({ from: d.clone().multiplyScalar(0.1), to: d.clone().multiplyScalar(l + 0.3), r: 0.045 + 0.05 * P.size }); }
+  parts.push(thicket(spicules, { rows: 22, sides: 16, r: (q) => (blade < 0.33 ? 1.1 - 1.05 * q : blade < 0.66 ? 0.5 + 0.9 * bump(q - 0.62, 0.2) - 0.45 * q : 0.55 + 0.35 * Math.abs(Math.sin(q * 20)) - 0.5 * q), form: (_q, a) => 0.35 + 0.65 * Math.abs(Math.cos(2 * a)) ** 1.5, paint: (q, a, _k, p) => { glass(p, 0.25 + 0.6 * Math.abs(Math.cos(2 * a))); p.mark = 0.4 * (1 - q); } }));
+  cell(parts, 0.36); const algae: Stem[] = []; for (let i = 0; i < 46; i++) { const d = sphereDir((i + 0.5) / 46, (i * 0.618) % 1), b = d.clone().multiplyScalar(0.44 + 0.12 * U(20, i)); algae.push({ from: b.clone().addScaledVector(d, -0.05), to: b.clone().addScaledVector(d, 0.05), r: 0.048 }); }
+  parts.push(thicket(algae, { rows: 7, sides: 9, r: (q) => Math.sqrt(Math.max(0, 1 - (2 * q - 1) ** 2)), paint: (_q, _a, k, p) => { p.tip = k % 3 ? 0.4 : 0.9; p.mark = k % 3 ? 0.6 : 0; p.fx = 0.01; p.phase = k; } }));
+  const coat = 0.72 + 0.2 * P.gap, near = V(0, 0, 0); rays(m, (d) => d.clone().multiplyScalar(coat), 130, 0.5);
+  parts.push(turned({ base: V(0, 0, 0), axis: V(0, 1, 0), rows: 90, sides: 120, thick: 0.5, ring: (u, a, q) => { const y = u * Math.PI; near.set(Math.sin(y) * Math.cos(a), -Math.cos(y), -Math.sin(y) * Math.sin(a)); let pull = 0; for (const d of dirs) pull = Math.max(pull, bump(Math.acos(Math.min(1, near.dot(d))), 0.17)); const r = coat * (1 + 0.42 * pull); q[0] = r * Math.sin(y); q[1] = -r * Math.cos(y); }, paint: (u, _a, s, p) => { p.thin = 1; p.pale = 0.45 * ease(coat * 1.12, coat * 1.4, Math.hypot(s.px, s.py, s.pz)) + 0.05 * Math.sin(u * 9) ** 2; } }));
+  parts[parts.length - 1].sd = () => 1e3;
+  return { soft: 'jelly', hard: 'nacre', scale: 0.5, hardScale: 0.3, print: 0, stain: 0.05, relief: 0.35, nacre: 0.5, clear: 1.5, rate: 0.9 };
+}
+
+function geodesic(m: Make): Made {
+  // Aulosphaera: hollow needles meet in sixes in a triangular net; a long spine with a crown of
+  // barbs stands on every knot.
+  const { P, U, parts } = m, c = cage(1), fine = U(1) < 0.5, bars: Stem[] = [], spines: Stem[] = [], barbs: Stem[] = [], cells = fine ? cage(1) : c, long = 0.3 + 0.7 * P.reach, squash = 0.72 + 0.4 * U(2);
+  const put = (d: Vector3, k = 1) => V(d.x * k, d.y * k * squash, d.z * k), crown = 3 + Math.floor(4 * P.fringe);
+  for (const [a, b] of cells.bars) bars.push({ from: put(cells.nodes[a]), to: put(cells.nodes[b]), r: 0.017 });
+  cells.nodes.forEach((d, i) => { const b = put(d), l = long * (0.8 + 0.4 * U(20, i)), e = put(d, 1).addScaledVector(d, l), s = V(-d.z, 0.01, d.x).normalize(), t = new Vector3().crossVectors(d, s); spines.push({ from: b, to: e, r: 0.02 }); for (const q of [0.62, 1]) for (let k = 0; k < crown; k++) { const a = (k / crown) * TAU, o = s.clone().multiplyScalar(Math.cos(a)).addScaledVector(t, Math.sin(a)), f = b.clone().lerp(e, q); barbs.push({ from: f, to: f.clone().addScaledVector(o, 0.075 * (1.3 - 0.4 * q)).addScaledVector(d, q === 1 ? 0.05 : -0.04), r: 0.008 }); } });
+  parts.push(lattice(bars, 1.4), thicket(spines, { rows: 6, sides: 6, r: (q) => 1 - 0.45 * q, paint: (q, _a, _k, p) => { glass(p, 0.4 + 0.4 * q); } }), thicket(barbs, { rows: 2, sides: 4, r: (q) => 1.2 - 0.9 * q, paint: (_q, _a, _k, p) => { glass(p, 0.4); p.tip = 0.6; } }));
+  cell(parts, 0.34, V(0, 0, 0), squash); rays(m, (d) => put(d, 0.36), 90, 0.75, 0.005);
+  return { soft: 'jelly', hard: 'nacre', scale: 0.4, hardScale: 0.3, print: 0, stain: 0.08, relief: 0.4, nacre: 0.4, rate: 0.8 };
+}
+
+function arms({ P, U, parts }: Make): Made {
+  // Euchitonia, Dictyastrum: a flat disc of nested rings that grows out in chambered arms, a
+  // clear webbing stretched between them.
+  const n = [3, 3, 3, 4, 5][Math.floor(U(1) * 5)], L = 1.05 + 0.5 * P.reach, w = 0.17 + 0.09 * P.flare, club = U(2), bend = (U(3) - 0.5) * 0.7, flat = 0.13, tilt = V(1, 0, 0.2).normalize(), lean = 0.95, bars: Stem[] = [], hoops: Stem[] = [], spines: Stem[] = [], pt = (x: number, y: number, z: number) => V(x, y, z).applyAxisAngle(tilt, lean);
+  for (const y of [-1, 1]) for (let ring = 1; ring <= 3; ring++) { const r = 0.12 * ring, s = 8 * ring; for (let k = 0; k < s; k++) { const a = (k / s) * TAU, b = ((k + 1) / s) * TAU, h = y * flat * (1.1 - 0.12 * ring); hoops.push({ from: pt(r * Math.cos(a), h, r * Math.sin(a)), to: pt(r * Math.cos(b), h, r * Math.sin(b)), r: 0.021 }); if (ring < 3 && k % 1 === 0) bars.push({ from: pt(r * Math.cos(a), h, r * Math.sin(a)), to: pt((r + 0.12) * Math.cos(a), y * flat * (1.1 - 0.12 * (ring + 1)), (r + 0.12) * Math.sin(a)), r: 0.015 }); } }
+  const wide = (t: number) => w * (0.75 + 0.35 * t + (club < 0.5 ? 0.9 : 0.25) * bump(t - 0.85, 0.2)) * Math.sqrt(1 - ease(0.88, 1.02, t));
+  for (let k = 0; k < n; k++) {
+    const a0 = (k / n) * TAU, place = (t: number, x: number, y: number) => { const a = a0 + bend * t, r = 0.34 + (L - 0.34) * t; return pt(r * Math.cos(a) - x * Math.sin(a), y, r * Math.sin(a) + x * Math.cos(a)); }, cells = 10;
+    for (let i = 0; i <= cells; i++) { const t = i / cells, m = 4; for (const y of [-1, 1]) for (let j = -m; j <= m; j++) { const x = (j / m) * wide(t), h = y * flat * Math.sqrt(1 - 0.85 * (j / m) ** 2), p = place(t, x, h); if (j < m) hoops.push({ from: p, to: place(t, ((j + 1) / m) * wide(t), y * flat * Math.sqrt(1 - 0.85 * ((j + 1) / m) ** 2)), r: 0.019 }); if (i < cells) { const q = (i + 1) / cells, z = j + ((i + j) % 2 ? 0 : j < m ? 1 : 0); bars.push({ from: p, to: place(q, (z / m) * wide(q), y * flat * Math.sqrt(1 - 0.85 * (z / m) ** 2)), r: 0.013 }); } if (Math.abs(j) === m && y > 0 && i > 1) spines.push({ from: p, to: place(t + 0.02, x * (1 + (0.35 + 0.5 * P.fringe) * (0.6 + 0.6 * U(20 + k, i * 2 + (j > 0 ? 1 : 0)))), 0), r: 0.012 }); } }
+    spines.push({ from: place(0.97, 0, 0), to: place(1.3 + 0.2 * P.fringe, 0, 0), r: 0.035 });
+  }
+  parts.push(lattice(hoops, 0.5, 4), lattice(bars, 0.6, 4), needles(spines, 5)); cell(parts, 0.13);
+  // The web between the arms.
+  parts.push(turned({ base: V(0, 0, 0), axis: pt(0, 1, 0), dorsal: pt(1, 0, 0), rows: 36, sides: 96, thick: 0.1, ring: (u, a, q) => { const t = u < 0.5 ? u * 2 : 2 - 2 * u, k = lerp(0.62, 0.94, ease(-0.7, 1, Math.cos(n * a + bend * t * 3))); q[0] = L * k * t; q[1] = (u < 0.5 ? -1 : 1) * 0.05 * (1 - t * t) + 0.02 * Math.sin(5 * a) * t; }, paint: (u, a, _s, p) => { const t = u < 0.5 ? u * 2 : 2 - 2 * u; p.thin = 0.95; p.pale = 0.4 * ease(0.9, 1, t) + 0.3 * ease(0.9, 1, Math.cos(60 * a)) * t; p.tip = 0.3 * (1 - t); } }));
+  return { soft: 'jelly', hard: 'nacre', scale: 0.4, hardScale: 0.3, print: 0, stain: 0.08, relief: 0.4, nacre: 0.4, clear: 1.2, rate: 0.7 };
+}
+
+function ring(m: Make): Made {
+  // Saturnalis: a small lattice ball slung by its poles inside a flat ring set with blades.
+  const { P, U, parts } = m, n = 10 + 2 * Math.round(5 * P.count), wx = 1.35 + 0.35 * P.flare, wy = 1.05 + 0.2 * U(1), four = U(2) < 0.4, r = 0.42 + 0.12 * P.size, c = cage(1), T = (v: Vector3) => v.applyAxisAngle(V(0, 1, 0), 0.5).applyAxisAngle(V(1, 0, 0), 0.35), at = (a: number, k = 1) => T(V(wx * k * Math.cos(a) * (1 - (four ? 0.12 : 0.06) * Math.cos(four ? 4 * a : 2 * a)), wy * k * Math.sin(a), 0));
+  const hoop: Vector3[] = []; for (let i = 0; i <= 120; i++) hoop.push(at((i / 120) * TAU)); const flat = T(V(0, 0, 1)), pieces: Stem[] = [], blades: Stem[] = [], inner: Stem[] = [], shaft: Stem[] = [];
+  for (let i = 0; i < 60; i++) pieces.push({ from: hoop[i * 2], via: hoop[i * 2 + 1], to: hoop[i * 2 + 2], r: 0.075, dorsal: flat });
+  parts.push(thicket(pieces, { rows: 3, sides: 14, oval: [0.5, 1], r: () => 1, form: (_q, a) => 1 + 0.12 * Math.cos(4 * a), paint: (_q, a, _k, p) => { glass(p, 0.35 + 0.4 * Math.abs(Math.cos(a))); p.mark = 0.35 * Math.abs(Math.sin(a)); } }));
+  for (let k = 0; k < n; k++) { const a = ((k + 0.5) / n) * TAU, b = at(a), o = at(a, 1.3).sub(b).normalize(), l = (0.25 + 0.4 * P.reach) * (0.75 + 0.5 * U(20, k)), fork = U(3) < 0.35; blades.push({ from: b, to: b.clone().addScaledVector(o, l), r: 0.085, dorsal: flat }); if (fork) { const e = b.clone().addScaledVector(o, l * 0.75), s = new Vector3().crossVectors(o, flat); for (const z of [-1, 1]) blades.push({ from: e, to: e.clone().addScaledVector(o, l * 0.35).addScaledVector(s, z * l * 0.35), r: 0.04, dorsal: flat }); } if (U(4) < 0.5) inner.push({ from: b, to: at(a, 0.86), r: 0.04, dorsal: flat }); }
+  parts.push(thicket([...blades, ...inner], { rows: 7, sides: 10, oval: [0.45, 1], r: (q) => 1.1 - 1.05 * q, paint: (q, _a, _k, p) => { glass(p, 0.3 + 0.6 * q); p.mark = 0.4 * (1 - q); } }));
+  parts.push(lattice(c.bars.map(([a, b]) => ({ from: T(c.nodes[a].clone().multiplyScalar(r)), to: T(c.nodes[b].clone().multiplyScalar(r)), r: 0.026 })), 0.9)); c.nodes.forEach((d) => { const v = T(d.clone()); shaft.push({ from: v.clone().multiplyScalar(r), to: v.clone().multiplyScalar(r * 1.32), r: 0.02 }); });
+  for (const z of [-1, 1]) shaft.push({ from: at(Math.PI / 2 * z, 0.98), to: T(V(0, r * z * 0.95, 0)), r: 0.045 });
+  parts.push(needles(shaft, 6)); cell(parts, r * 0.68); rays(m, (d) => d.clone().multiplyScalar(r), 110, 0.65, 0.005);
+  return { soft: 'jelly', hard: 'nacre', scale: 0.4, hardScale: 0.3, print: 0, stain: 0.08, relief: 0.5, nacre: 0.45, rate: 0.8 };
+}
+
+function shrub(m: Make): Made {
+  // Coelodendrum: hollow trunks that fork and fork again, every last twig an anchor, and a shell
+  // of two half cups in the middle.
+  const { P, U, parts } = m, trunks = 8 + Math.floor(7 * P.count), gens = 4, wood: Stem[] = [], hooks: Stem[] = [], spread = 0.36 + 0.3 * P.flare, long = 0.36 + 0.16 * P.reach, level: number[] = [];
+  const grow = (b: Vector3, d: Vector3, l: number, r: number, g: number, id: number) => {
+    const e = b.clone().addScaledVector(d, l), a = U(20 + g, id) * TAU, s = new Vector3().crossVectors(d, V(Math.sin(id), 1, Math.cos(id * 2))).normalize().applyAxisAngle(d, a); wood.push({ from: b, to: e, r }); level.push(g);
+    if (g === gens) { for (let k = 0; k < 3; k++) { const o = s.clone().applyAxisAngle(d, (k / 3) * TAU); hooks.push({ from: e, via: e.clone().addScaledVector(d, 0.03).addScaledVector(o, 0.045), to: e.clone().addScaledVector(d, -0.02).addScaledVector(o, 0.08), r: 0.008 }); } return; }
+    for (const z of [-1, 1]) grow(e, d.clone().addScaledVector(s, z * spread).normalize(), l * (0.72 + 0.2 * U(30 + g, id * 2 + (z > 0 ? 1 : 0))), r * 0.72, g + 1, id * 2 + (z > 0 ? 1 : 0));
+  };
+  for (let k = 0; k < trunks; k++) { const d = sphereDir((k + 0.5) / trunks, (k * 0.618034 + U(1)) % 1); grow(d.clone().multiplyScalar(0.3), d, long, 0.05, 1, k * 32 + 1); }
+  parts.push(thicket(wood, { rows: 4, sides: 6, r: (q) => 1.1 - 0.3 * q, paint: (q, _a, k, p) => { glass(p, 0.3 + 0.13 * level[k]); p.mark = 0.45 * (1 - (level[k] - 1 + q) / gens); } }), thicket(hooks, { rows: 3, sides: 4, r: (q) => 1.2 - 0.8 * q, paint: (_q, _a, _k, p) => { glass(p, 0.3); p.tip = 0.8; } }));
+  const c = cage(1); parts.push(lattice(c.bars.filter(([a, b]) => Math.abs(c.nodes[a].y + c.nodes[b].y) > 0.12).map(([a, b]) => ({ from: c.nodes[a].clone().multiplyScalar(0.4), to: c.nodes[b].clone().multiplyScalar(0.4), r: 0.025 })))); cell(parts, 0.3); rays(m, (d) => d.clone().multiplyScalar(0.4), 80, 0.9, 0.005);
+  return { soft: 'jelly', hard: 'nacre', scale: 0.4, hardScale: 0.3, print: 0, stain: 0.08, relief: 0.4, nacre: 0.4, rate: 0.8 };
+}
+
+const MAKE: Record<Form, (m: Make) => Made> = { nest, tower, star, geodesic, arms, ring, shrub };
+
+export function radiolarian(genome: Genome, pk: number, _oddity: Oddity): Plan {
+  const U = (i: number, j = 0) => unitAt(pk, 1800 + i, j), form = FORMS[Math.floor(U(0) * FORMS.length)], parts: Part[] = [];
+  const made = MAKE[form]({ P: genome.plan, U: (i, j) => U(10 + i, j), parts });
+  return {
+    kind: 'drifter', mode: 'drift', body: new Body(parts, { origin: V(0, 1.2, 0), dir: V(0, -1, 0), length: 2.4 }), zones: BARE, zoneAt: bare, rings: [], frills: [], budget: 200, room: false,
+    family: `radiolarian ${form}`, oddity: form, tissue: { ...made, dye: dyed(DYES, U(1), [U(2), U(3)], 0.15) },
+  };
+}

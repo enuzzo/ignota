@@ -32,6 +32,9 @@ const DYES: Record<Form, Dye[]> = {
     [[0.92, 0.04, 85], [0.6, 0.15, 50], [0.98, 0.01, 90], [0.72, 0.16, 60], [0.72, 0.13, 50]],
     [[0.86, 0.05, 340], [0.5, 0.15, 345], [0.98, 0.01, 350], [0.42, 0.14, 330], [0.65, 0.16, 350]],
     [[0.8, 0.07, 215], [0.42, 0.11, 240], [0.97, 0.01, 210], [0.9, 0.08, 160], [0.58, 0.11, 230]],
+    [[0.66, 0.18, 35], [0.38, 0.14, 25], [0.96, 0.04, 70], [0.86, 0.14, 80], [0.6, 0.2, 35]],
+    [[0.84, 0.12, 105], [0.45, 0.1, 130], [0.97, 0.04, 105], [0.7, 0.14, 150], [0.62, 0.13, 120]],
+    [[0.6, 0.17, 320], [0.34, 0.15, 310], [0.96, 0.02, 330], [0.88, 0.08, 350], [0.56, 0.18, 330]],
   ],
   stopper: [
     [[0.55, 0.21, 28], [0.94, 0.02, 60], [0.96, 0.02, 80], [0.66, 0.2, 35], [0.55, 0.21, 28]],
@@ -145,7 +148,7 @@ function twist({ P, U, parts }: Make): Made {
   parts.push(perch(0.48, Math.floor(U(1) * 97), 0.42));
   const L = 0.8 + 0.7 * P.tall, lean = 0.4 * (U(2) - 0.5), rt = 0.09, top = V(lean, L, 0.05), t = tube(parts, curve([V(0, 0.08, 0), V(lean * 0.1, L * 0.5, -0.04), top], 30), rt * 0.8, rt, { chalk: false, growth: 14, keels: 0, flare: 0.1, seed: 3 }), d = t.frame(1).tangent.clone().addScaledVector(V(0.1, 0, 1), 0.14).normalize(), { x, y } = across(d);
   throat(parts, top, d, rt, false);
-  const crown = new Radioles(2 + Math.floor(4 * U(3)), 0.25), turns = 2.2 + 2 * P.whorl, m = 104, H = 0.45 + 0.6 * P.rise, R = 0.52 + 0.3 * P.reach, hand = U(4) < 0.5 ? 1 : -1, ramp: Vector3[] = [];
+  const crown = new Radioles(2 + Math.floor(4 * U(3)), 0.25), turns = 1.3 + 3.6 * P.whorl, m = 104, H = 0.25 + 1.25 * U(5), R = 0.36 + 0.5 * P.reach, hand = U(4) < 0.5 ? 1 : -1, ramp: Vector3[] = [];
   const base = (q: number) => { const a = hand * q * turns * TAU, r = rt * lerp(0.75, 0.4, q); return top.clone().addScaledVector(d, H * q).addScaledVector(x, Math.cos(a) * r).addScaledVector(y, Math.sin(a) * r); };
   for (let i = 0; i <= 80; i++) ramp.push(base(i / 80));
   parts.push(limb({ points: ramp, rows: 120, sides: 9, r: (u) => 0.036 * (1 - 0.4 * u), paint: (_u, a, _s, p) => { p.pale = 0.5; p.mark = 0.4 * ease(0, 1, Math.cos(a)); } }));

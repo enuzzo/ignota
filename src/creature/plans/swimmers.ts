@@ -30,6 +30,9 @@ const DYES: Record<Form, Dye[]> = {
     [[0.7, 0.09, 45], [0.38, 0.09, 30], [0.92, 0.05, 80], [0.78, 0.15, 65], [0.6, 0.16, 28]],
     [[0.6, 0.06, 205], [0.3, 0.05, 225], [0.93, 0.03, 120], [0.78, 0.15, 45], [0.58, 0.13, 30]],
     [[0.78, 0.07, 95], [0.42, 0.08, 75], [0.95, 0.03, 95], [0.62, 0.17, 25], [0.62, 0.13, 40]],
+    [[0.58, 0.17, 25], [0.32, 0.13, 15], [0.95, 0.04, 70], [0.86, 0.13, 85], [0.6, 0.18, 30]],
+    [[0.6, 0.13, 300], [0.34, 0.14, 290], [0.94, 0.03, 310], [0.84, 0.13, 180], [0.6, 0.16, 335]],
+    [[0.86, 0.03, 80], [0.3, 0.03, 60], [0.98, 0.01, 90], [0.72, 0.18, 45], [0.68, 0.14, 40]],
   ],
   scaleworm: [
     [[0.62, 0.05, 55], [0.3, 0.04, 40], [0.9, 0.04, 85], [0.85, 0.14, 88], [0.55, 0.13, 30]],
@@ -209,7 +212,7 @@ export function feather(parts: Part[], line: Vector3[], out: Vector3, wide: numb
 function radiodont({ parts, rings, P, U }: Make): Made {
   // Anomalocaris and Peytoia: overlapping swimming lobes with gill blades on their roots, eyes on
   // stalks, a pair of jointed grasping limbs, a fan of blades at the tail.
-  const n = 11 + Math.round(4 * P.count), L = 2.3 + 0.3 * P.size, broad = 0.75 + 0.5 * P.flare;
+  const n = 9 + Math.round(7 * P.count), L = 2.3 + 0.3 * P.size, broad = 0.6 + 1 * P.flare;
   const w = (u: number) => 0.3 * broad * (0.62 + 0.45 * Math.sin(Math.PI * clamp01(0.15 + u * 0.75))) * (1 - 0.65 * ease(0.5, 1, u)), h = (u: number) => w(u) * 0.62;
   const s = spineOf([V(L / 2, 0.1, 0), V(L / 5, 0.12, 0), V(-L / 5, 0, 0), V(-L / 2, 0.12, 0)], h, w);
   const seg = (u: number) => (u - 0.2) / 0.76 * n;

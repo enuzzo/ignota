@@ -1,13 +1,13 @@
 import { type Genome, planOf, planPlace } from '../genome/genome';
 import { pisces } from './pisces';
-import { tubeAnemone } from './plans/anemone';
-import { bell } from './plans/bell';
+import { anemone } from './plans/anemones';
+import { medusa } from './plans/medusae';
 import { spiral } from './plans/coils';
 import { drifter } from './plans/drifters';
 import { frond } from './plans/fronds';
 import { sporangia } from './plans/sporangia';
 import { swimmer } from './plans/swimmers';
-import { trumpet } from './plans/trumpet';
+import { trumpet } from './plans/vases';
 import type { Plan } from './plans/types';
 import { urchin } from './plans/urchin';
 import { velifer } from './plans/veiled';
@@ -26,8 +26,8 @@ export type { MotionMode, Plan, Ring, Zone } from './plans/types';
 export function buildPlan(genome: Genome, key: number): Plan {
   const pk = (key ^ 0x9e3779b9) >>> 0;
   switch (planOf(genome)) {
-    case 'tube': return tubeAnemone(genome, pk);
-    case 'bell': return bell(genome, pk);
+    case 'tube': return anemone(genome, pk);
+    case 'bell': return medusa(genome, pk);
     case 'trumpet': return trumpet(genome, pk);
     case 'urchin': return urchin(genome, pk);
     case 'frond': return frond(genome, pk);

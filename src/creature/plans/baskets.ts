@@ -37,6 +37,8 @@ const DYES: Record<Form, Dye[]> = {
     [[0.62, 0.19, 28], [0.48, 0.17, 25], [0.94, 0.04, 50], [0.75, 0.16, 40], [0.6, 0.19, 28]],
     [[0.6, 0.1, 235], [0.4, 0.1, 250], [0.92, 0.03, 220], [0.78, 0.1, 200], [0.55, 0.12, 250]],
     [[0.68, 0.13, 345], [0.48, 0.14, 340], [0.95, 0.03, 350], [0.82, 0.1, 20], [0.62, 0.16, 350]],
+    [[0.66, 0.12, 165], [0.44, 0.1, 175], [0.95, 0.04, 150], [0.84, 0.13, 120], [0.6, 0.13, 160]],
+    [[0.6, 0.15, 305], [0.42, 0.15, 295], [0.94, 0.03, 310], [0.8, 0.11, 330], [0.58, 0.17, 310]],
   ],
   squirt: [
     [[0.85, 0.04, 230], [0.62, 0.12, 245], [0.98, 0.01, 220], [0.88, 0.09, 210], [0.72, 0.13, 60]],
@@ -142,10 +144,11 @@ function barnacle({ P, U, parts }: Make): Made {
 }
 
 function net({ P, U, parts }: Make): Made {
-  // Clathrina: hollow tubes that part and join again, with a few chimneys where the water leaves.
+  // Clathrina: hollow tubes that part and join again into a ball, a pillar, a cushion or an open
+  // bowl, with a few chimneys where the water leaves.
   parts.push(perch(0.52, Math.floor(U(1) * 97), 0.42));
-  const habit = Math.floor(U(2) * 3), fine = U(3), n = Math.round(lerp(70, 165, fine)), R = (habit === 1 ? 0.5 : habit === 2 ? 0.98 : 0.74) * (0.9 + 0.25 * P.size), tall = habit === 1 ? 1.9 + 0.7 * P.tall : habit === 2 ? 0.42 : 0.85 + 0.35 * P.tall, w = lerp(0.072, 0.034, fine) * (0.85 + 0.35 * P.gap), waist = habit === 1 ? 0.3 : 0, c = V(0, 0.28 + R * tall * 0.72, 0), nodes: Vector3[] = [];
-  for (let i = 0; i < n; i++) { let best = V(0, 0, 0), far = -1; for (let t = 0; t < 12; t++) { const y = 1 - 2 * U(20 + t, i), a = U(40 + t, i) * TAU, r = Math.sqrt(1 - y * y), k = (0.72 + 0.28 * U(60 + t, i)) * R * (1 + 0.14 * Math.sin((habit === 2 ? 5 : 3) * a + 2 * y) - waist * Math.cos(y * 5 + 6 * U(4))), p = c.clone().add(V(Math.cos(a) * r * k, y * k * tall, Math.sin(a) * r * k)); if (p.y < 0.22) continue; let d = 9; for (const q of nodes) d = Math.min(d, q.distanceTo(p)); if (d > far) { far = d; best = p; } } nodes.push(best); }
+  const habit = Math.floor(U(2) * 4), fine = U(3), n = Math.round(lerp(60, 165, fine)), R = (habit === 1 ? 0.5 : habit === 2 ? 0.98 : habit === 3 ? 0.95 : 0.74) * (0.9 + 0.25 * P.size), tall = habit === 1 ? 1.9 + 0.7 * P.tall : habit === 2 ? 0.42 : habit === 3 ? 0.95 + 0.4 * P.tall : 0.85 + 0.35 * P.tall, w = lerp(0.072, 0.034, fine) * (0.85 + 0.35 * P.gap), waist = habit === 1 ? 0.3 : 0, c = V(0, 0.28 + R * tall * 0.72, 0), nodes: Vector3[] = [];
+  for (let i = 0; i < n; i++) { let best = V(0, 0, 0), far = -1; for (let t = 0; t < 12; t++) { const y = 1 - 2 * U(20 + t, i), a = U(40 + t, i) * TAU, r = Math.sqrt(1 - y * y), k = (habit === 3 ? 0.96 : 0.72 + 0.28 * U(60 + t, i)) * (habit === 3 ? 1 + 0.3 * y : 1) * R * (1 + 0.14 * Math.sin((habit === 2 ? 5 : 3) * a + 2 * y) - waist * Math.cos(y * 5 + 6 * U(4))), p = c.clone().add(V(Math.cos(a) * r * k, y * k * tall, Math.sin(a) * r * k)); if (p.y < 0.22 || (habit === 3 && y > 0.25)) continue; let d = 9; for (const q of nodes) d = Math.min(d, q.distanceTo(p)); if (d > far) { far = d; best = p; } } nodes.push(best); }
   const seen = new Set<number>(), degree = new Array(n).fill(0);
   const tube = (a: Vector3, b: Vector3, ra: number, rb: number, id: number) => { const m = a.clone().lerp(b, 0.5), o = m.clone().sub(c).normalize(), L = a.distanceTo(b); m.addScaledVector(o, L * 0.12 * Math.sin(id)); const e = b.clone().sub(a).normalize().multiplyScalar(w * 0.35); parts.push(limb({ points: curve([a.clone().sub(e), m, b.clone().add(e)], 8), rows: 9, sides: fine > 0.5 ? 8 : 10, balls: 4, r: (u) => lerp(ra, rb, u) * (0.82 + 0.42 * (2 * u - 1) ** 4), form: (u, q) => 1 + 0.05 * Math.sin(9 * u + 2 * q + id), paint: (u, q, _s, p) => { p.pale = 0.25 * ease(0.2, 1, Math.sin(3 * q + 8 * u + id)); p.mark = 0.35 * (2 * u - 1) ** 4; p.thin = 0.35; } })); };
   for (let i = 0; i < n; i++) { const near = nodes.map((q, j) => [q.distanceTo(nodes[i]), j]).sort((x, y) => x[0] - y[0]); for (let k = 1; k <= 3; k++) { const j = near[k][1], key = Math.min(i, j) * 1000 + Math.max(i, j); if (seen.has(key) || degree[j] > 4) continue; seen.add(key); degree[i]++; degree[j]++; const s = (q: number) => w * (0.8 + 0.5 * U(80, q)); tube(nodes[i], nodes[j], s(i), s(j), i + j); } }

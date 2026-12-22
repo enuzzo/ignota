@@ -1,0 +1,212 @@
+import { Vector3 } from 'three/webgpu';
+import type { Genome } from '../../genome/genome';
+import { unitAt } from '../../genome/hash';
+import { Body, type Paint, type Part } from '../parts';
+import type { TissueSpec } from '../tissue';
+import { BARE, bare, bump, clamp01, dyed, ease, lerp, perch, rooted, thicket, turned, type Dye, type Stem } from './kit';
+import { TAU, V } from './shared';
+import type { Plan } from './types';
+
+/**
+ * Actinia (docs/FAUNA-NOTES.md, part 7): a plumose anemone with a folded disc, a bubble tip, a
+ * tube anemone in its felt, a dahlia, a carpet, a flytrap of the deep, jewels, a pompom that rolls.
+ */
+type Form = 'plumose' | 'bubble' | 'felt' | 'dahlia' | 'carpet' | 'flytrap' | 'jewel' | 'pompom';
+const FORMS: Form[] = ['plumose', 'bubble', 'felt', 'dahlia', 'carpet', 'flytrap', 'jewel', 'pompom'];
+const DYES: Record<Form, Dye[]> = {
+  plumose: [
+    [[0.93, 0.02, 80], [0.8, 0.06, 65], [0.99, 0.005, 90], [0.95, 0.03, 70], [0.85, 0.09, 60]],
+    [[0.72, 0.15, 50], [0.52, 0.15, 40], [0.96, 0.04, 70], [0.86, 0.11, 60], [0.68, 0.18, 45]],
+    [[0.55, 0.07, 45], [0.38, 0.06, 40], [0.94, 0.02, 80], [0.8, 0.05, 70], [0.55, 0.12, 40]],
+  ],
+  bubble: [
+    [[0.62, 0.1, 100], [0.45, 0.09, 80], [0.95, 0.03, 110], [0.7, 0.2, 350], [0.6, 0.14, 120]],
+    [[0.6, 0.2, 20], [0.42, 0.16, 15], [0.95, 0.04, 40], [0.78, 0.17, 45], [0.6, 0.21, 20]],
+    [[0.62, 0.13, 155], [0.42, 0.1, 150], [0.95, 0.04, 140], [0.68, 0.18, 300], [0.6, 0.17, 150]],
+  ],
+  felt: [
+    [[0.5, 0.06, 60], [0.35, 0.05, 50], [0.93, 0.02, 90], [0.68, 0.17, 310], [0.55, 0.15, 305]],
+    [[0.46, 0.04, 290], [0.3, 0.04, 285], [0.95, 0.01, 250], [0.82, 0.17, 125], [0.6, 0.15, 135]],
+    [[0.52, 0.05, 40], [0.34, 0.05, 30], [0.95, 0.02, 70], [0.8, 0.15, 65], [0.62, 0.18, 45]],
+  ],
+  dahlia: [
+    [[0.55, 0.19, 24], [0.4, 0.15, 135], [0.96, 0.03, 50], [0.7, 0.18, 15], [0.58, 0.21, 22]],
+    [[0.66, 0.11, 120], [0.55, 0.2, 20], [0.96, 0.03, 110], [0.75, 0.13, 350], [0.6, 0.15, 90]],
+    [[0.6, 0.14, 300], [0.4, 0.15, 295], [0.97, 0.02, 310], [0.84, 0.09, 330], [0.58, 0.18, 310]],
+  ],
+  carpet: [
+    [[0.6, 0.12, 230], [0.42, 0.13, 255], [0.95, 0.03, 200], [0.76, 0.15, 180], [0.55, 0.14, 230]],
+    [[0.7, 0.15, 125], [0.5, 0.13, 135], [0.96, 0.06, 115], [0.84, 0.18, 115], [0.65, 0.17, 125]],
+    [[0.62, 0.17, 335], [0.42, 0.16, 320], [0.95, 0.03, 340], [0.8, 0.14, 350], [0.6, 0.19, 335]],
+  ],
+  flytrap: [
+    [[0.66, 0.13, 35], [0.45, 0.14, 25], [0.95, 0.04, 50], [0.82, 0.12, 50], [0.62, 0.18, 30]],
+    [[0.84, 0.05, 60], [0.62, 0.11, 35], [0.97, 0.02, 70], [0.72, 0.15, 25], [0.72, 0.15, 35]],
+    [[0.55, 0.12, 320], [0.36, 0.12, 310], [0.94, 0.03, 330], [0.76, 0.14, 345], [0.55, 0.17, 325]],
+  ],
+  jewel: [
+    [[0.66, 0.22, 350], [0.46, 0.18, 340], [0.97, 0.02, 0], [0.96, 0.03, 60], [0.65, 0.24, 350]],
+    [[0.7, 0.19, 45], [0.52, 0.17, 35], [0.97, 0.03, 70], [0.92, 0.09, 85], [0.68, 0.2, 45]],
+    [[0.74, 0.18, 145], [0.5, 0.15, 150], [0.97, 0.03, 130], [0.7, 0.2, 340], [0.68, 0.19, 145]],
+    [[0.6, 0.17, 290], [0.42, 0.17, 285], [0.96, 0.02, 300], [0.82, 0.13, 190], [0.6, 0.2, 295]],
+  ],
+  pompom: [
+    [[0.76, 0.1, 10], [0.55, 0.14, 5], [0.97, 0.02, 20], [0.7, 0.17, 5], [0.7, 0.16, 10]],
+    [[0.82, 0.09, 70], [0.6, 0.13, 50], [0.97, 0.03, 80], [0.72, 0.18, 45], [0.74, 0.16, 60]],
+    [[0.7, 0.08, 255], [0.48, 0.12, 270], [0.96, 0.02, 240], [0.64, 0.17, 290], [0.62, 0.14, 265]],
+  ],
+};
+
+interface Make { P: Genome['plan']; U(i: number, j?: number): number; parts: Part[] }
+type Made = Omit<TissueSpec, 'dye'>;
+const out = (a: number) => V(Math.cos(a), 0, Math.sin(a));
+
+interface Column {
+  base?: Vector3; H: number;
+  /** Radii of foot, waist and disc. */
+  foot: number; waist: number; disc: number;
+  /** The oral disc: height of its surface above the margin at t (1 margin, 0 mouth), folds. */
+  dish?(t: number, a: number): number; fold?(t: number, a: number): number;
+  skin(h: number, a: number, p: Paint): void; face(t: number, a: number, p: Paint): void;
+  relief?(h: number, a: number): number; collar?: number; rows?: number; sides?: number; bow?: number; spread?: number;
+}
+/** Foot, column and oral disc in one skin, with the lips and throat in the middle. */
+function column(parts: Part[], o: Column) {
+  const b = o.base ?? V(0, 0.1, 0), bow = o.bow ?? 0, bend = (y: number) => bow * (y / o.H) ** 2;
+  const at = (t: number, a: number, q: number[]) => { q[0] = o.disc * t * (1 + (o.fold?.(t, a) ?? 0)); q[1] = o.H + (o.dish?.(t, a) ?? 0) * 1; };
+  const part = turned({
+    base: b, axis: V(0, 1, 0), dorsal: V(1, 0, 0), rows: o.rows ?? 110, sides: o.sides ?? 120, thick: o.waist,
+    ring: (u, a, q) => {
+      if (u < 0.55) {
+        const h = u / 0.55, top = ease(o.spread ?? 0.8, 1, h); at(1, a, q); const rim = q[0], y = q[1];
+        q[0] = lerp(lerp(o.waist, o.foot, (1 - ease(0, 0.2, h)) ** 1.5), rim, top ** 1.4) * (1 + (o.relief?.(h, a) ?? 0) * (1 - top)) + (o.collar ?? 0) * bump(h - (o.spread ?? 0.8), 0.025); q[1] = y * h;
+      } else {
+        const t = 1 - (u - 0.55) / 0.45, lip = 0.16; at(Math.max(t, lip * 0.6), a, q);
+        if (t < lip * 1.6) { const k = 1 - t / (lip * 1.6); q[0] = o.disc * t * (1 + 0.12 * Math.cos(2 * a)); q[1] += o.disc * (0.1 * Math.sin(Math.PI * clamp01(k * 1.5)) * (1 + 0.15 * Math.cos(14 * a)) - 0.3 * ease(0.6, 1, k)); }
+        else q[1] += 0.02 * o.disc * Math.sin(Math.PI * clamp01((1 - t) * 14)) * (t > 0.92 ? 1 : 0);
+      }
+    },
+    paint: (u, a, _s, p) => { if (u < 0.55) o.skin(u / 0.55, a, p); else { const t = 1 - (u - 0.55) / 0.45; o.face(t, a, p); p.deep = Math.max(p.deep, 0.85 * (1 - ease(0.03, 0.09, t))); p.hollow = Math.max(p.hollow, 1 - ease(0.02, 0.1, t)); } },
+  });
+  if (bow) { const own = part.at!, site = part.site!, sample = part.sample; part.at = (u, a, x) => { own(u, a, x); x[0] += bend(x[1] - b.y); }; part.site = (u, a, s) => { site(u, a, s); s.cx += bend(s.cy - b.y); }; part.sample = (u, a, s) => { sample(u, a, s); s.px += bend(s.py - b.y); s.cx += bend(s.cy - b.y); return s; }; }
+  parts.push(part);
+  const q = [0, 0];
+  /** A place on the disc, and which way is up there. */
+  return (t: number, a: number) => { at(t, a, q); const [r, y] = q; at(Math.min(t + 0.03, 1), a, q); const slope = (q[1] - y) / Math.max(q[0] - r, 1e-3), o2 = out(-a); return { p: V(r * Math.cos(a), y, -r * Math.sin(a)).add(b).add(V(bend(y), 0, 0)), n: o2.clone().multiplyScalar(-slope).add(V(0, 1, 0)).normalize(), o: o2 }; };
+}
+/** Tentacles: they sway in a slow wave that crosses the crown, tips most. */
+const crown = (stems: Stem[], o: { rows?: number; sides?: number; swing?: number; r(q: number, k: number): number; paint(q: number, a: number, k: number, p: Paint): void }): Part => thicket(stems, {
+  rows: o.rows ?? 11, sides: o.sides ?? 8, r: o.r,
+  paint: (q, a, k, p) => { const s = stems[k], l = s.from.distanceTo(s.to) * (o.swing ?? 0.13) * q ** 1.5; p.fx = l * 0.8; p.fz = l * 0.6; p.fy = l * 0.25; p.phase = s.from.x * 1.9 + s.from.z * 1.3 - q * 1.1 + (k % 5) * 0.12; o.paint(q, a, k, p); },
+});
+const stone = (m: Make, r: number, flat = 0.42) => m.parts.push(perch(r, Math.floor(m.U(1) * 97), flat));
+const arch = (s: { p: Vector3; n: Vector3; o: Vector3 }, l: number, lean: number, r: number, droop = 0, phase?: number): Stem => { const d = s.n.clone().addScaledVector(s.o, lean).normalize(); return { from: s.p.clone().addScaledVector(d, -r), via: s.p.clone().addScaledVector(d, l * 0.6), to: s.p.clone().addScaledVector(d, l * 0.85).addScaledVector(s.o, l * (0.25 * lean + droop)).add(V(0, l * (0.12 - droop), 0)), r, phase }; };
+
+function plumose(m: Make): Made {
+  // Metridium: a smooth pillar, a collar, and a disc so folded that the fine tentacles make a cloud.
+  const { P, U, parts } = m, H = 1.1 + 1 * P.tall, W = 0.26 + 0.1 * P.size, D = 0.72 + 0.28 * P.flare, lobes = 4 + Math.floor(3 * P.count), ph = U(2) * TAU, stems: Stem[] = [];
+  stone(m, 0.55); const at = column(parts, {
+    H, foot: W * 1.6, waist: W, disc: D, collar: 0.05, spread: 0.76, bow: (U(3) - 0.5) * 0.5, sides: 180,
+    fold: (t, a) => 0.3 * Math.cos(lobes * a + ph) * t ** 2 + 0.09 * Math.cos((2 * lobes + 1) * a) * t ** 3, dish: (t, a) => -0.12 * D * t * t + 0.22 * D * Math.sin(lobes * a + ph + 0.8) * t ** 2.5,
+    relief: (h, a) => 0.02 * Math.cos(24 * a) + 0.012 * Math.sin(h * 90 + 2 * Math.sin(4 * a)), skin: (h, a, p) => { p.mark = 0.35 * (1 - h) + 0.2 * ease(0.4, 1, Math.cos(24 * a)); p.pale = 0.3 * bump(h - 0.76, 0.03); p.thin = 0.3; }, face: (t, a, p) => { p.pale = 0.45 * ease(0.8, 1, Math.cos(24 * a)); p.tip = 0.7 * (1 - ease(0.14, 0.26, t)); p.thin = 0.35; },
+  });
+  const n = 760; for (let i = 0; i < n; i++) { const t = 0.42 + 0.58 * Math.sqrt((i + 0.5) / n), a = i * 2.39996, l = D * (0.13 + 0.16 * P.reach) * (1.3 - 0.6 * t) * (0.7 + 0.6 * U(20, i)); stems.push(arch(at(t, a), l, 0.25 + 0.7 * t, D * 0.012)); }
+  parts.push(crown(stems, { rows: 5, sides: 5, r: (q) => 1.2 - 0.85 * q, paint: (q, _a, _k, p) => { p.pale = 0.65 * q; p.tip = 0.35; p.thin = 0.6; } })); rooted(parts, 0.15, H, 0.8);
+  return { soft: 'mantle', scale: 0.4, print: 0.03, stain: 0.25, relief: 0.6, rate: 0.7 };
+}
+
+function bubble(m: Make): Made {
+  // Entacmaea: every tentacle blown up below its tip, like a crowd of light bulbs.
+  const { P, U, parts } = m, H = 0.5 + 0.5 * P.tall, D = 0.62 + 0.2 * P.flare, n = 80 + Math.round(60 * P.count), blow = 0.6 + 0.9 * U(2), stems: Stem[] = [], big: number[] = [];
+  stone(m, 0.62); const at = column(parts, { H, foot: 0.4, waist: 0.3, disc: D, spread: 0.45, dish: (t, a) => 0.08 * D * Math.sin(3 * a) * t * t, relief: (h, a) => 0.025 * Math.sin(20 * h + 3 * Math.sin(2 * a)), skin: (h, a, p) => { p.mark = 0.5 * (1 - h); p.pale = 0.6 * ease(0.85, 0.97, Math.sin(19 * a) * Math.sin(30 * h)); }, face: (t, a, p) => { p.mark = 0.45; p.pale = 0.6 * ease(0.86, 1, Math.cos(24 * a)) * t; p.tip = 0.6 * (1 - ease(0.12, 0.24, t)); } });
+  for (let i = 0; i < n; i++) { const t = 0.3 + 0.68 * Math.sqrt((i + 0.5) / n), l = D * (0.65 + 0.6 * P.reach) * (0.75 + 0.5 * U(20, i)); stems.push(arch(at(t, i * 2.39996), l, 0.2 + 1.1 * t * t, D * 0.052, 0.12 * t)); big.push(blow * (0.5 + 0.8 * U(21, i))); }
+  parts.push(crown(stems, { rows: 16, sides: 11, swing: 0.1, r: (q, k) => (1 + big[k] * bump(q - 0.76, 0.17)) * Math.sqrt(Math.max(0.03, 1 - ease(0.88, 1, q) ** 2)), paint: (q, _a, _k, p) => { p.pale = 0.65 * bump(q - 0.72, 0.09); p.tip = 0.95 * ease(0.86, 0.95, q); p.mark = 0.35 * (1 - q); p.thin = 0.4 + 0.3 * bump(q - 0.76, 0.2); } })); rooted(parts, 0.15, H + D, 0.85);
+  return { soft: 'mantle', scale: 0.35, print: 0.03, stain: 0.25, relief: 0.6, rate: 0.7 };
+}
+
+function felt(m: Make): Made {
+  // Cerianthus: a sleeve of felt and sand, long whips outside, a brush of short ones at the mouth.
+  const { P, U, parts } = m, H = 0.9 + 0.9 * P.tall, D = 0.34 + 0.12 * P.flare, outer: Stem[] = [], inner: Stem[] = [], fluff: Stem[] = [];
+  stone(m, 0.5); parts.push(turned({ base: V(0, 0.05, 0), axis: V(0, 1, 0), rows: 70, sides: 54, thick: 0.2, ring: (u, a, q) => { const t = Math.min(u / 0.9, 1), k = clamp01((u - 0.9) / 0.1); q[0] = D * (0.95 - 0.1 * t + 0.07 * Math.sin(t * 17 + 2 * Math.sin(2 * a)) + 0.05 * Math.sin(5 * a + t * 9) + 0.12 * ease(0.92, 1, t) * Math.sin(4 * a) ** 2) * (1 - 0.2 * k); q[1] = H * (0.86 * t - 0.12 * k) + 0.05 * Math.sin(3 * a) * t ** 5; }, paint: (u, a, _s, p) => { const g = Math.sin(23 * a + 40 * u) * Math.sin(61 * u - 9 * a); p.mark = 0.6 * ease(0, 0.6, Math.sin(u * 17 + 2 * Math.sin(2 * a))); p.pale = 0.7 * ease(0.75, 0.95, g); p.hollow = ease(0.9, 1, u); p.deep = 0.6 * ease(0.93, 1, u); } }));
+  for (let i = 0; i < 260; i++) { const a = U(20, i) * TAU, y = 0.1 + 0.8 * H * U(21, i), o = out(a); fluff.push({ from: o.clone().multiplyScalar(D * 0.86).setY(y), to: o.clone().multiplyScalar(D * (1.06 + 0.14 * U(22, i))).setY(y - 0.05), r: 0.008 }); }
+  parts.push(thicket(fluff, { rows: 2, sides: 4, r: (q) => 1.2 - 0.8 * q, paint: (_q, _a, k, p) => { p.pale = k % 3 ? 0.1 : 0.8; p.mark = 0.4; } }));
+  const at = column(parts, { base: V(0, 0.3, 0), H: H, foot: D * 0.62, waist: D * 0.66, disc: D, spread: 0.7, dish: (t) => 0.14 * D * t, skin: (h, _a, p) => { p.tip = 0.6 * ease(0.5, 1, h); }, face: (t, a, p) => { p.tip = 0.6; p.pale = 0.6 * ease(0.8, 1, Math.cos(30 * a)); p.mark = 0.4 * (1 - t); } });
+  const n = 48 + 6 * Math.round(6 * P.fringe), bands = U(3) < 0.5 ? 7 + Math.floor(7 * U(4)) : 0, L = 0.8 + 0.9 * P.reach, droop = 0.05 + 0.5 * P.lean;
+  for (let i = 0; i < n; i++) { const row = i % 3; outer.push(arch(at(0.97 - 0.08 * row, (i / n) * TAU), L * (1 - 0.15 * row) * (0.85 + 0.3 * U(23, i)), 0.9 - 0.25 * row, D * 0.05, droop * (1 - 0.3 * row))); }
+  for (let i = 0; i < 60; i++) inner.push(arch(at(0.24 + 0.14 * (i % 3) / 2, (i / 60) * TAU), D * (0.75 + 0.3 * U(24, i)), 0.1 + 0.1 * (i % 3), D * 0.03));
+  parts.push(crown(outer, { rows: 22, sides: 7, swing: 0.12, r: (q) => 1.15 - 0.95 * q, paint: (q, _a, _k, p) => { const b = bands ? ease(0, 0.5, Math.sin(q * bands * TAU)) : 0; p.tip = 0.85 * (1 - b) * (1 - 0.3 * q); p.pale = 0.8 * b + 0.25 * q; p.thin = 0.5; } }), crown(inner, { rows: 7, sides: 5, r: (q) => 1.1 - 0.75 * q, paint: (q, _a, _k, p) => { p.pale = 0.85; p.mark = 0.3 * (1 - q); p.thin = 0.4; } })); rooted(parts, 0.3, H + 0.6, 0.8);
+  return { soft: 'mantle', scale: 0.35, print: 0.04, stain: 0.35, relief: 0.9, rate: 0.7 };
+}
+
+function dahlia(m: Make): Made {
+  // Urticina: a stout warty barrel, thick banded tentacles in rings of ten, rays on the disc.
+  const { P, U, parts } = m, H = 0.45 + 0.4 * P.tall, W = 0.5 + 0.14 * P.size, D = W * (1.12 + 0.35 * P.flare), warts: Stem[] = [], stems: Stem[] = [], rows = 20;
+  stone(m, 0.75, 0.36); const at = column(parts, { H, foot: W * 1.12, waist: W, disc: D, spread: 0.7, dish: (t) => 0.1 * D * (1 - t * t), relief: (h, a) => 0.03 * Math.cos(rows * a) * ease(0.05, 0.2, h), skin: (h, a, p) => { p.mark = 0.75 * ease(0.1, 0.7, Math.sin(3 * a + 5 * h) * Math.sin(7 * a - 3 * h)); p.pale = 0.2 * ease(0.8, 1, h); }, face: (t, a, p) => { const ray = Math.cos(10 * a); p.mark = 0.7 * ease(0.2, 0.7, Math.cos(20 * a)) * ease(0.2, 0.35, t); p.pale = 0.75 * ease(0.9, 0.98, ray) * ease(0.2, 0.3, t); p.tip = 0.6 * (1 - ease(0.14, 0.26, t)); } });
+  for (let r = 0; r < rows * 2; r++) for (let j = 0; j < 6; j++) { const a = ((r + 0.5 * (j % 2)) / (rows * 2)) * TAU, h = 0.14 + 0.1 * j, o = out(a), rad = (h < 0.2 ? W * 1.05 : W * (1 + 0.1 * ease(0.6, 0.8, h))); warts.push({ from: o.clone().multiplyScalar(rad * 0.985).setY(0.1 + H * h * 1.1), to: o.clone().multiplyScalar(rad * 1.04).setY(0.1 + H * h * 1.1 + 0.005), r: 0.026 * (0.8 + 0.4 * U(20, r * 8 + j)) }); }
+  parts.push(thicket(warts, { rows: 4, sides: 7, r: (q) => Math.sqrt(1 - 0.9 * q * q), paint: (q, _a, _k, p) => { p.pale = 0.8 * ease(0.3, 1, q); } }));
+  const blunt = U(2) < 0.5, bands = 1 + Math.floor(3 * U(3)); for (const [ring, c] of [[0.5, 10], [0.62, 10], [0.74, 20], [0.86, 40], [0.96, 40]]) for (let i = 0; i < c; i++) stems.push(arch(at(ring, ((i + (ring === 0.62 || ring === 0.96 ? 0.5 : 0)) / c) * TAU), D * (0.45 + 0.5 * P.reach) * (1.15 - 0.45 * ring) * (0.9 + 0.2 * U(21, i)), 0.25 + 1.1 * ring ** 2, D * 0.056, 0.15 * ring));
+  parts.push(crown(stems, { rows: 14, sides: 11, swing: 0.08, r: (q) => (blunt ? 1.2 - 0.25 * q : 1.35 - 0.95 * q) * Math.sqrt(Math.max(0.03, 1 - ease(0.86, 1, q) ** 2)), paint: (q, _a, _k, p) => { const b = ease(0.2, 0.7, Math.sin(q * bands * TAU - 0.6)); p.pale = 0.85 * b; p.tip = 0.75 * (1 - b) * ease(0.1, 0.9, q); p.thin = 0.45; } })); rooted(parts, 0.15, H + D, 0.7);
+  return { soft: 'leather', scale: 0.35, print: 0.05, stain: 0.35, relief: 0.9, rate: 0.6 };
+}
+
+function carpet(m: Make): Made {
+  // Stichodactyla: a wide sheet laid in deep folds, close-set with tentacles no longer than beads.
+  const { P, U, parts } = m, D = 1.2 + 0.4 * P.flare, H = 0.4 + (U(4) < 0.65 ? 0.3 : 0.9) * P.tall + (U(4) < 0.65 ? 0 : 0.3), f = 2 + Math.floor(5 * P.count), ph = U(2) * TAU, lie = U(4), fold = 0.3 + 1 * U(5), oval = 0.3 * U(6), spots = U(7), n = 1000, stems: Stem[] = [], patch: number[] = [], long = U(3) < 0.35;
+  stone(m, 0.7, 0.36); const wave = (t: number, a: number) => fold * (0.24 * D * t ** 2 * Math.sin(f * a + ph + 1.4 * t) + 0.07 * D * t ** 3 * Math.sin((2 * f + 1) * a - ph)) + (lie < 0.35 ? 0.62 * t ** 2.2 : lie < 0.65 ? 0.12 * t : -0.42 * t ** 2.4) * D;
+  const at = column(parts, { H, foot: 0.45, waist: 0.36, disc: D, spread: 0.25, sides: 160, rows: 96, fold: (t, a) => 0.12 * t * t * Math.cos(f * a + ph) + oval * Math.cos(2 * a + ph) * t - (lie < 0.35 ? 0.3 * t * t : 0), dish: wave, skin: (h, a, p) => { p.mark = 0.5 * (1 - h); p.pale = 0.5 * ease(0.8, 0.97, Math.sin(26 * a) * Math.sin(24 * h)); }, face: (t, a, p) => { p.mark = 0.55; p.tip = 0.75 * (1 - ease(0.1, 0.2, t)); p.pale = 0.3 * ease(0.8, 1, Math.cos(30 * a)); } });
+  for (let i = 0; i < n; i++) { const t = 0.2 + 0.79 * Math.sqrt((i + 0.5) / n), a = i * 2.39996, l = D * (long ? 0.09 + 0.07 * P.reach : 0.045 + 0.03 * P.reach) * (0.8 + 0.4 * U(20, i)); stems.push(arch(at(t, a), l, 0.15 + 0.35 * t, D * 0.0165)); patch.push(spots < 0.35 ? ease(0, 0.5, Math.sin(3 * a + 5 * t + ph) * Math.sin(5 * t - 2 * a)) : spots < 0.65 ? ease(0.2, 0.7, Math.cos(6 * a + 2 * t)) : ease(0.75, 0.95, t)); }
+  parts.push(crown(stems, { rows: 5, sides: 5, swing: 0.16, r: (q) => (long ? 1 - 0.35 * q : 0.85 + 0.3 * q) * (q > 0.92 ? 0.55 : 1), paint: (q, _a, k, p) => { p.tip = 0.85 * ease(0.4, 0.9, q) * (1 - patch[k]); p.pale = 0.75 * ease(0.4, 0.9, q) * patch[k]; p.mark = 0.45 * (1 - q); } })); rooted(parts, 0.15, H + 0.5, 0.75);
+  return { soft: 'mantle', scale: 0.3, print: 0.04, stain: 0.35, relief: 0.8, rate: 0.7 };
+}
+
+function flytrap(m: Make): Made {
+  // Actinoscyphia: the disc folds in two like a trap, a double fringe along its edge, held out
+  // to the current on a bent stem.
+  const { P, U, parts } = m, H = 0.7 + 0.7 * P.tall, D = 0.72 + 0.25 * P.flare, shut = 0.55 + 0.5 * U(2), stems: Stem[] = [], n = 2 * Math.round(46 + 34 * P.fringe);
+  stone(m, 0.5); const at = column(parts, {
+    H, foot: 0.3, waist: 0.17, disc: D, spread: 0.42, bow: 0.35 * (U(3) < 0.5 ? 1 : -1), sides: 144, rows: 130, fold: (t, a) => -0.38 * shut * t * t * Math.cos(a) ** 2 + 0.03 * Math.cos(16 * a) * t ** 4,
+    dish: (t, a) => D * (0.95 * shut * Math.cos(a) ** 2 * t ** 1.7 - 0.35 * Math.sin(a) ** 2 * t * t + 0.02 * Math.sin(9 * a) * t ** 3),
+    relief: (h, a) => 0.05 * Math.sin(h * 40 + Math.sin(3 * a)) * (1 - h), skin: (h, a, p) => { p.mark = 0.55 * (1 - ease(0.1, 0.7, h)) + 0.45 * ease(0.5, 1, Math.cos(24 * a)) * ease(0.4, 0.8, h); p.pale = 0.25 * ease(0.5, 1, -Math.cos(24 * a)) * h; p.thin = 0.5 * h; }, face: (t, a, p) => { p.pale = 0.45 * ease(0.6, 1, Math.cos(24 * a)); p.mark = 0.6 * bump(t - 0.2, 0.08); p.tip = 0.55 * ease(0.8, 1, t) + 0.6 * (1 - ease(0.1, 0.18, t)); p.thin = 0.45; },
+  });
+  for (let i = 0; i < n; i++) { const a = (i / n) * TAU, row = i % 2, s = at(row ? 0.95 : 0.995, a), l = D * (0.22 + 0.24 * P.reach) * (0.85 + 0.3 * U(20, i)); const d = row ? s.n.clone().multiplyScalar(0.9).addScaledVector(s.o, 0.25).normalize() : s.o.clone().multiplyScalar(0.8).add(V(0, 0.55, 0)).normalize(); stems.push({ from: s.p.clone().addScaledVector(d, -0.01), via: s.p.clone().addScaledVector(d, l * 0.6), to: s.p.clone().addScaledVector(d, l).add(V(0, row ? 0 : -l * 0.12, 0)), r: D * 0.017 }); }
+  parts.push(crown(stems, { rows: 9, sides: 7, swing: 0.12, r: (q) => 1.25 - 0.9 * q, paint: (q, _a, _k, p) => { p.tip = 0.85 * (1 - 0.4 * q); p.pale = 0.5 * q; p.thin = 0.5; } })); rooted(parts, 0.15, H + D, 0.8);
+  return { soft: 'mantle', scale: 0.4, print: 0.03, stain: 0.35, relief: 0.8, clear: 0, rate: 0.6 };
+}
+
+function jewel(m: Make): Made {
+  // Corynactis, Ricordea: a crowd of small animals shoulder to shoulder, every tentacle a stalk
+  // with a round pale bead.
+  const { P, U, parts } = m, R = 0.72, n = 7 + Math.round(6 * P.count), stems: Stem[] = [], host: number[] = []; stone(m, R, 0.7);
+  for (let i = 0; i < n; i++) {
+    const k = Math.sqrt((i + 0.15) / n), a = i * 2.39996 + U(2), th = k * 1.25, D = (0.25 + 0.07 * P.flare) * (0.75 + 0.5 * U(10, i)) * (i ? 1 : 1.2), H = 0.18 + 0.26 * P.tall * (0.6 + 0.6 * U(11, i)), foot = V(R * 0.92 * Math.sin(th) * Math.cos(a), R * 0.7 * Math.cos(th) * 0.92, R * 0.92 * Math.sin(th) * Math.sin(a)), up = V(foot.x, foot.y * 1.6 + 0.25, foot.z).normalize(), tone = U(12, i);
+    const from = parts.length, at = column(parts, { base: V(0, 0, 0), H, foot: D * 0.7, waist: D * 0.52, disc: D, spread: 0.4, rows: 44, sides: 36, dish: (t) => 0.1 * D * (1 - t * t), skin: (h, q, p) => { p.mark = 0.5 * (1 - h) + 0.35 * tone; p.pale = 0.35 * ease(0.8, 1, Math.cos(12 * q)); }, face: (t, q, p) => { p.pale = 0.5 * ease(0.6, 1, Math.cos(16 * q)) * ease(0.2, 0.4, t) + 0.8 * bump(t - 0.2, 0.06); p.mark = 0.4 * tone; p.tip = 0.3 * bump(t - 0.55, 0.12); } });
+    // Turn the finished animal to stand on the slope of the rock.
+    const part = parts[from], own = part.at!, site = part.site!, sample = part.sample, sd = part.sd, axis = new Vector3().crossVectors(V(0, 1, 0), up).normalize(), g = Math.acos(clamp01(up.y)), v = new Vector3(), set = (x: Vector3) => x.applyAxisAngle(axis, g).add(foot);
+    part.at = (u, q, x) => { own(u, q, x); set(v.fromArray(x)).toArray(x); }; part.site = (u, q, s) => { site(u, q, s); set(v.set(s.cx, s.cy, s.cz)); s.cx = v.x; s.cy = v.y; s.cz = v.z; };
+    part.sample = (u, q, s) => { sample(u, q, s); set(v.set(s.px, s.py, s.pz)); s.px = v.x; s.py = v.y; s.pz = v.z; set(v.set(s.cx, s.cy, s.cz)); s.cx = v.x; s.cy = v.y; s.cz = v.z; v.set(s.nx, s.ny, s.nz).applyAxisAngle(axis, g); s.nx = v.x; s.ny = v.y; s.nz = v.z; return s; };
+    part.sd = (x, y, z) => { v.set(x, y, z).sub(foot).applyAxisAngle(axis, -g); return sd(v.x, v.y, v.z); }; v.set(part.bound.x, part.bound.y, part.bound.z); set(v); part.bound = { x: v.x, y: v.y, z: v.z, r: part.bound.r };
+    for (const [t, c] of [[0.45, 7], [0.66, 12], [0.84, 16], [0.99, 20]]) for (let j = 0; j < c; j++) { const s = arch(at(t, ((j + t * 3) / c) * TAU), D * (0.2 + 0.3 * P.reach) * (0.6 + 0.6 * t), 0.1 + 1.2 * t ** 3, D * 0.032, 0, i + j * 0.1); for (const p of [s.from, s.via!, s.to]) set(p); stems.push(s); host.push(tone); }
+  }
+  parts.push(crown(stems, { rows: 7, sides: 6, swing: 0.1, r: (q) => (0.8 + 1.5 * bump(q - 0.88, 0.09)) * (q > 0.96 ? 0.7 : 1), paint: (q, _a, k, p) => { p.tip = ease(0.72, 0.84, q); p.mark = 0.3 * host[k] * (1 - q); p.thin = 0.4; } })); rooted(parts, 0.4, 0.9, 0.4);
+  return { soft: 'mantle', scale: 0.25, print: 0.03, stain: 0.25, relief: 0.6, rate: 0.9 };
+}
+
+function pompom(m: Make): Made {
+  // Liponema: almost no column, a ball of fat tentacles that the current rolls along the bottom.
+  const { P, U, parts } = m, R = 0.62 + 0.15 * P.size, n = 230 + Math.round(120 * P.count), stems: Stem[] = [], cone = U(2) < 0.5, c = V(0, R * 1.5, 0), bands = Math.floor(3 * U(3));
+  parts.push(turned({ base: c.clone().add(V(0, -R * 0.62, 0)), axis: V(0, 1, 0), rows: 60, sides: 60, thick: R * 0.6, ring: (u, a, q) => { const y = u * Math.PI * 0.93, lip = bump(u - 0.93, 0.05); q[0] = R * (0.72 * Math.sin(y) + 0.05 * lip * (1 + 0.4 * Math.cos(10 * a))) * (1 + 0.03 * Math.cos(16 * a)); q[1] = R * (0.62 - 0.62 * Math.cos(y)) + R * 0.12 * lip - R * 0.45 * ease(0.95, 1, u); }, paint: (u, a, _s, p) => { p.mark = 0.7; p.tip = 0.8 * bump(u - 0.93, 0.05); p.deep = 0.8 * ease(0.95, 1, u); p.pale = 0.3 * ease(0.7, 1, Math.cos(16 * a)); } }));
+  for (let i = 0; i < n; i++) { const y = 0.86 - (1.72 * (i + 0.5)) / n, a = i * 2.39996, r = Math.sqrt(1 - y * y), d = V(r * Math.cos(a), y, r * Math.sin(a)), b = c.clone().add(V(d.x * 0.68 * R, d.y * 0.58 * R, d.z * 0.68 * R)), l = R * (0.5 + 0.65 * P.reach) * (0.8 + 0.4 * U(20, i)); stems.push({ from: b, via: b.clone().addScaledVector(d, l * 0.6), to: b.clone().addScaledVector(d, l * 0.95).add(V(0.1 * l * Math.sin(i), -l * 0.18, 0.1 * l * Math.cos(i * 3))), r: R * (0.055 - 0.012 * P.count) }); }
+  parts.push(crown(stems, { rows: 9, sides: 8, swing: 0.1, r: (q) => (cone ? 1.35 - 1.1 * q : 0.9 + 0.3 * q) * (1 - 0.35 * bump(q, 0.08)) * Math.sqrt(Math.max(0.05, 1 - ease(0.84, 1, q) ** 2)), paint: (q, _a, _k, p) => { const b = bands ? ease(0, 0.6, Math.sin(q * (bands + 1) * TAU)) : 0; p.tip = 0.85 * ease(0.55, 0.95, q) * (1 - b); p.pale = 0.75 * b + 0.3 * bump(q - 0.5, 0.2); p.mark = 0.4 * (1 - q); p.thin = 0.4; } }));
+  return { soft: 'mantle', scale: 0.35, print: 0.03, stain: 0.25, relief: 0.6, rate: 0.7 };
+}
+
+const MAKE: Record<Form, (m: Make) => Made> = { plumose, bubble, felt, dahlia, carpet, flytrap, jewel, pompom };
+
+export function anemone(genome: Genome, pk: number): Plan {
+  const U = (i: number, j = 0) => unitAt(pk, 2200 + i, j), form = FORMS[Math.floor(U(0) * FORMS.length)], parts: Part[] = [];
+  const made = MAKE[form]({ P: genome.plan, U: (i, j) => U(10 + i, j), parts });
+  return {
+    kind: 'tube', mode: 'rooted', body: new Body(parts, { origin: V(0, 2, 0), dir: V(0, -1, 0), length: 2.2 }), zones: BARE, zoneAt: bare, rings: [], frills: [], budget: 200, room: false,
+    family: `anemone ${form}`, oddity: form, tissue: { ...made, dye: dyed(DYES[form], U(1), [U(2), U(3)], 0.15) },
+  };
+}

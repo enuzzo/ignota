@@ -66,7 +66,7 @@ export interface Creature {
 }
 
 /** One shared material per kind: creatures differ by uniforms and attributes only. */
-let materials: { fish?: Material; curler?: Material; umbra?: Material; tissue?: Material; clearTissue?: Material; body: Material; bell: Material; coat: Material; cilia?: Material; frill: Material } | null = null;
+let materials: { fish?: Material; curler?: Material; umbra?: Material; tissue?: Material; clearTissue?: Material; body: Material; coat: Material; cilia?: Material; frill: Material } | null = null;
 
 // Three drops a shader when its last mesh is disposed. Keep at most one
 // detached mesh per shared surface material (four skins and the frill).
@@ -163,7 +163,7 @@ export function buildCreature(genome: Genome): Creature {
     return buildGarden(genome, FLORA_FAMILIES[Math.min(Math.floor(planPlace(genome.plan, genome.habitat) * FLORA_FAMILIES.length), FLORA_FAMILIES.length - 1)]);
   }
   const started = performance.now();
-  materials ??= { body: bodyMaterial(), bell: bodyMaterial('medusa'), coat: coatMaterial(), frill: frillMaterial() };
+  materials ??= { body: bodyMaterial(), coat: coatMaterial(), frill: frillMaterial() };
   const key = creatureKey(genome);
   const plan = buildPlan(genome, key);
   const palette = buildPalette(genome.palette, abyssal(genome) || plan.abyss === true, plan.livery === 'leopard');
@@ -186,7 +186,7 @@ export function buildCreature(genome: Genome): Creature {
     : fish ? (materials.fish ??= fishMaterial())
     : isUmbra ? (materials.umbra ??= umbraMaterial())
     : plan.family === 'curler' ? (materials.curler ??= bodyMaterial('curler'))
-    : plan.family === 'medusa (smooth)' ? materials.bell : materials.body;
+    : materials.body;
   const geometry = plan.tissue ? tissueMesh(plan.body) : bodyMesh(plan.body);
   if (fish) closeFish(geometry, plan.body.parts[0]);
   const body = surfaceMesh(geometry, skin);
