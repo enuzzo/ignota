@@ -20,7 +20,7 @@ const LIVERIES = [
 ] as const;
 
 export const plasmodium: Builder = (s) => {
-  const P = s.genome.plan, L = s.pick('livery', LIVERIES), hue = 10 * s.s('hue');
+  const P = s.genome.plan, L = s.livery(LIVERIES), hue = 10 * s.s('hue');
   const c = (k: readonly number[]) => oklch(k[0], k[1], k[2] + hue);
   const flesh = c(L.flesh), deep = c(L.deep), shell = c(L.case), stalk = c(L.stalk);
   const seat = s.pick('seat', ['log', 'stone', 'log', 'stump', 'stone'] as const);
@@ -67,7 +67,7 @@ export const plasmodium: Builder = (s) => {
       x += Math.cos(a) * len / 5 * 1.35; y += Math.sin(a) * len / 5;
       points.push([x, y]);
     }
-    const next = r * 0.74;
+    const next = r * 0.7;
     veins.push({ points, r0: r, r1: next, far });
     const out = y < height * -0.05 || y > height * 1.05 || Math.abs(x) > (seat === 'log' ? 1.15 : seat === 'stump' ? 1.1 : 0.75);
     if (depth >= 5 || out) { tips.push({ x, y, r: next, far: far + len, dir: a }); return; }
@@ -77,7 +77,7 @@ export const plasmodium: Builder = (s) => {
     if (depth < 3 && s.chance('three', 0.4, id)) grow(x, y, a + 0.1 * s.s('mid', id), next * 0.8, far + len, depth + 2, id * 2 + 300);
   };
   const trunks = s.int('trunks', 1, 3);
-  for (let i = 0; i < trunks; i++) grow(start[0] + (i - (trunks - 1) / 2) * 0.24, start[1], aim + (i - (trunks - 1) / 2) * 0.55, 0.034 * lerp(0.85, 1.25, P.size), 0, 0, i * 977 + 1);
+  for (let i = 0; i < trunks; i++) grow(start[0] + (i - (trunks - 1) / 2) * 0.24, start[1], aim + (i - (trunks - 1) / 2) * 0.55, s.range('vein', 0.018, 0.032) * lerp(0.85, 1.25, P.size), 0, 0, i * 977 + 1);
 
   // How far the front has come in each direction from the start: a soft envelope of the tips.
   const ahead = (a: number) => {
@@ -118,15 +118,15 @@ export const plasmodium: Builder = (s) => {
       }
       // The sheet behind the front: whole at the lip, dissolving into the net it leaves.
       const q0 = new Vector3(), n0 = new Vector3(), open = 1.15 * fan + 0.2 * (trunks - 1);
-      w.set({ colour: flesh, layer: 'skin', repeat: 0.16, grain: 0.4, gloss: 1, fuzz: 0, thick: 0.012, breath: 0.3, shy: 0.7 });
+      w.set({ colour: flesh, layer: 'vein', repeat: 0.3, grain: 0.95, gloss: 0.74, fuzz: 0, thick: 0.006, breath: 0.3, shy: 0.7 });
       w.grid(120, 16, [1.6, 0.4], (u, v, out) => {
         const a = aim + (u - 0.5) * 2 * open, R = ahead(a) * (1 + 0.05 * Math.sin(a * 23 + rockSalt) + 0.03 * Math.sin(a * 51)) + 0.02, r = R * lerp(0.42, 1.04 - 0.03 * pose, v);
         const y = Math.min(height * 1.08, Math.max(-height * 0.04, start[1] + Math.sin(a) * r));
         skin(start[0] + Math.cos(a) * r, y, q0, n0);
-        out.copy(q0).addScaledVector(n0, 0.004 + 0.021 * Math.sin(Math.PI * clamp01(v * 0.98)) ** 0.5 * ease(0.3, 0.9, v) + 0.004 * wob(a * 14, r * 30, 5) * v);
+        out.copy(q0).addScaledVector(n0, 0.003 + 0.012 * Math.sin(Math.PI * clamp01(v * 0.98)) ** 0.5 * ease(0.3, 0.9, v) + 0.004 * wob(a * 14, r * 30, 5) * v);
       }, false, (ink, u, v) => {
         ink.worn = lerp(1.35, 0, ease(0, 0.72, v)) + 0.9 * ease(0.08, 0, Math.min(u, 1 - u));
-        ink.colour.lerp(deep, 0.5 * ease(0.9, 0.3, v)); ink.thick = lerp(0.006, 0.02, v);
+        ink.colour.lerp(deep, 0.55 * ease(0.9, 0.3, v) + 0.4 * ease(0.1, 0.6, wob(u * 60, v * 9, 4))); ink.thick = lerp(0.006, 0.02, v);
         ink.along = v * 5; ink.swell = 0.004 * v * (1 - v) * 4;
       });
       // The front: thick wet lobes, joined, with a paler advancing lip.
@@ -134,7 +134,7 @@ export const plasmodium: Builder = (s) => {
         const tip = tips[i], R = tip.r * s.range('lobe', 1.7, 3.1, i) * (1 - 0.12 * pose), salt = i * 3.1;
         skin(tip.x + Math.cos(tip.dir) * R * 0.5, tip.y + Math.sin(tip.dir) * R * 0.5, p, n);
         const cx = tip.x + Math.cos(tip.dir) * R * 0.5, cy = tip.y + Math.sin(tip.dir) * R * 0.5, q = new Vector3(), m = new Vector3();
-        w.set({ colour: flesh, gloss: 1, thick: 0.03, repeat: 0.2, layer: 'skin', grain: 0.3 });
+        w.set({ colour: flesh, gloss: 0.82, thick: 0.02, repeat: 0.2, layer: 'skin', grain: 0.8 });
         w.grid(30, 9, [TAU * R, R], (u, v, out) => {
           const a = u * TAU, ahead = Math.max(0, Math.cos(a - tip.dir)), edge = R * (1 + 0.24 * ahead + 0.16 * Math.sin(a * 5 + salt) + 0.09 * Math.sin(a * 9 - salt));
           const d = edge * v;
@@ -149,7 +149,7 @@ export const plasmodium: Builder = (s) => {
         const a = i * 2.4, r = 0.036 * Math.sqrt(i) * s.range('crowd', 0.9, 1.5);
         skin(cx + Math.cos(a) * r * 1.5, cy + Math.sin(a) * r, p, n);
         const dir = n.clone().add(V(0.22 * s.s('cx', i), 0.75, 0.22 * s.s('cz', i))).normalize();
-        const h = s.range('caseH', 0.075, 0.17, i) * lerp(0.8, 1.5, P.tall), R = s.range('caseR', 0.02, 0.034, i) * lerp(0.9, 1.25, P.flare), top = p.clone().addScaledVector(dir, h);
+        const h = s.range('caseH', 0.05, 0.19, i) * lerp(0.8, 1.5, P.tall), R = s.range('caseR', 0.02, 0.034, i) * lerp(0.9, 1.25, P.flare), top = p.clone().addScaledVector(dir, h);
         const broken = s.chance('broken', 0.22, i);
         w.set({ colour: stalk, glow: 0, layer: 'paper', repeat: 0.07, grain: 0.6, gloss: 0.6, fuzz: 0, thick: 0.006, sway: 0, breath: 0.2, shy: 0.4, swell: 0, phase: i * 0.7, pace: 1 });
         w.tube([p.clone().addScaledVector(n, -0.004), p.clone().lerp(top, 0.5).add(V(0.008 * s.s('kink', i), 0, 0.008)), top], (t) => 0.0052 * (1.7 - t), { rows: 9, radial: 6, dye: (ink, _u, v) => { ink.sway = 0.006 * v; } });
@@ -162,11 +162,11 @@ export const plasmodium: Builder = (s) => {
       }
     },
     skin: flesh, inner: deep,
-    place: s.pick('place', ['rain', 'birch', 'cave', 'glade', 'overcast', 'rain'] as const),
+    place: s.pick('place', ['rain', 'birch', 'cave', 'glade', 'dawn', 'night'] as const),
     carpet: seat === 'log' ? {} : { shoots: 9000 },
     roots: [],
     focus: (() => { const p = new Vector3(), n = new Vector3(); skin(start[0] * 0.6, height * 0.5, p, n); return p; })(),
-    view: V(0.22 * s.s('viewX'), s.range('view', 0.3, 0.55), 1),
+    view: V(0.22 * s.s('viewX'), s.range('view', 0.14, 0.5), 1),
   };
 };
 

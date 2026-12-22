@@ -14,7 +14,7 @@ const LIVERIES = [
   { skin: [0.36, 0.12, 310], wart: [0.66, 0.16, 335], band: [0.86, 0.09, 85], foot: [0.75, 0.08, 40] },
   { skin: [0.5, 0.19, 27], wart: [0.72, 0.16, 50], band: [0.3, 0.08, 15], foot: [0.92, 0.04, 80] },
   { skin: [0.42, 0.09, 205], wart: [0.76, 0.12, 180], band: [0.86, 0.13, 95], foot: [0.8, 0.12, 60] },
-  { skin: [0.6, 0.02, 250], wart: [0.8, 0.02, 230], band: [0.36, 0.03, 260], foot: [0.55, 0.05, 60] },
+  { skin: [0.5, 0.13, 255], wart: [0.8, 0.1, 225], band: [0.9, 0.05, 90], foot: [0.7, 0.16, 45] },
   { skin: [0.72, 0.13, 78], wart: [0.9, 0.08, 95], band: [0.4, 0.1, 40], foot: [0.35, 0.05, 40] },
   { skin: [0.3, 0.05, 150], wart: [0.72, 0.18, 130], band: [0.85, 0.16, 110], foot: [0.6, 0.14, 130] },
   { skin: [0.88, 0.03, 60], wart: [0.8, 0.09, 15], band: [0.6, 0.16, 5], foot: [0.9, 0.05, 30] },
@@ -22,7 +22,7 @@ const LIVERIES = [
 const RINGS = 24, FEELER = 6;
 
 export const crawler: Builder = (s) => {
-  const P = s.genome.plan, L = s.pick('livery', LIVERIES), hue = 12 * s.s('hue');
+  const P = s.genome.plan, L = s.livery(LIVERIES), hue = 12 * s.s('hue');
   const c = (k: readonly number[]) => oklch(k[0], k[1], k[2] + hue);
   const skin = c(L.skin), wart = c(L.wart), band = c(L.band), foot = c(L.foot);
   const kind = s.pick('kind', ['velvet', 'plated', 'spined', 'woolly', 'velvet', 'frilled'] as const);
@@ -90,8 +90,8 @@ export const crawler: Builder = (s) => {
     if (kind === 'woolly') for (let i = 0; i < 1500; i++) {
       const t = 0.02 + 0.96 * s.u('ht', i), a = 2.1 * s.s('ha', i); at(t, a, p, -R * 0.03); at(t, a, q, R); q.sub(p).normalize().add(V(-0.5 - 0.3 * s.u('hb', i), 0, 0));
       const tuft = Math.sin(t * TAU * segs) > 0.1;
-      w.set({ bone: t * (RINGS - 0.001), colour: tuft ? wart : band, layer: 'wax', grain: 0, gloss: 0.4, fuzz: 0.2, thick: 0.002, sway: 0.004 });
-      w.hair(p, q, R * s.range('hl', 0.5, tuft ? 1.8 : 0.9, i), R * 0.016, V(0, -R * 0.3, 0), 3);
+      w.set({ bone: t * (RINGS - 0.001), colour: tuft ? wart : band, layer: 'wax', grain: 0, gloss: 0.12, fuzz: 0.1, thick: 0.002, sway: 0.004 });
+      w.hair(p, q, R * s.range('hl', 0.5, tuft ? 1.8 : 0.9, i), R * 0.024, V(0, -R * 0.3, 0), 3);
     }
     w.set({ sway: 0 });
 
@@ -199,6 +199,6 @@ export const crawler: Builder = (s) => {
     skin, inner: wart, focus,
     place: s.pick('place', ['rain', 'birch', 'cave', 'overcast', 'glade', 'rain', 'dawn', 'desert'] as const),
     carpet: { shoots: 2600, height: 0.028, setae: 4 },
-    view: V(0.3 * s.s('viewX'), s.range('view', 0.32, 0.7), 1),
+    view: V(0.3 * s.s('viewX'), s.range('view', 0.2, 0.55), 1),
   };
 };

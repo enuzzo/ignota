@@ -18,9 +18,9 @@ const LIVERIES = [
 ] as const;
 
 export const seedhead: Builder = (s) => {
-  const P = s.genome.plan, L = s.pick('livery', LIVERIES), hue = 10 * s.s('hue');
+  const P = s.genome.plan, L = s.livery(LIVERIES), hue = 10 * s.s('hue');
   const c = (k: readonly number[]) => oklch(k[0], k[1], k[2] + hue);
-  const stem = c(L.stem), seedTone = c(L.seed), silk = c(L.silk), bract = c(L.bract);
+  const stem = c(L.stem), seedTone = c(L.seed), silk = c(L.silk).multiplyScalar(0.72), bract = c(L.bract);
   const kind = s.pick('kind', ['clock', 'pots', 'plume', 'coins', 'star', 'bur', 'feather', 'web', 'pots', 'coins'] as const);
   const habit = s.pick('habit', ['one', 'three', 'one', 'pair', 'bow'] as const);
   const tall = lerp(0.75, 1.15, P.tall), count = Math.round(lerp(60, 120, P.count)), rays = kind === 'web' ? 13 : s.int('rays', 13, 20);
@@ -100,16 +100,17 @@ export const seedhead: Builder = (s) => {
   };
   /** Honesty: side twigs hung with panes of paper, the seeds showing through. */
   const coins = (w: Weave, h: Head, pts: Vector3[], pose: number) => {
-    const n = Math.round(lerp(9, 20, P.count));
+    // Moons, lances or fat hearts, by the plant.
+    const n = Math.round(lerp(9, 20, P.count)), purse = s.pick('purse', ['moon', 'lance', 'heart'] as const);
     for (let k = 0; k < n; k++) {
-      const id = h.i * 40 + k, t = 0.34 + 0.66 * (k + 0.5) / n, p = along(pts, t, new Vector3()), a = k * 2.4 + h.blown, out = V(Math.cos(a), 0.55, Math.sin(a) * 0.8).normalize(), R = h.R * s.range('coin', 0.24, 0.42, id), j = p.clone().addScaledVector(out, h.R * 0.32), long = s.range('coinL', 1.05, 1.5, id);
+      const id = h.i * 40 + k, t = 0.34 + 0.66 * (k + 0.5) / n, p = along(pts, t, new Vector3()), a = k * 2.4 + h.blown, out = V(Math.cos(a), 0.55, Math.sin(a) * 0.8).normalize(), R = h.R * s.range('coin', 0.24, 0.42, id) * (purse === 'lance' ? 0.52 : 1), j = p.clone().addScaledVector(out, h.R * 0.32), long = s.range('coinL', 1.05, 1.4, id) * (purse === 'lance' ? 2.5 : purse === 'heart' ? 0.85 : 1);
       const face = V(0.5 * s.s('cf', id), 0.2 * s.s('cg', id), 1).normalize().applyAxisAngle(UP, 0.35 * pose), down = V(out.x * 0.5, 0.8 - 1.2 * s.u('hang', id), 0.2).addScaledVector(face, 0).normalize();
       w.set({ colour: stem.clone().lerp(bract, 0.5), layer: 'wax', repeat: 0.1, grain: 0.4, gloss: 0.3, fuzz: 0.1, thick: 0.01, glow: 0, sway: 0.03 * t, worn: 0, phase: id });
       w.tube([p, j, j.clone().addScaledVector(down, R * 0.2)], () => h.R * 0.014, { rows: 6, radial: 5 });
       const torn = s.chance('torn', 0.3, id), c0 = j.clone().addScaledVector(down, R * 0.15), end = c0.clone().addScaledVector(down, R * 2 * long);
       w.set({ colour: silk, layer: 'vein', repeat: R * 2.2, grain: 0.75, gloss: 0.75, fuzz: 0.15, thick: 0.0022, worn: torn ? 0.5 : 0, glow: s.chance('film', 0.4, id) ? -0.35 : 0 });
       const seeds = Array.from({ length: s.int('inside', 3, 6, id) }, (_, q) => [0.5 + 0.24 * s.s('sx', id * 7 + q), 0.25 + 0.5 * s.u('sy', id * 7 + q)]);
-      blade(w, [c0, c0.clone().lerp(end, 0.5).addScaledVector(face, R * 0.1), end], face, (q) => R * Math.sqrt(Math.max(0, 1 - (2 * q - 1) ** 2)) + 0.0005, { columns: 18, rows: 26, cup: () => 0.12, dye: (ink, u, v) => {
+      blade(w, [c0, c0.clone().lerp(end, 0.5).addScaledVector(face, R * 0.1), end], face, (q) => R * (purse === 'heart' ? 1.5 * Math.sqrt(clamp01(q * 1.02)) * Math.sqrt(clamp01((1 - q) * 5)) * (0.5 + 0.5 * q) : purse === 'lance' ? Math.sin(Math.PI * q) ** 1.3 : Math.sqrt(Math.max(0, 1 - (2 * q - 1) ** 2))) + 0.0005, { columns: 18, rows: 26, cup: () => 0.12, dye: (ink, u, v) => {
         const e = Math.max(Math.abs(u * 2 - 1), Math.abs(v * 2 - 1) > 0.97 ? 1 : 0);
         ink.colour.lerp(seedTone, 0.7 * ease(0.86, 1, e));
         for (const q of seeds) { const d = Math.hypot((u - q[0]) * 1.0, (v - q[1]) * long); ink.colour.lerp(seedTone, 0.85 * ease(0.13, 0.09, d)); ink.thick += 0.01 * ease(0.13, 0.09, d); }

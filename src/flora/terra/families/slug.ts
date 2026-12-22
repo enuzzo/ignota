@@ -22,7 +22,7 @@ const LIVERIES = [
 const RINGS = 24, HORN = 5;
 
 export const slug: Builder = (s) => {
-  const P = s.genome.plan, L = s.pick('livery', LIVERIES), hue = 12 * s.s('hue');
+  const P = s.genome.plan, L = s.livery(LIVERIES), hue = 12 * s.s('hue');
   const c = (k: readonly number[]) => oklch(k[0], k[1], k[2] + hue);
   const mantle = c(L.mantle), vein = c(L.vein), foot = c(L.foot), mark = c(L.mark);
   const kind = s.pick('kind', ['leaf', 'warts', 'shell', 'fingers', 'leaf', 'keel'] as const), leafy = kind === 'leaf';
@@ -56,7 +56,7 @@ export const slug: Builder = (s) => {
       ink.bone = clamp01(0.5 - o.x / len) * B;
       if (spots === 'leopard') ink.colour.lerp(mark, 0.85 * ease(0.16, 0.36, wob(a * 5 + 9, v * 34, 4)) * (1 - hem));
       if (spots === 'bands') ink.colour.lerp(mark, 0.8 * ease(0.25, 0.1, Math.abs(a - 0.8)) + 0.8 * ease(0.12, 0.04, Math.abs(a - 1.25)));
-      ink.colour.lerp(foot, hem).lerp(mark, 0.55 * hem * (1 - groove));
+      ink.colour.lerp(foot, hem).lerp(mark, 0.6 * hem * (1 - groove)).lerp(mantle, 0.35 * hem);
       // The pedal wave: it runs forward along the hem while the slug goes.
       ink.swell = R * 0.05 * ease(1.2, 1.62, a); ink.along = v * waves * TAU; ink.pace = 1.5;
       ink.thick = lerp(R * 0.4, 0.02, hem);
@@ -93,20 +93,34 @@ export const slug: Builder = (s) => {
       w.set({ bone: t * B, colour: mantle.clone().lerp(s.chance('wm', 0.3, i) ? mark : vein, s.u('wc', i)), layer: 'skin', repeat: 0.12, grain: 0.6, gloss: 0.92, thick: 0.02 });
       w.ball(p, z, { detail: 7, axis: q.clone(), long: s.range('wl', 0.8, 1.5, i) });
     }
-    if (kind === 'fingers') for (let i = 0; i < 74; i++) {
-      const side = i % 2 ? 1 : -1, t = 0.2 + 0.68 * (i / 74), a = side * s.range('fa', 0.35, 1.15, i), l = R * s.range('fl', 0.7, 1.7, i) * Math.sin(Math.PI * clamp01(0.12 + 0.85 * (i / 74))); back(t, a, k, p, -R * 0.03); back(t, a, k, q, R); q.sub(p).normalize().add(V(-0.45, 0.35 * pose, 0)).normalize();
+    // Fingers: slender spikes, swollen clubs, or few and long.
+    const form = s.pick('finger', ['spikes', 'clubs', 'long'] as const), fingers = { spikes: 120, clubs: 62, long: 34 }[form], fat = { spikes: 0.055, clubs: 0.12, long: 0.085 }[form], reach = { spikes: 0.75, clubs: 0.8, long: 1.5 }[form];
+    if (kind === 'fingers') for (let i = 0; i < fingers; i++) {
+      const side = i % 2 ? 1 : -1, t = 0.2 + 0.68 * (i / fingers), a = side * s.range('fa', 0.35, 1.15, i), l = R * s.range('fl', 0.7, 1.7, i) * reach * Math.sin(Math.PI * clamp01(0.12 + 0.85 * (i / fingers))); back(t, a, k, p, -R * 0.03); back(t, a, k, q, R); q.sub(p).normalize().add(V(-0.45, 0.35 * pose, 0)).normalize();
       w.set({ bone: t * B, colour: vein, layer: 'wax', repeat: 0.1, grain: 0.35, gloss: 0.9, thick: 0.012, sway: 0.006, phase: i * 0.4, breath: 0.8, glow: 0.05 });
-      w.tube([p, p.clone().addScaledVector(q, l * 0.5), p.clone().addScaledVector(q, l * (1 - 0.3 * pose)).add(V(-l * 0.25, l * 0.15, 0))], (v) => R * 0.085 * (0.8 + 0.5 * Math.sin(Math.PI * v)) * Math.sqrt(clamp01((1.02 - v) * 6)), { rows: 12, radial: 8, dye: (ink, _u, v) => { ink.colour.copy(mantle).lerp(vein, ease(0, 0.5, v)).lerp(mark, ease(0.7, 0.85, v)); } });
+      w.tube([p, p.clone().addScaledVector(q, l * 0.5), p.clone().addScaledVector(q, l * (1 - 0.3 * pose)).add(V(-l * 0.25, l * 0.15, 0))], (v) => R * fat * (form === 'clubs' ? 0.5 + 0.9 * ease(0.3, 0.8, v) : form === 'spikes' ? 1.2 - 0.95 * v : 0.8 + 0.5 * Math.sin(Math.PI * v)) * Math.sqrt(clamp01((1.02 - v) * 6)), { rows: 12, radial: 8, dye: (ink, _u, v) => { ink.colour.copy(mantle).lerp(vein, ease(0, 0.5, v)).lerp(mark, ease(0.7, 0.85, v)); } });
     }
     w.set({ sway: 0, phase: 0, glow: 0, breath: 0.4 });
     if (kind === 'shell') {
       // A shell so thin that the animal shows through it.
-      const at = back(0.42, 0, k, V(0, 0, 0), R * 0.35), turns = 2.7, S = R * s.range('shell', 1.5, 2), flat = s.range('coil', 0.25, 0.75);
-      w.set({ bone: 0.42 * B, colour: vein, layer: 'vein', repeat: 0.3, grain: 0.35, gloss: 1, thick: 0.01, glow: 9.42, shy: 0.2, breath: 0.1 });
-      w.grid(26, 120, [S * 2, S * 9], (u, v, out) => {
-        const a = v * turns * TAU, g = 0.16 * Math.exp(v * 1.75) * S * 0.95, tube = g * 0.6, m = u * TAU, rr = g * 0.62 + tube * Math.cos(m);
-        out.set(at.x + S * 0.05 - Math.cos(a + 0.4) * rr, at.y + S * 0.3 + Math.sin(a + 0.4) * rr, at.z + tube * Math.sin(m) * 1.25 + dir * (1 - v) * S * flat * 0.75);
-      }, true, (ink, u, v) => { const l = ease(0.6, 0.95, Math.sin(v * 210) * 0.5 + 0.5); ink.colour.lerp(mark, 0.35 * l + (spots === 'bands' ? 0.8 * ease(0.8, 0.95, Math.sin(u * TAU * 2 + 1)) : 0)).lerp(mantle, 0.5 * (1 - v)); ink.glow = lerp(9.5, 9.15, l); });
+      // One tube on a logarithmic spiral: every whorl rests on the one before. Drawn out along its
+      // axis it is a spire on the back, wound flat it is a ramshorn at the side.
+      const S = R * s.range('shell', 1.5, 2), spire = s.chance('spire', 0.5), turns = spire ? 5 : 3.6, whorl = spire ? 1.55 : 1.95;
+      const r1 = S * (spire ? 0.5 : 0.4), apart = spire ? 0.82 : 1.5, rise = spire ? s.range('coil', 1.9, 2.6) : s.range('coil', 0.2, 0.9);
+      const axis = spire ? V(-0.8, 0.62, 0.3 * dir).normalize() : V(-0.12, 0.2, dir).normalize();
+      const e1 = V(1, 0, 0).addScaledVector(axis, -axis.x).normalize(), e2 = new Vector3().crossVectors(axis, e1).normalize();
+      if (e2.y < 0) e2.negate();
+      const at = back(0.42, 0, k, V(0, 0, 0), R * 0.35).addScaledVector(UP, r1 * (spire ? 0.1 : 0.72)), ribs = s.range('ribs', 9, 26), radial = V(0, 0, 0);
+      w.set({ bone: 0.42 * B, colour: vein, layer: 'wax', repeat: 0.3, grain: 0.7, gloss: 0.72, thick: 0.012, glow: 0, shy: 0.2, breath: 0.1 });
+      w.grid(26, 190, [S * 2, S * 9], (u, v, out) => {
+        const left = (1 - v) * turns, g = r1 * whorl ** -left, th = left * TAU - 0.5, m = u * TAU, lip = ease(0.975, 1, v);
+        const tube = g * (1 + 0.03 * Math.sin(left * ribs * TAU * 0.5) + 0.16 * lip);
+        radial.copy(e1).multiplyScalar(Math.cos(th)).addScaledVector(e2, Math.sin(th));
+        out.copy(at).addScaledVector(axis, (r1 - g) * rise + tube * 1.08 * Math.sin(m)).addScaledVector(radial, g * apart + tube * Math.cos(m));
+      }, true, (ink, u, v) => {
+        const left = (1 - v) * turns, line = ease(0.5, 0.95, Math.sin(left * ribs * TAU * 0.5) * 0.5 + 0.5), flame = ease(0.15, 0.4, wob(u * 7, left * 5, 3)), lip = ease(0.965, 0.99, v);
+        ink.colour.lerp(mark, 0.25 * line + 0.5 * flame + (spots === 'bands' ? 0.7 * ease(0.75, 0.95, Math.sin(u * TAU * 2 + 1)) : 0)).lerp(mantle, 0.45 * (1 - v)).lerp(foot, 0.8 * lip);
+      });
       w.set({ glow: 0, shy: 1, breath: 0.4 });
     }
     // Stalks: woven along x from the origin; a touch folds them in.
@@ -123,7 +137,7 @@ export const slug: Builder = (s) => {
       w.set({ colour: s.pick('rc', [oklch(0.5, 0.02, 250), oklch(0.55, 0.03, 70), oklch(0.42, 0.04, 140)], i), layer: 'stone', repeat: 0.3, grain: 0.9, gloss: 0.3, thick: 0.2 });
       stone(w, V(Math.cos(a) * r * 1.2, 0, Math.sin(a) * r), V(z, z * 0.55, z * 0.85), i * 2.7, 14);
     }
-    if (s.chance('leafMeal', 0.6)) for (let i = 0; i < 2; i++) { const a = pA + i * 2.6, l = 0.36; w.set({ colour: oklch(0.55, 0.13, 125), layer: 'vein', repeat: 0.3, grain: 0.9, gloss: 0.4, thick: 0.01, worn: 0.6 }); const o = V(turnR * 0.25 * Math.cos(a), 0.02, turnR * 0.2 * Math.sin(a)); blade(w, [o, o.clone().add(V(l * 0.5, 0.06, 0.05)), o.clone().add(V(l, 0.02, 0.1))], UP, (t) => l * 0.24 * Math.sin(Math.PI * clamp01(0.05 + 0.92 * t)), { columns: 10, rows: 18, cup: () => 0.25 }); }
+    if (s.chance('leafMeal', 0.6)) for (let i = 0; i < 2; i++) { const a = pA + i * 2.6, l = 0.36; w.set({ colour: oklch(0.42, 0.09, 118), layer: 'vein', repeat: 0.3, grain: 0.9, gloss: 0.4, thick: 0.01, worn: 0.6 }); const o = V(turnR * 0.25 * Math.cos(a), 0.02, turnR * 0.2 * Math.sin(a)); blade(w, [o, o.clone().add(V(l * 0.5, 0.02, 0.05)), o.clone().add(V(l, 0, 0.1))], UP, (t) => l * 0.24 * Math.sin(Math.PI * clamp01(0.05 + 0.92 * t)), { columns: 10, rows: 18, cup: () => 0.25 }); }
     w.outline.push(...rail.outline(R * (kind === 'shell' ? 3.2 : 2), R));
   };
 
@@ -162,8 +176,8 @@ export const slug: Builder = (s) => {
       rail.at(gone - 0.08 * len, focus, t); focus.y = R * 1.1;
     },
     skin: mantle, inner: foot, focus,
-    place: s.pick('place', ['rain', 'glade', 'overcast', 'birch', 'dawn', 'rain', 'night'] as const),
+    place: s.pick('place', ['rain', 'birch', 'alp', 'overcast', 'cave', 'dawn', 'night', 'desert'] as const),
     carpet: { shoots: 2200, height: 0.026, setae: 4 },
-    view: V(0.3 * s.s('viewX'), s.range('view', 0.26, 0.6), 1),
+    view: V(0.3 * s.s('viewX'), s.range('view', 0.15, 0.48), 1),
   };
 };

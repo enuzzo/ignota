@@ -355,9 +355,10 @@ function lanterns(rand: Rand, genome: Genome): Built {
   // One individual: how many petals and of what cut, how it holds its face, what it wears.
   const habit = pick(rand(0, 200), ['single', 'spray', 'low', 'single', 'pair', 'spray', 'tall'] as const);
   const cut = pick(rand(1, 200), ['round', 'spoon', 'blade', 'round', 'fan'] as const);
-  const [hue0, warm0, light, chroma, leafHue] = pick(rand(2, 200), [[240, 32, 0.5, 0.12, 215], [240, 32, 0.5, 0.12, 215], [320, 75, 0.46, 0.15, 150], [20, 85, 0.5, 0.17, 25], [165, 350, 0.6, 0.1, 170], [95, 20, 0.8, 0.12, 130], [285, 130, 0.42, 0.17, 280], [60, 10, 0.72, 0.13, 55], [220, 45, 0.86, 0.035, 145]] as const);
-  const hue = hue0 + (rand(0, 40) - 0.5) * 20;
-  const warm = warm0 + (rand(1, 40) - 0.5) * 14;
+  const [hue0, warm0, light0, chroma0, leafHue0] = pick(rand(2, 200), [[240, 32, 0.5, 0.12, 215], [195, 5, 0.66, 0.11, 160], [320, 75, 0.46, 0.15, 150], [20, 85, 0.5, 0.17, 25], [165, 350, 0.6, 0.1, 170], [95, 20, 0.8, 0.12, 130], [285, 130, 0.42, 0.17, 280], [60, 10, 0.72, 0.13, 55], [220, 45, 0.86, 0.035, 145]] as const);
+  // The table gives families of colour; every plant stands somewhere between them.
+  const hue = hue0 + (rand(0, 40) - 0.5) * 56, light = light0 * (0.8 + 0.42 * rand(20, 200)), chroma = chroma0 * (0.75 + 0.5 * rand(21, 200)), leafHue = leafHue0 + 50 * (rand(22, 200) - 0.5);
+  const warm = warm0 + (rand(1, 40) - 0.5) * 110;
   const petals = pick(rand(3, 200), [5, 6, 7, 7, 8, 9]);
   const cupped = pick(rand(4, 200), [0, 0, -0.16, 0.14]) + 0.08 * (rand(5, 200) - 0.5);
   const lost = rand(6, 200) < 0.3 ? 1 + Math.floor(rand(7, 200) * (petals - 1)) : -1;
@@ -402,12 +403,18 @@ function lanterns(rand: Rand, genome: Genome): Built {
       // A branching stem: one bloom at its top and others on side branches, none in another's way.
       blooms.push({ top, axis, scale: 0.56, spin: sp.yaw, phase: rand(i, 47) * TAU });
       const across = new Vector3().crossVectors(UP, LENS).normalize(), turn = rand(12, 200) < 0.5 ? -1 : 1;
-      const spots: [number, number, number][] = [[0.52, 0.8, 0.5], [-0.5, 0.62, 0.52], [0.42, 0.3, 0.42], [-0.62, 1.12, 0.38]];
+      // Tiered like a small tree, an umbel from one node, or all to one side as the light calls.
+      const order = pick(rand(23, 200), ['tree', 'umbel', 'aside'] as const);
+      const spots = ({
+        tree: [[0.52, 0.8, 0.5], [-0.5, 0.62, 0.52], [0.42, 0.3, 0.42], [-0.62, 1.12, 0.38]],
+        umbel: [[0.58, 0.95, 0.42], [-0.58, 0.88, 0.4], [0.34, 0.4, 0.34], [-0.36, 0.36, 0.32]],
+        aside: [[0.6, 0.82, 0.42], [0.74, 0.3, 0.4], [0.3, 0.3, 0.3], [-0.5, 0.6, 0.3]],
+      } as const)[order];
       for (let k = 0; k < 2 + Math.floor(rand(13, 200) * 2.99); k++) {
         const [x, y, size] = spots[k];
         const end = root.clone().addScaledVector(across, x * turn).setY(y * h);
         const look = UP.clone().multiplyScalar(face * 0.8 + 0.3 * (rand(k, 201) - 0.5)).addScaledVector(LENS, 0.8).addScaledVector(across, 0.5 * Math.sign(x) * turn).normalize();
-        const from = root.clone().lerp(stemTop, Math.max(0.12, y * 0.62));
+        const from = root.clone().lerp(stemTop, order === 'umbel' ? 0.3 : Math.max(0.12, y * (order === 'aside' ? 0.4 : 0.62)));
         const tip = end.clone().addScaledVector(look, -0.06 * D * size);
         stems.push(smoothTube([from, from.clone().lerp(tip, 0.45).add(new Vector3(0, -0.02, 0)), tip.clone().addScaledVector(look, -0.06), tip], (s) => 0.012 - 0.004 * s, 18, 10));
         blooms.push({ top: end, axis: look, scale: size, spin: rand(k, 202) * TAU, phase: rand(k, 203) * TAU });
@@ -559,7 +566,7 @@ function lanterns(rand: Rand, genome: Genome): Built {
   flora.stalkTip.value = 0;
   // Teal moss, the heart's glow pooled warm on it (owner, soil review); the leaves stay cold blue above it.
   ground({ moss: oklch(0.56, 0.11, 165), moss2: oklch(0.46, 0.09, 180), stone: oklch(0.42, 0.015, 250), seta: oklch(0.45, 0.08, 190), pool: 1.6, poolReach: 0.45 });
-  const home = pick(rand(17, 200), [null, 'night', 'rain', null, 'cave', 'dawn', 'overcast', null] as const);
+  const home = pick(rand(17, 200), [null, 'night', 'rain', 'glade', 'cave', 'dawn', 'overcast', 'birch'] as const);
   const carpet = home ? settle(home, rand(18, 200) - 0.5, home === 'cave' || home === 'night' ? 1.2 : 0.2) : { shoots: 30000, reach: 2, height: 0.045, stones: 30, grit: 400, setae: 28 };
   return { parts, focus, still: [still(mergeGeometries(stems), mats.wax)], outline, palette, roots, carpet };
 }
@@ -620,6 +627,8 @@ function tufts(rand: Rand, genome: Genome): Built {
     const a = i * 2.39996, r = 0.27 * Math.sqrt(i) * (0.9 + 0.2 * rand(i, 211));
     return [Math.cos(a) * r * 1.35, 0.55 + 0.75 * rand(i, 212) + (i === 0 ? 0.4 : 0), Math.sin(a) * r, 0.3 + 0.2 * rand(i, 213)];
   });
+  // No two clumps keep the same spacing, heights or sizes.
+  layout = layout.map(([x, y, z, size], i): [number, number, number, number] => [x * (0.75 + 0.6 * rand(i, 214)), y * (0.78 + 0.42 * rand(i, 215)), z, size * (0.7 + 0.6 * rand(i, 216))]);
   const rise = 0.62 + 0.75 * rand(3, 210), thick = 0.75 + 1.3 * rand(4, 210) ** 2;
   interface Head { top: Vector3; axis: Vector3; size: number; phase: number; turn: number; spin: number }
   const heads: Head[] = [];
@@ -737,13 +746,13 @@ function tufts(rand: Rand, genome: Genome): Built {
     soil: oklch(0.22, 0.03, 80), moss: oklch(0.5, 0.1, 100), backdrop: oklch(0.24, 0.06, 195), edge: oklch(0.08, 0.035, 210), night: true,
     powers: { heart: 2.6, speck: 2, speckShare: 0.08, rim: 0.45, maw: 1, bead: 4 },
   });
-  livery(pick(rand(8, 210), [0, 0, 48, 95, 150, -55, -95, 200]) + 16 * (rand(9, 210) - 0.5));
+  livery(pick(rand(8, 210), [0, 25, 48, 95, 150, -55, -95, 200]) + 60 * (rand(9, 210) - 0.5));
   flora.frost.value = 0.25;
   flora.leafBloom.value = 0;
   flora.gelGlow.value = 0.5;
   ground({ moss: oklch(0.55, 0.13, 150), moss2: oklch(0.42, 0.1, 160), stone: oklch(0.38, 0.02, 60), seta: oklch(0.5, 0.15, 10), pool: 1.2, poolReach: 0.45 });
   const sprouts = pick(rand(10, 210), [26, 0, 60, 8]), hummock = pick(rand(11, 210), [0.13, 0, 0.22, 0.06]);
-  const home = pick(rand(12, 210), [null, 'rain', 'cave', null, 'night', 'dawn', 'birch', 'glade'] as const);
+  const home = pick(rand(12, 210), [null, 'rain', 'cave', 'overcast', 'night', 'dawn', 'birch', 'glade'] as const);
   const carpet: CarpetOptions = home ? { ...settle(home, rand(13, 210) - 0.5, home === 'cave' || home === 'night' ? 0.9 : 0.15), hummock: home === 'rain' || home === 'glade' ? hummock : 0, sprouts } : { shoots: 30000, reach: 1.8, height: 0.05, stones: 24, grit: 400, setae: 0, hummock, sprouts };
   return { parts, still: [still(mergeGeometries(stems), mats.peduncle)], outline, palette, roots, carpet };
 }

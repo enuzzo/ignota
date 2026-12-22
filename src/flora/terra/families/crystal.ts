@@ -20,7 +20,7 @@ const LIVERIES = [
 ] as const;
 
 export const crystal: Builder = (s) => {
-  const P = s.genome.plan, L = s.pick('livery', LIVERIES), hue = 12 * s.s('hue');
+  const P = s.genome.plan, L = s.livery(LIVERIES), hue = 12 * s.s('hue');
   const c = (k: readonly number[]) => oklch(k[0], k[1], k[2] + hue);
   const glass = c(L.glass), core = c(L.core), edge = c(L.edge);
   const habit = s.pick('habit', ['blades', 'prisms', 'urchin', 'salt', 'frost', 'panes'] as const);
@@ -46,8 +46,8 @@ export const crystal: Builder = (s) => {
 
   const crust = (w: Weave, R: number, n: number) => {
     for (let i = 0; i < n; i++) {
-      const a = i * 2.4, r = R * Math.sqrt(s.u('cr', i)), q = s.range('cs', 0.012, 0.05, i) * (1 - 0.5 * r / R), at = V(Math.cos(a) * r, 0, Math.sin(a) * r * 0.85);
-      w.set({ colour: glass.clone().lerp(new Color(1, 1, 1), 0.5), glow: s.chance('crustClear', 0.4, i) ? 9.5 : 0.04, gloss: 0.8, layer: 'stone', repeat: 0.1, grain: 0.3, thick: 0.03, breath: 0, shy: 0 });
+      const a = i * 2.4, r = R * Math.sqrt(s.u('cr', i)), q = s.range('cs', 0.008, 0.05, i) * (0.4 + 0.9 * s.u('cs2', i)) * (1 - 0.5 * r / R), at = V(Math.cos(a) * r, 0, Math.sin(a) * r * 0.85);
+      w.set({ colour: glass.clone().lerp(s.chance('rust', 0.3, i) ? core : new Color(0.5, 0.5, 0.5), 0.4).multiplyScalar(0.7), glow: s.chance('crustClear', 0.6, i) ? 9.4 : 0, gloss: 0.8, layer: 'stone', repeat: 0.1, grain: 0.3, thick: 0.03, breath: 0, shy: 0 });
       prism(w, at, V(0.5 * s.s('ca', i), 1, 0.5 * s.s('cb', i)), q, q * s.range('ch', 0.5, 1.6, i), 4, { spin: a, tip: q * 0.05, grow: 0.95 });
     }
   };
@@ -69,10 +69,10 @@ export const crystal: Builder = (s) => {
           for (const e of [1, -1]) blade(w, cutPts, face.clone().multiplyScalar(e), shape, { columns: habit === 'panes' ? 14 : 6, rows: 44, cup: () => (habit === 'panes' ? 0.1 : -0.5), margin: (u, t) => 1 + 0.05 * Math.sin(t * lines * 1.5) + (habit === 'panes' ? 0.12 * wob(t * 9, u * 2, i) : 0) + (broken && t > 0.93 ? 0.25 * wob(t * 80, u * 4, i) : 0), dye: (ink, u, v, p) => { living(ink, u, v * cutAt, p); ink.colour.lerp(edge, 0.7 * ease(0.8, 1, Math.abs(u * 2 - 1))); if (habit === 'panes') { const vein = Math.exp(-(((u - 0.5) * 22) ** 2)); ink.colour.lerp(core, 0.7 * vein); ink.glow = lerp(ink.glow, 9.1, vein); } } });
         }
       } else if (habit === 'prisms') {
-        const n = s.int('n', 7, 18), sides = s.pick('sides', [6, 6, 4, 8]);
+        const n = s.int('n', 7, 24), stout = s.pick('stout', [0.6, 1, 1.7]), open = s.pick('open', [0.35, 1, 1.9]), sides = s.pick('sides', [6, 6, 4, 8]);
         for (let i = 0; i < n; i++) {
-          const a = i * 2.4 + s.u('turn') * 6, k = i / n, d = V(Math.cos(a), 0, Math.sin(a)), h = tall * lerp(1.15, 0.28, k ** 0.7) * s.range('h', 0.8, 1.1, i), r = 0.055 * lerp(0.75, 1.5, P.size) * lerp(1.15, 0.75, k), hollow = s.chance('hollow', 0.5, i);
-          const axis = UP.clone().addScaledVector(d, lerp(0.05, 0.75, k) * s.range('splay', 0.6, 1.2, i) * (1 - 0.18 * pose)).normalize(), at = root.clone().addScaledVector(d, 0.02 + 0.12 * k).addScaledVector(axis, -0.02);
+          const a = i * 2.4 + s.u('turn') * 6, k = i / n, d = V(Math.cos(a), 0, Math.sin(a)), h = tall * lerp(1.15, 0.28, k ** 0.7) * s.range('h', 0.8, 1.1, i), r = 0.055 * stout * lerp(0.75, 1.5, P.size) * s.range('girth', 0.7, 1.3, i) * lerp(1.15, 0.75, k), hollow = s.chance('hollow', 0.5, i);
+          const axis = UP.clone().addScaledVector(d, lerp(0.05, 0.75, k) * open * s.range('splay', 0.6, 1.2, i) * (1 - 0.18 * pose)).normalize(), at = root.clone().addScaledVector(d, 0.02 + 0.12 * k).addScaledVector(axis, -0.02);
           set(w, i);
           prism(w, at, axis, r, h, sides, { spin: s.u('spin', i) * 6, tip: hollow ? 0.001 : r * s.range('tip', 0.7, 2.2, i), cut: V(0.5 * s.s('cutx', i), 0, 0.5 * s.s('cutz', i)), grow: s.range('grow', 0.72, 1.08, i), dye: living });
           if (hollow) {

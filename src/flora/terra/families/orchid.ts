@@ -22,7 +22,7 @@ const LIVERIES = [
 interface Bloom { at: Vector3; out: Vector3; size: number; ripe: number; dead: boolean; i: number }
 
 export const orchid: Builder = (s) => {
-  const P = s.genome.plan, L = s.pick('livery', LIVERIES), hue = 16 * s.s('hue');
+  const P = s.genome.plan, L = s.livery(LIVERIES), hue = 16 * s.s('hue');
   const c = (k: readonly number[]) => oklch(k[0], k[1], k[2] + hue);
   const sepal = c(L.sepal), blush = c(L.blush), lipTone = c(L.lip), fur = c(L.fur), mirror = c(L.mirror);
   const green = oklch(s.range('green', 0.42, 0.6), 0.1, s.range('greenHue', 105, 140));
@@ -47,7 +47,7 @@ export const orchid: Builder = (s) => {
     for (let i = 0; i < n; i++) {
       const x = (i - (n - 1) / 2) * 0.55, h = tall * (1 - 0.24 * i * (s.chance('order', 0.5) ? 1 : 0.4));
       const top = V(x + lean, h, -0.1 * i);
-      blooms.push({ at: top, out: facing(i, 0.35), size: 0.42 * (n === 1 ? 1.15 : 0.85) * lerp(0.85, 1.15, P.size), ripe: 1, dead: n > 1 && i === n - 1 && s.chance('withered', 0.45), i });
+      blooms.push({ at: top, out: facing(i, 0.35), size: 0.42 * (n === 1 ? 1.15 : 0.85) * (n > 1 ? s.range('bloomSize', 0.68, 1.15, i) : 1) * lerp(0.85, 1.15, P.size), ripe: 1, dead: n > 1 && i === n - 1 && s.chance('withered', 0.45), i });
       stalk(top, V(x * 0.25, 0, -0.04 * i), 0.021, -lean * 0.6 + 0.1 * s.s('bow', i));
     }
   } else {

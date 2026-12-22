@@ -23,7 +23,7 @@ const LIVERIES = [
 
 export const crozier: Builder = (s) => {
   const P = s.genome.plan;
-  const livery = s.pick('livery', LIVERIES), hue = 14 * s.s('hue');
+  const livery = s.livery(LIVERIES), hue = 14 * s.s('hue');
   const c = (k: readonly [number, number, number] | readonly number[], l = 0) => oklch(clamp01(k[0] + l), k[1], k[2] + hue);
   const stem = c(livery.stem), leaf = c(livery.leaf), edge = c(livery.edge), scale = c(livery.scale);
   const habit = s.pick('habit', ['fist', 'crew', 'arch', 'crook', 'crew', 'mother'] as const);

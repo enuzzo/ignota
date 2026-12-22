@@ -121,7 +121,9 @@ function build(boned: boolean): FleshMaterial {
   const worldV = cameraViewMatrix.transpose().mul(vec4(view, 0)).xyz;
   const through = normalize(worldV.negate().sub(worldN.mul(0.85)));
   const lamp = normalize(modelWorldMatrix.mul(vec4(living.sun as N, 0)).xyz);
-  const seen = mix(living.floor as N, living.sky as N, smoothstep(-0.45, 0.55, through.y));
+  const seen0 = mix(living.floor as N, living.sky as N, smoothstep(-0.45, 0.55, through.y));
+  // A drop on a hair is a tiny lens: it gathers sky from all round and never shows a dark floor.
+  const tiny = smoothstep(0.03, 0.016, thick);
   const crescent = smoothstep(0.55, 0.95, dot(through, lamp)).mul(1.6).add(smoothstep(0.93, 0.99, dot(through, lamp)).mul(3));
 
   // Films (slime moulds' cases): the colours of a soap bubble, by the angle and the thickness.
@@ -147,7 +149,7 @@ function build(boned: boolean): FleshMaterial {
   m.radiusNode = max(thick, 0.0025);
   m.glowNode = float(1).sub(scorched);
   m.emissiveNode = I.rgb.mul(max(glow, 0).mul(glow.lessThan(8.9).select(float(1), float(0))))
-    .add(seen.mul(0.8).mul(float(1).sub(rimAt.mul(rimAt).mul(rimAt).mul(0.8))).add(crescent.mul(0.7)).mul(I.rgb).mul(clear));
+    .add(mix(seen0, (living.sky as N).mul(smoothstep(-0.7, 0.8, through.y).mul(0.34).add(0.12)), tiny.mul(0.75)).mul(0.8).mul(float(1).sub(rimAt.mul(rimAt).mul(rimAt).mul(0.8))).add(crescent.mul(0.7)).mul(I.rgb).mul(clear));
   return m;
 }
 

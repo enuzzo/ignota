@@ -19,7 +19,7 @@ const LIVERIES = [
 ] as const;
 
 export const sundew: Builder = (s) => {
-  const P = s.genome.plan, L = s.pick('livery', LIVERIES), hue = 12 * s.s('hue');
+  const P = s.genome.plan, L = s.livery(LIVERIES), hue = 12 * s.s('hue');
   const c = (k: readonly number[]) => oklch(k[0], k[1], k[2] + hue);
   const leaf = c(L.leaf), stalk = c(L.stalk), drop = c(L.drop), gland = c(L.gland);
   const habit = s.pick('habit', ['paddles', 'ribbons', 'forks', 'rosette', 'spire', 'wedges'] as const);
@@ -52,7 +52,7 @@ export const sundew: Builder = (s) => {
   else if (habit === 'ribbons') { const n = s.int('n', 4, 7); for (let i = 0; i < n; i++) add(i, V(0.05 * s.s('x', i), 0, 0.05 * s.s('z', i)), (i / n) * TAU + s.u('a', i), tall * s.range('l', 0.95, 1.5, i), s.range('up', 0.95, 1.45, i), 'strap', s.u('coil', i) ** 2 * 0.62); }
   else if (habit === 'rosette') { const n = s.int('n', 11, 17); for (let i = 0; i < n; i++) add(i, V(0, 0.005 + i * 0.006, 0), i * 2.4, 0.62 * tall * s.range('l', 0.75, 1, i) * (1 - i / n * 0.35), 0.12 + 0.95 * (i / n) ** 2, 'round', 0, 1.25); }
   else if (habit === 'wedges') { const n = s.int('n', 5, 9); for (let i = 0; i < n; i++) add(i, V(0, 0, 0), i * 2.4 + s.u('a', i) * 0.5, 0.85 * tall * s.range('l', 0.7, 1, i), s.range('up', 0.35, 1.2, i), 'wedge', 0, 1.1); }
-  else if (habit === 'spire') { const n = s.int('n', 9, 14); for (let i = 0; i < n; i++) add(i, V(0.035 * Math.sin(i * 0.8), 0.08 + tall * 0.95 * i / n, 0.035 * Math.cos(i * 0.9)), i * 2.4, 0.4 * s.range('l', 0.8, 1.15, i), 0.5 + 0.5 * s.u('up', i), 'round', 0, 1.15); }
+  else if (habit === 'spire') { const n = s.int('n', 9, 14); for (let i = 0; i < n; i++) add(i, V(0.035 * Math.sin(i * 0.8), 0.08 + tall * 0.95 * (i + 0.55 * s.s('node', i)) / n, 0.035 * Math.cos(i * 0.9)), i * 2.4, 0.4 * s.range('l', 0.55, 1.3, i) * (1.15 - 0.4 * i / n), 0.15 + 0.95 * s.u('up', i), 'round', 0, 1.15); }
   else {
     // Forked: a tall petiole splits in two, each branch in two again.
     const n = s.int('n', 2, 4);
@@ -94,7 +94,7 @@ export const sundew: Builder = (s) => {
     const frame = (t: number) => { along(spine, Math.min(1, t + 0.02), T).sub(along(spine, Math.max(0, t - 0.02), at)).normalize(); along(spine, t, at); N.copy(face).addScaledVector(T, -face.dot(T)).normalize(); S.crossVectors(T, N); };
     let area = 0;
     for (let k = 0; k <= 20; k++) area += l.width(lerp(l.from, 1, k / 20)) / 21;
-    const n = Math.round(clamp01(area * 9 + 0.35) * 150 * plenty * (leaves.length > 9 ? 0.62 : leaves.length > 6 ? 0.8 : 1));
+    const n = Math.round(clamp01(area * 9 + 0.35) * 105 * plenty * (leaves.length > 9 ? 0.62 : leaves.length > 6 ? 0.8 : 1));
     for (let i = 0; i < n; i++) {
       const id = l.i * 400 + i;
       const rim = s.u('rim', id) < 0.42;
@@ -115,7 +115,7 @@ export const sundew: Builder = (s) => {
       if (old) { w.set({ colour: gland, gloss: 0.3 }); w.ball(tip, r, { detail: 5 }); continue; }
       // The drop: a red gland seen through clear glue.
       w.set({ colour: drop, glow: 10, gloss: 1, thick: r });
-      w.ball(tip, r, { detail: 5, axis: dir, long: 1.12, dye: (ink, _u, v) => { ink.colour.lerp(gland, ease(0.72, 0.2, v)); } });
+      w.ball(tip, r, { detail: 5, axis: dir, long: 1.12, dye: (ink, _u, v) => { ink.colour.lerp(gland, 0.85 * ease(0.62, 0.15, v)); } });
     }
     if (l.prey) { frame(lerp(l.from, 1, 0.55)); gnat(w, at.clone(), N.clone(), T.clone().applyAxisAngle(N, s.u('gnat', l.i) * 6), 0.055); }
   };

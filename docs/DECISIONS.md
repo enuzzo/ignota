@@ -782,3 +782,8 @@ archive checksum. Any scan failure or finding stops the deployment.
 - 2026-12-22: *Velella* and *Porpita* sit with the siphonophores although they are hydroids: same surface life, same colour, and a family of their own would have had to split a frozen slice.
 - 2026-12-22: the mitosis sheets looked like one another, so some now close into a ring of cells round a hollow (a gland cut across, `mitosisGland`), some show mitochondria instead of tubules, and cell size varies more. In a full ring one resting cell shrinks and leaves for each one born, so the ring keeps its size for hours.
 - 2026-12-22: microscope names follow the new architectures, so 120 of the 358 microscope links in `tools/specimen-labels.mjs` changed epithet (a raft of cells cannot stay "discoporosa"). Seeds, genes and families did not move. The name digest is now kept per kingdom: the sea one is unchanged, the microscope one is new.
+
+- 2026-12-22, second round on the land, after a review of all 136 siblings: a livery is no longer an entry of a table worn as it is. The body keeps one entry, the marks are often borrowed from another, and lightness, chroma and hue drift per seed (`Seed.livery`). Two seeds that drew the same entry used to be twins. Lanterns and tufts do the same, and lose the entries that were listed twice.
+- Glue on sundews gathers sky from all round instead of showing the dark ground: it looked like steel beads. A lighter mix was tried and burnt to popcorn.
+- Shells are one tube on a logarithmic spiral, each whorl resting on the last, as a spire or a ramshorn. The first, wound by eye, read as a ring.
+- Sprays of lanterns branch as a tree, an umbel or to one side. The spots keep neighbouring blooms apart: `tools/petals.mjs` caught the first set crossing.

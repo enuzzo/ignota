@@ -19,12 +19,12 @@ const LIVERIES = [
 ] as const;
 
 export const succulent: Builder = (s) => {
-  const P = s.genome.plan, L = s.pick('livery', LIVERIES), hue = 12 * s.s('hue');
+  const P = s.genome.plan, L = s.livery(LIVERIES), hue = 12 * s.s('hue');
   const c = (k: readonly number[]) => oklch(k[0], k[1], k[2] + hue);
-  const skin = c(L.skin), pane = c(L.pane), line = c(L.line), bloom = c(L.bloom), pale = pane.clone().lerp(oklch(0.88, 0.09, 125 + hue), 0.45);
+  const skin = c(L.skin), pane = c(L.pane), line = c(L.line), bloom = c(L.bloom).multiplyScalar(0.62), pale = pane.clone().lerp(oklch(0.88, 0.09, 125 + hue), 0.45);
   const habit = s.pick('habit', ['stones', 'clubs', 'jaws', 'rosette', 'stones', 'tower'] as const);
   const net = s.range('net', 5, 14), papery = s.range('papery', 0.3, 1);
-  const pebbles = Array.from({ length: s.int('pebbles', 26, 60) }, (_, i) => ({ a: s.u('pa', i) * TAU, r: 0.16 + 1.25 * s.u('pr', i) ** 0.8, z: s.range('ps', 0.018, 0.075, i) * (s.chance('big', 0.08, i) ? 2.6 : 1), i }));
+  const pebbles = Array.from({ length: s.int('pebbles', 26, 60) }, (_, i) => ({ a: s.u('pa', i) * TAU, r: 0.16 + 1.25 * s.u('pr', i) ** 0.8, z: s.range('ps', 0.018, 0.075, i) * (s.chance('big', 0.04, i) ? 2.6 : 1), i }));
   const warm = s.chance('quartz', 0.5);
 
   /** The clear pane: a dark depth, a net of pale lines, glints. */
@@ -131,7 +131,7 @@ export const succulent: Builder = (s) => {
         const at = V(Math.cos(p.a) * p.r, p.z * 0.25, Math.sin(p.a) * p.r);
         if (plants.some((q) => q.at.distanceTo(at) < q.r + p.z)) continue;
         const pale = s.chance('pale', warm ? 0.6 : 0.25, p.i);
-        w.set({ colour: pale ? oklch(0.88, 0.015, 80) : s.pick('pc', [oklch(0.5, 0.05, 50), oklch(0.42, 0.02, 250), oklch(0.6, 0.07, 45)], p.i), layer: 'stone', repeat: 0.16, grain: pale ? 0.4 : 0.9, gloss: pale ? 0.6 : 0.2, thick: pale ? 0.03 : 0.2, fuzz: 0, breath: 0, shy: 0, sway: 0, worn: 0, glow: 0 });
+        w.set({ colour: pale ? oklch(0.72, 0.025, 75) : s.pick('pc', [oklch(0.5, 0.05, 50), oklch(0.42, 0.02, 250), oklch(0.6, 0.07, 45)], p.i), layer: 'stone', repeat: 0.16, grain: pale ? 0.4 : 0.9, gloss: pale ? 0.6 : 0.2, thick: pale ? 0.03 : 0.2, fuzz: 0, breath: 0, shy: 0, sway: 0, worn: 0, glow: 0 });
         stone(w, at, V(p.z, p.z * s.range('pf', 0.55, 0.9, p.i), p.z * s.range('pw', 0.7, 1, p.i)), p.i * 1.7, 9, p.a * 3);
       }
       w.framed = true;
@@ -140,6 +140,6 @@ export const succulent: Builder = (s) => {
     place: s.pick('place', ['desert', 'alp', 'desert', 'cave', 'dawn'] as const),
     roots: [],
     carpet: { shoots: 0 },
-    view: V(0.3 * s.s('viewX'), s.range('view', 0.32, 0.75), 1),
+    view: V(0.3 * s.s('viewX'), s.range('view', 0.24, 0.7), 1),
   };
 };

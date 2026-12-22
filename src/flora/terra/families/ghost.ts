@@ -20,7 +20,7 @@ const LIVERIES = [
 ] as const;
 
 export const ghost: Builder = (s) => {
-  const P = s.genome.plan, L = s.pick('livery', LIVERIES), hue = 9 * s.s('hue');
+  const P = s.genome.plan, L = s.livery(LIVERIES), hue = 9 * s.s('hue');
   const c = (k: readonly number[]) => oklch(k[0], k[1], k[2] + hue);
   const wax = c(L.wax), blush = c(L.blush), age = c(L.age), heart = c(L.heart);
   const habit = s.pick('habit', ['pipes', 'lantern', 'threads', 'cones', 'star', 'spikes'] as const);
@@ -39,6 +39,7 @@ export const ghost: Builder = (s) => {
 
   const scale = (w: Weave, at: Vector3, up: Vector3, out: Vector3, l: number, wide: number, open: number) => blade(w, [at, at.clone().addScaledVector(up, l * 0.5).addScaledVector(out, l * 0.12), at.clone().addScaledVector(up, l * 0.95).addScaledVector(out, l * (0.12 + open))], out, (t) => wide * Math.sin(Math.PI * clamp01(0.22 + 0.76 * t)) ** 0.7, { columns: 5, rows: 8, cup: () => -0.45, dye: (ink, _u, v) => { ink.colour.lerp(blush, 0.4 * ease(0.3, 1, v)).lerp(age, 0.55 * ease(0.8, 1, v)); ink.thick = lerp(0.012, 0.004, v); } });
 
+  const girth = s.range('girth', 0.65, 1.35), bell = s.range('bellK', 0.75, 1.55);
   const pipe = (w: Weave, q: Stem, pose: number) => {
     const th = 0.021 * lerp(0.8, 1.35, P.size) * (0.7 + 0.5 * q.h), a = Math.atan2(q.lean.z, q.lean.x) + s.s('face', q.i), d = V(Math.cos(a), 0, Math.sin(a));
     const top = q.root.clone().add(q.lean).setY(q.h), nod = q.nod * (1 - 0.3 * pose), R = 0.13 * q.h * nod;
@@ -46,14 +47,14 @@ export const ghost: Builder = (s) => {
     if (nod > 0) for (let k = 1; k <= 4; k++) { const g = k / 4 * 2.6 * nod; pts.push(top.clone().addScaledVector(d, R * (1 - Math.cos(g))).addScaledVector(UP, R * Math.sin(g))); }
     live(w, q.i, 0.022);
     if (q.old) w.set({ colour: age, layer: 'paper', gloss: 0.25, glow: 0, fuzz: 0.3 });
-    w.tube(pts, (t) => th * (1 - 0.25 * t), { rows: 40, radial: 12, dye: (ink, _u, v) => { ink.sway = 0.022 * v * v; if (!q.old) ink.colour.lerp(blush, 0.45 * ease(0.35, 0, v)); } });
+    w.tube(pts, (t) => th * girth * (1.15 - 0.55 * t), { rows: 40, radial: 12, dye: (ink, _u, v) => { ink.sway = 0.022 * v * v; if (!q.old) ink.colour.lerp(blush, 0.45 * ease(0.35, 0, v)); } });
     for (let k = 0; k < 11; k++) {
       const t = 0.05 + 0.8 * k / 11, p = along(pts, t, new Vector3()), up = along(pts, t + 0.03, new Vector3()).sub(p).normalize(), g = k * 2.4, o = V(Math.cos(g), 0, Math.sin(g)).addScaledVector(up, 0); o.addScaledVector(up, -o.dot(up)).normalize();
       w.set({ sway: 0.022 * t * t });
       scale(w, p.addScaledVector(o, th * 0.7), up, o, 0.075 * s.range('sl', 0.7, 1.3, k) * (0.6 + 0.5 * q.h), 0.022, 0.08);
     }
     // The bell: five petals round a ring of stamens, mouth down; upright once it has set seed.
-    const n = pts.length, mouth = pts[n - 1].clone().sub(pts[n - 2]).normalize(), x = V(mouth.y, mouth.z, mouth.x).cross(mouth).normalize(), y = new Vector3().crossVectors(mouth, x), base = pts[n - 1], l = 0.19 * (0.65 + 0.4 * q.h) * s.range('bell', 0.85, 1.2, q.i), flare = s.range('flare', 0.03, 0.4);
+    const n = pts.length, mouth = pts[n - 1].clone().sub(pts[n - 2]).normalize(), x = V(mouth.y, mouth.z, mouth.x).cross(mouth).normalize(), y = new Vector3().crossVectors(mouth, x), base = pts[n - 1], l = 0.19 * (0.65 + 0.4 * q.h) * bell * s.range('bell', 0.85, 1.2, q.i), flare = s.range('flare', 0.03, 0.4);
     w.set({ sway: 0.022 });
     if (q.old) { w.turn(base, mouth, [[th, -0.01], [l * 0.3, l * 0.16], [l * 0.34, l * 0.5], [l * 0.12, l * 0.72], [l * 0.16, l * 0.8], [0.001, l * 0.8]], { rows: 20, radial: 25, lump: (u) => 0.08 * Math.cos(u * TAU * 5), dye: (ink, u, v) => { if (v < 0.75 && Math.abs(Math.sin(u * Math.PI * 5)) < 0.12) ink.colour.multiplyScalar(0.3); } }); return; }
     for (let k = 0; k < 5; k++) {
@@ -68,19 +69,21 @@ export const ghost: Builder = (s) => {
     }
   };
 
+  const pot = s.pick('pot', [0, 0.38, -0.22]), ribs = s.pick('ribs', [6, 12, 20]), relief = s.range('relief', 0.02, 0.11), arms = s.int('arms', 3, 5);
   const lantern = (w: Weave, q: Stem, pose: number) => {
     const R = 0.17 * tall * s.range('lr', 0.7, 1.15, q.i), at = q.root.clone().setY(q.h * 0.4), up = UP.clone().addScaledVector(q.lean, 0.5).normalize(), spin = s.u('ls', q.i) * TAU, X = V(1, 0, 0).addScaledVector(up, -up.x).normalize(), Z = new Vector3().crossVectors(X, up);
     live(w, q.i, 0.008);
     w.tube([q.root, q.root.clone().lerp(at, 0.5), at.clone().addScaledVector(up, 0.01)], (t) => R * lerp(0.16, 0.24, t), { rows: 12, radial: 10 });
     for (let k = 0; k < 5; k++) { const g = k * 2.4, o = X.clone().multiplyScalar(Math.cos(g)).addScaledVector(Z, Math.sin(g)); scale(w, q.root.clone().lerp(at, 0.2 + k * 0.17).addScaledVector(o, R * 0.14), up, o, R * 0.5, R * 0.16, 0.25); }
     w.set({ layer: 'vein', repeat: 0.3, thick: 0.007, grain: 0.5, glow: 0.12 });
-    w.turn(at, up, [[R * 0.2, 0], [R * 0.72, R * 0.35], [R * 0.82, R * 0.95], [R * 0.58, R * 1.5], [R * 0.72, R * 1.68], [R * 0.5, R * 1.62], [R * 0.34, R * 1.5], [R * 0.36, R * 1.2]], { rows: 44, radial: 60, spin, lump: (u, v) => 0.05 * Math.cos(u * TAU * 12) * ease(0, 0.2, v) * ease(0.75, 0.6, v), dye: (ink, u, v) => {
-      ink.colour.lerp(blush, 0.75 * ease(0.4, 1, Math.cos(u * TAU * 12) * 0.5 + 0.5) * ease(0.05, 0.4, v)).lerp(heart, 0.9 * ease(0.62, 0.72, v)); if (v > 0.85) { ink.colour.multiplyScalar(0.4); ink.glow = 0; }
+    // An urn, a flat purse or a flask; ribbed or smooth; three to five arms.
+    w.turn(at, up, [[R * 0.2, 0], [R * (0.72 + pot), R * 0.35], [R * (0.82 + pot), R * 0.95], [R * (0.58 - pot * 0.5), R * 1.5], [R * 0.72, R * 1.68], [R * 0.5, R * 1.62], [R * 0.34, R * 1.5], [R * 0.36, R * 1.2]], { rows: 44, radial: 60, spin, lump: (u, v) => relief * Math.cos(u * TAU * ribs) * ease(0, 0.2, v) * ease(0.75, 0.6, v), dye: (ink, u, v) => {
+      ink.colour.lerp(blush, 0.75 * ease(0.4, 1, Math.cos(u * TAU * ribs) * 0.5 + 0.5) * ease(0.05, 0.4, v)).lerp(heart, 0.9 * ease(0.62, 0.72, v)); if (v > 0.85) { ink.colour.multiplyScalar(0.4); ink.glow = 0; }
     } });
     // Three arms rise from the rim, meet over the mouth, and let long tails go.
     const apex = at.clone().addScaledVector(up, R * lerp(3.0, 2.75, pose) * s.range('apex', 0.85, 1.25)), tails = s.range('tails', 0.2, 1.7);
-    for (let k = 0; k < 3; k++) {
-      const g = spin + k / 3 * TAU, o = X.clone().multiplyScalar(Math.cos(g)).addScaledVector(Z, Math.sin(g)), base = at.clone().addScaledVector(up, R * 1.62).addScaledVector(o, R * 0.62);
+    for (let k = 0; k < arms; k++) {
+      const g = spin + k / arms * TAU, o = X.clone().multiplyScalar(Math.cos(g)).addScaledVector(Z, Math.sin(g)), base = at.clone().addScaledVector(up, R * 1.62).addScaledVector(o, R * 0.62);
       w.set({ colour: blush, layer: 'wax', gloss: 0.6, thick: 0.012, glow: 0.05 });
       blade(w, [base, base.clone().addScaledVector(up, R * 0.6).addScaledVector(o, R * 0.42), apex.clone().addScaledVector(up, -R * 0.25).addScaledVector(o, R * 0.38), apex.clone().addScaledVector(o, R * 0.06)], o, (t) => R * 0.17 * (1.25 - t), { columns: 6, rows: 20, cup: () => -0.4, dye: (ink, _u, v) => { ink.colour.lerp(heart, 0.7 * ease(0.6, 1, v)); } });
       w.set({ colour: heart, thick: 0.006 });

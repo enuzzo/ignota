@@ -21,7 +21,7 @@ const LIVERIES = [
 ] as const;
 
 export const bracket: Builder = (s) => {
-  const P = s.genome.plan, L = s.pick('livery', LIVERIES), hue = 10 * s.s('hue');
+  const P = s.genome.plan, L = s.livery(LIVERIES), hue = 10 * s.s('hue');
   const c = (k: readonly number[]) => oklch(k[0], k[1], k[2] + hue);
   const A = c(L.a), B = c(L.b), C = c(L.c), edge = c(L.edge), under = c(L.under);
   const kind = s.pick('kind', ['shelf', 'tails', 'hoof', 'oyster', 'ear', 'tails'] as const);
@@ -45,10 +45,12 @@ export const bracket: Builder = (s) => {
   const shelves: Shelf[] = [];
   const n = { shelf: s.int('n', 3, 6), tails: s.int('n', 13, 24), hoof: s.int('n', 1, 3), oyster: s.int('n', 6, 11), ear: s.int('n', 8, 15) }[kind];
   const span = stand === 'log' ? 0.17 : 0.21, base = { shelf: 0.36, tails: 0.21, hoof: 0.46, oyster: 0.3, ear: 0.17 }[kind] * lerp(0.85, 1.25, P.size);
+  const order = s.pick('order', ['scatter', 'spiral', 'file', 'scatter'] as const);
   for (let i = 0; i < n; i++) {
     const row = (i + 0.5) / n;
     const t = stand === 'log' ? 0.5 + span * 1.1 * s.s('t', i) : 0.36 + span * (row * 2 - 1) + 0.02 * s.s('t', i);
-    const a = stand === 'log' ? lerp(-0.25, 1.15, s.u('a', i)) : (kind === 'hoof' ? 0.35 : 0.68) * s.s('a', i);
+    // Scattered over the wood, winding round it, or in one file up its flank.
+    const a = stand !== 'log' && order === 'spiral' ? 1.05 * Math.sin(row * TAU * 0.9 + sway * 3) : stand !== 'log' && order === 'file' ? 0.5 * sway + 0.14 * s.s('a', i) : stand === 'log' ? lerp(-0.25, 1.15, s.u('a', i)) : (kind === 'hoof' ? 0.35 : 0.68) * s.s('a', i);
     const q = seat(t, a);
     // Shelves grow level, whatever the wood does.
     const out = q.n.clone().setY(q.n.y * 0.25).normalize();
@@ -73,9 +75,9 @@ export const bracket: Builder = (s) => {
     w.set({ colour: A, layer: kind === 'ear' ? 'skin' : 'velvet', repeat: R * (kind === 'ear' ? 0.9 : 0.62), grain: 0.9, gloss: kind === 'ear' ? 0.75 : kind === 'hoof' ? 0.4 : 0.2, fuzz: kind === 'hoof' || kind === 'oyster' ? 0.1 : 0.6, thick: Math.max(0.012, R * thickK * 0.25), worn, glow: 0, swell: 0, phase: k, sway: 0, breath: 0.6, shy: 0.7, pace: 0.45, bone: -1 });
     const cols = kind === 'tails' || kind === 'ear' ? 34 : 60, rows = kind === 'tails' || kind === 'ear' ? 44 : 84;
     w.grid(cols, rows, [R * 3, R], (u, v, out) => { top((u - 0.5) * 2 * fan, 0.02 + 0.98 * v, out); }, false, (ink, u, v) => {
-      const a = (u - 0.5) * 2 * fan, f = v + 0.02 * wob(a * 6, v * 5, k), z = f * zones;
+      const a = (u - 0.5) * 2 * fan, f = v + 0.045 * wob(a * 4, v * 3, k) + 0.012 * wob(a * 17, v * 11, k), z = f * zones;
       const band = 0.5 - 0.5 * Math.cos(z * TAU), fine = 0.5 - 0.5 * Math.cos(z * TAU * 2 + 1);
-      ink.colour.copy(A).lerp(B, ease(0.25, 0.8, band)).lerp(C, 0.6 * ease(0.55, 0.95, fine) + 0.35 * ease(0.35, 0, v)).lerp(edge, ease(0.86, 0.965, v)).multiplyScalar(dead * lerp(0.6, 1, ease(0, 0.2, v)));
+      ink.colour.copy(A).lerp(B, ease(0.25, 0.8, band)).lerp(C, 0.6 * ease(0.55, 0.95, fine) + 0.35 * ease(0.35, 0, v)).lerp(edge, ease(0.91, 0.98, v)).multiplyScalar(dead * lerp(0.6, 1, ease(0, 0.2, v)));
       if (kind === 'hoof') ink.gloss = 0.2 + 0.6 * ease(0.5, 0.8, band);
       // Alternate zones are silk and felt.
       else if (kind !== 'ear') { ink.gloss = 0.1 + 0.38 * band; ink.fuzz = 0.75 * (1 - band); }

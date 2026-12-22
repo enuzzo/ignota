@@ -16,16 +16,17 @@ const LIVERIES = [
   { top: [0.78, 0.14, 92], under: [0.5, 0.1, 80], rim: [0.88, 0.12, 98], fruit: [0.62, 0.18, 48] },
   { top: [0.5, 0.06, 165], under: [0.2, 0.02, 100], rim: [0.76, 0.07, 160], fruit: [0.58, 0.21, 25] },
   { top: [0.42, 0.05, 60], under: [0.8, 0.04, 90], rim: [0.66, 0.07, 70], fruit: [0.25, 0.03, 40] },
-  { top: [0.83, 0.03, 200], under: [0.3, 0.03, 250], rim: [0.95, 0.015, 180], fruit: [0.36, 0.07, 330] },
+  { top: [0.74, 0.035, 200], under: [0.3, 0.03, 250], rim: [0.86, 0.02, 180], fruit: [0.36, 0.07, 330] },
   { top: [0.66, 0.16, 58], under: [0.45, 0.1, 50], rim: [0.8, 0.14, 75], fruit: [0.55, 0.19, 32] },
 ] as const;
 
 export const lichen: Builder = (s) => {
-  const P = s.genome.plan, L = s.pick('livery', LIVERIES), hue = 10 * s.s('hue');
+  const P = s.genome.plan, L = s.livery(LIVERIES), hue = 10 * s.s('hue');
   const c = (k: readonly number[]) => oklch(k[0], k[1], k[2] + hue);
   const top = c(L.top), under = c(L.under), rim = c(L.rim), fruit = c(L.fruit);
   const habit = s.pick('habit', ['leafy', 'goblets', 'antlers', 'beard', 'garden', 'discs'] as const);
   const seat = habit === 'beard' ? 'branch' : s.pick('seat', ['stone', 'branch', 'stone', 'branch'] as const);
+  const squat = s.pick('squat', [1, 0.38, 1, 0.65]);
   const rise = s.range('rise', 0.1, 0.45) * s.pick('slope', [-1, 1]), thickB = s.range('thickB', 0.1, 0.19), high = habit === 'beard' ? 0.95 : 0.36;
   const spine = [V(-1.7, high - rise * 1.5, -0.2), V(-0.5, high - rise * 0.35, 0.05), V(0.45, high + rise * 0.4, 0), V(1.7, high + rise * 1.5, -0.25)];
   const dome = V(s.range('sx', 0.55, 0.8), s.range('sy', 0.3, 0.6), s.range('sz', 0.5, 0.65));
@@ -125,7 +126,7 @@ export const lichen: Builder = (s) => {
       }
       if (habit === 'goblets' || habit === 'garden') for (let i = 0, n = habit === 'goblets' ? s.int('ng', 9, 17) : 6; i < n; i++) {
         const q = seatAt(0.75 * s.s('gt', i), s.range('gA', -0.25, 0.85, i));
-        goblet(w, q.p, q.n, s.range('gh', 0.16, 0.5, i) * lerp(0.8, 1.3, P.tall), s.range('gr', 0.05, 0.1, i) * lerp(0.85, 1.25, P.flare), i, pose);
+        goblet(w, q.p, q.n, s.range('gh', 0.16, 0.5, i) * squat * lerp(0.8, 1.3, P.tall), s.range('gr', 0.05, 0.1, i) / Math.sqrt(squat) * lerp(0.85, 1.25, P.flare), i, pose);
       }
       if (habit === 'antlers' || habit === 'garden') for (let i = 0, n = habit === 'antlers' ? s.int('na', 6, 9) : 3; i < n; i++) {
         const q = seatAt((habit === 'antlers' ? 0.55 : 0.8) * s.s('at', i), s.range('aA', -0.4, 0.7, i));

@@ -17,18 +17,20 @@ const LIVERIES = [
   { leaf: [0.56, 0.18, 28], vein: [0.8, 0.14, 75], edge: [0.35, 0.12, 15], leg: [0.32, 0.07, 20] },
   { leaf: [0.86, 0.07, 350], vein: [0.7, 0.16, 350], edge: [0.62, 0.19, 355], leg: [0.8, 0.08, 20] },
   { leaf: [0.5, 0.07, 170], vein: [0.76, 0.08, 165], edge: [0.7, 0.12, 60], leg: [0.28, 0.03, 180] },
+  { leaf: [0.82, 0.06, 80], vein: [0.78, 0.14, 0], edge: [0.6, 0.2, 350], leg: [0.7, 0.09, 350] },
+  { leaf: [0.55, 0.11, 200], vein: [0.85, 0.09, 180], edge: [0.42, 0.13, 290], leg: [0.4, 0.07, 230] },
   { leaf: [0.8, 0.13, 100], vein: [0.58, 0.14, 130], edge: [0.6, 0.15, 55], leg: [0.6, 0.1, 90] },
 ] as const;
 const FEELER = 5, SPINE = 6;
 
 export const walker: Builder = (s) => {
-  const P = s.genome.plan, L = s.pick('livery', LIVERIES), hue = 12 * s.s('hue');
+  const P = s.genome.plan, L = s.livery(LIVERIES), hue = 12 * s.s('hue');
   const c = (k: readonly number[]) => oklch(k[0], k[1], k[2] + hue);
   const leaf = c(L.leaf), vein = c(L.vein), edge = c(L.edge), leg = c(L.leg);
   const kind = s.pick('kind', ['leaf', 'twig', 'moss', 'flower', 'seed', 'leaf'] as const);
   const len = { leaf: 1.05, twig: 1.45, moss: 0.86, flower: 0.72, seed: 0.42 }[kind] * lerp(0.85, 1.2, P.size), wide = { leaf: s.range('wide', 0.26, 0.42), twig: 0.035, moss: 0.2, flower: 0.16, seed: 0.42 }[kind] * len;
   const legs = kind === 'seed' ? 8 : s.pick('legs', [6, 6, 8]), H = lerp(0.32, 0.6, P.tall) * (kind === 'seed' ? 1.15 : kind === 'twig' ? 0.7 : 1), reach = H * s.range('reach', 0.75, 1.15);
-  const A = Math.hypot(H, reach) * 0.72, Bn = Math.hypot(H, reach) * 0.9, thin = lerp(0.009, 0.016, P.size), thigh = s.range('thigh', 1.2, 2.6), leafy = s.chance('leafyLegs', kind === 'leaf' ? 0.8 : 0.25);
+  const A = Math.hypot(H, reach) * 0.72, Bn = Math.hypot(H, reach) * 0.9, thin = lerp(0.012, 0.02, P.size), thigh = s.range('thigh', 1.2, 2.6), leafy = s.chance('leafyLegs', kind === 'leaf' ? 0.8 : 0.25);
   const xAt = (t: number) => len * (0.5 - t), B = SPINE - 0.001, legBase = SPINE + 1, feelBase = legBase + legs * 2, feel = len * s.range('feel', 0.45, 1.3) + 0.15;
   const homes = Array.from({ length: legs }, (_, i) => {
     const row = Math.floor(i / 2), rows = legs / 2, side = i % 2 ? 1 : -1, t = kind === 'seed' ? 0.3 + 0.4 * row / (rows - 1) : 0.16 + 0.42 * row / (rows - 1), fan = lerp(0.95, -0.95, row / (rows - 1));
@@ -43,7 +45,7 @@ export const walker: Builder = (s) => {
     // The trunk under the disguise.
     const trunk = (r: number, tone = leg) => { w.set({ colour: tone, layer: 'bark', repeat: 0.2, grain: 0.9, gloss: 0.3, thick: 0.04, worn: 0 }); w.tube([V(len * 0.5, 0, 0), V(len * 0.15, 0.012, 0), V(-len * 0.2, 0, 0), V(-len * 0.5, 0.01, 0)], (t) => r * (0.7 + 0.5 * Math.sin(Math.PI * clamp01(0.1 + 0.8 * t))) * (1 + 0.22 * Math.exp(-(((t - 0.09) * 30) ** 2)) - 0.2 * Math.exp(-(((t - 0.17) * 30) ** 2))), { rows: 60, radial: 14, lump: (u, t) => (kind === 'twig' ? 0.16 * wob(u * 7, t * 30, 3) + 0.25 * Math.exp(-((((t * 6) % 1) - 0.5) ** 2) * 60) : 0), dye: (ink, _u, _v, o) => { ink.bone = inBody(o); } }); };
     if (kind === 'leaf') {
-      trunk(0.028);
+      trunk(0.038);
       const lobes = s.pick('lobes', [0, 5, 9]), tail = s.range('tail', 0.02, 0.35);
       w.set({ colour: leaf, layer: 'vein', repeat: len * 0.42, grain: 1.1, gloss: 0.45, thick: 0.009, worn: eaten ? 0.5 : 0 });
       const pts = [V(len * 0.47, 0.03, 0), V(len * 0.15, 0.065, 0), V(-len * 0.25, 0.05 + 0.03 * pose, 0), V(-len * (0.5 + tail), 0.0 + 0.1 * pose, 0)];
@@ -63,12 +65,12 @@ export const walker: Builder = (s) => {
       for (let i = 0; i < 9; i++) { const t = 0.2 + 0.65 * s.u('ct', i), a = 0.9 * s.s('ca', i), r = wide * 0.8, z = len * s.range('cz', 0.03, 0.065, i); p.set(xAt(t), 0.03 + Math.cos(a) * r * 0.75, Math.sin(a) * r); w.set({ bone: t * B, colour: vein, layer: 'thallus', repeat: 0.1, grain: 0.9, gloss: 0.2, fuzz: 0.2, sway: 0 }); w.turn(p, V(0, 1, Math.sin(a) * 0.6), [[z * 0.25, 0], [z * 0.2, z * 1.1], [z * 0.75, z * 2], [z * 0.85, z * 2.1], [z * 0.5, z * 1.8], [0.001, z * 1.6]], { rows: 16, radial: 14, dye: (ink, _u, v) => { ink.colour.lerp(edge, ease(0.7, 0.78, v)); } }); }
     } else if (kind === 'flower') {
       trunk(0.03, leaf);
-      const whorls = 3;
-      for (let k = 0; k < whorls; k++) for (let i = 0; i < 7; i++) {
-        const a = (i + k * 0.5) / 7 * TAU, d = V(-0.55 - 0.25 * k + 0.25 * pose, Math.cos(a), Math.sin(a) * 1.15).normalize(), at = V(-len * (0.02 + 0.13 * k), 0.02, 0), l = len * (0.52 - 0.07 * k) * s.range('pl', 0.85, 1.1, i + k * 9);
+      const whorls = s.int('whorls', 2, 4), per = s.int('per', 5, 9), broad = s.range('broad', 0.15, 0.42), blown = s.range('blown', 0.1, 0.75), petal = s.pick('petal', [leaf, vein, edge]), throat = petal === edge ? vein : edge;
+      for (let k = 0; k < whorls; k++) for (let i = 0; i < per; i++) {
+        const a = (i + k * 0.5) / per * TAU, d = V(-blown - 0.25 * k + 0.25 * pose, Math.cos(a), Math.sin(a) * 1.15).normalize(), at = V(-len * (0.02 + 0.13 * k), 0.02, 0), l = len * (0.52 - 0.07 * k) * s.range('pl', 0.85, 1.1, i + k * 9);
         if (Math.cos(a) < -0.72) continue;
-        w.set({ bone: inBody(at), colour: leaf, layer: 'vein', repeat: 0.24, grain: 0.7, gloss: 0.35, fuzz: 0.25, thick: 0.007, worn: s.chance('petalHole', 0.12, i + k * 9) ? 0.5 : 0, phase: i * 0.4 });
-        blade(w, [at, at.clone().addScaledVector(d, l * 0.5).add(V(l * 0.12, 0, 0)), at.clone().addScaledVector(d, l).add(V(-l * 0.18, 0, 0))], V(1, 0.2, 0), (v) => l * 0.3 * Math.sin(Math.PI * clamp01(0.06 + 0.82 * v)) ** 0.8, { columns: 12, rows: 20, cup: () => 0.3 + 0.4 * pose, ruffle: 0.14, salt: i + k * 7, dye: (ink, u, v) => { ink.colour.lerp(edge, 0.75 * ease(0.45, 0, v) + 0.5 * ease(0.8, 1, v)).lerp(vein, 0.4 * Math.exp(-(((u - 0.5) * 12) ** 2))); } });
+        w.set({ bone: inBody(at), colour: petal, layer: 'vein', repeat: 0.24, grain: 0.7, gloss: 0.35, fuzz: 0.25, thick: 0.007, worn: s.chance('petalHole', 0.12, i + k * 9) ? 0.5 : 0, phase: i * 0.4 });
+        blade(w, [at, at.clone().addScaledVector(d, l * 0.5).add(V(l * 0.12, 0, 0)), at.clone().addScaledVector(d, l).add(V(-l * 0.18, 0, 0))], V(1, 0.2, 0), (v) => l * broad * Math.sin(Math.PI * clamp01(0.06 + 0.82 * v)) ** 0.8, { columns: 12, rows: 20, cup: () => 0.3 + 0.4 * pose, ruffle: 0.14, salt: i + k * 7, dye: (ink, u, v) => { ink.colour.lerp(throat, 0.8 * ease(0.45, 0, v) + 0.45 * ease(0.8, 1, v)).lerp(leaf, 0.4 * Math.exp(-(((u - 0.5) * 12) ** 2))); } });
       }
       for (let i = 0; i < 16; i++) { const a = i * 2.4, d = V(0.9, 0.55 * Math.cos(a) + 0.3, 0.55 * Math.sin(a)).normalize(), at = V(len * 0.02, 0.03, 0), l = len * s.range('st', 0.2, 0.34, i); w.set({ bone: inBody(at), colour: vein, layer: 'wax', grain: 0, gloss: 0.5, thick: 0.004, worn: 0 }); w.hair(at, d, l, 0.005, V(0, 0.02, 0)); w.set({ colour: edge }); w.ball(at.clone().addScaledVector(d, l).add(V(0, 0.02, 0)), 0.011, { detail: 4 }); }
     } else {
@@ -105,7 +107,7 @@ export const walker: Builder = (s) => {
     }
     w.set({ bone: -1, breath: 0, shy: 0 });
     for (let i = 0; i < 8; i++) { const a = i * 2.4, r = lerp(0.3, 1.5, s.u('sr', i)), z = s.range('sz', 0.05, 0.16, i); w.set({ colour: s.pick('rc', [oklch(0.5, 0.02, 250), oklch(0.55, 0.03, 70), oklch(0.42, 0.04, 140)], i), layer: 'stone', repeat: 0.3, grain: 0.9, gloss: 0.3, fuzz: 0, thick: 0.2 }); stone(w, V(Math.cos(a) * r, 0, Math.sin(a) * r), V(z, z * 0.5, z * 0.8), i * 2.7, 14); }
-    const rx = Math.max(len * 0.5 + 0.12, reach * 0.95);
+    const rx = Math.max(len * 0.5 + 0.26, reach * 1.05);
     for (let i = 0; i < 16; i++) { const a = i / 16 * TAU; w.outline.push(V(Math.cos(a) * rx, 0, Math.sin(a) * rx), V(Math.cos(a) * rx * 0.8, H * 1.4 + (kind === 'flower' ? len * 0.25 : 0), Math.sin(a) * rx * 0.8)); }
   };
 
@@ -170,8 +172,8 @@ export const walker: Builder = (s) => {
       focus.copy(at).addScaledVector(X, len * 0.3);
     },
     skin: leaf, inner: vein, focus,
-    place: s.pick('place', { leaf: ['rain', 'glade', 'dawn'], twig: ['birch', 'desert', 'alp'], moss: ['rain', 'birch', 'overcast'], flower: ['dawn', 'overcast', 'glade'], seed: ['birch', 'cave', 'desert'] }[kind] as ('rain')[]),
+    place: s.pick('place', { leaf: ['birch', 'overcast', 'dawn', 'alp'], twig: ['birch', 'desert', 'alp'], moss: ['alp', 'rain', 'cave'], flower: ['dawn', 'desert', 'night'], seed: ['birch', 'cave', 'desert'] }[kind] as ('rain')[]),
     carpet: { shoots: 5000, height: 0.032, setae: 8 },
-    view: V(0.25 * s.s('viewX'), s.range('view', 0.3, 0.75), 1),
+    view: V(0.25 * s.s('viewX'), s.range('view', 0.12, 0.5), 1),
   };
 };
