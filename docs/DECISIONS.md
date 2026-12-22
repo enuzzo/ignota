@@ -627,6 +627,9 @@ archive checksum. Any scan failure or finding stops the deployment.
   the page underneath. It works the same on a specimen, a tank and the gallery. For the modal gallery
   the loader joins the top layer as a popover. The lights wait for the first painted frame of the
   handover, so a stall in the first WebGL2 frames cannot separate the two halves of the gesture.
+- `reveal()` waits for eight frames in a row on time, at most three seconds. On a cold visit the first
+  WebGPU frames compile pipelines and froze the handover for up to 0.8 s on the tanks. Now 12 cold
+  launches out of 12 (specimen, Ryuboku, reef, both backends) give 49 frames in 820 ms, 17 ms at worst.
 - The opacity transition of `#stage` is gone: the loader alone reveals the picture.
 - Discarded after building them: an egg with a heartbeat (birth symbolism again, like the helix) and
   a wake in bioluminescent plankton (needs several seconds to read, most loads are shorter).
