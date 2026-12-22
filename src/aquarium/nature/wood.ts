@@ -346,7 +346,9 @@ export function driftwood(relief: Relief) {
   const glint = n.dot(half).max(0).pow(38).mul(0.039).mul(inner.b).mul(coarse.b.add(0.35));
   const base = rot.mul(fibre).mul(attr.z.pow(1.74)).add(glint);
   const mat = new MeshBasicNodeMaterial({ side: DoubleSide });
-  mat.colorNode = daylight(base, attr.w.mul(0.43).add(0.62), sky, 0.51);
+  // At night the bark keeps a violet cast that sets it apart from water and leaves.
+  const lit = night ? base.mul(1.25).add(vec3(0.05, 0.03, 0.075).mul(split.mul(0.8).add(0.35).max(0.1)).mul(attr.z)) : base;
+  mat.colorNode = daylight(lit, attr.w.mul(0.43).add(0.62), sky, 0.51);
   if (night) {
     const sap = smoothstep(.67,.92,warp).mul(smoothstep(.42,.76,stains.r)).mul(attr.z);
     mat.colorNode = (mat.colorNode as N).add(colonyLight(sap, vec3(.09,1.25,.89)));

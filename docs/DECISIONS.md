@@ -724,3 +724,12 @@ archive checksum. Any scan failure or finding stops the deployment.
 - Lengthen the angelfish pectoral from 0.2 to 0.25 body lengths, about the length of the head.
 - The other 28 species are identical pixel by pixel in a stopped pose. The night tanks differ by no more than two shots of the same build.
 - M4 Max, 300 fish at 2304x1440 high and scale 1, Ryuboku, Nemea and Corallium on WebGPU and WebGL2: 60 mean fps, 0% late, 16.8 ms worst. M2 and physical mobile devices remain untested.
+
+### 2026-12-22 | Clearer planted tanks, readable night tanks, a room one can see
+
+- Iwagumi and Ryuboku lose and scatter 40% as much light per decimetre as in the first pass: stones, wood and fish at the back had turned milky. The lamp falloff keeps the depth. Sanzon was tried at 65% and went back: its dark stone parts from the dark water better with the haze. Corallium is unchanged.
+- In the Ignota tanks, outline wood, stone and leaves with light from the water, return light from the bed, lift dark pigments and give the wood a violet cast. The water had become brighter than what stood in it.
+- Wall and stand about twice as bright, with a seam between two doors. Still darker than the tank, version stamp and controls checked at 1280x800 and 390x844.
+- Draw the room as one surface with one material. As three meshes, the front of the stand was at times drawn with the colour of the wall when pages loaded under heavy load: 3 loads of 50 before, 0 of 50 after.
+- M4 Max, 300 fish, high, uncapped frame interval at 2304x1440, before and after, WebGPU then WebGL2: Nemea 5.09 to 5.18 and 6.94 to 7.12 ms, Selene 5.07 to 5.31 and 6.54 to 6.74, Vespera 5.01 to 5.09 and 6.38 to 6.50, Ryuboku 5.07 to 5.14 and 6.91 to 7.05, Iwagumi 4.91 to 4.90 and 6.40 to 6.38, Corallium 4.67 to 4.53 and 5.91 to 5.92. Compare within a pair only: the whole run was slower than the previous one. Paced at 60 Hz after the change, Nemea, Ryuboku and Corallium on both backends: 60 mean fps, 0% late, 16.8 ms worst.
+- M2 and physical mobile devices remain untested.

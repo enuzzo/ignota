@@ -126,7 +126,9 @@ One lamp lights everything. `lamp.ts` describes a row of lights above the tank: 
 
 Water is resolved once per pixel, after the scene, in `medium.ts`. The line of sight is clipped to the water box, then the picture loses light by wavelength along that length and gains the light the water sends to the lens. The lit part samples lamp, shade and caustics along the ray, so shafts and shadows show in the haze. Overlapping grass costs nothing extra. Each tank has its own loss, glow and shaft contrast. Inside the water the older fog on the materials takes over.
 
-A lens also spreads a little light: 7% of the frame returns from a blur at one eighth of the resolution. Outside the tank `room.ts` adds a wall and a stand that show only the light the tank gives away.
+A lens also spreads a little light: 7% of the frame returns from a blur at one eighth of the resolution. Outside the tank `room.ts` adds a wall and a two-door stand that show only the light the tank gives away, always darker than the tank. They are one surface with one material.
+
+In the Ignota tanks `daylight.ts` also outlines wood, stone and leaves with light from the water behind them and returns some light from the bed to their undersides. Dark pigments are lifted a little, and the wood keeps a violet cast that sets it apart from blue water and green leaves.
 
 | Tier | Steps through the water | Lens veil |
 | --- | --- | --- |

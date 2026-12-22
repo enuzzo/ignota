@@ -1,6 +1,6 @@
 import { night } from './nocturne';
 import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping } from 'three/webgpu';
-import { float, positionWorld, texture, vec3 } from 'three/tsl';
+import { cameraPosition, float, normalWorld, normalize, positionWorld, texture, vec3 } from 'three/tsl';
 import type { N } from '../../tsl';
 import { lamp } from '../light';
 import { irradiance } from '../irradiance';
@@ -76,7 +76,17 @@ export function daylight(colour: N, sky: N, incidence: N, caustic = 0.48): N {
     const spot = p.x.sub(p.y.mul(0.42)).sub(night === 'ryuboku' ? 1.04 : 0).mul(0.49).pow2().negate().exp();
     colour = vec3(colour.r.mul(0.93).add(colour.b.mul(0.34)), colour.g.mul(0.81),
       colour.b.mul(0.61).add(colour.g.mul(night === 'sanzon' ? 0.74 : 0.33)).add(colour.r.mul(0.27)))
-      .mul(spot.mul(0.76).add(0.94));
+      .mul(spot.mul(0.76).add(0.94))
+      .max(0)
+      .pow(night === 'sanzon' ? 0.95 : 0.87);
+    // The lit water stands behind and around everything. It outlines wood and
+    // leaves, and the bed returns some of it to the undersides.
+    const n: N = normalWorld;
+    const turn = normalize((cameraPosition as N).sub(p)).dot(n).abs().oneMinus();
+    const rim = turn.pow(3).mul(n.y.mul(0.35).add(0.65)).mul(exposure.mul(0.6).add(0.4));
+    const bounce = n.y.mul(-0.5).add(0.5).mul(p.y.mul(-0.16).add(0.55));
+    const glow = vec3(0.07, 0.2, 0.34).mul(rim).add(vec3(0.2, 0.3, 0.36).mul(bounce).mul(colour));
+    return colour.mul(cast).add(glow.mul(beam.mul(0.5).add(0.5))).mul(lamp);
   }
   return colour.mul(cast).mul(lamp);
 }

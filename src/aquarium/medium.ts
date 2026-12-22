@@ -25,8 +25,8 @@ interface Water {
   shafts: number;
 }
 const waters: Record<Layout, Water> = {
-  iwagumi: { loss: [0.05, 0.034, 0.03], glow: [0.72, 0.86, 0.93], shafts: 0.3 },
-  ryuboku: { loss: [0.052, 0.034, 0.04], glow: [0.66, 0.8, 0.7], shafts: 0.3 },
+  iwagumi: { loss: [0.02, 0.0136, 0.012], glow: [0.72, 0.86, 0.93], shafts: 0.3 },
+  ryuboku: { loss: [0.0208, 0.0136, 0.016], glow: [0.66, 0.8, 0.7], shafts: 0.3 },
   sanzon: { loss: [0.085, 0.058, 0.062], glow: [0.05, 0.13, 0.12], shafts: 0.55 },
   reef: { loss: [0.12, 0.06, 0.044], glow: [0.012, 0.17, 0.36], shafts: 0.85 },
 };
