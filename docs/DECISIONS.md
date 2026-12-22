@@ -835,3 +835,11 @@ archive checksum. Any scan failure or finding stops the deployment.
 
 - Every animal has a portrait rendered by this engine, not a photograph or a drawing: what one taps is what will swim. Clear ground in linear light, because a picture cut from a coloured ground keeps a halo. WebP at roughly 20 to 35 KiB, the lace fins of the guppy and the mandarin a little more.
 - Two plate defects showed at this size and are mended in the landmarks: the pelvic threads of the angelfish and the honey gourami broke where the mesh left the painted thread, and the clear hem of the clownfish goes from 0.3 to 0.12.
+
+### 2026-12-22 | The sound of the tanks
+
+- 2026-12-22: the water is synthesised bubble by bubble (`src/aquarium/sound.ts`): each rings at the Minnaert pitch of its radius, with the damping of a real one and a climb in pitch, about a seventh on average, that levels off. Filtered noise alone was discarded, because it is what a tap or a shower sounds like; it stays only as a low murmur under the bubbles. Nothing is recorded and nothing loops.
+- 2026-12-22: it runs in an audio worklet, 0.6 to 1 per cent of one core of an M4 Max and none of the drawing thread. The worklet is the text of one pure function, so Node renders exactly the samples the browser plays (checked, no difference in Chromium and WebKit). Over plain http, where worklets do not exist, the same function runs in a script processor: development on a phone only.
+- 2026-12-22: `node tools/sound.mjs [out] [seconds]` writes the files and fails on clipping, clicks, hiss, noise-like steadiness, wrong loudness or a repeat. The repeat test finds a 20 second loop at 0.85, and the tanks stay under 0.06 over four minutes.
+- 2026-12-22: three characters: planted, reef, Ignota (also Galene). The first touch starts the sound unless it was turned off; a touch on `[data-sound]` is left to the button, or the first tap on it would start the water and stop it at once.
+- 2026-12-22: chosen by measurement, not by ear. The owner still has to listen.
