@@ -60,6 +60,8 @@ uv run --with numpy --with scipy --with pillow python tools/specimen.py refs/pes
 
 `pectoral.glass` in the landmarks (tint r, g, b and strength) marks a fin that is clear in life, as in the angelfish and the chromis. Its film quietens the scales behind it; rays, leading edge and margin stand on that and catch the lamp. Species without it compile to the same shader as before.
 
+`hem` is how much of a pale fin hem stays visible: clear in life, it reads as an outline at tank distance when it is opaque. `vary` (1 by default) widens the spread of tone between animals, for plain species that live in shoals.
+
 ## Reproduction
 
 The fish panel selects a community or one species. The atlas opens a single tracked animal. Use `?aquarium&scape=ryuboku&species=hatchet&fish=1&follow=1` for a surface pass, `?aquarium&scape=reef&species=chromis&fish=96` for a marine school. The [swimming notes](AQUARIUM-SWIMMING.md) distinguish observations from animation choices.

@@ -81,7 +81,11 @@ export function pelt(material: MeshBasicNodeMaterial, id: string, plate: Plate, 
       const stain = smoothstep(0.18, 0.5, top.sub(low).div(top.max(0.02)));
       albedo.assign(mix(albedo, hybrid.dye.mul(albedo).max(0), stain));
     }
-    albedo.assign(albedo.mul(traits.y.sub(0.5).mul(0.24).add(1)));
+    // No two animals share a tone. In a shoal of one plain colour this is what tells them apart.
+    const vary = plate.vary ?? 1, cast = traits.z.sub(0.5).mul(vary);
+    const tone = traits.y.sub(0.5).mul(0.24 + 0.1 * vary).add(1);
+    albedo.assign(albedo.mul(tone)
+      .mul(vec3(cast.mul(0.1).add(1), cast.mul(0.05).add(1), cast.mul(-0.16).add(1))));
 
     // Pale rays and a pale margin on a duskier membrane.
     const ribs = smoothstep(0.3, 0.8, surface.b).max(smoothstep(0.86, 0.95, film).mul(0.6));
@@ -92,23 +96,37 @@ export function pelt(material: MeshBasicNodeMaterial, id: string, plate: Plate, 
     const crystal = smoothstep(0.05, 0.62, albedo.b.max(albedo.g.mul(0.72))).mul(body).mul(1 - (plate.matte ?? 0)).toVar();
     const hue = albedo.div(albedo.r.max(albedo.g).max(albedo.b).max(0.04));
     const water: N = positionWorld;
-    const shade = (canopy(water) as N).mul(0.72).add(0.28);
-    const glow = shimmer(water).mul(0.62).add(0.8).mul(shade);
+    const open = (canopy(water) as N).toVar();
+    const shade = open.mul(0.72).add(0.28);
+    const fall = shimmer(water).toVar();
+    const glow = fall.mul(0.62).add(0.8).mul(shade).toVar();
 
-    const wrap = vec3(0.52, 0.34, 0.27);
-    const sun = (n: N): N => n.dot(vec3(-0.27, 0.83, 0.49)).add(wrap).div(wrap.add(1)).max(0);
+    // The bars hang overhead, so a flank gets less than a back and a belly gets only what the
+    // bed returns. Diffuse light obeys the same shade and falloff as in the scenery.
+    const wrap = vec3(0.42, 0.29, 0.23);
+    const sun = (n: N): N => {
+      const s = n.dot(vec3(-0.27, 0.87, 0.41)).add(wrap).div(wrap.add(1)).max(0);
+      return s.mul(s.mul(0.22).add(0.78));
+    };
+    const ambient = open.mul(0.55).add(0.45).mul(fall.mul(0.5).add(0.84)).toVar();
+    const bounce = water.y.add(2.1).max(0).mul(-0.9).exp().mul(0.17).add(0.09);
     const sky = (n: N): N => {
       const up = n.y.mul(0.5).add(0.5);
-      return mix((lamp as N).mul(vec3(0.2, 0.2, 0.17)), (lamp as N).mul(0.44).add((sea as N).mul(0.12)), up);
+      return mix((lamp as N).mul(vec3(1, 0.97, 0.86)).mul(bounce), (lamp as N).mul(0.44).add((sea as N).mul(0.12)), up).mul(ambient);
     };
-    const lit = (n: N): N => (lamp as N).mul(sun(n)).mul(glow).mul(1.28).add(sky(n));
-    const through = lit(normal).add(lit(normal.negate())).mul(0.5).add((lamp as N).mul(glow).mul(0.16));
+    const lit = (n: N): N => (lamp as N).mul(sun(n)).mul(glow).mul(1.5).add(sky(n));
+    // Light also travels inside the flesh, so the whole trunk shades as one round volume,
+    // even where the flank itself is flat.
+    const form = normal.add(vec3(0, along.y.mul(0.8).mul((web as N).oneMinus()), 0)).normalize().toVar();
+    const volume = mix(float(0.44), float(1.3), smoothstep(-0.85, 0.85, form.y));
+    const front = lit(form).toVar();
+    const through = front.add(lit(normal.negate())).mul(0.5).add((lamp as N).mul(glow).mul(0.1));
     // Creases: around the orbit, under the gill cover and beneath the belly.
     const orbit = smoothstep(0.0, 0.26, socket.sub(1.05).abs()).mul(0.3).add(0.7);
     const gill = float(1).sub(smoothstep(0, 0.011, organ.x.sub(0.002).abs()).oneMinus().mul(0.3)
       .mul(smoothstep(0.95, 0.55, along.y.abs())));
     const crease = mix(float(1), orbit.mul(gill), body);
-    const flesh = albedo.mul(mix(lit(normal), through, web)).mul(crease).mul(body.mul(-0.2 * (plate.matte ?? 0)).add(1));
+    const flesh = albedo.mul(mix(front, through, web)).mul(crease).mul(body.mul(-0.2 * (plate.matte ?? 0)).add(1));
 
     const ray: N = reflect(toEye.negate(), normal);
     const gleam = surroundings(ray.y, float(0.2)).mul(shade);
@@ -122,7 +140,7 @@ export function pelt(material: MeshBasicNodeMaterial, id: string, plate: Plate, 
     const lean: N = mix(base, normal, float(0.55));
     const stack = lean.normalize().dot(half).max(0);
     const flash = smoothstep(0.42, 0.98, stack.add(sin(traits.w.mul(6.3).add(flat.x.mul(9))).mul(0.05)));
-    const plume = mirror.mul(0.4).add(mix(film0, vec3(1), flash.mul(flash).mul(0.42)).mul(lamp as N).mul(glow).mul(flash.mul(0.6)));
+    const plume = mirror.mul(0.4).add(mix(film0, vec3(1), flash.mul(flash).mul(0.42)).mul(lamp as N).mul(glow).mul(flash.mul(0.6))).mul(volume).mul(tone);
     const coat = mix(flesh, flesh.mul(0.46).add(plume), crystal.mul(0.8));
     // One wet layer of mucus lies over all the scales, so its shine ignores them.
     const slick: N = reflect(toEye.negate(), base);

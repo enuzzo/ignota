@@ -2,6 +2,7 @@
 "veil": 0.3,
 "web": [0.95, 1.25, 1.4],
 "matte": 0.35,
+"vary": 2.4,
 "body": [0.55, 0.9, 0.95],
 "image": "chromis-1",
 "key": "red",

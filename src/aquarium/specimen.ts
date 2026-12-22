@@ -13,6 +13,7 @@ export interface Plate {
   eye: [u: number, y: number, radius: number];
   gill: number;
   matte?: number; // share of the skin that is pigment without mirrors, 0 to 1
+  vary?: number; // spread of tone between animals of a plain species, 1 by default
   at: number[];
   upper: number[];
   lower: number[];

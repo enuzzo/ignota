@@ -189,6 +189,13 @@ for name in ids:
     reach = nd.distance_transform_edt(alpha < .5) <= gap
     span = nd.gaussian_filter((nd.distance_transform_edt(reach) > gap + 1).astype(np.float32), 1.5)
     cover = np.maximum(alpha, span * spec.get('veil', .12))
+    def clear(rgb, mask, depth):
+        # The hem beyond the last dark band is clear in life. Painted white, it reads as an outline.
+        rim = np.clip((depth - nd.distance_transform_edt(mask > .3)) / 8, 0, 1)
+        chroma = (rgb.max(-1) - rgb.min(-1)) / np.maximum(rgb.max(-1), .05)
+        pale = np.clip((rgb @ np.array([.3, .59, .11], np.float32) - .3) * 5, 0, 1) * np.clip((.5 - chroma) * 5, 0, 1)
+        return mask * (1 - nd.gaussian_filter(rim * pale, 1.2) * (1 - spec['hem']))
+    if 'hem' in spec: cover = np.where(inside, cover, clear(skin, cover, 46)).astype(np.float32)
 
     # The pectoral fin hid the flank, so it was photographed apart. Find it a free corner.
     p = spec['pectoral']; q = p['cell']
@@ -214,6 +221,7 @@ for name in ids:
     (oy, ox), s, w, h = place
     cell = bleed(fc, fa > .3)
     small = lambda v: np.asarray(Image.fromarray((np.clip(v, 0, 1) * 255).astype(np.uint8)).crop((l, t, r, b)).resize((w, h), Image.LANCZOS), np.float32) / 255
+    if 'hem' in spec: fa = clear(cell, fa, 46)
     tile = small(cell); ta = small(fa); tx, ty = slopes(tile, 1)
     at = (slice(oy, oy + h), slice(ox, ox + w))
     skin[at] = tile; cover[at] = ta; gx[at] = tx; gy[at] = ty
@@ -234,7 +242,7 @@ for name in ids:
     rib = lambda v: [f(c) for i, c in enumerate(v) for f in [(X, Y)[i % 2]]]
     ex, ey, er = spec['eye']
     data = {
-        'unit': R(unit), 'snout': [sx, axis], 'eye': [X(ex), Y(ey), R(er / unit)], 'gill': X(spec['gill']), **({'matte': spec['matte']} if 'matte' in spec else {}),
+        'unit': R(unit), 'snout': [sx, axis], 'eye': [X(ex), Y(ey), R(er / unit)], 'gill': X(spec['gill']), **{k: spec[k] for k in ('matte', 'vary') if k in spec},
         'at': [R(v) for v in stations], 'upper': [Y(v) for v in upper], 'lower': [Y(v) for v in lower],
         'dorsal': [[rib(v) for v in ribs] for ribs in spec['dorsal']],
         **{k: [rib(v) for v in ribs] for k, ribs in fins.items()},
