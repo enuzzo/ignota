@@ -28,6 +28,7 @@ export interface Plate {
     length: number;
     at: number;
     rays: [angle: number, length: number][];
+    glass?: [r: number, g: number, b: number, veil: number]; // a clear fin: tint and strength of its film
   };
 }
 

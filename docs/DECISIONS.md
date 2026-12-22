@@ -716,3 +716,11 @@ archive checksum. Any scan failure or finding stops the deployment.
 - Pods chose their places without seeing one another and all took the same corner: up to 78% of the fish began in the right third. They now avoid places that are already full, the largest shoal first. Hatchetfish hang in small companies at their own depths, clownfish stay at fixed dens on the reef, shoals have a core and stragglers. See [Who lives where](AQUARIUM-SCHOOLS.md#who-lives-where-2026-12-22).
 - Keep the weight on real journeys for big shoals. With less of it they stayed put and never swam aligned, which the motion check caught.
 - M4 Max, 300 fish at 2304x1440 high and scale 1, Ryuboku, Nemea and Corallium on WebGPU and WebGL2: 60 mean fps, 0% late, 16.8 ms worst with the change. The machine was busy (screen sharing): the base lost resolution or frames in some runs and matched in others, so read this as no loss, not as a gain. CPU step at 300 fish in the motion check: 1.67 to 1.77 ms in Ryuboku, 2.50 to 2.76 ms in Corallium. M2 and physical mobile devices remain untested.
+
+### 2026-12-22 | Clear pectorals
+
+- The angelfish and the chromis have pectorals like glass. Pale rays on a silver flank disappeared, so a faint dusky film now lies behind bright rays, a thick leading edge and a thin margin, and flashes when the stroke turns it to the lamp.
+- Discarded: dark rays without a film. They were lost among the scales.
+- Lengthen the angelfish pectoral from 0.2 to 0.25 body lengths, about the length of the head.
+- The other 28 species are identical pixel by pixel in a stopped pose. The night tanks differ by no more than two shots of the same build.
+- M4 Max, 300 fish at 2304x1440 high and scale 1, Ryuboku, Nemea and Corallium on WebGPU and WebGL2: 60 mean fps, 0% late, 16.8 ms worst. M2 and physical mobile devices remain untested.

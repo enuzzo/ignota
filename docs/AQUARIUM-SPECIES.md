@@ -58,6 +58,8 @@ A plate is a 1536x1024 lateral picture of one animal, head to the right, fins er
 uv run --with numpy --with scipy --with pillow python tools/specimen.py refs/pesci angel --check /tmp/check
 ```
 
+`pectoral.glass` in the landmarks (tint r, g, b and strength) marks a fin that is clear in life, as in the angelfish and the chromis. Its film quietens the scales behind it; rays, leading edge and margin stand on that and catch the lamp. Species without it compile to the same shader as before.
+
 ## Reproduction
 
 The fish panel selects a community or one species. The atlas opens a single tracked animal. Use `?aquarium&scape=ryuboku&species=hatchet&fish=1&follow=1` for a surface pass, `?aquarium&scape=reef&species=chromis&fish=96` for a marine school. The [swimming notes](AQUARIUM-SWIMMING.md) distinguish observations from animation choices.

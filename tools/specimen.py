@@ -239,7 +239,7 @@ for name in ids:
         'dorsal': [[rib(v) for v in ribs] for ribs in spec['dorsal']],
         **{k: [rib(v) for v in ribs] for k, ribs in fins.items()},
         'pectoral': {'base': [R(basePx[0] / W), R(basePx[1] / H)], 'half': R(half / longest),
-                     'reach': R(longest * s), 'length': p['length'], 'at': p['at'],
+                     'reach': R(longest * s), 'length': p['length'], 'at': p['at'], **({'glass': p['glass']} if 'glass' in p else {}),
                      'rays': [[R(q), R(v / longest)] for q, v in rays]},
     }
     (root / f'src/aquarium/specimens/{name}.json').write_text(json.dumps(data, separators=(',', ':')) + '\n')

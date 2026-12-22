@@ -44,7 +44,14 @@ export function pelt(material: MeshBasicNodeMaterial, id: string, plate: Plate, 
   // Side on, an open pectoral lies over a flank of its own colour. Its membrane must dim what
   // is behind it, or the fin vanishes.
   const paddle = region(5);
-  material.opacityNode = mix(float(1), smoothstep(0.02, mix(float(0.86), float(0.5), paddle), surface.b).mul(0.985), web);
+  let cover: N = smoothstep(0.02, mix(float(0.86), float(0.5), paddle), surface.b).mul(0.985);
+  // Some pectorals are clear as glass, and on a silver flank pale rays vanish too. The film then
+  // quietens the scales behind it, and the rays and the thick leading edge stand on that.
+  const { glass } = plate.pectoral;
+  const strut = smoothstep(film.mul(-0.2).add(0.42), film.mul(-0.26).add(0.8), surface.b), brow = smoothstep(0.085, 0.025, organ.x);
+  const hem = smoothstep(0.9, 0.97, film).mul(0.5);
+  if (glass) cover = mix(cover, strut.max(brow).max(hem).mul(1 - glass[3]).mul(0.92).add(glass[3]).mul(smoothstep(0, 0.1, surface.b)), paddle);
+  material.opacityNode = mix(float(1), cover, web);
 
   // Empty water between the rays must not write depth, or the backdrop turns sharp there.
   material.alphaTest = 0.09;
@@ -78,7 +85,8 @@ export function pelt(material: MeshBasicNodeMaterial, id: string, plate: Plate, 
 
     // Pale rays and a pale margin on a duskier membrane.
     const ribs = smoothstep(0.3, 0.8, surface.b).max(smoothstep(0.86, 0.95, film).mul(0.6));
-    albedo.assign(albedo.mul(mix(float(1), mix(float(0.5), float(1.22), ribs), paddle)));
+    if (glass) albedo.assign(mix(albedo, mix(vec3(glass[0], glass[1], glass[2]), albedo.mul(0.5).add(0.42), strut.max(brow).max(hem)), paddle));
+    else albedo.assign(albedo.mul(mix(float(1), mix(float(0.5), float(1.22), ribs), paddle)));
 
     // Structural colour is what reflects short wavelengths in a fish.
     const crystal = smoothstep(0.05, 0.62, albedo.b.max(albedo.g.mul(0.72))).mul(body).mul(1 - (plate.matte ?? 0)).toVar();
@@ -119,7 +127,9 @@ export function pelt(material: MeshBasicNodeMaterial, id: string, plate: Plate, 
     // One wet layer of mucus lies over all the scales, so its shine ignores them.
     const slick: N = reflect(toEye.negate(), base);
     const mucus = slick.dot(vec3(-0.27, 0.83, 0.49)).max(0).pow(7).mul(0.075).mul(body);
-    const wet = ray.dot(vec3(-0.27, 0.83, 0.49)).max(0).pow(26).mul(0.09).mul(crystal.mul(0.7).add(0.3)).mul(float(1).sub(eye)).add(mucus);
+    let wet: N = ray.dot(vec3(-0.27, 0.83, 0.49)).max(0).pow(26).mul(0.09).mul(crystal.mul(0.7).add(0.3)).mul(float(1).sub(eye)).add(mucus);
+    // A wet film flashes as one sheet when the stroke turns it to the lamp.
+    if (glass) wet = wet.add(lean.normalize().dot(half).abs().pow(18).mul(strut.mul(0.5).add(brow).add(0.16)).mul(0.9).mul(paddle));
     const rim = angle.pow(3).mul(0.09);
     const skin = coat.add((lamp as N).mul(glow).mul(wet)).add((sea as N).mul(rim).mul(float(1).sub(web)));
 
