@@ -188,8 +188,9 @@ function skin({ dark, pale, relief = 'crag', scale = 0.64, bump = 2.7, vein, fil
   let colour: N = mix(vec3(...dark), vec3(...pale), smoothstep(0.28, 0.72, wide.g.mul(0.6).add(fine.r.mul(0.4))));
   colour = colour.mul(smoothstep(0.02, 0.62, carved.r).mul(0.8).add(0.42)).mul(fine.r.mul(0.7).add(0.65)).mul(a.z.clamp(0.4, 1.3));
   if (vein) colour = mix(colour, vec3(...vein), smoothstep(0.12, 0.5, carved.g).mul(0.85));
-  if (crust) colour = mix(colour, vec3(...crust[0]).mul(fine.g.mul(1.1).add(0.45)).mul(carved.r.mul(0.7).add(0.5)), smoothstep(0.62 - 0.4 * crust[1], 0.72 - 0.34 * crust[1], wide.r.mul(0.75).add(fine.g.mul(0.25))).mul(0.9));
-  if (film) colour = mix(colour, vec3(...film[0]).mul(fine.r.mul(1.2).add(0.4)), smoothstep(0.9 - film[1], 1.2 - film[1], flat.y.mul(0.5).add(wide.g.mul(0.9))).mul(0.85));
+  if (crust) colour = mix(colour, mix(vec3(...crust[0]), vec3(...crust[0]).mul(vec3(0.95, 0.55, 1.5)), smoothstep(0.42, 0.6, wide.b)).mul(fine.g.mul(1.1).add(0.45)).mul(carved.r.mul(0.7).add(0.5)), smoothstep(0.62 - 0.4 * crust[1], 0.72 - 0.34 * crust[1], wide.r.mul(0.58).add(fine.g.mul(0.42))).mul(0.9));
+  // Algae and young moss keep to the crannies first, then close over the faces that look up.
+  if (film) colour = mix(colour, mix(vec3(...film[0]), vec3(...film[0]).mul(vec3(1.7, 1.45, 1.1)), fine.g).mul(fine.r.mul(1.5).add(0.25)).mul(carved.r.mul(0.6).add(0.6)), smoothstep(0.98 - film[1], 1.14 - film[1], flat.y.mul(0.5).add(wide.g.mul(0.55)).add(fine.b.mul(0.42)).sub(carved.r.sub(0.5).mul(0.16))).mul(0.88));
   // The light dies where a stone meets the ground.
   const contact = overhead ? 1 : smoothstep(-0.02, 0.36, site.y.add(fine.r.sub(0.5).mul(0.2))).mul(0.6).add(0.4);
   const shade = a.w.mul(0.72).add(overhead ? 0.5 : 0.36);

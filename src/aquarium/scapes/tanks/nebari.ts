@@ -8,7 +8,7 @@ const brook = path((z) => -1.75 + 0.55 * sin(z * 1.3 + 0.4) + 0.15 * z, 0.18, 1.
 export const scape: Scape = {
   id: 'nebari', name: 'Nebari', kind: 'fresh', water: lit(waters.green, [-2.2, 0.5, 1.5, 2.2, [0.3, 0.36, 0.16]]),
   bed: land([[2.6, -0.7, 0.75, 2.6, 1.9], [-4.9, -0.9, 0.5, 1.6, 1.7]], { edge: brook }), floor: { edge: brook, tint: [1.02, 0.95, 0.8] },
-  lawn: { grass: (x, z) => 0.8 * step(0.05, 0.5, brook(x, z)) * step(-0.8, 0.5, z), length: 0.8, coin: () => 0.5 },
+  lawn: { grass: (x, z) => 0.8 * step(0.05, 0.5, brook(x, z)) * step(-2.3, -1.2, z), length: 0.8, coin: () => 0.5 },
   people: { cardinal: 34, angel: 3, hatchet: 9, bristle: 3 },
   build(kit) {
     const y = (x: number, z: number) => kit.bed(x, z) - 0.12;

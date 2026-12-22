@@ -146,7 +146,7 @@ export class Anthozoa {
   }
 
   /** A gorgonian: branches seek the open water between them, all in one curtain across the current. */
-  fan(foot: Vector3, up: Vector3, height: number, turn = 0, { spread = 0.62, mesh = 0.066, thick = 1, polyp = 0.05 } = {}) {
+  fan(foot: Vector3, up: Vector3, height: number, turn = 0, { spread = 0.62, mesh = 0.056, thick = 1, polyp = 0.05 } = {}) {
     const id = this.colonies.length, d = mesh * 0.62, r = (i: number, k: number) => unitAt(this.key + 17 * id + 1, i, k), { x, y, z } = this.frame(up, turn);
     const targets: [number, number][] = [], wide = spread * height, wanted = Math.round((2.2 * wide * height) / (mesh * mesh));
     for (let i = 0; i < wanted; i++) {
@@ -185,13 +185,16 @@ export class Anthozoa {
       const bow = 0.11 * height * noise(nx[n] * 1.5 + id * 5, ny[n] * 1.3) + 0.02 * noise(nx[n] * 9, ny[n] * 9 + id) - 0.16 * nx[n] * nx[n] / height;
       return foot.clone().addScaledVector(x, nx[n]).addScaledVector(y, ny[n]).addScaledVector(z, bow);
     };
-    const radius = (n: number) => thick * (0.0125 + 0.0042 * load[n] ** 0.42), bend = (n: number) => 0.3 * (ny[n] / height) ** 2 * height, tone = 0.8 + 0.4 * r(1, 9), seats: Seat[] = [];
+    const radius = (n: number) => thick * (0.0115 + 0.0026 * load[n] ** 0.4), bend = (n: number) => 0.3 * (ny[n] / height) ** 2 * height, tone = 0.8 + 0.4 * r(1, 9), seats: Seat[] = [];
     for (let n = 1; n < nx.length; n++) {
       if (heir[parent[n]] === n && parent[n] !== 0) continue;
       const line = [parent[n]];
       for (let m = n; m > 0; m = heir[m]) line.push(m);
       const points = line.map(place);
-      this.cord(points, line.map((m, i) => (i === line.length - 1 ? 0.7 : 1) * radius(i ? m : n)), line.map(bend), 6, tone);
+      const radii = line.map((m, i) => (i === line.length - 1 ? 0.7 : 1) * radius(i ? m : n)), flex = line.map(bend);
+      // The holdfast goes into the rock and spreads there.
+      const base = parent[n] === 0;
+      this.cord(base ? [foot.clone().addScaledVector(y, -0.1).addScaledVector(z, -0.2), ...points] : points, base ? [radii[0] * 2.2, radii[0] * 1.5, ...radii.slice(1)] : radii, base ? [0, ...flex] : flex, base ? 10 : 6, tone);
       for (let i = 1; i < line.length; i++) for (let k = 0; k < 3; k++) {
         const s = seats.length, f = (k + r(s, 20)) / 3, a = s * 2.4 + r(s, 21), p = points[i - 1].clone().lerp(points[i], f), out = z.clone().multiplyScalar(cos(a)).addScaledVector(x, sin(a)), way = points[i].clone().sub(points[i - 1]).normalize();
         out.addScaledVector(way, -out.dot(way)).normalize();

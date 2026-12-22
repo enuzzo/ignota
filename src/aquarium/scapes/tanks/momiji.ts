@@ -8,7 +8,7 @@ const glade = path((z) => 1.0 + 0.5 * sin(z * 1.15 + 0.3) - 0.12 * z, 0.14, 1.5)
 export const scape: Scape = {
   id: 'momiji', name: 'Momiji', kind: 'fresh', water: lit(waters.white, [1.2, 0.2, 1.5, 1.8, [0.2, 0.2, 0.16]]),
   bed: land([[-3.6, -0.8, 0.45, 2.4, 1.7], [4.5, -0.8, 0.35, 1.7, 1.6]], { edge: glade }), floor: { edge: glade },
-  lawn: { grass: (x, z) => step(0, 0.35, glade(x, z)) * step(0.0, 0.8, z), length: 0.65 },
+  lawn: { grass: (x, z) => step(0, 0.35, glade(x, z)) * step(-2.3, -1.2, z), length: 0.65 },
   people: { cardinal: 30, rummy: 16, ram: 4 },
   build(kit) {
     const gold: [RGB, RGB] = [[0.16, 0.22, 0.03], [0.62, 0.42, 0.06]], red: [RGB, RGB] = [[0.17, 0.11, 0.03], [0.6, 0.085, 0.05]], rose: [RGB, RGB] = [[0.14, 0.16, 0.04], [0.58, 0.2, 0.13]], leaf: [RGB, RGB] = [[0.07, 0.19, 0.03], [0.26, 0.42, 0.07]], wine: [RGB, RGB] = [[0.12, 0.05, 0.04], [0.36, 0.035, 0.06]];
