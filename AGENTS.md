@@ -19,6 +19,7 @@ Every creature comes from a deterministic genome and has a shareable link.
 - `src/motion/`: wave field (one definition, compiled to TSL and CPU), gaits, behaviour.
 - `src/render/`: lens (physical camera), pipeline (passes), depth of field, grade, pacer.
 - `src/aquarium/`: the live tanks. `swimVertex.ts`, `gaits.ts` and `nature/stream.ts` are how a fish moves, `fish.ts` how it looks.
+  `feed.ts` is the food, `nature/appetite.ts` who goes for it (`docs/FEEDING.md`).
   Every fish has a plate in `specimens/`: `cast.ts` builds the body from it, `pelt.ts` lights it.
 - `src/flora/`: the land. `garden.ts` holds the first families (lantern, tuft, maw); `terra/` the woven ones: `weave.ts` draws a specimen
   as one mesh, `living.ts` lights and moves it, `bones.ts` walks the animals, `places.ts` is where they live, `families/` one file each.

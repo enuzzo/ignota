@@ -4,8 +4,11 @@
 //
 //   node tools/aquarium-film.mjs <base url> <out.mp4> [--query "scape=reef"]
 //     [--seconds 12] [--skip 6] [--fps 30] [--size 1280x720] [--zoom 4] [--strip 8]
+//     [--feed 1,15] [--at x,z] [--look x,y,z,zoom]
 //
 // --zoom magnifies the followed fish (use follow=N in the query).
+// --feed drops a pinch of food at these seconds, over --at if given.
+// --look points the camera at a place in the tank.
 // --strip N also writes N consecutive frames side by side, cropped on centre.
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -52,6 +55,9 @@ try {
   await page.waitForFunction(() => window.__ignota?.view, null, { timeout: 60000 });
   await page.addStyleTag({ content: 'body > *:not(#stage), #stage > *:not(canvas) { visibility: hidden !important }' });
   await page.evaluate(() => window.__hold());
+  const feeds = option('feed', '').split(',').filter(Boolean).map(Number), spot = option('at', '').split(',').filter(Boolean).map(Number);
+  const look = option('look', '').split(',').filter(Boolean).map(Number);
+  if (look.length) await page.evaluate((l) => window.__ignota.view.examine(...l), look);
   if (zoom) await page.evaluate((z) => window.__ignota.view.magnify(z), zoom);
   const quick = 1000 / 60;
   // Let the school settle without drawing, then draw a few frames.
@@ -63,6 +69,7 @@ try {
   const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(fps), '-c:v', 'mjpeg', '-i', '-',
     '-c:v', 'libx264', '-crf', '19', '-preset', 'fast', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', out], { stdio: ['pipe', 'inherit', 'inherit'] });
   for (let i = 0; i < seconds * fps; i++) {
+    if (feeds.some((s) => Math.round(s * fps) === i)) await page.evaluate((p) => window.__ignota.feed(...p), spot);
     await page.evaluate(async ([n, ms]) => { for (let i = 0; i < n; i++) await window.__step(ms); }, [Math.round(60 / fps), quick]);
     const shot = await page.screenshot({ type: 'jpeg', quality: 92 });
     if (!ff.stdin.write(shot)) await once(ff.stdin, 'drain');

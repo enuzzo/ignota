@@ -19,9 +19,10 @@ import { inhabitant } from './residents';
 import { layoutOf, natural, planted, readStock, saveTank, tankURL } from './catalog';
 import { garden } from './nature/garden';
 import { stream } from './nature/stream';
+import { feeder } from './feed';
 import { headcount, readPopulation, type Population } from './population';
 import { communityOf, stocking, tetras, type Resident } from './stocking';
-import { inside as underwater, pour } from './sound';
+import { inside as underwater, nibble, plop, pour } from './sound';
 import { toHash, type Genome } from '../genome/genome';
 import { makeSchool } from './school';
 import { skinsReady } from './specimen';
@@ -122,13 +123,20 @@ export async function aquarium() {
   const people = asked ?? (usual && fit(usual, Number(query.get('fish') ?? headcount(usual)) || 0));
   const shoal = fresh || realm || chosen || people ? { group: new Group(), fish: [] as Animal[], update: () => {}, dismissed: true, dismiss: () => {} } : makeShoal(seed);
   const species = layout === 'iwagumi' ? 'cardinal' : layout === 'sanzon' ? 'ember' : 'rummy';
+  // Food lies where the fish that look for it can stand.
+  let ground = habitat.bed;
+  const food = feeder(seed, (x, z) => ground(x, z), flow.at, { land: (x) => plop(x / 6), bite: (x) => nibble(x / 6) });
   function community(){
-    if(nature) return stream(seed,species,nature.terrain,nature.front,chosen,[],people,warm);
+    if(nature) {
+      ground=nature.terrain;
+      return stream(seed,species,ground,nature.front,chosen,[],people,warm,food);
+    }
     if(pelagic) return makeSchool(seed);
     const relief=new Relief();
     for (const geometry of colonies) relief.raster(geometry);
     const front=relief.front();
-    return stream(seed,'rummy',(x,z)=>Math.max(rockHeight(x,z),relief.top(x,z)),front,chosen,[],people,warm);
+    ground=(x,z)=>Math.max(rockHeight(x,z),relief.top(x,z));
+    return stream(seed,'rummy',ground,front,chosen,[],people,warm,food);
   }
   const residentGenes = readStock(query);
   const school=life ? { group:life.water, fish:life.drifters as Animal[], update:() => {} } : community();
@@ -157,7 +165,7 @@ export async function aquarium() {
   lamp.value.copy(lighting[light][0]);
   sea.value.copy(lighting[light][1]);
   for (const r of residents) scene.add(r.group);
-  scene.add(shoal.group, school.group);
+  scene.add(shoal.group, school.group, food.mesh);
   const study = (import.meta.env.DEV || import.meta.env.MODE === 'study') && fresh && query.has('hybrid');
   const graft = study ? await import('./grazers/transfer').then(m => m.loadGraft()) : undefined;
   const grazers = nature && planted(layout) ? colony(layout, nature, query, seed, graft) : undefined;
@@ -306,9 +314,17 @@ export async function aquarium() {
     () => feed()
   );
   // Food is offered only where somebody knows how to eat it.
-  const eaters = [school, life].filter((place) => place && 'feed' in place) as unknown as { feed(): void }[];
-  function feed() {
-    for (const place of eaters) place.feed();
+  const eaters = [school, life].filter((place) => place && 'feed' in place) as unknown as { feed(x?: number, z?: number): void }[];
+  let pinches = 0;
+  const ray = new Vector3();
+  /** Over a point of the surface, or where one is looking: a phone shows a third of the tank. */
+  function feed(x?: number, z?: number) {
+    if (x === undefined) {
+      // Where the line of sight crosses a plane near the front glass, a little left or right of it.
+      ray.set(0.8 * (((0.5 + 0.618 * pinches++) % 1) - 0.5), 0, 0.5).unproject(camera).sub(camera.position).normalize();
+      if (ray.z < -0.5) x = Math.max(-2.8, Math.min(2.8, camera.position.x + (ray.x / ray.z) * (0.9 - camera.position.z)));
+    }
+    for (const place of eaters) place.feed(x, z);
   }
   document.getElementById('feed')!.hidden = !eaters.length;
   const perspective = query.get('view');
@@ -356,6 +372,7 @@ export async function aquarium() {
     nature?.focus(pilot.active ? 1 : view.zoom, pacer.state.tier);
     if (reef) coralDetail(camera);
     life?.update(dt, count, pacer.state.tier, camera, open ? undefined : habitat.gap, view.tracking?.group);
+    food.update(dt);
     school.update(dt, count - shoal.fish.length, pacer.state.tier, pilot.active ? 3.6 : view.zoom, camera, large, pilot);
     flow.update(dt, seconds.value, population);
     particles.update(dt, seconds.value, pacer.state.tier);
@@ -405,6 +422,7 @@ export async function aquarium() {
       shoal,
       school,
       restock,
+      food,
       residents,
       stock,
       feed,
@@ -420,6 +438,8 @@ export async function aquarium() {
       size: () => renderer.getDrawingBufferSize(new Vector2()).toArray().join('x'),
     },
   });
+  // The first pinch must not wait for its shader.
+  void warm(food.mesh);
   stage.classList.add('live');
   reveal();
 }

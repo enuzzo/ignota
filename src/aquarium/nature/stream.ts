@@ -14,7 +14,9 @@ import { plateId } from '../anatomy';
 import { skinReady } from '../specimen';
 import type { Pilot } from '../pilot';
 import type { Bed } from './stone';
-import { attend, begin, scatter, decide, homeOf, joinClan, makePod, openPods, podStep, pursue, roomOf, witness, FLEE, PECK, HOVER, REST, TRAVEL, CHASE, STRAY, type Act, type Pod } from './manners';
+import { again, appetite, drop, hunt, mouthOf, sense, tell } from './appetite';
+import type { Food } from '../feed';
+import { attend, begin, scatter, decide, homeOf, joinClan, makePod, openPods, podStep, pursue, roomOf, witness, FEED, FLEE, PECK, HOVER, REST, TRAVEL, CHASE, STRAY, type Act, type Pod } from './manners';
 import { abs, cos, exp, floor, min, max, sin, sqrt, PI, step } from './field';
 
 const perPod = 44;
@@ -41,6 +43,7 @@ function member(seed: number, id: number, strain: Pick<ReturnType<typeof species
     fins:[0,0,.4,.5], twitch:3*r(19), organ:0,
     // Poured in at this time, called away at that one.
     born:-Infinity, leaving:Infinity,
+    ...appetite, hunger:.72+.28*r(21), roof:0,
     clan:-1, company:0, under:.03+.43*r(20)**1.5,
     place:0, adopt:Infinity, mark:-1, fright:Infinity, calm:0, scare:0, wave:0, nod:0, back:0,
     // The engine: effort of the tail, and whether this bout is still pushing.
@@ -93,6 +96,8 @@ function touch(f:Member, other:Member, time:number) {
   notice(other,f,x,z,d);
   if (f.act===FLEE) witness(f,other,-x,-z,d,time);
   if (other.act===FLEE) witness(other,f,x,z,d,time);
+  if (f.act===FEED) tell(f,other,d,time);
+  if (other.act===FEED) tell(other,f,d,time);
   // Personal space is small and uneven. A chaser ignores its quarry's.
   if (f.mark===other.id || other.mark===f.id) return;
   const reach = f.room+other.room;
@@ -154,18 +159,18 @@ function swim(f: Member, bed:Bed, time:number) {
   const search=f.zone==='bottom'||f.zone==='graze';
   if (!search) {
     const clearance = bed(ahead,nose) + .34 - p.y;
-    if (clearance > 0) {
+    if (clearance > 0 && f.act!==FEED || clearance > .14) {
       wish.z += min(1.16,.84*clearance);
       wish.y += min(.81,.73*clearance);
     }
     // Climbing and diving cost more than swimming level.
     const run=sqrt(wish.x*wish.x+wish.z*wish.z);
-    wish.y=limit(wish.y,(f.act===FLEE?.6:.36)*run+.16*L);
+    wish.y=limit(wish.y,f.act===FEED ? 1.1*run+.9*L : (f.act===FLEE?.6:.36)*run+.16*L);
   }
   wish.z += positive(-1.82-nose)*2.89 - positive(nose-2.06)*3.9;
-  wish.y += positive(-1.38-p.y-.28*v.y)*3.6 - positive(p.y+.34*v.y-2.16)*3.4;
+  wish.y += positive(-1.38-p.y-.28*v.y)*3.6 - positive(p.y+.34*v.y-2.16-2*f.roof)*3.4;
   wish.x -= sign(p.x)*positive(abs(ahead)-5.18)*4.2;
-  if (f.zone==='surface') {
+  if (f.zone==='surface' && f.act!==FEED) {
     // Under the meniscus, each at a depth of its own that drifts slowly.
     // A snap at food takes it right up, a dash may dip a little.
     const under=f.act===PECK ? .02 : f.under*(1+.35*sin(time*.21+f.phase))+.02*sin(time*1.3+f.phase);
@@ -176,11 +181,11 @@ function swim(f: Member, bed:Bed, time:number) {
     const moving=step(.2,1.2,f.speed);
     const reach=L*(model?.zone==='graze'?.119:.2);
     // A cory now and then runs to the surface for a gulp of air.
-    const gulp=model?.id==='cory' && f.act!==REST && unitAt(f.id+77,f.count)<.045 ? 2.5 : 0;
+    const gulp=model?.id==='cory' && f.act!==REST && time>f.keen && unitAt(f.id+77,f.count)<.045 ? 2.5 : 0;
     const hop=(cling?.04:crawl?.09+.05*sin(time*1.1+f.phase):.05+.5*L*moving)+gulp;
-    const target=min(2.1,floor+reach+(f.act===REST?.012:hop));
+    const target=min(2.1,floor+reach+(f.act===REST||f.act===FEED?.012:hop));
     wish.y=limit(3*(target-p.y)-.42*v.y,gulp?1.5:1.02);
-    wish.z+=positive(1.05-p.z)*(f.act===REST?.1:.9);
+    wish.z+=positive(1.05-p.z)*(f.act===REST||f.act===FEED?.1:.9);
   }
 }
 
@@ -203,7 +208,7 @@ function integrate(f: Member, dt:number, time:number, pilot?:Pilot){
     poise(f,dt,time,0,f.speed<.2,f.speed);
     return;
   }
-  const wish=f.desire, fleeing=f.act===FLEE;
+  const wish=f.desire, fleeing=f.act===FLEE||f.bite>0;
   const planar=sqrt(wish.x*wish.x+wish.z*wish.z);
   const still=(f.act===HOVER||f.act===REST) && planar<.5*L;
   // Steering. When holding station the fish looks around on its paired
@@ -264,7 +269,7 @@ function integrate(f: Member, dt:number, time:number, pilot?:Pilot){
   v.y+=(wish.y-v.y)*(1-exp(-dt*(fleeing?9:4.6)));
   f.speed=v.length()/L;
   p.addScaledVector(v,dt).addScaledVector(f.slip,dt);
-  p.x=limit(p.x,5.7); p.y=limit(p.y,2.35); p.z=limit(p.z,2.26);
+  p.x=limit(p.x,5.7); p.y=limit(p.y,2.35+f.roof); p.z=limit(p.z,2.26);
   // Bending follows the path: tight and slow means a stronger curve.
   const curve=-tanh(f.command*(.17+.2/(.7+positive(u))));
   f.bend+=(curve-f.bend)*(1-exp(-dt*(fleeing?30:15)));
@@ -340,7 +345,7 @@ const modelOf=(id:string)=>freshwater.find(f=>f.id===id) ?? marine.find(f=>f.id=
 /** Whether a tank can hold a species by this name. */
 export const swims=(id:string)=>tetras.includes(id) || !!modelOf(id);
 
-export function stream(seed: number, kind:Tetra, bed:Bed, front:Bed, specimen?:Species, community:Species[]=[], population?:Population, warm?:Warm) {
+export function stream(seed: number, kind:Tetra, bed:Bed, front:Bed, specimen?:Species, community:Species[]=[], population?:Population, warm?:Warm, food?:Food) {
   const group = new Group();
   // Each species navigates its own lane, but all see one another for
   // separation. Keep individual slots stable when the count changes.
@@ -485,6 +490,7 @@ export function stream(seed: number, kind:Tetra, bed:Bed, front:Bed, specimen?:S
     }
     const gone=new Set(roster.filter(f=>f.leaving<Infinity).map(f=>f.id));
     for(const f of roster) if(gone.has(f.mark)) { f.mark=-1; f.until=0; }
+    for(const f of roster) if(f.leaving<Infinity) { drop(f); f.act=HOVER; }
     enrol(roster);
     return Promise.all(Object.keys(wanted).map(prepare)).then(()=>{});
   }
@@ -497,7 +503,7 @@ export function stream(seed: number, kind:Tetra, bed:Bed, front:Bed, specimen?:S
   const visible:Member[] = [];
   const viewing = new Vector3(0,0,-1);
   const byDepth = (a:Member,b:Member) => b.group.position.dot(viewing)-a.group.position.dot(viewing);
-  let age = 0, lod = 2;
+  let age = 0, lod = 2, tick = 0;
   if(population) for(const s of strains.slice()) for(let i=0;i<(population[s.id]??0);i++) admit(s,false);
   // Let in from above, over the place where the others are.
   function arrive(f:Member,s:Pod) {
@@ -557,6 +563,7 @@ export function stream(seed: number, kind:Tetra, bed:Bed, front:Bed, specimen?:S
 
   function advance(dt:number,large:{group:Group}[],pilot?:Pilot) {
     age += dt;
+    tick++;
     head.fill(-1);
     for (const f of roster){
       const p=f.group.position, i=f.id;
@@ -569,8 +576,13 @@ export function stream(seed: number, kind:Tetra, bed:Bed, front:Bed, specimen?:S
     for(const s of activePods) podStep(s,age,bed,front,activePods);
     for(const f of roster){
       const s=pods[f.swarm];
-      if(age<f.leaving) attend(f,s,fish,age,seed,bed,front);
-      if(pursue(f,fish,f.desire,age,dt,seed) && age<f.leaving) decide(f,s,fish,age,seed,bed,front);
+      const awake=age<f.leaving && !pilot?.controls(f.group);
+      const busy=!!food && awake && sense(f,s,food,age,tick,dt,bed,front);
+      if(awake) attend(f,s,fish,age,seed,bed,front,busy);
+      // Room under the film for a fish that feeds there, given back slowly.
+      f.roof+=((f.act===FEED?.25:0)-f.roof)*(1-exp(-dt*(f.act===FEED?6:1.6)));
+      const done=f.act===FEED ? hunt(f,food!,f.desire,age,dt) : pursue(f,fish,f.desire,age,dt,seed);
+      if(done && age<f.leaving) { if(busy) again(f,s,food!,age,bed,front); else decide(f,s,fish,age,seed,bed,front); }
       if(f.first>=0) respond(f,fish[f.first],.8);
       if(f.second>=0) respond(f,fish[f.second],.45);
       swim(f,bed,age);
@@ -608,10 +620,15 @@ export function stream(seed: number, kind:Tetra, bed:Bed, front:Bed, specimen?:S
         const height = max(bed(p.x,p.z),bed(p.x+dx,p.z+dz)-dy,bed(p.x-dx,p.z-dz)+dy);
         const next = bed(p.x+dx+.28*v.x,p.z+dz+.28*v.z)-dy;
         f.desire.y+=min(.8,positive(next+reach+.04-p.y)*3.1);
-        f.desire.y+=positive(height+reach+.035-p.y)*4-positive(p.y+reach-2.44)*5;
-        f.slip.y+=positive(height+reach-p.y)*9-positive(p.y+reach-2.48)*6;
+        f.desire.y+=positive(height+reach+.035-p.y)*4-positive(p.y+reach-2.44-f.roof)*5;
+        f.slip.y+=positive(height+reach-p.y)*9-positive(p.y+reach-2.48-f.roof)*6;
       }
-      f.desire.clampLength(0,f.act===FLEE?3:1.29);
+      f.desire.clampLength(0,f.act===FLEE?3:f.act===FEED?1.75:1.29);
+    }
+    // The fish somebody steers eats what it swims into.
+    if(food?.open && pilot?.active) for(const f of roster) if(pilot.controls(f.group)) {
+      mouthOf(f,delta);
+      for(const m of food.flakes) if(m.position.distanceTo(delta)<.12*f.length+m.size) food.take(m,delta);
     }
     for(const f of roster) if(age<f.leaving || pilot?.controls(f.group)) integrate(f,dt,age,pilot); else ascend(f,dt,age);
   }
@@ -693,5 +710,7 @@ export function stream(seed: number, kind:Tetra, bed:Bed, front:Bed, specimen?:S
     census,
     /** Get a species ready ahead of time, for example when its portrait comes into view. */
     prepare,
+    /** A pinch of food over a point of the surface, or where the tank decides. More mouths, more flakes. */
+    ...(food && { feed(x?: number, z?: number) { food.pinch(x, z, Math.round(Math.min(72, 26 + .2*fish.filter(f => f.group.visible).length))); } }),
   };
 }

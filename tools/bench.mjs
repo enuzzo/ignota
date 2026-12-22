@@ -12,6 +12,7 @@ import assert from 'node:assert/strict';
 //   npm run bench -- --fish 300 --pov --scape ryuboku  ride a fish inside the tank
 //   npm run bench -- --fish 300 --view orbit --bg midnight --auto   exterior optics
 //   npm run bench -- --auto --fish 300 --scape ryuboku --alien --view orbit --spin
+//   npm run bench -- --auto --fish 300 --scape reef --feed   a pinch of food every four seconds
 //   npm run bench -- --auto       unforced 1440x900 Retina run, paced only
 //
 // For each case it reports the frame rate the page holds on its own (display-paced, the pacer
@@ -45,6 +46,7 @@ if (flag('pov') && (!fish || flag('tour'))) throw new Error('--pov requires fish
 const macro = value('macro', '');
 if (flag('macro') && (!['crystal-red','planorbella'].includes(macro) || ['reef','galene'].includes(scape) || fish === undefined ||
   flag('view') || flag('tour') || flag('pov'))) throw new Error('--macro needs a freshwater tank with --fish and a grazer id');
+if (flag('feed') && fish === undefined) throw new Error('--feed needs --fish');
 if (flag('alien') && fish === undefined) throw new Error('--alien needs --fish');
 if (flag('spin') && view !== 'orbit') throw new Error('--spin requires --view orbit');
 const suffix = flag('spin') ? 'spin' : macro || (flag('tour') ? 'tour' : flag('pov') ? 'pov' : view);
@@ -183,6 +185,7 @@ try {
               await page.mouse.move(frame.width * .75, frame.height * .45);
               await page.mouse.down();
             }
+            if (flag('feed')) await page.evaluate(() => { window.__ignota.feed(); setInterval(() => window.__ignota.feed(), 4000); });
             const gaps = await watch(page, flag('tour') ? 49000 : auto ? 10000 : 5000);
             if (flag('spin')) await page.mouse.up();
             const state = await page.evaluate(() => ({ ...window.__ignota.pacer.state, backend: window.__ignota.backend(), size: window.__ignota.size() }));

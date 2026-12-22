@@ -871,3 +871,9 @@ archive checksum. Any scan failure or finding stops the deployment.
 - `fish=` keeps asking for a number, of the new company.
 - Membranes keyed on green came out olive: `web` in the landmarks takes the green out.
 - 300 fish of the new company, tier high, 2304 x 1440: 60 fps, worst frame 16.8 ms, in the reef (17 species) and Sanzon, on WebGPU and WebGL2, as before the change. One simulated minute a tank: no fish in the rock, 13 contacts in 712,000 observations.
+
+### 2026-12-22 | Feeding
+
+- 2026-12-22: fish are fed with `feed(x?, z?)`; sources and figures in `docs/FEEDING.md`. The food does not know who eats it, so the Ignota tanks can use the same `feed.ts`. Fish keep their usual steering and collision rules while they compete: excitement is a different goal and a short lunge, never a separate mode of movement. About a fifth of a pinch is heavy crumbs, because open-water fish otherwise finished everything before the catfish saw any.
+- 2026-12-22: shrimp do not come to leftovers. They walk a fixed ring around their stone, and a second way of walking was not worth its cost in this round.
+- 2026-12-22: without a point, the pinch falls near the line of sight. A phone shows a third of the tank, and food dropped anywhere was mostly out of the picture.

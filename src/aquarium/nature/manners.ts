@@ -7,8 +7,8 @@ import type { Bed } from './stone';
 // What each fish wants. Nothing here is shared by a pod except the place
 // it happens to live in: every animal decides when its own moment ends,
 // and news (we are leaving, something moved) passes from fish to fish.
-export const ROAM = 0, HOVER = 1, PECK = 2, CHASE = 3, FLEE = 4, REST = 5, TRAVEL = 6, STRAY = 7;
-export type Act = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
+export const ROAM = 0, HOVER = 1, PECK = 2, CHASE = 3, FLEE = 4, REST = 5, TRAVEL = 6, STRAY = 7, FEED = 8;
+export type Act = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
 
 export interface Mind {
   id: number;
@@ -304,7 +304,7 @@ export function decide(f: Mind, s: Pod, all: Mind[], time: number, seed: number,
 }
 
 // Interruptions: a scare, or the news that the shoal is leaving.
-export function attend(f: Mind, s: Pod, all: Mind[], time: number, seed: number, bed: Bed, front: Bed) {
+export function attend(f: Mind, s: Pod, all: Mind[], time: number, seed: number, bed: Bed, front: Bed, busy = false) {
   if (time >= f.fright) {
     f.fright = Infinity;
     f.count++;
@@ -327,7 +327,7 @@ export function attend(f: Mind, s: Pod, all: Mind[], time: number, seed: number,
     f.nod = f.back = 0;
     return;
   }
-  if (f.place < s.place && f.act !== FLEE && f.act !== CHASE) {
+  if (f.place < s.place && f.act !== FLEE && f.act !== CHASE && !busy) {
     if (f.adopt === Infinity) {
       const leader = s.members[floor(s.leader * s.count)];
       const patience = 5 + 8 * unitAt(seed + f.id, s.place, 50);

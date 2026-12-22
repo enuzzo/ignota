@@ -73,6 +73,15 @@ try {
     if (wait > 1000 && !(same && !r.small.length)) failed = true;
     console.log(`${name.padEnd(32)} worst ${r.worst.toFixed(0)} ms, late ${r.late}/${r.frames}, call ${ready.toFixed(1)} ms, ready ${(await page.evaluate(() => window.__ready ?? -1)).toFixed(0)} ms, seen ${r.seen}, ${wait > 1000 ? (same ? 'as asked' : 'NOT as asked ' + JSON.stringify(r.census)) : ''}${wait > 1000 && r.small.length ? ' SMALL ' + JSON.stringify(r.small) : ''}`);
   }
+  // The first pinch ever, in a full tank, then another while they are at it.
+  for (const name of ['first pinch, 300 fish', 'second pinch']) {
+    await page.evaluate(() => window.__ignota.feed());
+    await page.waitForTimeout(5000);
+    if (folder) await page.screenshot({ path: join(folder, `${name.split(' ')[0]}.jpg`), type: 'jpeg', quality: 88 });
+    const r = await read(), eating = await page.evaluate(() => window.__ignota.school.fish.filter((f) => f.group.visible && f.act === 8).length);
+    console.log(`${name.padEnd(32)} worst ${r.worst.toFixed(0)} ms, late ${r.late}/${r.frames}, on their way to a flake ${eating}`);
+    if (!eating) failed = true;
+  }
   // Follow one that leaves, then one that stays.
   const watched = await page.evaluate(async () => {
     const { school, view, restock } = window.__ignota, wait = (s) => new Promise((d) => setTimeout(d, s * 1000));
