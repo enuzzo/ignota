@@ -13,6 +13,7 @@ import assert from 'node:assert/strict';
 //   npm run bench -- --fish 300 --view orbit --bg midnight --auto   exterior optics
 //   npm run bench -- --auto --fish 300 --scape ryuboku --alien --view orbit --spin
 //   npm run bench -- --auto --fish 300 --scape reef --feed   a pinch of food every four seconds
+//   npm run bench -- --built      measure the dist/ that is already there
 //   npm run bench -- --auto       unforced 1440x900 Retina run, paced only
 //
 // For each case it reports the frame rate the page holds on its own (display-paced, the pacer
@@ -60,8 +61,10 @@ const frames = [auto ? { name: 'retina', width: 1440, height: 900, ratio: 2 }
 if (flag('phone')) frames.push({ name: 'phone', width: 390, height: 844, ratio: 3 });
 
 async function serve() {
-  const build = spawn('npx', ['vite', 'build'], { stdio: 'inherit' });
-  await new Promise((resolve, reject) => build.on('exit', (code) => (code === 0 ? resolve() : reject(new Error('build failed')))));
+  if (!flag('built')) {
+    const build = spawn('npx', ['vite', 'build'], { stdio: 'inherit' });
+    await new Promise((resolve, reject) => build.on('exit', (code) => (code === 0 ? resolve() : reject(new Error('build failed')))));
+  }
   const server = spawn('npx', ['vite', 'preview', '--port', String(port), '--strictPort'], { stdio: 'ignore' });
   for (let i = 0; i < 50; i++) {
     try { if ((await fetch(`http://localhost:${port}/`)).ok) return server; } catch { /* not up yet */ }

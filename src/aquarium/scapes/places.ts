@@ -46,7 +46,8 @@ export const waters = {
   spring: { loss: [0.075, 0.026, 0.02], glow: [0.2, 0.66, 0.74], shafts: 0.75, wall: [[0.05, 0.26, 0.34], [0.22, 0.66, 0.74]], lighting: day } as Water,
   green: { loss: [0.052, 0.03, 0.046], glow: [0.3, 0.46, 0.26], shafts: 0.5, wall: [[0.07, 0.13, 0.07], [0.42, 0.62, 0.4]], lighting: day } as Water,
   shade: { loss: [0.078, 0.055, 0.06], glow: [0.06, 0.13, 0.11], shafts: 0.6, wall: [[0.008, 0.02, 0.024], [0.02, 0.055, 0.06]], lighting: day } as Water,
-  amber: { loss: [0.03, 0.062, 0.12], glow: [0.52, 0.27, 0.075], shafts: 0.6, wall: [[0.1, 0.034, 0.006], [0.5, 0.24, 0.055]], lighting: day } as Water,
+  /** Tea coloured. The moon is less blue here, or the brown would turn to olive. */
+  amber: { loss: [0.03, 0.062, 0.12], glow: [0.52, 0.27, 0.075], shafts: 0.6, wall: [[0.1, 0.034, 0.006], [0.5, 0.24, 0.055]], lighting: [day[0], day[1], [v(0.29, 0.3, 0.44), day[2][1]]] } as Water,
 };
 export const seas = {
   reef: { loss: [0.12, 0.06, 0.044], glow: [0.012, 0.17, 0.36], shafts: 0.85, wall: [[0.004, 0.04, 0.11], [0.014, 0.12, 0.26]], lighting: tide } as Water,
