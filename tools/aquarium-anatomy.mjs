@@ -54,24 +54,26 @@ try {
       assert(variant.index.array.every(i=>i<position.count));
       assert(variant.attributes.normal.array.every(Number.isFinite));
       assert(position.array.every(Number.isFinite));
-      let extension = 0, depth=0, ordinary=0, crest=0;
+      let extension = 0, depth=0, ordinary=0, crest=0, usualExtension=0, usualCrest=0;
       for (let i = 0; i < position.count; i++) {
         const part = organ.getZ(i);
         if (part === 4) extension = Math.max(extension, -position.getX(i) - .5);
         if (part === 2) crest=Math.max(crest,position.getY(i));
         if (part === 0) {
-          // The mouth and gill flap move with the new head profile.
-          // The trunk and peduncle keep their longitudinal stations.
-          if (tetra !== 'cardinal' && along.getX(i)>.27) assert.equal(position.getX(i),day.attributes.position.getX(i));
           depth=Math.max(depth,Math.abs(position.getY(i)));
           ordinary=Math.max(ordinary,Math.abs(day.attributes.position.getY(i)));
         }
         assert(along.getX(i) >= 0 && along.getX(i) <= 1);
       }
-      // The night cardinal is cast from a specimen plate: a deep body, short wide tail.
-      assert(extension > (tetra === 'cardinal' ? .04 : .15));
-      assert(crest > (tetra === 'cardinal' ? .3 : .21));
-      assert(Math.abs(depth-ordinary)>.007);
+      const { position: usual, organ: parts } = day.attributes;
+      for (let i = 0; i < usual.count; i++) {
+        if (parts.getZ(i) === 4) usualExtension = Math.max(usualExtension, -usual.getX(i) - .5);
+        if (parts.getZ(i) === 2) usualCrest = Math.max(usualCrest, usual.getY(i));
+      }
+      // Day and night fish are cast from different plates: the silhouettes must differ clearly
+      // in tail, crest or body depth, and every night fish keeps a raised crest.
+      assert(crest > .15);
+      assert(Math.max(Math.abs(extension - usualExtension), Math.abs(crest - usualCrest), Math.abs(depth - ordinary)) > .04);
       day.dispose();
       variant.dispose();
     }

@@ -118,7 +118,7 @@ for name in ids:
     sx, sy = spec['snout']; axis = spec['axis']
     unit = (sx - spec['tail']) / STALK
     fins = {k: v for k, v in spec.items() if k in ('anal', 'caudal', 'pelvic', 'adipose')}
-    tops = [*spec['dorsal'], *([spec['adipose']] if 'adipose' in spec else [])]
+    tops = [*spec['dorsal'], *([spec['adipose']] if 'adipose' in spec else []), *spec.get('over', [])]
     lows = [spec['anal'], *([spec['pelvic']] if 'pelvic' in spec else []), *spec.get('under', [])]
     solid = nd.binary_fill_holes(alpha > 0.72)
     # The body ends where a fin begins: along its rays' roots, and at the silhouette elsewhere.
@@ -150,13 +150,14 @@ for name in ids:
     inside = np.asarray(body) > 0
     alpha = np.where(inside, np.maximum(alpha, .999), alpha)
     colour = np.where(inside[..., None], np.where(alpha[..., None] > .97, colour, raw), colour)
-    if spec['key'] == 'blue':
-        # Opaque flesh carries no backdrop: keep the violet sheen that the key estimate removes.
-        core = nd.binary_erosion(inside, iterations=5); colour[core] = raw[core]
+    # Opaque flesh carries no backdrop: keep the hues that the key estimate removes.
+    opaque = spec.get('opaque', spec['key'] == 'blue')
+    core = nd.binary_erosion(inside, iterations=5) & bool(opaque); colour[core] = raw[core]
     k = {'red': 0, 'green': 1, 'blue': 2}[spec['key']]
     others = [i for i in range(3) if i != k]
     # White and silver skin may be a little bluer than grey. Only clip a real cast.
-    colour[..., k] = np.minimum(colour[..., k], np.maximum(colour[..., others[0]], colour[..., others[1]]) * (1.25 if k == 2 else 1.02))
+    level = np.maximum(colour[..., others[0]], colour[..., others[1]]) * (1.25 if k == 2 else 1.02)
+    colour[..., k] = np.where(core & (k != 2), colour[..., k], np.minimum(colour[..., k], level))
     sure = nd.binary_erosion(alpha > .96) | (alpha > .3) & ~nd.binary_dilation(inside, iterations=2)
     skin = bleed(colour, sure)
     if 'mute' in spec:
@@ -212,7 +213,7 @@ for name in ids:
     relief = np.stack([np.clip(.5 - gx, 0, 1), np.clip(.5 + gy, 0, 1), cover], -1)
     out = root / 'public/aquarium/skin'
     with tempfile.TemporaryDirectory() as tmp:
-        for suffix, image, quality in (('', skin, '64'), ('-relief', relief, '62')):
+        for suffix, image, quality in (('', skin, '55'), ('-relief', relief, '50')):
             png = Path(tmp) / f'{name}{suffix}.png'
             Image.fromarray((image * 255 + .5).astype(np.uint8)).save(png)
             subprocess.run(['avifenc', '-q', quality, '-y', '444', '-s', '4', '-j', 'all', str(png), str(out / f'{name}{suffix}.avif')],

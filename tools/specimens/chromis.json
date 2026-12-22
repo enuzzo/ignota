@@ -1,4 +1,5 @@
-{"veil": 0.3,
+{"opaque": true,
+"veil": 0.3,
 "image": "chromis-1",
 "key": "red",
 "snout": [1482, 492],

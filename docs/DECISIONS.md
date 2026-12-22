@@ -657,8 +657,8 @@ archive checksum. Any scan failure or finding stops the deployment.
 - Liveries written as formulas never looked alive at macro distance: every boundary was a function
   and no scale differed from the next. Replace them, species by species, with a flat-lit lateral plate
   of the animal. The same plate gives outline, fin rays, pigment and relief, so silhouette and livery
-  cannot disagree. Cardinal, angelfish, clownfish and the Selene fish come first. A species without a
-  plate keeps its earlier look.
+  cannot disagree. All thirty-three natural species and the three night fish have a plate. A species without
+  one keeps its earlier look.
 - The plates are our own images, generated for this project with OpenAI's image model from written
   descriptions, and are released with the repository. Photographs from Wikimedia Commons were used
   only to judge the renders: none was given to the generator and none is shipped. The method is in
@@ -670,7 +670,7 @@ archive checksum. Any scan failure or finding stops the deployment.
   around a blurred fish.
 - An adversarial review against the photographs led to weaker scale relief, calmer fine texture in the
   pigment, continuous fin membranes, a carmine cardinal and fewer lit ray tips on the Selene fish.
-- Cost: two AVIF files per species, 370 to 500 KiB together, fetched only for species in the tank
+- Cost: two AVIF files per species, about 300 KiB together, fetched only for species in the tank
   before the first frame. Phones decode them at two thirds of the width.
 - Eight vertex buffers are now in use, the WebGPU default limit. New data per fish goes in the
   interleaved instance buffer.
