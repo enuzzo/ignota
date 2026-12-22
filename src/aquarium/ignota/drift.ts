@@ -53,6 +53,7 @@ export function living(cast: Cast, size: number, key: number, material: Material
     pose.armsBeat.copy(arms.beat);
     pose.armsRest.copy(arms.rest);
   }
+  pose.fold = plan.motion?.fold ?? 0;
   if (coil) {
     pose.coil.set(...coil.axis, coil.amp);
     pose.coilAt.set(...coil.at, (2 * PI) / coil.period);

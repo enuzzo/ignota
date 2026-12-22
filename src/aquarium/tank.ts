@@ -318,6 +318,15 @@ export async function aquarium() {
     if (perspective === 'orbit') view.rotate();
     if (perspective === 'free') view.explore();
   }
+  if (life) {
+    // A tap, not the end of a drag. The view answers to it on its own.
+    let from = [0, 0];
+    canvas.addEventListener('pointerdown', (e) => (from = [e.clientX, e.clientY]));
+    canvas.addEventListener('click', (e) => {
+      if (Math.hypot(e.clientX - from[0], e.clientY - from[1]) < 8)
+        life.touch((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2, camera);
+    });
+  }
   Object.assign(window, {
     __ignota: {
       get pacer() {

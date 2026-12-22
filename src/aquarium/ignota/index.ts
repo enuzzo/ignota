@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Group, InstancedMesh, Matrix4, Quaternion, Vector3, type Material, type PerspectiveCamera } from 'three/webgpu';
+import { BufferAttribute, BufferGeometry, Group, InstancedMesh, Matrix4, Quaternion, Raycaster, Vector2, Vector3, type Material, type PerspectiveCamera } from 'three/webgpu';
 import { unitAt } from '../../genome/hash';
 import type { Tier } from '../../render/pacer';
 import { rockHeight } from '../rocks';
@@ -124,17 +124,30 @@ export async function inhabit(realm: Realm, seed: number) {
 
   const matrix = new Matrix4(), at = new Vector3(), q = new Quaternion(), scale = new Vector3(), spin = new Vector3();
   let time = 0, woken = 0;
+  const ray = new Raycaster(), finger = new Vector2(), felt = colonies.map(() => 99);
   let last: Group | undefined;
   return {
     garden, water, shade, colonies, drifters, current, birth, casts: library,
+    /** A finger on what grows on the rock, in clip space: it lights up, and an anemone draws in. */
+    touch(x: number, y: number, camera: PerspectiveCamera) {
+      ray.setFromCamera(finger.set(x, y), camera);
+      const hit = ray.intersectObjects(colonies.map((a) => a.mesh), false)[0], i = colonies.findIndex((a) => a.mesh === hit?.object);
+      if (i < 0) return;
+      felt[i] = 0;
+      colonies[i].mesh.worldToLocal(colonies[i].pose.tapPoint.copy(hit.point));
+    },
     update(dt: number, count: number, tier: Tier, camera: PerspectiveCamera, gap?: (x: number, y: number, z: number, r: number) => number, touched?: Group) {
       time += dt;
       drifters.forEach((a, i) => (a.group.visible = i < count));
       advance(drifters, dt, time, current, gap);
-      for (const a of colonies) {
+      colonies.forEach((a, i) => {
         a.pose.time += dt;
         a.pose.wave = 1;
-      }
+        // In within a fifth of a second, out again over a few.
+        const shy = (felt[i] += dt) < 1.4;
+        a.pose.retract += ((shy && a.pose.fold ? 1 : 0) - a.pose.retract) * (1 - Math.exp(-dt / (shy ? 0.18 : 1.6)));
+        a.pose.glow.copy(a.cast.accent).multiplyScalar(seats[i][6] * (1 + 2.2 * Math.min(1, felt[i] * 6) * Math.exp(-felt[i] * 0.7)));
+      });
       // An animal that is touched lights up, then forgets.
       if (touched !== last) {
         last = touched;

@@ -1,4 +1,4 @@
-import { Color, DoubleSide, FrontSide, MeshBasicNodeMaterial, Vector4, type Object3D } from 'three/webgpu';
+import { Color, DoubleSide, FrontSide, MeshBasicNodeMaterial, Vector3, Vector4, type Object3D } from 'three/webgpu';
 import { Fn, attribute, cameraPosition, float, max, mix, modelWorldMatrix, normalize, positionGeometry, positionWorld, sin, smoothstep, uniform, varying, vec2, vec4 } from 'three/tsl';
 import { bodyPoint, sway } from '../../motion/sway';
 import type { N } from '../../tsl';
@@ -14,7 +14,10 @@ import { grain } from '../nature/daylight';
 export class Pose {
   time = 0;
   fieldAmp = 0;
+  /** How far it has drawn in, how much its tentacles can, and where it was touched (its own space). */
   retract = 0;
+  fold = 0;
+  readonly tapPoint = new Vector3(0, 99, 0);
   rate = 0.9;
   clear = 0;
   /** Light of its own: colour, and how much it swells and fades as it travels through the body. */
@@ -57,6 +60,8 @@ function bind() {
   personal(sway.time, (p) => p.time);
   personal(sway.fieldAmp, (p) => p.fieldAmp);
   personal(sway.retract, (p) => p.retract);
+  personal(sway.fold, (p) => p.fold);
+  personal(sway.tapPoint, (p) => p.tapPoint);
   personal(sway.pulse, (p) => p.pulse);
   personal(sway.response, (p) => p.response);
   personal(sway.bell, (p) => p.bell);
