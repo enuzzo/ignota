@@ -41,7 +41,10 @@ export function pelt(material: MeshBasicNodeMaterial, id: string, plate: Plate, 
     .mul(0.0042).mul(body).mul(smoothstep(1.2, 2.6, socket));
   const uv = flat.add(shift);
   const surface: N = relief.sample(uv);
-  material.opacityNode = mix(float(1), smoothstep(0.02, 0.86, surface.b).mul(0.985), web);
+  // Side on, an open pectoral lies over a flank of its own colour. Its membrane must dim what
+  // is behind it, or the fin vanishes.
+  const paddle = region(5);
+  material.opacityNode = mix(float(1), smoothstep(0.02, mix(float(0.86), float(0.5), paddle), surface.b).mul(0.985), web);
 
   // Empty water between the rays must not write depth, or the backdrop turns sharp there.
   material.alphaTest = 0.09;
@@ -72,6 +75,10 @@ export function pelt(material: MeshBasicNodeMaterial, id: string, plate: Plate, 
       albedo.assign(mix(albedo, hybrid.dye.mul(albedo).max(0), stain));
     }
     albedo.assign(albedo.mul(traits.y.sub(0.5).mul(0.24).add(1)));
+
+    // Pale rays and a pale margin on a duskier membrane.
+    const ribs = smoothstep(0.3, 0.8, surface.b).max(smoothstep(0.86, 0.95, film).mul(0.6));
+    albedo.assign(albedo.mul(mix(float(1), mix(float(0.5), float(1.22), ribs), paddle)));
 
     // Structural colour is what reflects short wavelengths in a fish.
     const crystal = smoothstep(0.05, 0.62, albedo.b.max(albedo.g.mul(0.72))).mul(body).mul(1 - (plate.matte ?? 0)).toVar();

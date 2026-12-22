@@ -675,6 +675,8 @@ archive checksum. Any scan failure or finding stops the deployment.
 - A crossed fish wears the plate of its body plan with every hue turned to the one in its genes, by a
   rotation about the grey axis. Black, white and silver stay put, so any DNA gives a plausible animal
   with one picture per plan. Its genes also set how tall and stout it grows. No gene field changed.
+- Dim the membrane of the pectorals and lift their rays and margin. Side on, an open pectoral lies over a
+  flank of its own colour and could not be seen.
 - Cost: two AVIF files per species, about 300 KiB together, fetched only for species in the tank
   before the first frame. Phones decode them at two thirds of the width.
 - Eight vertex buffers are now in use, the WebGPU default limit. New data per fish goes in the
