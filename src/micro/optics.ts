@@ -271,6 +271,14 @@ export interface Matter {
 /** Writes the place of the point (u, v) of the unit disc and returns the half thickness of the body there. */
 export type Shape = (u: number, v: number, out: { x: number; y: number }) => number;
 
+const circles = new Map<number, Float64Array>();
+/** Cosine and sine of each sector, worked out once. */
+function circle(sectors: number) {
+  let c = circles.get(sectors);
+  if (!c) { c = new Float64Array(sectors * 2); for (let i = 0; i < sectors; i++) { c[2 * i] = Math.cos(2 * Math.PI * i / sectors); c[2 * i + 1] = Math.sin(2 * Math.PI * i / sectors); } circles.set(sectors, c); }
+  return c;
+}
+
 /** Bodies: any smooth picture of the unit disc, with a thickness. */
 export class Skins {
   readonly mesh: Mesh;
@@ -319,7 +327,7 @@ export class Skins {
     if (start + total > this.limit) return;
     const [p, k, c, e, s] = this.list.map(a => a.array as Float32Array);
     const ink = m.ink ?? [0, 0, 0], rimInk = m.rimInk ?? ink, grain = m.grain ?? 7;
-    const o = { x: 0, y: 0 };
+    const o = { x: 0, y: 0 }, ring = circle(sectors);
     const write = (u: number, v: number) => {
       const i = this.n++, h = shape(u, v, o), i3 = i * 3, i4 = i * 4;
       p[i3] = o.x; p[i3 + 1] = o.y; p[i3 + 2] = m.edge ?? .05;
@@ -332,7 +340,7 @@ export class Skins {
     for (let j = 1; j <= rings; j++) {
       // Rings gather towards the rim, where the thickness changes fastest.
       const r = Math.sin(.5 * Math.PI * j / rings);
-      for (let i = 0; i < sectors; i++) { const a = 2 * Math.PI * i / sectors; write(r * Math.cos(a), r * Math.sin(a)); }
+      for (let i = 0; i < sectors; i++) write(r * ring[2 * i], r * ring[2 * i + 1]);
     }
     this.key += rings + 'x' + sectors + ';';
     this.triangles += sectors * (2 * rings - 1) * 3;
