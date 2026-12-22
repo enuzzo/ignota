@@ -107,18 +107,54 @@ export const slug: Builder = (s) => {
       // axis it is a spire on the back, wound flat it is a ramshorn at the side.
       const S = R * s.range('shell', 1.5, 2), spire = s.chance('spire', 0.5), turns = spire ? 5 : 3.6, whorl = spire ? 1.55 : 1.95;
       const r1 = S * (spire ? 0.5 : 0.4), apart = spire ? 0.82 : 1.5, rise = spire ? s.range('coil', 1.9, 2.6) : s.range('coil', 0.2, 0.9);
-      const axis = spire ? V(-0.8, 0.62, 0.3 * dir).normalize() : V(-0.12, 0.2, dir).normalize();
-      const e1 = V(1, 0, 0).addScaledVector(axis, -axis.x).normalize(), e2 = new Vector3().crossVectors(axis, e1).normalize();
-      if (e2.y < 0) e2.negate();
-      const at = back(0.42, 0, k, V(0, 0, 0), R * 0.35).addScaledVector(UP, r1 * (spire ? 0.1 : 0.72)), ribs = s.range('ribs', 9, 26), radial = V(0, 0, 0);
-      w.set({ bone: 0.42 * B, colour: vein, layer: 'wax', repeat: 0.3, grain: 0.7, gloss: 0.72, thick: 0.012, glow: 0, shy: 0.2, breath: 0.1 });
-      w.grid(26, 190, [S * 2, S * 9], (u, v, out) => {
-        const left = (1 - v) * turns, g = r1 * whorl ** -left, th = left * TAU - 0.5, m = u * TAU, lip = ease(0.975, 1, v);
-        const tube = g * (1 + 0.03 * Math.sin(left * ribs * TAU * 0.5) + 0.16 * lip);
+      // The last whorl comes over the top and opens down onto the back, the spire trails behind.
+      const axis = spire ? V(-0.8, 0.42, 0.42 * dir).normalize() : V(-0.12, 0.2, dir).normalize();
+      const e2 = UP.clone().addScaledVector(axis, -axis.y).normalize(), e1 = new Vector3().crossVectors(axis, e2);
+      if (e1.x < 0) e1.negate();
+      const ribs = s.range('ribs', 9, 26), radial = V(0, 0, 0), seat = 0.42, at = V(0, 0, 0), low = spire ? 0.45 : 0.6;
+      const coil = (u: number, v: number, out: Vector3) => {
+        const left = (1 - v) * turns, g = r1 * whorl ** -left, th = left * TAU - low, m = u * TAU;
+        // The lip flares only where it is free: inwards it would cut through the whorl before.
+        const flare = 0.14 * ease(0.985, 1, v) * ease(-0.1, 0.6, Math.cos(m));
+        const tube = g * (1 + 0.03 * Math.sin(left * ribs * TAU * 0.5) + flare);
         radial.copy(e1).multiplyScalar(Math.cos(th)).addScaledVector(e2, Math.sin(th));
-        out.copy(at).addScaledVector(axis, (r1 - g) * rise + tube * 1.08 * Math.sin(m)).addScaledVector(radial, g * apart + tube * Math.cos(m));
-      }, true, (ink, u, v) => {
-        const left = (1 - v) * turns, line = ease(0.5, 0.95, Math.sin(left * ribs * TAU * 0.5) * 0.5 + 0.5), flame = ease(0.15, 0.4, wob(u * 7, left * 5, 3)), lip = ease(0.965, 0.99, v);
+        return out.copy(at).addScaledVector(axis, (r1 - g) * rise + tube * 1.08 * Math.sin(m)).addScaledVector(radial, g * apart + tube * Math.cos(m));
+      };
+      // The mouth stands over the shoulders; the shell sinks until its weight lies on the foot.
+      const mouth = radial.copy(e1).multiplyScalar(Math.cos(low)).addScaledVector(e2, -Math.sin(low)).multiplyScalar(r1 * apart).clone();
+      at.set(xAt(0.3) - mouth.x, 0, -mouth.z * 0.75);
+      let rest = -1e9;
+      for (let j = 0; j <= 60; j++) for (let i = 0; i < 16; i++) {
+        coil(i / 16, j / 60, p);
+        const t = 0.5 - p.x / len, wide = t > 0 && t < 1 ? body(t) * R * 0.82 : 0, z = Math.abs(p.z) / Math.max(wide, 1e-6);
+        rest = Math.max(rest, z < 1 ? back(t, Math.asin(z), k, q).y - R * 0.16 - p.y : 0.03 - p.y);
+      }
+      at.y = rest; mouth.add(at);
+      // The animal comes out of the mouth: a column of flesh that fills it and runs into the foot.
+      // Every point of the lip runs down to the back below it, so the mouth is full from any side.
+      const out1 = e1.clone().multiplyScalar(-Math.sin(low)).addScaledVector(e2, -Math.cos(low)), hub = mouth.clone(), foot0 = V(0, 0, 0);
+      w.set({ colour: mantle.clone().lerp(foot, 0.3), layer: 'skin', repeat: 0.24, grain: 0.95, gloss: 0.6, thick: R * 0.3, shy: 0.4, breath: 0.2 });
+      w.grid(40, 26, [r1 * TAU, r1 * 2.4], (u, v, out) => {
+        coil(u, 1, out).sub(hub).multiplyScalar(lerp(0.93, 1, ease(0, 0.2, v)));
+        const x = hub.x + out.x * 1.12, t = clamp01(0.5 - x / len), wide = body(t) * R * 0.82, z = Math.max(-0.86, Math.min(0.86, (hub.z * 0.8 + out.z) / wide));
+        back(t, Math.asin(z), k, foot0); foot0.y -= R * 0.12;
+        const down = ease(0.2, 1, v), belly = 1 + 0.1 * Math.sin(Math.PI * down);
+        out.multiplyScalar(belly).add(hub).addScaledVector(out1, -r1 * 0.5 * ease(0.2, 0, v));
+        out.lerp(foot0, down);
+      }, true, (ink, _u, v, o) => { ink.bone = lerp(seat, clamp01(0.5 - o.x / len), ease(0.3, 1, v)) * B; ink.colour.lerp(foot, 0.25 * ease(0.5, 0.25, v)).multiplyScalar(lerp(1, 0.72, ease(0.25, 0.9, v))); });
+      // Mantle edge: a soft roll that lines the lip.
+      const inner = V(0, 0, 0);
+      w.set({ bone: seat * B, colour: foot.clone().lerp(mantle, 0.35), repeat: 0.14, gloss: 0.6, thick: 0.03 });
+      w.grid(48, 10, [r1 * TAU, r1 * 0.9], (u, v, out) => {
+        coil(u, 1, out); inner.subVectors(out, hub).normalize();
+        const a = v * TAU, fat = r1 * 0.075 * (1 + 0.16 * Math.sin(u * TAU * 11)) * lerp(0.35, 1, ease(-0.6, 0.1, Math.cos(u * TAU)));
+        out.addScaledVector(inner, -fat * 0.75 + fat * Math.cos(a)).addScaledVector(out1, fat * (0.25 + 0.9 * Math.sin(a)));
+      }, true);
+      // No clear coat above gloss 0.62 here: living.ts lights the coat with the normal of the resting
+      // animal, and on a turned shell a lamp shows in it as a hard white patch.
+      w.set({ bone: seat * B, colour: vein, layer: 'wax', repeat: 0.3, grain: 0.7, gloss: 0.61, thick: 0.012, glow: 0, shy: 0.2, breath: 0.1 });
+      w.grid(26, 190, [S * 2, S * 9], coil, true, (ink, u, v) => {
+        const left = (1 - v) * turns, line = ease(0.5, 0.95, Math.sin(left * ribs * TAU * 0.5) * 0.5 + 0.5), flame = ease(0.15, 0.4, wob(u * 7, left * 5, 3)), lip = ease(0.972, 0.998, v) * ease(-0.1, 0.5, Math.cos(u * TAU));
         ink.colour.lerp(mark, 0.25 * line + 0.5 * flame + (spots === 'bands' ? 0.7 * ease(0.75, 0.95, Math.sin(u * TAU * 2 + 1)) : 0)).lerp(mantle, 0.45 * (1 - v)).lerp(foot, 0.8 * lip);
       });
       w.set({ glow: 0, shy: 1, breath: 0.4 });
