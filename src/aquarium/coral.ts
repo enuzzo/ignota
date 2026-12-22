@@ -38,6 +38,7 @@ import { current, vibration } from './current';
 import { illuminate, seconds } from './light';
 import { rockHeight } from './rocks';
 import { grain } from './nature/daylight';
+import { scallop } from './nature/scallop';
 
 const { cos, sin, PI, sqrt, pow, exp } = Math;
 const tau = PI * 2,
@@ -119,7 +120,14 @@ class Colony {
   vertex(p: Vector3, c: Color, light: number, u: number, v: number, flex = 0, attachment?: Vector3, seed = 0) {
     if (attachment) this.columns.push(attachment.x, attachment.y, attachment.z, seed);
     this.xyz.push(p.x, p.y, p.z);
-    this.pigment.push(c.r * light, c.g * light, c.b * light, flex);
+    // Tissue dies back where neighbours keep the lamp away. Algae and grey
+    // coralline crust take over the bare skeleton, so no colony is one colour.
+    const patch = unitAt(4177, Math.round(p.x * 5) + 64, (Math.round(p.y * 5) + 32) * 64 + Math.round(p.z * 5) + 32) * 0.16;
+    const x = Math.min(1, Math.max(0, (0.66 + patch - light) / 0.42));
+    const dead = flex && !attachment ? 0 : 0.78 * x * x * (3 - 2 * x);
+    const grey = 0.3 * c.r + 0.59 * c.g + 0.11 * c.b, keep = (1 - dead) * 0.86;
+    const mix = (v: number, old: number) => (v * keep + (1 - dead) * 0.14 * grey + dead * old) * light;
+    this.pigment.push(mix(c.r, 0.3), mix(c.g, 0.25), mix(c.b, 0.21), flex);
     this.uv.push(u, v);
   }
 
@@ -212,17 +220,22 @@ class Colony {
       // Living colonies are never one colour: older tissue, grazed patches, a crust of polyps.
       const q = vec2(p.x.add(p.z.mul(0.73)), p.y.sub(p.z.mul(0.41)));
       const broad = grain(q.mul(0.53)),
-        crust = grain(q.mul(2.9).add(broad.gr.mul(0.12)));
-      const rough = vec3(crust.b.sub(0.5), broad.b.sub(0.5), crust.a.sub(0.5)).mul(1.15);
+        crust = grain(q.mul(2.9).add(broad.gr.mul(0.12))),
+        cups = scallop(q.mul(1.9).add(broad.gr.mul(0.1)));
+      const rough = vec3(crust.b.sub(0.5), broad.b.sub(0.5), crust.a.sub(0.5)).mul(1.15).add(vec3(cups.b.sub(0.5), cups.a.sub(0.5), 0).mul(1.7));
       const normal = n.add(vec3(n.z.mul(slope.x), slope.y, n.x.mul(slope.x).negate())).add(rough).normalize();
       const age = broad.r.mul(1.15).add(crust.r.mul(1.05)).sub(0.36).clamp(0.4, 1.5);
       const tone = color.rgb.dot(vec3(0.3, 0.59, 0.11));
       const tissue = mix(vec3(tone).mul(vec3(1.06, 0.98, 0.84)), color.rgb, smoothstep(0.3, 0.56, crust.g).mul(0.6).add(0.72))
         .mul(detail.b.mul(2))
+        .mul(cups.r.mul(1.3).add(0.42))
         .mul(age);
+      // Symbiotic algae tan the tissue in drifts, and thin out towards new growth.
+      const tan = smoothstep(0.42, 0.66, broad.g).mul(0.44);
+      const living = mix(tissue, vec3(tone).mul(vec3(1.22, 0.98, 0.6)).mul(cups.r.add(0.5)).mul(age), tan);
       // Thin shelves pass the overhead lamp through to the sheltered side.
       const underside = surface === 'calices' ? normal.y.min(0).mul(color.w) : 0;
-      mat.colorNode = illuminate(tissue, normal.sub(vec3(0, underside, 0)).normalize(), true);
+      mat.colorNode = illuminate(living, normal.sub(vec3(0, underside, 0)).normalize(), true);
     }
     return new Mesh(geo, mat);
   }
@@ -487,7 +500,9 @@ function tuft(bed: Colony, x: number, z: number, span: number, base: string, top
       dz = sin(a) * span * d * 0.77;
     const width = span * (long ? 0.052 : 0.086) * (0.76 + 0.43 * unitAt(seed, i, 1));
     const h = span * (long ? 1.06 : 0.94) * (1 - 0.32 * d * d) * (0.75 + 0.31 * unitAt(seed, i, 2));
-    const hue = pale.clone().lerp(dark, 0.32 * unitAt(seed, i, 3));
+    // Neighbouring polyps differ in age: some tan, some bleached, a few closed and dark.
+    const hue = pale.clone().lerp(dark, 0.55 * unitAt(seed, i, 3));
+    hue.lerp(tint.set(unitAt(seed, i, 5) < 0.4 ? '#8d7a55' : '#d9d2c0'), 0.3 * unitAt(seed, i, 6));
     const start = point(root.x + dx * (long ? 0.58 : 0.16), root.y, root.z + dz * (long ? 0.58 : 0.16));
     const phase = (long ? 1 : -1) * (0.137 + tau * unitAt(seed, i, 8));
     bed.rings(profile.length - 1, long ? 11 : 8, (row, b, u) => {
@@ -592,11 +607,11 @@ export function makeCoral(): Group {
   brain(maze, 0.29, 0.85, 0.44, '#9b6878', '#44d8ee');
   brain(maze, 3.85, 0.48, 0.37, '#436140', '#b2da5b');
   tuft(soft, 1.5, 0.67, 0.87, '#702e48', '#ffb7ac', 1, true);
-  tuft(soft, -2.18, 0.22, 0.69, '#273851', '#72bfff', 2);
-  tuft(soft, -0.36, 0.13, 0.51, '#14596a', '#50f8e3', 3);
-  tuft(soft, 1.1, 0.1, 0.55, '#4d5274', '#c7ecff', 4);
-  tuft(soft, 2.61, 0.05, 0.56, '#284269', '#68d7ff', 5);
-  tuft(soft, 4.73, 0.78, 0.45, '#205058', '#61e7c8', 6);
+  tuft(soft, -2.18, 0.22, 0.69, '#2b3646', '#6ea3cf', 2);
+  tuft(soft, -0.36, 0.13, 0.51, '#24505a', '#62cdb6', 3);
+  tuft(soft, 1.1, 0.1, 0.55, '#4d5068', '#b9cdd6', 4);
+  tuft(soft, 2.61, 0.05, 0.56, '#2d4058', '#6db0c4', 5);
+  tuft(soft, 4.73, 0.78, 0.45, '#27494c', '#76bfa4', 6);
   tuft(soft, -4.76, 0.76, 0.45, '#38425b', '#e2ccb4', 7);
   tuft(soft, -1.53, 0.55, 0.44, '#463651', '#ffdcf4', 8);
   fan(branches, -0.59, -1.19, 1.49, 472);

@@ -11,10 +11,12 @@ import {
   RepeatWrapping,
   Vector3,
 } from 'three/webgpu';
-import { attribute, mix, normalWorld, positionLocal, smoothstep, texture, vec3 } from 'three/tsl';
+import { attribute, float, mix, normalWorld, positionLocal, smoothstep, texture, vec3 } from 'three/tsl';
 import { unitAt } from '../genome/hash';
 import type { N } from '../tsl';
 import { illuminate } from './light';
+import { grain as speckle } from './nature/daylight';
+import { scallop } from './nature/scallop';
 
 const { cos, floor, max, min, sin, sqrt } = Math;
 const clamp = (x: number) => min(1, max(0, x));
@@ -314,6 +316,8 @@ function mineral(rock: boolean) {
   const base: N = attribute('mineral', 'vec3');
   const value = rock ? s.b.mul(1.32).add(0.37).mul(s.a.mul(-0.77).add(1)) : s.b.mul(0.66).add(0.66).add(s.a.mul(0.33));
   const coat: N = texture(tile, (positionLocal as N).xy.add((positionLocal as N).z.mul(0.7)).mul(0.23)).b;
+  const growth: N = rock ? speckle((positionLocal as N).xy.add((positionLocal as N).zy.mul(0.63)).mul(0.6)) : float(0);
+  const pits: N = rock ? scallop((positionLocal as N).xy.add((positionLocal as N).zx.mul(0.7)).mul(0.75)) : float(0);
   const slope = vec3(
     xy.r.sub(0.5).mul(weights.z).add(xz.r.sub(0.5).mul(weights.y)),
     xy.g.sub(0.5).mul(weights.z).add(zy.g.sub(0.5).mul(weights.x)),
@@ -322,10 +326,16 @@ function mineral(rock: boolean) {
   // Coralline crust over bare limestone. Sand stays a mid grey: the lamp makes it white,
   // and the ripples keep room to show.
   const bare = smoothstep(0.44, 0.7, xy.b.mul(weights.z).add(xz.b.mul(weights.y)).add(zy.b.mul(weights.x)).mul(0.5).add(coat.mul(0.5)));
+  // Purple crust grows in plates between bare grey stone, turf and a little rust.
+  const turf = rock ? smoothstep(0.4, 0.62, growth.g) : float(0);
+  const plate = rock ? smoothstep(0.38, 0.52, growth.r.mul(0.7).add(coat.mul(0.3))) : float(0);
+  const stony = base.g.mul(vec3(2.75, 2.45, 2.05));
+  const encrusted = mix(stony, base.mul(vec3(1.5, 1.2, 1.12)), plate.mul(0.82));
+  const rust = rock ? smoothstep(0.6, 0.72, coat) : float(0);
   const albedo = rock
-    ? mix(base.mul(1.25), vec3(base.g.mul(3.4), base.g.mul(2.7), base.g.mul(1.95)), bare.mul(0.8))
+    ? mix(mix(mix(encrusted, base.g.mul(vec3(3.1, 1.25, 1)), rust.mul(0.55)), base.g.mul(vec3(1.35, 1.32, 0.62)), turf.mul(0.62)), stony.mul(1.35), bare.mul(0.62)).mul(pits.r.mul(1.5).add(0.3))
     : base.mul(vec3(0.66, 0.635, 0.58));
-  mat.colorNode = illuminate(albedo.mul(value), n.add(slope.mul(rock ? 1.34 : 0.42)).normalize(), true);
+  mat.colorNode = illuminate(albedo.mul(value), n.add(slope.mul(rock ? 1.34 : 0.42)).add(rock ? vec3(pits.b.sub(0.5), pits.a.sub(0.5), 0).mul(2) : vec3(0)).normalize(), true);
   mat.addEventListener('dispose', () => tile.dispose());
   return mat;
 }
