@@ -43,7 +43,16 @@ const { cos, sin, PI, sqrt, pow, exp } = Math;
 const tau = PI * 2,
   golden = PI * (3 - sqrt(5));
 const point = (x: number, y: number, z: number) => new Vector3(x, y, z);
-const foot = (x: number, z: number) => point(x, rockHeight(x, z) - 0.09, z);
+/** The tank that hosts the colonies: how high its rock stands, or a frame of its own for one that grows sideways. */
+let height = rockHeight, frame: Matrix4 | undefined;
+export const settle = (rock: typeof rockHeight) => void (height = rock);
+const foot = (x: number, z: number) => (frame ? point(0, 0, 0) : point(x, height(x, z) - 0.09, z));
+export function growAt(at: Matrix4, grow: () => void) {
+  frame = at;
+  grow();
+  frame = undefined;
+}
+const placed = new Vector3(), held = new Vector3();
 const bell = (x: number) => exp(-x * x);
 const tint = new Color();
 type Surface = 'calices' | 'ribs' | 'skin' | 'fan';
@@ -109,7 +118,7 @@ function relief(surface: Surface) {
 
 // Each tissue uses one indexed draw. Adjacent rings share vertices, except
 // at the longitude seam where the UVs wrap but the normals must still agree.
-class Colony {
+export class Colony {
   private xyz: number[] = [];
   private pigment: number[] = [];
   private uv: number[] = [];
@@ -120,6 +129,10 @@ class Colony {
   vivid = 0.86;
 
   vertex(p: Vector3, c: Color, light: number, u: number, v: number, flex = 0, attachment?: Vector3, seed = 0) {
+    if (frame) {
+      p = placed.copy(p).applyMatrix4(frame);
+      if (attachment) attachment = held.copy(attachment).applyMatrix4(frame);
+    }
     if (attachment) this.columns.push(attachment.x, attachment.y, attachment.z, seed);
     this.xyz.push(p.x, p.y, p.z);
     // Tissue dies back where neighbours keep the lamp away. Algae and grey
@@ -579,11 +592,16 @@ function fan(bed: Colony, x: number, z: number, height: number, seed: number, oc
   for (let i = 0; i < stems; i++) twig(root, ((i - (stems - 1) / 2) * 2.88) / stems, 0.33, 4, i + 10);
 }
 
-export function makeCoral(): Group {
-  const group = new Group();
+/** The open polyps, drawn only under a close lens. Needed before the first colony. */
+export function polypLayer() {
   mouths = new Group();
   mouths.visible = false;
-  group.add(mouths);
+  return mouths;
+}
+export const forms = { acropora, plates, brain, fingers, tuft, fan };
+export function makeCoral(): Group {
+  const group = new Group();
+  group.add(polypLayer());
   const hard = new Colony(),
     soft = new Colony(),
     maze = new Colony(),

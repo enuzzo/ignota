@@ -46,7 +46,9 @@ function javaMoss(macro: boolean) {
   return shoot.geometry(false);
 }
 
-export function bryophytes(rock: BufferGeometry, relief: Relief, wood?: BufferGeometry) {
+/** How much grows where: shares of the usual cover, the highest point it reaches and the farthest back. */
+export interface Growth { liverwort?: number; moss?: number; top?: number; back?: number; length?: number }
+export function bryophytes(rock: BufferGeometry, relief: Relief, wood?: BufferGeometry, own?: Growth) {
   const thalli = new Surface(),
     distant = new Surface();
   // Flattened, translucent ribbons. The last pair forks separately on
@@ -99,14 +101,14 @@ export function bryophytes(rock: BufferGeometry, relief: Relief, wood?: BufferGe
       const r = (k: number) => unitAt(moss ? 12065 : 51222, i, k);
       spot.fromBufferAttribute(vertex, i);
       const { x, y, z } = spot;
-      if (z < -1.15 || (moss ? y > 1.67 : y > -0.45) || y < -2.33) continue;
+      if (z < (own?.back ?? -1.15) || (moss ? y > (own?.top ?? 1.67) : y > (own?.top ?? -0.45)) || y < -2.33) continue;
       axis.fromBufferAttribute(normal, i);
       if (axis.z < -0.18 || axis.y < -0.36) continue;
       const field =
         noise(x * 1.53 + 13, y * 2.56 - z * 0.91) + 0.41 * noise(x * 3.524, y * 5.706 + z) + 0.17 * noise(x * 11.4, y * 9.4);
       const patch = step(moss ? 0.117 : 0.32, moss ? 0.73 : 0.98, field + axis.y * 0.281);
-      if (patch < 0.07 || r(38) > (moss ? 0.47 : 0.084) * patch) continue;
-      const length = (moss ? 0.201 : 0.147) * (0.36 + 0.68 * patch) * (0.56 + 0.68 * r(4));
+      if (patch < 0.07 || r(38) > (moss ? 0.47 * (own?.moss ?? 1) : 0.084 * (own?.liverwort ?? 1)) * patch) continue;
+      const length = (own?.length ?? 1) * (moss ? 0.201 : 0.147) * (0.36 + 0.68 * patch) * (0.56 + 0.68 * r(4));
       const dye = 0.36 + 0.661 * r(6);
       for (let j = 0; j < 4; j++) {
         const a = 2 * PI * r(j + 8);

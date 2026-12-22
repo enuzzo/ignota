@@ -11,6 +11,7 @@ import { pool } from './lamp';
 import { canopy } from './nature/canopy';
 import { night } from './nature/nocturne';
 import { flank, realm, seas } from './ignota/realm';
+import { own } from './scapes/water';
 
 const inverse = uniform(camera.projectionMatrixInverse),
   world = uniform(camera.matrixWorld);
@@ -37,7 +38,7 @@ const nocturnal: Water = { loss: [0.1, 0.062, 0.05], glow: [0.06, 0.34, 0.55], s
 // pixel after the scene. Fish, leaves, stone and the rear pane fade by the same
 // law, and overlapping blades of grass cost nothing extra.
 export function medium(layout: Layout) {
-  const { loss, glow, shafts } = realm ? seas[realm] : night ? nocturnal : waters[layout as keyof typeof waters];
+  const { loss, glow, shafts } = own ?? (realm ? seas[realm] : night ? nocturnal : waters[layout as keyof typeof waters]);
   const sigma = vec3(...loss);
   develop((colour: N, at: N, distance: N) => {
     const lens: N = (inverse as N).mul(vec4(at.x.mul(2).sub(1), at.y.mul(2).oneMinus(), 0.5, 1));

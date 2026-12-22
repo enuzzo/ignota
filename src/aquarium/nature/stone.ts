@@ -14,7 +14,7 @@ import { Relief, Surface, PI, abs, cos, max, min, noise, sin, sqrt } from './fie
 
 // Foot XZ, exposed height, half breadth, half depth, lean, strike, roll.
 // Adjacent fragments share the bedding direction and reach into the slope.
-type Stone = [number, number, number, number, number, number, number, number];
+export type Stone = [number, number, number, number, number, number, number, number];
 const iwagumi: Stone[] = [
   [-3.07, -.36, 2.66, .878, .912, 1.39, .32, -.37],
   [-2.47, -.58, 1.65, .57, .69, 1.06, .38, -.26],
@@ -42,51 +42,54 @@ const roots: Stone[] = [
 
 export type Bed = (x: number, z: number) => number;
 
+/** One broken stone. `floor` lifts its foot off the bed, for ledges and arches. */
+export function shard(surface: Surface, place: number[], bed: Bed, stone: Stone, k: number, floor?: number) {
+  const [x, z, height, w, d, lean, strike, roll] = stone;
+  const foot = floor ?? bed(x,z) - height * .28;
+  const h = height * 1.24;
+  const phase = 273 * unitAt(629, k);
+  const tilt = -.22 + .59 * unitAt(642, k);
+  const face = cos(strike), side = sin(strike);
+  const count = Math.round(min(95, 5 + sqrt(w * height) * 57));
+  // Radial intersection with a convex shard, fractured at successively
+  // smaller scales. Long planes follow the bedding, short ones cross it.
+  const facets = Array.from({length: 17}, (_, i) => {
+    const a = (i % 8) * PI / 4 + unitAt(k + 50, i) * .42;
+    const b = (i < 8 ? .36 : -.11) + unitAt(530 + k,i) * .59;
+    return new Vector3(cos(a), b, sin(a)).multiplyScalar(.76 + .38 * unitAt(1302 + k,i));
+  });
+  surface.grid(count * 2, count, (s,t) => {
+    const theta = 2 * PI * s, phi = (t - .5) * PI;
+    const ux = cos(theta) * cos(phi), uy = sin(phi), uz = sin(theta) * cos(phi);
+    let inv = max(.81, uy + tilt * ux - .13 * uz, -uy * .96 - .3 * uz, .82 * uy + .45 * uz - .4 * ux);
+    for (const n of facets) inv = max(inv, ux * n.x + uy * n.y + uz * n.z);
+    const a = w * ux / inv, b = h * uy / (2 * inv), c = d * uz / inv;
+    const u = a + roll * b + .34 * c + phase;
+    const v = b - roll * a + .17 * c;
+    const long = noise(3.6 * u, 1.87 * v);
+    const short = noise(8.78 * v, 5.84 * u);
+    const fracture = abs(noise(9.27 * u + .32 * long, v * 3.45)) ** .55;
+    const chip = abs(noise(18.2 * u, 10.1 * v)) ** .5;
+    const ledge = noise(1.8 * u, 1.9 * v + .21 * long);
+    const ridges = .129 * ledge + .049 * long + .026 * short + .041 * (fracture - .6) + .019 * (chip - .6)
+      + .011 * noise(41.2*u, 28*v) + .006 * noise(93*u,87*v);
+    const scale = 1 + ridges * min(1.55, .91 / sqrt(w));
+    const axial = (uy * scale / inv + 1) * .5;
+    const across = a * scale * (1.061 - .18 * axial) + .039 * w * long;
+    const out = c * scale * (1.09 - .28 * axial);
+    const px = x + across*face - out*side + lean * axial;
+    const pz = z + across*side + out*face - axial * .081;
+    const y = foot + h * axial;
+    surface.position.push(px,y,pz);
+    surface.traits.push(px + roll * y - lean * axial + pz * .39 + phase, y - roll * px - pz * .24, .52 + .57 * fracture + .18 * chip, 1);
+    place.push(phase * .137, y - bed(px,pz));
+  }, true);
+}
+
 export function rockery(layout: Fresh, bed: Bed, relief: Relief) {
   const surface = new Surface();
   const place: number[] = [];
-  function split(stone: Stone, k: number) {
-    const [x, z, height, w, d, lean, strike, roll] = stone;
-    const foot = bed(x,z) - height * .28;
-    const h = height * 1.24;
-    const phase = 273 * unitAt(629, k);
-    const tilt = -.22 + .59 * unitAt(642, k);
-    const face = cos(strike), side = sin(strike);
-    const count = Math.round(min(95, 5 + sqrt(w * height) * 57));
-    // Radial intersection with a convex shard, fractured at successively
-    // smaller scales. Long planes follow the bedding, short ones cross it.
-    const facets = Array.from({length: 17}, (_, i) => {
-      const a = (i % 8) * PI / 4 + unitAt(k + 50, i) * .42;
-      const b = (i < 8 ? .36 : -.11) + unitAt(530 + k,i) * .59;
-      return new Vector3(cos(a), b, sin(a)).multiplyScalar(.76 + .38 * unitAt(1302 + k,i));
-    });
-    surface.grid(count * 2, count, (s,t) => {
-      const theta = 2 * PI * s, phi = (t - .5) * PI;
-      const ux = cos(theta) * cos(phi), uy = sin(phi), uz = sin(theta) * cos(phi);
-      let inv = max(.81, uy + tilt * ux - .13 * uz, -uy * .96 - .3 * uz, .82 * uy + .45 * uz - .4 * ux);
-      for (const n of facets) inv = max(inv, ux * n.x + uy * n.y + uz * n.z);
-      const a = w * ux / inv, b = h * uy / (2 * inv), c = d * uz / inv;
-      const u = a + roll * b + .34 * c + phase;
-      const v = b - roll * a + .17 * c;
-      const long = noise(3.6 * u, 1.87 * v);
-      const short = noise(8.78 * v, 5.84 * u);
-      const fracture = abs(noise(9.27 * u + .32 * long, v * 3.45)) ** .55;
-      const chip = abs(noise(18.2 * u, 10.1 * v)) ** .5;
-      const ledge = noise(1.8 * u, 1.9 * v + .21 * long);
-      const ridges = .129 * ledge + .049 * long + .026 * short + .041 * (fracture - .6) + .019 * (chip - .6)
-        + .011 * noise(41.2*u, 28*v) + .006 * noise(93*u,87*v);
-      const scale = 1 + ridges * min(1.55, .91 / sqrt(w));
-      const axial = (uy * scale / inv + 1) * .5;
-      const across = a * scale * (1.061 - .18 * axial) + .039 * w * long;
-      const out = c * scale * (1.09 - .28 * axial);
-      const px = x + across*face - out*side + lean * axial;
-      const pz = z + across*side + out*face - axial * .081;
-      const y = foot + h * axial;
-      surface.position.push(px,y,pz);
-      surface.traits.push(px + roll * y - lean * axial + pz * .39 + phase, y - roll * px - pz * .24, .52 + .57 * fracture + .18 * chip, 1);
-      place.push(phase * .137, y - bed(px,pz));
-    }, true);
-  }
+  const split = (stone: Stone, k: number) => shard(surface, place, bed, stone, k);
   function sail(...a: Parameters<typeof relic> extends [Surface, Bed, ...infer R] ? R : never) {
     const from = surface.count;
     relic(surface,bed,...a);

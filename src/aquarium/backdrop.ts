@@ -21,6 +21,7 @@ import { pool } from './lamp';
 import { canopy } from './nature/canopy';
 import { surface } from './surface';
 import { pane, realm } from './ignota/realm';
+import { own } from './scapes/water';
 
 import { screens, type Screen } from './screens';
 
@@ -54,20 +55,24 @@ export function surfaceLight(original: N, reflection: N): N {
 // The vertical glass transmits only the wall colour. Keep the same
 // colour field in tracking, orbit and underwater views. No scene UVs.
 export function wall(layout: Layout) {
-  if (realm) return mix(pane(p), mix(nadir, zenith, smoothstep(-2.7, 2.7, p.y)).mul(pool(p).pow(1.7).add(.12)).mul(lamp), weight);
+  if (realm && !own) return mix(pane(p), mix(nadir, zenith, smoothstep(-2.7, 2.7, p.y)).mul(pool(p).pow(1.7).add(.12)).mul(lamp), weight);
   const daylight = layout === 'reef' ? vec3(.012,.094,.214)
     : layout === 'sanzon' ? vec3(.006,.024,.034)
     : layout === 'ryuboku' ? vec3(.6,.78,.71) : vec3(.68,.88,1);
-  const base = night ? vec3(.009,.053,.113) : daylight;
   const height = smoothstep(-2.7,2.7,p.y);
+  const base = own ? mix(vec3(...own.wall[0]), vec3(...own.wall[1]), height) : night ? vec3(.009,.053,.113) : daylight;
   // The lamp grazes the pane: brightest under the bars, dying towards the
   // lower corners, dimmed where plants and stone stand in its way.
-  const fall = layout === 'reef' || layout === 'sanzon' || night ? pool(p).pow(1.7).mul(1.05).add(.12) : pool(p).pow(1.35).mul(.86).add(.24);
+  const fall = own ? (own.pale ? pool(p).pow(1.35).mul(.86).add(.24) : pool(p).pow(1.7).mul(1.05).add(.12)) : layout === 'reef' || layout === 'sanzon' || night ? pool(p).pow(1.7).mul(1.05).add(.12) : pool(p).pow(1.35).mul(.86).add(.24);
   const graze = fall.mul(canopy(p.mul(vec3(.985,1,.96))).mul(.5).add(.5));
   // The skimmer hangs a finger away from two panes and shades them.
   const off = vec3(p.x.sub(inlet[0]).abs().sub(.2).max(0), float(1.36).sub(p.y).max(0).mul(.62), p.z.sub(inlet[1]).abs().sub(.22).max(0)).length();
   const berth = off.mul(3).pow2().negate().exp().mul(.42).oneMinus();
-  return mix(base,mix(nadir,zenith,height),weight).mul(graze).mul(berth).mul(lamp);
+  const plain = mix(base,mix(nadir,zenith,height),weight).mul(graze).mul(own ? 1 : berth);
+  if (!own?.sun) return plain.mul(lamp);
+  const [x, y, w, h, colour] = own.sun;
+  const spot = vec2(p.x.sub(x).div(w), p.y.sub(y).div(h)).length().pow2().negate().exp();
+  return plain.add(vec3(...colour).mul(spot)).mul(lamp);
 }
 
 export function showcase(layout: Layout) {

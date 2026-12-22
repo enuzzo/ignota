@@ -84,7 +84,17 @@ function carpet(name: Habit, records: number[], shadow = false) {
   return planting(name, records, mat, distant, full, ['root', 'gesture', 'green'], tall ? 1.23 : 0.39);
 }
 
-export function meadow(layout: Fresh, bed: Bed, relief: Relief) {
+/** Where a tank wants its lawn: shares from 0 to 1 over the floor, and a height. */
+export interface Lawn {
+  grass?: Bed;
+  /** Share of that lawn that is creeping round leaves. */
+  coin?: Bed;
+  /** Length of the short grass. */
+  length?: number;
+  /** Mass of the tall rear grass, about 0 to 1, in the rear half. */
+  tall?: Bed;
+}
+export function meadow(layout: Fresh, bed: Bed, relief: Relief, own?: Lawn) {
   const grass: number[] = [],
     high: number[] = [],
     leaves: number[] = [];
@@ -95,7 +105,7 @@ export function meadow(layout: Fresh, bed: Bed, relief: Relief) {
       z = 4.947 * (r(1) - 0.5);
     const y = bed(x, z);
     if (relief.top(x, z) > y + 0.055) continue;
-    const bank = layout !== 'ryuboku' ? 1 : step(-0.07, 0.28, channel(x, z));
+    const bank = own ? own.grass?.(x, z) ?? 0 : layout !== 'ryuboku' ? 1 : step(-0.07, 0.28, channel(x, z));
     if (r(2) > bank) continue;
     const sky = relief.access(x, y + 0.116, z);
     const patch = noise(x * 1.21, z * 1.6);
@@ -103,9 +113,9 @@ export function meadow(layout: Fresh, bed: Bed, relief: Relief) {
     const length =
       (0.16 + 0.075 * patch + 0.057 * tufts + r(6) * 0.122) *
       (0.54 + 0.56 * step(2.5, 1.79, z)) *
-      (layout === 'sanzon' ? 1.32 + 0.49 * patch : 1);
+      (own ? own.length ?? 1 : layout === 'sanzon' ? 1.32 + 0.49 * patch : 1);
     const colour = 0.47 + patch * 0.27 + tufts * 0.16 + 0.39 * (r(9) - 0.5);
-    const coin = layout === 'ryuboku' || (layout === 'iwagumi' && 0.77 * patch + 0.52 * tufts + 0.22 * r(8) > 0.382);
+    const coin = own ? r(8) < (own.coin?.(x, z) ?? 0) : layout === 'ryuboku' || (layout === 'iwagumi' && 0.77 * patch + 0.52 * tufts + 0.22 * r(8) > 0.382);
     if (coin) {
       const a = 2 * PI * r(12);
       const H = length * (0.299 + 0.26 * r(21)) + 0.01;
@@ -148,7 +158,7 @@ export function meadow(layout: Fresh, bed: Bed, relief: Relief) {
       y = bed(x, z);
     const left = hill(x, z, -4.1, -1.97, 2.64, 2.17);
     const right = hill(x, z, 4.89, -1.88, 1.65, 2.04);
-    const mass =
+    const mass = own ? own.tall?.(x, z) ?? 0 :
       layout === 'sanzon'
         ? 0.59 * hill(x, z, 2.3, -1.93, 2.68, 1.49)
         : layout === 'iwagumi'

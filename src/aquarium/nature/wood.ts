@@ -6,8 +6,8 @@ import { unitAt } from '../../genome/hash';
 import { daylight, grain, tile } from './daylight';
 import { Relief, Surface, PI, abs, cos, min, max, noise, sin, step, sqrt, saturate } from './field';
 
-type Ring = [number, number, number, number];
-type Limb = Ring[];
+export type Ring = [number, number, number, number];
+export type Limb = Ring[];
 
 // A root mass, a long rising line, a broken counter-branch and its
 // submerged return. All radii are local to a cross section, not a screen silhouette.
@@ -223,11 +223,13 @@ function xylem() {
 }
 let bark: N;
 
-export function driftwood(relief: Relief) {
+/** `own` replaces the limbs. `twigs` is how readily they fork, `shadow` keeps hanging wood out of the height map. */
+export function driftwood(relief: Relief, own?: { limbs: Limb[]; roots?: Limb[]; twigs?: number; hanging?: boolean; tone?: [number, number, number]; key?: number }) {
   const surface = new Surface();
+  const upper = own?.limbs ?? crown, lower = own ? own.roots ?? [] : feet, lush = own?.twigs ?? 1, wood0 = own?.key ?? 617;
   const tau = 2 * PI;
   function limb(rings: Limb, id: number, twig = false) {
-    const r = (k: number) => unitAt(617, id, k);
+    const r = (k: number) => unitAt(wood0, id, k);
     const points = rings.map(([x, y, z]) => new Vector3(x, y, z));
     const curve = new CatmullRomCurve3(points, false, 'centripetal');
     const length = curve.getLength();
@@ -236,7 +238,7 @@ export function driftwood(relief: Relief) {
     const frame = curve.computeFrenetFrames(steps, false);
     const phase = r(0) * 31;
     const b = new Vector3();
-    const tear = twig || id >= crown.length ? 0.004 : 0.019 + 0.049 * r(51);
+    const tear = twig || id >= upper.length ? 0.004 : 0.019 + 0.049 * r(51);
     let radius = 0;
     const axis = new Vector3(),
       lateral = new Vector3();
@@ -286,8 +288,8 @@ export function driftwood(relief: Relief) {
     });
     // Short broken twigs fork away from the main grain. Fewer at the
     // base, where epiphytes attach to the oldest, thickest wood.
-    if (twig || length < 1.36) return;
-    const branches = Math.ceil(length * 0.84);
+    if (twig || length < 1.36 || !lush) return;
+    const branches = Math.ceil(length * 0.84 * lush);
     for (let i = 0; i < branches; i++) {
       const K = (k: number) => r(10 + i * 9 + k);
       const t = 0.21 + ((i + K(0) * 0.81) * 0.713) / branches;
@@ -296,9 +298,9 @@ export function driftwood(relief: Relief) {
       const f = curve.getUtoTmapping(t, 0) * (rings.length - 1),
         k = Math.floor(f);
       const size = min(0.096, (rings[k][3] * (1 - f + k) + rings[k + 1][3] * (f - k)) * (0.26 + 0.14 * K(3)));
-      if (size < 0.019 || (id < crown.length && K(7) < 0.34)) continue;
+      if (size < 0.019 || (id < upper.length && K(7) < 0.34)) continue;
       const reach = (0.39 + 0.91 * K(1)) * min(1, sqrt(size * 14));
-      const down = id >= crown.length;
+      const down = id >= upper.length;
       const side = K(2) < 0.57 ? 1 : -1;
       const dir = new Vector3(-tip.y * side, tip.x * side, K(4) - 0.5).normalize();
       const fork: Limb = [];
@@ -315,9 +317,9 @@ export function driftwood(relief: Relief) {
       if (fork.length > 2) limb(fork, 144 + id * 13 + i, true);
     }
   }
-  [...crown, ...feet].forEach((branch, i) => limb(branch, i));
+  [...upper, ...lower].forEach((branch, i) => limb(branch, i));
   const geo = surface.geometry();
-  relief.raster(geo);
+  if (!own?.hanging) relief.raster(geo);
   relief.bake(geo);
   const attr: N = attribute('traits', 'vec4');
   const wood = (bark ??= xylem());
@@ -344,7 +346,8 @@ export function driftwood(relief: Relief) {
   const fibre = split.mul(0.92).add(0.554).max(0.076).pow(1.63).mul(burn.mul(-0.68).add(1));
   const half: N = normalize(facing.add(key));
   const glint = n.dot(half).max(0).pow(38).mul(0.039).mul(inner.b).mul(coarse.b.add(0.35));
-  const base = rot.mul(fibre).mul(attr.z.pow(1.74)).add(glint);
+  const plain = rot.mul(fibre).mul(attr.z.pow(1.74)).add(glint);
+  const base = own?.tone ? plain.mul(vec3(...own.tone)) : plain;
   const mat = new MeshBasicNodeMaterial({ side: DoubleSide });
   // At night the bark keeps a violet cast that sets it apart from water and leaves.
   const lit = night ? base.mul(1.25).add(vec3(0.05, 0.03, 0.075).mul(split.mul(0.8).add(0.35).max(0.1)).mul(attr.z)) : base;

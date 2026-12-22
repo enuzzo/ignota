@@ -25,11 +25,12 @@ import type { N } from '../tsl';
 import type { Layout } from './catalog';
 import { wall, waterTint } from './backdrop';
 import { realm, seas } from './ignota/realm';
+import { own } from './scapes/water';
 
 const p: N = positionWorld;
 const waterColour = (layout: Layout) =>
   waterTint(
-    realm ? vec3(...seas[realm].glow) : layout === 'reef' ? vec3(0.016, 0.187, 0.34) : layout === 'sanzon' ? vec3(0.018, 0.094, 0.092) : vec3(0.217, 0.461, 0.463)
+    own ? vec3(...own.glow) : realm ? vec3(...seas[realm].glow) : layout === 'reef' ? vec3(0.016, 0.187, 0.34) : layout === 'sanzon' ? vec3(0.018, 0.094, 0.092) : vec3(0.217, 0.461, 0.463)
   );
 const immersion = uniform(0);
 

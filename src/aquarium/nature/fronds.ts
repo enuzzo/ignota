@@ -9,8 +9,8 @@ import { daylight, grain } from './daylight';
 import { Surface, PI, abs, cos, sin, step, max, min } from './field';
 import type { Bed } from './stone';
 
-type Habit = 'trident' | 'nana' | 'wendtii' | 'sword';
-type Clump = [number,number,number,number,number];
+export type Habit = 'trident' | 'nana' | 'wendtii' | 'sword';
+export type Clump = [number,number,number,number,number];
 type RGB = [number,number,number];
 const palette:Record<Habit,RGB> = {
   trident: [.063,.223,.023], nana:[.038,.137,.024], wendtii:[.178,.133,.048],sword:[.112,.331,.032]
@@ -71,10 +71,10 @@ export class Herbarium {
     });
   }
 
-  rosette(habit:Habit, seed:number, [x,y,z,size,count]: Clump) {
+  rosette(habit:Habit, seed:number, [x,y,z,size,count]: Clump, dye?:RGB) {
     const origin = new Vector3(x,y,z);
     const base = new Vector3();
-    const colour = palette[habit];
+    const colour = dye ?? palette[habit];
     const needle=habit==='trident', round=habit==='nana', sword=habit==='sword';
     const width = round ? .291 : needle ? .041 : sword ? .11 : .091;
     const axis = 6.28*unitAt(seed,39);
@@ -108,7 +108,7 @@ export class Herbarium {
     }
   }
 
-  rotala(seed:number, bed:Bed, x:number, z:number, height:number, radius:number, count:number, russet:boolean) {
+  rotala(seed:number, bed:Bed, x:number, z:number, height:number, radius:number, count:number, russet:boolean, dye?:[RGB,RGB], leafage=1) {
     const node = new Vector3(), base = new Vector3();
     for (let i=0;i<count;i++){
       const r=(j:number)=>unitAt(seed,i,j);
@@ -126,8 +126,8 @@ export class Herbarium {
         const axis=k*1.57+phase+sin(k)*.19;
         node.set(px+reach*cos(a)+.059*sin(u*7+phase),floor+rise,pz+reach*sin(a));
         const hue = russet ? step(.51,.96,u+.16*r(5)) : 0;
-        const leaf:RGB = [.089+.147*u+.29*hue,.297+.136*u-.286*hue,.021+.035*hue];
-        const size = (.14+.071*r(k+7))*(.47+.58*step(1,.89,u));
+        const leaf:RGB = dye ? [dye[0][0]+(dye[1][0]-dye[0][0])*u,dye[0][1]+(dye[1][1]-dye[0][1])*u,dye[0][2]+(dye[1][2]-dye[0][2])*u] : [.089+.147*u+.29*hue,.297+.136*u-.286*hue,.021+.035*hue];
+        const size = leafage*(.14+.071*r(k+7))*(.47+.58*step(1,.89,u));
         const shade = max(.15,.3 + .63*u*u+.308*r(k+44));
         if(k) {
           const delta=node.clone().sub(base);
