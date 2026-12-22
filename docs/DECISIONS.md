@@ -980,4 +980,5 @@ archive checksum. Any scan failure or finding stops the deployment.
 - `ready` in `list.ts` keeps an unfinished tank away from visitors. The dev server opens it anyway.
 - A new tank takes the lens, sound and rear glass of the first tank it is nearest to (`kin` in `catalog.ts`): Sanzon in fresh water, the reef at sea. It has no filter pipes, no shrimp or snails and no plate tour, because all three were drawn for one precise layout.
 - Colonies grow on the rock, never beside it. `anthozoa.ts` reads the visible face of the rock as a depth raster and seats every polyp on it. Sea fans grow by space colonisation in a plane, because recursive branching gave antlers.
+- Rock that hangs over water (the cave, the ledges) cannot be in a map of ground heights, so fish swam into it. Its silhouette seen from the front pane now joins the map they steer by. `tools/scape-fish.mjs` swims every tank for a minute and counts who is inside a solid: nobody.
 - Bark is geometry, not a texture: a trunk seen against the light shows its fissures on the outline. A living trunk grows straight, only dead wood keeps the twist of the first tanks.

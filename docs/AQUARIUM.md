@@ -88,6 +88,8 @@ Eleven tanks chosen by the owner from sketches, one file each in `src/aquarium/s
 - `sketch.html?id=<id>&light=0|1|2` shows a tank without the interface. `node tools/scape-look.mjs local <folder> <ids>`
   photographs it, `<id>@<name>/x/y/z/span` from near, `--live` in the real aquarium.
 
+`node tools/scape-fish.mjs [ids] [seconds]` swims a tank without a screen: positions stay finite, and no fish is in stone or wood.
+
 To add a tank: a file in `tanks/`, a line in `list.ts`, a line in `open.ts`, two pictures in `public/aquarium/`.
 
 ## Cameras and controls
