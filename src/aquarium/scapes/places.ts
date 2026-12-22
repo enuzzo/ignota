@@ -20,7 +20,7 @@ export function land(mounds: Mound[], { rise = 1, base = -2.455, edge, dip = 0.4
 
 /** A sand path: its centre line by depth, narrow at the rear, wide at the front pane. */
 export const path = (centre: (z: number) => number, rear = 0.12, front = 1.5): Bed => (x, z) => {
-  const t = (2.5 - z) / 5, half = front + (rear - front) * t ** 0.62;
+  const t = max(0, 2.5 - z) / 5, half = front + (rear - front) * t ** 0.62;
   return Math.abs(x - centre(z) + 0.08 * noise(x * 6, z * 6) + 0.12 * noise(z * 2.1, x * 0.7)) - max(0.05, half);
 };
 
