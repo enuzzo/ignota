@@ -38,10 +38,11 @@ try {
   const { sway } = await load('motion/sway');
   const angles = () => Math.atan2(-sway.gaze.value.y, sway.gaze.value.x);
 
-  for (const seed of [7978538, 2000001685, 9269111]) {
+  // 1000785 is a comb jelly: it swims and has no eyes.
+  for (const seed of [7978538, 2000001685, 1000785]) {
     const plan = buildCreature(fromSeed(seed));
     const eyes = eyeRays(plan);
-    assert.equal(eyes.length, seed === 9269111 ? 0 : 2);
+    assert.equal(eyes.length, seed === 1000785 ? 0 : 2);
     const animal = () => new Behaviour(plan.genome, plan.waves, plan, () => .1);
     if (!eyes.length) {
       animal().update(1 / 60, 8);
