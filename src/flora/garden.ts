@@ -10,7 +10,7 @@ import { creatureKey } from '../creature/coat';
 import type { Creature } from '../creature/creature';
 import { oklch, type Palette } from '../creature/palette';
 import type { Surface } from '../render/ground';
-import type { LandRig } from '../render/land';
+import { LAND_RIGS, type LandRig } from '../render/land';
 import type { SoilColours } from '../render/soil';
 import forestPlate from './plates/forest.jpg';
 import nightPlate from './plates/night.jpg';
@@ -18,7 +18,8 @@ import desertPlate from './plates/desert.jpg';
 import { landFamily } from '../genome/landFamilies';
 import { buildSpecimen, TERRA } from './terra';
 import { papillaGeometry, stigma } from './stigma';
-import { corolla, rosetteGeometry } from './anemone';
+import { corolla, rosetteGeometry, type Corolla, type Rosette } from './anemone';
+import { dress, lightOf, PLACES, type PlaceName } from './terra/places';
 import { buildCarpet, type CarpetOptions, type Root } from './carpet';
 import type { Sheet } from './clash';
 import { flora, floraMaterials } from './materials';
@@ -186,6 +187,29 @@ export const gardenStage: {
   foliage?: [string, string, string, string];
 } = { rig: 'N', surface: 'soil', relief: 0.1, detail: 0.05, sink: 0.01 };
 
+/** One of a list, for one garden. */
+const pick = <T,>(u: number, list: readonly T[]): T => list[Math.min(list.length - 1, Math.floor(u * list.length))];
+
+/**
+ * Stands the garden in one of the land's places (terra/places.ts) instead of its family's own
+ * set. Called last: it lays the place's moss, stones and soil over the family's.
+ */
+function settle(name: PlaceName, sun: number, pool = 0): CarpetOptions {
+  const place = PLACES[name];
+  Object.assign(gardenStage, {
+    rig: place.rig, surface: place.surface, relief: place.relief, detail: place.detail, sink: place.surface === 'crust' ? 0.004 : 0.01, backdrop: place.backdrop,
+    light: lightOf(place, LAND_RIGS[place.rig].keyFrom, sun), soil: place.soil, foliage: place.foliage,
+  });
+  dress(place);
+  flora.pool.value = pool;
+  return { shoots: 12000, reach: 1.9, height: 0.045, stones: 30, grit: 400, setae: 16, ...place.carpet, ...(place.carpet.shoots !== undefined ? { shoots: place.carpet.shoots * 2 } : {}) };
+}
+
+/** Turns the family's photographed flesh colours by `degrees` round the grey axis. */
+function livery(degrees: number) {
+  flora.turn.value.set(Math.cos(degrees * Math.PI / 180), Math.sin(degrees * Math.PI / 180));
+}
+
 /** Variants of one slab kind: the same shape with three different irregular margins. */
 function variants(shape: SlabShape, salt: number, across = 22, along = 28): BufferGeometry[] {
   return [0, 1, 2].map((k) => slab({ ...shape, seed: salt + k * 1.7 }, across, along));
@@ -328,17 +352,25 @@ function lanterns(rand: Rand, genome: Genome): Built {
   // docs/FLORA-REBUILD.md). D is the bloom's width across the petal tips; every size below is a
   // share of it, as the spec gives them.
   const D = 0.9;
-  const hue = 240 + (rand(0, 40) - 0.5) * 20;
-  const warm = 32 + (rand(1, 40) - 0.5) * 14;
-  const petals = 7;
+  // One individual: how many petals and of what cut, how it holds its face, what it wears.
+  const habit = pick(rand(0, 200), ['single', 'spray', 'low', 'single', 'pair', 'spray', 'tall'] as const);
+  const cut = pick(rand(1, 200), ['round', 'spoon', 'blade', 'round', 'fan'] as const);
+  const [hue0, warm0, light, chroma, leafHue] = pick(rand(2, 200), [[240, 32, 0.5, 0.12, 215], [240, 32, 0.5, 0.12, 215], [320, 75, 0.46, 0.15, 150], [20, 85, 0.5, 0.17, 25], [165, 350, 0.6, 0.1, 170], [95, 20, 0.8, 0.12, 130], [285, 130, 0.42, 0.17, 280], [60, 10, 0.72, 0.13, 55], [220, 45, 0.86, 0.035, 145]] as const);
+  const hue = hue0 + (rand(0, 40) - 0.5) * 20;
+  const warm = warm0 + (rand(1, 40) - 0.5) * 14;
+  const petals = pick(rand(3, 200), [5, 6, 7, 7, 8, 9]);
+  const cupped = pick(rand(4, 200), [0, 0, -0.16, 0.14]) + 0.08 * (rand(5, 200) - 0.5);
+  const lost = rand(6, 200) < 0.3 ? 1 + Math.floor(rand(7, 200) * (petals - 1)) : -1;
+  const [longer, wider, belly, point] = { round: [1, 1, 0.56, 0.15], spoon: [1.12, 0.78, 0.68, 0.1], blade: [1.16, 0.72, 0.46, 0.85], fan: [0.9, 1.02, 0.7, 0] }[cut];
   // Seven broad petals with narrow claws, widest two thirds out, thin as paper (0.006 D), a shallow
   // U across and a slow wave along the margin.
   const petal: SlabShape = {
-    length: 0.5 * D, width: (0.355 + 0.03 * genome.plan.flare) * D, cup: -0.2, curl: 0.12 + 0.1 * rand(4, 40), ruffle: 0.03, waves: 1.4, belly: 0.56, root: 0.16, point: 0.15,
+    length: 0.5 * D * longer, width: (0.355 + 0.03 * genome.plan.flare) * D * wider * (7 / petals) ** 0.95, cup: -0.2, curl: 0.12 + 0.1 * rand(4, 40), ruffle: 0.03, waves: 1.4, belly, root: 0.16, point,
     thick: 0.0065 * D, jitter: 0.6, ripple: 0.12, grooves: 6, groove: 0.25,
   };
   // Broad entire leaves on petioles, dark blue-green, one strong midrib.
-  const leafShape: SlabShape = { length: 0.42 * D, width: 0.19 * D, cup: -0.18, curl: 0.45, ruffle: 0.018, waves: 1.6, belly: 0.5, root: 0.12, point: 0.6, thick: 0.008 * D, jitter: 0.45 };
+  const leafLong = 0.7 + 0.6 * rand(8, 200), leafWide = 0.55 + 0.9 * rand(9, 200);
+  const leafShape: SlabShape = { length: 0.42 * D * leafLong, width: 0.19 * D * leafWide, cup: -0.18, curl: 0.45, ruffle: 0.018, waves: 1.6, belly: 0.5, root: 0.12, point: 0.6, thick: 0.008 * D, jitter: 0.45 };
   const sepalShape: SlabShape = { length: 0.08 * D, width: 0.035 * D, cup: -0.3, curl: 0.6, ruffle: 0, waves: 1, belly: 0.46, root: 0.4, point: 0.8, thick: 0.004 * D, jitter: 0.3 };
 
   interface Bloom { top: Vector3; axis: Vector3; scale: number; spin: number; phase: number }
@@ -346,15 +378,17 @@ function lanterns(rand: Rand, genome: Genome): Built {
   const stems: BufferGeometry[] = [];
   const leaves: { at: Vector3; yaw: number; tilt: number; scale: number }[] = [];
   const outline: Vector3[] = [];
-  const plants = [{ at: new Vector3(), scale: 1, yaw: rand(0, 1) * TAU }, ...companions(rand, 1 + Math.floor(rand(2, 40) * 2), 41)];
+  const plants = [{ at: new Vector3(), scale: 1, yaw: rand(0, 1) * TAU }, ...(habit === 'pair' ? [{ at: new Vector3(0.62 * (rand(10, 200) < 0.5 ? -1 : 1), 0, -0.3), scale: 0.74, yaw: 1.3 }] : []), ...companions(rand, habit === 'spray' ? 0 : 1 + Math.floor(rand(2, 40) * 2), 41)];
+  const face = 0.1 + 0.75 * rand(11, 200) - (habit === 'tall' ? 0.25 : 0) + (habit === 'low' ? 0.5 : 0);
+  const rise = { single: 1, spray: 1.35, low: 0.42, pair: 1.05, tall: 1.6 }[habit];
   const roots: Root[] = [];
   const behind = Math.atan2(-LENS.x, -LENS.z);
   for (const [i, sp] of plants.entries()) {
-    const h = (0.6 + 0.1 * rand(i, 44)) * sp.scale;
+    const h = (0.6 + 0.1 * rand(i, 44)) * sp.scale * rise;
     const root = sp.at.clone();
     // The hero turns its face to the lens, as a flower turns to light; the others look about.
     const axis = i === 0
-      ? UP.clone().multiplyScalar(0.42).addScaledVector(LENS, 0.9).normalize()
+      ? UP.clone().multiplyScalar(face).addScaledVector(LENS, 0.9).normalize()
       : UP.clone().add(new Vector3(rand(i, 45) - 0.5, 0, rand(i, 46) - 0.5).multiplyScalar(1.4)).normalize();
     const top = root.clone().add(new Vector3((rand(i, 42) - 0.5) * 0.06, h, (rand(i, 43) - 0.5) * 0.06));
     // The peduncle ends inside the receptacle cup under the petals.
@@ -364,11 +398,25 @@ function lanterns(rand: Rand, genome: Genome): Built {
     // bed: the basal leaves' outer reach (0.42 D long, up to 1.2x), so the moss under them lies
     // pressed flat instead of growing through them (carpet.ts Root.bed, soils round 3).
     roots.push({ at: root.clone(), radius: 0.02 * sp.scale, bed: 0.45 * sp.scale });
-    blooms.push({ top, axis, scale: sp.scale, spin: sp.yaw, phase: rand(i, 47) * TAU });
+    if (habit === 'spray') {
+      // A branching stem: one bloom at its top and others on side branches, none in another's way.
+      blooms.push({ top, axis, scale: 0.56, spin: sp.yaw, phase: rand(i, 47) * TAU });
+      const across = new Vector3().crossVectors(UP, LENS).normalize(), turn = rand(12, 200) < 0.5 ? -1 : 1;
+      const spots: [number, number, number][] = [[0.52, 0.8, 0.5], [-0.5, 0.62, 0.52], [0.42, 0.3, 0.42], [-0.62, 1.12, 0.38]];
+      for (let k = 0; k < 2 + Math.floor(rand(13, 200) * 2.99); k++) {
+        const [x, y, size] = spots[k];
+        const end = root.clone().addScaledVector(across, x * turn).setY(y * h);
+        const look = UP.clone().multiplyScalar(face * 0.8 + 0.3 * (rand(k, 201) - 0.5)).addScaledVector(LENS, 0.8).addScaledVector(across, 0.5 * Math.sign(x) * turn).normalize();
+        const from = root.clone().lerp(stemTop, Math.max(0.12, y * 0.62));
+        const tip = end.clone().addScaledVector(look, -0.06 * D * size);
+        stems.push(smoothTube([from, from.clone().lerp(tip, 0.45).add(new Vector3(0, -0.02, 0)), tip.clone().addScaledVector(look, -0.06), tip], (s) => 0.012 - 0.004 * s, 18, 10));
+        blooms.push({ top: end, axis: look, scale: size, spin: rand(k, 202) * TAU, phase: rand(k, 203) * TAU });
+      }
+    } else blooms.push({ top, axis, scale: sp.scale, spin: sp.yaw, phase: rand(i, 47) * TAU });
     // Leaves on petioles up the stem (owner, soils round 3: "no leaves halfway up the stem" read as
     // wrong), each turned 125 to 150 degrees from the last, fanned behind and beside the bloom so
     // none crosses in front of it.
-    const leafCount = 4 + Math.floor(rand(i, 48) * 2);
+    const leafCount = habit === 'low' ? 0 : 1 + Math.floor(rand(i, 48) * 5.99);
     let turn = behind + (rand(i, 49) - 0.5) * 0.6;
     for (let k = 0; k < leafCount; k++) {
       const t = 0.16 + 0.42 * (k / Math.max(leafCount - 1, 1)) + 0.04 * (rand(k, 50 + i) - 0.5);
@@ -387,7 +435,7 @@ function lanterns(rand: Rand, genome: Genome): Built {
       leaves.push({ at: end, yaw, tilt: 1.0 + 0.35 * rand(k, 54 + i), scale: sp.scale * (0.85 + 0.3 * rand(k, 55 + i)) });
     }
     // A few broad leaves at the foot, lying low behind and beside the stem, never under the soil.
-    for (let k = 0; k < 4; k++) {
+    for (let k = 0; k < 2 + Math.floor(rand(i, 204) * 4.99) + (habit === 'low' ? 3 : 0); k++) {
       leaves.push({ at: root.clone().setY(0.01), yaw: behind + (k / 3 - 0.5) * 2.6 + (rand(k, 56 + i) - 0.5) * 0.3, tilt: 1.15 + 0.15 * rand(k, 57 + i), scale: sp.scale * (0.95 + 0.25 * rand(k, 58 + i)) });
     }
   }
@@ -417,7 +465,7 @@ function lanterns(rand: Rand, genome: Genome): Built {
   const at = new Vector3(), s4 = new Vector3();
   const petalAt = (out: Matrix4, j: number, k: number, breathe: number) => {
     const r = rand(k + j * 10, 46);
-    const open = 1.2 + 0.1 * r + 0.08 * (breathe - 0.5);
+    const open = 1.2 + cupped + 0.1 * r + 0.08 * (breathe - 0.5);
     const size = 0.86 + 0.2 * rand(k + j * 10, 54);
     const yaw = (k / petals) * TAU + 0.07 * (rand(k + j * 10, 47) - 0.5);
     const ring = 0.048 * D;
@@ -469,6 +517,7 @@ function lanterns(rand: Rand, genome: Genome): Built {
   sepalW.done();
   for (const mesh of [crown, style, receptacle, throatFloor, stamens, papilla, grain, anther]) mesh.instanceMatrix.needsUpdate = true;
 
+  const fallen = new Vector3().addScaledVector(LENS, habit === 'low' ? 0.78 : 0.34).add(new Vector3(0.5 * (rand(15, 200) - 0.5), 0, 0)).setY(0.055);
   const parts: Part[] = [
     {
       mesh: petalW.meshes[0],
@@ -477,7 +526,11 @@ function lanterns(rand: Rand, genome: Genome): Built {
           const breathe = 0.5 + 0.5 * Math.sin((t / 10) * TAU + b.phase);
           if (j === 0) flora.breath.value = breathe;
           frame(bloomM, b.top, b.axis, b.spin, b.scale);
-          for (let k = 0; k < petals; k++) petalW.set(j * petals + k, m.multiplyMatrices(bloomM, petalAt(local, j, k, breathe)));
+          for (let k = 0; k < petals; k++) {
+            // An old flower has let one petal go: it lies by the foot.
+            if (j === 0 && k === lost) petalW.set(k, poseMatrix(m, fallen, 0.8 + 5 * rand(14, 200), 1.42, 0.92));
+            else petalW.set(j * petals + k, m.multiplyMatrices(bloomM, petalAt(local, j, k, breathe)));
+          }
         });
         petalW.done();
       },
@@ -490,13 +543,14 @@ function lanterns(rand: Rand, genome: Genome): Built {
   ];
   const palette = makePalette({
     // A dense satin blue (spec: #245783 in the middle of the blade), rose at the throat, orange spores.
-    gel: oklch(0.5, 0.12, hue), heart: oklch(0.62, 0.16, warm - 6), speck: oklch(0.8, 0.19, warm + 22), rim: oklch(0.8, 0.09, hue - 25),
+    gel: oklch(light, chroma, hue), heart: oklch(0.62, 0.16, warm - 6), speck: oklch(0.8, 0.19, warm + 22), rim: oklch(0.8, 0.09, hue - 25),
     // The peduncle, receptacle and petioles: dark blue-green, never a pale collar under the bloom.
-    wax: oklch(0.32, 0.04, 200), flush: oklch(0.36, 0.045, 205), maw: oklch(0.5, 0.1, warm), leaf: oklch(0.44, 0.065, 215),
+    wax: oklch(0.32, 0.04, 200), flush: oklch(0.36, 0.045, 205), maw: oklch(0.5, 0.1, warm), leaf: oklch(0.44, 0.065, leafHue),
     horn: oklch(0.8, 0.1, warm), beadA: oklch(0.72, 0.19, warm), beadB: oklch(0.62, 0.2, warm - 25),
     soil: oklch(0.2, 0.02, 60), moss: oklch(0.3, 0.05, hue - 90), backdrop: oklch(0.2, 0.06, hue - 5), edge: oklch(0.08, 0.04, hue), night: true,
-    powers: { heart: 0.9, speck: 5, speckShare: 0.3 + 0.12 * rand(5, 40), rim: 0.45, maw: 0.3, bead: 2 },
+    powers: { heart: 0.9, speck: 5, speckShare: pick(rand(16, 200), [0.02, 0.18, 0.34, 0.6]), rim: 0.45, maw: 0.3, bead: 2 },
   });
+  livery(warm - 32);
   flora.frost.value = 0.6;
   flora.leafBloom.value = 0;
   flora.gelGlow.value = 0.28;
@@ -505,7 +559,9 @@ function lanterns(rand: Rand, genome: Genome): Built {
   flora.stalkTip.value = 0;
   // Teal moss, the heart's glow pooled warm on it (owner, soil review); the leaves stay cold blue above it.
   ground({ moss: oklch(0.56, 0.11, 165), moss2: oklch(0.46, 0.09, 180), stone: oklch(0.42, 0.015, 250), seta: oklch(0.45, 0.08, 190), pool: 1.6, poolReach: 0.45 });
-  return { parts, focus, still: [still(mergeGeometries(stems), mats.wax)], outline, palette, roots, carpet: { shoots: 30000, reach: 2, height: 0.045, stones: 30, grit: 400, setae: 28 } };
+  const home = pick(rand(17, 200), [null, 'night', 'rain', null, 'cave', 'dawn', 'overcast', null] as const);
+  const carpet = home ? settle(home, rand(18, 200) - 0.5, home === 'cave' || home === 'night' ? 1.2 : 0.2) : { shoots: 30000, reach: 2, height: 0.045, stones: 30, grit: 400, setae: 28 };
+  return { parts, focus, still: [still(mergeGeometries(stems), mats.wax)], outline, palette, roots, carpet };
 }
 
 const smoothstep01 = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
@@ -551,10 +607,20 @@ function tufts(rand: Rand, genome: Genome): Built {
   const lens = LENS.clone().setY(0).normalize();
   const right = new Vector3().crossVectors(UP, lens).normalize();
   // The spec's six heads: (screen x, junction height, depth away from the lens, diameter), in D.
-  const layout: [number, number, number, number][] = [
+  const habit = pick(rand(0, 210), ['clump', 'solo', 'meadow', 'steps', 'clump', 'twins', 'meadow'] as const);
+  const cut = pick(rand(1, 210), ['bowl', 'disc', 'cone', 'parasol', 'bowl', 'star'] as const);
+  let layout: [number, number, number, number][] = [
     [0, 1.52, -0.08, 1], [-0.64, 1.18, -0.02, 0.72], [0.42, 1.31, 0.04, 0.61], [0.9, 0.83, 0.11, 0.58], [0.33, 0.68, 0.34, 0.41], [-0.16, 0.59, -0.21, 0.3],
   ];
   if (rand(1, 60) < 0.5) layout.push([-0.42, 0.9, 0.3, 0.46]);
+  if (habit === 'solo') layout = [[0, 1.75, 0, 1.5], [0.5, 0.42, -0.1, 0.26], [-0.42, 0.62, 0.1, 0.2]];
+  if (habit === 'twins') layout = [[-0.42, 1.55, 0, 1.12], [0.52, 1.02, -0.12, 0.92], [0.12, 0.42, -0.5, 0.24]];
+  if (habit === 'steps') layout = [[0.95, 1.9, 0.1, 0.8], [0.35, 1.45, 0, 0.72], [-0.22, 1.02, -0.05, 0.62], [-0.72, 0.64, -0.1, 0.5], [-1.1, 0.34, -0.15, 0.36]];
+  if (habit === 'meadow') layout = Array.from({ length: 9 + Math.floor(rand(2, 210) * 6) }, (_, i): [number, number, number, number] => {
+    const a = i * 2.39996, r = 0.27 * Math.sqrt(i) * (0.9 + 0.2 * rand(i, 211));
+    return [Math.cos(a) * r * 1.35, 0.55 + 0.75 * rand(i, 212) + (i === 0 ? 0.4 : 0), Math.sin(a) * r, 0.3 + 0.2 * rand(i, 213)];
+  });
+  const rise = 0.62 + 0.75 * rand(3, 210), thick = 0.75 + 1.3 * rand(4, 210) ** 2;
   interface Head { top: Vector3; axis: Vector3; size: number; phase: number; turn: number; spin: number }
   const heads: Head[] = [];
   const stems: BufferGeometry[] = [];
@@ -562,7 +628,7 @@ function tufts(rand: Rand, genome: Genome): Built {
   const roots: Root[] = [];
   const mirror = rand(2, 60) < 0.5 ? -1 : 1;
   layout.forEach(([sx, hy, dz, size], i) => {
-    const jx = (sx + 0.08 * (rand(i, 62) - 0.5)) * mirror, jh = hy * (0.92 + 0.16 * rand(i, 63));
+    const jx = (sx + 0.08 * (rand(i, 62) - 0.5)) * mirror, jh = hy * (0.92 + 0.16 * rand(i, 63)) * rise;
     const top = new Vector3().addScaledVector(right, jx * D).addScaledVector(lens, -dz * D).setY(jh * D);
     // Roots gather in a loose clump, about a third of the way out under each head.
     const root = new Vector3().addScaledVector(right, jx * D * 0.34 + 0.04 * (rand(i, 64) - 0.5)).addScaledVector(lens, -dz * D * 0.5 + 0.04 * (rand(i, 65) - 0.5));
@@ -578,7 +644,7 @@ function tufts(rand: Rand, genome: Genome): Built {
       top.clone().addScaledVector(axis, -0.16 * D * size),
       top.clone().addScaledVector(axis, 0.01 * D * size),
     ];
-    const rad = 0.014 * D * (0.7 + 0.3 * size);
+    const rad = 0.014 * D * (0.7 + 0.3 * size) * thick;
     stems.push(smoothTube(ctrl, (t) => rad * (1.15 - 0.4 * t + 0.25 * smoothstep01((t - 0.85) / 0.15)) * (1 + 0.8 * Math.exp(-t * 26)), 30, 10));
     roots.push({ at: root.clone(), radius: rad * 1.4 });
     heads.push({ top, axis, size: size * D, phase: rand(i, 69) * TAU, turn: 0.025 + 0.03 * rand(i, 70), spin: rand(i, 71) * TAU });
@@ -612,16 +678,19 @@ function tufts(rand: Rand, genome: Genome): Built {
   const outerCtrl: [number, number][] = [[0.076, 0.091], [0.116, 0.111], [0.174, 0.149], [0.246, 0.201], [0.321, 0.256], [0.396, 0.307], [0.458, 0.338], [0.487, 0.33]];
   const widthAt = (n: number) => [0.012, 0.019, 0.032, 0.047, 0.059, 0.067, 0.064][Math.min(6, Math.floor(n * 6))] * (1 - (n * 6 - Math.floor(n * 6))) + [0.012, 0.019, 0.032, 0.047, 0.059, 0.067, 0.064][Math.min(6, Math.floor(n * 6) + 1)] * (n * 6 - Math.floor(n * 6));
   const rays: BufferGeometry[] = [];
-  const total = 36, golden = Math.PI * (3 - Math.sqrt(5));
+  const many = pick(rand(5, 210), [11, 16, 24, 24, 32]), few = pick(rand(6, 210), [0, 5, 9, 9]), bent = pick(rand(7, 210), [0, 3, 3, 6]);
+  const broad = (24 / many) ** 0.75 * (cut === 'star' ? 0.62 : 1);
+  const [far, high, fold] = { bowl: [1, 1, 0], disc: [1.06, 0.22, 0.03], cone: [0.62, 2.1, 0], parasol: [0.98, 0.75, 0.42], star: [1.25, 0.6, 0.1] }[cut];
+  const total = many + few + bent, golden = Math.PI * (3 - Math.sqrt(5));
   for (let k = 0; k < total; k++) {
-    const kind = k < 24 ? 0 : k < 33 ? 1 : 2;
-    const a = kind === 0 ? (k / 24) * TAU + 0.07 * (rand(k, 74) - 0.5) : kind === 1 ? ((k - 24 + 0.5) / 9) * TAU + 0.15 * (rand(k, 74) - 0.5) : (k - 33) * 2.1 + golden;
+    const kind = k < many ? 0 : k < many + few ? 1 : 2;
+    const a = kind === 0 ? (k / many) * TAU + 0.07 * (rand(k, 74) - 0.5) : kind === 1 ? ((k - many + 0.5) / few) * TAU + 0.15 * (rand(k, 74) - 0.5) : (k - many - few) * 2.1 + golden;
     const dir = new Vector3(Math.cos(a), 0, Math.sin(a));
     const reach = kind === 1 ? 0.6 + 0.15 * rand(k, 75) : 0.9 + 0.12 * rand(k, 75);
     const lift = kind === 1 ? 1.15 : kind === 2 ? 0.55 : 0.85 + 0.3 * rand(k, 76);
     const ctrl = outerCtrl.map(([r, y], q) => {
       const f = q / (outerCtrl.length - 1);
-      const rr = 0.076 + (r - 0.076) * reach, yy = 0.091 + (y - 0.091) * lift * (kind === 1 ? 0.95 : 1);
+      const rr = 0.076 + (r - 0.076) * reach * far, yy = 0.091 + (y - 0.091) * lift * high * (kind === 1 ? 0.95 : 1) - fold * f * f * (kind === 1 ? 0.4 : 1);
       // Reflexed rays bend down over their last quarter.
       const droop = kind === 2 ? 0.05 * smoothstep01((f - 0.7) / 0.3) : 0;
       // Every tip rolls outward and down over its last stretch, into a small rounded cap.
@@ -630,7 +699,7 @@ function tufts(rand: Rand, genome: Genome): Built {
     });
     // The channel opens up and in, towards the head's axis.
     const up = UP.clone().addScaledVector(dir, -0.35).normalize().applyAxisAngle(dir, (rand(k, 78) - 0.5) * 0.4);
-    const wScale = (kind === 1 ? 1.05 : 1.2) + 0.3 * rand(k, 79);
+    const wScale = ((kind === 1 ? 1.05 : 1.2) + 0.3 * rand(k, 79)) * broad;
     const g = channel(ctrl, up, (n) => widthAt(n) * wScale * (kind === 1 ? 0.85 : 1), (n) => 0.2 + 0.2 * smoothstep01(n), (n) => (n > 0.86 ? 0.0065 : 0.006 - 0.003 * n), 24, 8);
     g.deleteAttribute('face');
     rays.push(g);
@@ -668,11 +737,15 @@ function tufts(rand: Rand, genome: Genome): Built {
     soil: oklch(0.22, 0.03, 80), moss: oklch(0.5, 0.1, 100), backdrop: oklch(0.24, 0.06, 195), edge: oklch(0.08, 0.035, 210), night: true,
     powers: { heart: 2.6, speck: 2, speckShare: 0.08, rim: 0.45, maw: 1, bead: 4 },
   });
+  livery(pick(rand(8, 210), [0, 0, 48, 95, 150, -55, -95, 200]) + 16 * (rand(9, 210) - 0.5));
   flora.frost.value = 0.25;
   flora.leafBloom.value = 0;
   flora.gelGlow.value = 0.5;
   ground({ moss: oklch(0.55, 0.13, 150), moss2: oklch(0.42, 0.1, 160), stone: oklch(0.38, 0.02, 60), seta: oklch(0.5, 0.15, 10), pool: 1.2, poolReach: 0.45 });
-  return { parts, still: [still(mergeGeometries(stems), mats.peduncle)], outline, palette, roots, carpet: { shoots: 30000, reach: 1.8, height: 0.05, stones: 24, grit: 400, setae: 0, hummock: 0.13, sprouts: 26 } };
+  const sprouts = pick(rand(10, 210), [26, 0, 60, 8]), hummock = pick(rand(11, 210), [0.13, 0, 0.22, 0.06]);
+  const home = pick(rand(12, 210), [null, 'rain', 'cave', null, 'night', 'dawn', 'birch', 'glade'] as const);
+  const carpet: CarpetOptions = home ? { ...settle(home, rand(13, 210) - 0.5, home === 'cave' || home === 'night' ? 0.9 : 0.15), hummock: home === 'rain' || home === 'glade' ? hummock : 0, sprouts } : { shoots: 30000, reach: 1.8, height: 0.05, stones: 24, grit: 400, setae: 0, hummock, sprouts };
+  return { parts, still: [still(mergeGeometries(stems), mats.peduncle)], outline, palette, roots, carpet };
 }
 
 // ---------------------------------------------------------------------------------------
@@ -858,22 +931,39 @@ function maws(rand: Rand, genome: Genome): Built {
   gardenStage.backdrop = { low: '#8a6f6c', high: '#f2a596', blot: '#768aa3', discs: 0, plate: desertPlate, plateLift: 0.02 };
   const flushHue = 8 + (rand(0, 100) - 0.5) * 16;
   const diameter = .22 * (.95 + .1 * genome.plan.flare);
+  const habit = pick(rand(0, 220), ['bouquet', 'solo', 'choir', 'low', 'pair', 'bouquet', 'choir'] as const);
+  const lobe = pick(rand(1, 220), ['hooks', 'spikes', 'teeth', 'straps', 'hooks'] as const);
+  // Ivory foot to rose lip is the first specimen's; the others wear their own.
+  const coat = pick(rand(2, 220), [
+    ['#f2dab3', '#f0bfad', '#ea9090', '#3c060e', '#9c273e', '#ffb5ae', '#fff3dc'], ['#e6e3b0', '#b9c56a', '#8fa83c', '#2a0a18', '#7c1f45', '#c8d06a', '#ffe9a8'],
+    ['#efe0d0', '#c9a0c8', '#8a5fb0', '#1a0a34', '#4a2a86', '#c9a8ee', '#fdf2ff'], ['#f4e2a8', '#f2b54e', '#e27a24', '#3a0d04', '#a82f10', '#ffc060', '#fff0c0'],
+    ['#d8dcd0', '#a9c8c4', '#5fa0a4', '#06202a', '#1d5a6a', '#a8e0dc', '#f4fff8'], ['#e8d0c0', '#a85050', '#6a1c28', '#140306', '#5a0c18', '#b04848', '#f2c8a0'],
+    ['#f6efdc', '#f2e8d2', '#efdcc4', '#4a1a10', '#c05a30', '#fff2dc', '#ff9a6a'],
+  ] as const);
+  const form: Corolla = { lobe, lobes: pick(rand(3, 220), [8, 11, 16, 16, 22]), belly: pick(rand(4, 220), [0, 0, 0.35, 0.75]), stripe: rand(5, 220) < 0.45 ? 0.5 + 0.5 * rand(6, 220) : 0,
+    foot: coat[0], mid: coat[1], lip: coat[2], throat: coat[3], inner: coat[4], shoulder: coat[5], tip: coat[6] };
+  const [dark, pale, hair] = pick(rand(7, 220), [['#636654', '#a2aa98', '#aaa999'], ['#4a5a34', '#8fa060', '#c8cfa0'], ['#5c3f44', '#a87a78', '#d8b8b0'], ['#40545a', '#8fb0b4', '#d0e0e0'], ['#6a5a38', '#b8a470', '#e0d4a8']] as const);
+  const rosette: Rosette = { outer: pick(rand(8, 220), [19, 12, 8, 15]), inner: pick(rand(9, 220), [15, 6, 0, 10]), length: 0.65 + 0.95 * rand(10, 220), width: 0.6 + 0.9 * rand(11, 220), lift: pick(rand(12, 220), [0, 0.2, 0.5, 0]), dark, pale, hair };
   const parts: Part[] = [], roots: Root[] = [];
   const outline: Vector3[] = [];
   // Ground-to-lip height, diameter, final tangent, yaw, root x and z, all
   // relative to the central mouth diameter. Leave a clear view into each.
-  const layout = [
+  let layout = [
     [1.72, 1, 19, -.13, -.02, -.085],
     [1.10, .70, 43, -1.38, -.26, -.07],
     [1.27, .78, 48, 1.20, .28, -.04],
     [.65, .49, 21, .52, .057, .218],
   ];
+  if (habit === 'solo') layout = [[1.9 + .7 * rand(13, 220), 1.3, 14 + 16 * rand(14, 220), .5, 0, 0]];
+  if (habit === 'pair') layout = [[2.3, .95, 24, .9, .1, 0], [1.25, 1.05, 40, -1.0, -.16, .03]];
+  if (habit === 'low') layout = [0, 1, 2].map((k) => { const a = k * 2.1 + .5; return [.78 + .16 * rand(k, 221), 1.02, 26, a, .5 * Math.sin(a), .5 * Math.cos(a)]; });
+  if (habit === 'choir') layout = Array.from({ length: 6 + Math.floor(rand(15, 220) * 3.99) }, (_, k) => { const n = k === 0 ? 0 : 1, a = k * 2.39996 + .4, r = k === 0 ? 0 : .2 + .035 * k; return [2.3 - .16 * k + .2 * rand(k, 222), .5 - .012 * k, 10 + n * (18 + 3.2 * k), a, r * Math.sin(a), r * Math.cos(a)]; });
   for (const [i, [h, d, lean, yaw, x, z]] of layout.entries()) {
     const height = h * diameter * (.96 + .08 * genome.plan.tall);
     const angle = (lean + 4 * (rand(i, 123) - .5)) * Math.PI / 180;
     const base = new Vector3(x * diameter, 0, z * diameter);
     roots.push({ at: base, radius: .095 * diameter * d });
-    const mesh = instanced(corolla(rand, i, height, d * diameter, angle), mats.corolla, 1);
+    const mesh = instanced(corolla(rand, i, height, d * diameter, angle, form), mats.corolla, 1);
     const phase = rand(i, 126) * TAU, spin = yaw + .12 * (rand(i, 121) - .5);
     const matrix = new Matrix4();
     parts.push({ mesh, pose(t) {
@@ -883,7 +973,7 @@ function maws(rand: Rand, genome: Genome): Built {
       mesh.instanceMatrix.needsUpdate = true;
     } });
   }
-  const leaves = still(rosetteGeometry(rand, diameter), mats.felt);
+  const leaves = still(rosetteGeometry(rand, diameter, rosette), mats.felt);
   const palette = makePalette({
     gel: oklch(0.9, 0.03, 80), heart: oklch(0.72, 0.1, 40), speck: oklch(0.8, 0.06, 40), rim: oklch(0.94, 0.03, 60),
     // Ivory foot, pink towards the mouth and in the tentacles' roots, a deep red throat.
@@ -900,6 +990,12 @@ function maws(rand: Rand, genome: Genome): Built {
   flora.throat.value = 1;
   flora.gloss.value = 1;
   ground({ moss: oklch(0.64, 0.06, 55), moss2: oklch(0.55, 0.07, 40), stone: oklch(0.66, 0.08, 58), seta: oklch(0.5, 0.05, 50), pool: 0, poolReach: 0.4 });
+  const home = pick(rand(16, 220), [null, null, 'alp', 'cave', 'desert', 'birch', 'dawn'] as const);
+  if (home) {
+    const carpet = settle(home, rand(17, 220) - 0.5);
+    gardenStage.view = new Vector3(0.3, 0.15 + 0.2 * rand(18, 220), 1);
+    return { parts, still: [leaves], outline, palette, roots, carpet: { ...carpet, height: 0.03 } };
+  }
   return { parts, still: [leaves], outline, palette, roots, carpet: { shoots: 0, reach: 1.2, height: 0.04, stones: 110, grit: 2400, setae: 0, stoneSize: 1.2, plates: 110 } };
 }
 
@@ -936,6 +1032,7 @@ function makePalette(c: Colours): Palette {
   flora.throat.value = 0;
   flora.gloss.value = 0;
   flora.stalkHeart.value = 0;
+  flora.turn.value.set(1, 0);
   flora.young.value.copy(c.heart);
   flora.mature.value.copy(c.gel);
   flora.far.value.copy(c.edge).lerp(c.backdrop, 0.5);
@@ -983,6 +1080,17 @@ function heroOutline(parts: Part[]): Vector3[] {
     }
   }
   return out;
+}
+
+/** Where the Sporifera stand: the colony is an animal's build on the land's one moss, in its own hour and weather. */
+export function colonyStage(genome: Genome): Pick<typeof gardenStage, 'rig' | 'backdrop' | 'light' | 'soil' | 'foliage' | 'view'> {
+  const u = (i: number) => unitAt((creatureKey(genome) ^ 0x6a09e667) >>> 0, i, 230);
+  const place = PLACES[pick(u(0), ['rain', 'glade', 'birch', 'dawn', 'overcast', 'cave', 'night', 'glade'] as const)];
+  // Its skin is paler than a leaf's: the same hour, a stop less.
+  const rig = LAND_RIGS[place.rig], light = lightOf(place, rig.keyFrom, u(1) - 0.5);
+  light.keyLight = 0.62 * (light.keyLight ?? rig.keyLight);
+  light.fill = 0.75 * (light.fill ?? rig.fill);
+  return { rig: place.rig, backdrop: place.backdrop, light, foliage: place.foliage, view: new Vector3(0.3, 0.12 + 0.3 * u(2), 1) };
 }
 
 const BUILDERS: Record<FloraFamily, (rand: Rand, genome: Genome) => Built> = { lantern: lanterns, tuft: tufts, jaw: jaws, maw: maws };

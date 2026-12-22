@@ -17,7 +17,7 @@ import { FOCUS_RANGE, frameHeight, moteField, post, renderFrame, shapeAperture }
 import { camera, fitShadow, initStage, isWebGPU, renderer, scene, setKeyTransmission, setStudio } from './render/stage';
 import { SURFACES } from './render/ground';
 import { enterLand, land, LAND_VIEW, layMoss, leaveLand, refreshLand, setMossShare, updateLand } from './render/landStage';
-import { gardenStage } from './flora/garden';
+import { colonyStage, gardenStage } from './flora/garden';
 import { initUi, setSpecimen, showLens, showReticle, type Specimen } from './ui/ui';
 import { underLens, underScope } from './ui/observation';
 import { composePlate } from './ui/plate';
@@ -190,7 +190,8 @@ function stageHabitat(genome: Genome) {
   let lowest = Infinity;
   for (const p of creature.outline) lowest = Math.min(lowest, p.y);
   const named = (SURFACES as readonly string[]).indexOf(query.get('suolo') ?? '');
-  // A garden chooses its ground and light by family (flora/garden.ts gardenStage).
+  // A garden chooses its ground and light by family (flora/garden.ts gardenStage), a Sporifera its hour and weather.
+  const colony = creature.plan === 'sporangia' ? colonyStage(genome) : null;
   const garden = creature.plan === 'flora' ? gardenStage : null;
   if (garden?.surface === 'crust') {
     const y = innerWidth < innerHeight ? 0.5 - 0.33 * innerWidth / innerHeight : 0.2;
@@ -201,11 +202,11 @@ function stageHabitat(genome: Genome) {
   const moss = (SURFACES as readonly string[]).indexOf('moss');
   const surfaceUnit = named >= 0 ? (named + 0.5) / SURFACES.length : own >= 0 ? (own + 0.5) / SURFACES.length : (moss + 0.5) / SURFACES.length;
   // Animals stand in the one moss of the land (render/moss.ts); the bed under it keeps a trace of its relief.
-  enterLand(creature.palette, creature.reach, lowest, surfaceUnit, genome.seeds[0], shadow, garden?.rig, garden ? {
+  enterLand(creature.palette, creature.reach, lowest, surfaceUnit, genome.seeds[0], shadow, garden?.rig ?? colony?.rig, garden ? {
     view: garden.view, backdrop: garden.backdrop, relief: garden.relief, detail: garden.detail,
     sink: garden.sink, surface: named >= 0 ? undefined : garden.surface,
     light: garden.light, soil: garden.soil, foliage: garden.foliage,
-  } : { relief: 0.05, detail: 0.05, sink: creature.reach * 0.004 });
+  } : { ...colony, relief: 0.05, detail: 0.05, sink: creature.reach * 0.004 });
   if (!garden) {
     let foot = 0;
     for (const p of creature.outline) if (p.y < lowest + creature.reach * 0.06) foot = Math.max(foot, Math.hypot(p.x, p.z));
@@ -216,7 +217,7 @@ function stageHabitat(genome: Genome) {
   moteField.uniforms.level.value = 0.25;
   controls.maxPolarAngle = Math.PI / 2 - 0.08;
   // A garden may ask for its own camera height (the desert maw is shot from the ground).
-  camera.position.copy(controls.target).add(garden?.view ?? LAND_VIEW);
+  camera.position.copy(controls.target).add(garden?.view ?? colony?.view ?? LAND_VIEW);
   // Each land subject is framed afresh: a zoom the last one's nearest distance clamped (a small desert
   // plant) must not push the next one back until its ground ends in a disc.
   zoom = 1;

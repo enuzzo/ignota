@@ -1,4 +1,4 @@
-import { Color, DoubleSide, MeshBasicNodeMaterial, MeshStandardNodeMaterial } from 'three/webgpu';
+import { Color, Vector2, DoubleSide, MeshBasicNodeMaterial, MeshStandardNodeMaterial } from 'three/webgpu';
 import {
   Fn, If, abs, fwidth, attribute, mx_noise_vec3, normalLocal, normalize, transformNormalToView, dot, exp, float, floor, fract, frontFacing, hash, instanceIndex, length, mix, mx_noise_float, mx_worley_noise_float, normalView, pow,
   modelWorldMatrixInverse, positionGeometry, positionLocal, positionViewDirection, positionWorld, saturate, select, sin, smoothstep, uniform, uv, vec2, vec3, vec4,
@@ -89,6 +89,8 @@ export const flora = {
   gloss: uniform(0),
   /** Stalks light up towards their top in the heart's colour (the tuft's calyx), 0 to 1. */
   stalkHeart: uniform(0),
+  /** Turn of the photographed flesh colours round the grey axis (cosine, sine): one plant's livery. */
+  turn: uniform(new Vector2(1, 0)),
   /** Heads before this index are mature (blue); the rest young (warm), the garden sorts them so. */
   matureHeads: uniform(1),
 };
@@ -731,6 +733,18 @@ function feltMaterial() {
   return m;
 }
 
+/** Rodrigues' turn about the grey axis: hue moves, brightness and texture stay. */
+const turnHue = (c: N): N => {
+  const t = flora.turn as N, k = float(0.57735);
+  const across = (vec3 as N)(c.z.sub(c.y), c.x.sub(c.z), c.y.sub(c.x)).mul(k);
+  return c.mul(t.x).add(across.mul(t.y)).add((vec3 as N)(c.x.add(c.y).add(c.z).div(3)).mul(float(1).sub(t.x))).max(0);
+};
+function liveried<T extends FleshMaterial>(m: T): T {
+  m.colorNode = turnHue((vec3 as N)(m.colorNode as N));
+  if (m.emissiveNode) m.emissiveNode = turnHue((vec3 as N)(m.emissiveNode as N));
+  return m;
+}
+
 function makeMaterials() {
   return {
     corolla: corollaMaterial(),
@@ -751,16 +765,16 @@ function makeMaterials() {
     stone: stoneMaterial(),
     soil: soilMaterial(),
     seta: setaMaterial(),
-    crown: crownMaterial(),
-    style: styleMaterial(),
-    papilla: papillaMaterial(),
-    grain: grainMaterial(),
-    filament: filamentMaterial(),
-    antherCap: antherCapMaterial(),
-    ray: rayMaterial(),
-    collar: collarMaterial(),
-    throat: throatMaterial(),
-    peduncle: peduncleMaterial(),
+    crown: liveried(crownMaterial()),
+    style: liveried(styleMaterial()),
+    papilla: liveried(papillaMaterial()),
+    grain: liveried(grainMaterial()),
+    filament: liveried(filamentMaterial()),
+    antherCap: liveried(antherCapMaterial()),
+    ray: liveried(rayMaterial()),
+    collar: liveried(collarMaterial()),
+    throat: liveried(throatMaterial()),
+    peduncle: liveried(peduncleMaterial()),
   };
 }
 

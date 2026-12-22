@@ -15,31 +15,38 @@ import type { Plan, Zone } from './types';
 export function sporangia(genome: Genome, pk: number): Plan {
   const P = genome.plan, o = genome.organs;
   // The foot: a low, lobed crust the stalks rise from, its edge spreading over the ground.
-  const rf = 0.42 + 0.14 * P.size;
+  // One individual: how many stalks, how they stand, what they carry.
+  const pickOf = <T,>(k: number, list: readonly T[]): T => list[Math.min(list.length - 1, Math.floor(unitAt(pk, 60, k) * list.length))];
+  const habit = pickOf(0, ['colony', 'solo', 'crowd', 'nodding', 'fan', 'colony', 'squat'] as const);
+  const fruit = pickOf(1, ['ball', 'egg', 'berry', 'club', 'disc', 'mitre', 'egg'] as const);
+  // How much of a head the crust covers: bare gel, patches, or all of it.
+  const cover = pickOf(4, [1, 0.12, 0.45, 1, 0.25]), quills = pickOf(5, [0, 0.3, -0.35, 0]);
+  const rf = (0.42 + 0.14 * P.size) * { colony: 1, solo: 0.72, crowd: 1.25, nodding: 0.9, fan: 0.85, squat: 1.3 }[habit];
   const footLobes: Lobe[] = [{ c: V(0, 0, 0), r: rf, pole: V(0, 1, 0) }];
   const nf = 3 + Math.floor(unitAt(pk, 1, 0) * 3.999);
   for (let i = 0; i < nf; i++) {
     const a = (i / nf) * TAU + unitAt(pk, 2 + i, 0) * 1.2, d = rf * (0.7 + 0.35 * unitAt(pk, 2 + i, 1));
     footLobes.push({ c: V(Math.cos(a) * d, -0.04, Math.sin(a) * d), r: rf * (0.5 + 0.25 * unitAt(pk, 2 + i, 2)), pole: V(0, 1, 0) });
   }
-  const flat = 0.3;
+  const flat = pickOf(2, [0.3, 0.16, 0.55, 0.3]);
   const foot = lobesPart({ role: 'foot', centre: V(0, 0.02, 0), lobes: footLobes, flat, lumps: 0.08, lumpSeed: pk & 1023, free: () => 0, rows: 40, sides: 64 });
   const parts: Part[] = [foot];
   const footTop = rf * flat;
 
   // Stalks: five to nine, leaning a little apart, of different heights; each a thin tube that
   // narrows upwards and ends inside its head.
-  const ns = 5 + Math.floor(P.count * 4.999);
-  const r0 = 0.04 + 0.02 * P.size;
+  const ns = { colony: 5 + Math.floor(P.count * 4.999), solo: 1 + Math.floor(P.count * 2.999), crowd: 11 + Math.floor(P.count * 3.999), nodding: 3 + Math.floor(P.count * 3.999), fan: 5 + Math.floor(P.count * 2.999), squat: 4 + Math.floor(P.count * 4.999) }[habit];
+  const headScale = { colony: 1, solo: 1.9, crowd: 0.72, nodding: 1.12, fan: 0.95, squat: 1.35 }[habit] * (0.8 + 0.4 * unitAt(pk, 60, 3)), stout = { colony: 1, solo: 1.7, crowd: 0.75, nodding: 1, fan: 1, squat: 1.8 }[habit];
+  const r0 = (0.04 + 0.02 * P.size) * stout;
   const heads: { at: Vector3; dir: Vector3; r: number; egg: number }[] = [];
   const stalks: number[] = [];
   let maxY = footTop;
   for (let s = 0; s < ns; s++) {
-    const az = (s / ns) * TAU + (unitAt(pk, 20 + s, 0) - 0.5) * 1.1;
+    const az = habit === 'fan' ? (s % 2) * Math.PI + 0.25 * (unitAt(pk, 20 + s, 0) - 0.5) : (s / ns) * TAU + (unitAt(pk, 20 + s, 0) - 0.5) * 1.1;
     // The outer ones lean more; a few stand nearly straight in the middle.
-    const ring = s === 0 ? 0 : 0.35 + 0.65 * unitAt(pk, 20 + s, 1);
-    const tilt = (0.08 + 0.42 * ring) * (0.6 + 0.6 * P.lean);
-    const L = (1.5 + 0.9 * P.tall) * (0.62 + 0.45 * unitAt(pk, 20 + s, 2)) * (1.05 - 0.25 * ring);
+    const ring = habit === 'fan' ? Math.ceil(s / 2) / Math.max(1, Math.floor(ns / 2)) : s === 0 ? 0 : 0.35 + 0.65 * unitAt(pk, 20 + s, 1);
+    const tilt = (0.08 + 0.42 * ring) * (0.6 + 0.6 * P.lean) * (habit === 'fan' ? 1.7 : 1);
+    const L = (1.5 + 0.9 * P.tall) * (0.62 + 0.45 * unitAt(pk, 20 + s, 2)) * (1.05 - 0.25 * ring) * (habit === 'squat' ? 0.42 : habit === 'solo' ? 1.15 : 1);
     const start = V(Math.cos(az) * rf * 0.6 * ring, footTop * 0.5, Math.sin(az) * rf * 0.6 * ring);
     const d = V(Math.sin(tilt) * Math.cos(az), Math.cos(tilt), Math.sin(tilt) * Math.sin(az));
     const pts: Vector3[] = [start.clone()];
@@ -49,6 +56,8 @@ export function sporangia(genome: Genome, pk: number): Plan {
       // A slow S: the stalk bows a little one way, then the other.
       d.x += 0.018 * Math.sin(i * 0.3 + h1);
       d.z += 0.018 * Math.cos(i * 0.26 + h1);
+      // Nodding stalks bow over under their heads.
+      if (habit === 'nodding' && i > 11) { d.x += 0.16 * Math.cos(az); d.z += 0.16 * Math.sin(az); d.y -= 0.17; }
       d.normalize();
       p.addScaledVector(d, L / STEPS);
       pts.push(p.clone());
@@ -62,7 +71,7 @@ export function sporangia(genome: Genome, pk: number): Plan {
       free: (u) => 0.08 + 0.92 * u ** 0.9,
       balls: 64,
     }));
-    const r = (0.26 + 0.1 * P.flare) * (0.8 + 0.4 * unitAt(pk, 20 + s, 5)) * (1.1 - 0.2 * ring);
+    const r = headScale * (0.26 + 0.1 * P.flare) * (0.8 + 0.4 * unitAt(pk, 20 + s, 5)) * (1.1 - 0.2 * ring);
     heads.push({ at: p.clone(), dir: d.clone(), r, egg: unitAt(pk, 20 + s, 6) });
     maxY = Math.max(maxY, p.y + r * 1.6);
   }
@@ -70,8 +79,21 @@ export function sporangia(genome: Genome, pk: number): Plan {
   const headParts: number[] = [];
   for (const h of heads) {
     const lobes: Lobe[] = [{ c: h.at.clone().addScaledVector(h.dir, h.r * 0.7), r: h.r, pole: h.dir.clone() }];
-    if (h.egg > 0.45) lobes.push({ c: h.at.clone().addScaledVector(h.dir, h.r * (0.7 + 0.55 * h.egg)), r: h.r * 0.78, pole: h.dir.clone() });
-    const centre = h.at.clone().addScaledVector(h.dir, h.r * (0.75 + 0.25 * (h.egg > 0.45 ? h.egg : 0)));
+    const side = V(-h.dir.y, h.dir.x, 0.001).normalize(), other = side.clone().cross(h.dir);
+    if (fruit === 'berry') for (let k = 0; k < 7; k++) {
+      const a = k * 2.4, up = 0.35 + 0.16 * k;
+      lobes.push({ c: h.at.clone().addScaledVector(h.dir, h.r * up).addScaledVector(side, Math.cos(a) * h.r * 0.62).addScaledVector(other, Math.sin(a) * h.r * 0.62), r: h.r * 0.5, pole: h.dir.clone() });
+    }
+    if (fruit === 'club') for (let k = 1; k < 4; k++) lobes.push({ c: h.at.clone().addScaledVector(h.dir, h.r * (0.7 + 0.8 * k)), r: h.r * (0.86 - 0.13 * k), pole: h.dir.clone() });
+    if (fruit === 'mitre') for (const e of [-1, 1]) lobes.push({ c: h.at.clone().addScaledVector(h.dir, h.r * 1.35).addScaledVector(side, e * h.r * 0.95), r: h.r * 0.46, pole: h.dir.clone() });
+    if (fruit === 'disc') for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * TAU;
+      lobes.push({ c: h.at.clone().addScaledVector(h.dir, h.r * 0.75).addScaledVector(side, Math.cos(a) * h.r * 1.25).addScaledVector(other, Math.sin(a) * h.r * 1.25), r: h.r * 0.36, pole: h.dir.clone() });
+    }
+    if (fruit === 'disc') lobes[0].r = h.r * 0.55;
+    const egg = fruit === 'egg' && h.egg > 0.2;
+    if (egg) lobes.push({ c: h.at.clone().addScaledVector(h.dir, h.r * (0.7 + 0.55 * h.egg)), r: h.r * 0.78, pole: h.dir.clone() });
+    const centre = h.at.clone().addScaledVector(h.dir, h.r * (0.75 + 0.25 * (egg ? h.egg : 0) + (fruit === 'club' ? 1 : fruit === 'mitre' ? 0.15 : 0)));
     headParts.push(parts.length);
     const head = lobesPart({ role: 'bulbs', centre, lobes, lumps: 0.05, lumpSeed: (pk + headParts.length * 97) & 1023, free: () => 1, rows: 32, sides: 48 });
     head.selfRoom = true;
@@ -103,8 +125,9 @@ export function sporangia(genome: Genome, pk: number): Plan {
     if (isHead.has(s.part)) {
       // Fingers stand in loose patches over the head, thicker towards its crown.
       const n = Math.sin(9.1 * s.px + sp) * Math.sin(8.3 * s.py - sp * 0.7) * Math.sin(7.7 * s.pz + 1.3);
-      const f = smooth(0.05, 0.35, n + 0.25 * s.ny);
-      out[1] = f; out[0] = 1 - f;
+      const f = smooth(0.05, 0.35, n + 0.25 * s.ny + quills);
+      const on = cover >= 1 ? 1 : Math.max(f * 0.8, smooth(cover, cover - 0.3, 0.5 + 0.5 * Math.sin(5.7 * s.px - sp) * Math.sin(6.1 * s.pz + sp)));
+      out[1] = f * on; out[0] = (1 - f) * on; out[5] = 1 - on;
       return;
     }
     if (isStalk.has(s.part)) {

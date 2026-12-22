@@ -46,7 +46,7 @@ const LOOKS: Record<Surface, SurfaceLook> = {
   moss: { colours: ['#2a3c14', '#62832e', '#bccd5e'], roughness: 0.85, relief: 0.35, scale: 1.6, detail: 0.05, grain: 0.07 },
   bark: { colours: ['#33241a', '#6e533c', '#a88d70'], roughness: 0.9, relief: 0.28, scale: 1.2, detail: 0.04, grain: 0.12 },
   leaf: { colours: ['#4c5a1c', '#879a3a', '#c8d07a'], roughness: 0.55, relief: 0.08, scale: 3.5, detail: 0.01, grain: 0.3 },
-  stone: { colours: ['#4e4b46', '#85827a', '#b8b4aa'], roughness: 0.7, relief: 0.12, scale: 2.4, detail: 0.012, grain: 0.05 },
+  stone: { colours: ['#4e4b46', '#85827a', '#b8b4aa'], roughness: 0.7, relief: 0.12, scale: 2.4, detail: 0.016, grain: 0.11 },
   soil: { colours: ['#2a1d13', '#56402d', '#8a735a'], roughness: 0.95, relief: 0.2, scale: 1, detail: 0.05, grain: 0.09 },
   sand: { colours: ['#8d7a5c', '#c2ad86', '#e2d6b8'], roughness: 0.9, relief: 0.1, scale: 2.8, detail: 0.012, grain: 0.035 },
   crust: { colours: ['#3a2c26', '#94694b', '#c99d78'], roughness: 0.95, relief: 0.012, scale: 0.5, detail: 0.03, grain: 0.12 },
@@ -199,6 +199,8 @@ export function buildGround(surface: Surface, radius: number, key: number, relie
   let tone: N = clamp(crest.mul(0.75).add(patch.mul(0.35)).sub(0.1), 0, 1);
   // Far moss settles to an even middle tone: seen at a grazing angle its cushions foreshorten into
   // thin horizontal blotches, and the blur drew them out into stripes across the frame.
+  // Bare rock: broad weathering first, the grain only a whisper over it, and even in the distance.
+  if (surface === 'stone') tone = mix(float(0.42), patch.mul(0.75).add(crest.mul(0.3)).sub(0.08).clamp(0, 1), smoothstep(3.2, 0.8, p.length()).mul(0.75).add(0.25));
   if (surface === 'moss') tone = mix(float(0.45), tone, smoothstep(2.4, 0.9, p.length()));
   const lin = (c: Color) => vec3(c.r, c.g, c.b);
   // Moss and the desert follow the ground cover's look (soil.ts), so the carpet and the bed it
@@ -210,8 +212,12 @@ export function buildGround(surface: Surface, radius: number, key: number, relie
     ? [(soil.peat as N).mul(1.6), mix((soil.peat as N).mul(2.4), bedMoss.mul(0.5), 0.45), bedMoss.mul(0.85)]
     : surface === 'crust'
       ? [(soil.peat as N).mul(0.8), (soil.dry as N), (soil.tip as N)]
-      : [lin(deep), lin(mid), lin(high)];
+      : surface === 'stone'
+        ? [(soil.stoneC as N).mul(0.5), (soil.stoneA as N).mul(0.72), mix(soil.stoneA as N, soil.stoneB as N, 0.6).mul(0.8)]
+        : [lin(deep), lin(mid), lin(high)];
   let colour: N = mix(mix(own[0], own[1], smoothstep(0, 0.5, tone)), own[2], smoothstep(0.5, 1, tone));
+  // Peat and old moss gather in the rock's hollows.
+  if (surface === 'stone') colour = mix(colour, mix((soil.peat as N).mul(1.5), (flora.moss as N).mul(0.35), smoothstep(0.35, 0.6, patch)), smoothstep(0.46, 0.2, crest).mul(smoothstep(0.62, 0.3, patch)).mul(0.8));
   // The light the animal's body keeps off the ground: a soft darkening under its footprint.
   const d2 = p.sub(contact.at).dot(p.sub(contact.at));
   const shade = float(1).sub(exp(d2.div(contact.radius.mul(contact.radius)).negate()).mul(0.55));
