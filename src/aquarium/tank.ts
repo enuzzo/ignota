@@ -372,7 +372,7 @@ export async function aquarium() {
     view.update(dt);
     grazers?.draw(camera);
     nature?.focus(pilot.active ? 1 : view.zoom, pacer.state.tier);
-    if (reef) coralDetail(camera);
+    if (reef) coralDetail(pilot.active ? 25 / camera.projectionMatrix.elements[5] : view.span);
     life?.update(dt, count, pacer.state.tier, camera, open ? undefined : habitat.gap, view.tracking?.group);
     food.update(dt);
     school.update(dt, count - shoal.fish.length, pacer.state.tier, pilot.active ? 3.6 : view.zoom, camera, large, pilot);

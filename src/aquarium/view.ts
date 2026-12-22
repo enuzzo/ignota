@@ -1,6 +1,7 @@
 import { night } from './nature/nocturne';
 import { Box3, Group, MathUtils, PerspectiveCamera, Ray, Vector2, Vector3 } from 'three/webgpu';
 import { Turntable } from './orbit';
+import { closeness, photographer, workingDistance } from './photographer';
 import { Pilot, swimInput, type Habitat } from './pilot';
 import { plates, type Plate } from './plates';
 import type { Target } from './grazers/walk';
@@ -27,7 +28,8 @@ export function viewfinder(
   distance = 15,
   grazers: () => Target[] = () => []
 ) {
-  const front = distance - 2.5;
+  /** The front pane, and how far the lens stands from it to see the whole tank. */
+  const pane = 2.5, front = distance - pane;
   const aspect = () => innerWidth / innerHeight;
   const height = () => Math.max(6.36, 12.78 / aspect());
   const centre = new Vector2(),
@@ -40,15 +42,41 @@ export function viewfinder(
   const maximum = () => height() / 0.365;
   const pilot = new Pilot(habitat);
   const orbit = new Turntable();
+  const photo = photographer(population, habitat, () => reduced.matches);
+  /** Depth of what the picture is of. The lens walks to it only while the owner zooms. */
+  let depth = 0,
+    span = height() / zoom;
+  /** The point of the world held under the pointer or the fingers during a zoom, and where in the picture. */
+  let stirring = 0;
+  let hold: { at: Vector3; x: number; y: number } | undefined;
+  const across = (x: number) => (x / innerWidth) * 2 - 1,
+    upward = (y: number) => 1 - (y / innerHeight) * 2;
+  /** The plane on which `span` is measured: the pane for the whole tank, the subject once close. */
+  const plane = () => pane + (depth - pane) * closeness(span);
+  /** The point at depth `z` under a point of the picture. */
+  function under(x: number, y: number, z: number) {
+    const ray = new Vector3(across(x), upward(y), 0.5).unproject(camera).sub(camera.position);
+    return ray.multiplyScalar((z - camera.position.z) / ray.z).add(camera.position);
+  }
+  /** What the owner points at from the front: the animal there, else the stone behind it. */
+  function aimed(x: number, y: number) {
+    const animal = pick(x, y);
+    return animal ? { place: animal.group.position, known: true } : photo.at(camera, across(x), upward(y));
+  }
+  function pivoting() {
+    const near = closeness(span), z = depth * near;
+    orbit.start(camera.position.z - z, centre.x, centre.y, z, zoom, plane() - z, front);
+  }
   let bookmark: { animal?: Animal; plate?: Plate; moving?: Target } | undefined;
   const mode = () => (pilot.free ? 'free' : pilot.active ? 'pov' : orbit.active ? 'orbit' : 'front');
   const forward = new Vector3(),
     eye = new Vector3();
   const input = swimInput(canvas, pilot, (manual) => select(tracking, true, manual));
   function aboard() {
+    photo.rest();
+    hold = undefined;
     fingers.clear();
     start = undefined;
-    camera.clearViewOffset();
     camera.near = 0.014;
     camera.far = 19;
     post.subjectDistance.value = 2.8;
@@ -81,7 +109,7 @@ export function viewfinder(
   function rotate() {
     surface();
     if (orbit.active) return;
-    orbit.start(distance, centre.x, centre.y, zoom);
+    pivoting();
     if (tracking) orbit.focus(tracking.group.position, target);
     subject = undefined;
     canvas.style.cursor = 'grab';
@@ -194,6 +222,7 @@ export function viewfinder(
     surface();
     moving = undefined;
     if (tracking !== animal || subject) select(animal);
+    hold = undefined;
     subject = undefined;
     tracking = animal;
   }
@@ -201,7 +230,8 @@ export function viewfinder(
     track();
     if (orbit.active) {
       const aim = orbit.centre;
-      centre.set(aim.x, aim.y).multiplyScalar(front / (distance - aim.z));
+      centre.set(aim.x, aim.y);
+      depth = aim.z;
       zoom = Math.min(zoom, 4.1);
       constrain(centre, zoom);
     }
@@ -211,14 +241,15 @@ export function viewfinder(
   }
   function magnify(factor: number, x = innerWidth / 2, y = innerHeight / 2) {
     if (pilot.active) return pilot.magnify(factor);
+    photo.compose(across(x), upward(y));
     if (orbit.active) return orbit.magnify(factor, x, y, !!tracking || !!moving);
     const next = clamp(target * factor, 1, maximum());
     if (next === 1) return reset();
     if (subject && !tracking && (x !== innerWidth / 2 || y !== innerHeight / 2)) track();
-    const shift = (height() * (1 / target - 1 / next)) / innerHeight;
-    if (!tracking) goal.set(goal.x + (x - innerWidth / 2) * shift, goal.y - (y - innerHeight / 2) * shift);
+    // Hold what is under the pointer where it is, at its own depth.
+    if (!tracking) hold = { at: under(x, y, aimed(x, y).place.z), x: across(x), y: upward(y) };
     target = next;
-    constrain(goal, target);
+    stirring = 0.4;
   }
   function pick(x: number, y: number) {
     let best = Infinity,
@@ -228,9 +259,7 @@ export function viewfinder(
       const p = a.group.position;
       screen.copy(p).project(camera);
       if (screen.z > 1 || screen.z < -1) continue;
-      const r = orbit.active
-        ? (a.group.scale.x * innerHeight) / (2 * Math.tan((camera.fov * Math.PI) / 360) * camera.position.distanceTo(p))
-        : ((((a.group.scale.x * front) / (distance - p.z)) * zoom) / height()) * innerHeight;
+      const r = (a.group.scale.x * innerHeight) / (2 * Math.tan((camera.fov * Math.PI) / 360) * camera.position.distanceTo(p));
       const dx = (screen.x + 1) * innerWidth * 0.5 - x,
         dy = (1 - screen.y) * innerHeight * 0.5 - y;
       const score = Math.hypot(dx / Math.max(15, 0.53 * r), dy / Math.max(15, 0.31 * r));
@@ -260,10 +289,10 @@ export function viewfinder(
   }
   function inspect(o: Target) {
     track();
-    if (!orbit.active) orbit.start(distance, centre.x, centre.y, zoom);
+    if (!orbit.active) pivoting();
     const p = o.position;
-    const span = o.span * Math.max(1, (o.kind === 'shrimp' ? 1.432 : 1.16) / aspect());
-    orbit.station(p.x, p.y, p.z, o.yaw, o.pitch, height() / span);
+    const tall = o.span * Math.max(1, (o.kind === 'shrimp' ? 1.432 : 1.16) / aspect());
+    orbit.station(p.x, p.y, p.z, o.yaw, o.pitch, height() / tall);
     moving = o;
     subject = plates.find((p) => p.micro === o.kind);
     select(undefined, false, false, subject);
@@ -271,11 +300,11 @@ export function viewfinder(
   function follow(animal: Animal) {
     track(animal);
     const study=animal.specimen;
-    const span = study ? Math.max(1.02, (study.form.upper[6]-study.form.lower[6]+study.fins[2]+study.fins[4])*.00152,
+    const tall = study ? Math.max(1.02, (study.form.upper[6]-study.form.lower[6]+study.fins[2]+study.fins[4])*.00152,
       (study.id==='sword'?1.75:1.31)/aspect()) : night && typeof animal.kind==='string'
       ? Math.max(animal.kind==='cardinal'?1.26:1.06,1.69/aspect())
       : animal.genome.plan.pisces ? Math.max(.89,1.18/aspect()) : 1.54/Math.min(1,aspect());
-    target = clamp(height() / (animal.group.scale.x * span), 1.2, maximum());
+    target = clamp(height() / (animal.group.scale.x * tall), 1.2, maximum());
     if (orbit.active) orbit.focus(animal.group.position, target);
   }
   function tap(x: number, y: number) {
@@ -286,8 +315,10 @@ export function viewfinder(
     if (tracking || moving) return reset();
     track();
     if (orbit.active) return magnify(1.8, x, y);
-    const scale = height() / zoom / innerHeight;
-    goal.set(centre.x + (x - innerWidth / 2) * scale, centre.y - (y - innerHeight / 2) * scale);
+    const found = aimed(x, y), place = under(x, y, found.place.z);
+    photo.aim(place, found.known);
+    goal.set(place.x, place.y);
+    depth = place.z;
     target = clamp(Math.max(height() / 2.4, zoom * 1.85), 1, maximum());
     constrain(goal, target);
   }
@@ -343,6 +374,7 @@ export function viewfinder(
       goal.x -= (x - last.x) * scale;
       goal.y += (y - last.y) * scale;
       constrain(goal, target);
+      photo.compose();
       last.set(x, y);
     }
   };
@@ -413,8 +445,9 @@ export function viewfinder(
     examine(x: number, y: number, z: number, span: number, plate?: Plate) {
       track();
       if (plate?.angle) {
-        if (!orbit.active) orbit.start(distance, centre.x, centre.y, zoom);
+        if (!orbit.active) pivoting();
         orbit.station(x, y, z, ...plate.angle, height() / span);
+        photo.aim(new Vector3(x, y, z));
         subject = plate;
         select(undefined, false, false, plate);
         return;
@@ -422,7 +455,9 @@ export function viewfinder(
       flatten();
       subject = plate;
       if (plate) select(undefined, false, false, plate);
-      goal.set(x, y).multiplyScalar(front / (distance - z));
+      goal.set(x, y);
+      depth = z;
+      photo.aim(new Vector3(x, y, z));
       target = clamp(height() / span, 1, maximum());
       constrain(goal, target);
     },
@@ -431,6 +466,14 @@ export function viewfinder(
     },
     get zoom() {
       return zoom;
+    },
+    /** Height of the picture at the subject, in units of 10 cm. */
+    get span() {
+      return orbit.active ? orbit.span : span;
+    },
+    /** Focal length and f-number, focus distance and the sharp zone round it. */
+    get optics() {
+      return photo.optics;
     },
     update(dt: number) {
       // The fish on screen may be taken out of the tank. Then the tank is what is left to see.
@@ -446,6 +489,7 @@ export function viewfinder(
           screen.copy(moving.position).lerp(moving.head, MathUtils.smoothstep(ratio, 1.02, moving.kind === 'shrimp' ? 2.4 : 1.59));
         }
         zoom = orbit.update(camera, dt, h, reduced.matches, moving ? screen : tracking?.group.position);
+        photo.shoot({ camera, span: orbit.span, tracking, moving }, dt);
         return;
       }
       const h = height(),
@@ -457,29 +501,38 @@ export function viewfinder(
         lastHeight = h;
       }
       target = clamp(target, 1, maximum());
+      const was = zoom;
       zoom += (target - zoom) * k;
-      if (tracking) {
-        const p = tracking.group.position;
-        goal.set(p.x, p.y).multiplyScalar(front / (distance - p.z));
+      span = h / zoom;
+      // The lens walks towards its subject while the owner zooms, and stays put otherwise.
+      const near = tracking?.group.position.z ?? (hold || !photo.place ? undefined : photo.place.z) ?? hold?.at.z ?? depth;
+      const pace = tracking ? k : 1 - Math.exp(-6 * Math.abs(Math.log(zoom / was)) - (stirring > 0 ? 2.5 * dt : 0));
+      stirring -= dt;
+      depth += (near - depth) * pace;
+      const flat = plane();
+      const stand = clamp(flat + workingDistance(span, front), pane + 0.9, distance);
+      const tall = span / (stand - flat);
+      if (tracking) goal.set(tracking.group.position.x, tracking.group.position.y);
+      if (hold && !tracking) {
+        const reach = 0.5 * tall * (stand - hold.at.z);
+        centre.set(hold.at.x - hold.x * reach * aspect(), hold.at.y - hold.y * reach);
+        constrain(centre, zoom);
+        goal.copy(centre);
+        if (Math.abs(zoom / target - 1) < 1e-4) hold = undefined;
+      } else {
+        constrain(goal, target);
+        centre.lerp(goal, tracking ? 1 - (1 - k) ** 2 : k);
+        constrain(centre, zoom);
       }
-      constrain(goal, target);
-      centre.lerp(goal, tracking ? 1 - (1 - k) ** 2 : k);
-      constrain(centre, zoom);
-      const span = h / zoom;
-      camera.fov = (2 * Math.atan(span / (2 * front)) * 180) / Math.PI;
-      camera.setViewOffset(span * aspect(), span, centre.x, -centre.y, span * aspect(), span);
-      const close = clamp((6.36 / span - 1) / 4, 0, 1);
-      post.macro.value = close;
-      // A tracking point may pass over gaps between the fins.
-      if (tracking) {
-        const { position, rotation, scale } = tracking.group;
-        // The snout can come a third of a body length towards the lens.
-        // Follow the nearer eye, but keep the flank sharp as it turns away.
-        const eye = tracking.genome.plan.pisces ? 0.067 - 0.335 * Math.min(0, Math.sin(rotation.y)) : 0.035;
-        post.trackedDepth.value = distance - position.z - scale.x * eye;
-      } else post.trackedDepth.value = 0;
-      lensUniforms.blur.value = frameHeight() * 0.001 * (distance / 15) * (2 + close * 180 + Math.max(0, 6.36 / span - 5) * 44);
-      post.maxRadius.value = Math.min(30, frameHeight() * 0.026);
+      camera.position.set(centre.x, centre.y, stand);
+      camera.near = Math.max(0.12, stand - 5);
+      camera.far = stand + 6;
+      camera.aspect = aspect();
+      camera.fov = (2 * Math.atan(tall / 2) * 180) / Math.PI;
+      camera.updateProjectionMatrix();
+      post.subjectDistance.value = stand - flat;
+      post.occlusionReach.value = 0.18 / (stand - flat);
+      photo.shoot({ camera, span, tracking }, dt);
       camera.updateMatrixWorld();
     },
   };

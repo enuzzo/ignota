@@ -40,6 +40,11 @@ export const post = {
   focusStep: uniform(0.05),
   focusPull: uniform(0),
   trackedDepth: uniform(0),
+  /** How far the focus has gone from the autofocus (0) to `trackedDepth` (1). */
+  trackedMix: uniform(1),
+  /** Focus limiter: the autofocus ignores what stands outside this range. */
+  focusNear: uniform(0),
+  focusFar: uniform(1e6),
   aspect: uniform(1.6),
   grain: uniform(0.014),
   vignette: uniform(0.22),
@@ -52,6 +57,8 @@ export const post = {
   /** Share of the bilateral denoise applied (1 always; 0 only to compare behind ?debug). */
   denoise: uniform(1),
   macro: uniform(0),
+  /** Share of slight blur a close picture is spared, as by stacking frames. The tanks take none. */
+  stack: uniform(0.78),
   diffusion: uniform(0),
 };
 
@@ -87,11 +94,15 @@ focusMaterial.fragmentNode = Fn(() => {
   const at = (x: number, y: number): N => (post.focusPoint as N).add(vec2(x, y).mul(vec2(post.focusStep).div(vec2(post.aspect, 1))));
   // The point counts from the top of the picture, as every pass here reads its textures.
   const depthAt = (x: number, y: number): N => sceneDepthRaw.sample(at(x, y)).r;
+  const seenAt = (raw: N): N => {
+    const d = distanceFromDepth(raw);
+    return raw.lessThan(0.9999).and(d.greaterThan(post.focusNear)).and(d.lessThan(post.focusFar));
+  };
   const nearest = float(1e6).toVar(), farthest = float(0).toVar(), hits = float(0).toVar();
   for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) {
     const raw = depthAt(x, y);
-    const hit = raw.lessThan(0.9999);
     const d = distanceFromDepth(raw);
+    const hit = seenAt(raw);
     nearest.assign(select(hit, min(nearest, d), nearest));
     farthest.assign(select(hit, max(farthest, d), farthest));
     hits.addAssign(select(hit, 1, 0));
@@ -105,7 +116,7 @@ focusMaterial.fragmentNode = Fn(() => {
     const inside = float(0).toVar();
     for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) {
       const raw = depthAt(x, y);
-      inside.addAssign(select(raw.lessThan(0.9999).and(distanceFromDepth(raw).lessThan(t)), 1, 0));
+      inside.addAssign(select(seenAt(raw).and(distanceFromDepth(raw).lessThan(t)), 1, 0));
     }
     limit.assign(select(inside.greaterThanEqual(hits.mul(0.2)), t, limit));
   }
@@ -113,7 +124,7 @@ focusMaterial.fragmentNode = Fn(() => {
   for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) {
     const raw = depthAt(x, y);
     const d = distanceFromDepth(raw);
-    const front = raw.lessThan(0.9999).and(d.lessThan(limit));
+    const front = seenAt(raw).and(d.lessThan(limit));
     sum.addAssign(select(front, d, 0));
     count.addAssign(select(front, 1, 0));
   }
@@ -122,7 +133,9 @@ focusMaterial.fragmentNode = Fn(() => {
   // Nothing but backdrop under the point: hold the focus where it is.
   const wanted = clamp(seen.sub(post.subjectDistance).div(FOCUS_RANGE), -1, 1);
   // Within a quarter of the depth of field the picture would not change: stay put.
-  const target = select(found.and(abs(wanted.sub(state.x)).greaterThan(post.focusBand)), wanted, state.x);
+  const near = select(found.and(abs(wanted.sub(state.x)).greaterThan(post.focusBand)), wanted, state.x);
+  // While the lens follows an animal the autofocus goes along, ready to take over from there.
+  const target = mix(near, post.trackedDepth.sub(post.subjectDistance).div(FOCUS_RANGE), select(post.trackedDepth.greaterThan(0), post.trackedMix, 0));
   const stiffness = post.macro.mul(4.5).add(4.5);
   const accel = target.sub(state.x).mul(stiffness.mul(stiffness)).sub(state.y.mul(stiffness.mul(2)));
   const speed = state.y.add(accel.mul(post.dt));
@@ -132,8 +145,10 @@ const focusQuad = new QuadMesh(focusMaterial);
 let focusFlip = 0;
 
 /** Focus distance in world units, as the shaders see it. */
-const focusDistance = (): N => select(post.trackedDepth.greaterThan(0), post.trackedDepth,
-  post.subjectDistance.add(post.focusPull).add(focusState.sample(vec2(0.5)).x.mul(FOCUS_RANGE)));
+const focusDistance = (): N => {
+  const found = post.subjectDistance.add(post.focusPull).add(focusState.sample(vec2(0.5)).x.mul(FOCUS_RANGE));
+  return select(post.trackedDepth.greaterThan(0), mix(found, post.trackedDepth, post.trackedMix), found);
+};
 
 // ----- circle of confusion ----------------------------------------------------------------
 
@@ -151,7 +166,7 @@ export const cocRadius = (d: N): N => {
   // so the distant canopy softens more than the bed at its feet.
   const depth = d.sub(post.subjectDistance).mul(lensUniforms.inverseLandRadius);
   const canopy = smoothstep(1.25, 4.2, depth).mul(3.5).add(1);
-  return radius.mul(float(1).sub(post.macro.mul(.78).mul(float(1).sub(keep)))).mul(canopy);
+  return radius.mul(float(1).sub(post.macro.mul(post.stack).mul(float(1).sub(keep)))).mul(canopy);
 };
 
 // ----- depth of field ---------------------------------------------------------------------

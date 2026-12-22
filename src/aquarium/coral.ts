@@ -12,7 +12,6 @@ import {
   Matrix4,
   Mesh,
   MeshBasicNodeMaterial,
-  type PerspectiveCamera,
   Quaternion,
   RepeatWrapping,
   Vector3,
@@ -51,8 +50,9 @@ type Surface = 'calices' | 'ribs' | 'skin' | 'fan';
 
 const extension = uniform(0);
 let mouths: Group;
-export function coralDetail(camera: PerspectiveCamera) {
-  const x = Math.min(1, Math.max(0, (camera.projectionMatrix.elements[5] - 7) / 6));
+/** `span`: height of the picture at the subject. */
+export function coralDetail(span: number) {
+  const x = Math.min(1, Math.max(0, (25 / span - 7) / 6));
   extension.value = x * x * (3 - 2 * x);
   if (mouths) mouths.visible = x > 0;
 }

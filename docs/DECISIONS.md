@@ -881,3 +881,14 @@ archive checksum. Any scan failure or finding stops the deployment.
 - 2026-12-22: the owner chose the three sounds already in the tanks: Quiete (planted), Corrente (reef), Abisso (Ignota). The alternatives are dropped.
 - 2026-12-22: the tanks report every flake and every bite, and the synthesis thins them: the first flake is a drop, the others a soft patter, a crowd of mouths a few small ticks. Thinning by the clock of the sound, not of the page, lets `tools/sound.mjs` measure a real meal: 1.6 LU over the water alone.
 - 2026-12-22: fish of the bed really rest. The goby lay still 0% of the time and the kuhli 8%, for four reasons: they measured the way home in three dimensions, from a home above the bed; a resting fish still copied its neighbours and gave way to every passer-by; and the lowest allowed height was above the sand near the glass, so they hung over it, sinking for ever. Now goby 35%, kuhli 22%, bristlenose 9 to 39% (130 simulated seconds). `pause` in `gaits.ts` makes a species a sitter. The motion guard lost two margins thinner than the spread between seeds (botia spacing, best shoal of the reef at 300).
+
+### 2026-12-22 | The tank camera chooses like a photographer
+
+- 2026-12-22: the owner found that part of the way in almost nothing was in focus. The blur was a function of zoom alone, near a real f/8 held fixed. It is gone from `view.ts` and `orbit.ts`: `photographer.ts` holds a real focal length, f-number and focus distance on a 36 x 24 sensor, with one unit equal to 10 cm.
+- The aperture follows what the picture is of: the whole tank, a school with its surroundings, a fish and its neighbours, one animal from snout to tail, then the eye and the near flank. Depths come from positions the CPU already has. The ring stops at f/2.8 and f/32, so a very deep close subject is held as far as a real lens would.
+- The front camera walks. It used to stay at 42 units (15 in the reef) and crop the film, so a macro had the flat perspective of a very long lens. Now it stands at f (1 + 1 / m) while the lens turns into a 105 mm macro, never nearer than 9 cm to the glass. The point under the pointer stays under it.
+- The whole tank keeps its approved distance and framing. A shorter lens from nearer would show more of the side panes and change pictures the owner already chose.
+- The subject is chosen while the owner composes, and held until they compose again or it leaves the picture: a fish that crosses the frame takes neither the focus nor the aperture. Empty water gives the subject up to the next animal that swims in.
+- Focus and aperture move as critically damped springs, never at a fixed rate, so they start gently and arrive without overshooting.
+- Leaves are not in the CPU grid. There the autofocus on the GPU still decides, limited to a slice around the depth the grid gives.
+- The diver's view keeps its own optics. The specimen pages share the pipeline through new uniforms whose defaults are the old constants.
