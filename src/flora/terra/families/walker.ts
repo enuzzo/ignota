@@ -1,3 +1,4 @@
+import { walkerCount } from '../../../genome/landCounts';
 import { Vector3 } from 'three/webgpu';
 import { oklch } from '../../../creature/palette';
 import { bone, knee, tempo } from '../bones';
@@ -27,9 +28,9 @@ export const walker: Builder = (s) => {
   const P = s.genome.plan, L = s.livery(LIVERIES), hue = 12 * s.s('hue');
   const c = (k: readonly number[]) => oklch(k[0], k[1], k[2] + hue);
   const leaf = c(L.leaf), vein = c(L.vein), edge = c(L.edge), leg = c(L.leg);
-  const kind = s.pick('kind', ['leaf', 'twig', 'moss', 'flower', 'seed', 'leaf'] as const);
+  const { kind, legs } = walkerCount(s);
   const len = { leaf: 1.05, twig: 1.45, moss: 0.86, flower: 0.72, seed: 0.42 }[kind] * lerp(0.85, 1.2, P.size), wide = { leaf: s.range('wide', 0.26, 0.42), twig: 0.035, moss: 0.2, flower: 0.16, seed: 0.42 }[kind] * len;
-  const legs = kind === 'seed' ? 8 : s.pick('legs', [6, 6, 8]), H = lerp(0.32, 0.6, P.tall) * (kind === 'seed' ? 1.15 : kind === 'twig' ? 0.7 : 1), reach = H * s.range('reach', 0.75, 1.15);
+  const H = lerp(0.32, 0.6, P.tall) * (kind === 'seed' ? 1.15 : kind === 'twig' ? 0.7 : 1), reach = H * s.range('reach', 0.75, 1.15);
   const A = Math.hypot(H, reach) * 0.72, Bn = Math.hypot(H, reach) * 0.9, thin = lerp(0.012, 0.02, P.size), thigh = s.range('thigh', 1.2, 2.6), leafy = s.chance('leafyLegs', kind === 'leaf' ? 0.8 : 0.25);
   const xAt = (t: number) => len * (0.5 - t), B = SPINE - 0.001, legBase = SPINE + 1, feelBase = legBase + legs * 2, feel = len * s.range('feel', 0.45, 1.3) + 0.15;
   const homes = Array.from({ length: legs }, (_, i) => {
@@ -90,6 +91,7 @@ export const walker: Builder = (s) => {
     }
     // Legs: thigh and shin, each woven along x from its joint.
     for (let i = 0; i < legs; i++) {
+      w.tally++;
       const b = legBase + i * 2;
       w.set({ bone: b, colour: leg, layer: 'skin', repeat: 0.12, grain: 0.7, gloss: 0.5, fuzz: 0.25, thick: 0.012, shy: 0 });
       w.tube([V(-0.01, 0, 0), V(A * 0.5, 0, 0), V(A, 0, 0)], (t) => thin * (0.75 + (thigh - 0.75) * Math.exp(-(((t - 0.35) * 3.2) ** 2)) + 0.6 * ease(0.93, 1, t)), { rows: 30, radial: 9, dye: (ink, _u, v) => { ink.colour.lerp(vein, 0.75 * ease(0.55, 0.85, Math.sin(v * 19) * 0.5 + 0.5)); } });

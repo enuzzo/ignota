@@ -75,6 +75,8 @@ export class Weave {
   data = new Float32Array(STRIDE * 4096);
   index: number[] = [];
   count = 0;
+  /** Parts the field note counts (genome/landCounts.ts), as drawn: tools/specimen-labels.mjs compares them. */
+  tally = 0;
   /** The current ink: set it, then draw. */
   readonly ink = ink();
   /** Points that frame the specimen. Scenery is drawn with `framed` off. */

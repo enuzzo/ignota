@@ -1,3 +1,4 @@
+import { lichenCount } from '../../../genome/landCounts';
 import { Color, Vector3 } from 'three/webgpu';
 import { oklch } from '../../../creature/palette';
 import { along } from '../../shapes';
@@ -24,7 +25,7 @@ export const lichen: Builder = (s) => {
   const P = s.genome.plan, L = s.livery(LIVERIES), hue = 10 * s.s('hue');
   const c = (k: readonly number[]) => oklch(k[0], k[1], k[2] + hue);
   const top = c(L.top), under = c(L.under), rim = c(L.rim), fruit = c(L.fruit);
-  const habit = s.pick('habit', ['leafy', 'goblets', 'antlers', 'beard', 'garden', 'discs'] as const);
+  const { habit, n: many } = lichenCount(s);
   const seat = habit === 'beard' ? 'branch' : s.pick('seat', ['stone', 'branch', 'stone', 'branch'] as const);
   const squat = s.pick('squat', [1, 0.38, 1, 0.65]);
   const rise = s.range('rise', 0.1, 0.45) * s.pick('slope', [-1, 1]), thickB = s.range('thickB', 0.1, 0.19), high = habit === 'beard' ? 0.95 : 0.36;
@@ -107,6 +108,7 @@ export const lichen: Builder = (s) => {
       w.framed = true;
       const leafy = habit === 'leafy' ? 3 : habit === 'discs' ? 2 : habit === 'garden' ? 2 : habit === 'goblets' ? 1 : 0;
       for (let k = 0; k < leafy; k++) {
+        if (habit === 'leafy') w.tally++;
         // A rosette: rings of lobes, the outer ones first, each ring lying over the last.
         const seatOf = seatAt((k - (leafy - 1) / 2) * 0.62 + 0.15 * s.s('rx', k), s.range('ra', 0.35, 1.0, k)), R = s.range('rr', 0.24, 0.4, k) * lerp(0.85, 1.2, small);
         const x = seatOf.d.clone().addScaledVector(seatOf.n, -seatOf.d.dot(seatOf.n)).normalize(), y = new Vector3().crossVectors(seatOf.n, x);
@@ -120,19 +122,23 @@ export const lichen: Builder = (s) => {
         }
         const nd = habit === 'discs' ? 15 : habit === 'leafy' ? s.int('nd', 0, 7, k) : 3;
         for (let i = 0; i < nd; i++) {
+          if (habit === 'discs') w.tally++;
           const a = i * 2.4 + k, r = R * 0.62 * Math.sqrt((i + 0.5) / nd);
           disc(w, seatOf.p.clone().addScaledVector(x, Math.cos(a) * r).addScaledVector(y, Math.sin(a) * r).addScaledVector(seatOf.n, 0.065 + 0.03 * s.u('dh', i + k * 20)), seatOf.n.clone().addScaledVector(x, 0.35 * s.s('dx', i)).addScaledVector(y, 0.35 * s.s('dy', i)).normalize(), R * s.range('dr', 0.075, 0.2, i + k * 20) * (habit === 'discs' ? 1.15 : 1), i);
         }
       }
-      if (habit === 'goblets' || habit === 'garden') for (let i = 0, n = habit === 'goblets' ? s.int('ng', 9, 17) : 6; i < n; i++) {
+      if (habit === 'goblets' || habit === 'garden') for (let i = 0; i < many; i++) {
+        w.tally++;
         const q = seatAt(0.75 * s.s('gt', i), s.range('gA', -0.25, 0.85, i));
         goblet(w, q.p, q.n, s.range('gh', 0.16, 0.5, i) * squat * lerp(0.8, 1.3, P.tall), s.range('gr', 0.05, 0.1, i) / Math.sqrt(squat) * lerp(0.85, 1.25, P.flare), i, pose);
       }
-      if (habit === 'antlers' || habit === 'garden') for (let i = 0, n = habit === 'antlers' ? s.int('na', 6, 9) : 3; i < n; i++) {
+      if (habit === 'antlers' || habit === 'garden') for (let i = 0, n = habit === 'antlers' ? many : 3; i < n; i++) {
+        if (habit === 'antlers') w.tally++;
         const q = seatAt((habit === 'antlers' ? 0.55 : 0.8) * s.s('at', i), s.range('aA', -0.4, 0.7, i));
         antler(w, q.p, q.n.clone().add(V(0, 0.6, 0)).normalize(), s.range('al', 0.13, 0.2, i) * lerp(0.9, 1.3, P.tall), 0.017 * lerp(0.8, 1.4, small), 4, i * 1000 + 1, 0);
       }
-      if (habit === 'beard') for (let i = 0, n = s.int('nb', 9, 15); i < n; i++) {
+      if (habit === 'beard') for (let i = 0; i < many; i++) {
+        w.tally++;
         const q = seatAt(0.85 * s.s('bt', i), s.range('bA', 0.5, 2.4, i));
         antler(w, q.p, V(0.3 * s.s('bx', i), -0.5, 0.35), s.range('bl', 0.16, 0.27, i), 0.0095, 4, i * 1000 + 5, 0.75);
       }

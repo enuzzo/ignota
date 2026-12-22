@@ -1,3 +1,4 @@
+import { plasmodiumCount } from '../../../genome/landCounts';
 import { Color, Vector3 } from 'three/webgpu';
 import { oklch } from '../../../creature/palette';
 import { clamp01, ease, lerp, log, logSkin, stone, stoneSkin, TAU, V, wob } from '../props';
@@ -24,7 +25,7 @@ export const plasmodium: Builder = (s) => {
   const c = (k: readonly number[]) => oklch(k[0], k[1], k[2] + hue);
   const flesh = c(L.flesh), deep = c(L.deep), shell = c(L.case), stalk = c(L.stalk);
   const seat = s.pick('seat', ['log', 'stone', 'log', 'stump', 'stone'] as const);
-  const cases = s.pick('cases', ['pearls', 'goblets', 'plumes', 'pearls', 'eggs'] as const), share = s.range('cases', 0.15, 1);
+  const cases = s.pick('cases', ['pearls', 'goblets', 'plumes', 'pearls', 'eggs'] as const);
   const tilt = 0.22 * s.s('tilt'), radius = s.range('girth', 0.26, 0.4);
   const spine = [V(-1.7, radius * 0.62 - tilt * 1.6, -0.1), V(-0.55, radius * 0.66 - tilt * 0.5, 0.04), V(0.5, radius * 0.66 + tilt * 0.5, 0), V(1.7, radius * 0.62 + tilt * 1.6, -0.16)];
   const dome = V(s.range('sx', 0.62, 0.85), s.range('sy', 0.42, 0.72), s.range('sz', 0.55, 0.75));
@@ -144,13 +145,14 @@ export const plasmodium: Builder = (s) => {
       }
 
       // What it left behind: stalked cases, some broken and smoking.
-      const count = Math.round(lerp(9, 46, share)), cx = 0.6 * s.s('crowdX'), cy = height * s.range('crowdY', 0.72, 1.02);
+      const count = plasmodiumCount(s), cx = 0.6 * s.s('crowdX'), cy = height * s.range('crowdY', 0.72, 1.02);
       for (let i = 0; i < count; i++) {
         const a = i * 2.4, r = 0.036 * Math.sqrt(i) * s.range('crowd', 0.9, 1.5);
         skin(cx + Math.cos(a) * r * 1.5, cy + Math.sin(a) * r, p, n);
         const dir = n.clone().add(V(0.22 * s.s('cx', i), 0.75, 0.22 * s.s('cz', i))).normalize();
         const h = s.range('caseH', 0.05, 0.19, i) * lerp(0.8, 1.5, P.tall), R = s.range('caseR', 0.02, 0.034, i) * lerp(0.9, 1.25, P.flare), top = p.clone().addScaledVector(dir, h);
         const broken = s.chance('broken', 0.22, i);
+        w.tally++;
         w.set({ colour: stalk, glow: 0, layer: 'paper', repeat: 0.07, grain: 0.6, gloss: 0.6, fuzz: 0, thick: 0.006, sway: 0, breath: 0.2, shy: 0.4, swell: 0, phase: i * 0.7, pace: 1 });
         w.tube([p.clone().addScaledVector(n, -0.004), p.clone().lerp(top, 0.5).add(V(0.008 * s.s('kink', i), 0, 0.008)), top], (t) => 0.0052 * (1.7 - t), { rows: 9, radial: 6, dye: (ink, _u, v) => { ink.sway = 0.006 * v; } });
         w.set({ colour: shell.clone().multiplyScalar(s.range('caseC', 0.7, 1.2, i)), layer: 'skin', repeat: 0.05, grain: 0.35, gloss: 0.9, glow: -0.85, thick: 0.008, sway: 0.006 });

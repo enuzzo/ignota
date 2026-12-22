@@ -1,3 +1,4 @@
+import { crystalCount } from '../../../genome/landCounts';
 import { Color, Vector3 } from 'three/webgpu';
 import { oklch } from '../../../creature/palette';
 import { along } from '../../shapes';
@@ -23,7 +24,7 @@ export const crystal: Builder = (s) => {
   const P = s.genome.plan, L = s.livery(LIVERIES), hue = 12 * s.s('hue');
   const c = (k: readonly number[]) => oklch(k[0], k[1], k[2] + hue);
   const glass = c(L.glass), core = c(L.core), edge = c(L.edge);
-  const habit = s.pick('habit', ['blades', 'prisms', 'urchin', 'salt', 'frost', 'panes'] as const);
+  const { habit, n } = crystalCount(s);
   const tall = lerp(0.8, 1.25, P.tall), lines = s.range('lines', 14, 34), clear = s.range('clear', 9.78, 9.95);
   const set = (w: Weave, i: number) => w.set({ colour: glass, layer: 'wax', repeat: 0.3, grain: 0.25, gloss: 1, fuzz: 0, thick: 0.03, worn: 0, glow: clear, swell: 0, phase: i * 1.3, sway: 0.003, breath: 0.4, shy: 1, pace: 0.6, bone: -1 });
 
@@ -56,8 +57,8 @@ export const crystal: Builder = (s) => {
   return {
     draw(w, pose) {
       if (habit === 'blades' || habit === 'panes') {
-        const n = habit === 'panes' ? s.int('n', 4, 8) : s.int('n', 8, 17);
         for (let i = 0; i < n; i++) {
+          w.tally++;
           const a = i * 2.4 + s.u('turn') * 6, d = V(Math.cos(a), 0, Math.sin(a)), h = tall * (habit === 'panes' ? 0.75 : 1.15) * s.range('h', 0.45, 1, i), lean = s.range('lean', 0.1, 0.55, i) * (1 - 0.35 * pose), wide = habit === 'panes' ? h * s.range('pane', 0.22, 0.42, i) : h * s.range('bw', 0.045, 0.085, i), broken = s.chance('broken', 0.3, i);
           const p0 = root.clone().addScaledVector(d, 0.05 + 0.02 * i / n), pts = [0, 0.35, 0.7, 1].map((t) => p0.clone().addScaledVector(UP, h * t * (1 - 0.18 * lean * t)).addScaledVector(d, h * lean * t * t * (habit === 'panes' ? 0.7 : 1)));
           set(w, i);
@@ -69,8 +70,9 @@ export const crystal: Builder = (s) => {
           for (const e of [1, -1]) blade(w, cutPts, face.clone().multiplyScalar(e), shape, { columns: habit === 'panes' ? 14 : 6, rows: 44, cup: () => (habit === 'panes' ? 0.1 : -0.5), margin: (u, t) => 1 + 0.05 * Math.sin(t * lines * 1.5) + (habit === 'panes' ? 0.12 * wob(t * 9, u * 2, i) : 0) + (broken && t > 0.93 ? 0.25 * wob(t * 80, u * 4, i) : 0), dye: (ink, u, v, p) => { living(ink, u, v * cutAt, p); ink.colour.lerp(edge, 0.7 * ease(0.8, 1, Math.abs(u * 2 - 1))); if (habit === 'panes') { const vein = Math.exp(-(((u - 0.5) * 22) ** 2)); ink.colour.lerp(core, 0.7 * vein); ink.glow = lerp(ink.glow, 9.1, vein); } } });
         }
       } else if (habit === 'prisms') {
-        const n = s.int('n', 7, 24), stout = s.pick('stout', [0.6, 1, 1.7]), open = s.pick('open', [0.35, 1, 1.9]), sides = s.pick('sides', [6, 6, 4, 8]);
+        const stout = s.pick('stout', [0.6, 1, 1.7]), open = s.pick('open', [0.35, 1, 1.9]), sides = s.pick('sides', [6, 6, 4, 8]);
         for (let i = 0; i < n; i++) {
+          w.tally++;
           const a = i * 2.4 + s.u('turn') * 6, k = i / n, d = V(Math.cos(a), 0, Math.sin(a)), h = tall * lerp(1.15, 0.28, k ** 0.7) * s.range('h', 0.8, 1.1, i), r = 0.055 * stout * lerp(0.75, 1.5, P.size) * s.range('girth', 0.7, 1.3, i) * lerp(1.15, 0.75, k), hollow = s.chance('hollow', 0.5, i);
           const axis = UP.clone().addScaledVector(d, lerp(0.05, 0.75, k) * open * s.range('splay', 0.6, 1.2, i) * (1 - 0.18 * pose)).normalize(), at = root.clone().addScaledVector(d, 0.02 + 0.12 * k).addScaledVector(axis, -0.02);
           set(w, i);
@@ -86,15 +88,16 @@ export const crystal: Builder = (s) => {
           }
         }
       } else if (habit === 'urchin') {
-        const heads = s.int('heads', 1, 3);
+        const heads = n, needles = 210;
         for (let q = 0; q < heads; q++) {
-          const at = V((q - (heads - 1) / 2) * 0.5, tall * s.range('uh', 0.35, 0.75, q), 0.12 * s.s('uz', q)), R = (heads > 1 ? 0.26 : 0.42) * s.range('ur', 0.8, 1.15, q), n = 210;
+          w.tally++;
+          const at = V((q - (heads - 1) / 2) * 0.5, tall * s.range('uh', 0.35, 0.75, q), 0.12 * s.s('uz', q)), R = (heads > 1 ? 0.26 : 0.42) * s.range('ur', 0.8, 1.15, q);
           set(w, q);
           w.set({ colour: core, glow: 0.05, gloss: 0.5, layer: 'vein', fuzz: 0.2, grain: 0.5, thick: 0.03 });
           w.tube([V(at.x * 0.4, -0.02, 0), at.clone().multiplyScalar(0.55).add(V(0.05, 0, 0)), at], (t) => 0.026 * (1.2 - 0.4 * t), { rows: 24, radial: 10 });
           w.ball(at, R * 0.27, { detail: 14 });
-          for (let i = 0; i < n; i++) {
-            const y = 1 - 2 * (i + 0.5) / n, e = Math.sqrt(1 - y * y), g = i * 2.39996, d = V(Math.cos(g) * e, y, Math.sin(g) * e).add(V(0.12 * s.s('jx', i), 0, 0.12 * s.s('jz', i))).normalize(), l = R * s.range('nl', 0.45, 1, i + q * 300) * (1 - 0.3 * pose);
+          for (let i = 0; i < needles; i++) {
+            const y = 1 - 2 * (i + 0.5) / needles, e = Math.sqrt(1 - y * y), g = i * 2.39996, d = V(Math.cos(g) * e, y, Math.sin(g) * e).add(V(0.12 * s.s('jx', i), 0, 0.12 * s.s('jz', i))).normalize(), l = R * s.range('nl', 0.45, 1, i + q * 300) * (1 - 0.3 * pose);
             set(w, q);
             w.set({ phase: q + s.u('np', i) * 2, thick: 0.01 });
             const r = R * 0.017 * s.range('nr', 0.7, 1.5, i);
@@ -104,11 +107,12 @@ export const crystal: Builder = (s) => {
         }
       } else if (habit === 'salt') {
         // Hopper cubes: each smaller step set back on the last, stacked on a living stalk.
-        const n = s.int('n', 5, 11), pts = [V(0, -0.02, 0), V(0.1 * s.s('b1'), tall * 0.4, 0.04), V(-0.12 * s.s('b2'), tall * 0.8, 0), V(0.06, tall * 1.15, -0.05)];
+        const pts = [V(0, -0.02, 0), V(0.1 * s.s('b1'), tall * 0.4, 0.04), V(-0.12 * s.s('b2'), tall * 0.8, 0), V(0.06, tall * 1.15, -0.05)];
         set(w, 0);
         w.set({ colour: core, glow: 0.04, layer: 'vein', gloss: 0.5, fuzz: 0.3, grain: 0.6 });
         w.tube(pts, (t) => 0.03 * (1.25 - 0.8 * t), { rows: 40, radial: 10 });
         for (let i = 0; i < n; i++) {
+          w.tally++;
           const t = 0.18 + 0.82 * i / (n - 1), a = i * 2.4, d = V(Math.cos(a), 0.35, Math.sin(a)).normalize(), size = 0.2 * lerp(1.1, 0.55, t) * s.range('cube', 0.7, 1.25, i) * lerp(0.85, 1.25, P.size), at = along(pts, t, new Vector3()).addScaledVector(d, size * (i === n - 1 ? 0 : 0.55));
           const X = V(1, 0.3 * s.s('q1', i), 0.5 * s.s('q2', i)).normalize(), Y = V(0.25 * s.s('q3', i), 1, 0.25 * s.s('q4', i)), Z = new Vector3().crossVectors(X, Y).normalize(); Y.crossVectors(Z, X).normalize();
           const steps = s.int('steps', 3, 6, i), half = size * 0.5 * (1 - 0.06 * pose), dirs: [Vector3, Vector3, Vector3][] = [[X, Y, Z], [Y, Z, X], [Z, X, Y]];
@@ -123,8 +127,9 @@ export const crystal: Builder = (s) => {
         }
       } else {
         // Frost: feathers that branch at one angle, again and again.
-        const n = s.int('n', 3, 7), angle = s.pick('angle', [1.047, 0.8, 1.25]);
+        const angle = s.pick('angle', [1.047, 0.8, 1.25]);
         for (let i = 0; i < n; i++) {
+          w.tally++;
           const a = (i - (n - 1) / 2) * 0.5 + 0.2 * s.s('fa', i), h = tall * s.range('fh', 0.6, 1.15, i), out = V(Math.sin(a) * 0.55, 1, 0.3 * s.s('fz', i)).normalize(), flat = V(Math.cos(a), 0, 0.5 * s.s('ff', i)).addScaledVector(out, -Math.cos(a) * out.x).normalize(), at = V(0.1 * (i - (n - 1) / 2), -0.01, 0.12 * s.s('fr', i)), nrm = new Vector3().crossVectors(flat, out);
           set(w, i);
           const spike = (p: Vector3, d: Vector3, l: number, r: number, depth: number) => {

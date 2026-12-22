@@ -1,3 +1,4 @@
+import { seedheadCount } from '../../../genome/landCounts';
 import { Color, Vector3 } from 'three/webgpu';
 import { oklch } from '../../../creature/palette';
 import { along } from '../../shapes';
@@ -22,7 +23,7 @@ export const seedhead: Builder = (s) => {
   const c = (k: readonly number[]) => oklch(k[0], k[1], k[2] + hue);
   const stem = c(L.stem), seedTone = c(L.seed), silk = c(L.silk).multiplyScalar(0.72), bract = c(L.bract);
   const kind = s.pick('kind', ['clock', 'pots', 'plume', 'coins', 'star', 'bur', 'feather', 'web', 'pots', 'coins'] as const);
-  const habit = s.pick('habit', ['one', 'three', 'one', 'pair', 'bow'] as const);
+  const { habit, bare } = seedheadCount(s);
   const tall = lerp(0.75, 1.15, P.tall), count = Math.round(lerp(60, 120, P.count)), rays = kind === 'web' ? 13 : s.int('rays', 13, 20);
   interface Head { at: Vector3; axis: Vector3; root: Vector3; R: number; full: number; blown: number; i: number }
   const heads: Head[] = [];
@@ -32,7 +33,7 @@ export const seedhead: Builder = (s) => {
     heads.push({ at: V(x + axis.x * 0.2, h, z), axis, root: V(x * 0.35, -0.03, z * 0.4), R: R * lerp(0.85, 1.15, P.size), full, blown: s.u('side', i) * TAU, i });
   };
   const state = s.pick('state', [1, 0.95, 0.62, 0.4, 0.78]);
-  if (habit === 'one' || habit === 'bow') { add(0, 0, 0, tall, 0.4, state); if (s.chance('bare', 0.4)) add(1, 0.42 * s.pick('bx', [-1, 1]), -0.22, tall * 0.7, 0.24, 0.06); }
+  if (habit === 'one' || habit === 'bow') { add(0, 0, 0, tall, 0.4, state); if (bare) add(1, 0.42 * s.pick('bx', [-1, 1]), -0.22, tall * 0.7, 0.24, 0.06); }
   else if (habit === 'pair') { add(0, -0.3, 0.04, tall, 0.32, state); add(1, 0.33, -0.1, tall * 0.74, 0.29, s.u('state2') < 0.5 ? 0.12 : 0.7); }
   else { add(0, 0, 0, tall * 1.05, 0.3, state); add(1, -0.44, -0.08, tall * 0.72, 0.25, 1); add(2, 0.42, 0.04, tall * 0.6, 0.22, 0.25); }
 
@@ -199,7 +200,7 @@ export const seedhead: Builder = (s) => {
 
   return {
     draw(w, pose) {
-      for (const h of heads) head(w, h, pose);
+      for (const h of heads) { head(w, h, pose); w.tally++; }
       // A few toothed leaves at the foot.
       for (let i = 0, n = s.int('leaves', 3, 7); i < n; i++) {
         const a = i * 2.4 + s.u('turn') * 6, d = V(Math.cos(a), 0, Math.sin(a)), l = tall * s.range('ll', 0.3, 0.55, i);

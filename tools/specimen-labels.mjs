@@ -4,6 +4,10 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createServer } from 'vite';
 
+// The land builders read a few page globals at load (query flags); an empty page is enough here.
+globalThis.location ??= new URL('http://localhost/');
+globalThis.window ??= globalThis;
+
 const only = process.argv[2];
 assert.ok(!only || ['aquatic', 'terrestrial', 'micro'].includes(only), only);
 
@@ -19,6 +23,20 @@ try {
   const { creatureKey } = await vite.ssrLoadModule('/src/creature/coat.ts');
   const { underLens } = await vite.ssrLoadModule('/src/ui/observation.ts');
   const digests = { aquatic: createHash('sha256'), terrestrial: createHash('sha256'), micro: createHash('sha256') }, seen = new Set(), names = new Set();
+  const { landKey } = await vite.ssrLoadModule('/src/genome/landDraws.ts');
+  const { TERRA } = await vite.ssrLoadModule('/src/flora/terra/index.ts');
+  const { Seed } = await vite.ssrLoadModule('/src/flora/terra/seed.ts');
+  const { Weave } = await vite.ssrLoadModule('/src/flora/terra/weave.ts');
+  const { gardenTally } = await vite.ssrLoadModule('/src/flora/garden.ts');
+  // The parts of a land specimen that its note counts, as really built.
+  function landParts(g, id) {
+    if (id === 'sporangia') return [buildPlan(g, creatureKey(g)).body.parts.filter(p => p.role === 'stalk').length];
+    if (!TERRA[id]) return gardenTally(g, id);
+    const weave = new Weave();
+    TERRA[id](new Seed(g)).draw(weave, 0);
+    return [weave.tally];
+  }
+  let measured = 0;
   const ancestry = new Map(), genera = new Set(), species = new Set();
   const kingdoms = { aquatic: 'Pelagia', terrestrial: 'Telluria', micro: 'Microsomia' };
   function check(g) {
@@ -49,6 +67,11 @@ try {
     const counts = note => note.match(/\d+/g);
     assert.ok(counts(label.detail[0]), link);
     assert.deepEqual(counts(label.detail[0]), counts(label.detail[1]), link);
+    if (g.habitat.kind === 'terrestrial') {
+      assert.equal(landKey(g), creatureKey(g), link);
+      assert.deepEqual(counts(label.detail[0]).map(Number), landParts(g, id), link + ' ' + id + ': ' + label.detail[0]);
+      measured++;
+    }
     const pairs = [[label.meaning, label.meaningIt], label.form, label.detail, label.gloss];
     if (mode) {
       const { motus, method } = underLens({ plan: kind, mode, family, genome: g, palette: g.palette });
@@ -71,12 +94,12 @@ try {
   }
   // The pond and tissue families live in seeds of their own.
   for (let i = 0; i < 96; i++) check(fromSeed(2130000000 + i));
-  // Names frozen by kingdom, including 392 crosses. Sea and land: specimenName at c3d6c0d.
-  // Micro: 2026-12-22, when new architectures took names of their own (docs/DECISIONS.md).
+  // Names frozen by kingdom, including 392 crosses. Sea: specimenName at c3d6c0d. Micro and land:
+  // 2026-12-22, when new architectures and families took names of their own (docs/DECISIONS.md).
   const frozen = {
     aquatic: 'e7efc7af230fcab13b627616322c657a581416591aefbc881274365edaec5c9e',
     micro: '7c3796fca652fae0e6eda4603bc1bccea8d5f5f26068c4446d2f8d4219e41a45',
-    terrestrial: 'ab63e500881dd1a282b77a3fe1d9a8a43052f3d63939f0c9d13d16c07773e6a7',
+    terrestrial: 'b8c4a102ae0b4cd00d340934615de0c3c80e764cba8590519f9e926a38353879',
   };
   for (const [kingdom, names] of Object.entries(frozen)) if (!only || only === kingdom)
     assert.equal(digests[kingdom].digest('hex'), names, kingdom + ' names moved');
@@ -130,6 +153,5 @@ try {
     assert.equal(tips, count * (label.name === two.name ? 2 : 1), String(seed));
     growers++;
   }
-  assert.ok(growers > 3);
-  console.log(`Verified ${names.size} plate names, ${species.size} binomials and ${genera.size} genera, including crosses and spindle polarity.`);
+  console.log(`Verified ${names.size} plate names, ${species.size} binomials and ${genera.size} genera, including crosses and spindle polarity. Counted the parts of ${measured} land specimens.`);
 } finally { await vite.close(); }

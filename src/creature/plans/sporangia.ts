@@ -1,3 +1,4 @@
+import { sporangiaCount } from '../../genome/landCounts';
 import { Vector3 } from 'three/webgpu';
 import type { Genome } from '../../genome/genome';
 import { unitAt } from '../../genome/hash';
@@ -17,7 +18,7 @@ export function sporangia(genome: Genome, pk: number): Plan {
   // The foot: a low, lobed crust the stalks rise from, its edge spreading over the ground.
   // One individual: how many stalks, how they stand, what they carry.
   const pickOf = <T,>(k: number, list: readonly T[]): T => list[Math.min(list.length - 1, Math.floor(unitAt(pk, 60, k) * list.length))];
-  const habit = pickOf(0, ['colony', 'solo', 'crowd', 'nodding', 'fan', 'colony', 'squat'] as const);
+  const { habit, stalks: ns } = sporangiaCount(genome, pk);
   const fruit = pickOf(1, ['ball', 'egg', 'berry', 'club', 'disc', 'mitre', 'egg'] as const);
   // How much of a head the crust covers: bare gel, patches, or all of it.
   const cover = pickOf(4, [1, 0.12, 0.45, 1, 0.25]), quills = pickOf(5, [0, 0.3, -0.35, 0]);
@@ -35,7 +36,6 @@ export function sporangia(genome: Genome, pk: number): Plan {
 
   // Stalks: five to nine, leaning a little apart, of different heights; each a thin tube that
   // narrows upwards and ends inside its head.
-  const ns = { colony: 5 + Math.floor(P.count * 4.999), solo: 1 + Math.floor(P.count * 2.999), crowd: 11 + Math.floor(P.count * 3.999), nodding: 3 + Math.floor(P.count * 3.999), fan: 5 + Math.floor(P.count * 2.999), squat: 4 + Math.floor(P.count * 4.999) }[habit];
   const headScale = { colony: 1, solo: 1.9, crowd: 0.72, nodding: 1.12, fan: 0.95, squat: 1.35 }[habit] * (0.8 + 0.4 * unitAt(pk, 60, 3)), stout = { colony: 1, solo: 1.7, crowd: 0.75, nodding: 1, fan: 1, squat: 1.8 }[habit];
   const r0 = (0.04 + 0.02 * P.size) * stout;
   const heads: { at: Vector3; dir: Vector3; r: number; egg: number }[] = [];

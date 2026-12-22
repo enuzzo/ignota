@@ -1,3 +1,4 @@
+import { sundewCount } from '../../../genome/landCounts';
 import { Vector3 } from 'three/webgpu';
 import { oklch } from '../../../creature/palette';
 import { along } from '../../shapes';
@@ -22,7 +23,7 @@ export const sundew: Builder = (s) => {
   const P = s.genome.plan, L = s.livery(LIVERIES), hue = 12 * s.s('hue');
   const c = (k: readonly number[]) => oklch(k[0], k[1], k[2] + hue);
   const leaf = c(L.leaf), stalk = c(L.stalk), drop = c(L.drop), gland = c(L.gland);
-  const habit = s.pick('habit', ['paddles', 'ribbons', 'forks', 'rosette', 'spire', 'wedges'] as const);
+  const { habit, n } = sundewCount(s);
   const tall = lerp(0.75, 1.25, P.tall), plenty = s.range('plenty', 0.7, 1.25), reachOut = s.range('stalks', 0.75, 1.5);
   interface Leaf { spine: Vector3[]; fold: Vector3[]; face: Vector3; width: (t: number) => number; from: number; petiole: number; i: number; prey: boolean; old: boolean }
   const leaves: Leaf[] = [];
@@ -48,14 +49,13 @@ export const sundew: Builder = (s) => {
       width: (t) => kind === 'round' ? wd * Math.sqrt(Math.max(0, 1 - ((t - 0.82) / 0.2) ** 2)) : kind === 'wedge' ? wd * ease(0.45, 0.95, t) * Math.sqrt(clamp01((1.004 - t) * 14)) : wd * ease(0.12, 0.3, t) * (1 - 0.62 * ease(0.3, 1, t)),
     });
   };
-  if (habit === 'paddles') { const n = s.int('n', 4, 8); for (let i = 0; i < n; i++) add(i, V(0.04 * s.s('x', i), 0, 0.04 * s.s('z', i)), (i / n) * TAU + s.u('a', i), tall * s.range('l', 0.6, 1.05, i), s.range('up', 0.45, 1.35, i), 'round', 0.08 * s.s('coil', i)); }
-  else if (habit === 'ribbons') { const n = s.int('n', 4, 7); for (let i = 0; i < n; i++) add(i, V(0.05 * s.s('x', i), 0, 0.05 * s.s('z', i)), (i / n) * TAU + s.u('a', i), tall * s.range('l', 0.95, 1.5, i), s.range('up', 0.95, 1.45, i), 'strap', s.u('coil', i) ** 2 * 0.62); }
-  else if (habit === 'rosette') { const n = s.int('n', 11, 17); for (let i = 0; i < n; i++) add(i, V(0, 0.005 + i * 0.006, 0), i * 2.4, 0.62 * tall * s.range('l', 0.75, 1, i) * (1 - i / n * 0.35), 0.12 + 0.95 * (i / n) ** 2, 'round', 0, 1.25); }
-  else if (habit === 'wedges') { const n = s.int('n', 5, 9); for (let i = 0; i < n; i++) add(i, V(0, 0, 0), i * 2.4 + s.u('a', i) * 0.5, 0.85 * tall * s.range('l', 0.7, 1, i), s.range('up', 0.35, 1.2, i), 'wedge', 0, 1.1); }
-  else if (habit === 'spire') { const n = s.int('n', 9, 14); for (let i = 0; i < n; i++) add(i, V(0.035 * Math.sin(i * 0.8), 0.08 + tall * 0.95 * (i + 0.55 * s.s('node', i)) / n, 0.035 * Math.cos(i * 0.9)), i * 2.4, 0.4 * s.range('l', 0.55, 1.3, i) * (1.15 - 0.4 * i / n), 0.15 + 0.95 * s.u('up', i), 'round', 0, 1.15); }
+  if (habit === 'paddles') { for (let i = 0; i < n; i++) add(i, V(0.04 * s.s('x', i), 0, 0.04 * s.s('z', i)), (i / n) * TAU + s.u('a', i), tall * s.range('l', 0.6, 1.05, i), s.range('up', 0.45, 1.35, i), 'round', 0.08 * s.s('coil', i)); }
+  else if (habit === 'ribbons') { for (let i = 0; i < n; i++) add(i, V(0.05 * s.s('x', i), 0, 0.05 * s.s('z', i)), (i / n) * TAU + s.u('a', i), tall * s.range('l', 0.95, 1.5, i), s.range('up', 0.95, 1.45, i), 'strap', s.u('coil', i) ** 2 * 0.62); }
+  else if (habit === 'rosette') { for (let i = 0; i < n; i++) add(i, V(0, 0.005 + i * 0.006, 0), i * 2.4, 0.62 * tall * s.range('l', 0.75, 1, i) * (1 - i / n * 0.35), 0.12 + 0.95 * (i / n) ** 2, 'round', 0, 1.25); }
+  else if (habit === 'wedges') { for (let i = 0; i < n; i++) add(i, V(0, 0, 0), i * 2.4 + s.u('a', i) * 0.5, 0.85 * tall * s.range('l', 0.7, 1, i), s.range('up', 0.35, 1.2, i), 'wedge', 0, 1.1); }
+  else if (habit === 'spire') { for (let i = 0; i < n; i++) add(i, V(0.035 * Math.sin(i * 0.8), 0.08 + tall * 0.95 * (i + 0.55 * s.s('node', i)) / n, 0.035 * Math.cos(i * 0.9)), i * 2.4, 0.4 * s.range('l', 0.55, 1.3, i) * (1.15 - 0.4 * i / n), 0.15 + 0.95 * s.u('up', i), 'round', 0, 1.15); }
   else {
     // Forked: a tall petiole splits in two, each branch in two again.
-    const n = s.int('n', 2, 4);
     for (let i = 0; i < n; i++) {
       const a = (i / n) * TAU + s.u('a', i), root = V(0, 0, 0), h = tall * s.range('l', 0.6, 0.95, i), d = V(Math.cos(a), 0, Math.sin(a));
       const fork = root.clone().addScaledVector(UP, h).addScaledVector(d, h * 0.25);
@@ -87,6 +87,7 @@ export const sundew: Builder = (s) => {
     w.set({ colour: tone, layer: 'vein', repeat: 0.16, grain: 0.6, gloss: 0.6, fuzz: 0.1, thick: 0.016, worn: old ? 0.45 : 0, glow: 0, swell: 0, phase: l.i * 1.1, sway: 0.01, breath: 0.22, shy: 1, pace: 0.9, bone: -1 });
     w.tube(spine, (t) => l.petiole * (1.2 - 0.45 * t) * (t > l.from ? lerp(1, 0.6, ease(l.from, l.from + 0.2, t)) : 1), { rows: 26, radial: 8, dye: (ink, _u, v) => { ink.colour.lerp(stalk, 0.5 * (1 - v)); } });
     if (l.from > 1) return;
+    w.tally++;
     const face = l.face;
     blade(w, spine, face, (t) => l.width(t), { columns: 12, rows: 34, cup: () => 0.28 + 0.75 * pose, dye: (ink, u, v) => { const e = Math.abs(u * 2 - 1); ink.colour.lerp(stalk, 0.55 * ease(0.5, 1, e)); ink.thick = 0.014 - 0.006 * e; void v; } });
     // The glands.

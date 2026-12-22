@@ -1,3 +1,4 @@
+import { orchidCount } from '../../../genome/landCounts';
 import { Color, Quaternion, Vector3 } from 'three/webgpu';
 import { oklch } from '../../../creature/palette';
 import { blade, clamp01, dew, ease, lerp, log, TAU, V, wob } from '../props';
@@ -26,7 +27,7 @@ export const orchid: Builder = (s) => {
   const c = (k: readonly number[]) => oklch(k[0], k[1], k[2] + hue);
   const sepal = c(L.sepal), blush = c(L.blush), lipTone = c(L.lip), fur = c(L.fur), mirror = c(L.mirror);
   const green = oklch(s.range('green', 0.42, 0.6), 0.1, s.range('greenHue', 105, 140));
-  const habit = s.pick('habit', ['single', 'spike', 'epiphyte', 'pair', 'spike', 'fan'] as const);
+  const { habit, spray, n } = orchidCount(s);
   const lip = s.pick('lip', ['bee', 'slipper', 'comb', 'bee', 'spider'] as const);
   const wide = s.range('wide', 0.3, 0.62), long = s.range('long', 0.8, 1.35), curl = s.range('curl', -0.5, 0.9), tail = s.chance('tail', 0.35) ? s.range('tailL', 0.5, 1.3) : 0;
   const petals = s.pick('petals', ['horns', 'wings', 'threads', 'wings'] as const);
@@ -42,8 +43,7 @@ export const orchid: Builder = (s) => {
     const neck = top.clone().add(V(-0.02 * Math.sign(bow || 1), 0.09, -0.07));
     stems.push({ points: [from.clone().add(V(0, -0.04, 0)), mid, neck, top.clone().add(V(0, 0.012, -0.05))], r });
   };
-  if (habit === 'single' || habit === 'pair' || habit === 'fan') {
-    const n = habit === 'single' ? 1 : habit === 'pair' ? 2 : 3;
+  if (!spray) {
     for (let i = 0; i < n; i++) {
       const x = (i - (n - 1) / 2) * 0.55, h = tall * (1 - 0.24 * i * (s.chance('order', 0.5) ? 1 : 0.4));
       const top = V(x + lean, h, -0.1 * i);
@@ -52,7 +52,7 @@ export const orchid: Builder = (s) => {
     }
   } else {
     // A spike: buds at the top, spent flowers at the bottom.
-    const n = s.int('n', 4, 7), sweep = branch ? s.range('hang', -0.35, 0.5) : 1;
+    const sweep = branch ? s.range('hang', -0.35, 0.5) : 1;
     const top = branch ? base.clone().add(V(0.75, 0.72 * sweep + 0.25, 0.2)) : V(lean * 1.6, tall * 1.3, 0);
     const points = [base.clone().add(V(0, -0.03, 0)), base.clone().lerp(top, 0.35).add(V(-0.05, branch ? 0.28 : 0.02, 0)), base.clone().lerp(top, 0.72).add(V(0, branch ? 0.2 : 0, 0.02)), top];
     stems.push({ points, r: 0.022 });
@@ -219,7 +219,7 @@ export const orchid: Builder = (s) => {
           dye: (ink, u, v) => { if (mottled) ink.colour.lerp(blush, 0.7 * ease(0.1, 0.35, wob(u * 9, v * 13, i))); ink.colour.multiplyScalar(1 - 0.3 * Math.exp(-(((u - 0.5) * 16) ** 2))).lerp(oklch(0.45, 0.08, 60), ease(0.9, 1, v) * 0.8); },
         });
       }
-      for (const b of blooms) bloom(w, b, pose);
+      for (const b of blooms) { bloom(w, b, pose); w.tally++; }
     },
     skin: sepal, inner: blush,
     place: habit === 'epiphyte' ? s.pick('place', ['rain', 'cave', 'glade'] as const) : s.pick('place', ['dawn', 'glade', 'overcast', 'birch', 'rain'] as const),

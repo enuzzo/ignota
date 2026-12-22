@@ -39,7 +39,7 @@ const lineages: Record<Collection, Lineage> = {
   crozier:     ['Telluria', 'Sporantia', 'Frondifera', 'Spirifrons', 'coiled frond', 'fronda a spirale'],
   bracket:     ['Telluria', 'Sporantia', 'Hymenifera', 'Conchomyces', 'shell fungus', 'fungo a conchiglia'],
   lichen:      ['Telluria', 'Sporantia', 'Thallifera', 'Lobothallus', 'lobed thallus', 'tallo lobato'],
-  plasmodium:  ['Telluria', 'Sporantia', 'Fluentia', 'Rhyacomyxa', 'streaming slime', 'muco che scorre'],
+  plasmodium:  ['Telluria', 'Sporantia', 'Venifera', 'Rhyacomyxa', 'streaming slime', 'muco che scorre'],
   crawler:     ['Telluria', 'Ambulantia', 'Polypoda', 'Papilliscolex', 'papillate worm', 'verme a papille'],
   slug:        ['Telluria', 'Ambulantia', 'Gastropoda', 'Phyllolimax', 'leaf slug', 'limaccia foglia'],
   walker:      ['Telluria', 'Ambulantia', 'Longipoda', 'Phyllobates', 'leaf walker', 'foglia che cammina'],

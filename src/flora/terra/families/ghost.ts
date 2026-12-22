@@ -1,3 +1,4 @@
+import { ghostCount } from '../../../genome/landCounts';
 import { Vector3 } from 'three/webgpu';
 import { oklch } from '../../../creature/palette';
 import { along } from '../../shapes';
@@ -23,13 +24,13 @@ export const ghost: Builder = (s) => {
   const P = s.genome.plan, L = s.livery(LIVERIES), hue = 9 * s.s('hue');
   const c = (k: readonly number[]) => oklch(k[0], k[1], k[2] + hue);
   const wax = c(L.wax), blush = c(L.blush), age = c(L.age), heart = c(L.heart);
-  const habit = s.pick('habit', ['pipes', 'lantern', 'threads', 'cones', 'star', 'spikes'] as const);
+  const { habit, hosts, n: many } = ghostCount(s);
   const tall = lerp(0.8, 1.25, P.tall), roots: { at: Vector3; radius: number }[] = [];
   const live = (w: Weave, i: number, sway = 0.02) => w.set({ colour: wax, layer: 'wax', repeat: 0.16, grain: 0.55, gloss: 0.5, fuzz: 0.12, thick: 0.02, worn: 0, glow: 0.05, swell: 0, phase: i * 1.7, sway, breath: 0.35, shy: 1, pace: 0.7, bone: -1 });
 
   interface Stem { root: Vector3; h: number; lean: Vector3; i: number; nod: number; old: boolean }
   const stems: Stem[] = [];
-  const crowd = { pipes: s.int('n', 4, 15), lantern: s.int('n', 1, 5), threads: 1, cones: s.int('n', 3, 9), star: 1, spikes: s.int('n', 2, 6) }[habit];
+  const crowd = habit === 'threads' || habit === 'star' ? 1 : many;
   for (let i = 0; i < crowd; i++) {
     const a = i * 2.4 + s.u('turn') * 6, r = { pipes: 0.075, lantern: 0.27, threads: 0, cones: 0.17, star: 0, spikes: 0.13 }[habit] * Math.sqrt(i);
     const root = V(Math.cos(a) * r, -0.02, Math.sin(a) * r * 0.85), old = habit !== 'threads' && s.chance('old', 0.16, i);
@@ -136,7 +137,7 @@ export const ghost: Builder = (s) => {
 
   const threads = (w: Weave, pose: number) => {
     // The host: a green stem that still stands.
-    const H = 1.35 * tall, green = oklch(0.52, 0.11, 130), hosts = s.int('hosts', 1, 3);
+    const H = 1.35 * tall, green = oklch(0.52, 0.11, 130);
     for (let h = 0; h < hosts; h++) {
       const x0 = (h - (hosts - 1) / 2) * 0.34, lean = 0.2 * s.s('hostLean', h), k = h ? 0.8 : 1, host = [V(x0, -0.02, -0.05 * h), V(x0 + lean * 0.4, H * 0.5 * k, 0.03), V(x0 + lean, H * k, -0.03)], hr = 0.024;
       live(w, h, 0.02);
@@ -151,6 +152,7 @@ export const ghost: Builder = (s) => {
       // Red thread, wound tight, loosening to search the air.
       const strands = s.int('strands', 2, 4, h);
       for (let k = 0; k < strands; k++) {
+        w.tally++;
         const pts: Vector3[] = [], from = 0.03 + 0.12 * k, to = s.range('climb', 0.65, 0.97, k + h * 5), turns = s.range('turns', 5, 11, k + h * 5), n = Math.round(turns * 9), a0 = k * 2.1;
         for (let i = 0; i <= n; i++) {
           const t = lerp(from, to, i / n), p = along(host, t, new Vector3()), a = a0 + i / n * turns * TAU, loose = 0.007 + 0.022 * (0.5 + 0.5 * Math.sin(i * 0.23 + k)) ** 3;
@@ -173,10 +175,11 @@ export const ghost: Builder = (s) => {
   };
 
   const star = (w: Weave, pose: number) => {
-    const R = 0.62 * lerp(0.85, 1.2, P.size), n = s.pick('lobes', [5, 5, 6, 8, 4]), H = 0.12, at = V(0, H, 0), warts = s.range('warts', 0.3, 1), curl = s.range('curl', -0.2, 0.45);
+    const R = 0.62 * lerp(0.85, 1.2, P.size), n = many, H = 0.12, at = V(0, H, 0), warts = s.range('warts', 0.3, 1), curl = s.range('curl', -0.2, 0.45);
     live(w, 0, 0);
     // Lobes, thick and warted, over a bowl with a lid.
     for (let k = 0; k < n; k++) {
+      w.tally++;
       const a = k / n * TAU + 0.3, d = V(Math.cos(a), 0, Math.sin(a)), up = lerp(curl, curl + 0.8, pose), rot = s.chance('rot', 0.25, k), l = R * s.range('lobe', 0.85, 1.05, k);
       w.set({ colour: wax.clone().lerp(blush, 0.55), layer: 'skin', repeat: 0.34, grain: 0.8, gloss: 0.4, fuzz: 0.25, thick: 0.05, phase: k * 0.4, worn: rot ? 0.42 : 0, breath: 0.3 });
       const base = at.clone().addScaledVector(d, R * 0.34);
@@ -208,7 +211,7 @@ export const ghost: Builder = (s) => {
     draw(w, pose) {
       if (habit === 'threads') threads(w, pose);
       else if (habit === 'star') star(w, pose);
-      else for (const q of stems) ({ pipes: pipe, lantern, cones: cone, spikes: spike })[habit](w, q, pose);
+      else for (const q of stems) { ({ pipes: pipe, lantern, cones: cone, spikes: spike })[habit](w, q, pose); w.tally++; }
     },
     skin: wax, inner: blush,
     place: s.pick('place', rosy ? ['rain', 'glade', 'birch', 'overcast'] as const : ['birch', 'glade', 'night', 'rain', 'overcast', 'birch'] as const),

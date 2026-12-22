@@ -1,3 +1,4 @@
+import { crawlerCount } from '../../../genome/landCounts';
 import { Vector3 } from 'three/webgpu';
 import { oklch } from '../../../creature/palette';
 import { bone, Rail, tempo } from '../bones';
@@ -25,8 +26,8 @@ export const crawler: Builder = (s) => {
   const P = s.genome.plan, L = s.livery(LIVERIES), hue = 12 * s.s('hue');
   const c = (k: readonly number[]) => oklch(k[0], k[1], k[2] + hue);
   const skin = c(L.skin), wart = c(L.wart), band = c(L.band), foot = c(L.foot);
-  const kind = s.pick('kind', ['velvet', 'plated', 'spined', 'woolly', 'velvet', 'frilled'] as const);
-  const len = lerp(1.25, 2.05, P.tall), R = lerp(0.075, 0.135, P.size) * (kind === 'plated' ? 1.2 : 1), pairs = kind === 'spined' ? s.int('pairs', 7, 10) : s.int('pairs', 11, 20);
+  const { kind, pairs } = crawlerCount(s);
+  const len = lerp(1.25, 2.05, P.tall), R = lerp(0.075, 0.135, P.size) * (kind === 'plated' ? 1.2 : 1);
   const flatten = kind === 'plated' ? 0.62 : s.range('flat', 0.72, 1), legL = R * s.range('leg', 0.85, 1.7) * (kind === 'spined' ? 1.6 : 1), spread = s.range('spread', 0.55, 1);
   const H = R * flatten + legL * 0.62, feel = R * s.range('feel', 2.4, 5.2), bands = s.pick('bands', [0, 5, 9, 14]), pattern = s.pick('pattern', ['bands', 'stripe', 'plain', 'spots'] as const);
   // The body, thicker behind the head and tapering to the tail; x runs forward, the head at +len/2.
@@ -112,6 +113,7 @@ export const crawler: Builder = (s) => {
 
     // Legs: soft cones with rings, pads and two claws; hip bone, then foot bone.
     for (let i = 0; i < pairs; i++) for (const e of [0, 1]) {
+      w.tally++;
       const b = legBase + (i * 2 + e) * 2, side = e ? 1 : -1, fat = Math.min(R * 0.36, len * 0.36 / pairs) * Math.min(1, girth(hips[i]) / R + 0.2) * (kind === 'spined' ? 0.62 : 1);
       w.set({ colour: skin, layer: 'velvet', repeat: 0.12, grain: 0.8, gloss: 0.3, fuzz: 0.45, thick: fat });
       w.tube([V(0, 0, 0), V(0, -legL * 0.4, side * legL * 0.3), V(0, -legL * 0.8, side * legL * 0.42), V(0, -legL, side * legL * 0.44)], (t) => fat * lerp(1.15, 0.5, t) * (1 + 0.09 * Math.sin(t * TAU * 5)) + (t > 0.9 ? fat * 0.12 : 0), { rows: 20, radial: 10, dye: (ink, _u, v) => { ink.bone = b + ease(0.05, 0.95, v) * 0.999; ink.colour.lerp(foot, ease(0.45, 0.9, v)).lerp(wart, 0.4 * ease(0.6, 1, Math.sin(v * TAU * 5) * 0.5 + 0.5)); } });

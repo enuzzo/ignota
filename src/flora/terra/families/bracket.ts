@@ -1,3 +1,4 @@
+import { bracketCount } from '../../../genome/landCounts';
 import { Color, Vector3 } from 'three/webgpu';
 import { oklch } from '../../../creature/palette';
 import { along } from '../../shapes';
@@ -24,7 +25,7 @@ export const bracket: Builder = (s) => {
   const P = s.genome.plan, L = s.livery(LIVERIES), hue = 10 * s.s('hue');
   const c = (k: readonly number[]) => oklch(k[0], k[1], k[2] + hue);
   const A = c(L.a), B = c(L.b), C = c(L.c), edge = c(L.edge), under = c(L.under);
-  const kind = s.pick('kind', ['shelf', 'tails', 'hoof', 'oyster', 'ear', 'tails'] as const);
+  const { kind, n } = bracketCount(s);
   const stand = s.pick('stand', ['trunk', 'lean', 'log', 'trunk'] as const);
   const r = stand === 'log' ? s.range('girth', 0.26, 0.36) : s.range('girth', 0.22, 0.4);
   const sway = s.s('stand');
@@ -43,7 +44,6 @@ export const bracket: Builder = (s) => {
   };
   interface Shelf { p: Vector3; n: Vector3; size: number; i: number; old: boolean; tip: number }
   const shelves: Shelf[] = [];
-  const n = { shelf: s.int('n', 3, 6), tails: s.int('n', 13, 24), hoof: s.int('n', 1, 3), oyster: s.int('n', 6, 11), ear: s.int('n', 8, 15) }[kind];
   const span = stand === 'log' ? 0.17 : 0.21, base = { shelf: 0.36, tails: 0.21, hoof: 0.46, oyster: 0.3, ear: 0.17 }[kind] * lerp(0.85, 1.25, P.size);
   const order = s.pick('order', ['scatter', 'spiral', 'file', 'scatter'] as const);
   for (let i = 0; i < n; i++) {
@@ -122,7 +122,7 @@ export const bracket: Builder = (s) => {
       if (stand === 'log') log(w, spine, r, 3, { rows: 110, radial: 60 });
       else w.tube(spine, () => r, { rows: 120, radial: 60, lump: (u, t) => bark(u, t) / r - 1 });
       w.framed = true;
-      for (const q of shelves) shelf(w, q, pose);
+      for (const q of shelves) { shelf(w, q, pose); w.tally++; }
     },
     skin: A, inner: edge,
     place: s.pick('place', ['birch', 'glade', 'rain', 'overcast', 'birch', 'dawn'] as const),

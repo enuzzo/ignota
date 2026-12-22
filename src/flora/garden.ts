@@ -1,3 +1,4 @@
+import { gardenRand, mawCount, tuftCount, type Rand } from '../genome/landCounts';
 import {
   Box3, BufferAttribute, BufferGeometry, Euler, Group, InstancedMesh, type Material, Matrix4, Mesh, Quaternion, Sphere, Vector3,
 } from 'three/webgpu';
@@ -46,7 +47,6 @@ export const FLORA_FAMILIES: readonly FloraFamily[] = ['lantern', 'lantern', 'tu
 const TAU = Math.PI * 2;
 
 /** Draws for one garden: unit i of slot s, stable for the key. */
-type Rand = (i: number, slot?: number) => number;
 
 /** One instanced part and the function writing each instance's matrix at time t (seconds). */
 interface Part {
@@ -65,6 +65,8 @@ interface Built {
   still: Mesh[];
   /** Points that frame the garden at rest. */
   outline: Vector3[];
+  /** The parts the field note counts (genome/landCounts.ts), as built. */
+  tally: number[];
   palette: Palette;
   /** Where stems meet the ground (collars of soil and moss), and the carpet round them. */
   roots?: Root[];
@@ -568,7 +570,8 @@ function lanterns(rand: Rand, genome: Genome): Built {
   ground({ moss: oklch(0.56, 0.11, 165), moss2: oklch(0.46, 0.09, 180), stone: oklch(0.42, 0.015, 250), seta: oklch(0.45, 0.08, 190), pool: 1.6, poolReach: 0.45 });
   const home = pick(rand(17, 200), [null, 'night', 'rain', 'glade', 'cave', 'dawn', 'overcast', 'birch'] as const);
   const carpet = home ? settle(home, rand(18, 200) - 0.5, home === 'cave' || home === 'night' ? 1.2 : 0.2) : { shoots: 30000, reach: 2, height: 0.045, stones: 30, grit: 400, setae: 28 };
-  return { parts, focus, still: [still(mergeGeometries(stems), mats.wax)], outline, palette, roots, carpet };
+  return {
+    tally: [stamenCount], parts, focus, still: [still(mergeGeometries(stems), mats.wax)], outline, palette, roots, carpet };
 }
 
 const smoothstep01 = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
@@ -614,16 +617,16 @@ function tufts(rand: Rand, genome: Genome): Built {
   const lens = LENS.clone().setY(0).normalize();
   const right = new Vector3().crossVectors(UP, lens).normalize();
   // The spec's six heads: (screen x, junction height, depth away from the lens, diameter), in D.
-  const habit = pick(rand(0, 210), ['clump', 'solo', 'meadow', 'steps', 'clump', 'twins', 'meadow'] as const);
+  const { habit, seventh, meadow, many, few, bent } = tuftCount(rand);
   const cut = pick(rand(1, 210), ['bowl', 'disc', 'cone', 'parasol', 'bowl', 'star'] as const);
   let layout: [number, number, number, number][] = [
     [0, 1.52, -0.08, 1], [-0.64, 1.18, -0.02, 0.72], [0.42, 1.31, 0.04, 0.61], [0.9, 0.83, 0.11, 0.58], [0.33, 0.68, 0.34, 0.41], [-0.16, 0.59, -0.21, 0.3],
   ];
-  if (rand(1, 60) < 0.5) layout.push([-0.42, 0.9, 0.3, 0.46]);
+  if (seventh) layout.push([-0.42, 0.9, 0.3, 0.46]);
   if (habit === 'solo') layout = [[0, 1.75, 0, 1.5], [0.5, 0.42, -0.1, 0.26], [-0.42, 0.62, 0.1, 0.2]];
   if (habit === 'twins') layout = [[-0.42, 1.55, 0, 1.12], [0.52, 1.02, -0.12, 0.92], [0.12, 0.42, -0.5, 0.24]];
   if (habit === 'steps') layout = [[0.95, 1.9, 0.1, 0.8], [0.35, 1.45, 0, 0.72], [-0.22, 1.02, -0.05, 0.62], [-0.72, 0.64, -0.1, 0.5], [-1.1, 0.34, -0.15, 0.36]];
-  if (habit === 'meadow') layout = Array.from({ length: 9 + Math.floor(rand(2, 210) * 6) }, (_, i): [number, number, number, number] => {
+  if (habit === 'meadow') layout = Array.from({ length: meadow }, (_, i): [number, number, number, number] => {
     const a = i * 2.39996, r = 0.27 * Math.sqrt(i) * (0.9 + 0.2 * rand(i, 211));
     return [Math.cos(a) * r * 1.35, 0.55 + 0.75 * rand(i, 212) + (i === 0 ? 0.4 : 0), Math.sin(a) * r, 0.3 + 0.2 * rand(i, 213)];
   });
@@ -687,7 +690,6 @@ function tufts(rand: Rand, genome: Genome): Built {
   const outerCtrl: [number, number][] = [[0.076, 0.091], [0.116, 0.111], [0.174, 0.149], [0.246, 0.201], [0.321, 0.256], [0.396, 0.307], [0.458, 0.338], [0.487, 0.33]];
   const widthAt = (n: number) => [0.012, 0.019, 0.032, 0.047, 0.059, 0.067, 0.064][Math.min(6, Math.floor(n * 6))] * (1 - (n * 6 - Math.floor(n * 6))) + [0.012, 0.019, 0.032, 0.047, 0.059, 0.067, 0.064][Math.min(6, Math.floor(n * 6) + 1)] * (n * 6 - Math.floor(n * 6));
   const rays: BufferGeometry[] = [];
-  const many = pick(rand(5, 210), [11, 16, 24, 24, 32]), few = pick(rand(6, 210), [0, 5, 9, 9]), bent = pick(rand(7, 210), [0, 3, 3, 6]);
   const broad = (24 / many) ** 0.75 * (cut === 'star' ? 0.62 : 1);
   const [far, high, fold] = { bowl: [1, 1, 0], disc: [1.06, 0.22, 0.03], cone: [0.62, 2.1, 0], parasol: [0.98, 0.75, 0.42], star: [1.25, 0.6, 0.1] }[cut];
   const total = many + few + bent, golden = Math.PI * (3 - Math.sqrt(5));
@@ -754,7 +756,7 @@ function tufts(rand: Rand, genome: Genome): Built {
   const sprouts = pick(rand(10, 210), [26, 0, 60, 8]), hummock = pick(rand(11, 210), [0.13, 0, 0.22, 0.06]);
   const home = pick(rand(12, 210), [null, 'rain', 'cave', 'overcast', 'night', 'dawn', 'birch', 'glade'] as const);
   const carpet: CarpetOptions = home ? { ...settle(home, rand(13, 210) - 0.5, home === 'cave' || home === 'night' ? 0.9 : 0.15), hummock: home === 'rain' || home === 'glade' ? hummock : 0, sprouts } : { shoots: 30000, reach: 1.8, height: 0.05, stones: 24, grit: 400, setae: 0, hummock, sprouts };
-  return { parts, still: [still(mergeGeometries(stems), mats.peduncle)], outline, palette, roots, carpet };
+  return { tally: [heads.length, rays.length], parts, still: [still(mergeGeometries(stems), mats.peduncle)], outline, palette, roots, carpet };
 }
 
 // ---------------------------------------------------------------------------------------
@@ -908,6 +910,7 @@ function jaws(rand: Rand, genome: Genome): Built {
   flora.gelGlow.value = 0;
   ground({ moss: oklch(0.5, 0.12, 128), moss2: oklch(0.4, 0.09, 95), stone: oklch(0.4, 0.015, 70), seta: oklch(0.45, 0.12, 30), pool: 0.5, poolReach: 0.35 });
   return {
+    tally: [traps.length],
     parts, still: [still(mergeGeometries(ribs), mats.wax)], outline, palette, roots,
     carpet: { shoots: 22000, reach: 1.6, height: 0.035, stones: 20, grit: 300, setae: 30 },
   };
@@ -940,7 +943,7 @@ function maws(rand: Rand, genome: Genome): Built {
   gardenStage.backdrop = { low: '#8a6f6c', high: '#f2a596', blot: '#768aa3', discs: 0, plate: desertPlate, plateLift: 0.02 };
   const flushHue = 8 + (rand(0, 100) - 0.5) * 16;
   const diameter = .22 * (.95 + .1 * genome.plan.flare);
-  const habit = pick(rand(0, 220), ['bouquet', 'solo', 'choir', 'low', 'pair', 'bouquet', 'choir'] as const);
+  const { habit, choir, lobes } = mawCount(rand);
   const lobe = pick(rand(1, 220), ['hooks', 'spikes', 'teeth', 'straps', 'hooks'] as const);
   // Ivory foot to rose lip is the first specimen's; the others wear their own.
   const coat = pick(rand(2, 220), [
@@ -949,7 +952,7 @@ function maws(rand: Rand, genome: Genome): Built {
     ['#d8dcd0', '#a9c8c4', '#5fa0a4', '#06202a', '#1d5a6a', '#a8e0dc', '#f4fff8'], ['#e8d0c0', '#a85050', '#6a1c28', '#140306', '#5a0c18', '#b04848', '#f2c8a0'],
     ['#f6efdc', '#f2e8d2', '#efdcc4', '#4a1a10', '#c05a30', '#fff2dc', '#ff9a6a'],
   ] as const);
-  const form: Corolla = { lobe, lobes: pick(rand(3, 220), [8, 11, 16, 16, 22]), belly: pick(rand(4, 220), [0, 0, 0.35, 0.75]), stripe: rand(5, 220) < 0.45 ? 0.5 + 0.5 * rand(6, 220) : 0,
+  const form: Corolla = { lobe, lobes, belly: pick(rand(4, 220), [0, 0, 0.35, 0.75]), stripe: rand(5, 220) < 0.45 ? 0.5 + 0.5 * rand(6, 220) : 0,
     foot: coat[0], mid: coat[1], lip: coat[2], throat: coat[3], inner: coat[4], shoulder: coat[5], tip: coat[6] };
   const [dark, pale, hair] = pick(rand(7, 220), [['#636654', '#a2aa98', '#aaa999'], ['#4a5a34', '#8fa060', '#c8cfa0'], ['#5c3f44', '#a87a78', '#d8b8b0'], ['#40545a', '#8fb0b4', '#d0e0e0'], ['#6a5a38', '#b8a470', '#e0d4a8']] as const);
   const rosette: Rosette = { outer: pick(rand(8, 220), [19, 12, 8, 15]), inner: pick(rand(9, 220), [15, 6, 0, 10]), length: 0.65 + 0.95 * rand(10, 220), width: 0.6 + 0.9 * rand(11, 220), lift: pick(rand(12, 220), [0, 0.2, 0.5, 0]), dark, pale, hair };
@@ -966,7 +969,7 @@ function maws(rand: Rand, genome: Genome): Built {
   if (habit === 'solo') layout = [[1.9 + .7 * rand(13, 220), 1.3, 14 + 16 * rand(14, 220), .5, 0, 0]];
   if (habit === 'pair') layout = [[2.3, .95, 24, .9, .1, 0], [1.25, 1.05, 40, -1.0, -.16, .03]];
   if (habit === 'low') layout = [0, 1, 2].map((k) => { const a = k * 2.1 + .5; return [.78 + .16 * rand(k, 221), 1.02, 26, a, .5 * Math.sin(a), .5 * Math.cos(a)]; });
-  if (habit === 'choir') layout = Array.from({ length: 6 + Math.floor(rand(15, 220) * 3.99) }, (_, k) => { const n = k === 0 ? 0 : 1, a = k * 2.39996 + .4, r = k === 0 ? 0 : .2 + .035 * k; return [2.3 - .16 * k + .2 * rand(k, 222), .5 - .012 * k, 10 + n * (18 + 3.2 * k), a, r * Math.sin(a), r * Math.cos(a)]; });
+  if (habit === 'choir') layout = Array.from({ length: choir }, (_, k) => { const n = k === 0 ? 0 : 1, a = k * 2.39996 + .4, r = k === 0 ? 0 : .2 + .035 * k; return [2.3 - .16 * k + .2 * rand(k, 222), .5 - .012 * k, 10 + n * (18 + 3.2 * k), a, r * Math.sin(a), r * Math.cos(a)]; });
   for (const [i, [h, d, lean, yaw, x, z]] of layout.entries()) {
     const height = h * diameter * (.96 + .08 * genome.plan.tall);
     const angle = (lean + 4 * (rand(i, 123) - .5)) * Math.PI / 180;
@@ -1003,9 +1006,9 @@ function maws(rand: Rand, genome: Genome): Built {
   if (home) {
     const carpet = settle(home, rand(17, 220) - 0.5);
     gardenStage.view = new Vector3(0.3, 0.15 + 0.2 * rand(18, 220), 1);
-    return { parts, still: [leaves], outline, palette, roots, carpet: { ...carpet, height: 0.03 } };
+    return { tally: [parts.length, form.lobes], parts, still: [leaves], outline, palette, roots, carpet: { ...carpet, height: 0.03 } };
   }
-  return { parts, still: [leaves], outline, palette, roots, carpet: { shoots: 0, reach: 1.2, height: 0.04, stones: 110, grit: 2400, setae: 0, stoneSize: 1.2, plates: 110 } };
+  return { parts, still: [leaves], outline, palette, roots, tally: [parts.length, form.lobes], carpet: { shoots: 0, reach: 1.2, height: 0.04, stones: 110, grit: 2400, setae: 0, stoneSize: 1.2, plates: 110 } };
 }
 
 // ---------------------------------------------------------------------------------------
@@ -1109,8 +1112,7 @@ export function buildGarden(genome: Genome, family: FloraFamily): Creature {
   const woven = landFamily(genome);
   if (woven && TERRA[woven]) return buildSpecimen(genome, woven, TERRA[woven], gardenStage);
   const started = performance.now();
-  const key = (creatureKey(genome) ^ 0x6a09e667) >>> 0;
-  const rand: Rand = (i, slot = 0) => unitAt(key, i, slot);
+  const rand = gardenRand(genome);
   onLand = genome.habitat.kind === 'terrestrial';
   // Every family dresses the stage from scratch: nothing of the last garden's set carries over.
   Object.assign(gardenStage, { backdrop: undefined, relief: 0.1, detail: 0.05, sink: 0.01, view: undefined, light: undefined, soil: undefined, foliage: undefined });
@@ -1216,6 +1218,11 @@ export function buildGarden(genome: Genome, family: FloraFamily): Creature {
       }
     },
   };
+}
+
+/** For tools/specimen-labels.mjs: the counted parts of a lantern, tuft or maw, as built. */
+export function gardenTally(genome: Genome, family: FloraFamily): number[] {
+  return BUILDERS[family](gardenRand(genome), genome).tally;
 }
 
 /**

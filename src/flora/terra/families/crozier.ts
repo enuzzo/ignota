@@ -1,3 +1,4 @@
+import { crozierCount } from '../../../genome/landCounts';
 import { Color, Vector3 } from 'three/webgpu';
 import { oklch } from '../../../creature/palette';
 import { blade, clamp01, dew, ease, lerp, TAU, V, wob } from '../props';
@@ -26,7 +27,7 @@ export const crozier: Builder = (s) => {
   const livery = s.livery(LIVERIES), hue = 14 * s.s('hue');
   const c = (k: readonly [number, number, number] | readonly number[], l = 0) => oklch(clamp01(k[0] + l), k[1], k[2] + hue);
   const stem = c(livery.stem), leaf = c(livery.leaf), edge = c(livery.edge), scale = c(livery.scale);
-  const habit = s.pick('habit', ['fist', 'crew', 'arch', 'crook', 'crew', 'mother'] as const);
+  const { habit, pup, crew, dead } = crozierCount(s);
   const woolly = s.u('wool') ** 1.5, broad = s.range('broad', 0.7, 1.5), pairs = s.int('pairs', 13, 24);
   const crowded = s.range('crowd', 0.75, 1.2);
   const fronds: Frond[] = [];
@@ -37,19 +38,18 @@ export const crozier: Builder = (s) => {
   });
   const big = lerp(1.25, 1.9, P.tall);
   if (habit === 'fist') add(0, 0, 0, big, 0, { thick: big * 0.033, coil: 1.4 });
-  else if (habit === 'crook') { add(0, 0, 0, big * 1.15, 0.35); if (s.chance('pup', 0.6)) add(1, 0.2, -0.16, big * 0.55, 0.02); }
+  else if (habit === 'crook') { add(0, 0, 0, big * 1.15, 0.35); if (pup) add(1, 0.2, -0.16, big * 0.55, 0.02); }
   else if (habit === 'arch') { add(0, -0.18, 0, big * 1.25, 0.86, { arch: 1.15, heading: 0.15 }); add(1, 0.12, 0.08, big * 0.7, 0.08, { coil: 0.9 }); }
   else if (habit === 'mother') {
     add(0, 0, -0.05, big * 1.05, 0.55, { arch: 0.8 });
     for (let i = 1; i < 4; i++) add(i, 0.17 * Math.cos(i * 2.3), 0.15 * Math.sin(i * 2.3) + 0.06, big * s.range('kid', 0.34, 0.6, i), 0);
   } else {
-    const n = s.int('n', 3, 6);
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * TAU + s.u('ring', i), r = 0.1 + 0.11 * s.u('ringR', i);
+    for (let i = 0; i < crew; i++) {
+      const a = (i / crew) * TAU + s.u('ring', i), r = 0.1 + 0.11 * s.u('ringR', i);
       add(i, Math.cos(a) * r, Math.sin(a) * r, big * s.range('size', 0.5, 1, i), s.u('open', i) ** 2 * 0.55, { heading: a > Math.PI ? a : a, lean: 0.1 + 0.16 * s.u('out', i) });
     }
   }
-  if (fronds.length > 1 && s.chance('dead', 0.45)) add(9, -0.12, -0.14, big * 0.85, 0.7, { dead: true, arch: 1.9, thick: big * 0.014 });
+  if (dead) add(9, -0.12, -0.14, big * 0.85, 0.7, { dead: true, arch: 1.9, thick: big * 0.014 });
 
   /** The rachis at a pose: points, and the angle of its tangent from the vertical. */
   const wind = (f: Frond, pose: number, steps: number) => {
@@ -163,7 +163,7 @@ export const crozier: Builder = (s) => {
   const eye = wind(hero, 0, 60);
   void wob;
   return {
-    draw(w, pose) { fronds.forEach((f, i) => frond(w, f, pose, i)); },
+    draw(w, pose) { fronds.forEach((f, i) => { frond(w, f, pose, i); w.tally++; }); },
     skin: leaf, inner: edge, place: s.pick('place', ['glade', 'rain', 'birch', 'dawn', 'overcast', 'rain'] as const),
     roots: fronds.map((f) => ({ at: f.root.clone().setY(0), radius: f.thick * 1.3 })),
     focus: eye.points[Math.round(60 * Math.max(eye.start + 0.1, 0.55))].clone(),

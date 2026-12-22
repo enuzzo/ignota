@@ -1,3 +1,4 @@
+import { succulentCount } from '../../../genome/landCounts';
 import { Vector3 } from 'three/webgpu';
 import { oklch } from '../../../creature/palette';
 import { blade, clamp01, ease, lerp, stone, TAU, V, wob } from '../props';
@@ -22,7 +23,7 @@ export const succulent: Builder = (s) => {
   const P = s.genome.plan, L = s.livery(LIVERIES), hue = 12 * s.s('hue');
   const c = (k: readonly number[]) => oklch(k[0], k[1], k[2] + hue);
   const skin = c(L.skin), pane = c(L.pane), line = c(L.line), bloom = c(L.bloom).multiplyScalar(0.62), pale = pane.clone().lerp(oklch(0.88, 0.09, 125 + hue), 0.45);
-  const habit = s.pick('habit', ['stones', 'clubs', 'jaws', 'rosette', 'stones', 'tower'] as const);
+  const { habit, n } = succulentCount(s);
   const net = s.range('net', 5, 14), papery = s.range('papery', 0.3, 1);
   const pebbles = Array.from({ length: s.int('pebbles', 26, 60) }, (_, i) => ({ a: s.u('pa', i) * TAU, r: 0.16 + 1.25 * s.u('pr', i) ** 0.8, z: s.range('ps', 0.018, 0.075, i) * (s.chance('big', 0.04, i) ? 2.6 : 1), i }));
   const warm = s.chance('quartz', 0.5);
@@ -76,7 +77,7 @@ export const succulent: Builder = (s) => {
   };
 
   const plants: { at: Vector3; r: number; i: number }[] = [];
-  const crowd = habit === 'stones' ? s.int('n', 2, 8) : habit === 'clubs' ? s.int('n', 14, 34) : 1;
+  const crowd = habit === 'stones' || habit === 'clubs' ? n : 1;
   for (let i = 0, tries = 0; i < crowd && tries < 400; tries++) {
     const r = habit === 'stones' ? s.range('r', 0.13, 0.27, tries) * lerp(0.85, 1.2, P.size) : s.range('r', 0.042, 0.066, tries), a = tries * 2.4 + s.u('turn') * 6, q = (habit === 'stones' ? 0.17 : 0.062) * Math.sqrt(tries);
     const at = V(Math.cos(a) * q, 0, Math.sin(a) * q * 0.85);
@@ -86,8 +87,9 @@ export const succulent: Builder = (s) => {
 
   return {
     draw(w, pose) {
-      if (habit === 'stones') for (const p of plants) pair(w, p.at.clone().setY(-0.05 - 0.02 * pose), p.r, s.u('yaw', p.i) * TAU, p.i, pose, s.range('gape', 0.01, 0.09, p.i));
+      if (habit === 'stones') for (const p of plants) { w.tally++; pair(w, p.at.clone().setY(-0.05 - 0.02 * pose), p.r, s.u('yaw', p.i) * TAU, p.i, pose, s.range('gape', 0.01, 0.09, p.i)); }
       else if (habit === 'clubs') for (const p of plants) {
+        w.tally++;
         const h = s.range('ch', 0.16, 0.42, p.i) * lerp(0.8, 1.3, P.tall) * (1 - 0.16 * pose), lean = p.at.clone().multiplyScalar(0.55).add(V(0.04 * s.s('cx', p.i), 0, 0.04 * s.s('cz', p.i)));
         const top = p.at.clone().add(lean).setY(h), Y = top.clone().sub(p.at).normalize(), X = V(1, 0, 0).addScaledVector(Y, -Y.x).normalize(), Z = new Vector3().crossVectors(X, Y);
         body(w, p.i, p.r);
@@ -96,8 +98,9 @@ export const succulent: Builder = (s) => {
         if (s.chance('flower', 0.07, p.i)) flower(w, top.clone().addScaledVector(Y, p.r * 0.3), p.r * 2.4, 1 - 0.6 * pose, p.i);
       } else {
         // Jaws, rosettes and towers: opposite or spiral leaves, thick, keeled, toothed or glassy.
-        const n = habit === 'jaws' ? s.int('n', 6, 10) : habit === 'tower' ? s.int('n', 14, 20) : s.int('n', 15, 26), R = lerp(0.42, 0.62, P.size), shut = s.range('shut', -0.12, 0.4), form = s.pick('form', ['cup', 'star', 'fan'] as const), star = habit === 'rosette' && form === 'star', fan = habit === 'rosette' && form === 'fan', tongue = star ? s.range('tongue', 0.07, 0.11) : fan ? 0.24 : s.range('tongue', 0.2, 0.32), ranks = fan ? s.int('ranks', 2, 3) : 1;
+        const R = lerp(0.42, 0.62, P.size), shut = s.range('shut', -0.12, 0.4), form = s.pick('form', ['cup', 'star', 'fan'] as const), star = habit === 'rosette' && form === 'star', fan = habit === 'rosette' && form === 'fan', tongue = star ? s.range('tongue', 0.07, 0.11) : fan ? 0.24 : s.range('tongue', 0.2, 0.32), ranks = fan ? s.int('ranks', 2, 3) : 1;
         for (let i = 0; i < n; i++) {
+          w.tally++;
           const inner = i / n, a = fan ? (i % 2) * Math.PI + 0.1 * s.s('la', i) + Math.floor(i / 2) % ranks * 0.12 : habit === 'rosette' ? i * 2.39996 : i * Math.PI + Math.floor(i / 2) * (Math.PI / 2) + 0.12 * s.s('la', i);
           const d = V(Math.cos(a), 0, Math.sin(a)), up = habit === 'tower' ? 0.55 : lerp(0.2, 1.25, inner ** 1.1) + (habit === 'rosette' ? shut * (1 - inner) : 0) + 0.22 * pose, len = habit === 'tower' ? R * 0.52 * (1 - inner * 0.45) : R * lerp(1, 0.5, inner) * (star ? 1.45 : fan ? 0.8 : 1);
           const root = fan ? V(0.012 * (n - i) * Math.cos(a), 0.004 * i, 0.16 * ((Math.floor(i / 2) % ranks) - (ranks - 1) / 2)) : V(0, habit === 'tower' ? inner * R * 1.9 : 0.015 * i, 0), axis = d.clone().multiplyScalar(Math.cos(up)).addScaledVector(UP, Math.sin(up)), nrm = UP.clone().multiplyScalar(Math.cos(up)).addScaledVector(d, -Math.sin(up)), side = new Vector3().crossVectors(axis, nrm);
