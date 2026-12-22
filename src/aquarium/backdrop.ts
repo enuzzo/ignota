@@ -2,6 +2,7 @@ import { night } from './nature/nocturne';
 import { BackSide, PlaneGeometry, Color, Group, Mesh, MeshBasicNodeMaterial } from 'three/webgpu';
 import {
   cameraPosition,
+  float,
   positionGeometry,
   mix,
   normalWorld,
@@ -15,7 +16,7 @@ import {
 import type { N } from '../tsl';
 import { lamp } from './light';
 import type { Layout } from './catalog';
-import { undulation } from './interface';
+import { inlet, undulation } from './interface';
 import { pool } from './lamp';
 import { canopy } from './nature/canopy';
 import { surface } from './surface';
@@ -61,7 +62,10 @@ export function wall(layout: Layout) {
   // lower corners, dimmed where plants and stone stand in its way.
   const fall = layout === 'reef' || layout === 'sanzon' || night ? pool(p).pow(1.7).mul(1.05).add(.12) : pool(p).pow(1.35).mul(.86).add(.24);
   const graze = fall.mul(canopy(p.mul(vec3(.985,1,.96))).mul(.5).add(.5));
-  return mix(base,mix(nadir,zenith,height),weight).mul(graze).mul(lamp);
+  // The skimmer hangs a finger away from two panes and shades them.
+  const off = vec3(p.x.sub(inlet[0]).abs().sub(.2).max(0), float(1.36).sub(p.y).max(0).mul(.62), p.z.sub(inlet[1]).abs().sub(.22).max(0)).length();
+  const berth = off.mul(3).pow2().negate().exp().mul(.42).oneMinus();
+  return mix(base,mix(nadir,zenith,height),weight).mul(graze).mul(berth).mul(lamp);
 }
 
 export function showcase(layout: Layout) {

@@ -79,7 +79,7 @@ export async function aquarium() {
   const reef = nature ? null : makeCoral();
   if (nature) scene.add(nature.group);
   else scene.add(makeRocks(), reef!);
-  scene.add(filtration(fresh));
+  scene.add(filtration(fresh, !alien && (layout === 'iwagumi' || layout === 'ryuboku')));
   built('habitat');
   const colonies: BufferGeometry[] = [];
   if (reef) for (const o of reef.children) {

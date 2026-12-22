@@ -18,6 +18,7 @@ import { cameraPosition, float, mix, normalWorld, positionWorld, reflect, smooth
 import { inlet, level, outlet, rim, studio } from './interface';
 import { grain } from './nature/daylight';
 import { lamp, shimmer } from './light';
+import { pool } from './lamp';
 import type { N } from '../tsl';
 
 type XYZ = [number, number, number];
@@ -33,7 +34,7 @@ const caustic = shimmer(p);
 const sheetLight = vec3(0.98, 0.998, 1.018);
 const tint = mix(vec3(1), vec3(0.69, 0.82, 0.763).mul(caustic.mul(0.61).add(0.751)), wet);
 
-function steel() {
+function steel(pale: boolean) {
   const material = new MeshBasicNodeMaterial({ side: DoubleSide });
   const brush = grain(vec2(p.x.mul(0.39).add(p.z.mul(0.59)), p.y.mul(13.7)));
   const satin = brush.r.mul(0.188).add(0.895);
@@ -42,7 +43,17 @@ function steel() {
   const groove = reflection.y.mul(6.4).add(p.y.mul(1.21)).sub(2.16).pow2().negate().exp().mul(0.49).add(0.51);
   const bevel = n.y.abs().mul(0.35).add(0.78);
   const silver = sheetLight.mul(soft.mul(0.264).add(edge.mul(0.366)).add(n.y.mul(0.071)).add(0.105)).mul(lamp);
-  material.colorNode = image.mul(1.028).add(silver).mul(groove).mul(satin).mul(tint).mul(bevel);
+  // The flat front of the skimmer. Brushing runs down the sheet and draws the lamp
+  // into upright streaks, the metal darkens away from the bars, and film dulls its foot.
+  const across = p.x.sub(inlet[0]).div(0.215);
+  const panel = n.z.max(0).pow(4).mul(smoothstep(1.02, 1.12, across.abs()).oneMinus());
+  const hair = grain(vec2(p.x.mul(3.1), p.y.mul(0.09))).r.mul(1.1).add(0.45);
+  const streak = across.add(0.34).mul(2.5).pow2().negate().exp().mul(1.05).add(across.sub(0.72).mul(6).pow2().negate().exp().mul(0.5));
+  // Before a bright pane the sheet also mirrors the lit bed and front glass.
+  const fall = pool(p).pow(1.3).mul(0.6).mul(smoothstep(1.3, 2.5, p.y).mul(0.62).add(0.38));
+  const stain = smoothstep(0.5, 0.72, grain(p.xy.mul(vec2(0.9, 0.55))).r).mul(smoothstep(2.3, 1.5, p.y)).mul(0.4);
+  const brushed = mix(vec3(1), vec3(0.72, 0.78, 0.62), stain).mul(streak.add(0.3)).mul(hair).mul(fall).mul(stain.oneMinus()).mul(pale ? 2.7 : 1.7);
+  material.colorNode = image.mul(1.028).add(silver).mul(groove).mul(satin).mul(tint).mul(bevel).mul(mix(vec3(1), brushed, panel));
   return material;
 }
 
@@ -254,7 +265,7 @@ function circulation(glass: Parts, hose: Parts, metal: Parts, black: Parts) {
   glass.ring(x, 2.438, z, 0.297, 0.011);
 }
 
-export function filtration(fresh: boolean) {
+export function filtration(fresh: boolean, pale: boolean) {
   const group = new Group();
   const inox = new Parts(),
     rubber = new Parts(),
@@ -263,7 +274,7 @@ export function filtration(fresh: boolean) {
   group.name = 'Surface intake and closed filter loop';
   extractor(inox, rubber);
   if (fresh) circulation(glass, hose, inox, rubber);
-  group.add(inox.make('Satin metal', steel()), rubber.make('Pump, gaskets and cable', resin()));
+  group.add(inox.make('Satin metal', steel(pale)), rubber.make('Pump, gaskets and cable', resin()));
   if (fresh)
     group.add(glass.make('Glass inlet and lily return', blownGlass(false)), hose.make('Flexible lines', blownGlass(true)));
   return group;

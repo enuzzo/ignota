@@ -124,7 +124,7 @@ function clearGlass(sheet: Surface) {
   const across = p.x.abs().sub(6).add(p.z.abs().sub(2.5)).mul(5.2);
   const streak = grain(vec2(across, p.y.mul(0.045))).r.sub(0.36).max(0).mul(2.6);
   const water = waterTint(sea).mul(vec3(0.3, 0.34, 0.34)).mul(across.mul(2.4).clamp(0, 1).oneMinus());
-  const bond = mix(jade, colour, cosine).mul(streak.add(0.18)).add(water).add(bright.mul(backing)).mul(piped).mul(lamp);
+  const bond = mix(jade, colour, cosine).mul(streak.mul(1.35).add(0.34)).add(water).add(bright.mul(backing)).mul(piped).mul(lamp);
   const join = mix(face, bond, end.mul(0.86));
   const line = glint.mul(0.789).add(seam.mul(piped.mul(0.62).add(0.05))).add(bottom.mul(0.3)).add(top.mul(0.91));
   material.colorNode = join.mul(dark.mul(-0.85).add(1)).add(bright.mul(line).mul(lamp));
