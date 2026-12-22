@@ -1,5 +1,6 @@
 // Photograph sketches, or the tanks of a published site, all from the same camera.
 //   node tools/scape-look.mjs local <folder> <id,id,...> [--webgl] [--phone] [--close x,y,z,span] [--light 0]
+//   <id>@<label>/x/y/z/span photographs one place of a tank from near.
 //   node tools/scape-look.mjs https://enuzzo.github.io/ignota/ <folder> iwagumi,iwagumi:a --live
 // 'local' serves this checkout itself and closes it at the end. Waits for the GPU lock, takes it, gives it back.
 import { existsSync, mkdirSync, readdirSync, rmdirSync } from 'node:fs';
@@ -34,7 +35,7 @@ try {
   const context = await browser.newContext({ viewport: flag('phone') ? { width: 390, height: 844 } : { width: 1280, height: 640 }, deviceScaleFactor: Number(value('dpr', 1)), reducedMotion: 'reduce' });
   await Promise.all(Array.from({ length: Number(value('pages', 2)) }, async () => {
     for (let id = jobs.shift(); id; id = jobs.shift()) {
-      const page = await context.newPage(), errors = [], t = Date.now();
+      const page = await context.newPage(), errors = [], t = Date.now(), [name, station] = id.split('@'), [shot, ...spot] = station?.split('/') ?? [];
       page.on('pageerror', (e) => errors.push(String(e)));
       page.on('response', (r) => r.status() >= 400 && errors.push(r.status() + ' ' + r.url()));
       page.on('console', (m) => m.type() === 'error' && !m.location().url.endsWith('/favicon.ico') && errors.push(m.text() + ' ' + m.location().url));
@@ -46,14 +47,14 @@ try {
           await page.addStyleTag({ content: '#places,#tank-name,#dock,#waterline,#animal,#debug,#extras,.version,.places,#feed,#shelf{display:none!important}' });
           await wait(Number(value('settle', 5000)));
         } else {
-          const close = value('close');
-          await page.goto(`${base}sketch.html?id=${id}&steps=${close ? 1e9 : value('steps', 260)}${flag('webgl') ? '&webgl' : ''}&light=${value('light', 0)}&distance=${value('distance', 42)}`);
+          const close = spot.length ? spot.join(',') : value('close');
+          await page.goto(`${base}sketch.html?id=${name}&steps=${close ? 1e9 : value('steps', 260)}${flag('webgl') ? '&webgl' : ''}&light=${value('light', 0)}&distance=${value('distance', 42)}`);
           await page.waitForFunction(() => window.__sketch, null, { timeout: 60000 });
           if (close) { await page.evaluate((c) => window.__sketch.view.examine(...c), close.split(',').map(Number)); await wait(5000); }
           else await page.waitForFunction(() => window.__sketch.steps < -4, null, { timeout: 40000 });
           await wait(250);
         }
-        await page.screenshot({ path: join(folder, id.replace(':', '-') + value('tag', '') + '.png') });
+        await page.screenshot({ path: join(folder, name.replace(':', '-') + (shot ? '-' + shot : '') + value('tag', '') + '.png') });
         console.log(id, ((Date.now() - t) / 1000).toFixed(1) + 's', live ? '' : await page.evaluate(() => `${window.__sketch.backend()} built ${window.__sketch.built.toFixed(0)}ms`), errors.length ? errors.slice(0, 2).join(' | ').slice(0, 900) : 'ok');
       } catch (e) { errors.push(e); console.log(id, 'FAILED', String(e).slice(0, 300), errors.slice(0, 2).join(' | ').slice(0, 900)); }
       failed += errors.length;

@@ -18,12 +18,15 @@ import { suspension } from '../suspension';
 import { viewfinder, type Animal } from '../view';
 import { creatures } from './creatures';
 import { Kit } from './kit';
-import { scapes } from './sketches';
+import { collection } from './list';
+import { openTank } from './open';
 import { fill } from './water';
 
 /** One sketch, alone on a page: ?id=<tank>. The clock is stepped by the photograph tool. */
 const query = new URLSearchParams(location.search);
-const scape = scapes.find((s) => s.id === query.get('id')) ?? scapes[0];
+const known = collection.find((t) => t.id === query.get('id'));
+// Ideas that nobody has chosen yet live beside the collection, never in it.
+const scape = known ? await openTank(known.id) : (await import('./sketches-ignota')).ignota.find((s) => s.id === query.get('id'))!;
 const seed = 4821, distance = Number(query.get('distance') ?? 42);
 document.title = scape.name;
 await renderer.init();
