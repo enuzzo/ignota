@@ -45,7 +45,8 @@ const distance = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
 async function exercise(backend, touch) {
   const viewport = touch ? { width: 390, height: 844 } : { width: 1130, height: 675 };
   const page = await browser.newPage({ viewport, isMobile: touch, hasTouch: touch, locale: 'it-IT' });
-  page.setDefaultTimeout(13000);
+  // A cold visit to the live site also downloads the modules.
+  page.setDefaultTimeout(base.hostname === 'localhost' ? 13000 : 40000);
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => {
     if (m.type() === 'error') errors.push(m.text());
