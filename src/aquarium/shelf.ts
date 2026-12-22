@@ -37,6 +37,8 @@ export function shelf(options: {
   read: () => Population;
   /** Puts these animals in the tank and remembers them. */
   write: (next: Population) => void;
+  /** A finger is on this animal: it may be wanted in a moment. */
+  ready: (id: string) => void;
   /** The tank's own community. */
   own: () => Population;
   /** One more animal nobody has seen before, already waiting to be let in. */
@@ -138,6 +140,7 @@ export function shelf(options: {
     item.style.setProperty('--span', Math.min(1.1, card.size ** 0.45).toFixed(3));
     const add = button('plus', tr('Add', 'Aggiungi') + ' ' + card.name, () => change(card, card.step));
     add.className = 'portrait';
+    add.addEventListener('pointerdown', () => options.ready(card.id));
     const frame = document.createElement('i');
     add.innerHTML = '<em></em>';
     add.querySelector('em')!.textContent = card.name;

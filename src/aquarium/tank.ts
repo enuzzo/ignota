@@ -291,6 +291,9 @@ export async function aquarium() {
     show,
     {
       ...stock,
+      ready(id) {
+        if ('prepare' in school) void school.prepare(id);
+      },
       write(next) {
         stock.write(next);
         // A fish that leaves releases the view by itself, a grazer does not.
