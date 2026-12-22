@@ -35,7 +35,8 @@ const day: [Vector3, Vector3][] = [
 const tide: [Vector3, Vector3][] = [
   [v(1, 1, 1), v(0.009, 0.132, 0.318)],
   [v(1.24, 0.83, 0.53), v(0.149, 0.196, 0.157)],
-  [v(0.093, 0.22, 0.76), v(0.006, 0.025, 0.147)],
+  // Some red stays in the moonlight, or red corals would turn black.
+  [v(0.25, 0.34, 0.86), v(0.014, 0.04, 0.165)],
 ];
 const ambient = (r: number, g: number, b: number): [Vector3, Vector3][] => [[v(1, 1, 1), v(r, g, b)], tide[1], tide[2]];
 const clear = { loss: [0.02, 0.0136, 0.012] as RGB, glow: [0.72, 0.86, 0.93] as RGB, shafts: 0.3 };
