@@ -20,6 +20,9 @@ Every creature comes from a deterministic genome and has a shareable link.
 - `src/render/`: lens (physical camera), pipeline (passes), depth of field, grade, pacer.
 - `src/aquarium/`: the live tanks. `swimVertex.ts`, `gaits.ts` and `nature/stream.ts` are how a fish moves, `fish.ts` how it looks.
   Every fish has a plate in `specimens/`: `cast.ts` builds the body from it, `pelt.ts` lights it.
+- `src/flora/`: the land. `garden.ts` holds the first families (lantern, tuft, maw); `terra/` the woven ones: `weave.ts` draws a specimen
+  as one mesh, `living.ts` lights and moves it, `bones.ts` walks the animals, `places.ts` is where they live, `families/` one file each.
+  `tools/land-look.mjs` photographs any seeds, near, far, touched or over time.
 - `src/ui/`: hand-written HTML and CSS controls. lil-gui only behind `?debug`.
 - `tools/`: bench and other scripts. `docs/`: REFERENCE-NOTES.md, DECISIONS.md.
 

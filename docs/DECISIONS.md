@@ -762,3 +762,16 @@ archive checksum. Any scan failure or finding stops the deployment.
 - 2026-12-22: the microscope draws optical path and dye, then forms the image with a technique per family: DIC (lance, flow, horn), phase contrast (corona, stalk), dark field (valve, lobe, helix, globe, rotor), fluorescence (rod), confocal (chain, mitosis), tomography (phage, capsid, spindle). The electron renderer is gone: it can only show dead matter. The virus families keep an electron look as a sequence rebuilt from frozen instants, and the notes say so. Seeds keep genes and family, but an epithet describes what is seen, so five frozen names in `tools/biomes.mjs` changed with the architecture.
 - 2026-12-22: six families (flow, stalk, globe, rotor, horn, mitosis) live in their own seeds, 2130000000 to 2139999999, so no older link moves. New microscope draws are shared among the four ranges.
 - 2026-12-22: each microscope family declares the room its layers need, because layers go to the GPU whole. `npm run bench --seed 2130026315` (the heaviest, M4 Max, 1920x1200): 60 fps on every tier, 5.2 ms WebGPU, 3.8 ms WebGL2.
+
+### 2026-12-22 | The land: thirteen woven families, and true siblings in the first four
+
+- The reserved slice [0.2, 0.5) of `LAND_FORMS` goes to ten plants and fungi (Circinata, Labellifera, Rorifera, Plasmodia, Lichenaria, Conchifera, Fenestrata, Papposa, Exsanguia, Hyalophyta) and to the first three land animals (Onychopoda, Limacina, Phyllobata). `genome/landFamilies.ts` freezes the bounds. Every other land seed keeps its family.
+- One loom for all thirteen (`flora/terra/weave.ts`): a specimen is one mesh in one draw call, with its tissue, thickness, gloss, breath, sway and shyness written per vertex. It is woven twice, at rest and drawn in, and the shader moves between the two. A family is only the code that says what is woven, so a new one costs no shader.
+- Tissues (vein, velvet, skin, bark, paper, thallus, stone) are cut from photographs generated with Codex (`tools/tissue.py`). Procedural noise alone looked like plastic.
+- Animals move by bones in world space. A planted foot stays where it is while the body passes over it. The crawler and the slug follow a closed path by length, the walker steps when a foot is left behind and its neighbours stand. Fixed cycles made the feet slide.
+- Siblings differ first in habit, then in measure. A family names three to seven architectures, and the genome picks among them before it picks sizes and colours. Continuous ranges alone gave the same picture eight times.
+- Nine places (`flora/terra/places.ts`) bring their own hour, weather, plate and ground. A family names those it can stand in.
+- Lantern, tuft, maw and spore cases keep their matter, which the owner had approved, and gain cuts, counts, postures, liveries and places. The first specimen's look remains one of the draws.
+- `tools/petals.mjs` skips woven seeds, whose petals it cannot reach, and shares the work among four processes.
+- Discarded: a slime trail behind the slug (a bright ribbon stole the picture), mounds of peat on bare rock, bright glass (large faces burnt to white).
+
