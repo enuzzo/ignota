@@ -65,7 +65,12 @@ export function pelt(material: MeshBasicNodeMaterial, id: string, plate: Plate, 
     const depth = float(1).sub(organ.xy.dot(organ.xy)).max(0).mul(eyeR * plate.unit * 0.24);
     const tilt = vec2(dot(view, T.mul(size)).div(1536), dot(view, B.mul(size)).div(1024)).mul(depth).mul(eye);
     const albedo: N = pigment.sample(uv.sub(tilt)).rgb.toVar();
-    if (hybrid) albedo.assign(hybrid.dye.mul(albedo).max(0));
+    if (hybrid) {
+      // Silver keeps its faint cast. Turned with the rest, a warm belly would go green.
+      const top = albedo.r.max(albedo.g).max(albedo.b), low = albedo.r.min(albedo.g).min(albedo.b);
+      const stain = smoothstep(0.18, 0.5, top.sub(low).div(top.max(0.02)));
+      albedo.assign(mix(albedo, hybrid.dye.mul(albedo).max(0), stain));
+    }
     albedo.assign(albedo.mul(traits.y.sub(0.5).mul(0.24).add(1)));
 
     // Structural colour is what reflects short wavelengths in a fish.
