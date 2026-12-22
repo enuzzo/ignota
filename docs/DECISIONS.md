@@ -914,3 +914,15 @@ archive checksum. Any scan failure or finding stops the deployment.
 - Cost, 300 guppies, uncapped, tier high at 1280 x 800, one line against eight, four alternating runs each on a busy
   Mac: median frame about 6.0 and 6.1 ms on WebGPU, 7.5 and 7.8 on WebGL2. Each line adds one draw and two pictures
   (0.2 to 0.4 MB to download), fetched only when guppies are in the tank.
+
+### 2026-12-23 | Three fish of the Mediterranean cliff
+
+- `castagnola` (Chromis chromis), `barbier` (Anthias anthias) and `julis` (Coris julis, terminal male) replace the
+  tropical stand-ins of Gorgonia. They are listed as marine and belong to no reef community: the tank brings its own.
+- Two marks follow photographs rather than the first brief: the lower tail lobe of the barbier is the longer one, and
+  the dark mark of the julis is a long patch under the orange band, not a spot behind the gill.
+- The julis pecks more and strays less than the other wrasses, which keeps it along the rock. It does not bury itself
+  in the sand: that is a new behaviour, not a setting.
+- Cost, 152 fish in the reef, uncapped, tier high at 1280 x 800, chromis, anthias and fairy against these three, four
+  alternating runs each on a busy Mac: median frame 3.2 to 4.0 against 3.5 to 3.9 ms on WebGPU, 4.5 to 5.0 against
+  4.0 to 4.3 on WebGL2.

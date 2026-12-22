@@ -227,7 +227,7 @@ for name in ids:
         if len(free): place = (free[len(free) // 2], s, w, h); break
     assert place, name + ': no room for the pectoral fin'
     (oy, ox), s, w, h = place
-    cell = bleed(fc, fa > .3)
+    cell = bleed(fc, fa > .3) * np.array(p.get('tone', [1, 1, 1]), np.float32)  # one pale fin serves dark fish too
     small = lambda v: np.asarray(Image.fromarray((np.clip(v, 0, 1) * 255).astype(np.uint8)).crop((l, t, r, b)).resize((w, h), Image.LANCZOS), np.float32) / 255
     if 'hem' in spec: fa = clear(cell, fa, 46)
     tile = small(cell); ta = small(fa); tx, ty = slopes(tile, 1)

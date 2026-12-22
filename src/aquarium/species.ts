@@ -116,7 +116,13 @@ export const marine = [
   entry('fairy','Cirrhilabrus solorensis','Labride fatato','open',
     [3,67,109,99,79,103,91,52,70],[77,19,24,179],[189,716,94,441,88,149,-21,160]),
   entry('anthias','Pseudanthias squamipinnis','Anthias','open',
-    [2,99,144,129,96,121,96,46,76],[83,26,37,225],[198,682,109,491,102,164,112,200]),
+    [2,99,144,129,96,121,96,46,76],[83,26,37,225],[198,682,109,491,102,164,112,200]),  // The Mediterranean cliff.
+  entry('castagnola','Chromis chromis','Castagnola','open',
+    [2,104,172,140,98,166,132,43,82],[112,28,38,230],[240,690,82,500,78,176,150,160]),
+  entry('barbier','Anthias anthias','Castagnola rossa','open',
+    [0,101,152,132,98,132,102,47,78],[88,27,38,228],[205,684,112,492,104,170,120,180]),
+  entry('julis','Coris julis','Donzella','open',
+    [2,52,74,68,50,74,66,37,48],[92,12,20,200],[215,752,46,470,38,80,8,120]),
 ];
 
 // Lines fixed by breeders: one species, one shoal, another livery and another tail.
@@ -175,7 +181,7 @@ const company: Record<string, [portion: number, most: number]> = {
   honey:[2,12],pearl:[2,8],killi:[2,16],apisto:[2,8],ram:[2,12],angel:[2,8],discus:[2,8],betta:[1,1],
   chromis:[8,80],anthias:[8,60],damsel:[4,30],banggai:[3,20],clown:[2,10],fire:[2,10],gramma:[1,6],
   goby:[1,6],mandarin:[1,4],cleaner:[1,6],sixline:[1,4],fairy:[2,12],yellow:[1,8],regal:[1,6],purple:[1,3],
-  flame:[1,3],copper:[1,3],
+  flame:[1,3],copper:[1,3],castagnola:[8,80],barbier:[6,40],julis:[1,8],
 };
 export function groupOf(id: string) {
   const [portion, most] = company[id] ?? [6, 60];

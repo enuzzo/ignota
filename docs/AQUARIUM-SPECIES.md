@@ -55,6 +55,9 @@ The transverse and longitudinal sections in [The Zebrafish, figures 2.1A and 2.1
 | Cryptocentrus cinctus | `goby` | Eyes on top of the head, yellow, cup of pelvic fins | Rests on the sand, short hops |
 | Cirrhilabrus solorensis | `fairy` | Red head, dark collar, violet flank | Rows with the pectorals, roams |
 | Pseudanthias squamipinnis | `anthias` | Lyre tail, one long dorsal thread | Restless cloud above the reef |
+| [Chromis chromis](https://fishes-fnam.linnaeus.naturalis.nl/linnaeus_ng/app/views/species/nsr_taxon.php?id=109625) | `castagnola` | Brown-black, a golden centre on every scale, fork with black outer lobes | Loose shoal in open water by the cliff |
+| [Anthias anthias](https://en.wikipedia.org/wiki/Anthias_anthias) | `barbier` | Rose, three yellow bands on the head, long third dorsal spine, lower tail lobe the longer | Cloud close to the sea fans |
+| [Coris julis](https://en.wikipedia.org/wiki/Mediterranean_rainbow_wrasse), terminal male | `julis` | Slender, toothed orange band, long blue-black patch below it | Rows along the rock, pecks |
 
 ## Specimen plates
 
@@ -71,6 +74,8 @@ uv run --with numpy --with scipy --with pillow python tools/specimen.py refs/pes
 ```
 
 `pectoral.glass` in the landmarks (tint r, g, b and strength) marks a fin that is clear in life, as in the angelfish and the chromis. Its film quietens the scales behind it; rays, leading edge and margin stand on that and catch the lamp. Species without it compile to the same shader as before.
+
+`pectoral.tone` (r, g, b) multiplies the borrowed pectoral, so one pale fin also serves a dark fish.
 
 `hem` is how much of a pale fin hem stays visible: clear in life, it reads as an outline at tank distance when it is opaque. `vary` (1 by default) widens the spread of tone between animals, for plain species that live in shoals.
 
