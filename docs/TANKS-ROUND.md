@@ -41,9 +41,23 @@ carried by `pop=danio:24,oto:6` in the link and saved with the tank. `pop=` is a
 | Species, communities, portraits | `ignota-fish-look` | `species.ts`, `specimens/`, `cast.ts`, `pelt.ts`, `plates.ts`, portraits |
 | Live stocking and feeding | `ignota-fish-motion` | `nature/stream.ts`, `nature/manners.ts`, `gaits.ts`, `school.ts`, `population.ts`, new `feed.ts` |
 | Sound | `ignota-loading` | new `sound.ts` |
+| Camera of the tanks | `ignota-tank-light` | `view.ts`, `orbit.ts`, the tank's use of `render/lens.ts` |
 | Feeding in the Ignota tanks | `ignota-tank-light` | `ignota/`, after the feeding track has pushed |
 
 A change needed in somebody else's file is asked by message, or made as the smallest possible edit and announced.
+
+## The camera, owner's words of 2026-12-22
+
+Zooming with the wheel and stopping part of the way, the field is so shallow that almost nothing is in focus. Fish
+in the background blur as at f/1.4 though they are a few centimetres apart. Wanted: a true macro when close, other
+focal lengths on the way in a progressive and credible manner, and a depth of field set as a photographer would,
+who chooses what to have in focus. A school seen from some distance needs its context. The macro is already
+"molto bello e credibile" and can still improve.
+
+What the code does today: blur is `2 + close * 180 + ...` in `view.ts` and `orbit.ts`, a function of zoom only. With
+a cardinal of 0.36 units one unit is about 10 cm. Counting as sharp what blurs by less than one pixel radius in a
+frame 800 px high, the sharp depth is 19 units for the whole tank, 2.6 as soon as the frame is 50 cm high, 0.7 at
+30 cm, 0.4 at 20 cm, 0.2 at 13 cm. That is near a real full-frame f/8 held fixed: nobody stops down for a group.
 
 ## Rules
 
