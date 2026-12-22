@@ -55,6 +55,9 @@ const families: Record<string, Word> = {
   ammonite: ['costispira', 'Ribs follow the spiral shell.', 'Le coste seguono la spirale del guscio.'],
 };
 
+/** A modelled family reports its form after its name ('ammonite tower'): the name covers all forms. */
+const plain = (family: string) => family.replace(/^(ammonite|knot|serpulid|swimmer|urchin|frond|basket|crinoid|trumpet|medusa|medusa \(smooth\)|siphonophore|siphonophore \(branched\)|anemone) [a-z]+$/, '$1');
+
 function epithet(g: Genome, plan: PlanKind | MicroForm, family: string): Word {
   const p = g.plan;
   if (p.pisces) return fish[fishForm(g)];
@@ -125,8 +128,7 @@ function epithet(g: Genome, plan: PlanKind | MicroForm, family: string): Word {
   if (family === 'tuft' && p.tall < .25) return ['parviflora', 'A low, small bloom.', 'Un fiore piccolo e basso.'];
   if (family === 'maw' && p.tall < .2 && p.flare > .6) return ['brevifauce', 'A short, wide throat.', 'Una gola corta e larga.'];
   if (family.startsWith('radiolarian')) return ['stelliretis', 'A star-like lattice.', 'Un reticolo a forma di stella.'];
-  // A modelled family reports its form after its name ('ammonite tower'): the name covers them all.
-  const known = families[family] ?? families[family.split(' ')[0]];
+  const known = families[family];
   if (known) return known;
   const [stem, body, shapeIt] = stems[family === 'velifer' || family === 'curler' ? family : plan];
   const [ending, pattern, patternIt] = endings[liveryKind(g.pattern)];
@@ -134,7 +136,7 @@ function epithet(g: Genome, plan: PlanKind | MicroForm, family: string): Word {
 }
 
 export function specimenName(g: Genome, plan: PlanKind | MicroForm, family = '') {
-  return 'Ignota ' + epithet(g, plan, family)[0];
+  return 'Ignota ' + epithet(g, plan, plain(family))[0];
 }
 
 function belongsTo<T extends object>(group: Collection, list: T): group is Collection & keyof T {
@@ -149,7 +151,7 @@ function characters(g: Genome, group: Collection, family: string) {
 }
 
 export function specimenLabel(g: Genome, plan: PlanKind | MicroForm, family = '') {
-  const [word, meaning, meaningIt] = epithet(g, plan, family);
+  const [word, meaning, meaningIt] = epithet(g, plan, plain(family));
   // A draw filter can be broader than the specimen, or belong to a different linked seed.
   const group = family === 'umbra' ? 'umbra' : category(g);
   const parents = g.seeds.length > 1 ? g.seeds.map(seed => {

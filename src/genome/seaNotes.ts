@@ -48,6 +48,18 @@ const NOTES: Record<string, SeaNote> = {
   'crinoid cup': note('Great plated cup, caged arms', 'Grande calice a piastre', '5 plates in each course', '5 piastre per ogni giro'),
   'crinoid bud': note('Closed bud with a brush of arms', 'Bocciolo chiuso, pennello di braccia', '5 petals on the bud', '5 petali sul bocciolo'),
   'crinoid fist': note('Stalkless cup, arms like fingers', 'Calice senza stelo, braccia a dita', '10 thick arms', '10 braccia robuste'),
+  'knot ribbon': note('Smooth ribbon in an open knot', 'Nastro liscio in un nodo aperto', '2 loose ends, head and tail', '2 capi liberi, testa e coda'),
+  'knot hag': note('Jawless eel tied in a knot', 'Anguilla senza mascelle, annodata', '2 rows of slime pores', '2 file di pori mucosi'),
+  'knot serpent': note('Arms wound round a sea whip', 'Braccia avvolte a una gorgonia', '5 banded arms', '5 braccia ad anelli'),
+  'knot horse': note('Ringed armour, gripping tail', 'Corazza ad anelli, coda prensile', '7 ridges along the trunk', '7 creste lungo il tronco'),
+  'knot salp': note('Chain of clear barrels', 'Catena di barili trasparenti', '2 open ends on each barrel', '2 aperture per ogni barile'),
+  'knot manytail': note('One head, a body that forks', 'Una testa, un corpo che si dirama', '1 head for all the tails', '1 testa per tutte le code'),
+  'serpulid tree': note('Twin firs rooted in coral', 'Abeti gemelli nel corallo', '2 spiral crowns on each worm', '2 corone a spirale per verme'),
+  'serpulid fan': note('Banded funnel on a soft tube', 'Imbuto ad anelli su tubo molle', '2 half circles in the crown', '2 semicerchi nella corona'),
+  'serpulid twist': note('Crown that climbs in a spiral', 'Corona che sale a spirale', '1 spiral lobe', '1 lobo a spirale'),
+  'serpulid stopper': note('Chalk tube with a cork', 'Tubo calcareo con tappo', '1 funnel that shuts the tube', '1 imbuto che chiude il tubo'),
+  'serpulid snail': note('Uncoiled shell fixed to rock', 'Guscio srotolato, fisso alla roccia', '2 tentacles by the lid', '2 tentacoli accanto all’opercolo'),
+  'serpulid lace': note('Thicket of chalk threads', 'Intrico di fili calcarei', '8 rays on each crown', '8 raggi per ogni corona'),
 };
 
-export const seaNote = (family: string): SeaNote | undefined => NOTES[family];
+export const seaNote = (family: string): SeaNote | undefined => NOTES[family.replace(/ \([a-z]+\)/, '')];
