@@ -3,10 +3,13 @@ import { sin, step } from '../../nature/field';
 import type { Scape } from '../kit';
 import { land, lit, looks, waters } from '../places';
 
+/** Negative over the sand on the right. */
+const bank = (x: number, z: number) => -1.7 + 0.42 * z - x + 0.4 * sin(z * 2);
 export const scape: Scape = {
   id: 'nagare', name: 'Nagare', kind: 'fresh', water: lit(waters.spring, [3.4, 1.2, 2.2, 1.8, [0.3, 0.42, 0.3]]),
-  bed: land([[-3.4, -0.8, 0.3, 2.6, 1.6]], { edge: (x, z) => -1.7 + 0.42 * z - x + 0.4 * sin(z * 2), rise: 0.7, dip: 0.2 }),
-  floor: { edge: (x, z) => -1.7 + 0.42 * z - x + 0.4 * sin(z * 2), tint: [1.25, 1.25, 1.12] },
+  bed: land([[-3.4, -0.8, 0.3, 2.6, 1.6]], { edge: bank, rise: 0.7, dip: 0.2 }),
+  floor: { edge: bank, tint: [1.25, 1.25, 1.12] },
+  lawn: { grass: (x, z) => 0.95 * step(0, 0.35, bank(x, z)) * step(-2, -0.8, z), length: 0.7, coin: () => 0.15 },
   people: { boesemani: 13 },
   build(kit) {
     // One current, one gesture: every ribbon leaves the bed on the left and lies down to the right.

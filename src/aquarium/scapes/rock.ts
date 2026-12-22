@@ -183,7 +183,7 @@ function skin({ dark, pale, relief = 'crag', scale = 0.64, bump = 2.7, vein, fil
     front.a.sub(0.5).mul(share.z).add(flank.a.sub(0.5).mul(share.x)),
     above.a.sub(0.5).mul(share.y).add(flank.b.sub(0.5).mul(share.x))
   );
-  const wide = grain(q.xy.add(q.zx.mul(0.6)).mul(0.31)), fine = grain(q.xy.mul(2.3).add(q.zy.mul(1.7)));
+  const wide = grain(q.xy.add(q.zx.mul(0.6)).mul(0.31)), fine: N = grain(q.xy.mul(2.3)).mul(share.z).add(grain(q.zy.mul(2.3)).mul(share.x)).add(grain(q.xz.mul(2.3)).mul(share.y));
   const n: N = normalize(flat.add(cut.mul(bump)).add(vec3(fine.b.sub(0.5), fine.a.sub(0.5), wide.b.sub(0.5)).mul(0.36)));
   let colour: N = mix(vec3(...dark), vec3(...pale), smoothstep(0.28, 0.72, wide.g.mul(0.6).add(fine.r.mul(0.4))));
   colour = colour.mul(smoothstep(0.02, 0.62, carved.r).mul(0.8).add(0.42)).mul(fine.r.mul(0.7).add(0.65)).mul(a.z.clamp(0.4, 1.3));

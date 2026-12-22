@@ -21,7 +21,7 @@ export const scape: Scape = {
         limbs.push([[x, y + 0.34, z, w * 0.75], [x + cos(a) * l * 0.4, y + 0.16, z + sin(a) * l * 0.4, w * 0.5], [x + cos(a) * l, kit.bed(x + cos(a) * l, z + sin(a) * l) - 0.05, z + sin(a) * l, w * 0.16]]);
       }
     });
-    const wood = kit.wood({ limbs, twigs: 0, key: 1431, tone: [0.75, 0.72, 0.68] });
+    const wood = kit.wood({ limbs, twigs: 0, bark: 1, key: 1431, tone: [0.75, 0.72, 0.68] });
     kit.moss({ wood }, { moss: 0.55, top: 0.3, back: -1.9 });
     clumps(kit, 'trident', 380, [[0.75, 0.85, 0.42, 14], [2.9, 1.1, 0.5, 16], [-3.95, 0.95, 0.46, 16], [4.4, 0.35, 0.5, 14], [2.0, 0.1, 0.4, 12], [-4.5, 0.2, 0.5, 14]]);
   },

@@ -112,17 +112,27 @@ export class Blades {
     });
   }
 
-  /** Fallen leaves: they lie on the ground, each curled its own way. */
+  /** Fallen leaves: each settles on whatever is under it, tilted as the ground is, touching at its lowest point. */
   litter(count: number, where: (i: number) => [number, number] | undefined, size: number, colours: RGB[]) {
     const p = new Vector3();
     for (let i = 0; i < count; i++) {
       const at = where(i);
       if (!at) continue;
-      const r = (k: number) => this.random(5000 + i, k), a = 6.283 * r(1), length = size * (0.6 + 0.8 * r(2)), width = length * (0.2 + 0.14 * r(3)), curl = 0.1 + 0.3 * r(4), roll = (r(5) - 0.5) * 1.1;
-      const y = this.ground(at[0], at[1]) + 0.03 + 0.08 * r(6), c = colours[Math.floor(r(7) * colours.length)], phase = r(8) * 6.283, root = new Vector3(at[0], y, at[1]), shade = 0.6 + 0.7 * r(9);
-      this.body.grid(4, 9, (s, t) => {
-        const q = s * 2 - 1, l = (t - 0.5) * length, w = q * width * sin(PI * min(1, t * 1.03)) ** 0.7;
-        p.set(at[0] + cos(a) * l - sin(a) * w, y + curl * length * (2 * t - 1) ** 2 * 0.6 + roll * w + 0.25 * abs(w), at[1] + sin(a) * l + cos(a) * w);
+      const r = (k: number) => this.random(5000 + i, k), a = 6.283 * r(1), length = size * (0.6 + 0.8 * r(2)), width = length * (0.2 + 0.14 * r(3)), curl = 0.04 + 0.2 * r(4) ** 2, turn = (r(5) - 0.5) * 0.5, c0 = cos(a), s0 = sin(a);
+      const rest = (l: number, w: number) => this.ground(at[0] + c0 * l - s0 * w, at[1] + s0 * l + c0 * w);
+      const slope = (rest(length * 0.4, 0) - rest(-length * 0.4, 0)) / (length * 0.8), roll = (rest(0, width) - rest(0, -width)) / (2 * width);
+      // Nothing balances on a ridge thinner than itself.
+      if (abs(slope) > 0.7 || abs(roll) > 0.9) continue;
+      const lift = (l: number, w: number) => slope * l + (roll + turn * (l / length)) * w + curl * length * (2 * l / length) ** 2 * 0.5 + 0.35 * w * w / width + 0.05 * width * sin(9 * l / length + i);
+      let y = -9;
+      for (let j = -3; j <= 3; j++) for (const w of [-0.8, 0, 0.8]) y = max(y, rest((j / 6) * length * 0.94, w * width) - lift((j / 6) * length * 0.94, w * width));
+      if (y - rest(0, 0) > 0.09) continue;
+      y += 0.006 + 0.02 * r(6);
+      const c = colours[Math.floor(r(7) * colours.length)], phase = r(8) * 6.283, root = new Vector3(at[0], y, at[1]), shade = 0.6 + 0.7 * r(9);
+      this.body.grid(6, 12, (s, t) => {
+        // The first part is the stalk.
+        const q = s * 2 - 1, l = (t - 0.5) * length, f = max(0, (t - 0.1) / 0.9), w = q * width * (t < 0.1 ? 0.045 : 0.045 + 0.955 * sin(PI * min(1, f * 1.005)) ** 0.75 * (1 - 0.25 * f));
+        p.set(at[0] + c0 * l - s0 * w, y + lift(l, w), at[1] + s0 * l + c0 * w);
         this.vertex(p, q, t, phase, shade, root, 0, c, 5);
       });
     }

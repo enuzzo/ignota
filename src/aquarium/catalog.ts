@@ -1,5 +1,6 @@
 import { fromHash, toHash, type Genome } from '../genome/genome';
 import { travel } from '../ui/travel';
+import { collection, type TankId } from './scapes/list';
 
 export const slots = 6;
 const storageNamespace = 'ignota.aquarium.v1';
@@ -10,7 +11,17 @@ export type Fresh = Exclude<Layout, 'reef' | 'galene'>;
 export const planted = (layout: Layout): layout is Fresh => layout !== 'reef' && layout !== 'galene';
 /** Open water has no natural counterpart: it exists on the Ignota side only. */
 export const natural = (layout: Layout) => layout !== 'galene';
-export function layoutOf(query: URLSearchParams): Layout {
+/** Any tank a link can open: one of the first, or one of the collection, which brings its own everything. */
+export type Place = Layout | TankId;
+export const tankOf = (place: Place) => collection.find((t) => t.id === place && t.ready);
+/** The first tank whose rules a place follows: what may live in it, and what it is built with. */
+export const kin = (place: Place): Layout => { const own = tankOf(place); return own ? (own.kind === 'fresh' ? 'sanzon' : 'reef') : (place as Layout); };
+/** Which side a place is on. Only the first tanks but one exist on both. */
+export const sideOf = (place: Place, alien: boolean) => (tankOf(place) ? (tankOf(place)!.kind as string) === 'ignota' : alien || !natural(place as Layout));
+export const layoutOf = (query: URLSearchParams): Layout => kin(placeOf(query));
+export function placeOf(query: URLSearchParams): Place {
+  const own = tankOf(query.get('scape') as Place);
+  if (own) return own.id;
   const old = !query.has('scape') && (query.has('stock') || ['spawn', 'fish', 'light'].every((k) => query.has(k)));
   return layouts.find((id) => query.get('scape') === id) ?? (old ? 'reef' : 'iwagumi');
 }
@@ -19,12 +30,12 @@ export const variants = { iwagumi: 'Selene', ryuboku: 'Nemea', sanzon: 'Vespera'
 const fields = ['alien', 'species', 'fish', 'pop', 'stock', 'light', 'spawn', 'scape', 'bg', 'shrimp', 'snails'];
 const lensFields = ['tour', 'follow', 'pov', 'focus', 'atlas', 'gallery', 'view', 'screens', 'individual'];
 
-export const tankName = (layout: Layout, alien: boolean) => (alien ? variants : titles)[layout];
-export const photograph = (layout: Layout, alien: boolean) => (alien ? 'alien-' : '') + layout;
+export const tankName = (place: Place, alien: boolean) => tankOf(place)?.name ?? (alien ? variants : titles)[place as Layout];
+export const photograph = (layout: Place, alien: boolean) => (alien ? 'alien-' : '') + layout;
 
-const key = (layout: Layout, alien: boolean) => storageNamespace + '.' + layout + (alien ? '.alien' : '');
-const keyOf = (state: URLSearchParams) => key(layoutOf(state), state.has('alien'));
-function stored(layout?: Layout, alien = false) {
+const key = (layout: Place, alien: boolean) => storageNamespace + '.' + layout + (alien ? '.alien' : '');
+const keyOf = (state: URLSearchParams) => key(placeOf(state), state.has('alien'));
+function stored(layout?: Place, alien = false) {
   try {
     const last = new URLSearchParams(localStorage.getItem(storageNamespace) ?? '');
     if (!layout || keyOf(last) === key(layout, alien)) return last;
@@ -34,8 +45,8 @@ function stored(layout?: Layout, alien = false) {
   }
 }
 
-export function changeLayout(from: URL, layout: Layout, alien = from.searchParams.has('alien')) {
-  if (!natural(layout)) alien = true;
+export function changeLayout(from: URL, layout: Place, alien = from.searchParams.has('alien')) {
+  alien = sideOf(layout, alien);
   const url = new URL(from);
   for (const field of lensFields) url.searchParams.delete(field);
   if (keyOf(from.searchParams) !== key(layout, alien)) {
@@ -51,9 +62,9 @@ export function changeLayout(from: URL, layout: Layout, alien = from.searchParam
   return url;
 }
 
-/** The same place on the other side of the switch. Open water leads back to the reef. */
-export const twinOf = (layout: Layout, alien: boolean): Layout => (alien || natural(layout) ? layout : 'reef');
-export function visit(from: URL, layout: Layout, alien: boolean) {
+/** The same place on the other side of the switch. Open water leads back to the reef, and a tank without a twin to itself. */
+export const twinOf = <T extends Place>(layout: T, alien: boolean): T | 'reef' => (tankOf(layout) || alien || natural(layout as Layout) ? layout : 'reef');
+export function visit(from: URL, layout: Place, alien: boolean) {
   const url = changeLayout(from, layout, alien);
   saveTank(url);
   travel(url);
@@ -88,7 +99,7 @@ export function tankURL(add?: Genome) {
     const saved = stored();
     for (const field of fields) if (saved.has(field)) url.searchParams.set(field, saved.get(field)!);
   }
-  url.searchParams.set('scape', layoutOf(url.searchParams));
+  url.searchParams.set('scape', placeOf(url.searchParams));
   if (add?.habitat.kind === 'aquatic') {
     const animals = readStock(url.searchParams);
     const names = animals.map((g) => toHash(g).slice(1));
@@ -100,7 +111,7 @@ export function tankURL(add?: Genome) {
 }
 
 export function readStock(query: URLSearchParams) {
-  const ids = (query.get('stock') ?? (layoutOf(query) === 'reef' && !query.has('alien') ? '2000001685' : '')).split(',').slice(0, slots);
+  const ids = (query.get('stock') ?? (placeOf(query) === 'reef' && !query.has('alien') ? '2000001685' : '')).split(',').slice(0, slots);
   const animals: Genome[] = [];
   for (const id of new Set(ids)) {
     if (!/^\d{1,10}(x\d{1,10})?$/.test(id)) continue;

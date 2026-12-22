@@ -223,10 +223,11 @@ function xylem() {
 }
 let bark: N;
 
-/** `own` replaces the limbs. `twigs` is how readily they fork, `shadow` keeps hanging wood out of the height map. */
-export function driftwood(relief: Relief, own?: { limbs: Limb[]; roots?: Limb[]; twigs?: number; hanging?: boolean; tone?: [number, number, number]; key?: number }) {
+/** `bark` cuts long fissures into living trunks, 0 to 1, and lets their colour run with the grain.
+ * `own` replaces the limbs. `twigs` is how readily they fork, `shadow` keeps hanging wood out of the height map. */
+export function driftwood(relief: Relief, own?: { limbs: Limb[]; roots?: Limb[]; twigs?: number; hanging?: boolean; tone?: [number, number, number]; key?: number; bark?: number }) {
   const surface = new Surface();
-  const upper = own?.limbs ?? crown, lower = own ? own.roots ?? [] : feet, lush = own?.twigs ?? 1, wood0 = own?.key ?? 617;
+  const upper = own?.limbs ?? crown, lower = own ? own.roots ?? [] : feet, lush = own?.twigs ?? 1, wood0 = own?.key ?? 617, rind0 = own?.bark ?? 0;
   const tau = 2 * PI;
   function limb(rings: Limb, id: number, twig = false) {
     const r = (k: number) => unitAt(wood0, id, k);
@@ -234,7 +235,8 @@ export function driftwood(relief: Relief, own?: { limbs: Limb[]; roots?: Limb[];
     const curve = new CatmullRomCurve3(points, false, 'centripetal');
     const length = curve.getLength();
     const steps = max(9, Math.round(length * (twig ? 22 : 38)));
-    const sides = twig ? 7 : rings[0][3] > 0.22 ? 37 : 22;
+    const girth = max(...rings.map((r) => r[3])), sides = twig ? 7 : rind0 && girth > 0.1 ? Math.round(min(96, 26 + girth * 130)) : rings[0][3] > 0.22 ? 37 : 22;
+    const turns = twig ? 1 : rind0 ? max(1, Math.round(girth * 5.2)) : rings[0][3] > 0.25 ? 2 : 1;
     const frame = curve.computeFrenetFrames(steps, false);
     const phase = r(0) * 31;
     const b = new Vector3();
@@ -265,7 +267,9 @@ export function driftwood(relief: Relief, own?: { limbs: Limb[]; roots?: Limb[];
       const torn = step(0.51, 0.937, noise(x * 4 + phase + t * 1.3, y * 4 + t * length * 0.89));
       const open = 0.057 * noise(13 * x + phase, 11 * y + t * length * 8) - 0.187 * torn;
       const flake = step(0.932, 1, t) * step(0.6, 0.91, noise(3.41 * x + phase, 4.26 * y + t * 1.37));
-      const size =
+      // Plates of bark, long with the trunk, part along narrow cracks.
+      const run = t * length, plate = rind0 && !twig ? min(1, abs(noise(phase + x * radius * 9, y * radius * 9 + run * 0.55) + 0.35 * noise(phase + x * radius * 21, y * radius * 21 + run * 1.3)) * 4.2) ** 0.7 : 0.72;
+      const size = rind0 * 0.075 * min(1, radius * 6) * (plate - 0.72) +
         radius *
         (1 + strand * 1.16 + 0.135 * warp + 0.55 * (cleavage - 0.82) + open) *
         (1 - step(0.981, 1, t)) *
@@ -280,9 +284,9 @@ export function driftwood(relief: Relief, own?: { limbs: Limb[]; roots?: Limb[];
         .addScaledVector(frame.tangents[j], broken * (0.024 + tear * 1.69) - flake * (0.035 + tear * 0.87));
       surface.position.push(lateral.x, lateral.y, lateral.z);
       surface.traits.push(
-        s * (twig ? 1 : rings[0][3] > 0.25 ? 2 : 1) + phase,
+        s * turns + phase,
         t * length * 0.862 + 0.12 * id,
-        max(0.21, 0.63 + strand + cleavage * 0.38 + warp * 0.136 - 0.36 * torn),
+        max(0.21, 0.63 + strand + cleavage * 0.38 + warp * 0.136 - 0.36 * torn) * (1 + rind0 * 0.62 * (plate - 0.72)),
         1
       );
     });
@@ -328,7 +332,7 @@ export function driftwood(relief: Relief, own?: { limbs: Limb[]; roots?: Limb[];
   const uv = vec2(barkUV.x.mul(3).add(coarse.r.sub(0.5).mul(0.012)), barkUV.y.mul(2.371));
   const inner = wood.sample(uv);
   const p: N = positionWorld;
-  const stains = grain(p.xy.add(p.zx.mul(0.67)).mul(1.416));
+  const stains = grain(rind0 ? vec2(barkUV.x.mul(1.9), barkUV.y.mul(0.24)) : p.xy.add(p.zx.mul(0.67)).mul(1.416));
   const speck = grain(p.xy.add(p.zx.mul(0.43)).mul(7.83));
   const rough = vec3(coarse.a.sub(0.5), inner.a.sub(0.5), speck.b.sub(0.5));
   const n: N = normalize((normalWorld as N).add(rough.mul(0.46)));

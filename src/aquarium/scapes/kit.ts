@@ -11,6 +11,7 @@ import { bryophytes, type Growth } from '../nature/moss';
 import type { Bed } from '../nature/stone';
 import { driftwood } from '../nature/wood';
 import type { Population } from '../population';
+import { Anthozoa, Facade, type Species } from './anthozoa';
 import { Blades } from './blades';
 import type { Settler, Swimmer } from './creatures';
 import { Rock, type Look } from './rock';
@@ -90,6 +91,22 @@ export class Kit {
     if (!at) return grow(beds, forms);
     const turn = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), new Vector3(...at.up).normalize());
     growAt(new Matrix4().compose(new Vector3(at.x, at.y, at.z), turn, new Vector3(1, 1, 1)), () => grow(beds, forms));
+  }
+
+  private seen?: Facade;
+  /** The rock as the visitor sees it. Ask for it when all of it stands. */
+  get facade() {
+    if (!this.seen) for (const geo of ((this.seen = new Facade()), this.hard)) this.seen.add(geo);
+    return this.seen;
+  }
+  /** Gorgonians, cup corals and soft corals of one species. */
+  polyps(species: Species, key: number, grow: (colony: Anthozoa, rock: Facade) => void) {
+    const colony = new Anthozoa(species, this.facade, key);
+    grow(colony, this.facade);
+    const flesh = colony.mesh();
+    if (flesh) this.leaves.push(flesh);
+    this.group.add(colony.group);
+    this.layers.push(colony);
   }
 
   /** Light, lawn and floor come last: they read everything above them. The answer has the shape of `garden()`. */

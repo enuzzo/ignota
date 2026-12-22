@@ -13,8 +13,3 @@ export function clumps(kit: Kit, habit: Habit, key: number, spots: [number, numb
 export const on = (kit: Kit, spots: [number, number, number, number][]) => spots.map(([x, z, size, count]) => [x, kit.height(x, z), z, size, count] as [number, number, number, number, number]);
 
 export const sand = { edge: () => -1, tint: [1.35, 1.32, 1.22] as RGB };
-
-/** Gorgonians that grow out of a face: x, y, z, height, tilt to the open water, ochre. */
-export function fans(kit: Kit, side: number, list: [number, number, number, number, number, boolean?][]) {
-  list.forEach(([x, y, z, h, rise, ochre], i) => kit.coral((b, f) => f.fan(b.branches, 0, 0, h, 480 + i * 13, ochre), { x, y, z, up: [side, rise, 0.25] }));
-}
