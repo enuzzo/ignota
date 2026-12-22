@@ -255,7 +255,7 @@ function measureFraming(direction: Vector3) {
     clearance = Math.max(.5, Math.min(.8, 2 * edge / innerWidth - 1.045));
   }
   const roomX = Math.min(1.23, width * clearance);
-  const roomY = Math.min(1.21, height * (fish ? .76 : .86));
+  const roomY = Math.min(1.21, height * (fish ? .76 : creature.family === 'umbra' ? .8 : .86));
   const need = Math.max(2 * Math.max(-x0, x1) / roomX, 2 * Math.max(-y0, y1) / roomY, creature.size * 0.5);
   frameReach = (need * lens.fill) / 2;
 }
@@ -288,6 +288,7 @@ function tap(x: number, y: number) {
   showReticle(x, y);
   focusAge = 0;
   if (!creature || !behaviour) return;
+  notice(x, y);
   // Where the tap's ray passes closest to the animal's centre.
   ray.set((x / w) * 2 - 1, 1 - (y / h) * 2, 0.5).unproject(camera).sub(camera.position).normalize();
   toCentre.copy(creature.group.position).sub(camera.position);
@@ -295,6 +296,14 @@ function tap(x: number, y: number) {
   if (hit.distanceTo(creature.group.position) > creature.reach * 0.75) return;
   pupil.touch();
   behaviour.touch(creature.space.worldToLocal(hit.clone()));
+}
+
+/** A cephalopod watches the pointer: where it is, in reaches of the animal from its centre. */
+function notice(x: number, y: number) {
+  if (!creature || !behaviour || micro) return;
+  toCentre.copy(creature.group.position).project(camera);
+  const half = Math.tan(camera.fov * Math.PI / 360) * camera.position.distanceTo(creature.group.position) / creature.reach;
+  behaviour.attend(((x / window.innerWidth) * 2 - 1 - toCentre.x) * half * camera.aspect, (1 - (y / window.innerHeight) * 2 - toCentre.y) * half);
 }
 
 function saveStill() {
@@ -344,7 +353,7 @@ function step(frameDt: number) {
   if (creature && behaviour) {
     creature.work(4);
     behaviour.update(dt, time, calm);
-    creature.pose?.(time, behaviour.turnRate);
+    creature.pose?.(time, behaviour.turnRate, behaviour.sinceTouch);
     if (creature.plan !== 'flora' && creature.landmarks?.length) {
       const light = reducedMotion.matches ? .4 :
         pupil.light(time, creature.palette.night, creature.genome.pattern.grain * 6.28);
@@ -473,6 +482,7 @@ function resize() {
 
 async function start() {
   await initStage(document.getElementById('stage')!);
+  document.getElementById('stage')!.addEventListener('pointermove', (e) => notice(e.clientX, e.clientY));
   built('renderer');
   controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;

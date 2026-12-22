@@ -1,8 +1,22 @@
+import { cephalopod, type CephForm } from './cephalopod';
 import { fishForm, type collections } from './collection';
 import type { Genome } from './genome';
 
 type Pair = [english: string, italian: string];
 const count = (n: number, en: string, it: string): Pair => [`${n} ${en}`, `${n} ${it}`];
+
+const umbraForms: Record<CephForm, Pair> = {
+  spindle: ['Spindle with a skirt of fin', 'Fuso con pinna a gonna'],
+  eared: ['Round mantle, two ear-shaped fins', 'Mantello tondo, due pinne a orecchio'],
+  cloak: ['Webbed cloak, short mantle', 'Mantella palmata, mantello corto'],
+  glass: ['Inflated glassy mantle', 'Mantello vitreo rigonfio'],
+  cape: ['Cape between the longer arms', 'Cappa tesa fra le braccia lunghe'],
+};
+function umbraNotes(g: Genome): { form: Pair, detail: Pair } {
+  const { form, arms, feelers } = cephalopod(g.plan);
+  return { form: umbraForms[form], detail: feelers
+    ? [`${arms} arms, ${feelers} feelers`, `${arms} braccia, ${feelers} tentacoli`] : count(arms, 'webbed arms', 'braccia palmate') };
+}
 
 // Mirror only structural features in plans.ts, independent of coat density and quality tier.
 export function aquaticNotes(g: Genome, group: Exclude<keyof typeof collections.aquatic, 'cephalopods'>, family: string): {
@@ -13,8 +27,7 @@ export function aquaticNotes(g: Genome, group: Exclude<keyof typeof collections.
   const doubled = p.oddity >= .5 && p.oddity < .66;
   switch (group) {
     case 'umbra':
-      return { form: ['Spindle with a broad mantle', 'Fuso dal mantello ampio'],
-        detail: ['6 arms, 2 of them elongated', '6 braccia, di cui 2 allungate'] };
+      return umbraNotes(g);
     case 'veiled': {
       const whorls = doubled ? 4 : 3, veils = whorls * (4 + Math.floor(p.count * 2.999));
       return { form: ['Downcurved beak, trailing fan', 'Rostro ricurvo e ventaglio posteriore'],

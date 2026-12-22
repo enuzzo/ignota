@@ -50,7 +50,7 @@ export function setClear(clear: number, water: Color) {
  * See-through: the water's colour where the surface faces the eye, less under dense pigment
  * (`solid` 0..1). Mixed into the colour before lighting, so the light still models the form.
  */
-const seeThrough = (c: N, solid: N): N => {
+export const seeThrough = (c: N, solid: N): N => {
   const facing = abs(dot(normalView, positionViewDirection)) as N;
   const share = (look.clear as N).mul(smoothstep(0.15, 0.85, facing)).mul(float(1).sub((solid as N).mul(0.75)));
   // A deep blue body of water, not the backdrop's lit centre: half its brightness, more blue.
@@ -102,7 +102,7 @@ export const pixel = (p: N): N => length(fwidth(p)).mul(livery.shape.x).mul(1.2)
  * little, so a highlight breaks up instead of running along a perfect surface. */
 export const drift = (p: N): N => mx_noise_float(p.mul(1.6)).mul(0.65).add(mx_noise_float(p.mul(3.7)).mul(0.35));
 
-function flesh(): FleshMaterial {
+export function flesh(): FleshMaterial {
   const material = new FleshMaterial();
   // Matte, like silicone or living tissue out of the water: a gloss reads as plastic.
   // The wet gene only adds a thin, soft coat.
@@ -124,7 +124,7 @@ function flesh(): FleshMaterial {
  * A film of 0.08 to 0.2 at roughness 0.3 to 0.5 stays at the top of the reference's range: wet,
  * not glossy.
  */
-function skin(material: FleshMaterial, r: N, toRest: (slope: N) => N, film: N) {
+export function skin(material: FleshMaterial, r: N, toRest: (slope: N) => N, film: N) {
   const on = micro.on as N;
   const slope = slopeToView(toRest(r.yzw));
   material.normalNode = bend(slope);
@@ -514,38 +514,6 @@ export function frillMaterial(): FleshMaterial {
   const sheer = (look.clear as N).mul(along.y.mul(0.3).add(0.6)).mul(float(1).sub(pigment(masks).mul(0.7)));
   material.opacityNode = float(1).sub(sheer.add(blade.mul(0.12)).min(0.63));
   return material;
-}
-
-/** A single hydrated mantle. Pigment and light organs use rest coordinates
- * throughout the fin stroke. The pale oral tissue continues onto each arm. */
-export function umbraMaterial() {
-  const m = flesh();
-  const p = attribute('rest','vec3') as N, region = attribute('region','vec3') as N;
-  const wing = abs(region.y), tip = region.z;
-  const cloudy = mx_noise_float(p.mul(6)).mul(.17).add(mx_noise_float(p.mul(29)).mul(.055));
-  const pale = smoothstep(.59,1.04,region.x.add(cloudy.mul(.34))).mul(float(1).sub(smoothstep(.04,.68,tip)));
-  // A lighter dorsal band follows the spindle under the photophores.
-  const ridge = float(1).sub(smoothstep(.0,.116,wing)).mul(smoothstep(.04,.32,region.x))
-    .mul(float(1).sub(smoothstep(.62,.77,region.x)));
-  const shoulder = smoothstep(.025,.13,wing).mul(float(1).sub(smoothstep(.13,.4,wing)));
-  const mantle = mix(vec3(.028,.095,.306),vec3(.18,.35,.62),ridge)
-    .mul(float(1).sub(shoulder.mul(.28)));
-  const base = mix(mantle,vec3(.47,.67,.93),pale);
-  const ink = mix(base,vec3(.008,.031,.126),smoothstep(.16,.97,tip));
-  const skinTone = ink.mul(cloudy.add(.94)).mul(float(1).sub(wing.mul(.37)));
-  const facing = abs(dot(normalView,positionViewDirection));
-  m.colorNode = seeThrough(skinTone,pale.mul(.7));
-  m.roughnessNode = float(.57).add(cloudy.mul(.25));
-  m.radiusNode = float(.09).mul(float(1).sub(wing.mul(.95))).mul(float(1).sub(tip.mul(.9)));
-  m.glowNode = float(.72);
-  m.transparent = true;
-  m.opacityNode = float(1).sub(facing.mul(wing.mul(.48).add(tip.mul(.32))));
-  const q = p.mul(1.72);
-  const stars = photophoreLight(q,length(fwidth(q)).mul(.62)).mul(.84).mul(float(1).sub(tip.mul(.87)));
-  m.emissiveNode = stars.add(frosted(skinTone,wing).mul(.51)).add(skinTone.mul(.17));
-  m.aoNode = attribute('shade','float') as N;
-  skin(m,relief(p,length(fwidth(p)),float(1)).mul(micro.close.mul(.55).add(.16)),s=>s,filmAt(cloudy));
-  return m;
 }
 
 // The four fins and the caudal fan are regions of the same skin. The

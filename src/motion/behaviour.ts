@@ -1,4 +1,4 @@
-import { umbraForward, umbraPhase } from '../creature/umbra';
+import { umbraForward } from '../creature/umbra';
 import type { Creature } from '../creature/creature';
 import { Euler, Quaternion, Vector3 } from 'three/webgpu';
 import type { Genome } from '../genome/genome';
@@ -50,6 +50,8 @@ export class Behaviour {
   private yaw = 0;
   private yawRate = 0;
   get turnRate() { return this.yawRate; }
+  /** Seconds since the last touch. */
+  get sinceTouch() { return this.tapAge; }
   private yawKick = 0;
   private bank = 0;
   private tapAge = 99;
@@ -62,6 +64,12 @@ export class Behaviour {
   private readonly euler = new Euler(0, 0, 0, 'YZX');
   private readonly bob = { x: 0, y: 0, z: 0 };
   private retract = 0;
+  /** A long animal lies across a wide frame and stands in a tall one. */
+  private posture = 0;
+  private readonly follows: boolean;
+  /** What it leans towards, and for how much longer (s). */
+  private lure = { x: 0, y: 0, left: 0 };
+  private readonly leaning = { x: 0, y: 0 };
 
   /**
    * `body.mode`: 'swim' follows the genome's gait; 'jet' always pulses; 'drift' floats with
@@ -75,6 +83,7 @@ export class Behaviour {
     private readonly random: () => number = Math.random,
   ) {
     this.fish = body.family === 'pisces';
+    this.follows = body.family === 'umbra' || body.family === 'veiled';
     if (body.mode !== 'rooted' && body.landmarks?.length) {
       this.gaze = new Gaze(genome.seeds[0], body.family === 'curler');
     }
@@ -82,8 +91,16 @@ export class Behaviour {
     this.baseYaw = this.fish ? 0 : 0.5;
     this.yaw = this.baseYaw;
     // The pose it is born in, so the camera can frame it before the first frame.
-    this.euler.set(body.mode === 'rooted' ? 0.32 : 0, this.yaw, 0);
+    if (body.family === 'umbra' && globalThis.innerWidth > globalThis.innerHeight) this.posture = 0.5;
+    this.euler.set(body.mode === 'rooted' ? 0.32 : 0, this.yaw, this.posture);
     this.quaternion.setFromEuler(this.euler);
+  }
+
+  /** A cephalopod watches: `x`, `y` is where, in animal widths from its centre on the screen. */
+  attend(x: number, y: number) {
+    if (!this.follows) return;
+    this.gaze?.attend(-.42 * Math.tanh(x * 1.4), -.3 * Math.tanh(y * 1.4));
+    this.lure = { x: Math.tanh(x), y: Math.tanh(y), left: 4 };
   }
 
   /** A touch at `point` (creature space): the coat parts, and a shy animal bolts. */
@@ -118,7 +135,8 @@ export class Behaviour {
     const move = this.genome.move, size = this.body.size * 0.85;
     const umbra = this.body.family === 'umbra', veiled = this.body.family === 'veiled';
     const clock = umbra || veiled ? jetTime(time, move) : 0;
-    const pulse = umbra || veiled ? jetStroke(clock) : null;
+    const fright = this.tapAge;
+    const pulse = umbra || veiled ? jetStroke(clock, fright) : null;
     const sessile = this.body.mode === 'rooted' || this.body.mode === 'drift', rooted = this.body.mode === 'rooted';
     this.born += dt;
     if ((this.moodLeft -= dt) <= 0) this.nextMood();
@@ -226,14 +244,19 @@ export class Behaviour {
       const pitch = Math.sin(time * 0.1 + move.field * 0.3) * (rooted ? 0.03 : 0.16) * move.restless;
       this.euler.set(rooted ? 0.32 : this.yawRate * -0.9, this.yaw - recoil * 0.4, pitch + recoil);
     }
-    if (umbra) {
-      const wave = umbraPhase(time);
-      this.euler.x += .097 * Math.sin(wave - .8);
-      this.euler.z += .065 * Math.sin(wave - .32);
+    if (umbra) this.euler.z += this.posture;
+    if (this.follows) {
+      // The whole animal turns a little after its eyes, and slowly forgets.
+      this.lure.left = Math.max(0, this.lure.left - dt);
+      const care = Math.min(1, this.lure.left / 2), pace = 1 - Math.exp(-dt / 1.3);
+      this.leaning.x += (this.lure.x * care - this.leaning.x) * pace;
+      this.leaning.y += (this.lure.y * care - this.leaning.y) * pace;
+      this.euler.y += .2 * this.leaning.x;
+      this.euler.z += .1 * this.leaning.y;
     }
     if (pulse) {
       this.euler.x *= 1 - .56 * pulse.coast;
-      this.euler.z += .058 * pulse.squeeze - .038 * jetStroke(clock - .42).coast;
+      this.euler.z += .058 * pulse.squeeze - .038 * jetStroke(clock - .42, fright - .42).coast;
     }
     this.quaternion.setFromEuler(this.euler);
 
@@ -249,7 +272,7 @@ export class Behaviour {
     // A rower gains on the camera through the power stroke, then the camera catches
     // up while the umbrella opens. Keep the full range inside the framing margin.
     const gain = (this.thrust - 0.7) * cruise * 0.47;
-    const surge = pulse ? size * (.052 * jetStroke(clock - .16).coast - .008 * jetStroke(clock + .24).drive)
+    const surge = pulse ? size * (.075 * jetStroke(clock - .16, fright - .16).coast - .02 * pulse.intake)
       : bell ? Math.min(0.045 * size, gain) : (this.thrust - 1) * cruise * (this.fish ? .05 : .12);
     this.position.set(this.bob.x * swell, this.bob.y * swell, this.bob.z * swell).addScaledVector(this.heading, surge);
 
@@ -259,7 +282,7 @@ export class Behaviour {
     if (this.gaze) {
       this.gaze.update(dt, intent, this.yawRate, calm, this.tapAge);
       // On both sides the bead's local X is axis cross up, opposite positive yaw.
-      const { bearing, tilt } = this.gaze;
+      const { bearing, tilt } = this.follows ? this.gaze.view(dt) : this.gaze;
       sway.gaze.value.set(Math.cos(bearing), -Math.sin(bearing), Math.cos(tilt), Math.sin(tilt));
     } else sway.gaze.value.set(1, 0, 1, 0);
     sway.fieldAmp.value = umbra ? 0 : size * 0.018 * this.genome.habitat.current * (0.5 + 0.5 * wake);

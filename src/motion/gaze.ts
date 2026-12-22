@@ -18,8 +18,33 @@ export class Gaze {
   private vertical = 0;
   private lead = 0;
   private recovery = 0;
+  /** What it is looking at: (bearing, tilt), and how much it cares, fading by itself. */
+  private readonly aim = { bearing: 0, tilt: 0, interest: 0 };
+  private care = 0;
+  private readonly seen = { bearing: 0, tilt: 0 };
+  private readonly followed = { bearing: 0, tilt: 0 };
 
   constructor(private readonly seed: number, private readonly curler: boolean) {}
+
+  /** Something moves in front of the lens: the eyes go to it and stay for a while. */
+  attend(bearing: number, tilt: number) {
+    this.aim.bearing = Math.max(-.34, Math.min(.34, bearing));
+    this.aim.tilt = Math.max(-.26, Math.min(.26, tilt));
+    this.aim.interest = 1;
+  }
+
+  /** The scan of the eyes, given up for the followed target as long as it interests: (bearing, tilt). */
+  view(dt: number): { bearing: number; tilt: number } {
+    const { aim, followed } = this, pace = 1 - Math.exp(-dt / .13);
+    aim.interest = Math.max(0, aim.interest - dt / 4.5);
+    // Only the target is eased: a scan nobody disturbs keeps its exact timing.
+    this.care += (ease(aim.interest * 2) - this.care) * pace;
+    this.seen.bearing += (aim.bearing - this.seen.bearing) * pace;
+    this.seen.tilt += (aim.tilt - this.seen.tilt) * pace;
+    followed.bearing = this.bearing + (this.seen.bearing - this.bearing) * this.care;
+    followed.tilt = this.tilt + (this.seen.tilt - this.tilt) * this.care;
+    return followed;
+  }
 
   private look(intent: number, lead: boolean) {
     const i = this.slot++;

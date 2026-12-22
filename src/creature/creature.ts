@@ -1,5 +1,6 @@
 import { closeFish, fishPalette } from './pisces';
 import { animateUmbra } from './umbra';
+import { dressUmbra, umbraMaterial } from './umbraSkin';
 import { Box3, BufferAttribute, type BufferGeometry, Group, InstancedBufferAttribute, InstancedInterleavedBuffer, InterleavedBufferAttribute, Mesh, type Material, Vector3 } from 'three/webgpu';
 import { abyssal, planOf, planPlace, type Genome, type PlanKind } from '../genome/genome';
 import { buildGarden, FLORA_FAMILIES } from '../flora/garden';
@@ -10,7 +11,7 @@ import { ELEMENTS, elementGeometry, type ElementKind } from './elements';
 import type { Element } from './fit';
 import { frillGeometry } from './frill';
 import { planLivery } from './livery';
-import { fishMaterial, umbraMaterial, bodyMaterial, clearFrost, coatMaterial, frillMaterial, setClear, setGlow, setLook } from './material';
+import { fishMaterial, bodyMaterial, clearFrost, coatMaterial, frillMaterial, setClear, setGlow, setLook } from './material';
 import { setDetail, setMicroPattern } from './micro';
 import { OcclusionField, type Capsule } from './occlusion';
 import { buildPalette, type Palette } from './palette';
@@ -48,7 +49,7 @@ export interface Creature {
   /** Total time spent on birth work (carpet, occlusion), ms, once it is done. */
   readonly bakedMs: number | undefined;
   /** Advances the birth work (carpet, then occlusion) for about `budgetMs` of this frame. */
-  pose?(seconds: number, yawRate?: number): void;
+  pose?(seconds: number, yawRate?: number, sinceTouch?: number): void;
   work(budgetMs: number): void;
   /** Radius of the sphere that holds it, world units. */
   reach: number;
@@ -168,13 +169,7 @@ export function buildCreature(genome: Genome): Creature {
   const palette = buildPalette(genome.palette, abyssal(genome) || plan.abyss === true, plan.livery === 'leopard');
   const fish = plan.family === 'pisces';
   if (fish) fishPalette(palette, genome);
-  if (plan.family === 'umbra') {
-    palette.skin.set('#36589e');
-    palette.inner.set('#648acc');
-    palette.mark.set('#5278b0');
-    palette.pale.set('#8caee0');
-    palette.tip.set('#c0d8ef');
-  }
+  if (plan.family === 'umbra') dressUmbra(palette, genome);
   plan.tissue?.dye?.(palette);
   // A plan may dress every animal of it in a livery of its own (clear pelagic animals in glass).
   planLivery(plan.livery);
