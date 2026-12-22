@@ -76,6 +76,7 @@ export interface Manner {
   stray: number;
   spread: number; // looseness of the shoal
   nerves: number; // startles per minute and pod
+  pause?: number; // rests this many times longer, swims as much shorter
 }
 
 const base: Record<Mode, Omit<Manner, 'mode'>> = {
@@ -113,16 +114,16 @@ const own: Record<string, [Mode, Partial<Manner>?]> = {
   loach: ['hop', { roam: 1.2, travel: 1.9, beat: 1.64, chase: 0.12, hover: 0.34 }],
   bristle: ['cling'],
   oto: ['cling', { hover: 0.6, peck: 0.24, turn: 4.4 }],
-  kuhli: ['hop', { roam: 1.2, travel: 1.5, turn: 5.6, hover: 0.55, spread: 0.7 }],
+  kuhli: ['hop', { roam: 1.2, travel: 1.5, turn: 5.6, hover: 0.55, spread: 0.7, pause: 1.4 }],
   pearl: ['disc', { roam: 0.5, turn: 2.4, beat: 1.09 }],
   killi: ['hang', { roam: 0.6, chase: 0.12, hover: 0.5 }],
   apisto: ['hop', { roam: 0.7, travel: 1.4, turn: 3.8, chase: 0.14, hover: 0.5 }],
-  twig: ['cling', { roam: 0.6, travel: 0.8, turn: 1.8, hover: 0.86 }],
+  twig: ['cling', { roam: 0.6, travel: 0.8, turn: 1.8, hover: 0.86, pause: 2 }],
   congo: ['tail', { heed: 0.4, roam: 1.25, beat: 1.4, chase: 0.08 }],
   galaxy: ['tail', { heed: 0.2, roam: 0.9, hover: 0.36, chase: 0.1 }],
   flame: ['row', { roam: 0.8, stray: 0.25, peck: 0.38 }],
   copper: ['disc', { roam: 0.6, turn: 2.6, peck: 0.3, beat: 1.09 }],
-  goby: ['hop', { roam: 0.5, travel: 1.2, hover: 0.7, turn: 4 }],
+  goby: ['hop', { roam: 0.5, travel: 1.2, hover: 0.7, turn: 4, pause: 2.2 }],
   anthias: ['row', { heed: 0.3, hover: 0.3, nerves: 1, turn: 4.6, chase: 0.1 }],
   fairy: ['row', { roam: 1.1, stray: 0.2, turn: 4.4 }],
   mandarin: ['crawl'],

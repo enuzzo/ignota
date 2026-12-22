@@ -121,6 +121,7 @@ function touch(f:Member, other:Member, time:number) {
 // its own business, a travelling one keeps the course of those ahead.
 const delta = new Vector3();
 function respond(f: Member, n: Member, weight: number) {
+  if (f.act===REST) return;
   delta.subVectors(n.position,f.position);
   const gap = delta.length() + .001;
   const ahead = (delta.x*f.hx+delta.z*f.hz) / gap;
@@ -269,7 +270,11 @@ function integrate(f: Member, dt:number, time:number, pilot?:Pilot){
   v.y+=(wish.y-v.y)*(1-exp(-dt*(fleeing?9:4.6)));
   f.speed=v.length()/L;
   p.addScaledVector(v,dt).addScaledVector(f.slip,dt);
-  p.x=limit(p.x,5.7); p.y=limit(p.y,2.35+f.roof); p.z=limit(p.z,2.26);
+  // The bed carries it: no sinking left in the body, or the nose would dip.
+  if(f.slip.y>0) v.y=max(v.y,0);
+  p.x=limit(p.x,5.7); p.z=limit(p.z,2.26);
+  // The sand lies lower towards the glass: those who live on it follow it down.
+  p.y=min(2.35+f.roof,max(f.zone==='bottom'||f.zone==='graze'?-2.8:-2.35,p.y));
   // Bending follows the path: tight and slow means a stronger curve.
   const curve=-tanh(f.command*(.17+.2/(.7+positive(u))));
   f.bend+=(curve-f.bend)*(1-exp(-dt*(fleeing?30:15)));
@@ -594,6 +599,8 @@ export function stream(seed: number, kind:Tetra, bed:Bed, front:Bed, specimen?:S
         const safe = .55*a.group.scale.x + f.length, d = delta.length();
         if(d<safe) f.pressure.addScaledVector(delta,(3*(safe-d))/(d+.003));
       }
+      // Who lies on the bed is not moved by a passer-by, only by a real shove. The other one goes round.
+      if(f.act===REST) f.pressure.multiplyScalar(step(.8*f.length,2*f.length,f.pressure.length()));
       f.desire.add(f.pressure.clampLength(0,2.6*f.length));
       const p=f.group.position, v=f.velocity;
       const current=front(p.x,p.y);

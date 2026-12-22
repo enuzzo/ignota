@@ -247,10 +247,12 @@ export function decide(f: Mind, s: Pod, all: Mind[], time: number, seed: number,
   const home = homeOf(f, s, bed);
   // Room grows with the cube root of the number that share it.
   const reach = roomOf(f, s);
-  const away = p.distanceTo(home);
+  const settled = m.mode === 'hop' || m.mode === 'cling' ? REST : HOVER;
+  // Those who live on the bed measure on the bed.
+  const ground = settled === REST, pause = m.pause ?? 1;
+  const away = ground ? Math.hypot(p.x - home.x, p.z - home.z) : p.distanceTo(home);
   f.nod = f.back = 0;
   f.mark = -1;
-  const settled = m.mode === 'hop' || m.mode === 'cling' ? REST : HOVER;
   let dice = draw(0);
   const last = f.act;
   // Far from home, or fresh from a pause: swim.
@@ -258,7 +260,7 @@ export function decide(f: Mind, s: Pod, all: Mind[], time: number, seed: number,
   if (away < 1.9 * reach + 1.2) {
     if (!resting && (dice -= m.hover * 1.3) < 0) {
       const long = m.mode === 'cling' ? 9 : m.mode === 'hop' ? 3.4 : m.mode === 'tail' ? 1.5 : 2.6;
-      begin(f, settled, time, long * (0.35 + 1.5 * draw(1) ** 1.6), 0, 0.06);
+      begin(f, settled, time, pause * long * (0.35 + 1.5 * draw(1) ** 1.6), 0, 0.06);
       f.goal.copy(p);
       f.gaze = f.yaw;
       f.glance = time + 0.5 + 1.1 * draw(2);
@@ -300,7 +302,8 @@ export function decide(f: Mind, s: Pod, all: Mind[], time: number, seed: number,
   }
   scatter(f, home, reach, draw, bed, front);
   const eager = away > 1.6 * reach + 0.7 ? 1.55 : 1;
-  begin(f, ROAM, time, 1.3 + 3.6 * draw(1), eager * m.roam * (0.6 + 0.85 * draw(2)), m.heed);
+  if (ground) f.goal.y = p.y;
+  begin(f, ROAM, time, (1.3 + 3.6 * draw(1)) / pause, eager * m.roam * (0.6 + 0.85 * draw(2)), m.heed);
 }
 
 // Interruptions: a scare, or the news that the shoal is leaving.
