@@ -6,7 +6,7 @@ import { camera, isWebGPU, renderer, scene } from '../render/stage';
 import { built, reveal } from '../ui/genesis';
 import { colony } from './grazers/colony';
 import { suspension } from './suspension';
-import { post, print, renderFrame, shapeAperture } from '../render/pipeline';
+import { post, print, renderFrame, shapeAperture, warm } from '../render/pipeline';
 import { Pacer, TIERS, type Tier } from '../render/pacer';
 import { pump } from './current';
 import { causticProjector } from './irradiance';
@@ -18,7 +18,8 @@ import { makeCoral, coralDetail } from './coral';
 import { inhabitant } from './residents';
 import { layoutOf, natural, planted, readStock, tankURL } from './catalog';
 import { garden } from './nature/garden';
-import { stream } from './nature/stream';
+import { stream, swims } from './nature/stream';
+import { readPopulation, type Population } from './population';
 import { makeSchool } from './school';
 import { skinsReady } from './specimen';
 import { makeShoal } from './shoal';
@@ -105,18 +106,20 @@ export async function aquarium() {
   };
   const flow = pump(substrate, !fresh);
   const chosen=strain(query);
-  const pelagic=!fresh && !realm && query.get('species')==='pelagic';
+  // A tank its owner has stocked holds exactly that, and nothing else that swims.
+  const people = realm ? undefined : readPopulation(query, swims);
+  const pelagic=!people && !fresh && !realm && query.get('species')==='pelagic';
   if (!chosen && !pelagic) query.delete('species');
-  const shoal = fresh || realm || chosen ? { group: new Group(), fish: [] as Animal[], update: () => {} } : makeShoal(seed);
+  const shoal = fresh || realm || chosen || people ? { group: new Group(), fish: [] as Animal[], update: () => {}, dismissed: true, dismiss: () => {} } : makeShoal(seed);
   const species = layout === 'iwagumi' ? 'cardinal' : layout === 'sanzon' ? 'ember' : 'rummy';
   function community(){
     const stock=alien||chosen ? [] : communityStock(layout as Exclude<typeof layout, 'galene'>);
-    if(nature) return stream(seed,species,nature.terrain,nature.front,chosen,stock);
+    if(nature) return stream(seed,species,nature.terrain,nature.front,chosen,stock,people,warm);
     if(pelagic) return makeSchool(seed);
     const relief=new Relief();
     for (const geometry of colonies) relief.raster(geometry);
     const front=relief.front();
-    return stream(seed,'rummy',(x,z)=>Math.max(rockHeight(x,z),relief.top(x,z)),front,chosen,stock);
+    return stream(seed,'rummy',(x,z)=>Math.max(rockHeight(x,z),relief.top(x,z)),front,chosen,stock,people,warm);
   }
   const residentGenes = readStock(query);
   const school=life ? { group:life.water, fish:life.drifters as Animal[], update:() => {} } : community();
@@ -280,7 +283,7 @@ export async function aquarium() {
     view.navigate(dt);
     const pilot = view.pilot;
     for (const r of residents) r.update(dt, pilot);
-    shoal.fish.forEach((a, i) => (a.group.visible = i < count));
+    if (!shoal.dismissed) shoal.fish.forEach((a, i) => (a.group.visible = i < count));
     shoal.update(dt, residents, pilot);
     grazers?.advance(dt);
     view.update(dt);
@@ -311,6 +314,12 @@ export async function aquarium() {
     if (!debug.hidden) debug.textContent = pacer.state.fps.toFixed(1) + ' fps ' + pacer.state.tier;
     requestAnimationFrame(frame);
   }
+  /** Live: who swims in this tank from now on. Resolves when every species is ready to be let in. */
+  async function restock(population: Population) {
+    if (!('stock' in school)) return;
+    shoal.dismiss();
+    await school.stock(population, view.tracking);
+  }
   built('camera');
   frame(performance.now());
   if (board) view.dive();
@@ -335,6 +344,7 @@ export async function aquarium() {
       view,
       shoal,
       school,
+      restock,
       residents,
       nature,
       life,

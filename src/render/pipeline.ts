@@ -1,4 +1,4 @@
-import { HalfFloatType, NearestFilter, NodeMaterial, QuadMesh, RenderPipeline, RenderTarget, Vector2, Vector3 } from 'three/webgpu';
+import { HalfFloatType, NearestFilter, NodeMaterial, type Object3D, QuadMesh, RenderPipeline, RenderTarget, Vector2, Vector3 } from 'three/webgpu';
 import {
   cos, cross, normalize, Fn, Loop, abs, mix, clamp, dot, pow, step, float, fract, int, length, max, min, pass, renderOutput, rtt, screenCoordinate, select, sin,
   smoothstep, texture, uniform, uniformArray, uv, vec2, vec3, vec4,
@@ -593,14 +593,29 @@ export function renderFrame(dt: number, aoSamples?: number) {
   // Autofocus on the depth of the previous frame: one frame late, which nobody can see.
   const write = focusTargets[1 - focusFlip];
   focusRead.value = focusTargets[focusFlip].texture;
-  const previous = renderer.getRenderTarget();
   renderer.setRenderTarget(write);
   focusQuad.render(renderer);
-  renderer.setRenderTarget(previous);
+  // Always the screen. While warm() works between frames, three leaves its own target set.
+  renderer.setRenderTarget(null);
   focusFlip = 1 - focusFlip;
   focusState.value = write.texture;
 
   pipeline.render();
+}
+
+/**
+ * Prepares something for the scene pass before it is shown: shaders, pipelines and textures, in
+ * slices between frames. The mirrors draw to targets of the same format, so they profit too.
+ */
+export function warm(object: Object3D) {
+  const { visible } = object;
+  renderer.setRenderTarget(scenePass.renderTarget);
+  object.visible = true;
+  // The list of work is taken synchronously. Everything after that carries its own state.
+  const done = renderer.compileAsync(object, camera, scene);
+  object.visible = visible;
+  renderer.setRenderTarget(null);
+  return done.finally(() => renderer.setRenderTarget(null));
 }
 
 /** Frame size in pixels, for the lens (pixels per mm of sensor). */

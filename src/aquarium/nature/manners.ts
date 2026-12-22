@@ -59,6 +59,7 @@ export interface Pod {
   level: number;
   depth: number;
   zone: string;
+  kind: string; // species
   home: boolean; // lives at fixed dens instead of moving through the tank
   open: boolean;
 }
@@ -120,20 +121,19 @@ export function homeOf(f: Mind, s: Pod, bed: Bed) {
 // Uneven companies: pairs, threes, now and then one on its own.
 export function joinClan(f: Mind, s: Pod) {
   if (f.manner.mode !== 'waddle' && f.manner.mode !== 'hang') return;
-  const mate = s.members.at(-1);
   const [least, most] = s.home ? [2, 4] : [1, 5];
   const size = (clan: number) => least + floor(unitAt(s.field, 80, clan) * (most - least + 1));
-  f.clan = mate ? mate.clan : 0;
-  const taken = s.members.filter((m) => m.clan === f.clan).length;
-  if (taken >= size(f.clan)) f.clan++;
+  // The first company with room: whoever left makes way for a newcomer.
+  f.clan = 0;
+  while (s.members.filter((m) => m.clan === f.clan).length >= size(f.clan)) f.clan++;
   f.company = size(f.clan);
 }
 
-export function makePod(seed: number, slot: number, zone: string, home: boolean): Pod {
+export function makePod(seed: number, slot: number, kind: string, zone: string, home: boolean): Pod {
   const i = slot % 7;
   const field = seed + 137 * slot;
   return {
-    members: [], count: 0, centre: new Vector3(), zone, field, home, open: false,
+    members: [], count: 0, centre: new Vector3(), kind, zone, field, home, open: false,
     places: Array.from({ length: 4 }, () => new Vector3()),
     place: 0, since: 0, leave: 7 + 16 * unitAt(field, 1), leader: unitAt(field, 2),
     alarm: 11 + 40 * unitAt(field, 3),
@@ -201,7 +201,7 @@ export const roomOf = (f: Mind, s: Pod) =>
   s.home ? 0.3 + 0.2 * Math.cbrt(f.company) : f.manner.spread * (0.42 + 0.48 * Math.cbrt(f.company || s.count));
 
 const probe = new Vector3();
-function scatter(f: Mind, home: Vector3, reach: number, draw: (j: number) => number, bed: Bed, front: Bed) {
+export function scatter(f: Mind, home: Vector3, reach: number, draw: (j: number) => number, bed: Bed, front: Bed) {
   const p = f.position, c = cos(f.yaw), h = -sin(f.yaw);
   // A dense core, a thin edge, and a few that keep well out of it.
   const loose = f.sociable < 0.56 ? 1.75 : 0.62 + 0.9 * (1 - f.sociable);
@@ -232,7 +232,7 @@ function scatter(f: Mind, home: Vector3, reach: number, draw: (j: number) => num
   if (best === -Infinity) f.goal.copy(home);
 }
 
-function begin(f: Mind, act: Act, time: number, seconds: number, urge: number, heed: number) {
+export function begin(f: Mind, act: Act, time: number, seconds: number, urge: number, heed: number) {
   f.act = act;
   f.since = time;
   f.until = time + seconds;

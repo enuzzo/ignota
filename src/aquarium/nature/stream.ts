@@ -3,27 +3,31 @@ import { Group, Vector3, Sphere, Frustum, Matrix4, type Camera } from 'three/web
 import { unitAt } from '../../genome/hash';
 import type { Tier } from '../../render/pacer';
 import type { Tetra } from '../anatomy';
+import { breed } from '../shoal';
 import { SwimClock } from '../fishMotion';
 import { mannerOf } from '../gaits';
 import { night } from './nocturne';
-import { species } from '../school';
+import { levels, species } from '../school';
+import { freshwater, marine } from '../species';
+import { capacity, type Population } from '../population';
+import { plateId } from '../anatomy';
+import { skinReady } from '../specimen';
 import type { Pilot } from '../pilot';
 import type { Bed } from './stone';
-import { attend, decide, homeOf, joinClan, makePod, openPods, podStep, pursue, roomOf, witness, FLEE, PECK, HOVER, REST, TRAVEL, CHASE, STRAY, type Act, type Pod } from './manners';
+import { attend, begin, scatter, decide, homeOf, joinClan, makePod, openPods, podStep, pursue, roomOf, witness, FLEE, PECK, HOVER, REST, TRAVEL, CHASE, STRAY, type Act, type Pod } from './manners';
 import { abs, cos, exp, floor, min, max, sin, sqrt, PI, step } from './field';
 
-const capacity = 300, perPod = 44;
+const perPod = 44;
 const { tanh, atan2, sign } = Math;
 const limit = (x:number,k:number) => min(k,max(-k,x));
 const positive = (x:number) => max(0,x);
 const wrap = (x:number) => atan2(sin(x),cos(x));
 const tau = 2*PI;
 
-function member(seed: number, id: number, strain: ReturnType<typeof species>, kind: Tetra, rank:number, swarm:number, specimen?:Species) {
+function member(seed: number, id: number, strain: Pick<ReturnType<typeof species>,'genome'>, kind: Tetra, rank:number, swarm:number, specimen?:Species, group = new Group()) {
   const r = (j:number) => unitAt(seed + 524,id,j);
   const size = night ? {ember:.35,cardinal:.48,rummy:.57} : {ember:.271,cardinal:.361,rummy:.412};
   const length = (specimen?.size ?? size[kind]) * (.8 + .31*r(0));
-  const group = new Group();
   group.rotation.order = 'YZX';
   group.scale.setScalar(length);
   group.visible = false;
@@ -35,6 +39,8 @@ function member(seed: number, id: number, strain: ReturnType<typeof species>, ki
     act:HOVER as Act, count:0, since:0, until:2.4*r(17), goal:new Vector3(), urge:0, heed:0, gaze:0, glance:3*r(18),
     // Left and right pectoral, median fins, tail fan: see poise().
     fins:[0,0,.4,.5], twitch:3*r(19), organ:0,
+    // Poured in at this time, called away at that one.
+    born:-Infinity, leaving:Infinity,
     clan:-1, company:0, under:.03+.43*r(20)**1.5,
     place:0, adopt:Infinity, mark:-1, fright:Infinity, calm:0, scare:0, wave:0, nod:0, back:0,
     // The engine: effort of the tail, and whether this bout is still pushing.
@@ -117,6 +123,27 @@ function respond(f: Member, n: Member, weight: number) {
   const near = f.length+n.length;
   const pull = weight * (.12+.5*f.heed) * .3 * f.length * tanh(max(0,gap-1.35*near)*2.4) * (f.act===TRAVEL ? .5 : 1);
   f.desire.addScaledVector(delta,pull/gap).addScaledVector(n.velocity,align).addScaledVector(f.velocity,-align);
+}
+
+// Called away: nose up, an unhurried climb, and out through the surface.
+const surfaceLine = 2.46;
+function ascend(f: Member, dt:number, time:number) {
+  const p=f.position, v=f.velocity, L=f.length, t=time-f.leaving;
+  const go=step(0,.9,t), calm=1-exp(-dt*3.4);
+  v.x+=(.22*L*cos(f.yaw)-v.x)*calm; v.z+=(-.22*L*sin(f.yaw)-v.z)*calm;
+  v.y+=(1.45*go-v.y)*calm;
+  f.slip.y=0;
+  p.addScaledVector(v,dt).addScaledVector(f.slip,dt);
+  p.x=limit(p.x,5.7); p.z=limit(p.z,2.26);
+  f.speed=v.length()/L;
+  f.rate*=1-calm; f.command*=1-calm; f.bend*=1-calm; f.curl*=1-calm; f.roll*=1-calm; f.droop*=1-calm;
+  f.pitch+=(.92*go-f.pitch)*calm;
+  f.drive+=(.8-f.drive)*calm;
+  f.scull+=(.2-f.scull)*calm;
+  f.fin+=dt*tau*1.5;
+  f.clock.stroke(dt,1.6+2*go,.35+.25*go);
+  poise(f,dt,time,0,false,3);
+  f.group.rotation.set(f.roll,f.yaw,f.pitch);
 }
 
 function swim(f: Member, bed:Bed, time:number) {
@@ -304,35 +331,193 @@ function poise(f:Member, dt:number, time:number, brake:number, still:boolean, u:
   a[3]+=(min(1,fan)-a[3])*(fan>a[3]?quick:ease);
 }
 
-export function stream(seed: number, kind:Tetra, bed:Bed, front:Bed, specimen?:Species, community:Species[]=[]) {
+interface Strain { id:string; kind:Tetra; model?:Species; batch:ReturnType<typeof species>; ready:boolean }
+/** Compiles what a mesh needs in the passes that will draw it, before it is shown. */
+export type Warm = (mesh:Strain['batch']['mesh']) => Promise<unknown>;
+
+const tetras:readonly string[]=['cardinal','rummy','ember'] satisfies Tetra[];
+const modelOf=(id:string)=>freshwater.find(f=>f.id===id) ?? marine.find(f=>f.id===id);
+/** Whether a tank can hold a species by this name. */
+export const swims=(id:string)=>tetras.includes(id) || !!modelOf(id);
+
+export function stream(seed: number, kind:Tetra, bed:Bed, front:Bed, specimen?:Species, community:Species[]=[], population?:Population, warm?:Warm) {
   const group = new Group();
   // Each species navigates its own lane, but all see one another for
   // separation. Keep individual slots stable when the count changes.
   const core:Tetra[]=[kind,...(['cardinal','rummy','ember'] as const).filter(k=>k!==kind)];
-  const models:(Species|undefined)[]=specimen ? [specimen] :
+  const models:(Species|undefined)[]=population ? [] : specimen ? [specimen] :
     community.length===6 ? community : [undefined,undefined,undefined,...community];
-  const kinds:Tetra[]=models.map((f,i)=>f?'rummy':core[i]);
   const ranks=[0,0,0,1,0,2,0,1,0,0,2,0];
   if(community.length) ranks.push(3,4,0,3,4,5,0,3,0,4,3,0);
-  const numbers=models.map(()=>0);
-  const batches=kinds.map((k,i)=>species(seed,k==='ember'?7:k==='rummy'?6:4,group,k,models[i]));
+  const strains:Strain[]=[];
+  function strain(id:string, whole:boolean) {
+    const model=modelOf(id), kind=(model?'rummy':id) as Tetra;
+    const batch=species(seed,kind==='ember'?7:kind==='rummy'?6:4,group,kind,model,whole);
+    const s:Strain={id,kind,model,batch,ready:whole};
+    strains.push(s);
+    return s;
+  }
+  models.forEach((m,i)=>strain(m?.id ?? core[i],true));
   const pods:Pod[]=[];
+  const pod=(swarm:number,slot:number,s:Strain)=>pods[swarm]??=
+    makePod(seed,slot,s.id,s.model?.zone ?? 'open',mannerOf(s.id,!!night).mode==='waddle');
+  // The slots are fixed for life, so whoever holds an animal keeps a valid one.
+  // A slot is used again only after its fish has left the water.
+  const numbers=strains.map(()=>0);
+  // An empty slot still has a body plan, for whoever asks what kind of animal it is.
+  const idle=population && breed(seed,36,{form:'ribbon',hue:32});
   const fish=Array.from({length:capacity},(_,i)=>{
-    const rank=specimen ? 0 : ranks[i%ranks.length];
+    if(idle) return member(seed,i,{genome:idle},'rummy',-1,0);
+    const rank=specimen ? 0 : ranks[i%ranks.length], s=strains[rank];
     const swarm=rank+models.length*floor(numbers[rank]++/perPod);
-    pods[swarm]??=makePod(seed,swarm,models[rank]?.zone ?? 'open',mannerOf(models[rank]?.id ?? kinds[rank],!!night).mode==='waddle');
-    const f=member(seed,i,batches[rank],kinds[rank],rank,swarm,models[rank]);
-    joinClan(f,pods[swarm]);
-    pods[swarm].members.push(f);
+    const f=member(seed,i,s.batch,s.kind,rank,swarm,s.model);
+    const p=pod(swarm,swarm,s);
+    joinClan(f,p);
+    p.members.push(f);
     return f;
   });
-  const activePods=pods.filter(Boolean);
+  let activePods=pods.filter(Boolean);
+  // Who is in the water, by slot.
+  let roster:Member[]=[];
+  let wanted:Population|undefined, settled=true, pour=0;
+  const freed=new Float64Array(capacity).fill(-Infinity);
+  function enrol(list:Member[]) {
+    roster=list.sort((a,b)=>a.id-b.id);
+    for(const s of activePods) { s.members.length=0; }
+    for(const f of roster) if(f.leaving===Infinity) pods[f.swarm].members.push(f);
+    for(const s of activePods) { s.count=s.members.length; if(wanted&&!s.count) s.open=false; }
+  }
+
+  // A species nobody has seen yet: fetch its skin, build its body a level at
+  // a time and compile it, all before the first fish touches the water.
+  const frame=()=>new Promise<void>(done=>typeof requestAnimationFrame==='function' ? requestAnimationFrame(()=>done()) : done());
+  const preparing=new Map<string,Promise<void>>();
+  function prepare(id:string):Promise<void> {
+    if(!swims(id) || strains.some(s=>s.id===id&&s.ready)) return Promise.resolve();
+    const busy=preparing.get(id);
+    if(busy) return busy;
+    const work=(async()=>{
+      const s=strain(id,false);
+      s.batch.mesh.visible=false;
+      try {
+        await skinReady(plateId(s.batch.genome,s.kind,s.model));
+        for(let i=0;i<levels.length;i++) if(!s.batch.meshes[i]) { await frame(); s.batch.shape(i); }
+        await frame();
+        await warm?.(s.batch.mesh);
+        s.ready=true;
+      } catch(error) {
+        // No skin, no fish. Forget the attempt, so that asking again tries again.
+        group.remove(s.batch.mesh);
+        s.id='';
+        if(wanted) delete wanted[id];
+        console.warn('Species '+id+' could not be prepared',error);
+      } finally { preparing.delete(id); }
+    })();
+    preparing.set(id,work);
+    return work;
+  }
+
+  const present=(id:string)=>roster.filter(f=>f.leaving===Infinity && strains[f.rank].id===id);
+  function admit(s:Strain,poured:boolean) {
+    const free=fish.filter(f=>!roster.includes(f));
+    if(!free.length) return;
+    const slot=free.reduce((a,b)=>freed[b.id]<freed[a.id]?b:a);
+    const rank=strains.indexOf(s);
+    let swarm=pods.findIndex(p=>p && p.members.length<perPod && p.kind===s.id);
+    if(swarm<0) {
+      swarm=pods.length;
+      const key=[...s.id].reduce((n,c)=>(n*31+c.charCodeAt(0))%997,7);
+      pod(swarm,key+5*pods.filter(p=>p?.kind===s.id).length,s);
+      activePods=pods.filter(Boolean);
+    }
+    Object.assign(slot,member(seed,slot.id,s.batch,s.kind,rank,swarm,s.model,slot.group));
+    slot.born=poured?age:-Infinity;
+    joinClan(slot,pods[swarm]);
+    enrol([...roster,slot]);
+  }
+  // Compare who is here with who should be, a little every frame. Nothing is
+  // queued, so the wish may change again while fish are still coming and going.
+  function reconcile(dt:number) {
+    if(!wanted||settled) return;
+    let missing=0;
+    const short:[Strain,number][]=[];
+    for(const id of Object.keys(wanted)) {
+      let lack=wanted[id]-present(id).length;
+      if(lack<=0) continue;
+      // Call back whoever has not reached the surface yet.
+      for(const f of roster) if(lack>0 && f.leaving<Infinity && strains[f.rank].id===id && f.position.y<1.7) {
+        f.leaving=Infinity; f.until=0; lack--;
+      }
+      const s=strains.find(s=>s.id===id&&s.ready);
+      missing+=lack;
+      if(s&&lack>0) short.push([s,lack]);
+    }
+    enrol(roster);
+    if(!missing) { settled=!roster.some(f=>f.leaving<Infinity); pour=0; return; }
+    if(!short.length || roster.length>=capacity) return;
+    pour=min(6,pour+dt*max(7,missing/1.7));
+    while(pour>=1 && short.length && roster.length<capacity) {
+      pour--;
+      const next=short.reduce((a,b)=>b[1]>a[1]?b:a);
+      admit(next[0],true);
+      if(--next[1]<=0) short.splice(short.indexOf(next),1);
+    }
+  }
+  function census():Population {
+    const people:Population={};
+    for(const f of roster) if(f.leaving===Infinity) people[strains[f.rank].id]=(people[strains[f.rank].id]??0)+1;
+    return people;
+  }
+  function stock(next:Population,keep?:unknown):Promise<void> {
+    wanted={};
+    let room=capacity;
+    for(const [id,n] of Object.entries(next)) if(swims(id)) {
+      const k=min(room,max(0,floor(n)||0));
+      if(k) { wanted[id]=k; room-=k; }
+    }
+    settled=false;
+    let turn=0;
+    for(const id of Object.keys(census())) {
+      const here=present(id);
+      // The last to come are the first to go, but never the one being watched.
+      if(keep) here.sort((a,b)=>Number(b===keep)-Number(a===keep)||a.id-b.id);
+      for(const f of here.slice(wanted[id]??0)) f.leaving=age+min(1.4,.045*turn++)*(.6+.8*unitAt(seed+63,f.id));
+    }
+    const gone=new Set(roster.filter(f=>f.leaving<Infinity).map(f=>f.id));
+    for(const f of roster) if(gone.has(f.mark)) { f.mark=-1; f.until=0; }
+    enrol(roster);
+    return Promise.all(Object.keys(wanted).map(prepare)).then(()=>{});
+  }
+  if(population) {
+    for(const id of Object.keys(population)) if(swims(id)) strain(id,true);
+    wanted={...population};
+  }
   const clip = new Matrix4(), frustum = new Frustum(), body = new Sphere();
   const head = new Int16Array(17), next = new Int16Array(capacity);
   const visible:Member[] = [];
   const viewing = new Vector3(0,0,-1);
   const byDepth = (a:Member,b:Member) => b.group.position.dot(viewing)-a.group.position.dot(viewing);
   let age = 0, lod = 2;
+  if(population) for(const s of strains.slice()) for(let i=0;i<(population[s.id]??0);i++) admit(s,false);
+  // Let in from above, over the place where the others are.
+  function arrive(f:Member,s:Pod) {
+    const r=(j:number)=>unitAt(seed+742,f.id,j), p=f.position;
+    const home=homeOf(f,s,bed), room=roomOf(f,s);
+    p.x=limit(home.x+(r(0)+r(1)-1)*(1+1.4*room),5);
+    p.y=surfaceLine-.02;
+    p.z=max(front(p.x,2.1)+.3,min(1.7,home.z+(r(2)-.5)*1.2));
+    f.place=s.place;
+    f.yaw=tau*r(3);
+    f.velocity.set(.4*f.length*cos(f.yaw),-1.1,-.4*f.length*sin(f.yaw));
+    f.pitch=-.5;
+    f.group.rotation.set(0,f.yaw,f.pitch);
+    f.group.scale.setScalar(.001);
+    scatter(f,home,.8*room,j=>r(10+j),bed,front);
+    begin(f,TRAVEL,age,9,f.manner.travel*(.62+.3*r(4)),.3);
+    f.calm=age+6;
+    f.gaze=f.yaw;
+    f.group.visible=true;
+  }
   function spawn(f: Member,s:Pod) {
     const r = (j:number)=>unitAt(seed+741,f.id,j);
     const p = f.group.position;
@@ -370,13 +555,11 @@ export function stream(seed: number, kind:Tetra, bed:Bed, front:Bed, specimen?:S
     f.group.visible = true;
   }
 
-  function advance(dt:number,count:number,large:{group:Group}[],pilot?:Pilot) {
+  function advance(dt:number,large:{group:Group}[],pilot?:Pilot) {
     age += dt;
     head.fill(-1);
-    for (const s of activePods) s.count=0;
-    for (let i=0;i<count;i++){
-      const f=fish[i],p=f.group.position,s=pods[f.swarm];
-      s.count++;
+    for (const f of roster){
+      const p=f.group.position, i=f.id;
       f.hx=cos(f.yaw); f.hz=-sin(f.yaw);
       f.slip.setScalar(0); f.pressure.setScalar(0); f.first=f.second=-1; f.score=f.runnerUp=0;
       const cell = floor(p.x+8);
@@ -384,13 +567,15 @@ export function stream(seed: number, kind:Tetra, bed:Bed, front:Bed, specimen?:S
       next[i]=head[cell];head[cell]=i;
     }
     for(const s of activePods) podStep(s,age,bed,front,activePods);
-    for(let i=0;i<count;i++){
-      const f=fish[i],s=pods[f.swarm];
-      attend(f,s,fish,age,seed,bed,front);
-      if(pursue(f,fish,f.desire,age,dt,seed)) decide(f,s,fish,age,seed,bed,front);
+    for(const f of roster){
+      const s=pods[f.swarm];
+      if(age<f.leaving) attend(f,s,fish,age,seed,bed,front);
+      if(pursue(f,fish,f.desire,age,dt,seed) && age<f.leaving) decide(f,s,fish,age,seed,bed,front);
       if(f.first>=0) respond(f,fish[f.first],.8);
       if(f.second>=0) respond(f,fish[f.second],.45);
       swim(f,bed,age);
+      // The plunge: a poured fish sinks before it finds its fins.
+      f.desire.y-=1.3*positive(1-(age-f.born)/.8);
       for(const a of large) {
         if(!a.group.visible) continue;
         delta.subVectors(f.group.position,a.group.position);
@@ -428,7 +613,7 @@ export function stream(seed: number, kind:Tetra, bed:Bed, front:Bed, specimen?:S
       }
       f.desire.clampLength(0,f.act===FLEE?3:1.29);
     }
-    for(let i=0;i<count;i++) integrate(fish[i],dt,age,pilot);
+    for(const f of roster) if(age<f.leaving || pilot?.controls(f.group)) integrate(f,dt,age,pilot); else ascend(f,dt,age);
   }
 
   function update(dt:number,count:number,tier:Tier,zoom:number,camera?:Camera,large:{group:Group}[]=[],pilot?:Pilot){
@@ -438,22 +623,33 @@ export function stream(seed: number, kind:Tetra, bed:Bed, front:Bed, specimen?:S
       clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
       frustum.setFromProjectionMatrix(clip,camera.coordinateSystem);
     }
-    for (const s of activePods) s.count=0;
-    for (let i=0;i<count;i++) pods[fish[i].swarm].count++;
+    if(wanted) reconcile(dt);
+    else if(count!==roster.length) {
+      enrol(fish.slice(0,count));
+      for (let i=count;i<capacity;i++) fish[i].group.visible = false;
+    }
     openPods(activePods,bed,front);
-    for (let i=0;i<count;i++) if(!fish[i].group.visible) spawn(fish[i],pods[fish[i].swarm]);
-    for (let i=count;i<capacity;i++) fish[i].group.visible = false;
+    for (const f of roster) if(!f.group.visible) (f.born>=0?arrive:spawn)(f,pods[f.swarm]);
     // Resolve short thrust impulses even if a display frame runs long.
     // Geometry and the pose texture still update once per render.
     const steps=max(1,Math.ceil(dt*60-1e-6));
-    for(let i=0;i<steps;i++) advance(dt/steps,count,large,pilot);
-    for(const batch of batches) {
+    for(let i=0;i<steps;i++) advance(dt/steps,large,pilot);
+    let out=false;
+    for(const f of roster) {
+      // Through the surface, in or out, is the only time a fish changes size.
+      const inward=f.born>=0 ? step(0,.5,age-f.born) : 1;
+      const outward=age<f.leaving ? 1 : step(surfaceLine,2.1,f.position.y);
+      f.group.scale.setScalar(max(.001,f.length*inward*outward));
+      if(f.position.y>=surfaceLine && age>f.leaving) { f.group.visible=false; freed[f.id]=age; out=true; }
+    }
+    if(out) enrol(roster.filter(f=>f.group.visible));
+    for(const {batch} of strains) {
       batch.mesh.count=0;
       batch.breath.value.x=age*5.38;
     }
     visible.length=0;
-    for (let i=0;i<count;i++){
-      const f=fish[i],p=f.group.position;
+    for (const f of roster){
+      const p=f.group.position;
       if (pilot?.target===f)continue;
       if(camera) {
         body.center.copy(p);body.radius=f.length*.9;
@@ -464,9 +660,9 @@ export function stream(seed: number, kind:Tetra, bed:Bed, front:Bed, specimen?:S
     visible.sort(byDepth);
     for (const f of visible) {
       const p=f.group.position;
-      const batch=batches[f.rank];
+      const {batch}=strains[f.rank];
       const start = batch.mesh.count++ * batch.poses.stride, a = batch.poses.array;
-      p.toArray(a,start);a[start+3]=f.length;
+      p.toArray(a,start);a[start+3]=f.group.scale.x;
       f.group.quaternion.toArray(a,start+4);
       a[start+8]=f.clock.phase;
       a[start+9]=f.scull;
@@ -482,11 +678,20 @@ export function stream(seed: number, kind:Tetra, bed:Bed, front:Bed, specimen?:S
     }
     const n=visible.length, budget = tier==='high'?56:tier==='medium'?36:21;
     lod = zoom>=3 && n < budget + (lod===0?8:0) ? 0 : zoom>1.53 || n<=2*budget ? 1 : 2;
-    for(const batch of batches) {
+    for(const {batch,ready} of strains) {
+      if(!ready) continue;
       batch.mesh.geometry=batch.meshes[zoom>=4.3&&n<=8&&tier!=='low'?3:lod];
       batch.mesh.visible=batch.mesh.count>0;
       if(batch.mesh.visible) { batch.poses.needsUpdate=true; }
     }
   }
-  return {group,fish,update};
+  return {
+    group,fish,update,
+    /** Who should be in the water from now on. `keep` is an animal that must not be the one to go. */
+    stock,
+    /** Who is in the water, without those already leaving. */
+    census,
+    /** Get a species ready ahead of time, for example when its portrait comes into view. */
+    prepare,
+  };
 }

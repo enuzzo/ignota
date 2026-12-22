@@ -1,5 +1,6 @@
 import type { Species } from './species';
 import {
+  type BufferGeometry,
   Frustum,
   Group,
   InstancedInterleavedBuffer,
@@ -34,15 +35,20 @@ const stride = 14;
 
 // One pose upload per species. The shared attribute layout keeps all
 // three levels in one shader, even during a continuous zoom gesture.
-export function species(seed: number, index: number, group: Group, tetra?: Tetra, specimen?: Species) {
-  const genome = breed(seed, 30 + index, tetra ? { form: 'ribbon', hue: tetra === 'cardinal' ? 195 : 32 } : stock[index]);
+const parents = new Map<string, ReturnType<typeof breed>>();
+export const levels = ['near', 'mid', 'far', 'macro'] as const;
+export function species(seed: number, index: number, group: Group, tetra?: Tetra, specimen?: Species, whole = true) {
+  const key = [seed, index, tetra].join();
+  const genome = parents.get(key) ?? breed(seed, 30 + index, tetra ? { form: 'ribbon', hue: tetra === 'cardinal' ? 195 : 32 } : stock[index]);
+  parents.set(key, genome);
   const breath = uniform(new Vector4());
   const material = fishSkin(genome, attribute('fishPulse', 'vec4'), breath, true, attribute('fishSwim','vec2'), tetra, specimen?.wave, specimen);
   const record = tetra ? 22 : stride;
   const poses = new InstancedInterleavedBuffer(new Float32Array(record * (tetra ? 300 : perSpecies)), record, 1);
-  const densities = tetra?['near','mid','far','macro'] as const:['near','mid','far'] as const;
-  const meshes = densities.map((level) => {
-    const geo = silhouette(genome, level, tetra, specimen);
+  // One level at a time: a species that joins a running tank spreads the work over a few frames.
+  const meshes: BufferGeometry[] = [];
+  function shape(i: number) {
+    const geo = silhouette(genome, levels[i], tetra, specimen);
     geo.setAttribute('fishCentre', new InterleavedBufferAttribute(poses, 4, 0));
     geo.setAttribute('fishRotation', new InterleavedBufferAttribute(poses, 4, 4));
     geo.setAttribute('fishPulse', new InterleavedBufferAttribute(poses, 4, 8));
@@ -51,8 +57,10 @@ export function species(seed: number, index: number, group: Group, tetra?: Tetra
       geo.setAttribute('individual', new InterleavedBufferAttribute(poses,4,12));
       geo.setAttribute('fishFins', new InterleavedBufferAttribute(poses,4,18));
     }
-    return geo;
-  });
+    meshes[i] = geo;
+  }
+  shape(2);
+  if (whole) for (const i of tetra ? [0, 1, 3] : [0, 1]) shape(i);
   // Render bodies back to front before their membranes. The layer
   // below the lateral line can transmit a fraction of the background.
   const body = new MeshBasicNodeMaterial({side:material.side});
@@ -67,7 +75,7 @@ export function species(seed: number, index: number, group: Group, tetra?: Tetra
   mesh.frustumCulled = false;
   mesh.count = 0;
   group.add(mesh);
-  return { genome, mesh, meshes, poses, breath };
+  return { genome, mesh, meshes, poses, breath, shape };
 }
 
 function member(seed: number, id: number, species: ReturnType<typeof breed>) {

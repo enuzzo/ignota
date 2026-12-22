@@ -149,7 +149,26 @@ function swimmer(niche: Niche, index: number, seed: number) {
     if (others) watch(others);
   }
 
+  let leaving = false;
+  function ascend(dt: number) {
+    const k = 1 - exp(-dt * 2.6);
+    velocity.x += (0.2 * length * cos(heading) - velocity.x) * k;
+    velocity.z += (0.2 * length * sin(heading) - velocity.z) * k;
+    velocity.y += (1.45 - velocity.y) * k;
+    pitch += (0.8 - pitch) * k;
+    bank -= bank * k;
+    attitude.set(bank, -heading, pitch);
+    current.addScaledVector(velocity, dt);
+    fish.group.scale.setScalar(max(0.001, length * (1 - ease((current.y - 2) / 0.6))));
+    fish.group.visible = current.y < 2.6;
+    fish.beat(dt, 0.8, 0, velocity.length() / length);
+  }
+
   function step(dt: number, pilot?:Pilot) {
+    if (leaving) {
+      if (fish.group.visible) ascend(dt);
+      return;
+    }
     age += dt;
     if(pilot?.controls(fish.group)) {
       velocity.copy(pilot.velocity);
@@ -235,7 +254,7 @@ function swimmer(niche: Niche, index: number, seed: number) {
     fish.beat(dt, hold ? 0 : min(1, drive + 0.48 * turning), yawRate / maxYaw, velocity.length() / length);
   }
   step(0);
-  return { fish, step, observe, group: fish.group, velocity };
+  return { fish, step, observe, group: fish.group, velocity, dismiss: () => (leaving = true) };
 }
 
 export function makeShoal(seed: number) {
@@ -243,9 +262,18 @@ export function makeShoal(seed: number) {
   const swimmers = shoal.map((n, i) => swimmer(n, i, seed));
   const fish = swimmers.map((s) => s.fish);
   for (const f of fish) group.add(f.group);
+  let dismissed = false;
   return {
     group,
     fish,
+    get dismissed() {
+      return dismissed;
+    },
+    /** Their owner stocks the tank now: they climb out like any other fish. */
+    dismiss() {
+      dismissed = true;
+      for (const s of swimmers) s.dismiss();
+    },
     update(dt: number, others?: { group: Group }[],pilot?:Pilot) {
       for (const s of swimmers) s.observe(swimmers, others);
       for (const s of swimmers) s.step(dt,pilot);

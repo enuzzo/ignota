@@ -35,6 +35,7 @@ export function viewfinder(
     screen = new Vector3();
   let zoom = aspect() < 1 ? height() / 6.8 : 1,
     target = zoom;
+  let seen: Animal | undefined;
   let tracking: Animal | undefined, subject: Plate | undefined, moving: Target | undefined;
   const maximum = () => height() / 0.365;
   const pilot = new Pilot(habitat);
@@ -432,6 +433,9 @@ export function viewfinder(
       return zoom;
     },
     update(dt: number) {
+      // The fish on screen may be taken out of the tank. Then the tank is what is left to see.
+      if (tracking?.group.visible) seen = tracking;
+      else if (tracking && seen === tracking) reset();
       if (pilot.active) return swimmingEye(dt);
       if (orbit.active) {
         // Once the animal fills the view, ease towards the feeding end.

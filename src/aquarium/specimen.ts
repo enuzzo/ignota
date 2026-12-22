@@ -58,7 +58,7 @@ export function measure(plate: Plate, girth: number[]) {
 
 // Pictures load once, while the splash covers the tank. Small screens keep half the
 // linear resolution: there a fish never fills enough pixels to show the difference.
-const pending: Promise<void>[] = [];
+const pending = new Map<string, Promise<unknown>>();
 function picture(id: string, colour: boolean) {
   const map = new Texture();
   map.flipY = false;
@@ -79,14 +79,21 @@ function picture(id: string, colour: boolean) {
       });
       map.needsUpdate = true;
     };
-    pending.push(load());
+    const both = Promise.all([pending.get(id), load()]);
+    both.catch(() => skins.delete(id));
+    pending.set(id, both);
   }
   return texture(map) as N;
 }
 const skins = new Map<string, { pigment: N; relief: N }>();
 export function skinOf(id: string) {
   let skin = skins.get(id);
-  if (!skin) skins.set(id, (skin = { pigment: picture(id, true), relief: picture(id, false) }));
+  if (!skin) {
+    pending.delete(id);
+    skins.set(id, (skin = { pigment: picture(id, true), relief: picture(id, false) }));
+  }
   return skin;
 }
-export const skinsReady = () => Promise.all(pending);
+export const skinsReady = () => Promise.all(pending.values());
+/** One species, for a tank that is already running. A skin that failed is fetched again next time. */
+export const skinReady = (id: string) => pending.get(id);
