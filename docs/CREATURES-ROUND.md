@@ -45,6 +45,22 @@ small commits, rebase first, tell the other tracks when a shared behaviour chang
 5. 60 fps on both renderers. The aquarium fish approved at `b0c408b` do not change.
 6. One SCEGLI page per track, before and after with the slider, clips where the subject is movement.
 
+## Owner's choices on the sea forms, 2026-12-22
+
+Approved as they are: Ammonita, Siphonophora, Radiolaria, Echinus, Frondes (the last two by silence, as the owner asked).
+
+| Family | Choice | Work | Track |
+| --- | --- | --- | --- |
+| Natantia | good, but some forms are odd, "the third, the green one" first | rebuild the weak forms | `sea-form` |
+| Nodus | the knotted ones are very beautiful; seahorses feel forced in Ignota | retire the seahorse, those seeds grow another knotted animal | `sea-form` |
+| Serpula, Corbis, Tuba | approved, but they cannot float | anchored colonies on a rock, ledge or bank, upright or hanging | `sea-form` |
+| Actinia | "stupendous", anchored or floating left to us | anchored in groups; one form may let go and swim, as *Boloceroides* does | `sea-form`, `sea-motion` |
+| Crinoidea | approved, but never anchored | free, carried by the current, arms rowing in turns as feather stars do | `sea-form` (body), `sea-motion` (movement) |
+| Medusae | "stupendous", the movement matters most | bell kinematics from the published laws, as was done for fish | `sea-motion` |
+
+All of this material also goes into the Ignota aquariums, mixed, "magic and crazy": track `tank-light`.
+New tanks are added; the tanks and fish already approved stay as they are.
+
 ## Afterwards: the explainer page
 
 Do not start before the owner has approved the creatures. The model is the "engine" page of Inaudita
