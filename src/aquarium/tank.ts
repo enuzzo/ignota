@@ -20,6 +20,7 @@ import { layoutOf, natural, planted, readStock, saveTank, tankURL } from './cata
 import { garden } from './nature/garden';
 import { stream } from './nature/stream';
 import { feeder } from './feed';
+import { froth } from './froth';
 import { headcount, readPopulation, type Population } from './population';
 import { communityOf, stocking, tetras, type Resident } from './stocking';
 import { inside as underwater, nibble, plop, pour } from './sound';
@@ -126,17 +127,18 @@ export async function aquarium() {
   // Food lies where the fish that look for it can stand.
   let ground = habitat.bed;
   const food = feeder(seed, (x, z) => ground(x, z), flow.at, { land: (x) => plop(x / 6), bite: (x) => nibble(x / 6) });
+  const bubbles = froth(seed, (x) => nibble(x / 6));
   function community(){
     if(nature) {
       ground=nature.terrain;
-      return stream(seed,species,ground,nature.front,chosen,[],people,warm,food);
+      return stream(seed,species,ground,nature.front,chosen,[],people,warm,food,bubbles.tuft);
     }
     if(pelagic) return makeSchool(seed);
     const relief=new Relief();
     for (const geometry of colonies) relief.raster(geometry);
     const front=relief.front();
     ground=(x,z)=>Math.max(rockHeight(x,z),relief.top(x,z));
-    return stream(seed,'rummy',ground,front,chosen,[],people,warm,food);
+    return stream(seed,'rummy',ground,front,chosen,[],people,warm,food,bubbles.tuft);
   }
   const residentGenes = readStock(query);
   const school=life ? { group:life.water, fish:life.drifters as Animal[], update:() => {} } : community();
@@ -165,7 +167,7 @@ export async function aquarium() {
   lamp.value.copy(lighting[light][0]);
   sea.value.copy(lighting[light][1]);
   for (const r of residents) scene.add(r.group);
-  scene.add(shoal.group, school.group, food.mesh);
+  scene.add(shoal.group, school.group, food.mesh, bubbles.mesh);
   const study = (import.meta.env.DEV || import.meta.env.MODE === 'study') && fresh && query.has('hybrid');
   const graft = study ? await import('./grazers/transfer').then(m => m.loadGraft()) : undefined;
   const grazers = nature && planted(layout) ? colony(layout, nature, query, seed, graft) : undefined;
@@ -284,6 +286,7 @@ export async function aquarium() {
     grazers,
     restock: (next) => void restock(next),
     welcome,
+    puff: (r) => bubbles.tuft(r.group.position, r.group.scale.x),
   });
   const ui = controls(
     url,
@@ -375,6 +378,7 @@ export async function aquarium() {
     if (reef) coralDetail(pilot.active ? 25 / camera.projectionMatrix.elements[5] : view.span);
     life?.update(dt, count, pacer.state.tier, camera, open ? undefined : habitat.gap, view.tracking?.group);
     food.update(dt);
+    bubbles.update(dt);
     school.update(dt, count - shoal.fish.length, pacer.state.tier, pilot.active ? 3.6 : view.zoom, camera, large, pilot);
     flow.update(dt, seconds.value, population);
     particles.update(dt, seconds.value, pacer.state.tier);
@@ -440,8 +444,9 @@ export async function aquarium() {
       size: () => renderer.getDrawingBufferSize(new Vector2()).toArray().join('x'),
     },
   });
-  // The first pinch must not wait for its shader.
-  void warm(food.mesh);
+  // The first pinch and the first bubbles must not wait for their shaders.
+  // One after the other: the renderer compiles one list at a time.
+  void warm(food.mesh).then(() => warm(bubbles.mesh));
   stage.classList.add('live');
   reveal();
 }

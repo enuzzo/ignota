@@ -16,6 +16,7 @@ import type { Pilot } from '../pilot';
 import type { Bed } from './stone';
 import { again, appetite, drop, hunt, mouthOf, sense, tell } from './appetite';
 import type { Food } from '../feed';
+import type { Froth } from '../froth';
 import { attend, begin, scatter, decide, homeOf, joinClan, makePod, openPods, podStep, pursue, roomOf, witness, FEED, FLEE, PECK, HOVER, REST, TRAVEL, CHASE, STRAY, type Act, type Pod } from './manners';
 import { abs, cos, exp, floor, min, max, sin, sqrt, PI, step } from './field';
 
@@ -41,8 +42,8 @@ function member(seed: number, id: number, strain: Pick<ReturnType<typeof species
     act:HOVER as Act, count:0, since:0, until:2.4*r(17), goal:new Vector3(), urge:0, heed:0, gaze:0, glance:3*r(18),
     // Left and right pectoral, median fins, tail fan: see poise().
     fins:[0,0,.4,.5], twitch:3*r(19), organ:0,
-    // Poured in at this time, called away at that one.
-    born:-Infinity, leaving:Infinity,
+    // Came at this time, called away at that one, and for how long it has been going.
+    born:-Infinity, leaving:Infinity, gone:0,
     ...appetite, hunger:.72+.28*r(21), roof:0,
     clan:-1, company:0, under:.03+.43*r(20)**1.5,
     place:0, adopt:Infinity, mark:-1, fright:Infinity, calm:0, scare:0, wave:0, nod:0, back:0,
@@ -131,25 +132,19 @@ function respond(f: Member, n: Member, weight: number) {
   f.desire.addScaledVector(delta,pull/gap).addScaledVector(n.velocity,align).addScaledVector(f.velocity,-align);
 }
 
-// Called away: nose up, an unhurried climb, and out through the surface.
-const surfaceLine = 2.46;
-function ascend(f: Member, dt:number, time:number) {
-  const p=f.position, v=f.velocity, L=f.length, t=time-f.leaving;
-  const go=step(0,.9,t), calm=1-exp(-dt*3.4);
-  v.x+=(.22*L*cos(f.yaw)-v.x)*calm; v.z+=(-.22*L*sin(f.yaw)-v.z)*calm;
-  v.y+=(1.45*go-v.y)*calm;
+// Called away: it comes to rest where it is, and is bubbles before it has.
+const fading = .34;
+function dissolve(f: Member, dt:number, time:number) {
+  const calm=1-exp(-dt*5);
+  f.gone+=dt;
+  f.velocity.multiplyScalar(1-calm);
   f.slip.y=0;
-  p.addScaledVector(v,dt).addScaledVector(f.slip,dt);
-  p.x=limit(p.x,5.7); p.z=limit(p.z,2.26);
-  f.speed=v.length()/L;
-  f.rate*=1-calm; f.command*=1-calm; f.bend*=1-calm; f.curl*=1-calm; f.roll*=1-calm; f.droop*=1-calm;
-  f.pitch+=(.92*go-f.pitch)*calm;
-  f.drive+=(.8-f.drive)*calm;
-  f.scull+=(.2-f.scull)*calm;
+  f.position.addScaledVector(f.velocity,dt);
+  f.speed=f.velocity.length()/f.length;
+  f.rate*=1-calm; f.command*=1-calm; f.bend*=1-calm; f.curl*=1-calm;
   f.fin+=dt*tau*1.5;
-  f.clock.stroke(dt,1.6+2*go,.35+.25*go);
+  f.clock.stroke(dt,1.6,.3);
   poise(f,dt,time,0,false,3);
-  f.group.rotation.set(f.roll,f.yaw,f.pitch);
 }
 
 function swim(f: Member, bed:Bed, time:number) {
@@ -350,7 +345,7 @@ const modelOf=(id:string)=>freshwater.find(f=>f.id===id) ?? marine.find(f=>f.id=
 /** Whether a tank can hold a species by this name. */
 export const swims=(id:string)=>tetras.includes(id) || !!modelOf(id);
 
-export function stream(seed: number, kind:Tetra, bed:Bed, front:Bed, specimen?:Species, community:Species[]=[], population?:Population, warm?:Warm, food?:Food) {
+export function stream(seed: number, kind:Tetra, bed:Bed, front:Bed, specimen?:Species, community:Species[]=[], population?:Population, warm?:Warm, food?:Food, tuft?:Froth['tuft']) {
   const group = new Group();
   // Each species navigates its own lane, but all see one another for
   // separation. Keep individual slots stable when the count changes.
@@ -446,7 +441,7 @@ export function stream(seed: number, kind:Tetra, bed:Bed, front:Bed, specimen?:S
   }
 
   const present=(id:string)=>roster.filter(f=>f.leaving===Infinity && strains[f.rank].id===id);
-  function admit(s:Strain,poured:boolean) {
+  function admit(s:Strain,live:boolean) {
     const free=fish.filter(f=>!roster.includes(f));
     if(!free.length) return;
     const slot=free.reduce((a,b)=>freed[b.id]<freed[a.id]?b:a);
@@ -459,7 +454,7 @@ export function stream(seed: number, kind:Tetra, bed:Bed, front:Bed, specimen?:S
       activePods=pods.filter(Boolean);
     }
     Object.assign(slot,member(seed,slot.id,s.batch,s.kind,rank,swarm,s.model,slot.group));
-    slot.born=poured?age:-Infinity;
+    slot.born=live?age:-Infinity;
     joinClan(slot,pods[swarm]);
     enrol([...roster,slot]);
   }
@@ -472,8 +467,8 @@ export function stream(seed: number, kind:Tetra, bed:Bed, front:Bed, specimen?:S
     for(const id of Object.keys(wanted)) {
       let lack=wanted[id]-present(id).length;
       if(lack<=0) continue;
-      // Call back whoever has not reached the surface yet.
-      for(const f of roster) if(lack>0 && f.leaving<Infinity && strains[f.rank].id===id && f.position.y<1.7) {
+      // Call back whoever has not begun to go.
+      for(const f of roster) if(lack>0 && f.leaving<Infinity && strains[f.rank].id===id && !f.gone) {
         f.leaving=Infinity; f.until=0; lack--;
       }
       const s=lineOf(id);
@@ -528,24 +523,32 @@ export function stream(seed: number, kind:Tetra, bed:Bed, front:Bed, specimen?:S
   const byDepth = (a:Member,b:Member) => b.group.position.dot(viewing)-a.group.position.dot(viewing);
   let age = 0, lod = 2, tick = 0;
   if(population) for(const id of new Set(strains.map(s=>s.id))) for(let i=0;i<(population[id]??0);i++) admit(lineOf(id)!,false);
-  // Let in from above, over the place where the others are.
+  // Born from bubbles anywhere in the water its kind swims in, then off to the others.
+  let births=0;
   function arrive(f:Member,s:Pod) {
-    const r=(j:number)=>unitAt(seed+742,f.id,j), p=f.position;
-    const home=homeOf(f,s,bed), room=roomOf(f,s);
-    p.x=limit(home.x+(r(0)+r(1)-1)*(1+1.4*room),5);
-    p.y=surfaceLine-.02;
-    p.z=max(front(p.x,2.1)+.3,min(1.7,home.z+(r(2)-.5)*1.2));
+    const n=births++, r=(j:number)=>unitAt(seed+742,n,j), p=f.position;
+    const home=homeOf(f,s,bed).clone(), room=roomOf(f,s);
+    const low=f.zone==='bottom'||f.zone==='graze';
+    p.copy(home);
+    for(let k=0;k<16;k++) {
+      const x=10*(r(40+3*k)-.5), z=low ? 1+r(41+3*k) : -1.3+3.1*r(41+3*k), floor=bed(x,z);
+      const y=low ? floor+.2+.3*r(42+3*k) : f.zone==='surface' ? 2.235-f.under : home.y+(r(42+3*k)-.5)*1.9;
+      if(y>2.04 && f.zone!=='surface' || y<floor+.3*f.length+.15 || z<front(x,y)+.1) continue;
+      p.set(x,y,z);
+      break;
+    }
     f.place=s.place;
     f.yaw=tau*r(3);
-    f.velocity.set(.4*f.length*cos(f.yaw),-1.1,-.4*f.length*sin(f.yaw));
-    f.pitch=-.5;
-    f.group.rotation.set(0,f.yaw,f.pitch);
+    f.velocity.set(.3*f.length*cos(f.yaw),0,-.3*f.length*sin(f.yaw));
+    f.pitch=0;
+    f.group.rotation.set(0,f.yaw,0);
     f.group.scale.setScalar(.001);
     scatter(f,home,.8*room,j=>r(10+j),bed,front);
     begin(f,TRAVEL,age,9,f.manner.travel*(.62+.3*r(4)),.3);
     f.calm=age+6;
     f.gaze=f.yaw;
     f.group.visible=true;
+    tuft?.(p,f.length,f.yaw);
   }
   function spawn(f: Member,s:Pod) {
     const r = (j:number)=>unitAt(seed+741,f.id,j);
@@ -609,8 +612,6 @@ export function stream(seed: number, kind:Tetra, bed:Bed, front:Bed, specimen?:S
       if(f.first>=0) respond(f,fish[f.first],.8);
       if(f.second>=0) respond(f,fish[f.second],.45);
       swim(f,bed,age);
-      // The plunge: a poured fish sinks before it finds its fins.
-      f.desire.y-=1.3*positive(1-(age-f.born)/.8);
       for(const a of large) {
         if(!a.group.visible) continue;
         delta.subVectors(f.group.position,a.group.position);
@@ -655,7 +656,10 @@ export function stream(seed: number, kind:Tetra, bed:Bed, front:Bed, specimen?:S
       mouthOf(f,delta);
       for(const m of food.flakes) if(m.position.distanceTo(delta)<.12*f.length+m.size) food.take(m,delta);
     }
-    for(const f of roster) if(age<f.leaving || pilot?.controls(f.group)) integrate(f,dt,age,pilot); else ascend(f,dt,age);
+    for(const f of roster) if(age<f.leaving || pilot?.controls(f.group)) integrate(f,dt,age,pilot); else {
+      if(!f.gone) tuft?.(f.position,f.length,f.yaw,f.pitch);
+      dissolve(f,dt,age);
+    }
   }
 
   function update(dt:number,count:number,tier:Tier,zoom:number,camera?:Camera,large:{group:Group}[]=[],pilot?:Pilot){
@@ -678,11 +682,11 @@ export function stream(seed: number, kind:Tetra, bed:Bed, front:Bed, specimen?:S
     for(let i=0;i<steps;i++) advance(dt/steps,large,pilot);
     let out=false;
     for(const f of roster) {
-      // Through the surface, in or out, is the only time a fish changes size.
-      const inward=f.born>=0 ? step(0,.5,age-f.born) : 1;
-      const outward=age<f.leaving ? 1 : step(surfaceLine,2.1,f.position.y);
+      // Out of its bubbles or into them is the only time a fish changes size.
+      const inward=f.born>=0 ? step(.12,.62,age-f.born) : 1;
+      const outward=step(fading,.04,f.gone);
       f.group.scale.setScalar(max(.001,f.length*inward*outward));
-      if(f.position.y>=surfaceLine && age>f.leaving) { f.group.visible=false; freed[f.id]=age; out=true; }
+      if(f.gone>=fading) { f.group.visible=false; freed[f.id]=age; out=true; }
     }
     if(out) enrol(roster.filter(f=>f.group.visible));
     for(const {batch} of strains) {

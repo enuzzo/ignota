@@ -58,8 +58,10 @@ export function stocking(options: {
   restock: (fish: Population) => void;
   /** Brings a new animal of the studio into the tank. */
   welcome: (g: Genome) => Resident;
+  /** Shows that one of them comes or goes. */
+  puff: (r: Resident) => void;
 }) {
-  const { query, residents, drifters, grazers, restock, welcome } = options;
+  const { query, residents, drifters, grazers, restock, welcome, puff } = options;
   const layout = layoutOf(query), alien = query.has('alien');
   let now: Population = { ...options.swimmers };
   const seedOf = (d: Drifter) => toHash(d.genome).slice(1);
@@ -120,6 +122,7 @@ export function stocking(options: {
     for (const key of staying) if (!residents.some((r) => keyOf(r.genome) === key)) welcome(genomeOf(key)!);
     for (const r of residents) {
       r.absent = !staying.includes(keyOf(r.genome));
+      if (r.group.visible === r.absent) puff(r);
       r.group.visible = !r.absent;
     }
     query.set('stock', staying.map((key) => key.slice(1)).join(','));

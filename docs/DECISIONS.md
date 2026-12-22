@@ -926,3 +926,8 @@ archive checksum. Any scan failure or finding stops the deployment.
 - Cost, 152 fish in the reef, uncapped, tier high at 1280 x 800, chromis, anthias and fairy against these three, four
   alternating runs each on a busy Mac: median frame 3.2 to 4.0 against 3.5 to 3.9 ms on WebGPU, 4.5 to 5.0 against
   4.0 to 4.3 on WebGL2.
+
+### 2026-12-23 | Fish come and go as bubbles
+
+- The owner found the climb through the surface surreal, bottom fish included, and asked for bubbles: a fish turns into a tuft where it is, and the bubbles climb and burst at the surface. New fish are born from a tuft at a random place in the water their kind swims in, no longer poured in from above. This replaces the climb and the pour of 2026-12-22.
+- The bubbles (`src/aquarium/froth.ts`) are one batch of at most 1500, lit like the oxygen pearls of the moss. With hundreds of fish leaving at once each gets fewer, so the cost has a ceiling.

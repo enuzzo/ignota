@@ -23,6 +23,37 @@ import type { N } from '../../tsl';
 import { current, sproutMotion } from '../current';
 import { lamp, seconds } from '../light';
 
+/** Air under water: how a bubble is lit, whoever moves it. */
+export function gas(material: MeshBasicNodeMaterial) {
+  // At a water-air boundary the reflective annulus begins at about
+  // three quarters of the projected radius. Keep the centre transmissive.
+  const n: N = normalWorld;
+  const ray: N = normalize((positionWorld as N).sub(cameraPosition));
+  const incident = n.dot(ray).negate().clamp(0, 1);
+  const outside = smoothstep(0.579, 0.727, incident).oneMinus();
+  const rim = incident.oneMinus().pow(6);
+  const spec: N = reflect(ray, n);
+  const lampImage = spec
+    .dot(vec3(-0.345, 0.912, 0.22))
+    .max(0)
+    .pow(23);
+  const glint = spec
+    .dot(vec3(0.29, 0.922, -0.257))
+    .max(0)
+    .pow(37);
+  const flare = lampImage.add(glint);
+  const horizon = smoothstep(-0.24, 0.44, spec.y);
+  const water = mix(vec3(0.011, 0.033, 0.012), vec3(0.726, 0.93, 0.903), horizon);
+  const inverted = smoothstep(0.72, 0.93, incident).mul(smoothstep(-0.48, 0.05, n.y).oneMinus());
+  material.colorNode = water
+    .mul(outside.mul(0.72).add(0.066))
+    .add(flare.mul(2.06))
+    .add(rim.mul(0.69))
+    .add(inverted.mul(0.36))
+    .mul(lamp);
+  material.opacityNode = outside.mul(0.77).add(0.12).add(inverted.mul(0.49)).add(flare.mul(2.77)).min(0.99);
+}
+
 // Attached gas beads share the motion of the supporting thallus. A few
 // tips have a clear path to the surface. Those bubbles grow, break free
 // and lose their tether velocity as the vertical current takes over.
@@ -61,33 +92,7 @@ export function pearls(records: number[]) {
     .add((positionGeometry as N).mul(scale))
     .add(vec3(0, scale.mul(0.73), 0));
 
-  // At a water-air boundary the reflective annulus begins at about
-  // three quarters of the projected radius. Keep the centre transmissive.
-  const n: N = normalWorld;
-  const ray: N = normalize((positionWorld as N).sub(cameraPosition));
-  const incident = n.dot(ray).negate().clamp(0, 1);
-  const outside = smoothstep(0.579, 0.727, incident).oneMinus();
-  const rim = incident.oneMinus().pow(6);
-  const spec: N = reflect(ray, n);
-  const lampImage = spec
-    .dot(vec3(-0.345, 0.912, 0.22))
-    .max(0)
-    .pow(23);
-  const glint = spec
-    .dot(vec3(0.29, 0.922, -0.257))
-    .max(0)
-    .pow(37);
-  const flare = lampImage.add(glint);
-  const horizon = smoothstep(-0.24, 0.44, spec.y);
-  const water = mix(vec3(0.011, 0.033, 0.012), vec3(0.726, 0.93, 0.903), horizon);
-  const inverted = smoothstep(0.72, 0.93, incident).mul(smoothstep(-0.48, 0.05, n.y).oneMinus());
-  material.colorNode = water
-    .mul(outside.mul(0.72).add(0.066))
-    .add(flare.mul(2.06))
-    .add(rim.mul(0.69))
-    .add(inverted.mul(0.36))
-    .mul(lamp);
-  material.opacityNode = outside.mul(0.77).add(0.12).add(inverted.mul(0.49)).add(flare.mul(2.77)).min(0.99);
+  gas(material);
   const mesh = new Mesh(shape, material);
   mesh.frustumCulled = false;
   mesh.count = records.length / 12;
