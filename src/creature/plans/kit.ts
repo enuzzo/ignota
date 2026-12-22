@@ -133,16 +133,19 @@ export function thicket(stems: Stem[], o: {
   /** Let the stems shade the parts near them: worth it for a few dozen thick ones. */
   solid?: boolean;
 }): Part {
-  const m = o.rows + 3, R = stems.length * m - 1, F: number[] = [], [ox, oy] = o.oval ?? [1, 1], balls: number[] = [];
+  const m = o.rows + 3, R = stems.length * m - 1, F: number[] = [], run: number[] = [], [ox, oy] = o.oval ?? [1, 1], balls: number[] = [];
   const p = new Vector3(), t = new Vector3(), y = new Vector3();
   const place = (j: number) => { const q = clamp01((j - 1) / o.rows); return o.spread ? o.spread(q) : q; };
   stems.forEach((s, k) => {
+    let far = 0;
     const via = s.via ?? s.from.clone().lerp(s.to, 0.5), x = s.dorsal ? s.dorsal.clone() : basis(t.subVectors(via, s.from).normalize())[0].clone();
     for (let j = 0; j < m; j++) {
       const q = place(j), w = 1 - q;
       p.copy(s.from).multiplyScalar(w * w).addScaledVector(via, 2 * q * w).addScaledVector(s.to, q * q);
       t.subVectors(via, s.from).multiplyScalar(w).addScaledVector(s.to, q).addScaledVector(via, -q).normalize();
       x.addScaledVector(t, -x.dot(t)).normalize(); y.crossVectors(t, x);
+      if (j > 0) far += Math.hypot(p.x - F[F.length - 10], p.y - F[F.length - 9], p.z - F[F.length - 8]);
+      run.push(far);
       F.push(p.x, p.y, p.z, x.x, x.y, x.z, y.x, y.y, y.z, j === 0 || j === m - 1 ? 0 : s.r * o.r(q, k));
       if (o.solid && j > 1 && j % 2 === 0 && j < m - 1) balls.push(p.x, p.y, p.z, s.r * o.r(q, k));
     }
@@ -164,6 +167,7 @@ export function thicket(stems: Stem[], o: {
     },
   });
   RUNS.add(part);
+  part.hold = (u, out) => { const i = row(u), s = stems[Math.floor(i / m)].from; out[0] = s.x; out[1] = s.y; out[2] = s.z; out[3] = run[i]; out[4] = Math.floor(i / m); };
   return part;
 }
 /** Parts whose rows are stations of many stems: their number is not a matter of taste. */
@@ -285,7 +289,7 @@ export function trails(stems: Stem[], o: { rows?: number; sides?: number; oval?:
 /** A frilled band: two wings that ripple more towards their edges (an oral arm, a curtain of gonads). */
 export function ruffle(o: { points: Vector3[]; width(u: number): number; folds: number; deep?: number; fold?: number; dorsal?: Vector3; phase?: number; rows?: number; sway?: number; paint(u: number, edge: number, p: Paint): void }): Sweep {
   const ph = o.phase ?? 0, deep = o.deep ?? 0.5, V = o.fold ?? 0.35;
-  return sweep({
+  const band = sweep({
     points: o.points, rows: o.rows ?? 96, sides: 14, dorsal: o.dorsal, spread: 'even', balls: 8, radius: (u) => o.width(u) * 0.4 + 1e-3,
     section: (u, a, w) => {
       const W = o.width(u) * ease(0, 0.02, u) * ease(1, 0.97, u), x = Math.cos(a), e = Math.abs(x), k = deep * e ** 1.6 * W, f = o.folds * TAU * u + ph + (x > 0 ? 0 : 1.9);
@@ -293,6 +297,9 @@ export function ruffle(o: { points: Vector3[]; width(u: number): number; folds: 
     },
     paint: (u, a, _s, p) => { const s = (o.sway ?? 0.06) * u; p.thin = 0.75; p.fx = s * Math.cos(ph); p.fz = s * Math.sin(ph); p.phase = ph - u * 6; o.paint(u, Math.abs(Math.cos(a)), p); },
   });
+  const from = o.points[0];
+  band.hold = (u, out) => { out[0] = from.x; out[1] = from.y; out[2] = from.z; out[3] = u * band.length; };
+  return band;
 }
 
 /** Turns finished parts together about a horizontal axis, to show a flat animal's face. */
@@ -307,5 +314,21 @@ export function tilted(parts: Part[], angle: number, axis = new Vector3(1, 0, 0)
     part.sample = (u, a, s) => { sample(u, a, s); turnBy(s, [['px', 'py', 'pz'], ['nx', 'ny', 'nz'], ['cx', 'cy', 'cz'], ['tx', 'ty', 'tz'], ['ax', 'ay', 'az']]); return s; };
     part.sd = (x, y, z) => { v.set(x, y, z).applyAxisAngle(axis, -angle); return sd(v.x, v.y, v.z); };
     const b = part.bound; if (b) { v.set(b.x, b.y, b.z).applyAxisAngle(axis, angle); part.bound = { x: v.x, y: v.y, z: v.z, r: b.r }; }
+  }
+}
+
+/** Where the arm at u of a part is joined (x, y, z), and its set (1, 2, 3) plus the place along it. */
+export type Grip = (u: number, out: number[]) => void;
+export const held = (from: Vector3, set: number, t: number, out: number[]) => { out[0] = from.x; out[1] = from.y; out[2] = from.z; out[3] = set + 0.98 * clamp01(t); };
+
+/** Tells the mesh which arm every point belongs to, for motion/arms.ts. Parts without a grip are the body. */
+export function oared(parts: Part[], grips: Map<Part, Grip>): void {
+  const q = [0, 0, 0, 0];
+  for (const part of parts) {
+    const { site, sample } = part, hold = grips.get(part);
+    const tie = (u: number, s: SurfaceSample) => { s.g = 0; if (hold) { hold(u, q); s.cx = q[0]; s.cy = q[1]; s.cz = q[2]; s.g = q[3]; } };
+    part.ownG = true;
+    part.site = (u, a, s) => { site!(u, a, s); tie(u, s); };
+    part.sample = (u, a, s) => { sample(u, a, s); tie(u, s); return s; };
   }
 }

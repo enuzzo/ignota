@@ -1,7 +1,7 @@
 import { Vector3 } from 'three/webgpu';
 import type { Genome } from '../../genome/genome';
 import { unitAt } from '../../genome/hash';
-import { Body, type Paint, type Part } from '../parts';
+import { Body, type Paint, type Part, type SurfaceSample } from '../parts';
 import type { TissueSpec } from '../tissue';
 import { BARE, bare, blooms, bump, clamp01, curve, dyed, ease, lerp, limb, ruffle, thicket, trails, turned, turnTo, type Dye, type Seat, type Stem } from './kit';
 import { TAU, V } from './shared';
@@ -263,16 +263,59 @@ function upside({ P, U, parts, H }: Make): Made {
   return { R, flip: true, tissue: { soft: 'mantle', scale: 0.35, print: 0.1, stain: 0.45, clear: 0.35, relief: 1, rate: 0.9 } };
 }
 
+/**
+ * How each kind swims (motion/bell.ts): diameter of the living animal (cm), the shelf inside the
+ * lip that hydromedusae and box jellies have, how limp its threads are, and whether its arms hang
+ * from the middle of the bell. Rowing or jetting follows from the build itself.
+ */
+const SWIM: Record<Form, { cm: number; velum?: number; limp: number; hub?: boolean }> = {
+  crown: { cm: 12, limp: 0.6 }, nettle: { cm: 15, limp: 1 }, box: { cm: 8, velum: 1, limp: 0.9 },
+  crystal: { cm: 7, velum: 0.6, limp: 0.9 }, moon: { cm: 14, limp: 0.9 }, egg: { cm: 18, limp: 0.45, hub: true },
+  plate: { cm: 8, velum: 0.5, limp: 0.4 }, hat: { cm: 7, velum: 0.6, limp: 0.7 }, upside: { cm: 14, limp: 0.5, hub: true },
+};
+
+/**
+ * Tells the mesh where on the bell every point hangs from (`centre`) and how far along its organ it
+ * is, in bell radii (`g`). The umbrella, the last part, and what lies inside it hang from themselves;
+ * the edge of its inner wall is the velum.
+ */
+function moor(parts: Part[], R: number, H: number, hub = false): void {
+  const up = Math.sign(H), tall = Math.abs(H), q = [0, 0, 0, 0], p = [0, 0, 0];
+  // The place of the bell nearest to a point outside it; arms of a rhizostome all go to the middle.
+  const seat = (x: number, y: number, z: number, s: SurfaceSample, far: number) => {
+    const r = Math.hypot(x, z), most = (hub ? 0.2 : 1) * R, k = r > most ? most / r : 1, low = (hub ? 0.55 : 1) * tall;
+    s.cx = x * k; s.cz = z * k; s.cy = -up * Math.min(Math.max(-y * up, -0.1 * tall), low);
+    s.g = (Math.hypot(x - s.cx, y - s.cy, z - s.cz) + far) / R;
+  };
+  parts.forEach((part, i) => {
+    const { site, sample } = part;
+    part.at!(1, 0, p);
+    const outside = Math.abs(p[1]) > tall * 1.02 || Math.hypot(p[0], p[2]) > R * 1.02;
+    const skin = i === parts.length - 1;
+    const thread = part.hold && (outside || !('frame' in part)), limb = !skin && !part.hold && 'frame' in part;
+    const tie = (u: number, a: number, s: SurfaceSample) => {
+      if (thread) { part.hold!(u, q); seat(q[0], q[1], q[2], s, q[3]); }
+      else if (limb) seat(s.cx, s.cy, s.cz, s, 0);
+      else { part.at!(u, a, p); s.cx = p[0]; s.cy = p[1]; s.cz = p[2]; s.g = skin && u > 0.6 ? -bump((u - 0.6) / 0.4 - 0.08, 0.07) * ease(0.6, 0.615, u) : 0; }
+    };
+    part.ownG = true;
+    part.site = (u, a, s) => { site!(u, a, s); tie(u, a, s); };
+    part.sample = (u, a, s) => { sample(u, a, s); tie(u, a, s); return s; };
+  });
+}
+
 const MAKE: Record<Form, (m: Make) => Made> = { crown, nettle, box, crystal, moon, egg, plate, hat, upside };
 
 export function medusa(genome: Genome, pk: number): Plan {
   const U = (i: number, j = 0) => unitAt(pk, 1400 + i, j), form = FORMS[Math.floor(U(0) * FORMS.length)], parts: Part[] = [], P = genome.plan;
-  const H = (1 + 0.5 * P.size) * (0.5 + 0.5 * P.tall), made = MAKE[form]({ P, U: (i, j) => U(10 + i, j), parts, H }), flip = made.flip ? -1 : 1;
+  const H = (1 + 0.5 * P.size) * (0.5 + 0.5 * P.tall), made = MAKE[form]({ P, U: (i, j) => U(10 + i, j), parts, H }), flip = made.flip ? -1 : 1, { cm, velum, limp, hub } = SWIM[form];
+  moor(parts, made.R, H * flip, hub);
   // The name of a seed still follows the draw that once told smooth bells from coated ones.
   const named = unitAt(pk, 5, 0) < 0.4 ? 'medusa (smooth)' : 'medusa';
   return {
     kind: 'bell', mode: made.flip ? 'drift' : 'jet', body: new Body(parts, { origin: V(0, 0, 0), dir: V(0, -flip, 0), length: H * 2 }), zones: BARE, zoneAt: bare, rings: [], frills: [], budget: 200, room: false,
-    motion: { axis: [0, 1, 0], bell: { rim: made.R * flip, waves: 4 + Math.floor(unitAt(pk, 4, 2) * 5), amp: 0.012 * made.R } },
+    // Young and grown animals of a kind: the small ones beat faster.
+    motion: { bell: { radius: made.R, height: H * flip, cm: cm * (0.6 + 0.8 * P.size), velum, limp, swims: !made.flip, seed: pk } },
     family: `${named} ${form}`, oddity: form, tissue: { ...made.tissue, dye: dyed(DYES[form], U(1), [U(2), U(3)], 0.2) },
   };
 }

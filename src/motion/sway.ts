@@ -1,7 +1,9 @@
 import { Vector3, Vector4 } from 'three/webgpu';
-import { Fn, If, abs, atan, attribute, pow, cos, cross, dot, exp, float, fract, max, min, normalize, select, sign, sin, smoothstep, sqrt, step, uniform, uniformArray, vec3 } from 'three/tsl';
+import { Fn, If, abs, atan, attribute, pow, cos, cross, dot, exp, float, fract, max, min, normalize, select, sin, smoothstep, sqrt, step, uniform, uniformArray, vec3 } from 'three/tsl';
 import { fieldNode } from './field';
 import type { N } from '../tsl';
+import { armPoint, type ArmsSpec } from './arms';
+import { bellPoint, type BellSpec } from './bell';
 import { fanMotion } from './veil';
 
 /**
@@ -28,8 +30,8 @@ export const sway = {
   pulse: uniform(new Vector4(0, 0, 0.5, 0.78)),
   /** Velata: mantle, middle and tip contraction, enabled. */
   veil: uniform(new Vector4(0, 0, 0, 0)),
-  /** Current gain, rotational drag per unit, inverse bell height, steering phase. */
-  response: uniform(new Vector4(0, 0, 1, 0)),
+  /** Current gain, rotational drag per unit. */
+  response: uniform(new Vector4(0, 0, 0, 0)),
   /** Water moving past the body, creature space, world units per second. */
   flow: uniform(new Vector3()),
   /** Last touch: point in creature space, and (age in seconds, strength). */
@@ -57,8 +59,17 @@ export const sway = {
   surge: uniform(new Vector4(0, 0, 0, 0)),
   /** Feeding: (period s, depth, unused, unused). */
   feed: uniform(new Vector4(30, 0, 0, 0)),
-  /** Bell: (on, rim radius, waves round the margin, margin amplitude). */
-  bell: uniform(new Vector4(0, 1, 8, 0)),
+  /** The bell of a medusa (bell.ts): its build, its lip, its beat and the water behind it. */
+  bell: uniform(0),
+  bellShape: uniform(new Vector4(1, 1, 0, 0)),
+  bellLip: uniform(new Vector4(0.3, 0.4, 1, 0)),
+  bellBeat: uniform(new Vector4()),
+  bellWake: uniform(new Vector4()),
+  /** Arms that row in turns (arms.ts); the axis carries the switch in w. */
+  armsAxis: uniform(new Vector4(0, 1, 0, 0)),
+  armsHeart: uniform(new Vector4()),
+  armsBeat: uniform(new Vector4(0, 0, 0.33, 0.33)),
+  armsRest: uniform(new Vector4(0, 0, 0, 3)),
   /** Coil breathing: (axis xyz, amplitude rad) and (point on the axis xyz, rad/s). */
   coil: uniform(new Vector4(0, 1, 0, 0)),
   coilAt: uniform(new Vector4(0, 0, 0, 0)),
@@ -86,8 +97,10 @@ export interface MotionSpec {
   beat?: { rate: number; around: number; along: number; amp: number; power: number };
   /** Surge: horizontal direction (radians), amplitude, wave period s; feeding period s and depth. */
   surge?: { angle: number; amp: number; period: number; feed: number; depth: number };
-  /** Bell pulse with a margin wave: rim radius, waves round the margin, margin amplitude. */
-  bell?: { rim: number; waves: number; amp: number };
+  /** The bell of a medusa. */
+  bell?: BellSpec;
+  /** Arms that row in turns, of an animal that drifts. */
+  arms?: ArmsSpec;
   /** Coil breathing: axis, a point on it, amplitude rad at the far end, period s. */
   coil?: { axis: [number, number, number]; at: [number, number, number]; amp: number; period: number };
   /** Tendril curl: amplitude rad at the tip, period s, waves round the y axis, waves per unit out. */
@@ -105,8 +118,8 @@ export function setMotion(spec: MotionSpec = {}) {
   const s = spec.surge;
   sway.surge.value.set(Math.cos(s?.angle ?? 0), Math.sin(s?.angle ?? 0), s?.amp ?? 0, (Math.PI * 2) / (s?.period ?? 8));
   sway.feed.value.set(s?.feed ?? 30, s?.feed ? s.depth : 0, 0, 0);
-  const bl = spec.bell;
-  sway.bell.value.set(bl ? 1 : 0, bl?.rim ?? 1, bl?.waves ?? 8, bl?.amp ?? 0);
+  sway.bell.value = spec.bell ? 1 : 0;
+  sway.armsAxis.value.w = spec.arms ? 1 : 0;
   const c = spec.coil;
   sway.coil.value.set(c?.axis[0] ?? 0, c?.axis[1] ?? 1, c?.axis[2] ?? 0, c?.amp ?? 0);
   sway.coilAt.value.set(c?.at[0] ?? 0, c?.at[1] ?? 0, c?.at[2] ?? 0, (Math.PI * 2) / (c?.period ?? 10));
@@ -185,56 +198,44 @@ export const azimuth = (p: N): N =>
  * pebble: it neither strokes, drifts nor draws in), 1 free.
  */
 export const bodyPoint = Fn(([rest, u, centre, free]: N[]) => {
-  // Coil breathing: the coil winds and unwinds about its axis, more towards its far end, like
-  // a spring that tightens (a logarithmic spiral whose turn grows with arc length).
-  const k = sway.coil.xyz, c = sway.coilAt.xyz;
-  const turnBy = sway.coil.w.mul(sin(sway.time.mul(sway.coilAt.w))).mul(u).mul(free);
-  const v = rest.sub(c);
-  const p = c.add(v.mul(cos(turnBy)).add(cross(k, v).mul(sin(turnBy))).add(k.mul(dot(k, v)).mul(float(1).sub(cos(turnBy)))));
-  const drift = fieldNode(p, sway.time).mul(sway.fieldAmp).mul(float(0.45).add(u.mul(0.55)));
-  const angle = strokeAngle(u);
-  const reach = sway.stroke.y.mul(strokeEnvelope(u));
-  const swing = sin(angle), lift = sin(angle.add(1.1));
-  const stroke = select(sway.lateral.greaterThan(.5), vec3(0, lift.mul(.12), swing),
-    vec3(0, swing, lift.mul(.3))).mul(reach);
-  const beat = pulseShape(fract(sway.pulse.x.sub(u.mul(sway.pulse.z)))).mul(sway.pulse.y);
-  const squeeze = beat.add(sway.retract.mul(0.16));
-  // The muscular dome folds in first. The passive lip follows it later, travelling
-  // down before it curls in. Use the same coordinates on the inner and outer wall.
-  const flip = sign(sway.bell.y), rim = abs(sway.bell.y);
-  const radial = vec3(p.x, 0, p.z);
-  const depth = p.y.mul(flip).negate().mul(sway.response.z).clamp(0, 1);
-  const flap = smoothstep(0.68, 1, depth);
-  const margin = smoothstep(rim.mul(0.18), rim.mul(0.92), radial.length());
-  const theta = azimuth(p);
-  // A secondary, offset pair of lobes competes with the leading side. Modulating
-  // their amplitudes instead of rotating the whole rim keeps the tissue attached.
-  const lobes = cos(theta.mul(2).add(0.6)).mul(sin(sway.time.mul(1.23)))
-    .add(sin(theta.mul(3)).mul(cos(sway.time.mul(0.87))).mul(0.65)).mul(margin);
-  const clock = sway.pulse.x.add(p.x.div(rim).mul(sway.response.w)).add(lobes.mul(0.031));
-  const pull = pulseShape(fract(clock.sub(flap.mul(0.08)))).mul(sway.pulse.y);
-  const row = pulseShape(fract(clock)).mul(sway.pulse.y);
-  // As the dome flattens the skirt spreads. The lower band turns toward the
-  // axis after the shoulder has descended, then curls under the dome.
-  const fold = depth.mul(0.46).add(0.48).add(flap.mul(0.78)).mul(margin);
-  const flare = flap.mul(0.064).add(lobes.mul(0.022)).mul(margin);
-  const radialIn = radial.mul(flare.sub(pull.mul(fold)).sub(sway.retract.mul(0.12)));
-  const scallop = sin(theta.mul(sway.bell.z)).mul(sway.bell.w).add(lobes.mul(rim).mul(0.041)).mul(flap).mul(margin);
-  const extension: N = depth.mul(rim).mul(float(0.22).sub(row.mul(1.44)));
-  const roll = smoothstep(0.8, 1, depth).mul(pull).mul(margin).mul(rim).mul(0.59);
-  const bellMove = radialIn.add(vec3(0, extension.add(roll).add(scallop).mul(flip), 0));
-  const contract = select(sway.bell.x.greaterThan(0.5), bellMove, p.sub(centre).mul(squeeze.negate())).toVar();
-  If(sway.veil.w.greaterThan(.5), () => {
-    // The rostrum stays rigid. At each root the mantle, both halves of the
-    // leaf and its midrib all see the same station and contract together.
-    const { x, y, z } = sway.veil;
-    const close = x.mul(smoothstep(.24, .41, u)).add(y.sub(x).mul(smoothstep(.45, .72, u)))
-      .add(z.sub(y).mul(smoothstep(.72, 1, u)));
-    const arm = p.sub(centre);
-    contract.addAssign(arm.mul(vec3(.105, -1, -1)).mul(close));
-    contract.addAssign(fanMotion(arm, atan(arm.z, arm.y), u, y.mul(2.6).clamp(0, 1)));
+  const moved = vec3(0).toVar();
+  // One path per build, so that no animal pays for the motion of another. The mesh of a medusa,
+  // or of an animal that rows with its arms, says in `centre` and `u` where each organ hangs from
+  // and how far along it is.
+  If(sway.bell.greaterThan(0.5), () => {
+    moved.assign(bellPoint(rest, centre, u, { shape: sway.bellShape, lip: sway.bellLip, beat: sway.bellBeat, wake: sway.bellWake }));
+  }).ElseIf(sway.armsAxis.w.greaterThan(0.5), () => {
+    moved.assign(armPoint(rest, centre, u, { axis: sway.armsAxis, heart: sway.armsHeart, beat: sway.armsBeat, rest: sway.armsRest })
+      .add(fieldNode(rest, sway.time).mul(sway.fieldAmp).mul(free)));
+  }).Else(() => {
+    // Coil breathing: the coil winds and unwinds about its axis, more towards its far end, like
+    // a spring that tightens (a logarithmic spiral whose turn grows with arc length).
+    const k = sway.coil.xyz, c = sway.coilAt.xyz;
+    const turnBy = sway.coil.w.mul(sin(sway.time.mul(sway.coilAt.w))).mul(u).mul(free);
+    const v = rest.sub(c);
+    const p = c.add(v.mul(cos(turnBy)).add(cross(k, v).mul(sin(turnBy))).add(k.mul(dot(k, v)).mul(float(1).sub(cos(turnBy)))));
+    const drift = fieldNode(p, sway.time).mul(sway.fieldAmp).mul(float(0.45).add(u.clamp(0, 1).mul(0.55)));
+    const angle = strokeAngle(u);
+    const reach = sway.stroke.y.mul(strokeEnvelope(u));
+    const swing = sin(angle), lift = sin(angle.add(1.1));
+    const stroke = select(sway.lateral.greaterThan(.5), vec3(0, lift.mul(.12), swing),
+      vec3(0, swing, lift.mul(.3))).mul(reach);
+    const beat = pulseShape(fract(sway.pulse.x.sub(u.mul(sway.pulse.z)))).mul(sway.pulse.y);
+    const squeeze = beat.add(sway.retract.mul(0.16));
+    const contract = p.sub(centre).mul(squeeze.negate()).toVar();
+    If(sway.veil.w.greaterThan(.5), () => {
+      // The rostrum stays rigid. At each root the mantle, both halves of the
+      // leaf and its midrib all see the same station and contract together.
+      const { x, y, z } = sway.veil;
+      const close = x.mul(smoothstep(.24, .41, u)).add(y.sub(x).mul(smoothstep(.45, .72, u)))
+        .add(z.sub(y).mul(smoothstep(.72, 1, u)));
+      const arm = p.sub(centre);
+      contract.addAssign(arm.mul(vec3(.105, -1, -1)).mul(close));
+      contract.addAssign(fanMotion(arm, atan(arm.z, arm.y), u, y.mul(2.6).clamp(0, 1)));
+    });
+    moved.assign(rest.add(p.sub(rest).add(drift.add(stroke).add(contract).mul(free))));
   });
-  return rest.add(p.sub(rest).add(drift.add(stroke).add(contract).mul(free)));
+  return moved;
 });
 
 /**
@@ -306,8 +307,7 @@ function elementLean({ local, root, axis, params }: ElementInputs, length: N, su
     .add(sin(now.mul(r2).add(rand2.mul(6.28)).sub(own2.lag)).mul(own2.gain).mul(0.6)))
     .mul(0.22).mul(pow(length.div(sway.meanLength), 1.2));
   // Mostly the shared current, so neighbours sway together; a little voice of their own.
-  const eddy = current.mul(0.75).add(voice).mul(sway.currentAmp).mul(sway.response.x)
-    .mul(float(1).sub(sway.bell.x.mul(0.55)));
+  const eddy = current.mul(0.75).add(voice).mul(sway.currentAmp).mul(sway.response.x);
   // With angle k*u - w*t the transverse velocity is -w*A*cos(angle).
   // Lag in this convention adds phase, and drag opposes the root velocity.
   const frequency = sway.stroke.w;
@@ -350,15 +350,7 @@ function elementLean({ local, root, axis, params }: ElementInputs, length: N, su
     .add(perpTo(B, axis).mul(sin(cycles.mul(Math.PI * 2))).mul(sway.beat.w).mul(isSway))
     // A wing rows up and down and sweeps fore and aft at twice the rate (Clione's figure of eight).
     .add(B.mul(sin(cycles.mul(Math.PI * 2))).add(vec3(1, 0, 0).mul(sin(cycles.mul(Math.PI * 4)).mul(0.45))).mul(sway.beat.w).mul(isWing));
-  // A tentacle's root follows the lip immediately. Its tip keeps part of the
-  // earlier radius for another quarter-cycle, then catches up during refill.
-  const rim = abs(sway.bell.y);
-  const clock = sway.pulse.x.add(root.x.div(rim).mul(sway.response.w)).sub(0.085);
-  const lag = t.mul(min(float(0.34), params.x.div(rim).mul(0.2).add(0.1)));
-  const trail = pulseShape(fract(clock)).sub(pulseShape(fract(clock.sub(lag))));
-  const skirt = radialOut.div(rim).mul(smoothstep(rim.mul(0.55), rim.mul(0.91), radialOut.length()))
-    .mul(trail).mul(sway.pulse.y).mul(sway.bell.x).mul(1.9);
-  const push: N = eddy.add(whip).add(drag).add(touch).add(own).add(skirt);
+  const push: N = eddy.add(whip).add(drag).add(touch).add(own);
   // Only the part of the push across the element bends it; the rest would stretch it.
   // Supple organs give to the water far more than stiff ones.
   const across = push.sub(axis.mul(dot(push, axis))).mul(sway.flex).mul(supple.mul(1.4).add(0.4));
@@ -379,7 +371,7 @@ export function elementPoint(input: ElementInputs): { position: N; normal: N; sp
   // Drawn in, supple organs shorten to two fifths; rigid ones stay as they are.
   const radius = max(params.y, sway.pixel.mul(0.65)), u = params.z, rand = params.w;
   const breath = pulseShape(fract(sway.pulse.x.sub(u.mul(sway.pulse.z)).sub(0.06))).mul(sway.pulse.y);
-  const contraction = sway.retract.mul(0.6).add(breath.mul(float(1).sub(sway.bell.x)).mul(0.8));
+  const contraction = sway.retract.mul(0.6).add(breath.mul(0.8));
   const length = params.x.mul(float(1).sub(contraction.mul(supple).mul(free)));
   const t = local.y;
   const rootNow = bodyPoint(root, u, centre, free);
@@ -388,7 +380,6 @@ export function elementPoint(input: ElementInputs): { position: N; normal: N; sp
   // current, spring and touch calculations only to multiply them by zero.
   const lean = vec3(0).toVar();
   If(supple.greaterThan(0), () => { lean.assign(elementLean(input, length, supple)); });
-  const rim = abs(sway.bell.y);
   const tangent = normalize(axis.mul(length).add(lean.mul(t.mul(float(2).sub(t)).mul(1.5))));
 
   // A frame around the rest axis to lay the cross-section in.
@@ -410,13 +401,12 @@ export function elementPoint(input: ElementInputs): { position: N; normal: N; sp
   // A rod held at its root: the bend grows as t^2 (3 - t) / 2, curving rather than tilting.
   // Long supple organs also undulate: a slow wave runs from root to tip, growing towards the
   // tip, so a tentacle snakes in the current instead of tilting like a stick.
-  const streamer = sway.bell.x.mul(smoothstep(0.28, 0.7, length.div(rim))).mul(supple);
-  const longness = max(streamer, smoothstep(1.5, 5, length.div(sway.meanLength))).mul(supple);
+  const longness = smoothstep(1.5, 5, length.div(sway.meanLength)).mul(supple);
   const snake = b1.mul(cos(rand.mul(9.1))).add(b2.mul(sin(rand.mul(9.1))))
-    .mul(sin(t.mul(streamer.mul(1.5).add(4.2)).sub(sway.time.mul(0.9)).add(rand.mul(6.28))).mul(t).mul(length.mul(0.09)).mul(longness));
+    .mul(sin(t.mul(4.2).sub(sway.time.mul(0.9)).add(rand.mul(6.28))).mul(t).mul(length.mul(0.09)).mul(longness));
   const spine = rootNow.add(axis.mul(length.mul(t))).add(lean.mul(t.mul(t).mul(float(3).sub(t)).mul(0.5))).add(bow).add(snake);
   const normalRest = normalize(b1.mul(localNormal.x).add(b2.mul(localNormal.z)).add(axis.mul(localNormal.y.mul(radius).div(length))));
-  const offset = turn(section.mul(float(1).sub(streamer.mul(t).mul(0.62))), axis, tangent);
+  const offset = turn(section, axis, tangent);
   return {
     position: spine.add(offset), spine, offset, tangent,
     normal: normalize(turn(normalRest, axis, tangent)),

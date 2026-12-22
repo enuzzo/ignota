@@ -2,6 +2,8 @@ import { umbraForward } from '../creature/umbra';
 import type { Creature } from '../creature/creature';
 import { Euler, Quaternion, Vector3 } from 'three/webgpu';
 import type { Genome } from '../genome/genome';
+import { Arms } from './arms';
+import { Bell } from './bell';
 import { fieldAt, type Wave } from './field';
 import { Gaze } from './gaze';
 import { jet as jetStroke, jetTime } from './jet';
@@ -26,6 +28,8 @@ const MOODS: Record<Mood, { rate: number; reach: number; min: number; max: numbe
   rest: { rate: 0.22, reach: 0.12, min: 2.5, max: 6 },
   startle: { rate: 2.4, reach: 1.35, min: 0.9, max: 1.5 },
 };
+
+const UPWARD = new Vector3(0, 1, 0);
 
 export class Behaviour {
   /** Orientation and place of the creature's group, updated every frame. */
@@ -53,9 +57,14 @@ export class Behaviour {
   /** Seconds since the last touch. */
   get sinceTouch() { return this.tapAge; }
   private yawKick = 0;
+  private spin = 0;
   private bank = 0;
   private tapAge = 99;
   private readonly gaze?: Gaze;
+  /** The stroke of a medusa: it drives the travel and the turns too (bell.ts). */
+  readonly bell?: Bell;
+  /** Arms of an animal that drifts and swims in bouts (arms.ts). */
+  readonly arms?: Arms;
   private born = 0;
   private readonly fish: boolean;
   private readonly baseYaw: number;
@@ -78,11 +87,13 @@ export class Behaviour {
   constructor(
     private readonly genome: Genome,
     private readonly waves: Wave[],
-    private readonly body: Pick<Creature, 'family' | 'ribbonFins' | 'landmarks' | 'mode' | 'size'> =
+    private readonly body: Pick<Creature, 'family' | 'ribbonFins' | 'landmarks' | 'mode' | 'size' | 'bell' | 'arms'> =
       { mode: 'swim', size: genome.body.length },
     private readonly random: () => number = Math.random,
   ) {
     this.fish = body.family === 'pisces';
+    if (body.bell) this.bell = new Bell(body.bell);
+    if (body.arms) this.arms = new Arms(body.arms);
     this.follows = body.family === 'umbra' || body.family === 'veiled';
     if (body.mode !== 'rooted' && body.landmarks?.length) {
       this.gaze = new Gaze(genome.seeds[0], body.family === 'curler');
@@ -107,6 +118,8 @@ export class Behaviour {
   touch(point: Vector3) {
     sway.tapPoint.value.copy(point);
     this.tapAge = 0;
+    if (this.bell) { this.bell.startle(this.genome.move.shy); return; }
+    if (this.arms) { this.arms.startle(); return; }
     // An animal that cannot swim away draws in instead.
     if (this.body.mode === 'rooted' || this.body.mode === 'drift') return;
     const shy = this.genome.move.shy;
@@ -117,7 +130,7 @@ export class Behaviour {
       // from a touch on the +Z flank. The body bends without a sudden pinch.
       const kick = this.fish ? -.48 : this.body.ribbonFins ? .48 : 1;
       this.yawKick = kick * (point.z >= 0 ? -1 : 1) * (0.6 + shy * 0.9);
-      if (!this.fish && !sway.bell.value.x) this.squeeze = Math.max(this.squeeze, (this.body.ribbonFins ? .17 : .5) * shy);
+      if (!this.fish) this.squeeze = Math.max(this.squeeze, (this.body.ribbonFins ? .17 : .5) * shy);
     }
   }
 
@@ -144,7 +157,7 @@ export class Behaviour {
     // Fade in from stillness at birth; a startle is followed at once, the rest unhurriedly.
     const wake = Math.min(1, this.born / (this.fish ? 1.15 : 2.5));
     const follow = 1 - Math.exp(-dt / (this.mood === 'startle' ? 0.12 : this.fish ? .68 : 1.1));
-    const bell = sway.bell.value.x > 0.5;
+    const bell = this.bell, arms = this.arms;
     // A slowly changing effort within a mood. Keep phase precision even for large field keys.
     const phase = (move.field % 65536) * (Math.PI / 32768);
     // Strokes come in groups with a glide between them.
@@ -157,7 +170,7 @@ export class Behaviour {
     // 3.2 seconds before modulation by effort and glides.
     const waves = this.fish ? .5 + .3 * move.waves : move.waves;
     const cadence = this.fish ? .31 + .45 * move.rate
-      : bell ? (0.2 + 0.28 * move.rate) * Math.min(1.1, (4 / Math.max(size, 1)) ** .5) : finned ? Math.min(.43, move.rate * .65) : move.rate;
+      : bell ? 1 : finned ? Math.min(.43, move.rate * .65) : move.rate;
     const urgency = finned ? Math.min(1.42, mood.rate) : mood.rate;
     sway.lateral.value = this.fish ? 1 : 0;
     const angel = this.body.family === 'sea angel';
@@ -176,7 +189,6 @@ export class Behaviour {
     this.pulseClock += dt * this.rate * (jet ? 1 : 0.5);
 
     // Reach of the stroke (world units) and depth of the contraction, by gait.
-    // A bell has no side to side stroke: it travels along its own axis, apex first.
     const undulates = !sessile && !jet && !drifter;
     // An undulating swimmer's tail swings by St * slip * wavelength / 2 (Strouhal 0.3, slip 0.7:
     // docs/library/marine-locomotion.md A2), kept within 0.05 to 0.1 body lengths.
@@ -187,26 +199,18 @@ export class Behaviour {
     // An animal that swims with ribbons holds its trunk almost still, as knifefish do.
     const freedom = this.fish ? 1 : this.body.family === 'velifer' ? .3 : curler ? .55 : finned ? 1 / (1 + .7 * this.genome.body.curl ** 2) : 1;
     const strokeReach = sessile || bell ? 0 : this.reach * size * (jet ? 0.015 * move.vigor : drifter ? 0.025 * move.vigor : tail * freedom);
-    // Rowing folds a broad, shallow bell mainly around its lip. Keep jet squeezing for the
-    // elongated nectophores. An inverted bell still pulses gently without travelling.
-    const squeezeTarget = bell ? Math.min(0.255, this.reach * (sessile ? 0.09 : 0.15 + move.vigor * 0.07))
-      : sessile ? 0.035 * wake : this.reach * move.vigor * (jet ? 0.2 : drifter ? 0.07 : 0.03);
+    const squeezeTarget = sessile ? 0.035 * wake : this.reach * move.vigor * (jet ? 0.2 : drifter ? 0.07 : 0.03);
     this.squeeze += (squeezeTarget - this.squeeze) * (1 - Math.exp(-dt / 0.5));
 
     // Thrust, 1 at cruise. A jet pushes while it closes; an undulation pushes all the time,
     // a little more at each end of the stroke.
     const cycle = this.pulseClock % 1;
-    const release = bell ? Math.min(0.98, 0.84 + Math.max(0, this.rate / cadence - 1) * 0.11) : 0.78;
-    // Peak thrust follows the contracting margin. A weaker second impulse comes from the
-    // stopping vortex as the cavity refills. Both pulses have zero value at the cycle wrap.
-    const closer = bell ? 0.34 : 0.28;
-    const closing = cycle < closer ? Math.sin((cycle / closer) * Math.PI) : 0;
-    const recovery = bell && cycle > 0.48 && cycle < release ?
-      0.24 * Math.sin((cycle - 0.48) * Math.PI / (release - 0.48)) ** 2 : 0;
+    const release = 0.78;
+    const closing = cycle < 0.28 ? Math.sin((cycle / 0.28) * Math.PI) : 0;
     const raw = jet
-      ? this.reach * (closing + recovery) * 2.4
+      ? this.reach * closing * 2.4
       : this.reach * this.reach * (this.rate / (finned ? cadence : move.rate)) * (1 + 0.2 * Math.sin(this.strokePhase * 2));
-    this.thrust += (raw - this.thrust) * (1 - Math.exp(-dt / (bell ? 0.22 : 0.45)));
+    this.thrust += (raw - this.thrust) * (1 - Math.exp(-dt / 0.45));
 
     // Travel: thrust against the water's drag, which grows with the square of the speed.
     // An undulator's cruise follows its body wave: U = slip * frequency * wavelength, slip 0.7
@@ -217,7 +221,18 @@ export class Behaviour {
     const tau = 1.6;
     if (sessile) this.thrust = rooted ? 0 : 0.3;
     const speedBefore = this.speed;
-    if (pulse) {
+    if (bell) {
+      // It rises and leans now to one side, now to the other. One on its back stays where it lies.
+      const roam = 0.55 + 0.45 * move.restless;
+      bell.step(dt, this.rate, {
+        x: roam * (0.3 * Math.sin(this.born * 0.083 + phase) + 0.14 * Math.sin(this.born * 0.19 + phase * 3)),
+        z: roam * 0.26 * Math.sin(this.born * 0.067 + phase * 2),
+      });
+      this.speed = bell.speed;
+    } else if (arms) {
+      arms.step(dt);
+      this.speed = arms.speed;
+    } else if (pulse) {
       // Quiet fin propulsion between jets. Water keeps streaming past the
       // animal through the glide while the mantle is already taking water in.
       this.speed = size * (.021 + (.13 + .08 * move.vigor) * pulse.coast);
@@ -267,22 +282,31 @@ export class Behaviour {
       this.euler.x *= 1 - .56 * pulse.coast;
       this.euler.z += .058 * pulse.squeeze - .038 * jetStroke(clock - .42, fright - .42).coast;
     }
-    this.quaternion.setFromEuler(this.euler);
+    if (bell) this.quaternion.setFromAxisAngle(UPWARD, this.yaw).premultiply(bell.tilt);
+    else if (arms) {
+      // Adrift it turns over slowly and spins; swimming, it holds its mouth up.
+      const roll = 1 - 0.72 * Math.min(1, arms.effort * 1.4), t = this.born;
+      this.spin += dt * (0.5 + 0.5 * roll) * 0.13 * (Math.sin(phase * 7) > 0 ? 1 : -1);
+      this.euler.set(roll * (0.62 * Math.sin(t * 0.13 + phase) + 0.2 * Math.sin(t * 0.31 + phase * 3)), this.yaw + this.spin,
+        roll * (0.55 * Math.sin(t * 0.11 + phase * 2) + 0.2 * Math.sin(t * 0.27 + phase * 5)), 'YZX');
+      this.quaternion.setFromEuler(this.euler);
+    } else this.quaternion.setFromEuler(this.euler);
 
     // The animal stays before the lens (the operator follows it); what shows its travel is
     // the water going by, a slight surge at each stroke, and the swell that carries it.
-    if (bell) this.axis.set(sway.beatAxis.value.x, sway.beatAxis.value.y, sway.beatAxis.value.z).multiplyScalar(Math.sign(sway.bell.value.y) || 1).normalize();
+    if (bell) this.axis.copy(UPWARD);
+    else if (arms) this.axis.copy(arms.spec.axis);
     else if (umbra) this.axis.copy(umbraForward);
     else this.axis.set(1, 0, 0);
     this.heading.copy(this.axis).applyQuaternion(this.quaternion);
     this.waterDrift.addScaledVector(this.heading, -this.speed * dt);
+    if (arms) this.waterDrift.y += arms.sink * dt;
     fieldAt(this.waves, 0, 0, 0, time * 0.6, this.bob);
     const swell = sway.fieldAmp.value * (rooted ? 0 : 1.4);
-    // A rower gains on the camera through the power stroke, then the camera catches
-    // up while the umbrella opens. Keep the full range inside the framing margin.
-    const gain = (this.thrust - 0.7) * cruise * 0.47;
     const surge = pulse ? size * (.075 * jetStroke(clock - .16, fright - .16).coast - .02 * pulse.intake)
-      : bell ? Math.min(0.045 * size, gain) : (this.thrust - 1) * cruise * (this.fish ? .05 : .12);
+      // Kept inside the framing margin.
+      : bell ? size * (0.055 * Math.tanh(bell.surge / (0.055 * size)) - 0.012)
+      : arms ? 0.06 * size * Math.tanh(arms.surge / (0.06 * size)) : (this.thrust - 1) * cruise * (this.fish ? .05 : .12);
     this.position.set(this.bob.x * swell, this.bob.y * swell, this.bob.z * swell).addScaledVector(this.heading, surge);
 
     // What the shaders see.
@@ -311,11 +335,18 @@ export class Behaviour {
     const wind = wake * (0.72 + 0.68 * gust + 0.18 * Math.sin(0.77 * this.born + phase));
     sway.stroke.value.set(this.strokePhase, strokeReach, waves, pace * Math.PI * (jet ? 1 : 1.4));
     sway.pulse.value.set(this.pulseClock, this.squeeze, jet ? 0.55 : 0.3, release);
-    // The umbrella profile is built in plans.ts with height Rb * (0.5 + 0.5 * tall).
-    const height = (1 + 0.5 * this.genome.plan.size) * (0.5 + 0.5 * this.genome.plan.tall);
-    // Alternate pacemaker dominance, with the turn advancing one side of the bell.
-    const lead = 0.058 * Math.sin(this.born * 0.73 + phase) + this.yawRate * 0.16;
-    sway.response.value.set(wind, this.swing / size, 1 / height, Math.min(0.075, Math.max(-0.075, lead)));
+    sway.response.value.set(wind, this.swing / size, 0, 0);
+    if (bell) {
+      sway.bellShape.value.copy(bell.shape); sway.bellLip.value.copy(bell.lip);
+      // Sides of the bell are named in creature space, turns in the world.
+      const c = Math.cos(this.yaw), q = Math.sin(this.yaw), { beat: k, wake: w } = bell;
+      sway.bellBeat.value.set(k.x, k.y, k.z * c - k.w * q, k.z * q + k.w * c);
+      sway.bellWake.value.set(w.x, w.y, w.z * c - w.w * q, w.z * q + w.w * c);
+    }
+    if (arms) {
+      sway.armsAxis.value.copy(arms.axis); sway.armsHeart.value.copy(arms.heart);
+      sway.armsBeat.value.copy(arms.beat); sway.armsRest.value.copy(arms.rest);
+    }
     // The water going by, in creature space: against the travel, plus the turn.
     const by = -this.speed / size * 0.95 - this.drag * 0.45;
     sway.flow.value.set(this.axis.x * by, this.axis.y * by, this.axis.z * by);

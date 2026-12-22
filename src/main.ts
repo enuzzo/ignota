@@ -264,7 +264,7 @@ function measureFraming(direction: Vector3) {
   const unit = portrait ? innerHeight / 1.5 : innerHeight;
   // The rest outline misses the moving fin crest, the swing of an arm and the tips of the leaves: leave room for them.
   const fish = creature.family === 'pisces', umbra = creature.family === 'umbra';
-  const high = fish ? .76 : umbra ? .8 : creature.family === 'veiled' ? .77 : .86;
+  const high = fish ? .76 : umbra ? .8 : creature.family === 'veiled' ? .77 : creature.bell ? .79 : creature.arms ? .77 : .86;
   const most = Math.min(1.23 * unit / wide, Math.min(1.21 * unit, high * innerHeight) / tall, unit / (creature.size * 0.5));
   const give = creature.family === 'maw' || creature.family === 'walker' ? 1.45 : creature.plan === 'flora' ? 1.22 : creature.plan === 'bell' ? 1.22 : fish ? 1.18 : umbra ? 1.14 : 1.12;
   const place = placeInRoom(wide * give, tall * 1.04, most, 8);

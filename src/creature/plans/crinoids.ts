@@ -1,9 +1,9 @@
 import { Vector3 } from 'three/webgpu';
 import type { Genome } from '../../genome/genome';
 import { unitAt } from '../../genome/hash';
-import { Body, type Paint, type Part } from '../parts';
+import { Body, type Paint, type Part, type SurfaceSample } from '../parts';
 import type { TissueSpec } from '../tissue';
-import { BARE, bare, bump, clamp01, curve, dyed, ease, lerp, limb, loose, thicket, tilted, turned, type Dye, type Stem } from './kit';
+import { BARE, bare, bump, clamp01, curve, dyed, ease, held, lerp, limb, loose, oared, thicket, tilted, turned, type Dye, type Grip, type Stem } from './kit';
 import { TAU, V, walk } from './shared';
 import type { Plan } from './types';
 
@@ -50,12 +50,16 @@ const DYES: Record<Form, Dye[]> = {
 };
 
 interface Make { P: Genome['plan']; U(i: number, j?: number): number; parts: Part[] }
-type Made = Omit<TissueSpec, 'dye'>;
+/** What the arms row about: the way the mouth faces, where the arms point away from, their spread, how keen a swimmer. */
+interface Oars { axis: Vector3; heart: Vector3; span: number; swims: number }
+type Made = Omit<TissueSpec, 'dye'> & { oars: Oars };
 
 /** Arms and the pinnules that go with them: a pinnule moves with the joint it stands on. */
 class Crown {
   private pins: Stem[] = [];
-  private own: { u: number; phase: number; move: Vector3; band: number }[] = [];
+  private own: { u: number; phase: number; move: Vector3; band: number; root: Vector3; i: number; far: number }[] = [];
+  private count = 0;
+  readonly grips = new Map<Part, Grip>();
   constructor(private parts: Part[], private look: { bands: number; pinR: number; pinRows?: number; stiff?: number }) {}
   arm(points: Vector3[], face: Vector3, o: { r: number; pinnules: number; long: number; phase: number; move: Vector3; joints: number; from?: number; taper?: number; lift?: number; sides?: number; end?: boolean }) {
     const swing = (u: number, p: Paint) => { const k = u * u; p.fx = o.move.x * k; p.fy = o.move.y * k; p.fz = o.move.z * k; p.phase = o.phase - u * 1.6; };
@@ -64,21 +68,24 @@ class Crown {
       paint: (u, a, _s, p) => { const b = ease(-0.1, 0.15, Math.sin(u * TAU * this.look.bands)); p.shell = 1; p.mark = 0.8 * b; p.pale = 0.35 * (1 - b) * ease(0, 1, -Math.cos(a)); p.hollow = 0.45 * (1 - ease(0, 0.4, Math.abs(Math.sin(u * o.joints * Math.PI)))); swing(u, p); },
     });
     this.parts.push(arm);
+    const root = points[0].clone(), i = this.count++;
+    this.grips.set(arm, (u, out) => held(root, 1 + (i % 3), u, out));
     const from = o.from ?? 0.08;
     for (let k = 0; k < o.pinnules; k++) {
       const t = (k + 0.5) / o.pinnules, u = from + (0.99 - from) * t, f = arm.frame(u), z = k % 2 ? 1 : -1, l = o.long * Math.min(1, 0.45 + 2.2 * t) * (1 - 0.62 * ease(0.55, 1, t)), d = f.side.clone().multiplyScalar(z).addScaledVector(f.dorsal, o.lift ?? 0.3).addScaledVector(f.tangent, 0.45).normalize();
       this.pins.push({ from: f.point, via: f.point.clone().addScaledVector(d, l * 0.55), to: f.point.clone().addScaledVector(d, l * 0.9).addScaledVector(f.tangent, l * 0.28), r: this.look.pinR, dorsal: f.dorsal });
-      this.own.push({ u, phase: o.phase, move: o.move, band: ease(-0.1, 0.15, Math.sin(u * TAU * this.look.bands)) });
+      this.own.push({ u, phase: o.phase, move: o.move, band: ease(-0.1, 0.15, Math.sin(u * TAU * this.look.bands)), root, i, far: 0.5 / arm.length });
     }
     return arm;
   }
   finish() {
     if (!this.pins.length) return;
-    const own = this.own;
-    this.parts.push(thicket(this.pins, {
+    const own = this.own, q = [0, 0, 0, 0, 0], pins = (thicket(this.pins, {
       rows: this.look.pinRows ?? 3, sides: 4, r: (q) => 1.25 - 0.85 * q,
       paint: (q, _a, k, p) => { const o = own[k], w = o.u * o.u + 0.12 * q * q; p.shell = 1; p.thin = 0.45; p.mark = 0.75 * o.band; p.tip = (1 - o.band) * (0.35 + 0.5 * q); p.pale = 0.3 * (1 - o.band) * (1 - q); p.fx = o.move.x * w; p.fy = o.move.y * w; p.fz = o.move.z * w; p.phase = o.phase - o.u * 1.6 - q * 0.6; },
     }));
+    this.parts.push(pins);
+    this.grips.set(pins, (u, out) => { pins.hold!(u, q); const o = own[q[4]]; held(o.root, 1 + (o.i % 3), o.u + q[3] * o.far, out); });
   }
 }
 
@@ -115,7 +122,7 @@ function calyx(at: Vector3, axis: Vector3, r: number, h: number, courses: number
   const plate = (u: number, a: number) => { const v = u * courses, c = Math.floor(v), s = (((a / TAU) * 5 + 0.5 * (c % 2)) % 1 + 1) % 1; return { edge: Math.max(bump(Math.min(s, 1 - s), 0.04), bump(Math.min(v - c, 1 - (v - c)), 0.07)), x: 2 * s - 1, y: 2 * (v - c) - 1 }; };
   return turned({
     base: at, axis, rows: 48, sides, thick: r * 0.6,
-    ring: (u, a, q) => { const e = plate(Math.min(u / 0.86, 0.999), a), t = Math.min(u / 0.86, 1), i = clamp01((u - 0.86) / 0.14); q[0] = r * (whole ? 1.05 * Math.sin((t * Math.PI) / 1.75) ** 0.62 : 0.3 + 0.75 * Math.sin((t * Math.PI) / 1.9) ** 0.8) * (1 + swell * (1 - 0.5 * (e.x * e.x + e.y * e.y)) - 0.05 * e.edge) * (1 - 0.95 * i); q[1] = h * (t + 0.1 * i); },
+    ring: (u, a, q) => { const e = plate(Math.min(u / 0.86, 0.999), a), t = Math.min(u / 0.86, 1), i = clamp01((u - 0.86) / 0.14); q[0] = r * (whole ? 1.05 * Math.sin((t * Math.PI) / 1.75) ** 0.62 : (0.3 + 0.75 * Math.sin((t * Math.PI) / 1.9) ** 0.8) * ease(0, 0.03, u)) * (1 + swell * (1 - 0.5 * (e.x * e.x + e.y * e.y)) - 0.05 * e.edge) * (1 - 0.95 * i); q[1] = h * (t + 0.1 * i); },
     paint: (u, a, _s, p) => { const e = plate(Math.min(u / 0.86, 0.999), a); p.shell = 1; p.hollow = 0.7 * e.edge; p.mark = 0.7 * ease(0.2, 0.9, 1 - Math.hypot(e.x, e.y)) ; p.pale = 0.55 * ease(0.5, 0.9, Math.hypot(e.x, e.y)) * (1 - e.edge); p.tip = 0.5 * ease(0.86, 0.95, u); },
   });
 }
@@ -134,8 +141,8 @@ function lily({ P, U, parts }: Make): Made {
   }
   crown.finish();
   loose(parts, top.point, 0.15, 1.5);
-  drift(parts, U, 0.35);
-  return { soft: 'mantle', hard: 'stereom', scale: 0.4, hardScale: 0.2, print: 0.05, stain: 0.4, relief: 0.9, rate: 0.9 };
+  const oars = drift(parts, U, 0.35, crown.grips, { axis: top.tangent, heart: top.point.clone().addScaledVector(top.tangent, r * 2.4), span: 1.7 * l, swims: 0.85 });
+  return { oars, soft: 'mantle', hard: 'stereom', scale: 0.4, hardScale: 0.2, print: 0.05, stain: 0.4, relief: 0.9, rate: 0.9 };
 }
 
 function featherStar({ P, U, parts }: Make): Made {
@@ -149,8 +156,8 @@ function featherStar({ P, U, parts }: Make): Made {
   }
   crown.finish();
   loose(parts, c, 0.2, 1.4, 0.9);
-  drift(parts, U, 0.55);
-  return { soft: 'mantle', hard: 'stereom', scale: 0.4, hardScale: 0.2, print: 0, stain: 0.35, relief: 0.8, rate: 1.1 };
+  const oars = drift(parts, U, 0.55, crown.grips, { axis: V(0, 1, 0), heart: c, span: 1.8 * l, swims: 1 });
+  return { oars, soft: 'mantle', hard: 'stereom', scale: 0.4, hardScale: 0.2, print: 0, stain: 0.35, relief: 0.8, rate: 1.1 };
 }
 
 function cup({ P, U, parts }: Make): Made {
@@ -176,15 +183,15 @@ function cup({ P, U, parts }: Make): Made {
   for (let i = 0; i < arms; i++) { const a = ((i + 0.5) / arms) * TAU, o = top.dorsal.clone().multiplyScalar(Math.cos(a)).addScaledVector(top.side, Math.sin(a)), b = lip.clone().addScaledVector(T, -H * 0.08).addScaledVector(o, R * 0.98), w = 0.18 + 0.4 * P.flare; crown.arm(curve([b, b.clone().addScaledVector(o, l * w).addScaledVector(T, l * 0.2), b.clone().addScaledVector(o, l * (w + 0.16)).addScaledVector(T, l * 0.62), b.clone().addScaledVector(o, l * w * 0.75).addScaledVector(T, l)], 20), o.clone().multiplyScalar(-1), { r: 0.034, pinnules: 46, long: 0.2, phase: turnOf(i), move: o.clone().multiplyScalar(0.09), joints: 22, taper: 0.6, lift: 0.5 }); }
   crown.finish();
   loose(parts, top.point, 0.3, 1.8, 0.7);
-  drift(parts, U, float ? 0.12 : 0.45);
-  return { soft: 'mantle', hard: 'stereom', scale: 0.4, hardScale: 0.28, print: 0.05, stain: 0.55, relief: 1.1, rate: 0.8 };
+  const oars = drift(parts, U, float ? 0.12 : 0.45, crown.grips, { axis: T, heart: lip.clone().addScaledVector(T, -H * 0.08 - R), span: 1.7 * l, swims: float ? 0 : 0.85 });
+  return { oars, soft: 'mantle', hard: 'stereom', scale: 0.4, hardScale: 0.28, print: 0.05, stain: 0.55, relief: 1.1, rate: 0.8 };
 }
 
 function bud({ P, U, parts }: Make): Made {
   // Pentremites and its kin: a closed bud with five petals, and a brush of hair-fine arms from their edges.
   // One bud, a short tail under it.
   // Closed like a brush, or open like a daisy; round, or drawn out into a star.
-  const open = U(4), corner = 0.04 + 0.26 * U(5) ** 1.5, brush: Stem[] = [];
+  const open = U(4), corner = 0.04 + 0.26 * U(5) ** 1.5, brush: Stem[] = [], up = V(0, 1, 0), grips = new Map<Part, Grip>();
   {
     const s = 1.35, L = 0.35 + 0.95 * P.tall, r = 0.05, h = (U(2) - 0.5) * 2.4;
     const st = stalk(parts, curve([V(h * 0.5 * L, -L * (0.95 - 0.3 * Math.abs(h)), 0.1 * h), V(h * 0.3 * L, -L * 0.72, 0.06), V(0, -L * 0.3, 0), V(0, 0, 0)], 22), { r, joints: 20 + Math.round(16 * P.tall), star: 0, node: 4, cirri: 4, long: 0.16 + 0.16 * P.fringe, tail: true }), top = st.frame(1), T = top.tangent, R = (0.24 + 0.1 * P.size) * s, H = R * (1.25 + 1.5 * U(3));
@@ -198,11 +205,13 @@ function bud({ P, U, parts }: Make): Made {
     for (let f = 0; f < 5; f++) for (const z of [-1, 1]) for (let j = 0; j < m; j++) { const u = 0.32 + 0.64 * (j / m), w = 0.16 * ease(0.2, 0.75, u) * (1 - 0.45 * ease(0.8, 1, u)), a = ((f + z * w) / 5) * TAU, q = body.sample(u, a, { ...EMPTY }), p = V(q.px, q.py, q.pz), nn = V(q.nx, q.ny, q.nz), ll = l * (0.7 + 0.45 * U(20 + f, j)); brush.push({ from: p, via: p.clone().addScaledVector(nn, ll * (0.25 + 0.4 * open)).addScaledVector(T, ll * (0.45 - 0.1 * open)), to: p.clone().addScaledVector(nn, ll * (0.2 + 0.85 * open)).addScaledVector(T, ll * (1 - 0.75 * open * open)), r: 0.0088 * s, phase: turnOf(f) + u * 4 }); }
   }
   parts.push(thicket(brush, { rows: 6, sides: 4, sway: 0.09, r: (q) => (1.15 - 0.6 * q) * (0.9 + 0.2 * Math.sin(q * 50)), paint: (q, _a, _k, p) => { p.shell = 1; p.pale = 0.6 * (1 - q); p.tip = 0.7 * q; p.thin = 0.5; } }));
+  const hairs = parts[parts.length - 1], q = [0, 0, 0, 0, 0];
+  grips.set(hairs, (u, out) => { hairs.hold!(u, q); const b = brush[q[4]]; held(b.from, 1 + (q[4] % 3), q[3] / Math.max(b.from.distanceTo(b.to), 1e-3), out); });
   loose(parts, V(0, 0.2, 0), 0.25, 1.5);
-  drift(parts, U, 0.4);
-  return { soft: 'mantle', hard: 'stereom', scale: 0.4, hardScale: 0.28, print: 0.05, stain: 0.45, relief: 0.9, rate: 0.9 };
+  const oars = drift(parts, U, 0.4, grips, { axis: up, heart: up.clone().multiplyScalar(0.1), span: 1.6, swims: 0 });
+  return { oars, soft: 'mantle', hard: 'stereom', scale: 0.4, hardScale: 0.28, print: 0.05, stain: 0.45, relief: 0.9, rate: 0.9 };
 }
-const EMPTY = { px: 0, py: 0, pz: 0, nx: 0, ny: 0, nz: 0, cx: 0, cy: 0, cz: 0, tx: 0, ty: 0, tz: 0, ax: 0, ay: 0, az: 0, r: 0, lu: 0, la: 0, f: 0, k: 0, g: 0, part: 0, free: 0 } as unknown as import('../parts').SurfaceSample;
+const EMPTY = { px: 0, py: 0, pz: 0, nx: 0, ny: 0, nz: 0, cx: 0, cy: 0, cz: 0, tx: 0, ty: 0, tz: 0, ax: 0, ay: 0, az: 0, r: 0, lu: 0, la: 0, f: 0, k: 0, g: 0, part: 0, free: 0 } as unknown as SurfaceSample;
 
 function fist({ P, U, parts }: Make): Made {
   // The fingers of Holopus on the winged cup of Roveacrinus, a crinoid that lived in open water.
@@ -220,29 +229,33 @@ function fist({ P, U, parts }: Make): Made {
       for (let k = 1; k <= 26; k++) { const t = k / 26; d.applyAxisAngle(ax, (0.7 + grip * 4.4 * t ** 1.3) / 26); p.addScaledVector(d, (l / 26) * (1.25 - 0.6 * t)); pts.push(p.clone()); }
       const thick = R * 0.235, bones = 13;
       parts.push(limb({ points: pts, dorsal: o, rows: 60, sides: 14, r: (u) => thick * (1.05 - 0.7 * u), oval: [0.85, 1.1], form: (u, c) => 0.82 + 0.28 * Math.abs(Math.sin(u * bones * Math.PI)) ** 0.6 + 0.07 * Math.cos(3 * c) * Math.sin(u * bones * TAU), paint: (u, c, _s, w) => { const e = Math.abs(Math.sin(u * bones * Math.PI)); w.shell = 1; w.hollow = 0.6 * (1 - ease(0, 0.5, e)); w.mark = 0.6 * ease(0.2, 0.8, Math.cos(c)) * e; w.pale = 0.6 * ease(0.8, 1, e) * ease(0.4, 1, Math.cos(c)); const m = 0.09 * s * u * u; w.fx = -o.x * m; w.fy = m * 0.4; w.fz = -o.z * m; w.phase = turnOf(j); } }));
+      crown.grips.set(parts[parts.length - 1], (u, out) => held(pts[0], 1 + (j % 3), u, out));
       crown.arm(pts.map((v) => v.clone()), o.clone().multiplyScalar(-1), { r: thick * 0.5, pinnules: 30, long: 0.17 * s, phase: turnOf(j) + 1.6, move: o.clone().multiplyScalar(-0.09 * s), joints: 8, lift: 1.1, sides: 5 });
     }
   }
   crown.finish();
   hooks(parts, V(0, 0.04, 0), V(0, -1, 0), { n: 12, long: 0.26 + 0.3 * P.fringe, r: 0.021, ring: 0.06, U });
   loose(parts, V(0, 0.3, 0), 0.4, 1.8, 0.4);
-  drift(parts, U, 0.6);
-  return { soft: 'mantle', hard: 'stereom', scale: 0.4, hardScale: 0.32, print: 0.1, stain: 0.6, relief: 1.2, rate: 0.5 };
+  const oars = drift(parts, U, 0.6, crown.grips, { axis: V(0, 1, 0), heart: V(0, 0.1, 0), span: 2, swims: 0.8 });
+  return { oars, soft: 'mantle', hard: 'stereom', scale: 0.4, hardScale: 0.32, print: 0.1, stain: 0.6, relief: 1.2, rate: 0.5 };
 }
 
 /** The pose it drifts in: the crown leans at most `most` towards the eye or away, more to the side. */
-function drift(parts: Part[], U: Make['U'], most: number) {
-  const a = U(95) * TAU;
-  tilted(parts, most * (0.35 + 0.65 * U(96)), V(Math.cos(a) * 0.8 + 0.5, 0, Math.sin(a)).normalize());
+function drift(parts: Part[], U: Make['U'], most: number, grips: Map<Part, Grip>, oars: Oars): Oars {
+  const a = U(95) * TAU, angle = most * (0.35 + 0.65 * U(96)), about = V(Math.cos(a) * 0.8 + 0.5, 0, Math.sin(a)).normalize();
+  oared(parts, grips);
+  tilted(parts, angle, about);
+  return { ...oars, axis: oars.axis.clone().applyAxisAngle(about, angle).normalize(), heart: oars.heart.clone().applyAxisAngle(about, angle) };
 }
 
 const MAKE: Record<Form, (m: Make) => Made> = { lily, feather: featherStar, cup, bud, fist };
 
 export function crinoid(genome: Genome, pk: number): Plan {
   const U = (i: number, j = 0) => unitAt(pk, 800 + i, j), form = FORMS[Math.floor(U(0) * FORMS.length)], parts: Part[] = [];
-  const made = MAKE[form]({ P: genome.plan, U: (i, j) => U(10 + i, j), parts });
+  const { oars, ...made } = MAKE[form]({ P: genome.plan, U: (i, j) => U(10 + i, j), parts });
   return {
     kind: 'frond', mode: 'drift', body: new Body(parts, { origin: V(0, 1.4, 0), dir: V(0, -1, 0), length: 3 }), zones: BARE, zoneAt: bare, rings: [], frills: [], budget: 200, room: false,
+    motion: { arms: { ...oars, sets: 3, rate: 1 / 3, power: 1 / 3, back: 1 / 3, lag: 0.1, cancel: 0.35, speed: 0.3, seed: pk } },
     family: `crinoid ${form}`, oddity: form, tissue: { ...made, dye: dyed(DYES[form], U(1), [U(2), U(3)], 0.2) },
   };
 }

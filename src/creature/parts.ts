@@ -77,6 +77,8 @@ export interface Part {
   at?(u: number, around: number, out: number[]): void;
   /** The rest of a sample (centre, thickness, freedom, place) without the skin: what the mesh needs besides `at`. */
   site?(u: number, around: number, out: SurfaceSample): void;
+  /** Threads and arms: the point the organ at u is attached at (x, y, z), and how far along it u is, world units. */
+  hold?(u: number, out: number[]): void;
   /** Anatomical pigment and tissue at a point (anatomy.ts `Paint`), read by tissue plans only. */
   paint?(u: number, around: number, at: SurfaceSample, out: Paint): void;
 }

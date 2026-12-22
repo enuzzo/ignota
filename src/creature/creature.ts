@@ -5,6 +5,8 @@ import { Box3, BufferAttribute, type BufferGeometry, Group, InstancedBufferAttri
 import { abyssal, planOf, planPlace, type Genome, type PlanKind } from '../genome/genome';
 import { buildGarden, FLORA_FAMILIES } from '../flora/garden';
 import { drawWaves, setWaves, type Wave } from '../motion/field';
+import type { ArmsSpec } from '../motion/arms';
+import type { BellSpec } from '../motion/bell';
 import { setMotion, sway } from '../motion/sway';
 import { creatureKey, dressBody } from './coat';
 import { ELEMENTS, elementGeometry, type ElementKind } from './elements';
@@ -35,6 +37,9 @@ export interface Creature {
   /** The real family a plan drew on (plans.ts Plan.family), for review tools. */
   family?: string;
   ribbonFins?: boolean;
+  /** How it swims, on a medusa. */
+  readonly bell?: BellSpec;
+  readonly arms?: ArmsSpec;
   mode: MotionMode;
   /** Box of body and organs at rest, in `group` space (centred on its origin). */
   bounds: Box3;
@@ -293,6 +298,8 @@ export function buildCreature(genome: Genome): Creature {
     landmarks: coat.elements.filter(e => e.look[0] === 4).map(e =>
       new Vector3().fromArray(e.root).addScaledVector(new Vector3().fromArray(e.axis), e.length * 0.55).sub(middle)),
     mode: plan.mode,
+    bell: plan.motion?.bell,
+    arms: plan.motion?.arms,
     bounds,
     size,
     outline,

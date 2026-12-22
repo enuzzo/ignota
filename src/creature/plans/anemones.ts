@@ -2,8 +2,9 @@ import { Vector3 } from 'three/webgpu';
 import type { Genome } from '../../genome/genome';
 import { unitAt } from '../../genome/hash';
 import { Body, type Paint, type Part } from '../parts';
+import type { ArmsSpec } from '../../motion/arms';
 import type { TissueSpec } from '../tissue';
-import { BARE, bare, bump, clamp01, dyed, ease, lerp, loose, rooted, thicket, tilted, turned, type Dye, type Stem } from './kit';
+import { BARE, bare, bump, clamp01, dyed, ease, held, lerp, loose, oared, rooted, thicket, tilted, turned, type Dye, type Stem } from './kit';
 import { alone, colony, type Grow, type Settle } from './reef';
 import { TAU, V } from './shared';
 import type { Plan } from './types';
@@ -59,7 +60,7 @@ const DYES: Record<Form, Dye[]> = {
 };
 
 type Make = Grow;
-type Made = Omit<TissueSpec, 'dye'>;
+type Made = Omit<TissueSpec, 'dye'> & { arms?: Omit<ArmsSpec, 'seed'> };
 const out = (a: number) => V(Math.cos(a), 0, Math.sin(a));
 
 interface Column {
@@ -201,12 +202,18 @@ function pompom(m: Make): Made {
     paint: (q, _a, k, p) => {
       const b = bands ? ease(0, 0.6, Math.sin(q * (bands + 2) * TAU)) : 0, s = stems[k], x = s.to.x - s.from.x, z = s.to.z - s.from.z, l = Math.hypot(x, z) || 1, h = 0.17 * R * span * q ** 1.5;
       p.tip = 0.85 * ease(0.45, 0.95, q) * (1 - b); p.pale = 0.75 * b + 0.25 * bump(q - 0.4, 0.2); p.mark = 0.45 * (1 - q); p.thin = 0.5;
-      // One beat for all: down and in, the tips a little late, the outer ranks first.
-      p.fx = (-x / l) * h * 0.7; p.fz = (-z / l) * h * 0.7; p.fy = -h; p.phase = -1.1 * q - 0.5 * (1 - s.phase!);
+      // Between bouts they give to the water; the beat itself is in motion/arms.ts.
+      p.fx = (-x / l) * h * 0.3; p.fz = (-z / l) * h * 0.3; p.fy = -h * 0.4; p.phase = -1.1 * q - 0.5 * (1 - s.phase!) + 0.8 * Math.sin(k * 2.4);
     },
   }));
-  loose(parts, V(0, R * 0.6, 0), R * 0.7, 1.8, 0.7); tilted(parts, 0.25 + 0.5 * tilt); tilted(parts, (U(7) - 0.5) * 0.9, V(0, 0, 1));
-  return { soft: 'mantle', scale: 0.35, print: 0.03, stain: 0.25, relief: 0.6, rate: 1.6 };
+  const arms = parts[parts.length - 1], q = [0, 0, 0, 0, 0], lean = 0.25 + 0.5 * tilt, roll = (U(7) - 0.5) * 0.9, turn = (v: Vector3) => v.applyAxisAngle(V(1, 0, 0), lean).applyAxisAngle(V(0, 0, 1), roll);
+  loose(parts, V(0, R * 0.6, 0), R * 0.7, 1.8, 0.7);
+  oared(parts, new Map([[arms, (u, out) => { arms.hold!(u, q); const s = stems[q[4]]; held(s.from, 1, q[3] / (1.12 * s.from.distanceTo(s.to)), out); }]]));
+  tilted(parts, lean); tilted(parts, roll, V(0, 0, 1));
+  return { soft: 'mantle', scale: 0.35, print: 0.03, stain: 0.25, relief: 0.6, rate: 0.8,
+    // The outer ranks stand low and lead, the inner ones stand high and follow (Josephson and March 1966).
+    arms: { axis: turn(V(0, 1, 0)), heart: turn(V(0, R * 0.55, 0)), span: 2 * R * (1 + span), sets: 1, rate: 1.2, power: 0.38, back: 0.62, lag: 0.2, lead: 0.1, cancel: 0.8, speed: 0.4, glide: 1.1, swims: 1 },
+  };
 }
 
 const foot = (u: number, a: number, p: Paint) => { p.mark = 0.45; p.pale = 0.4 * ease(0.6, 1, Math.cos(24 * a)) * u; p.hollow = 0.15; };
@@ -227,9 +234,10 @@ export const ANEMONES = MAKE;
 export function anemone(genome: Genome, pk: number): Plan {
   const U = (i: number, j = 0) => unitAt(pk, 2200 + i, j), form = FORMS[Math.floor(U(0) * FORMS.length)], parts: Part[] = [];
   const V0 = (i: number, j?: number) => U(10 + i, j), free = form === 'pompom';
-  const made = form === 'pompom' ? MAKE.pompom(alone(genome.plan, V0, parts)) : colony(genome.plan, V0, parts, LIFE[form], MAKE[form]).made;
+  const { arms, ...made } = form === 'pompom' ? MAKE.pompom(alone(genome.plan, V0, parts)) : colony(genome.plan, V0, parts, LIFE[form], MAKE[form]).made;
   return {
     kind: 'tube', mode: free ? 'drift' : 'rooted', body: new Body(parts, { origin: V(0, 2, 0), dir: V(0, -1, 0), length: 2.2 }), zones: BARE, zoneAt: bare, rings: [], frills: [], budget: 200, room: false,
+    motion: arms && { arms: { ...arms, seed: pk } },
     family: `anemone ${form}`, oddity: form, tissue: { ...made, dye: dyed(DYES[form], U(1), [U(2), U(3)], 0.15) },
   };
 }
