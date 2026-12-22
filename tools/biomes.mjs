@@ -81,22 +81,26 @@ try {
   for (const seed of [2100000000,2109999999]) {
     assert.deepEqual(fromHash(toHash(cross(seed,100405))),cross(seed,100405));
   }
+  // Links, genes and families are frozen. The epithet says what is seen, so it follows the architecture.
   // Freeze the older microscope links, including both orders of a cross.
   for (const [hash, form, epithet] of [
     ['#1000000000','valve','microporosa'], ['#2100000000','corona','coroniciliata'],
     ['#2100000002','lance','lanceocrinita'], ['#2100000003','lobe','lobiciliata'],
-    ['#1000000000x1000000010','valve','convexoporosa'], ['#1000000010x1000000000','valve','discoporosa'],
+    ['#1000000000x1000000010','valve','angulosa'], ['#1000000010x1000000000','valve','paxillosa'],
     ['#2100000002x2100000003','lobe','lobicrinita'], ['#2100000003x2100000002','lobe','lobiciliata'],
     // A legacy valve x plankton link always reads the plankton table, even for a valve donor.
     ['#1000000000x2100000000','lance','lanceociliata'], ['#2100000000x1000000000','corona','coroniciliata'],
     ['#1000000000x2100000002','lance','lanceocrinita'], ['#2100000002x1000000000','lance','lanceociliata'],
-    ['#2120000000','phage','longicauda'], ['#2120000002','capsid','clavigera'],
+    ['#2120000000','phage','longicauda'], ['#2120000002','capsid','coronifera'],
     ['#2120000006','spindle','bicaudata'], ['#2120000001','chain','lunulata'],
     ['#2120000009','rod','constricta'], ['#2120000022','helix','bicirrata'],
     ['#2129999999','rod','bacilliformis'],
     ['#2120000000x2100000003','lobe','lobicrinita'], ['#2100000003x2120000000','phage','brevicauda'],
     ['#1000000000x2120000003','valve','microporosa'], ['#2120000003x1000000000','phage','brevicauda'],
-    ['#100405x2120000002','capsid','verticillata'], ['#2120000002x100405','capsid','verticillata'],
+    ['#100405x2120000002','capsid','coronifera'], ['#2120000002x100405','capsid','coronifera'],
+    ['#2130009706','flow','multipes'], ['#2130015568','stalk','gregaria'], ['#2130005798','globe','materna'],
+    ['#2130008729','rotor','birotata'], ['#2130010683','horn','concors'], ['#2130004821','mitosis','ovularis'],
+    ['#2130004821x2100000003','lobe','lobiciliata'], ['#100405x2130009706','flow','multipes'],
   ]) {
     const g = fromHash(hash);
     assert.equal(toHash(g), hash);
@@ -122,9 +126,9 @@ try {
     assert.deepEqual(fromHash(toHash(child)), child);
     assert.deepEqual(fromHash('#' + a + '%20%C3%97%20' + b), child);
   }
-  for (const id of [2010000000,2019999999,2030000000,2099999999,2110000000,2119999999,2130000000]) {
+  for (const id of [2010000000,2019999999,2030000000,2099999999,2110000000,2119999999,2140000000]) {
     assert.equal(fromHash('#' + id),null);
     assert.equal(fromHash('#2120000000x' + id),null);
   }
-  console.log('Links, crosses, five draw filters, four fish forms, ten microscope families and deterministic epithets passed.');
+  console.log('Links, crosses, five draw filters, four fish forms, sixteen microscope families and deterministic epithets passed.');
 } finally { await vite.close(); }

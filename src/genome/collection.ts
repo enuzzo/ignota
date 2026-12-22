@@ -1,4 +1,4 @@
-import { fromSeed, isMicrobeSeed, newSeed, planOf, planPlace, MICRO_FIRST, MICRO_LAST, LIVE_FIRST, PISCES_FIRST, type Biome, type Genome } from './genome';
+import { fromSeed, isMicrobeSeed, newSeed, planOf, planPlace, MICRO_FIRST, MICRO_LAST, LIVE_FIRST, POND_FIRST, PISCES_FIRST, type Biome, type Genome } from './genome';
 
 // The four quarters of plan.family are frozen in link order for Pisces.
 const fishForms = ['sail', 'wing', 'ribbon', 'moon'] as const;
@@ -9,7 +9,9 @@ export function fishForm(g: Genome): FishForm {
 
 // Each slot occupies a sixth of plan.family in the 212 namespace. Frozen in link order.
 const microbeForms = ['phage', 'capsid', 'spindle', 'chain', 'rod', 'helix'] as const;
-export type NewMicroForm = typeof microbeForms[number];
+// The same for the 213 namespace.
+const pondForms = ['flow', 'stalk', 'globe', 'rotor', 'horn', 'mitosis'] as const;
+export type NewMicroForm = typeof microbeForms[number] | typeof pondForms[number];
 export type MicroForm = 'valve' | 'corona' | 'lance' | 'lobe' | NewMicroForm;
 
 // The epithet counts the poles bearing a tuft, not the strands in each tuft.
@@ -33,6 +35,7 @@ export const collections = {
   micro: {
     valve: 'Silica', corona: 'Corona', lance: 'Lancea', lobe: 'Lobata',
     phage: 'Phagi', capsid: 'Capsida', spindle: 'Fusiformia', chain: 'Catena', rod: 'Bacilli', helix: 'Spirilla',
+    flow: 'Fluentia', stalk: 'Campanella', globe: 'Globatoria', rotor: 'Rotatoria', horn: 'Buccina', mitosis: 'Mitotica',
   } satisfies Record<MicroForm, string>,
 };
 // Only leaves in the collection identify a specimen. Cephalopoda is a draw filter.
@@ -43,6 +46,7 @@ export function microForm(g: Genome): MicroForm {
   // Older crosses always used the plankton table if either parent was plankton.
   const seed = g.plan.microSeed ?? Math.max(...g.seeds);
   if (isMicrobeSeed(seed)) {
+    if (seed >= POND_FIRST) return pondForms[Math.floor(g.plan.family * pondForms.length)];
     return microbeForms[Math.floor(g.plan.family * microbeForms.length)];
   }
   if (seed < LIVE_FIRST) return 'valve';

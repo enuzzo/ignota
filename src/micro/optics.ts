@@ -19,7 +19,7 @@ import { renderer } from '../render/stage';
  *    the path, phase contrast the path against its blurred surroundings (hence the halo), dark field
  *    only what scatters, fluorescence only what glows.
  */
-export type Technique = 'DIC' | 'PC' | 'DF' | 'FL' | 'CLSM';
+export type Technique = 'DIC' | 'PC' | 'DF' | 'FL' | 'CLSM' | 'ET';
 export type Ink = readonly [number, number, number];
 
 /** Constants of one preparation: chosen by the family, varied by the seed. */
@@ -438,6 +438,17 @@ export class Eyepiece {
       const glow = lit.mul(tint).add(here.yzw).add(haze.yzw.mul(.55)).add(tint.mul(haze.x.abs().mul(.035)));
       const field = stop.mul(uneven).mul(float(1).sub(tanh(here.x.abs().mul(.35)).mul(.5)));
       return float(1).sub(exp(glow.mul(-1.25 * gain))).add(field).mul(noise.mul(.1).add(1)).add(noise.mul(.006));
+    }
+    if (technique === 'ET') {
+      // Density in grey, with the grain of a low dose, and a soft light from the upper left on what is coloured.
+      const coarse = hash(pixel.x.div(2).floor().add(pixel.y.div(2).floor().mul(4099)).add(this.clock.mul(37))).sub(.5);
+      const relief = f(vec2(reach.negate(), reach.negate())).x.sub(f(vec2(reach, reach)).x).mul(slope);
+      const dense = tanh(here.x.sub(haze.x.mul(.35)).mul(.62)).mul(.56);
+      // Ice and unlabelled protein: a mottle a few nanometres across that belongs to the slide.
+      const place = centre.mul(this.texel.y.reciprocal().div(this.scale)) as N;
+      const mottle = (mx_noise_float as N)(vec3(place.mul(38), this.clock.mul(.02))).mul(.055).add((mx_noise_float as N)(vec3(place.mul(11), 3)).mul(.035));
+      const grey = float(.33).sub(dense.mul(.42)).add(tanh(relief.mul(.045)).mul(.11)).add(mottle).add(coarse.mul(.06)).add(noise.mul(.04));
+      return grey.max(.006).mul(tint).mul(exp(here.yzw.min(3.2).mul(-.72))).mul(uneven).add(here.yzw.negate().exp().mul(tanh(here.y.add(here.z).add(here.w).mul(.6))).mul(.07));
     }
     // Widefield fluorescence keeps the glow of what is out of focus. A confocal pinhole rejects it.
     const confocal = technique === 'CLSM';

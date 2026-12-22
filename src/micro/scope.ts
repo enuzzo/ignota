@@ -5,11 +5,16 @@ import { microForm, type MicroForm } from '../genome/collection';
 import { renderer } from '../render/stage';
 import { Bench, Drop, keyOf, type Life, type Reading } from './life';
 import { bacilli, catena, spirilla } from './bacteria';
+import { fluentia } from './amoeba';
+import { buccina, campanella } from './bells';
 import { corona } from './corona';
+import { globatoria } from './globe';
 import { lancea } from './lancea';
 import { lobata } from './lobata';
-import { electron } from './sem';
+import { mitotica } from './mitosis';
+import { rotatoria } from './rotor';
 import { silica } from './silica';
+import { capsida, fusiformia, phagi } from './virus';
 
 /** The scale bar and the reading beside the lens. Nominal magnification at a print 100 mm wide. */
 export function calibration(technique: string, span: number) {
@@ -53,9 +58,10 @@ const methods: Record<string, Reading> = {
   DF: ['Dark field', 'Campo scuro'],
   FL: ['Fluorescence', 'Fluorescenza'],
   CLSM: ['Confocal', 'Confocale'],
+  ET: ['Electron tomography', 'Tomografia elettronica'],
 };
 
-const families: Partial<Record<MicroForm, { build: (g: Genome) => Life; rows?: number }>> = {
+const families: Record<MicroForm, { build: (g: Genome) => Life; rows?: number }> = {
   lance: { build: lancea, rows: 13 },
   corona: { build: corona },
   lobe: { build: lobata },
@@ -63,11 +69,20 @@ const families: Partial<Record<MicroForm, { build: (g: Genome) => Life; rows?: n
   rod: { build: bacilli },
   chain: { build: catena },
   helix: { build: spirilla },
+  phage: { build: phagi },
+  capsid: { build: capsida },
+  spindle: { build: fusiformia },
+  flow: { build: fluentia },
+  stalk: { build: campanella },
+  globe: { build: globatoria },
+  rotor: { build: rotatoria },
+  mitosis: { build: mitotica },
+  horn: { build: buccina, rows: 11 },
 };
 
 export function microscope(genome: Genome): Microscope {
   const plan = microForm(genome), family = families[plan];
-  return family ? light(genome, plan, family.build(genome), family.rows) : electron(genome);
+  return light(genome, plan, family.build(genome), family.rows);
 }
 
 function light(genome: Genome, plan: MicroForm, life: Life, rows = 0): Microscope {

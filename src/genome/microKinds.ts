@@ -25,3 +25,28 @@ export const sporeCells = (g: Genome) => 4 + floor(5 * g.plan.count);
 export const chainCells = (g: Genome) => ({ beads: 26, stack: 52, coil: 130 })[chainKind(g)] + floor(22 * g.plan.count);
 export const helixTurns = (g: Genome) => helixKind(g) === 'spirochaete' ? 7 + 5 * g.plan.whorl : 1.8 + 2.2 * g.plan.whorl;
 export const helixTuft = (g: Genome) => 5 + floor(5 * g.plan.count);
+export const phageKind = (g: Genome) => g.plan.whorl < .5 ? 'spring' as const : g.plan.reach > .5 ? 'whip' as const : 'plug' as const;
+export const capsidKind = (g: Genome) => pick(['guest', 'puzzle', 'crown'], g.plan.whorl);
+export const spindleKind = (g: Genome) => pick(['grower', 'rosette', 'swarm'], g.plan.gap);
+export const phageFibres = (g: Genome) => 6 + 2 * floor(2 * g.plan.count);
+export const phageRows = (g: Genome) => 12 + floor(12 * g.plan.ribs);
+export const capsidOrder = (g: Genome) => 2 + floor(3 * g.plan.count);
+export const crownSpikes = (g: Genome) => 26 + floor(30 * g.plan.count);
+export const rosetteBodies = (g: Genome) => 5 + floor(4 * g.plan.count);
+
+// The 213 namespace: three architectures for each family, always read from the whorl.
+const ponds = {
+  flow: ['stream', 'hands', 'cap'], stalk: ['meadow', 'tree', 'lodge'], globe: ['world', 'cluster', 'plate'],
+  rotor: ['wheels', 'urn', 'crown'], horn: ['solo', 'choir', 'rover'], mitosis: ['sheet', 'spindle', 'egg'],
+} as const;
+export type PondForm = keyof typeof ponds;
+export const pondKind = <F extends PondForm>(g: Genome, family: F) => pick(ponds[family], g.plan.whorl) as typeof ponds[F][number];
+export const flowArms = (g: Genome) => pondKind(g, 'flow') === 'stream' ? 2 : 4 + floor(4 * g.plan.count);
+export const stalkBells = (g: Genome) => ({ meadow: 3 + floor(4 * g.plan.count), tree: 7 + floor(8 * g.plan.count), lodge: 1 + floor(3 * g.plan.count) })[pondKind(g, 'stalk')];
+export const globeCells = (g: Genome) => ({ world: 380 + 40 * floor(10 * g.plan.count), cluster: g.plan.count > .5 ? 32 : 16, plate: 16 })[pondKind(g, 'globe')];
+export const globeDaughters = (g: Genome) => 3 + floor(6 * g.plan.skirt);
+export const rotorSpines = (g: Genome) => 2 + 2 * floor(3 * g.plan.count);
+export const rotorArms = (g: Genome) => 5 + floor(4 * g.plan.count);
+export const hornBells = (g: Genome) => pondKind(g, 'horn') === 'choir' ? 3 + floor(4 * g.plan.count) : 1;
+export const hornBeads = (g: Genome) => 6 + floor(9 * g.plan.count);
+export const chromosomes = (g: Genome) => 8 + floor(9 * g.plan.count);

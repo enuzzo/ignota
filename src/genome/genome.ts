@@ -246,7 +246,7 @@ export const PLAN_FORMS: readonly [number, PlanKind][] = [
 export interface PlanGene {
   umbra?: boolean;
   pisces?: boolean;
-  /** The donor's seed identifies the family table on crosses involving a 212 specimen. */
+  /** The donor's seed identifies the family table on crosses involving a 212 or 213 specimen. */
   microSeed?: number;
   /** Read against PLAN_FORMS. */
   form: number;
@@ -461,7 +461,10 @@ export const SEED_MAX = 9999999;
 export const MICRO_FIRST = 1_000_000_000;
 export const LIVE_FIRST = 2_100_000_000;
 export const MICROBE_FIRST = 2_120_000_000;
-export const isMicrobeSeed = (seed: number) => seed >= MICROBE_FIRST && seed < MICROBE_FIRST + 10_000_000;
+/** 2026-12-22: the larger life of the pond, and dividing cells, in a namespace of their own. */
+export const POND_FIRST = 2_130_000_000;
+/** Seeds whose family unit reads a table of its own (212 and 213): a cross has to say which. */
+export const isMicrobeSeed = (seed: number) => seed >= MICROBE_FIRST && seed < POND_FIRST + 10_000_000;
 const UMBRA_FIRST = 2_000_000_000;
 export const PISCES_FIRST = 2_020_000_000;
 export const MICRO_LAST = 1_999_999_999;
@@ -471,8 +474,9 @@ export type Biome = typeof BIOMES[number];
 export function newSeed(filter: Biome = 'both'): number {
   if (filter === 'micro' || (filter === 'all' && Math.random() < 1 / 3)) {
     const roll = Math.random();
-    if (roll < .62) return MICROBE_FIRST + Math.floor(Math.random() * 10_000_000);
-    if (roll < .90) return LIVE_FIRST + Math.floor(Math.random() * 10_000_000);
+    if (roll < .34) return MICROBE_FIRST + Math.floor(Math.random() * 10_000_000);
+    if (roll < .72) return POND_FIRST + Math.floor(Math.random() * 10_000_000);
+    if (roll < .92) return LIVE_FIRST + Math.floor(Math.random() * 10_000_000);
     return MICRO_FIRST + Math.floor(Math.random() * (MICRO_LAST - MICRO_FIRST + 1));
   }
   if (filter !== 'terrestrial' && Math.random() < .012) return UMBRA_FIRST + Math.floor(Math.random() * 10_000_000);
@@ -607,7 +611,7 @@ export function toHash(genome: Genome): string {
 export function fromHash(hash: string): Genome | null {
   const text = decodeURIComponent(hash.replace(/^#/, '')).trim();
   const seeds = text.split(/[x×]/i, 3).map(s => s.trim());
-  // Ten-digit IDs are reserved for valves, Umbra, Pisces, plankton and microbes.
-  if (seeds.length > 2 || !seeds.every(s => /^(\d{1,9}|1\d{9}|2(?:00|02|10|12)\d{7})$/.test(s))) return null;
+  // Ten-digit IDs are reserved for valves, Umbra, Pisces, plankton, microbes and pond life.
+  if (seeds.length > 2 || !seeds.every(s => /^(\d{1,9}|1\d{9}|2(?:00|02|10|12|13)\d{7})$/.test(s))) return null;
   return seeds.length === 1 ? fromSeed(Number(seeds[0])) : cross(Number(seeds[0]), Number(seeds[1]));
 }

@@ -40,6 +40,12 @@ const lineages: Record<Collection, Lineage> = {
   chain:       ['Microsomia', 'Filamentosa', 'Catenaria', 'Plicatena', 'folded chain', 'catena a pieghe'],
   rod:         ['Microsomia', 'Filamentosa', 'Cirrifera', 'Bacillicoma', 'tufted rod', 'asta col ciuffo'],
   helix:       ['Microsomia', 'Filamentosa', 'Cirrifera', 'Spiricoma', 'spiral tuft', 'chioma a spire'],
+  flow:        ['Microsomia', 'Mollia', 'Fluida', 'Fluxella', 'little stream', 'piccola corrente'],
+  mitosis:     ['Microsomia', 'Mollia', 'Dividua', 'Geminella', 'little twin', 'piccola gemella'],
+  stalk:       ['Microsomia', 'Vorticosa', 'Campanaria', 'Campanocirra', 'belled curl', 'ricciolo a campana'],
+  horn:        ['Microsomia', 'Vorticosa', 'Campanaria', 'Buccinella', 'little trumpet', 'piccola tromba'],
+  globe:       ['Microsomia', 'Vorticosa', 'Rotalia', 'Volvisphaera', 'rolling sphere', 'sfera che rotola'],
+  rotor:       ['Microsomia', 'Vorticosa', 'Rotalia', 'Rotifauce', 'wheeled mouth', 'bocca a ruote'],
 };
 
 const families = { ...collections.aquatic, ...collections.terrestrial, ...collections.micro };

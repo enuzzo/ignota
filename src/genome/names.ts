@@ -2,7 +2,7 @@ import { fromSeed, liveryKind, type Genome, type LiveryKind, type PlanKind } fro
 import { category, collections, fishForm, spindleTails, type Collection, type FishForm, type MicroForm } from './collection';
 import { aquaticNotes } from './aquaticNotes';
 import { landNotes } from './landNotes';
-import { coronaKind, helixKind, lobeKind, valveKind } from './microKinds';
+import { capsidKind, coronaKind, helixKind, lobeKind, pondKind, valveKind } from './microKinds';
 import { microNotes } from './microNotes';
 import { seaNote } from './seaNotes';
 import { familyOf, systema } from './systema';
@@ -57,6 +57,26 @@ const families: Record<string, Word> = {
 
 /** A modelled family reports its form after its name ('ammonite tower'): the name covers all forms. */
 const plain = (family: string) => family.replace(/^(ammonite|knot|serpulid|swimmer|urchin|frond|basket|crinoid|trumpet|medusa|medusa \(smooth\)|siphonophore|siphonophore \(branched\)|anemone) [a-z]+$/, '$1');
+const pond: Record<ReturnType<typeof pondKind>, Word> = {
+  stream: ['unifluens', 'It flows forward in one broad arm.', 'Scorre in avanti in un solo braccio largo.'],
+  hands: ['multipes', 'It reaches out in many directions at once.', 'Si allunga in molte direzioni insieme.'],
+  cap: ['petasata', 'It wears a shell like a hat.', 'Porta un guscio come un cappello.'],
+  meadow: ['gregaria', 'Bells stand together, each on its own stalk.', 'Campane vicine, ciascuna sul proprio stelo.'],
+  tree: ['arborescens', 'The stalk branches like a tree.', 'Lo stelo si ramifica come un albero.'],
+  lodge: ['thecata', 'It lives in a glass vase.', 'Vive in un vaso di vetro.'],
+  world: ['materna', 'It carries its daughters inside.', 'Porta le figlie al suo interno.'],
+  cluster: ['morulina', 'A cluster like a blackberry.', 'Un grappolo come una mora.'],
+  plate: ['tabulata', 'Cells joined in a flat tablet.', 'Cellule unite in una tavoletta.'],
+  wheels: ['birotata', 'Two wheels spin on its head.', 'Due ruote girano sul capo.'],
+  urn: ['spinosa', 'A clear box armed with spines.', 'Una scatola trasparente armata di spine.'],
+  crown: ['floscularis', 'Its arms open like a flower.', 'Le braccia si aprono come un fiore.'],
+  solo: ['tubicina', 'It opens like the bell of a trumpet.', 'Si apre come la campana di una tromba.'],
+  choir: ['concors', 'Several trumpets on one support.', 'Più trombe su un solo appoggio.'],
+  rover: ['vagans', 'A trumpet that has let go and swims.', 'Una tromba che si è staccata e nuota.'],
+  sheet: ['textilis', 'Cells joined in a living cloth.', 'Cellule unite in un tessuto vivo.'],
+  spindle: ['fusifera', 'A spindle draws its threads apart.', 'Un fuso separa i suoi filamenti.'],
+  egg: ['ovularis', 'An egg that divides again and again.', 'Un uovo che si divide ancora e ancora.'],
+};
 
 function epithet(g: Genome, plan: PlanKind | MicroForm, family: string): Word {
   const p = g.plan;
@@ -65,7 +85,9 @@ function epithet(g: Genome, plan: PlanKind | MicroForm, family: string): Word {
     case 'phage': return p.reach > .5
       ? ['longicauda', 'A long tail extends from the head.', 'Dal capo si estende una lunga coda.']
       : ['brevicauda', 'A short tail sits below the head.', 'Sotto il capo spunta una coda corta.'];
-    case 'capsid': return p.skirt > .5
+    case 'capsid':
+      if (capsidKind(g) === 'crown') return ['coronifera', 'It wears a crown of spikes.', 'Porta una corona di spicole.'];
+      return p.skirt > .5
       ? ['verticillata', 'Five buds circle each stalk tip.', 'Cinque gemme circondano ogni apice.']
       : ['clavigera', 'Each stalk ends in a small club.', 'Ogni stelo termina con una piccola clava.'];
     case 'spindle': {
@@ -87,6 +109,7 @@ function epithet(g: Genome, plan: PlanKind | MicroForm, family: string): Word {
       return p.fringe > .5
       ? ['bicirrata', 'A tuft at each end of the helix.', 'Un ciuffo a ciascuna estremità della spirale.']
       : ['unicirrata', 'A tuft at just one end of the helix.', 'Un solo ciuffo a un’estremità della spirale.'];
+    case 'flow': case 'stalk': case 'globe': case 'rotor': case 'horn': case 'mitosis': return pond[pondKind(g, plan)];
     case 'corona': case 'lance': case 'lobe': {
       if (plan === 'corona' && coronaKind(g) === 'sun') return ['radiosa', 'Stiff rays stand out like those of a sun.', 'Raggi rigidi come quelli di un sole.'];
       if (plan === 'lobe' && lobeKind(g) === 'net') return ['retifera', 'It casts a net of living threads.', 'Getta una rete di fili viventi.'];

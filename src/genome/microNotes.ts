@@ -1,6 +1,6 @@
 import { spindleRelief, type MicroForm } from './collection';
 import type { Genome } from './genome';
-import { boatStriae, chainCells, chainKind, ciliaCount, coronaKind, coronaLobes, helixKind, helixTuft, helixTurns, lanceKind, lobeArms, lobeKind, raftCells, rodKind, rodWhips, sporeCells, valveCorners, valveKind, valveRows } from './microKinds';
+import { boatStriae, capsidKind, capsidOrder, chainCells, chainKind, chromosomes, ciliaCount, coronaKind, coronaLobes, crownSpikes, flowArms, globeCells, globeDaughters, helixKind, helixTuft, helixTurns, hornBeads, hornBells, lanceKind, lobeArms, lobeKind, phageFibres, phageKind, phageRows, pondKind, raftCells, rodKind, rodWhips, rosetteBodies, rotorArms, rotorSpines, spindleKind, sporeCells, stalkBells, valveCorners, valveKind, valveRows } from './microKinds';
 
 type Note = [english: string, italian: string];
 
@@ -42,28 +42,21 @@ export function microNotes(g: Genome, group: MicroForm): { form: Note, detail: N
       }[lobeKind(g)];
     }
     case 'phage': {
-      const fibres = 6 + 2 * Math.floor(2 * p.count);
-      const rows = 9 + Math.floor(8 * p.ribs);
-      return {
-        form: ['Faceted head on a scaled stem', 'Capo sfaccettato su stelo squamoso'],
-        detail: [`${fibres} basal fibres, ${rows} rows of scales`, `${fibres} fibre basali, ${rows} file di squame`],
-      };
+      const fibres = phageFibres(g), rows = phageRows(g), kind = phageKind(g);
+      if (kind === 'plug') return note(['Faceted head on a stub of a tail', 'Capo sfaccettato su una coda minima'], `${fibres} fibres`, `${fibres} fibre`);
+      return note(kind === 'spring' ? ['Faceted head on a tail that contracts', 'Capo sfaccettato su una coda che si contrae'] : ['Faceted head on a supple tail', 'Capo sfaccettato su una coda flessibile'],
+        `${fibres} fibres, ${rows} rings in the tail`, `${fibres} fibre, ${rows} anelli nella coda`);
     }
     case 'capsid': {
-      // One cup per vertex of the subdivided icosahedron. Each pentagon bears a stalk.
-      const frequency = 2 + Math.floor(3 * p.count);
-      const cups = 10 * frequency ** 2 + 2;
-      return {
-        form: ['Tiled shell with radial stalks', 'Guscio a mosaico con steli radiali'],
-        detail: [`${cups} cups, 12 stalks`, `${cups} coppe, 12 steli`],
-      };
+      const tiles = 10 * capsidOrder(g) ** 2 + 2, spikes = crownSpikes(g);
+      return capsidKind(g) === 'crown'
+        ? note(['Droplet of membrane with a crown', 'Goccia di membrana con una corona'], `${spikes} spikes`, `${spikes} spicole`)
+        : note(['Tiled shell with twelve stalks', 'Guscio a mosaico con dodici steli'], `${tiles} tiles`, `${tiles} tessere`);
     }
     case 'spindle': {
-      const { ribs, beads } = spindleRelief(p);
-      return {
-        form: ['Spindle with spiral ribs', 'Fuso a coste spiralate'],
-        detail: [`${ribs} ribs, ${beads} beads per rib`, `${ribs} coste, ${beads} perle per costa`],
-      };
+      const { ribs, beads } = spindleRelief(p), n = rosetteBodies(g);
+      return note(spindleKind(g) === 'rosette' ? [`Rosette of ${n} spindles`, `Rosetta di ${n} fusi`] : ['Spindle with spiral ribs', 'Fuso a coste spiralate'],
+        `${ribs} ribs, ${beads} beads per rib`, `${ribs} coste, ${beads} perle per costa`);
     }
     case 'chain': {
       const cells = chainCells(g);
@@ -86,6 +79,51 @@ export function microNotes(g: Genome, group: MicroForm): { form: Note, detail: N
       if (kind === 'spirochaete') return note(form, `${turns} turns, whips inside the sheath`, `${turns.replace('.', ',')} giri, flagelli dentro la guaina`);
       if (kind === 'compass') return note(form, `${turns} turns, a chain of magnetic crystals`, `${turns.replace('.', ',')} giri, una catena di cristalli magnetici`);
       return note(form, `${turns} turns, ${whips} whips per tuft`, `${turns.replace('.', ',')} giri, ${whips} flagelli per ciuffo`);
+    }
+    case 'flow': {
+      const n = flowArms(g), kind = pondKind(g, 'flow');
+      return note({
+        stream: ['Drop that pours itself forward', 'Goccia che si versa in avanti'], hands: ['Body that reaches out in arms', 'Corpo che si allunga in braccia'],
+        cap: ['Creeper under a domed shell', 'Corpo strisciante sotto una cupola'],
+      }[kind] as Note, `Up to ${n} arms at a time`, `Fino a ${n} braccia insieme`);
+    }
+    case 'stalk': {
+      const n = stalkBells(g), kind = pondKind(g, 'stalk');
+      return {
+        meadow: note(['Bells on springing stalks', 'Campane su steli a molla'], `${n} bells`, `${n} campane`),
+        tree: note(['Branched colony of bells', 'Colonia ramificata di campane'], `${n} bells on one tree`, `${n} campane su un solo albero`),
+        lodge: note(['Long bell in a glass vase', 'Lunga campana in un vaso di vetro'], n > 1 ? `${n} vases` : 'One vase', n > 1 ? `${n} vasi` : 'Un vaso'),
+      }[kind];
+    }
+    case 'globe': {
+      const n = globeCells(g), k = globeDaughters(g);
+      return {
+        world: note(['Hollow sphere of linked cells', 'Sfera cava di cellule collegate'], `${n} cells, ${k} daughters inside`, `${n} cellule, ${k} figlie all'interno`),
+        cluster: note(['Ball of cells in clear jelly', 'Grappolo di cellule in gelatina limpida'], `${n} cells, two whips each`, `${n} cellule, due flagelli ciascuna`),
+        plate: note(['Flat tablet of cells', 'Tavoletta piatta di cellule'], `${n} cells, two whips each`, `${n} cellule, due flagelli ciascuna`),
+      }[pondKind(g, 'globe')];
+    }
+    case 'rotor': {
+      const spines = rotorSpines(g), arms = rotorArms(g);
+      return {
+        wheels: note(['Telescoping body with two wheels', 'Corpo a cannocchiale con due ruote'], 'Jaws at work behind the mouth', 'Mascelle al lavoro dietro la bocca'),
+        urn: note(['Swimmer in a glassy box', 'Nuotatore in una scatola vitrea'], `${spines} spines in front`, `${spines} spine frontali`),
+        crown: note(['Funnel of bristled arms', 'Imbuto di braccia setolose'], `${arms} arms`, `${arms} braccia`),
+      }[pondKind(g, 'rotor')];
+    }
+    case 'horn': {
+      const bells = hornBells(g), beads = hornBeads(g);
+      return note({
+        solo: ['Striped trumpet, anchored', 'Tromba striata, ancorata'], choir: [`${bells} trumpets on one support`, `${bells} trombe su un solo appoggio`],
+        rover: ['Striped trumpet, swimming', 'Tromba striata, natante'],
+      }[pondKind(g, 'horn')] as Note, `Nucleus like a string of ${beads} beads`, `Nucleo come un filo di ${beads} perle`);
+    }
+    case 'mitosis': {
+      const n = chromosomes(g);
+      return note({
+        sheet: ['Sheet of cells that renews itself', 'Foglietto di cellule che si rinnova'], spindle: ['Cell caught as it divides', 'Cellula colta mentre si divide'],
+        egg: ['Egg cleaving inside its envelope', 'Uovo che si segmenta nel suo involucro'],
+      }[pondKind(g, 'mitosis')] as Note, `${n} pairs of chromosomes`, `${n} coppie di cromosomi`);
     }
   }
 }
