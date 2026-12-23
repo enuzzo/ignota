@@ -81,6 +81,12 @@ export interface Part {
   site?(u: number, around: number, out: SurfaceSample): void;
   /** Threads and arms: the point the organ at u is attached at (x, y, z), and how far along it u is, world units. */
   hold?(u: number, out: number[]): void;
+  /** Of an animal with joints (motion/rig.ts, way 1): the two bones that carry the skin here, and the share of the second. */
+  joint?(u: number, around: number, out: number[]): void;
+  /** What this is, for the check of joints (tools/crust-check.mjs): the organ, its place in the row, its side. */
+  tag?: [organ: string, row: number, side: number];
+  /** Of an animal with cirri (way 2): the root of the cirrus (3), how far along it (1), its line times its length (3), its row, how free the root is, the side it curls to (3). */
+  furl?(u: number, around: number, out: number[]): void;
   /** Anatomical pigment and tissue at a point (anatomy.ts `Paint`), read by tissue plans only. */
   paint?(u: number, around: number, at: SurfaceSample, out: Paint): void;
 }

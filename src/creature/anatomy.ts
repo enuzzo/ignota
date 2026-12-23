@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry, InterleavedBuffer, InterleavedBufferAttribute, Vector3 } from 'three/webgpu';
+import { curlPlane } from '../motion/rig';
 import { basis, hyp, newPaint, newSample, type Body, type Paint, type Part, type Role, type SurfaceSample } from './parts';
 
 /**
@@ -179,12 +180,13 @@ const LAYOUT: [string, number, number][] = [
 /**
  * All parts in one mesh, in the order given: on a clear animal the organs inside come before the
  * mantle that covers them. One interleaved buffer, because WebGPU takes eight vertex buffers a draw.
+ * `rigged`: the skin is tied to the joints of the animal (motion/rig.ts) instead of its flex.
  */
-export function tissueMesh(body: Body): BufferGeometry {
+export function tissueMesh(body: Body, rigged = false): BufferGeometry {
   let count = 0, indices = 0;
   for (const p of body.parts) { count += (p.rows + 1) * (p.sides + 1); indices += p.rows * p.sides * 6; }
   const data = new Float32Array(count * STRIDE), index = new Uint32Array(indices);
-  const s = newSample(), paint = newPaint(), blank = newPaint(), x = [0, 0, 0];
+  const s = newSample(), paint = newPaint(), blank = newPaint(), x = [0, 0, 0], tie = new Array<number>(12), line = new Vector3(), curls = new Vector3();
   let v = 0, w = 0;
   body.parts.forEach((p, pi) => {
     const base = v, R = p.rows, S = p.sides, row = S + 1;
@@ -219,6 +221,14 @@ export function tissueMesh(body: Body): BufferGeometry {
         data.set([s.px, s.py, s.pz, s.nx, s.ny, s.nz, s.cx, s.cy, s.cz, s.g, around, s.f, s.r,
           paint.mark, paint.deep, paint.pale, paint.tip, paint.thin, paint.shell, paint.hollow, paint.glow,
           paint.fx, paint.fy, paint.fz, paint.phase, paint.grow], o);
+        if (rigged && p.joint) { p.joint(u, around, tie); for (let k = 0; k < 3; k++) data[o + 6 + k] = tie[k]; }
+        else if (rigged && p.furl) {
+          // The root rides on the body, whatever the cirrus does: its place there goes with the row, its freedom with the plane.
+          p.furl(u, around, tie);
+          const plane = curlPlane(line.fromArray(tie, 4), curls.fromArray(tie, 9));
+          for (let k = 0; k < 3; k++) { data[o + 6 + k] = tie[k]; data[o + 21 + k] = tie[4 + k]; }
+          data[o + 9] = tie[3]; data[o + 24] = tie[7] + 0.99 * Math.min(Math.max(body.place(tie[0], tie[1], tie[2]), 0), 1); data[o + 11] = plane + 0.99 * Math.min(Math.max(tie[8], 0), 1);
+        }
       }
     }
     // A point where a whole ring meets takes one normal, so round tips carry no star.
