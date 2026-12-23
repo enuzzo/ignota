@@ -77,14 +77,13 @@ export function enterLand(palette: Palette, radius: number, lowest: number, surf
   const r = rig();
   setStudio({ ...palette, night: false });
   setHabitat('terrestrial', {
-    rig: { keyFrom: r.keyFrom, keyDistance: r.keyDistance, keySize: r.keySize, keyLight: r.keyLight, backFrom: r.backFrom, backLight: r.backLight, environment: r.environment, keySoft: 1.4, backSoft: 1.2 },
+    rig: { keyFrom: r.keyFrom, keyDistance: r.keyDistance, keySize: r.keySize, keyLight: r.keyLight, backFrom: r.backFrom, backLight: r.backLight, environment: r.environment, keySoft: 1.4, backSoft: 1.2, keyAngle: 1.15 },
     backdrop: landBackdropNode(),
     // Room on the ground for the long shadow of a low sun.
     cover: 2.1,
   });
   key.color.set(r.keyColour);
   fitShadow(radius, shadowSize);
-  if (ground) { scene.remove(ground.mesh); ground.dispose(); }
   const surface = own?.surface ?? SURFACES[Math.min(Math.floor(surfaceUnit * SURFACES.length), SURFACES.length - 1)];
   const dry = surface === 'crust' || surface === 'sand';
   const night = rigName === 'N' || rigName === 'C';
@@ -93,11 +92,15 @@ export function enterLand(palette: Palette, radius: number, lowest: number, surf
 
   // The ground cover's look follows the floor: dry desert on crust and sand, forest moss elsewhere.
   setSoilLook(dry ? 'desert' : 'moss', own?.soil);
-  ground = buildGround(surface, radius * 7, seed, own?.relief ?? 1, own?.detail ?? 1);
   // A subject with its own ground cover sets the bed just under its feet (`sink`, world units).
-  ground.mesh.position.y = own?.sink !== undefined ? lowest - own.sink : lowest + radius * 0.02;
+  bed = () => {
+    if (ground) { scene.remove(ground.mesh); ground.dispose(); }
+    ground = buildGround(surface, radius * 7, seed, own?.relief ?? 1);
+    ground.mesh.position.y = own?.sink !== undefined ? lowest - own.sink : lowest + radius * 0.02;
+    scene.add(ground.mesh);
+  };
+  bed();
   newShelter(radius, lowest);
-  scene.add(ground.mesh);
   refreshLand();
   return surface;
 }
@@ -130,6 +133,8 @@ export function updateLand(cameraDistance: number, azimuth: number, polar: numbe
 /** The camera's usual direction on land: low, at the height of a beetle, a little above the ground. */
 export const LAND_VIEW = new Vector3(0.3, 0.2, 1);
 
+let bed = () => {};
+
 function dropMoss() {
   if (!moss) return;
   scene.remove(moss.group);
@@ -144,6 +149,8 @@ function dropMoss() {
 export function layMoss(seed: number, scale: number, footRadius: number, lowest: number) {
   dropMoss();
   moss = growMoss(seed, scale, footRadius);
+  // The bed takes the shape of the cushions just grown.
+  bed();
   moss.group.position.y = lowest;
   moss.setShare(mossShare);
   scene.add(moss.group);

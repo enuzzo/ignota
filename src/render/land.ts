@@ -50,16 +50,16 @@ export interface LandRig {
 export const LAND_RIGS: Record<'A' | 'B' | 'C' | 'N' | 'D', LandRig> = {
   // Overcast forest floor: a big soft light from above, a green bounce, leaves behind.
   A: {
-    keyFrom: new Vector3(-2.5, 8, 2.5), keyDistance: 6, keySize: 5, keyLight: 4.6, keyColour: '#f3f5fb',
-    backFrom: new Vector3(2, 4, -6), backLight: 1.4, environment: 0.55,
-    sky: '#d6e0e8', bounce: '#56662c', fill: 0.55,
+    keyFrom: new Vector3(-2.5, 8, 2.5), keyDistance: 6, keySize: 5, keyLight: 6.2, keyColour: '#f3f5fb',
+    backFrom: new Vector3(2, 4, -6), backLight: 1.4, environment: 0.36,
+    sky: '#d6e0e8', bounce: '#56662c', fill: 0.30,
     low: '#2f3a1c', high: '#8d9a6a', blot: '#c3c98e',
   },
   // Low sun from behind: warm light grazing the ground, glowing rims and flesh lit through.
   B: {
-    keyFrom: new Vector3(-6, 2.6, -2.5), keyDistance: 7, keySize: 1.6, keyLight: 6.2, keyColour: '#ffd7a0',
-    backFrom: new Vector3(3, 2, -6), backLight: 3.2, environment: 0.3,
-    sky: '#9fb3c8', bounce: '#5a4a24', fill: 0.4,
+    keyFrom: new Vector3(-6, 2.6, -2.5), keyDistance: 7, keySize: 1.6, keyLight: 8.4, keyColour: '#ffd7a0',
+    backFrom: new Vector3(3, 2, -6), backLight: 3.2, environment: 0.20,
+    sky: '#9fb3c8', bounce: '#5a4a24', fill: 0.22,
     // Green-gold sun through foliage.
     low: '#2c3416', high: '#a8923e', blot: '#ffd38a',
   },
@@ -81,9 +81,9 @@ export const LAND_RIGS: Record<'A' | 'B' | 'C' | 'N' | 'D', LandRig> = {
   // A broad dusk key at 37 degrees reaches into the trumpet throats. Keep
   // the other light low to pick out the chipped edges of the gravel.
   D: {
-    keyFrom: new Vector3(-5.6, 4.8, -3.2), keyDistance: 6.5, keySize: 2.8, keyLight: 3.6, keyColour: '#ffe3d7',
-    backFrom: new Vector3(5, 2.1, 2.9), backLight: 1.14, environment: 0.51,
-    sky: '#b7c6d9', bounce: '#82624c', fill: 1.05,
+    keyFrom: new Vector3(-5.6, 4.8, -3.2), keyDistance: 6.5, keySize: 2.8, keyLight: 4.9, keyColour: '#ffe3d7',
+    backFrom: new Vector3(5, 2.1, 2.9), backLight: 1.14, environment: 0.33,
+    sky: '#b7c6d9', bounce: '#82624c', fill: 0.58,
     low: '#8a6f6c', high: '#f2a596', blot: '#7f8aa3',
   },
 };

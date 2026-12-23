@@ -121,14 +121,14 @@ function make() {
   shape.fog = false;
   shape.toneMapped = false;
   shape.colorNode = attribute('color', 'vec3') as N;
-  // One point of light through the open aperture: flat, a little brighter at its edge, often cut by a leaf.
+  // One point of light through the open aperture: flat, a little brighter at its edge, now and then veiled by a leaf.
   const disc = add(new NodeMaterial(), false);
   disc.side = DoubleSide;
   disc.fragmentNode = Fn(() => {
     const q = (uv() as N).mul(2).sub(1), id = (attribute('color', 'vec4') as N).a;
     const r = length(q);
-    const cut = smoothstep(-0.32, -0.1, (mx_noise_float as N)(vec3(q.mul(0.9), id.mul(61))).add(dot(q, vec2(0.12, -0.1))));
-    return vec4((attribute('color', 'vec4') as N).rgb.mul(smoothstep(1, 0.93, r)).mul(r.pow(5).mul(0.4).add(0.78)).mul(cut.mul(0.8).add(0.2)), 0);
+    const cut = smoothstep(-0.5, 0.15, (mx_noise_float as N)(vec3(q.mul(0.9), id.mul(61))).add(dot(q, vec2(0.12, -0.1))));
+    return vec4((attribute('color', 'vec4') as N).rgb.mul(smoothstep(1, 0.93, r)).mul(r.pow(5).mul(0.4).add(0.78)).mul(cut.mul(0.3).add(0.7)), 0);
   })();
   return { ground: new QuadMesh(ground), melt: new QuadMesh(melt), air: new QuadMesh(air), shape, disc };
 }
@@ -238,9 +238,11 @@ export function expose(renderer: WebGPURenderer, photo: Texture | null, d: Dista
     const s = new Sketch(true);
     for (let i = from; i < from + count; i++) {
       // Points come in handfuls: gaps of one crown, drops along one stem.
-      const group = Math.floor(i / 7), gx = rand(group, 21), gy = 0.52 + 0.45 * rand(group, 22) ** 0.8;
-      const x = (gx + (rand(i, 23) - 0.5) * 0.17 + 1) % 1, y = gy + (rand(i, 24) - 0.5) * 0.2;
-      const bright = (0.05 + 0.95 * rand(i, 25) ** 4) * (0.35 + 1.05 * toSun(x) ** 2) * power;
+      const group = Math.floor(i / 7), gx = rand(group, 21), gy = 0.52 + 0.45 * rand(group, 22) ** 0.7;
+      const x = (gx + (rand(i, 23) - 0.5) * 0.17 + 1) % 1, y = Math.max(0.64, gy + (rand(i, 24) - 0.5) * 0.2);
+      // Low ones hang behind the haze of the floor: a disc is never cut by the horizon.
+      const low = Math.min(1, Math.max(0, (y - 0.64) / 0.08));
+      const bright = (0.05 + 0.95 * rand(i, 25) ** 4) * (0.35 + 1.05 * toSun(x) ** 2) * power * low;
       const hue = (rand(i, 26) < 0.55 ? lit : gold).clone().lerp(d.sun, 0.25 + 0.6 * rand(i, 27) * toSun(x));
       s.disc(x, y, radius * (0.88 + 0.24 * rand(group, 28)), hue, bright, rand(i, 29));
     }
@@ -267,7 +269,7 @@ export function expose(renderer: WebGPURenderer, photo: Texture | null, d: Dista
     const x = rand(i, 41), h = 0.25 + 0.4 * rand(i, 42);
     near.ribbon(x, 0.4, (rand(i, 43) - 0.5) * 0.3, (rand(i, 44) - 0.5) * 0.5, h, (t) => (0.012 + 0.03 * rand(i, 45)) * Math.sin(Math.PI * (0.08 + 0.92 * t)), shade.clone().lerp(leaf, 0.6 * rand(i, 46)), (t) => 0.5 + 0.8 * t * toSun(x));
   }
-  layOver(near, 0.05, 0.1, d.low);
+  layOver(near, 0.085, 0.25, d.low);
 
   renderer.setRenderTarget(saved);
   renderer.autoClear = clear;
