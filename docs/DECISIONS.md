@@ -982,3 +982,7 @@ archive checksum. Any scan failure or finding stops the deployment.
 - Colonies grow on the rock, never beside it. `anthozoa.ts` reads the visible face of the rock as a depth raster and seats every polyp on it. Sea fans grow by space colonisation in a plane, because recursive branching gave antlers.
 - Rock that hangs over water (the cave, the ledges) cannot be in a map of ground heights, so fish swam into it. Its silhouette seen from the front pane now joins the map they steer by. `tools/scape-fish.mjs` swims every tank for a minute and counts who is inside a solid: nobody.
 - Bark is geometry, not a texture: a trunk seen against the light shows its fissures on the outline. A living trunk grows straight, only dead wood keeps the twist of the first tanks.
+
+### 2026-12-23 | Seeds that threw
+
+- 2026-12-23: a young net of a Corbis colony may be woven of fewer knots than its vents and feet expect (it threw, 20 seeds in 2476). The vents then stand closer together; every net that already grew keeps its shape, proved by hash with `tools/builds.mjs`.
