@@ -1063,3 +1063,9 @@ archive checksum. Any scan failure or finding stops the deployment.
   four large ones, and at the distance of the glass nobody can tell. The first reef does not use it and is unchanged.
 - 2026-12-23: the six reefs built after the masters (Nemus, Conca, Copia, Turres, Aurea, Tapete) follow the layout, the share of each kind of
   coral and the stocking noted in `docs/library/reef-masters.md`, with our own geometry and our own names. No photograph is in the repository.
+- 2026-12-23: a rock never stands on clean sand. `rock.scree` strews what fell off it round its foot, large pieces close and small ones
+  far. An outside eye (Codex, neutral file names) called the trunks of Nemus and the towers of Turres "ornaments set on the floor".
+  We did not follow it everywhere: the owner chose the layouts of the masters, so the two green heads of Tapete and the clam in the
+  middle of Conca stay, and only their size, spacing and repetition changed.
+- 2026-12-23: `tools/bench.mjs` does not take the GPU lock by itself, and a run beside another GPU job means nothing. Numbers for the
+  collection come from runs that hold `/tmp/ignota-bench.lock`, one tank at a time.

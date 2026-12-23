@@ -126,6 +126,8 @@ A marine tank starts from a real place, and its structure must name that place i
 - 40 to 50 percent of the sand stays bare [hobby: 22]. Half the water or more stays open [hobby: 23, 24].
 - One to three formations, better odd [hobby: 22]. The second is 35 to 50 percent of the first and never as high [ours].
 - No even wall of rock against the rear pane [hobby: 28].
+- Rubble at the foot of every rock, thinning outwards; no trunk or tower meets clean sand [ours].
+- Never two reefs of the same height left and right: the second one drops, and its colonies are smaller [ours].
 - Species of different oceans never share a tank: gramma is Caribbean, purple comes from the Red Sea, yellow and flame from
   the Pacific.
 
@@ -137,6 +139,8 @@ An Ignota tank obeys every rule above, more strictly, because nothing in it is f
 - Serpula, Corbis, Tuba, Actinia and Frondes hold on to something. Crinoidea, Medusae, Siphonophora, Velata and
   the other swimmers never do.
 - No animal that is plainly a real one.
+- A living floor with bare patches in it: an unbroken carpet reads as a rug. A path of fine sand leads away through it.
+- Three sizes of animal, small, middle and the subject, at different heights, and one strong colour near the floor.
 - Its light has a reason and a place it comes from.
 
 ## The first nine tanks, judged

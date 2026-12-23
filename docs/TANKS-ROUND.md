@@ -72,7 +72,10 @@ understand their rules of composition and recreate them. About ten freshwater ta
 many Ignota tanks as we like, now that the invented species can live there. Today there are three, one and five.
 
 State, 2026-12-23: eleven chosen tanks are live, eight freshwater and three marine, so there are eleven, four and five.
-The eleven Ignota sketches wait for the owner's answer. How a tank is made: [AQUARIUM.md](AQUARIUM.md), "The collection".
+Of the Ignota sketches the owner kept ten (Leuke, Antheia, Amalthea, Urania, Arachne, Euterpe, Hestia, Hyale, Themis, Gorgo) and
+approved the first three as built. Six reefs follow masters the owner marked: Nemus, Conca, Copia, Turres, Aurea, Tapete
+([reef-masters.md](library/reef-masters.md)). `ready` in `scapes/list.ts` says which are open to visitors.
+How a tank is made: [AQUARIUM.md](AQUARIUM.md), "The collection".
 
 Order: the round above, then this one, then the explainer page.
 
