@@ -286,7 +286,6 @@ export const crawler: Builder = (s) => {
   const line: Vector3[] = [], along = V(0, 0, 0);
   for (let i = 0; i < 64; i++) { const p = V(0, 0, 0); rail.at(rail.length * i / 64, p, along); line.push(p); }
   return {
-    plan: { legs, step, gap, fat, pitch },
     draw, animate: life.animate, gauge: life.gauge, focus: life.focus,
     skin, inner: wart, dew: 0,
     way: { points: line, wide: Math.max(...legs.map((l) => l.joints[3][1])) + 0.7 * R },
