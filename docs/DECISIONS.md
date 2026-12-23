@@ -1069,3 +1069,7 @@ archive checksum. Any scan failure or finding stops the deployment.
   middle of Conca stay, and only their size, spacing and repetition changed.
 - 2026-12-23: `tools/bench.mjs` does not take the GPU lock by itself, and a run beside another GPU job means nothing. Numbers for the
   collection come from runs that hold `/tmp/ignota-bench.lock`, one tank at a time.
+- 2026-12-23: a pass that draws once and keeps its picture must not trust a rehearsal. The low tier draws the crevice map one time,
+  as a white texel; since the loader rehearses the first picture with shaders still in the making, that one drawing was left out
+  and the map stayed black: tanks at a tenth of their light, specimens at none. `renderFrame` asks for it again until
+  `settled()`. `node tools/tiers.mjs dist` compares the light of the tiers, and `--fall` lets the pacer go down and up by itself.
