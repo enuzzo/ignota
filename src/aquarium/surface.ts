@@ -30,7 +30,7 @@ import {
   vec4,
   viewportTexture,
 } from 'three/tsl';
-import { distanceToPane, level, slopeField, studio, undulation } from './interface';
+import { distanceToPane, level, slopeField, studio, undulation, wavelets } from './interface';
 import { camera, renderer, scene } from '../render/stage';
 import { reflection } from './mirrors';
 import { lamp } from './light';
@@ -106,7 +106,11 @@ export function surface(colour: N, layout: Layout) {
   const bend = slope.add(p.xz.sign().mul(steep).mul(0.354));
   const n: N = normalize(vec3(bend.x.negate(), 1, bend.y.negate()));
   const ray: N = normalize(p.sub(cameraPosition));
-  const light = studio(reflect(ray, n), p, 0.056);
+  // A lamp on moving water is a scatter of short glints with soft ends, never one line.
+  const fine = wavelets(p.xz).toVar();
+  const facet: N = normalize(n.add(vec3(fine.x.mul(0.1), 0, fine.y.mul(0.1))));
+  const patch = smoothstep(-0.02, 0.26, fine.x.add(fine.y.mul(0.6)).add(slope.x.mul(1.4)));
+  const light = studio(reflect(ray, facet), p, 0.13, patch.mul(0.92).add(0.03));
   const sight = n.dot(ray).negate().clamp(0.001, 1);
   // Exact unpolarised dielectric reflectance. k is n2 cos(theta2).
   const k = sight

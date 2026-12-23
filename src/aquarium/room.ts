@@ -9,6 +9,7 @@ import {
 } from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
+  cameraNear,
   cameraPosition,
   cameraProjectionMatrix,
   cameraProjectionMatrixInverse,
@@ -180,9 +181,10 @@ function screen(layout: Layout) {
   const box = new BoxGeometry(2 * half, table - ground - toe, lip - back).translate(0, (table + ground + toe) / 2, (lip + back) / 2);
   const material = new MeshBasicNodeMaterial();
   const clip: N = (cameraProjectionMatrix as N).mul(cameraViewMatrix).mul(vec4(positionWorld, 1));
-  // A depth no plane can clip, before anything that stands on it.
+  // Just past the near plane, on either backend's scale: no plane clips it, and it covers what stands on it.
+  const first: N = (cameraProjectionMatrix as N).mul(vec4(0, 0, (cameraNear as N).mul(-1.02), 1));
   const below = (cameraPosition as N).y.lessThan(table);
-  material.vertexNode = select(below, vec4(clip.xy, clip.w.mul(0.02), clip.w), vec4(2, 2, 2, 1));
+  material.vertexNode = select(below, vec4(clip.xy, clip.w.mul(first.z.div(first.w)), clip.w), vec4(2, 2, 2, 1));
   material.colorNode = Fn(() => shade(cameraPosition, (positionWorld as N).sub(cameraPosition), layout))();
   const mesh = new Mesh(box, material);
   mesh.name = 'Cabinet';
@@ -197,14 +199,14 @@ function pendant() {
   const add = (w: number, h: number, d: number, x: number, y: number, z: number) => parts.push(new BoxGeometry(w, h, d).translate(x, y, z));
   for (const x of [-3.1, 3.1]) {
     add(0.16, 0.04, 1.4, x, 4.51, 0);
-    for (const z of [-0.6, 0.6]) add(0.012, 14, 0.012, x, 11.5, z);
+    for (const z of [-0.6, 0.6]) add(0.022, 14, 0.022, x, 11.5, z);
   }
   for (const z of [-0.66, 0.66]) add(8.9, 0.085, 0.25, 0, 4.45, z);
   const p: N = positionWorld, n: N = normalWorld, ray: N = p.sub(cameraPosition).normalize();
   const emit = smoothstep(-0.9, -0.99, n.y).mul(smoothstep(0.105, 0.085, p.z.abs().sub(0.66).abs())).mul(smoothstep(4.4, 4.34, p.x.abs())).mul(smoothstep(4.48, 4.46, p.y));
   const rim = n.dot(ray).abs().oneMinus().pow(4).mul(0.05).add(n.y.max(0).mul(0.012));
   // Light that the water sends back finds the lower edge of the bars.
-  const under = smoothstep(4.5, 4.41, p.y).mul(0.11);
+  const under = smoothstep(4.5, 4.41, p.y).mul(0.11).add(smoothstep(4.43, 4.41, p.y).mul(0.7));
   // Leaves no depth: faded out, it must not cut its shape into the water.
   const material = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
   material.colorNode = (lamp as N).mul(emit.mul(5).add(rim).add(under)).add(0.006).mul(smoothstep(16, 6, p.y));
