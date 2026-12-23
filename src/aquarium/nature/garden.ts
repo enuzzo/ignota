@@ -18,6 +18,8 @@ export function garden(layout: Fresh) {
     bed = slope(layout),
     group = new Group();
   const stones = layout === 'sanzon' ? sanzon(bed, relief) : rockery(layout, bed, relief);
+  // The names say what a tank is made of (tools/wall.mjs reads them).
+  stones.name = 'stone';
   const hard = [stones.geometry],
     leaves = [];
   if (layout === 'ryuboku') {
@@ -25,12 +27,14 @@ export function garden(layout: Fresh) {
       vegetation = bank(bed);
     hard.push(wood.geometry);
     leaves.push(vegetation.geometry);
+    wood.name = 'wood';
     group.add(wood, vegetation);
   }
   const moss = layout === 'sanzon' ? undefined : bryophytes(stones.geometry, relief, hard[1]);
   if (moss) group.add(...moss.meshes);
   const gap = skylight(hard, leaves);
   const plants = meadow(layout, bed, relief);
+  plants.group.name = 'plants';
   const sediment = ground(layout, bed, relief);
   group.add(sediment.mesh, stones, plants.group);
   const terrain = (x: number, z: number) => Math.max(bed(x, z), relief.top(x, z));
