@@ -40,15 +40,15 @@ export function coil(spec: Coil, relief: Relief) {
     const knot = ridge(wave1) ** 3 * exp(-(((c - 0.22) / 0.2) ** 2)) * step(0.3, 0.8, flank);
     const rib = ridge(wave1) * step(-0.95, -0.2, c) * (1 - 0.75 * step(0.2, 0.75, c)) + 0.72 * ridge(wave2) * step(0.1, 0.7, c);
     const worn = 0.018 * noise(a * 3.1 + 7, 2.1 * s + 5) + 0.012 * noise(a * 9, 6 * s + 11) + 0.006 * noise(a * 41, 9 * f);
-    const lip = step(last - 0.3, last, a + 0.5 * s * step(last - 1.7, last, a)), keel = 0.05 * exp(-((f > PI ? f - 2 * PI : f) ** 2) / 0.02) * (0.75 + 0.25 * cos(b * ribs * 4));
-    const k = inside ? 0.93 - 0.05 * inside : 1 + 0.085 * rib + 0.07 * knot + keel + worn + 0.17 * lip ** 3;
+    const lip = step(last - 0.3, last, a + 0.3 * s * step(last - 1.7, last, a)), keel = 0.05 * exp(-((f > PI ? f - 2 * PI : f) ** 2) / 0.02) * (0.75 + 0.25 * cos(b * ribs * 4));
+    const k = inside ? 0.96 - 0.05 * inside + 0.17 * lip ** 3 + 0.02 * ridge(wave1) : 1 + 0.085 * rib + 0.07 * knot + keel + worn + 0.17 * lip ** 3;
     // The side that lies on the last turn is hollowed by it.
     const wide = 0.4 * q * (1 + 0.1 * back), r = q * (0.9 + (c > 0 ? 0.42 : 0.43) * c * k), z = wide * s * (0.86 + 0.14 * flank) * k;
     return { r, z, rib: min(1, rib + 0.6 * knot), q, b };
   };
   const point = (a: number, f: number, inside: number, dark: number) => {
     // The side towards the visitor stops short, so one looks a little way into the mouth.
-    a -= 0.5 * sin(f) * step(last - 1.7, last, a);
+    a -= 0.3 * sin(f) * step(last - 1.7, last, a);
     const p = skin(a, f, inside), w = a + turn;
     const x = at[0] + p.r * cos(w), y = at[1] + p.r * sin(w), z = max(-2.44, at[2] + p.z);
     body.position.push(x, y, z);
@@ -58,7 +58,7 @@ export function coil(spec: Coil, relief: Relief) {
   const sides = 72, count = Math.round(((last - first) / (2 * PI)) * ribs * 7.5);
   body.grid(sides, count, (s, t) => point(first + (last - first) * t, PI + s * 2 * PI, 0, 0));
   // Round the lip and back into the dark: the room it lived in.
-  body.grid(sides, 26, (s, t) => { const b = max(0, t - 0.04) / 0.96; point(last - 1.9 * b ** 1.3 + (t < 0.04 ? 0.012 * sin(t * 25 * PI) : 0), PI + s * 2 * PI, 0.35 * step(0, 0.04, t) + 0.65 * step(0, 0.2, b) + 5 * b ** 5, 0.02 + b); });
+  body.grid(sides, 26, (s, t) => { const b = max(0, t - 0.04) / 0.96; point(last - 1.9 * b ** 1.3 + (t < 0.04 ? 0.012 * sin(t * 25 * PI) : 0), PI + s * 2 * PI, 0.35 * step(0, 0.04, t) + 0.65 * step(0, 0.35, b) + 5 * b ** 7, 0.02 + b); });
   const geo = body.geometry(), n = geo.attributes.normal as BufferAttribute, row = sides + 1;
   // The tube closes on itself along a line.
   for (let j = 0; j < body.count; j += row) { const k = j + sides, x = n.getX(j) + n.getX(k), y = n.getY(j) + n.getY(k), z = n.getZ(j) + n.getZ(k), l = Math.hypot(x, y, z) || 1; n.setXYZ(j, x / l, y / l, z / l); n.setXYZ(k, x / l, y / l, z / l); }
@@ -98,7 +98,7 @@ function matter({ dark, pale, band, glow, last, moment, at: seat }: Coil) {
   // Dust and a brown film lie in the furrows and where turn meets turn.
   const crease = smoothstep(-0.98, -0.35, across), low = smoothstep(0, 1, a.z);
   colour = mix(vec3(...dark).mul(0.6), colour, crease.mul(low.mul(0.6).add(0.4)).max(inner)).mul(outer.mul(crease.mul(0.35).add(0.65)).add(inner));
-  const deep = g.w.oneMinus().clamp(0, 1).pow(1.6), shade = a.w.mul(0.6).add(0.5);
+  const deep = (g.w.mul(-5.5).exp() as N).mul((wave(g.x.mul(46).add(wide.g.mul(9))) as N).mul(0.16).add((wave(g.x.mul(171)) as N).mul(0.08)).add(0.86)), shade = a.w.mul(0.6).add(0.5);
   const gleam = n.dot(normalize(eye.add(vec3(-0.27, 0.87, 0.41)))).max(0);
   const wet = gleam.pow(60).mul(0.35).add(gleam.pow(9).mul(0.12)).mul(bare.max(inner).mul(1.3).add(0.25)).mul(outer.mul(0.7).add(0.3));
   mat.colorNode = illuminate(colour.mul(shade).mul(mix(float(1), deep, inner)), n, true).add(illuminate(vec3(0.95, 0.9, 0.82), n, true).mul(wet));
@@ -107,7 +107,7 @@ function matter({ dark, pale, band, glow, last, moment, at: seat }: Coil) {
   const rest = (wave(g.x.mul(0.8).sub((seconds as N).mul(0.35))) as N).mul(0.5).add(0.5).pow(4).mul(0.1);
   // The light is under the skin: it shows through the furrows, the seams and the bare pearl, not through the ribs.
   const through = low.oneMinus().mul(0.55).add(bare.mul(0.3)).add(seam.mul(1.2)).add(0.1).mul(crease.mul(0.5).add(0.5)).mul(mid.r.mul(0.8).add(0.5));
-  const mouth = smoothstep(last - 1, last + 1.5, head).mul(smoothstep(last + 1, last + 9, head).oneMinus()).mul(1.5).add(0.12);
-  mat.colorNode = (mat.colorNode as N).add(vec3(...glow).mul(outer.mul(through).mul(front.add(rest)).add(inner.mul(g.w.max(0.1).pow(0.6)).mul(mouth))).mul(dusk(0.45)));
+  const mouth = smoothstep(last - 1, last + 1.5, head).mul(smoothstep(last + 1, last + 9, head).oneMinus()).mul(1.5).add(0.16);
+  mat.colorNode = (mat.colorNode as N).add(vec3(...glow).mul(outer.mul(through).mul(front.add(rest)).add(inner.mul(smoothstep(0.02, 0.5, g.w)).mul(mouth))).mul(dusk(0.45)));
   return mat;
 }

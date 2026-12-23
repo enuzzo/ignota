@@ -54,7 +54,7 @@ export const scape: Scape = {
   look: 1.1,
   build(kit) {
     // Standing stones round a court, seen from its open side. The tallest is behind, left of the axis.
-    kit.rock({ dark: [0.05, 0.045, 0.07], pale: [0.22, 0.19, 0.27], scale: 0.5, bump: 2.8, film: [[0.2, 0.16, 0.3], 0.3] }, (r) => {
+    kit.rock({ dark: [0.05, 0.045, 0.07], pale: [0.22, 0.19, 0.27], scale: 0.8, bump: 2.6, vein: [0.34, 0.24, 0.3], film: [[0.15, 0.22, 0.23], 0.36] }, (r) => {
       r.shards(Array.from({ length: 10 }, (_, i) => { const q = (k: number) => unitAt(8000 + i, k), a = 0.35 + (i / 9) * (2 * PI - 0.7) + PI / 2, x = 1.6 + 3.3 * cos(a), z = -0.35 + 1.75 * sin(a), h = 1.35 + 2.1 * hill(x, z, 2.5, -2, 1.7, 1.6) + 0.7 * q(0); return [x, z, h * (z > 0.6 ? 0.42 : 1), 0.32 + 0.13 * q(1), 0.26 + 0.1 * q(2), 0.16 * (q(3) - 0.5), 0.1, 0.12 * (q(4) - 0.5)]; }));
       r.shards([[-4.5, 0.2, 0.9, 0.95, 0.32, 0.6, 0.1, -0.1], [-3.5, 0.8, 0.35, 0.6, 0.26, 0.2, 0, 0]]);
     });
@@ -69,6 +69,8 @@ export const scape: Scape = {
     // Outside, where nobody clips anything: tall umbrellas at the back, and a border that seeded itself in the lanes.
     kit.sward({ habit: 'parasol', count: 300, key: 9393, where: (x, z) => planted(x, z) * (1 - within(x, z)) * step(-0.4, -1.4, z) * step(0.4, 0.58, wide(x * 1.5 + 8, z)), height: (x) => 0.45 + 0.5 * wide(x * 2, 4), width: 0.26, low: [0.07, 0.05, 0.12], high: [0.75, 0.5, 0.85], other: [0.45, 0.62, 0.9], patch: (x) => step(0.4, 0.6, wide(x * 3, 2)), glow: [0.9, 0.5, 1.6], day: 0.2, pulse, moment, soft: 0.6 });
     kit.sward({ habit: 'star', count: 900, key: 9394, where: (x, z) => (1 - within(x, z)) * step(0.0, 0.06, way(x, z)) * step(0.5, 0.2, way(x, z)) * step(0.45, 0.6, wide(x * 2 + 1, z * 2)), height: () => 0.12, width: 0.7, low: [0.08, 0.06, 0.03], high: [0.98, 0.84, 0.4], glow: [1.3, 0.9, 0.2], day: 0.3, moment, soft: 0.3, opens: true });
+    // The stones wear plates of lichen on every shelf.
+    kit.sward({ habit: 'bract', count: 2600, key: 9396, climb: true, where: (x, z) => step(0.25, 0.5, kit.relief.top(x, z) - kit.bed(x, z)) * step(0.35, 0.6, wide(x * 2 + 40, z * 2)), height: () => 0.07, width: 1.1, low: [0.05, 0.07, 0.07], high: [0.3, 0.55, 0.45], other: [0.75, 0.6, 0.4], patch: (x) => step(0.5, 0.7, wide(x * 3 + 7, 5)), glow: [0.2, 0.7, 0.5], day: 0.15, pulse, moment, soft: 0 });
     kit.swimmers.push([1001482, 'feather', 1.5, 0.75, 1.15, -0.1, 0.9], [1000101, 'oar', 0.45, -2.6, 0.9, 0.2, 0.8], [1000101, 'oar', 0.38, -3.4, 0.2, -0.4, 0.8], [1000101, 'oar', 0.34, -1.9, 1.5, -0.6, 0.8], [1000101, 'oar', 0.32, -4.2, 1.3, 0.1, 0.8], [1000036, 'shell', 0.95, -3.4, 0.35, 0.3, 0.5], [1122998, 'feather', 0.6, 4.4, 1.5, 0.4, 0.9]);
   },
 };

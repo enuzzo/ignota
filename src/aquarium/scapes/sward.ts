@@ -34,35 +34,47 @@ export interface Sward {
   lean?: number;
   /** Grows on stone as well as on the ground. */
   climb?: boolean;
+  /** Hangs from the front edge of the stone, into the drop below it. */
+  hangs?: boolean;
   /** How much the water moves it. */
   soft?: number;
   /** The slow event of its tank: the light it brings, and whether the flowers wait for it to open. */
   moment?: Moment;
   opens?: boolean;
   key?: number;
+  /** The light of its tank, when it is not that of the planted ones: base colour, normal, how much crosses it. */
+  light?: (base: N, normal: N, thin: N) => N;
 }
 
 /** One living carpet: many of one habit, each with its own turn, tone and time. */
-export function sward(spec: Sward, bed: Bed, relief: Relief) {
-  const { habit, count, where, height, width = 0.3, low, high, other, patch, glow, day = 0.3, pulse, lean = 0.3, climb, soft = 1, key = 9300, moment, opens } = spec;
+export function sward(spec: Sward, bed: Bed, relief: Pick<Relief, 'top' | 'access'>) {
+  const { habit, count, where, height, width = 0.3, low, high, other, patch, glow, day = 0.3, pulse, lean = 0.3, climb, soft = 1, key = 9300, moment, opens, hangs, light: under } = spec;
   const records: number[] = [], flat = habit === 'bract' || habit === 'needles' || habit === 'bead';
   for (let i = 0; i < count; i++) {
-    const r = (k: number) => unitAt(key, i, k), x = 11.94 * (r(0) - 0.5), z = 4.94 * (r(1) - 0.5);
+    const r = (k: number) => unitAt(key, i, k), x = 11.94 * (r(0) - 0.5);
+    let z = 4.94 * (r(1) - 0.5), drop = 0;
+    if (hangs) {
+      const start = relief.top(x, z);
+      if (start < bed(x, z) + 0.4) continue;
+      for (let k = 0; k < 12 && !drop; k++, z += 0.045) { const fall = relief.top(x, z) - max(bed(x, z + 0.12), relief.top(x, z + 0.12)); if (fall > 0.3) drop = fall; }
+      if (!drop) continue;
+    }
     const share = where(x, z);
     if (r(2) > share) continue;
     const ground = bed(x, z), top = relief.top(x, z);
     let y = ground;
-    if (top > ground + 0.05) {
+    if (hangs) y = relief.top(x, z - 0.045) + 0.01;
+    else if (top > ground + 0.05) {
       if (!climb) continue;
       // Nothing roots on a cliff.
       if (Math.abs(relief.top(x + 0.06, z) - top) + Math.abs(relief.top(x, z + 0.06) - top) > 0.16) continue;
       y = top;
     }
     // The young stand at the edges of a stand, the tall in its middle.
-    const h = height(x, z) * (0.55 + 0.75 * r(3) ** 1.3) * (0.7 + 0.3 * min(1, share * 1.4)) * (0.6 + 0.4 * step(2.5, 2.05, z));
+    const h = (hangs ? min(height(x, z), drop * 0.95) : height(x, z)) * (0.55 + 0.75 * r(3) ** 1.3) * (0.7 + 0.3 * min(1, share * 1.4)) * (0.6 + 0.4 * step(2.5, 2.05, z));
     if (h < 0.015) continue;
-    const a = 2 * PI * r(4);
-    records.push(x, y - 0.02, z, min(h, 2.62 - y), cos(a), sin(a), h * width * (0.8 + 0.45 * r(5)), h * lean * (0.2 + r(6)), relief.access(x, y + 0.1, z), 0.7 + 0.6 * r(7), 2 * PI * r(8), patch ? min(1, max(0, patch(x, z) + 0.3 * (r(9) - 0.5))) : 0);
+    const a = hangs ? 1.5 * (r(4) - 0.5) : 2 * PI * r(4);
+    records.push(x, y - 0.02, z, hangs ? -h : min(h, 2.62 - y), cos(a), sin(a), h * width * (0.8 + 0.45 * r(5)), h * lean * (0.2 + r(6)), hangs ? max(0.6, relief.access(x, y + 0.1, z)) : relief.access(x, y + 0.1, z), 0.7 + 0.6 * r(7), 2 * PI * r(8), patch ? min(1, max(0, patch(x, z) + 0.3 * (r(9) - 0.5))) : 0);
   }
   const forms = [form(habit, 0, width), form(habit, 1, width), form(habit, 2, width)] as [ReturnType<typeof form>, ReturnType<typeof form>, ReturnType<typeof form>];
   const mat = new MeshBasicNodeMaterial({ side: DoubleSide }), mark: N = attribute('mark', 'vec4');
@@ -70,15 +82,15 @@ export function sward(spec: Sward, bed: Bed, relief: Relief) {
   const turn = (v: N): N => vec3(v.x.mul(g.x).sub(v.z.mul(g.y)), v.y, v.x.mul(g.y).add(v.z.mul(g.x)));
   let p: N = positionGeometry;
   if (moment && opens) p = p.add((attribute('shut', 'vec3') as N).mul(opened(root.xz, moment).oneMinus()));
-  const h: N = positionGeometry.y, bent = h.mul(h);
+  const h: N = positionGeometry.y, bent = h.mul(h), tall: N = root.w.abs(), way: N = hangs ? -1 : 1;
   const body = turn(vec3(p.x.mul(g.z), p.y.mul(root.w), p.z.mul(g.z)));
   const flow = current(root.xyz.add(vec3(0, root.w.mul(h).max(0.12), 0)));
-  const shiver = vibration(flow, t.z, h, 2.2, 3.1), push = flow.xz.mul(0.85).add(g.yx.mul(shiver).mul(0.25)).mul(bent).mul(root.w).mul(soft);
+  const shiver = vibration(flow, t.z, h, 2.2, 3.1), push = flow.xz.mul(0.85).add(g.yx.mul(shiver).mul(0.25)).mul(bent).mul(tall).mul(soft);
   const reach = vec2(g.x, g.y).mul(g.w).mul(bent).add(push);
-  mat.positionNode = withinPanes(root.xyz.add(body).add(vec3(reach.x, reach.dot(reach).mul(-0.5).div(root.w.max(0.05)), reach.y)));
+  mat.positionNode = withinPanes(root.xyz.add(body).add(vec3(reach.x, (reach.dot(reach) as N).mul(-0.5).mul(way).div(tall.max(0.05)), reach.y) as N));
   const skin = varying((vec2((positionGeometry as N).x.add((positionGeometry as N).z.mul(0.7)).mul(g.z), h.mul(root.w)) as N).mul(2.1).add(vec2(t.z, t.z.mul(1.7))) as N) as N;
   const worn = grain(skin), light = mark.x, tip = mark.y, thin = mark.z, tone = t.y;
-  const plain = normalize(varying(turn(attribute('facing', 'vec3') as N)) as N).mul(faceDirection) as N;
+  const plain = normalize(varying(turn((attribute('facing', 'vec3') as N).mul(vec3(1, hangs ? -1 : 1, 1)) as N)) as N).mul(faceDirection).mul(way) as N;
   const n = normalize(plain.add(vec3(worn.b.sub(0.5), worn.a.sub(0.5), worn.b.sub(worn.a)).mul(0.5))) as N;
   const crown: N = other ? mix(vec3(...high), vec3(...other), t.w) : vec3(...high);
   // No two of them the same colour: each has its own age, and wears it in spots.
@@ -93,7 +105,7 @@ export function sward(spec: Sward, bed: Bed, relief: Relief) {
   const lit = side.max(0).mul(0.72).add(side.negate().max(0).mul(thin).mul(0.62)).add(0.3);
   const shine = n.dot(normalize(eye.add(sun))).max(0).pow(46).mul(0.5).add(n.dot(eye).abs().oneMinus().pow(4).mul(0.22)).mul(tip.mul(0.6).add(0.4));
   const through = mix(vec3(1), crown.div(crown.length().max(0.02)).mul(1.5), side.negate().max(0).mul(thin).mul(0.8));
-  mat.colorNode = daylight(colour.mul(through).add(vec3(0.8, 0.92, 1).mul(shine).mul(0.42)), access, lit, 0.5);
+  mat.colorNode = under ? under(colour.mul(access.mul(0.8).add(0.2)), n, thin).add(vec3(0.5, 0.75, 1).mul(shine).mul(access).mul(0.1)) : daylight(colour.mul(through).add(vec3(0.8, 0.92, 1).mul(shine).mul(0.42)), access, lit, 0.5);
   if (glow) {
     let front: N = pulse ? ring(root.xz, pulse) : float(1);
     if (moment) front = front.add(visit(root.xz, moment).mul(moment.gain ?? 1.6));

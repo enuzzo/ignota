@@ -43,7 +43,7 @@ export function carpet(name: string, records: number[], material: Material, form
       box.expandByPoint(point.fromArray(bin, i));
       point.y += bin[i + 3];
       box.expandByPoint(point);
-      tall = Math.max(tall, bin[i + 3]);
+      tall = Math.max(tall, Math.abs(bin[i + 3]));
     }
     const steps = forms.map((f) => instance(f, data)), volume = box.clone().expandByScalar(margin).getBoundingSphere(new Sphere());
     for (const g of steps) g.boundingSphere = volume;

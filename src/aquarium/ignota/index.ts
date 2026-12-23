@@ -12,6 +12,7 @@ import { passes, type Moment } from '../scapes/moment';
 import { spores } from '../scapes/spores';
 import { drawWaves, setWaves } from '../../motion/field';
 import { lightingOf, type Realm } from './realm';
+import { thicket } from './thicket';
 
 /** seed, x, z, size, turn, how deep the foot sits in the rock, share of its own light */
 type Colony = [seed: number, x: number, z: number, size: number, turn: number, sink: number, glow: number];
@@ -125,6 +126,8 @@ export async function inhabit(realm: Realm, seed: number, company?: Company) {
     const tree = (q: (k: number) => number): [number, number, number] => { const a = 6.283 * q(0), r = 0.9 * Math.sqrt(q(1)); return [3.75 + r * Math.cos(a), 0.1 + 1.3 * q(2), -0.7 + 0.6 * r * Math.sin(a)]; };
     water.add(spores({ count: 420, from: (i, q) => (i % 3 ? tree(q) : tubes(q)), size: 0.0125, colour: [2.9, 1.5, 0.3], other: [2.4, 0.6, 1.2], rise: 0.075, stray: 0.5, life: 40, over: 16, after: (x) => (x > 0 ? 6 : 0), moment: events.thalassa, day: 0.5 }));
   }
+  const lawn = !company && calm ? thicket(height, seats, light, events.thalassa) : undefined;
+  if (lawn) garden.add(lawn.group);
   const drifters: Drifter[] = stock.map(([id, way, size, x, y, z, glow, rise], i) => {
     const c = library.get(id)!, a = drifter(living(c, size, seed + i * 31, skin(c), glow, calm), way, seed + i * 31, new Vector3(x, y, z), realm === 'galene' && i > 3, way === 'slug' ? 2.1 : undefined, rise);
     water.add(a.group);
@@ -214,6 +217,7 @@ export async function inhabit(realm: Realm, seed: number, company?: Company) {
         a.pose.wave = a.way === 'bell' ? 0.6 : 1;
         a.pose.glow.copy(a.cast.accent).multiplyScalar(stock[i][6] * ((a.group === touched ? 1 + 2.2 * woken : 1) + 0.9 * (supper?.joy(colonies.length + i) ?? 0) + (company ? 1.2 : 2.2) * called(a.group.position)));
       });
+      lawn?.update(tier, camera);
       resolve(colonies, camera, tier);
       resolve(drifters, camera, tier);
       for (const m of dust) {
