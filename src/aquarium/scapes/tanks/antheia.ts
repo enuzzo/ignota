@@ -38,7 +38,7 @@ export const scape: Scape = {
     // The light of this place rises from its sand.
     light: (at, planted) => mix(vec3(0.42, 0.55, 0.3), vec3(0.03, 0.16, 0.11), smoothstep(0, 0.6, planted)).mul(ring(at, pulse).mul(0.7).add(0.3)).mul(dusk(0.45)),
   },
-  look: -1.2,
+  look: -2.1,
   build(kit) {
     const stone: Look = { dark: [0.05, 0.06, 0.07], pale: [0.2, 0.22, 0.23], relief: 'scallop', scale: 0.6, bump: 3, crust: [[0.26, 0.09, 0.2], 0.4] };
     kit.rock(stone, (r) => {
