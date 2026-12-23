@@ -262,21 +262,29 @@ function stageHabitat(genome: Genome) {
  */
 let frameReach = 1;
 const corner = new Vector3(), right = new Vector3(), up = new Vector3();
+/**
+ * Half the width and half the height of the subject as it was first seen through this lens. It turns and walks: measured
+ * again in another pose, it would change size whenever its name gets its typeface or the drawer moves.
+ */
+const firstSight = { of: null as typeof creature, focal: 0, wide: 0, tall: 0 };
 function measureFraming(direction: Vector3) {
   if (!creature || !behaviour) return;
   right.crossVectors(camera.up, direction).normalize();
   up.crossVectors(direction, right).normalize();
-  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-  const afar = framingDistance(creature.size * .6);
-  for (const p of creature.outline) {
-    corner.copy(p).applyQuaternion(behaviour.quaternion);
-    // What is nearer the lens than the middle of the animal is drawn larger.
-    const near = 1 / (1 - corner.dot(direction) / afar);
-    const x = corner.dot(right) * near, y = corner.dot(up) * near;
-    x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+  if (firstSight.of !== creature || firstSight.focal !== lens.focal) {
+    let across = 0, high = 0;
+    const afar = framingDistance(creature.size * .6);
+    for (const p of creature.outline) {
+      corner.copy(p).applyQuaternion(behaviour.quaternion);
+      // What is nearer the lens than the middle of the animal is drawn larger.
+      const near = 1 / (1 - corner.dot(direction) / afar);
+      across = Math.max(across, Math.abs(corner.dot(right)) * near);
+      high = Math.max(high, Math.abs(corner.dot(up)) * near);
+    }
+    Object.assign(firstSight, { of: creature, focal: lens.focal, wide: across, tall: high });
   }
   // Both sides of the optical axis alike: the animal turns, and so does the camera.
-  const wide = 2 * Math.max(-x0, x1), tall = 2 * Math.max(-y0, y1);
+  const wide = 2 * firstSight.wide, tall = 2 * firstSight.tall;
   // Pixels of one unit of the frame. A portrait sensor is 36 mm high, a landscape one 24 mm.
   const portrait = innerWidth < innerHeight;
   const unit = portrait ? innerHeight / 1.5 : innerHeight;
@@ -285,7 +293,7 @@ function measureFraming(direction: Vector3) {
   const high = fish ? .76 : umbra ? .8 : creature.family === 'veiled' ? .77 : creature.bell ? .79 : creature.arms ? .77 : .86;
   const most = Math.min(1.23 * unit / wide, Math.min(1.21 * unit, high * innerHeight) / tall, unit / (creature.size * 0.5));
   const give = creature.family === 'maw' || creature.family === 'walker' ? 1.45 : creature.plan === 'flora' ? 1.22 : creature.plan === 'bell' ? 1.22 : fish ? 1.18 : umbra ? 1.14 : 1.12;
-  const place = placeInRoom(wide * give, tall * 1.04, most, 8);
+  const place = placeInRoom(wide * give, tall * 1.1, most, 8);
   if (soil !== null) {
     // A small subject on a tall window is shot from beyond the near edge of its ground (seven reaches
     // away, render/landStage.ts): it stands lower in its room, so the edge falls below the window.
@@ -565,6 +573,11 @@ async function start() {
   applyLens(camera, 30, frameHeight());
   applyTier(first);
   window.addEventListener('resize', resize);
+  // The drawer opens or closes: the subject moves with it.
+  window.addEventListener('room', () => {
+    measureRoom();
+    placeCamera();
+  });
   document.addEventListener('visibilitychange', () => pacer.grace());
   // The name takes its real width when its typeface arrives.
   document.fonts.addEventListener('loadingdone', () => {

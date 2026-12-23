@@ -1,0 +1,113 @@
+import './doors.css';
+import { drawer } from './drawer';
+import { glyph, type Icon } from './icons';
+import { linesOf, sketch } from './lines';
+import { items, met, tr, worlds, type Item, type World } from './worlds';
+
+/**
+ * The way around, at the top of every screen: a door to the creatures and one to the tanks. Each opens on four cards: a
+ * surprise, or one of its three kinds, drawn with the lines of the loader as a group, so that nobody takes it for one
+ * animal. A card goes somewhere at once; the photographs of that kind then wait in the drawer below.
+ */
+const sides: Record<string, { name: string; icon: Icon; kinds: World[] }> = {
+  creatures: { name: tr('Creatures', 'Creature'), icon: 'jelly', kinds: ['aquatic', 'terrestrial', 'micro'] },
+  tanks: { name: tr('Tanks', 'Vasche'), icon: 'vat', kinds: ['fresh', 'sea', 'ignota'] },
+};
+
+export function doors(go: (item: Item) => void, opening: () => void = () => {}) {
+  const bar = document.createElement('nav'), menu = document.createElement('section'), shade = document.createElement('div');
+  bar.id = 'doors';
+  menu.id = 'menu';
+  shade.id = 'shade';
+  bar.className = menu.className = shade.className = 'chrome';
+  bar.setAttribute('aria-label', 'Vita Ignota');
+  menu.hidden = shade.hidden = true;
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  const buttons = new Map<string, HTMLButtonElement>();
+  let here: Item | undefined, shown = '';
+
+  /** One nobody has met yet, while there is one. */
+  const draw = (kinds: World[]) => {
+    const others = items.filter((i) => kinds.includes(i.world) && i.id !== here?.id), known = met(), fresh = others.filter((i) => !known.has(i.id));
+    const from = fresh.length ? fresh : others;
+    return from[Math.floor(Math.random() * from.length)];
+  };
+  const choose = (kinds: World[]) => {
+    open('');
+    go(draw(kinds));
+  };
+  function card(className: string, inside: string, act: () => void) {
+    const b = document.createElement('button');
+    b.className = 'card ' + className;
+    b.innerHTML = inside;
+    b.onclick = act;
+    menu.append(b);
+    return b;
+  }
+  const file = (kind: World, canvas: HTMLElement) =>
+    `${import.meta.env.BASE_URL}wall/kind-${kind}${canvas.clientWidth > canvas.clientHeight * 1.7 ? '-wide' : ''}.bin`;
+  function etch(ms: number) {
+    menu.querySelectorAll('canvas').forEach((canvas, i) => {
+      void linesOf(file(canvas.dataset.kind as World, canvas)).then((d) => sketch(canvas, d, ms && ms + i * 120), () => {});
+    });
+  }
+  function open(side: string) {
+    if (side) opening();
+    shown = side;
+    for (const [id, b] of buttons) b.setAttribute('aria-expanded', String(id === side));
+    document.body.classList.toggle('choosing', !!side);
+    menu.hidden = shade.hidden = !side;
+    if (!side) return;
+    const { name, kinds } = sides[side];
+    menu.setAttribute('aria-label', name);
+    menu.replaceChildren();
+    card('any', `${glyph('dice')}<b>${tr('Surprise me', 'Sorprendimi')}</b>`, () => choose(kinds));
+    for (const kind of kinds) {
+      const count = items.filter((i) => i.world === kind).length;
+      const b = card('kind', `<canvas data-kind="${kind}"></canvas><span><b>${worlds[kind]}</b><small>${count}</small></span>`, () => {
+        drawer.open(true);
+        choose([kind]);
+      });
+      b.dataset.world = kind;
+      if (kind === here?.world) b.setAttribute('aria-current', 'true');
+    }
+    etch(still.matches ? 0 : 900);
+  }
+
+  for (const [id, { name, icon }] of Object.entries(sides)) {
+    const b = document.createElement('button');
+    b.className = 'door';
+    b.dataset.side = id;
+    b.innerHTML = `<i>${glyph(icon)}</i><span>${name}</span>${glyph('up')}`;
+    b.setAttribute('aria-controls', menu.id);
+    b.setAttribute('aria-expanded', 'false');
+    b.onclick = () => {
+      // Touched, not reached with the keyboard: Space goes back to the big button.
+      if (!b.matches(':focus-visible')) b.blur();
+      open(shown === id ? '' : id);
+    };
+    bar.append(b);
+    buttons.set(id, b);
+  }
+  document.body.append(bar, menu, shade);
+  shade.onclick = () => open('');
+  window.addEventListener('resize', () => shown && etch(0));
+  window.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !shown || document.querySelector('dialog[open]')) return;
+    e.stopImmediatePropagation();
+    buttons.get(shown)!.focus({ preventScroll: true });
+    open('');
+  }, true);
+
+  return {
+    open,
+    /** Says what is on the screen now. */
+    place(item: Item) {
+      here = item;
+      for (const [id, b] of buttons) {
+        if (sides[id].kinds.includes(item.world)) b.setAttribute('aria-current', 'true');
+        else b.removeAttribute('aria-current');
+      }
+    },
+  };
+}

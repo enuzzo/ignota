@@ -1,86 +1,97 @@
+import { doors } from './doors';
 import { drag, pull } from './drag';
+import { drawer } from './drawer';
 import { glyph } from './icons';
 import { itemOf, items, meet, tile, tr, worlds, type Item, type World } from './worlds';
 
 /**
- * What there is to see, along the bottom: six worlds and, under them, the photographs of one. The same strip on every
- * screen. A word changes the photographs, a photograph goes there, a pull upwards or the last word opens the wall.
+ * The way around, the same on every screen: the two doors at the top (doors.ts) and, along the bottom, a drawer with the
+ * photographs of the present kind. A photograph goes there. The line above them, or a pull, folds the drawer away and
+ * brings it back; a pull upwards when it is open, or the word at its end, opens the wall.
  */
-export function strip(go: (item: Item) => void) {
-  const root = document.createElement('nav'), bar = document.createElement('div'), words = document.createElement('div'), row = document.createElement('div');
+export function strip(go: (item: Item) => void, opening?: () => void) {
+  const root = document.createElement('nav'), bar = document.createElement('div'), row = document.createElement('div');
   root.id = 'strip';
   root.className = 'chrome';
-  root.setAttribute('aria-label', 'Vita Ignota');
   bar.className = 'bar';
-  words.className = 'words';
   row.className = 'row';
-  const still = matchMedia('(prefers-reduced-motion: reduce)');
-  const buttons = new Map<World, HTMLButtonElement>();
+  row.id = 'row';
+  const top = doors(go, opening);
   let here: Item | undefined, shown: World | undefined;
 
-  for (const [id, name] of Object.entries(worlds) as [World, string][]) {
-    const b = document.createElement('button');
-    b.className = 'word';
-    b.dataset.world = id;
-    b.innerHTML = `${name}<small>${items.filter((i) => i.world === id).length}</small>`;
-    b.onclick = () => open(id);
-    words.append(b);
-    buttons.set(id, b);
-  }
+  const grip = document.createElement('button');
+  grip.id = 'grip';
+  grip.setAttribute('aria-controls', row.id);
+  grip.onclick = () => {
+    if (!grip.matches(':focus-visible')) grip.blur();
+    drawer.open(drawer.shut);
+  };
   const all = document.createElement('button');
   all.id = 'all';
-  all.innerHTML = `<span>${tr('All', 'Tutto')}</span>${glyph('up')}`;
+  all.innerHTML = `${glyph('album')}<span>${tr('All', 'Tutto')}</span>`;
   all.setAttribute('aria-label', tr('All', 'Tutto'));
   const rise = () => void import('./wall').then((m) => m.wall({ here, go }));
   all.onclick = rise;
-  bar.append(words, all);
+  bar.append(grip, all);
   root.append(bar, row);
   document.body.append(root);
-  drag(words);
   drag(row);
-  pull(root, rise);
+  pull(root, () => (drawer.shut ? drawer.open(true) : rise()), () => drawer.open(false));
+  const reflect = () => {
+    grip.setAttribute('aria-expanded', String(!drawer.shut));
+    // Folded, only the tops of the photographs show: they are a handle, not a choice.
+    row.inert = drawer.shut;
+  };
+  window.addEventListener('drawer', reflect);
+  root.addEventListener('click', (e) => {
+    if (drawer.shut && !(e.target as Element).closest('button')) drawer.open(true);
+  });
+  drawer.recall();
+  reflect();
 
-  /** Brings a button of a scrolling line into view, in the middle or just inside its edge. */
-  function reach(line: HTMLElement, b: HTMLElement | null, middle: boolean) {
-    if (!b || !line.clientWidth) return;
-    const edge = parseFloat(getComputedStyle(line).paddingLeft) || 0;
-    const left = b.offsetLeft - line.offsetLeft, right = left + b.offsetWidth;
-    const to = middle ? (left + right - line.clientWidth) / 2
-      : left - edge < line.scrollLeft ? left - edge : right + edge > line.scrollLeft + line.clientWidth ? right + edge - line.clientWidth : NaN;
-    if (!Number.isNaN(to)) line.scrollTo({ left: to, behavior: middle || still.matches ? 'auto' : 'smooth' });
+  /** Brings the present photograph into view, in the middle or just inside its edge. */
+  function reach(middle: boolean) {
+    const b = row.querySelector<HTMLElement>('[aria-current]');
+    if (!b || !row.clientWidth) return;
+    const edge = parseFloat(getComputedStyle(row).paddingLeft) || 0;
+    const left = b.offsetLeft - row.offsetLeft, right = left + b.offsetWidth;
+    const to = middle ? (left + right - row.clientWidth) / 2
+      : left - edge < row.scrollLeft ? left - edge : right + edge > row.scrollLeft + row.clientWidth ? right + edge - row.clientWidth : NaN;
+    if (!Number.isNaN(to)) row.scrollTo({ left: to, behavior: middle || still.matches ? 'auto' : 'smooth' });
   }
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
   function open(world: World) {
-    const fresh = shown !== world, first = !shown;
+    const fresh = shown !== world;
     shown = world;
-    for (const [id, b] of buttons) b.setAttribute('aria-pressed', String(id === world));
     if (fresh) {
-      row.replaceChildren(...items.filter((i) => i.world === world).map((i) => tile(i, go)));
+      const kin = items.filter((i) => i.world === world);
+      grip.innerHTML = `<span>${worlds[world]}</span><small>${kin.length}</small>${glyph('up')}`;
+      row.replaceChildren(...kin.map((i) => tile(i, go)));
       row.scrollLeft = 0;
     }
     for (const b of row.children) {
       if ((b as HTMLElement).dataset.id === here?.id) b.setAttribute('aria-current', 'true');
       else b.removeAttribute('aria-current');
     }
-    reach(words, buttons.get(world)!, first);
-    reach(row, row.querySelector('[aria-current]'), fresh);
+    reach(fresh);
   }
-  // The lettering arrives after the page and changes the width of every word.
-  void document.fonts.ready.then(() => shown && reach(words, buttons.get(shown)!, true));
   // A line without a size forgets where it was: whenever it appears, the open one is in the middle.
   let width = 0;
   new ResizeObserver(() => {
-    if (shown && row.clientWidth !== width) reach(words, buttons.get(shown)!, false);
-    if (!width && row.clientWidth) reach(row, row.querySelector('[aria-current]'), true);
+    if (!width && row.clientWidth) reach(true);
     width = row.clientWidth;
   }).observe(row);
 
   return {
     root,
+    /** Closes the menu of the doors. */
+    close: () => top.open(''),
     /** Says what is on the screen now. */
     place(id: string) {
       here = itemOf(id);
       if (!here) return;
       meet(id);
+      top.place(here);
       open(here.world);
     },
   };

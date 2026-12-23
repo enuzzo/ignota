@@ -2,9 +2,9 @@
 .submerged :is(#strip, #tank-name, #feed, #shelf) { display: none; }
 .stocking #strip { display: none; }
 
-/* A followed animal, at the top. */
+/* A followed animal, under the doors. */
 #animal {
-  left: 50%; top: max(var(--m), env(safe-area-inset-top)); transform: translateX(-50%); z-index: 5; display: flex; align-items: center;
+  left: 50%; top: calc(var(--top) + env(safe-area-inset-top) + 4px); transform: translateX(-50%); z-index: 5; display: flex; align-items: center;
   height: 48px; padding: 0 8px; border-radius: 24px; white-space: nowrap; background: var(--glass);
 }
 #animal button { display: flex; align-items: center; justify-content: center; gap: 10px; min-width: 48px; height: 48px; padding: 0 10px; }
@@ -12,8 +12,9 @@
 #animal em { overflow: hidden; text-overflow: ellipsis; font: italic 23px var(--serif); }
 #animal button[aria-pressed=true] { color: var(--sig); }
 @media (hover: hover) { #animal button:hover { color: var(--sig); } }
-@media (max-width: 860px) { #animal { left: var(--m); transform: none; max-width: calc(100vw - 2 * var(--m) - 176px); } #animal em { max-width: 100%; } #animal button:first-child { min-width: 0; } }
-@media (max-width: 699px) { #animal { top: calc(max(var(--m), env(safe-area-inset-top)) + 60px); max-width: calc(100vw - 2 * var(--m)); } }
+@media (max-width: 860px) { #animal { left: var(--m); transform: none; max-width: calc(100vw - 2 * var(--m)); } #animal em { max-width: 100%; } #animal button:first-child { min-width: 0; } }
+/* A phone on its side: the name of the tank stands on the left. */
+@media (max-height: 560px) { #animal { left: auto; right: max(var(--m), env(safe-area-inset-right)); transform: none; max-width: 56vw; } }
 
 /* Eight papers in two full rows: wide enough to show how each one fades. */
 .aquarium .swatches { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0 8px; margin: -5px 0; }

@@ -1,6 +1,6 @@
 /*
- * The creature, or the tank, fills the screen. Over it: its name, one big button, the strip of everything there is, two
- * round buttons in the corner. The same on both, so this file is shared; the wall has its own.
+ * The creature, or the tank, fills the screen. Over it: two doors and two round buttons at the top (doors.css has
+ * the doors), its name, one big button, and the drawer of photographs. The same on both, so this file is shared; the wall has its own.
  */
 :root {
   --ink: #f3f4ee;
@@ -14,16 +14,20 @@
   --caption: 'Newsreader', 'Iowan Old Style', Palatino, Georgia, serif;
   --mono: 'Space Mono', ui-monospace, Menlo, monospace;
   --m: 28px;
+  --top: 76px;
   --strip: 234px;
   --tile: 200px;
   --high: 152px;
   color-scheme: dark;
 }
-@media (max-width: 699px) { :root { --m: 16px; --strip: 218px; --tile: 132px; --high: 136px; } }
+@media (max-width: 699px) { :root { --m: 16px; --top: 68px; --strip: 218px; --tile: 132px; --high: 136px; } }
 /* A low window. */
-@media (max-height: 700px) and (min-width: 700px) { :root { --m: 20px; --strip: 188px; --tile: 140px; --high: 106px; } }
+@media (max-height: 700px) and (min-width: 700px) { :root { --m: 20px; --top: 62px; --strip: 188px; --tile: 140px; --high: 106px; } }
 /* A phone on its side. */
-@media (max-height: 560px) { :root { --m: 16px; --strip: 128px; --tile: 92px; --high: 62px; } }
+@media (max-height: 560px) { :root { --m: 16px; --top: 60px; --strip: 128px; --tile: 92px; --high: 62px; } }
+/* Folded, the drawer leaves its line and the tops of the photographs. */
+body.folded:not(.stocking) { --strip: 82px; }
+@media (max-height: 560px) { body.folded:not(.stocking) { --strip: 58px; } }
 
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; overflow: hidden; background: #0b0d10; }
@@ -35,6 +39,8 @@ button:focus-visible { outline: 2px solid var(--sig); outline-offset: 3px; }
 :is(.chrome, dialog) svg { width: 24px; height: 24px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 
 .chrome { position: fixed; transition: opacity .45s ease; }
+/* Only while the drawer is moved by hand: a window that turns is measured at once (ui/room.ts). */
+.sliding :is(#strip, #label, #tank-name, .act) { transition: bottom .32s cubic-bezier(.3,.8,.2,1), height .32s cubic-bezier(.3,.8,.2,1); }
 :is(body.bare, body.immersed) .chrome { opacity: 0; pointer-events: none; }
 :is(body.bare, body.immersed) .chrome * { pointer-events: none; }
 
@@ -66,13 +72,13 @@ button:focus-visible { outline: 2px solid var(--sig); outline-offset: 3px; }
 @media (hover: hover) { .act:hover { background: #ff8f70; } }
 
 /* The corner, and the panel behind its first button. */
-#corner { right: max(var(--m), env(safe-area-inset-right)); top: max(var(--m), env(safe-area-inset-top)); z-index: 6; display: flex; gap: 8px; }
+#corner { right: max(var(--m), env(safe-area-inset-right)); top: env(safe-area-inset-top); z-index: 6; display: flex; align-items: center; gap: 8px; height: var(--top); }
 .round { display: grid; place-items: center; flex: none; width: 48px; height: 48px; border-radius: 50%; background: var(--glass); }
 .round[aria-expanded=true] { color: #0a0f14; background: var(--ink); }
 @media (hover: hover) { .round:hover { color: #0a0f14; background: var(--ink); } }
 #tuning {
-  z-index: 6; right: max(var(--m), env(safe-area-inset-right)); top: calc(max(var(--m), env(safe-area-inset-top)) + 60px); width: 352px;
-  max-height: calc(100dvh - var(--m) - 72px); overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none;
+  z-index: 6; right: max(var(--m), env(safe-area-inset-right)); top: calc(var(--top) + env(safe-area-inset-top)); width: 352px;
+  max-height: calc(100dvh - var(--top) - 24px); overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none;
   display: grid; gap: 16px; padding: 18px; border-radius: 14px; background: #070c12ed;
 }
 .hours { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
@@ -101,22 +107,28 @@ body:not(.aquarium) .tools { grid: auto / auto-flow 1fr; }
 .tool:disabled { opacity: .4; cursor: default; }
 @media (hover: hover) { .tool:not(:disabled):hover { color: var(--ink); background: #ffffff12; } }
 
-/* The strip. */
+/* The drawer. */
 #strip { inset: auto 0 0; height: var(--strip); z-index: 2; touch-action: pan-x; }
 #strip::before {
   content: ''; position: absolute; inset: -110px 0 0; z-index: -1; pointer-events: none;
   background: linear-gradient(#05080c00, #05080c8c 34%, #05080cd9 58%, #05080cf2);
 }
-#strip .bar { display: flex; align-items: center; gap: 26px; padding: 0 max(var(--m), env(safe-area-inset-right)) 0 max(var(--m), env(safe-area-inset-left)); }
+#strip .bar { position: relative; display: flex; align-items: center; justify-content: end; height: 46px; padding: 0 max(var(--m), env(safe-area-inset-right)) 0 max(var(--m), env(safe-area-inset-left)); }
+#strip .bar::before { content: ''; position: absolute; left: 50%; top: 0; width: 44px; height: 4px; margin-left: -22px; border-radius: 2px; background: #fff7; }
+/* The whole line folds the drawer; the way to the wall stands on it. */
+#grip { position: absolute; inset: 0; display: flex; align-items: center; gap: 12px; padding: inherit; font-size: 16px; text-align: left; }
+#grip small { font-size: 13px; color: var(--soft); }
+#grip svg { width: 22px; height: 22px; margin-left: auto; transition: transform .3s; }
+#grip[aria-expanded=true] svg { transform: rotate(180deg); }
+#all { position: relative; display: flex; align-items: center; justify-content: center; gap: 10px; min-width: 44px; height: 46px; margin-right: 40px; padding: 0 10px; font-size: 15px; }
+#all svg { width: 20px; height: 20px; }
 .words { display: flex; gap: 26px; min-width: 0; overflow: auto hidden; scrollbar-width: none; touch-action: pan-x; overscroll-behavior: contain; }
 :is(.words, #strip .row)::-webkit-scrollbar { display: none; }
-#strip .words { flex: 1; }
 .word { position: relative; flex: none; height: 46px; font-size: 15px; white-space: nowrap; color: var(--soft); }
 .word small { margin-left: 5px; font-size: 11px; opacity: .75; }
 .word[aria-pressed=true] { color: var(--ink); }
 .word[aria-pressed=true]::after { content: ''; position: absolute; left: 0; right: 0; bottom: 7px; height: 2px; background: var(--sig); }
-#all { display: flex; align-items: center; justify-content: end; gap: 8px; flex: none; min-width: 44px; height: 46px; font-size: 15px; }
-@media (hover: hover) { .word:hover { color: var(--ink); } #all:hover { color: var(--sig); } }
+@media (hover: hover) { .word:hover { color: var(--ink); } #grip:hover, #all:hover { color: var(--sig); } }
 #strip .row {
   display: flex; gap: 10px; padding: 6px max(var(--m), env(safe-area-inset-left)) 8px; overflow: auto hidden; scrollbar-width: none;
   touch-action: pan-x; overscroll-behavior: contain;
@@ -137,16 +149,14 @@ body:not(.aquarium) .tools { grid: auto / auto-flow 1fr; }
   #label, #tank-name { max-width: calc(100vw - 2 * var(--m) - 176px); bottom: calc(var(--strip) + 16px); }
   .act { height: 58px; padding: 0 20px 0 16px; gap: 9px; bottom: calc(var(--strip) + 12px); }
   #tuning { left: var(--m); width: auto; max-width: 420px; margin-left: auto; }
-  .words, #strip .bar { gap: 20px; }
-  #strip .bar { padding-right: 8px; }
-  #all span { display: none; }
-  #all { justify-content: center; }
+  .words { gap: 20px; }
+  #corner { gap: 4px; }
   .tile em { font-size: 18px; }
 }
 @media (max-width: 359px) { .act span { display: none; } .act { padding: 0 16px; } #label, #tank-name { max-width: calc(100vw - 110px); } }
 @media (max-height: 560px) {
-  /* Little height: the name goes up, the picture keeps the middle. */
-  #label, #tank-name { bottom: auto; top: 14px; max-width: calc(100vw - 260px); }
+  /* Little height: the name goes up, under the doors, and the picture keeps the middle. */
+  #label, #tank-name { bottom: auto; top: calc(var(--top) + 2px); max-width: calc(100vw - 260px); }
   #label h1, #tank-name { font-size: 34px; }
   .act { height: 50px; bottom: calc(var(--strip) + 6px); }
   #strip::before { inset: -40px 0 0; }
@@ -194,7 +204,7 @@ body:not(.aquarium) .tools { grid: auto / auto-flow 1fr; }
   #record p { font-size: 19px; margin: 9px 0; }
   #record dl { gap: 4px 6px; padding-top: 9px; }
 }
-@media (max-height: 560px) { #record { bottom: auto; top: calc(100% + 6px); max-height: calc(100dvh - 84px); } }
+@media (max-height: 560px) { #record { bottom: auto; top: calc(100% + 6px); max-height: calc(100dvh - 130px); } }
 
 #reticle {
   position: fixed; width: 54px; height: 54px; margin: -27px 0 0 -27px; border: 1px solid var(--ink);
@@ -215,4 +225,4 @@ body:not(.aquarium) .tools { grid: auto / auto-flow 1fr; }
   position: fixed; left: 10px; top: 10px; margin: 0; padding: 8px 10px; font: 11px/1.45 ui-monospace, Menlo, monospace;
   color: #d6ffd6; background: #0000008c; pointer-events: none; white-space: pre; z-index: 9;
 }
-@media (prefers-reduced-motion: reduce) { .chrome, .act, #new svg { transition: none; } #label.fresh #tag { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .chrome, .sliding :is(#strip, #label, #tank-name, .act), #new svg, #grip svg { transition: none; } #label.fresh #tag { animation: none; } }

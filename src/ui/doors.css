@@ -1,0 +1,72 @@
+/* The two doors at the top, and the menu behind them. */
+#doors { left: calc(max(var(--m), env(safe-area-inset-left)) - 6px); top: env(safe-area-inset-top); z-index: 9; display: flex; align-items: center; gap: 8px; height: var(--top); }
+.door { display: flex; align-items: center; gap: 12px; height: 52px; padding: 0 16px 0 6px; border-radius: 26px; font-size: 17px; background: var(--glass); }
+.door i { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; color: #a9d6f2; background: #0b131b; box-shadow: inset 0 0 0 1px #ffffff40; }
+.door i svg { width: 26px; height: 26px; }
+.door > svg { width: 15px; height: 15px; opacity: .7; transform: rotate(180deg); transition: transform .2s; }
+.door[aria-current] i { box-shadow: 0 0 0 2px var(--sig); }
+.door[aria-expanded=true] { color: #0a0f14; background: var(--ink); }
+.door[aria-expanded=true] > svg { transform: none; }
+@media (hover: hover) { .door:not([aria-expanded=true]):hover { background: #2b333bd9; } }
+
+#shade { inset: 0; z-index: 7; background: #05080c99; animation: dim .25s both; }
+@keyframes dim { from { opacity: 0; } }
+#menu {
+  inset: 0 0 auto; z-index: 8; display: grid; grid-template-columns: .62fr 1fr 1fr 1fr; gap: 12px;
+  padding: calc(var(--top) + env(safe-area-inset-top) + 8px) max(var(--m), env(safe-area-inset-right)) 26px max(var(--m), env(safe-area-inset-left));
+  max-height: 100dvh; overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none;
+  background: var(--deep); border-radius: 0 0 18px 18px; animation: descend .22s cubic-bezier(.2,.8,.2,1) both;
+}
+@keyframes descend { from { opacity: 0; transform: translateY(-14px); } }
+/* Over the menu the corner is part of the same bar. */
+.choosing #corner { z-index: 9; }
+.choosing #whole { visibility: hidden; }
+
+.card { position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; height: min(46vh, 400px); padding: 18px 20px; border-radius: 10px; text-align: left; }
+.card b { font: italic 400 44px/1 var(--serif); }
+.card.any { justify-content: space-between; color: #190a05; background: var(--sig); }
+.card.any b { font-size: clamp(30px, 2.7vw, 42px); }
+.card.any svg { width: 64px; height: 64px; margin: -4px 0 0 -4px; stroke-width: 1.1; }
+.card.kind { background: #0b131b; box-shadow: inset 0 0 0 1px #9fd0f024; }
+.card.kind[aria-current] { box-shadow: 0 0 0 3px var(--sig); }
+.card canvas { position: absolute; inset: 0 0 66px; width: 100%; height: calc(100% - 66px); }
+.card span { position: relative; display: flex; align-items: baseline; gap: 12px; }
+.card small { font-size: 14px; color: var(--soft); }
+@media (hover: hover) { .card.kind:hover { background: #142231; } .card.any:hover { background: #ff8f70; } }
+.card:active { transform: scale(.985); }
+
+@media (max-height: 700px) and (min-width: 700px) { .door { height: 46px; font-size: 15px; } .door i { width: 36px; height: 36px; } }
+@media (max-width: 1023px) { .card b { font-size: 34px; } }
+@media (max-width: 699px) {
+  #doors { gap: 4px; }
+  /* The doors take the place of the third round button of a tank: it hangs under the others. */
+  #corner #whole { position: absolute; top: calc(var(--top) + 2px); right: 0; }
+  .door { gap: 8px; height: 48px; padding: 0 12px 0 5px; font-size: 15px; }
+  .door i { width: 38px; height: 38px; }
+  .door > svg { display: none; }
+  #menu { grid-template-columns: 1fr; gap: 8px; padding-bottom: 22px; }
+  .card { height: clamp(104px, calc((100dvh - var(--top) - 150px) / 3), 150px); padding: 12px 14px; }
+  .card b { font-size: 36px; }
+  .card.any { flex-direction: row; align-items: center; height: 72px; }
+  .card.any b { font-size: 36px; }
+  .card.any svg { width: 38px; height: 38px; margin: 0; }
+  /* The name stands on the drawing. */
+  .card canvas { inset: 0; height: 100%; }
+  .card.kind::after { content: ''; position: absolute; inset: 0; background: linear-gradient(#0b131b00 40%, #0b131bdd); }
+  .card.kind span { z-index: 1; }
+}
+/* Two doors and three round buttons on the narrowest phones. */
+@media (max-width: 379px) { .door { padding: 0 9px 0 4px; gap: 5px; font-size: 13px; } .door i { width: 32px; height: 32px; } .door i svg { width: 22px; height: 22px; } }
+@media (max-width: 344px) {
+  .door { padding: 0 12px; }
+  .door i { display: none; }
+  .door[aria-current] { box-shadow: 0 0 0 2px var(--sig); }
+}
+@media (max-height: 560px) and (min-width: 700px) {
+  .card { height: calc(100dvh - var(--top) - 62px); max-height: 300px; padding: 12px 14px; }
+  .card b { font-size: 27px; }
+  .card.any { padding: 12px 10px; }
+  .card.any b { font-size: clamp(20px, 2.9vw, 27px); }
+  .card canvas { inset: 0 0 48px; height: calc(100% - 48px); }
+}
+@media (prefers-reduced-motion: reduce) { #menu, #shade { animation: none; } .door > svg { transition: none; } }

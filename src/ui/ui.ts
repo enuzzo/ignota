@@ -8,8 +8,8 @@ import { strip } from './strip';
 import { italian, tr, type Item } from './worlds';
 
 /**
- * The controls over a creature: its name, one big button that draws another, the strip of everything there is, and the
- * two round buttons of the corner. What is used less lives in the panel behind the first. Plain DOM: the app passes in
+ * The controls over a creature: its name, one big button that draws another, the doors at the top, the drawer at the
+ * bottom, and the two round buttons of the corner. What is used less lives in the panel behind the first. Plain DOM: the app passes in
  * what each control does and is told nothing about how it looks.
  */
 export interface Actions {
@@ -124,8 +124,8 @@ export function showReticle(x: number, y: number) {
 /** `waters` are the swatches for a sea animal: the name of each and its colour. */
 export function initUi(actions: Actions, waters: Record<string, string>) {
   const body = document.body;
-  const chosen = strip(actions.go);
-  const { panel, open, fullscreen } = corner(undefined, () => openRecord(false));
+  const chosen = strip(actions.go, () => { openRecord(false); open(false); });
+  const { panel, open, fullscreen } = corner(undefined, () => { openRecord(false); chosen.close(); });
   const dice = $('new');
   dice.innerHTML = glyph('dice') + '<span>' + tr('Surprise me', 'Sorprendimi') + '</span>';
   dice.title = tr('Another creature (Space)', 'Un\u2019altra creatura (Spazio)');
@@ -199,6 +199,7 @@ export function initUi(actions: Actions, waters: Record<string, string>) {
     stock.setAttribute('aria-label', stock.title);
   };
   const hide = () => {
+    chosen.close();
     openRecord(false);
     open(false);
     body.classList.toggle('bare');

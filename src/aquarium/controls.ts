@@ -48,12 +48,17 @@ export function controls(
   sign.className = 'chrome';
   sign.textContent = tankName(scape, alien);
   document.body.append(sign);
-  // The strip, the wall: another tank is a journey, the open one is seen whole again, a family draws a creature.
-  strip(({ id, tank }) => {
+  // The doors, the drawer, the wall: another tank is a journey, the open one is seen whole again, a family draws a creature.
+  const around = strip(({ id, tank }) => {
     if (!tank) travel(specimenURL(draw('all', id)));
     else if (id === here?.id) switchTo('front');
     else visit(url, tank.scape as Place, tank.alien);
-  }).place(here?.id ?? '');
+  }, () => {
+    toggle(false);
+    open(false);
+    tune(false);
+  });
+  around.place(here?.id ?? '');
   const animals = shelf({
     ...stocking,
     close: () => open(false),
@@ -68,6 +73,7 @@ export function controls(
   const { box: buttons, panel: tuning, open: tune, button, fullscreen } = corner(
     () => document.body.classList.add('immersed'),
     () => {
+      around.close();
       toggle(false);
       open(false);
       reflectMode();
@@ -395,7 +401,7 @@ export function controls(
     const watching = playing || view.pilot.active || filled();
     timer = window.setTimeout(
       () => {
-        if (panel.hidden && tuning.hidden && !document.querySelector('dialog[open]') &&
+        if (panel.hidden && tuning.hidden && !document.body.classList.contains('choosing') && !document.querySelector('dialog[open]') &&
           ![...document.querySelectorAll(chrome)].some((el) => el.matches(':hover,:focus-visible,:has(:focus-visible)')))
           document.body.classList.add('immersed');
       },
