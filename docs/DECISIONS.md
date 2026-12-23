@@ -1220,3 +1220,24 @@ archive checksum. Any scan failure or finding stops the deployment.
   stone. The fan of triangles round the pole now gives it.
 - 2026-12-23: living colour is compressed by its brightest channel (`living.ts`). Under the stronger sun pale and vivid skins
   clipped to one flat tone and lost their relief.
+
+### 2026-12-24 | V3, the arthropods of the water
+
+- 2026-12-24: isopods, trilobites and radiodonts have joints (`motion/rig.ts`, `motion/crust.ts`). A sine in the vertex stage shears a leg;
+  now the CPU turns 70 to 125 bones a frame and the shader reads two of them a vertex, from one small uniform array. The bones sit in the
+  `centre` attribute, which only these animals read that way: `rig.way` is 0 for every other body and its path is the old one.
+- 2026-12-24: nothing is pushed out of anything afterwards. Each leg has a plane of its own, fanned out along the body; how high its root may
+  lift is searched at birth against the inside of the plates, and how far it may swing is worked out from the gap to the next leg and the lag
+  between the two. `tools/crust-check.mjs` measures it with the page's own code, and takes `--root=` for the numbers of an older checkout.
+- 2026-12-24: legs beat one after the other from the tail forward, as in every row of crustacean legs that was filmed: the lag is 15 to 25% of
+  a cycle in swimming krill and mantis shrimps (NSF PAR 10343188, 10295717, 10189894), and the power stroke is shorter than the recovery. Where
+  broad plates stand closer than they are long (the swimmerets of an isopod) the lag is 9%: a longer one drove each through the next.
+- 2026-12-24: the lobes of a radiodont carry one travelling wave, with the lag along each lobe as well (Usami et al. 2003 swam
+  a model of Anomalocaris with such a wave). The hind edge of every lobe lies under the front edge of the next, on both sides alike.
+- 2026-12-24: the plates are rigid and slide. Only the soft body under them bends, and hardly at all backwards, where hind edges would meet.
+- 2026-12-24: the cirri of a goose barnacle are curls (way 2): each lies on a circle, one row of the array says how far it is rolled, and its
+  hairs turn with the place they stand on. They uncurl slowly and snap shut (Crisp and Southward 1961); Lepas holds them open, Pollicipes beats.
+- 2026-12-24: in the tanks these three keep the plain sway (`tissueMesh` without `rigged`): a tank draws many animals at once and one array of
+  joints serves one animal. They stand far from the lens there.
+- 2026-12-24: the shrimps of the tanks plant their feet (`grazers/limbs.ts`). A foot stays where it is on the real stone or sand, lifts when it is
+  stretched if the legs beside it stand (the rules Cruse found in crayfish and stick insects), and takes the same short time at any speed. Before, the feet followed a wave and slid.
