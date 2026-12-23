@@ -20,6 +20,8 @@
   color-scheme: dark;
 }
 @media (max-width: 699px) { :root { --m: 16px; --strip: 218px; --tile: 132px; --high: 136px; } }
+/* A low window. */
+@media (max-height: 700px) and (min-width: 700px) { :root { --m: 20px; --strip: 188px; --tile: 140px; --high: 106px; } }
 /* A phone on its side. */
 @media (max-height: 560px) { :root { --m: 16px; --strip: 128px; --tile: 92px; --high: 62px; } }
 
