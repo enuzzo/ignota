@@ -82,7 +82,7 @@ class Kit {
 
   /** True where the ground is even enough, within `r`, for a flat thing to lie: not half over a stone or up a branch. */
   level(at: Vector3, r: number, most: number): boolean {
-    let lo = at.y, hi = at.y;
+    let lo = Infinity, hi = -Infinity;
     for (let i = 0; i < 18; i++) { const a = i * 2.4, d = r * Math.sqrt((i + 1) / 18), y = groundAt(at.x + Math.cos(a) * d, at.z + Math.sin(a) * d); lo = Math.min(lo, y); hi = Math.max(hi, y); }
     return hi - lo < most;
   }
@@ -270,6 +270,8 @@ class Kit {
     for (let i = 0; i < n; i++) {
       const a = i * 2.4 + salt, d = 0.035 + 0.075 * Math.sqrt(i) * (h / 0.5), p = V(at.x + Math.cos(a) * d, 0, at.z + Math.sin(a) * d), age = lerp(0.45, 1, this.s.u('e.age', i + Math.round(salt * 10)));
       p.y = groundAt(p.x, p.z);
+      // Not on a cut stub or on the steep flank of a stone.
+      if (Math.abs(p.y - at.y) > 0.09) continue;
       this.bonnet(p, h * age, h * lerp(0.15, 0.24, this.s.u('e.cap', i + Math.round(salt * 10))) * (0.6 + 0.4 * age), V(Math.cos(a) * 0.16, 0, Math.sin(a) * 0.16), colour, i + salt, glow);
     }
   }
@@ -303,6 +305,7 @@ class Kit {
   birchSeed(n: number) {
     for (let i = 0; i < n; i++) {
       const a = this.s.u('e.seedA', i) * TAU, r = this.E * 1.6 * Math.sqrt(this.s.u('e.seedR', i)), yaw = this.s.u('e.seedY', i) * TAU, z = lerp(0.03, 0.045, this.s.u('e.seedZ', i)), p = V(Math.cos(a) * r, 0, Math.sin(a) * r), d = V(Math.cos(yaw), 0, Math.sin(yaw)), c = V(-d.z, 0, d.x), scale = i % 3 === 0;
+      if (!this.level(p, z, 0.03)) continue;
       this.still({ colour: scale ? oklch(0.5, 0.08, 58) : oklch(0.74, 0.07, 72), layer: 'paper', repeat: 0.05, grain: 0.5, gloss: 0.35, thick: scale ? 0.012 : 0.002 });
       this.w.grid(14, 4, [z * 3, z], (u, v, out) => {
         const b = u * TAU, e = z * v * (scale ? 0.55 + 0.5 * Math.max(0, Math.cos(b * 1.5)) ** 3 : 0.5 + 0.55 * Math.abs(Math.cos(b)));
