@@ -20,6 +20,9 @@
 @keyframes descend { from { opacity: 0; transform: translateY(-14px); } }
 /* Over the menu the corner is part of the same bar. */
 .choosing #corner { z-index: 9; }
+/* The other controls leave a tank that is only looked at. The way around stays, but not in a film, a dive or full screen. */
+body.immersed:not(.alone, .bare) #doors { opacity: 1; }
+body.immersed:not(.alone, .bare) #doors .door, body.immersed:not(.alone, .bare) #doors .door * { pointer-events: auto; }
 .choosing #whole { visibility: hidden; }
 
 .card { position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; height: min(46vh, 400px); padding: 18px 20px; border-radius: 10px; text-align: left; }

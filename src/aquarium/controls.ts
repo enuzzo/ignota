@@ -71,7 +71,7 @@ export function controls(
   });
   const panel = animals.root;
   const { box: buttons, panel: tuning, open: tune, button, fullscreen } = corner(
-    () => document.body.classList.add('immersed'),
+    () => document.body.classList.add('immersed', 'alone'),
     () => {
       around.close();
       toggle(false);
@@ -395,7 +395,7 @@ export function controls(
   let timer = 0;
   const chrome = '.chrome:not(#tank-name)';
   function wake() {
-    document.body.classList.remove('immersed');
+    document.body.classList.remove('immersed', 'alone');
     clearTimeout(timer);
     // The way around stays long enough to be read. A film, a dive or full screen clears it sooner.
     const watching = playing || view.pilot.active || filled();
@@ -403,7 +403,7 @@ export function controls(
       () => {
         if (panel.hidden && tuning.hidden && !document.body.classList.contains('choosing') && !document.querySelector('dialog[open]') &&
           ![...document.querySelectorAll(chrome)].some((el) => el.matches(':hover,:focus-visible,:has(:focus-visible)')))
-          document.body.classList.add('immersed');
+          document.body.classList.add('immersed', ...(watching ? ['alone'] : []));
       },
       watching ? 4300 : 14000
     );

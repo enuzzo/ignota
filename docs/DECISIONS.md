@@ -1114,3 +1114,6 @@ archive checksum. Any scan failure or finding stops the deployment.
 - 2026-12-23: the owner approved all sixteen new tanks on the review page.
 - 2026-12-23: the framing measures a creature once per lens, in the pose it is first seen in. It measured the pose of the moment, so
   the same animal came out at another size when its typeface arrived or a control moved, by up to a quarter for a snail that had turned.
+- 2026-12-23: the doors stay when the other controls leave a quiet tank: the owner asked for something always at the top.
+- 2026-12-23: the first touch in a tank holds one frame for about 150 ms. A profile shows that it is not the menu: it is `new AudioContext`,
+  the browser opening the sound device (`aquarium/sound.ts`), once per visit and as before this round. Opened earlier, it would be refused.
