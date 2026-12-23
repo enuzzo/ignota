@@ -1015,3 +1015,10 @@ archive checksum. Any scan failure or finding stops the deployment.
   animals, yellow among them, at different heights. Galene stays. Selene, Nemea and Vespera get a few surprising neon
   accents on animals and ground.
 - Last of all, once the interface is in place: the explainer page (`CREATURES-ROUND.md`).
+
+- 2026-12-23: the loader draws lines of equal distance from the lens instead of ink. The owner chose them out of three
+  played side by side at real speed (ink, engraving, soundings). Pale in front, deep blue behind, the outline first.
+  `etch.ts` finds them, 20 for an animal and 26 for a tank; the tank files grew to 40 to 170 kB, since a drawing with
+  every line is what was chosen.
+  On land the lines are spent on the depth of the animal alone, or the ground takes them all. The name's typeface
+  arrives after the drawing and moves the animal: `follow` in `genesis.ts` moves the drawing with it.

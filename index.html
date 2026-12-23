@@ -19,7 +19,7 @@
       display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px;
     }
     #genesis::before { content: ''; position: absolute; inset: 0; background: #04070b; }
-    #genesis canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+    #genesis canvas { position: absolute; inset: 0; width: 100%; height: 100%; transform-origin: 0 0; transition: transform .4s ease; }
     #genesis p { position: relative; margin: 0; font: italic 28px/1.2 'Instrument Serif', Georgia, serif; }
     #genesis button { position: relative; min-height: 44px; padding: 0 26px; font: 14px system-ui, sans-serif; color: inherit; background: none; border: 1px solid #eef0ea66; cursor: pointer; }
     #genesis.failed canvas { opacity: .3; }
@@ -62,10 +62,12 @@
         plate = new URL(`%BASE_URL%aquarium/line-${alien ? 'alien-' : ''}${layout}${look ? '-tall' : ''}.bin`, location.href).href;
       }
 
-      // Ink. Construction lines first, then the subject itself, drawn as the work gets done.
+      // Lines of equal distance. Construction lines first, then the subject itself, drawn as the work gets done.
       // Only what is new is painted, so a rich drawing costs a frame no more than a poor one.
       function animate(canvas, state) {
-        const c = canvas.getContext('2d'), { sin, min, max, ceil, hypot, sqrt } = Math, inks = ['#eef1ea', '#8fd3e6'];
+        const c = canvas.getContext('2d'), { sin, min, max, ceil, hypot, sqrt } = Math;
+        // Pale in front, deep blue behind.
+        const tint = away => `hsl(${186 + away * 28} ${24 + away * 46}% ${90 - away * 34}%)`;
         const start = performance.now();
         let now = start, value = 0, done = 0, lead = 0, lines = [], guides = [], size = '', frame, source;
         // Height of the front pane's plane that the screen shows (aquarium/view.ts).
@@ -76,7 +78,7 @@
           const line = (...p) => {
             const x = [p[0]], y = [p[1]];
             for (let i = 2; i < p.length; i += 2) for (let s = 1; s <= 40; s++) { x.push(p[i - 2] + (p[i] - p[i - 2]) * s / 40); y.push(p[i - 1] + (p[i + 1] - p[i - 1]) * s / 40); }
-            return { n: x.length, x, y, width: 1, alpha: tank ? .5 : .3, ink: 0, from: 0, to: 1, head: 0 };
+            return { n: x.length, x, y, width: 1, alpha: tank ? .5 : .3, ink: tint(1), from: 0, to: 1, head: 0 };
           };
           if (tank) { const u = h / pane(w, h), a = 6 * u, b = 2.7 * u; return [line(x - a, y - b, x + a, y - b, x + a, y + b, x - a, y + b, x - a, y - b)]; }
           const all = [line(x, y - long * .42, x, y + long * .42), line(x - long * .42, y, x + long * .42, y)];
@@ -92,7 +94,7 @@
           while (at < d.byteLength) {
             const n = d.getInt16(at, true) + 1;
             let x = d.getInt16(at + 2, true), y = d.getInt16(at + 4, true);
-            const line = { n, x: new Float32Array(n), y: new Float32Array(n), width: max(.5, d.getUint8(at + 6) / 40 * k), alpha: d.getUint8(at + 7) / 255, ink: d.getUint8(at + 8), from: total, head: 0 };
+            const line = { n, x: new Float32Array(n), y: new Float32Array(n), width: max(.5, d.getUint8(at + 6) / 40 * k), alpha: d.getUint8(at + 7) / 255, ink: tint(d.getUint8(at + 8) / 255), from: total, head: 0 };
             at += 10;
             for (let i = 0; i < n; i++) {
               if (i) { x += d.getInt8(at++); y += d.getInt8(at++); }
@@ -103,7 +105,7 @@
             found.push(line);
           }
           // Many lines are under way at once, and a longer one takes longer.
-          for (const line of found) { line.from = line.from / total * .84; line.to = line.from + .16 * min(1, .25 + line.n / 300); }
+          for (const line of found) { line.from = line.from / total * .78; line.to = line.from + .22 * min(1, .25 + line.n / 300); }
           return found;
         }
         function paint(all, t) {
@@ -111,7 +113,7 @@
             const last = line.n - 1;
             if (t < line.from || line.head >= last) continue;
             const reach = min(last, (t - line.from) / (line.to - line.from) * last), to = ceil(reach);
-            c.strokeStyle = inks[line.ink];
+            c.strokeStyle = line.ink;
             c.globalAlpha = line.alpha;
             for (let i = line.head; i < to; i++) {
               // The pen lands, presses and lifts.
@@ -144,8 +146,8 @@
           done = known;
           value = still ? 1 : max(value, value + ((ready ? 1 : min(.985, known + lead)) - value) * (1 - Math.exp(-dt / (ready ? 90 : 300))));
           paint(guides, still ? 1 : (t - start) / 700);
-          // The outlines come first and fast: what is coming can be told from the first steps.
-          paint(lines, ready && value > .97 ? 1 : value ** .75);
+          // The outline comes first and fast: what is coming can be told from the first steps.
+          paint(lines, ready && value > .97 ? 1 : value ** .65);
           frame = still ? 0 : requestAnimationFrame(draw);
         }
         // Read here, not in the page, which is busy building the tank.

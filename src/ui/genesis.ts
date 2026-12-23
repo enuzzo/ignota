@@ -27,3 +27,11 @@ export function reveal() {
     else loader.dispatchEvent(new Event('ready'));
   });
 }
+
+/** The subject has moved on the screen, from and to in shares of it off the middle, and grown by `scale`: so does its drawing. */
+export function follow(from: { x: number; y: number }, to: { x: number; y: number }, scale: number) {
+  const canvas = document.querySelector<HTMLElement>('#genesis canvas');
+  if (!canvas) return;
+  const go = (a: number, b: number) => `${(100 * (b + 0.5 - (a + 0.5) * scale)).toFixed(3)}%`;
+  canvas.style.transform = `translate(${go(from.x, to.x)}, ${go(from.y, to.y)}) scale(${scale.toFixed(4)})`;
+}

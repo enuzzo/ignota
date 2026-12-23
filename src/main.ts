@@ -1,5 +1,5 @@
 import { aquariumLink } from './aquarium/catalog';
-import { built, draw, prepared, reveal } from './ui/genesis';
+import { built, draw, follow, prepared, reveal } from './ui/genesis';
 import { specimenLabel } from './genome/names';
 import { microscope } from './micro/scope';
 import { micro as surface, setDetail } from './creature/micro';
@@ -514,12 +514,17 @@ function resize() {
   if (creature) placeCamera();
 }
 
+/** Where the animal stood when the loader measured it. */
+let drawn: { x: number; y: number; reach: number } | null = null;
+
 /** The loader draws the animal that is coming, as it will stand in the first picture. */
 async function sketch() {
+  drawn = { x: stand.x, y: stand.y, reach: frameReach };
   const { aspect } = camera, h = Math.round(Math.sqrt(480000 / aspect) / 2) * 2, w = Math.round(h * aspect / 16) * 16;
-  const pixel = 2 * Math.tan(camera.fov * Math.PI / 360) * post.subjectDistance.value / h;
-  const depth = await survey(w, h);
-  draw(etch({ depth, w, h, pixel }));
+  // The plants around the scene are cut away by their own material, which the measure does not see.
+  const depth = await survey(w, h, (o) => o.name !== 'understory'), at = post.subjectDistance.value, reach = creature!.reach;
+  // On land the ground runs to the horizon, and would take all the lines from the animal.
+  draw(etch({ depth, w, h, span: land.active ? [at - reach, at + reach] : undefined }));
 }
 
 async function start() {
@@ -552,7 +557,12 @@ async function start() {
   window.addEventListener('resize', resize);
   document.addEventListener('visibilitychange', () => pacer.grace());
   // The name takes its real width when its typeface arrives.
-  document.fonts.addEventListener('loadingdone', () => { measureRoom(); placeCamera(); });
+  document.fonts.addEventListener('loadingdone', () => {
+    measureRoom();
+    placeCamera();
+    // The animal has made room for its name: its drawing goes with it.
+    if (drawn && creature) follow(drawn, stand, drawn.reach / frameReach);
+  });
 
   const drawSpecimen = initBiome(show);
   initUi({
