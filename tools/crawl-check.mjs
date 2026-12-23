@@ -3,7 +3,7 @@
  * should not. It runs the family's own code: the specimen is woven, its bones are moved by `animate`
  * at 60 frames a second, and the woven vertices are carried by the bones as the vertex stage does.
  *
- *   node tools/crawl-check.mjs [--count=200] [--seconds=60] [--jobs=6] [--kind=plated] [--seeds=1,2] [--each]
+ *   node tools/crawl-check.mjs [--count=200] [--seconds=60] [--jobs=3] [--kind=plated] [--seeds=1,2] [--each]
  *
  * Twice in a run the animal is touched. Depths are in percent of the body's length; the root of a
  * leg, inside its socket, is left out. Each figure is the worst found, then the share of the looks
@@ -13,7 +13,7 @@ import { fork } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const args = process.argv.slice(2), flag = (n, or) => args.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3) ?? or;
-const count = Number(flag('count', 200)), seconds = Number(flag('seconds', 60)), jobs = Number(flag('jobs', 6)), only = flag('kind', '');
+const count = Number(flag('count', 200)), seconds = Number(flag('seconds', 60)), jobs = Number(flag('jobs', 3)), only = flag('kind', '');
 const FIELDS = ['skin', 'plate', 'upper', 'near', 'across', 'soil', 'belly', 'fringe', 'feeler'];
 
 if (process.send) await work(Number(flag('job', 0)));
@@ -131,7 +131,7 @@ async function work(job) {
             if (d > step) { step = d; stepAt = t; }
             if (b[3]) { const a = Math.hypot(v[0] - b[3][0], v[1] - b[3][1], v[2] - b[3][2]) / len * 100; if (a > kick) { kick = a; kickAt = t; } }
             p[3] = v;
-            if (Math.abs(v[1]) < 1e-6) { stood[i] ??= b; slip = Math.max(slip, Math.hypot(p[0] - stood[i][0], p[2] - stood[i][2]) / len * 100); if (p[1] - footing.groundAt(p[0], p[2]) > 0.02 * len) hung++; } else stood[i] = null;
+            if (species.gauge ? species.gauge.legs[i].standing : Math.abs(v[1]) < 1e-6) { stood[i] ??= b; slip = Math.max(slip, Math.hypot(p[0] - stood[i][0], p[2] - stood[i][2]) / len * 100); if (p[1] - footing.groundAt(p[0], p[2]) > 0.02 * len) hung++; } else stood[i] = null;
             frames++;
           }
           was[i] = p;

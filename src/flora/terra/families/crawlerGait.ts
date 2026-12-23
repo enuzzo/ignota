@@ -48,7 +48,7 @@ export interface Gait {
 
 export const GAITS: Record<Habit, Gait> = {
   velvet: { lag: 0.4, pair: 0.5, loose: 0.1, slow: 0.76, fast: 0.63, lift: 0.26, rate: 1.5, extend: 0.14, squeeze: 0.1, hump: -0.05, weave: 0, rear: 1 },
-  centipede: { lag: -0.14, pair: 0.5, loose: 0, slow: 0.68, fast: 0.54, lift: 0.2, rate: 1.45, extend: 0.02, squeeze: 0, hump: -0.03, weave: 0.3, rear: 0.45 },
+  centipede: { lag: -0.14, pair: 0.5, loose: 0, slow: 0.68, fast: 0.54, lift: 0.2, rate: 1.28, extend: 0.02, squeeze: 0, hump: -0.03, weave: 0.3, rear: 0.45 },
   millipede: { lag: 0.085, pair: 0, loose: 0.02, slow: 0.78, fast: 0.68, lift: 0.16, rate: 1.2, extend: 0.015, squeeze: 0.02, hump: -0.02, weave: 0, rear: 0.25 },
   spined: { lag: 0.36, pair: 0.5, loose: 0.03, slow: 0.82, fast: 0.68, lift: 0.3, rate: 0.95, extend: 0.05, squeeze: 0.04, hump: -0.07, weave: 0, rear: 0.7 },
   woolly: { lag: 0.11, pair: 0, loose: 0.015, slow: 0.76, fast: 0.68, lift: 0.3, rate: 0.95, extend: 0.05, squeeze: 0.14, hump: 0.3, weave: 0, rear: 1.2 },
@@ -126,7 +126,9 @@ export function crawl(c: CrawlPlan) {
   let sank = 0, curled = 0, drew = 0, sought = 0;
   let last = 99, fright = 99;
   /** Every foot: its place along the path, its progress through the air (-1 standing), how long it has stood, the weight on it. */
-  const at = new Float64Array(count).fill(NaN), air = new Float64Array(count).fill(-1), from = new Float64Array(count), aim = new Float64Array(count), still = new Float64Array(count).fill(1), load = new Float64Array(count).fill(1);
+  const at = new Float64Array(count).fill(NaN), air = new Float64Array(count).fill(-1), from = new Float64Array(count), aim = new Float64Array(count), still = new Float64Array(count).fill(1), bears = new Float64Array(count).fill(1), load = new Float64Array(count).fill(1);
+  /** How stretched a jointed leg is: at 1 it reaches no further. */
+  const taut = new Float64Array(count);
   const hold = vectors(count), start = vectors(count), way = vectors(count), lifted = new Float64Array(n);
   const gauge: { legs: GaugedLeg[] } = { legs: hold.map((_, k) => ({ first: LEG_BASE + k * LEG_BONES, joints: LEG_BONES, standing: true, tip: new Vector3() })) };
   /** The body, ring by ring. */
@@ -192,7 +194,7 @@ export function crawl(c: CrawlPlan) {
         // Left behind, or stretched by a body that stopped or drew in: it steps out of turn, but only while its neighbours stand.
         const strained = Math.abs(lag) > 0.5 * step + 0.35 * (1 - duty) * stride + 0.12 * c.legL && still[k] > 0.25
           && !(i > 0 && air[k - 2] >= 0) && !(i < n - 1 && air[k + 2] >= 0) && air[k ^ 1] < 0;
-        if (due || strained) { air[k] = 0; from[k] = at[k]; aim[k] = due ? next : hub + 0.2 * step; start[k].copy(hold[k]); }
+        if (due || strained || (taut[k] > 0.985 && still[k] > 0.1)) { air[k] = 0; from[k] = at[k]; aim[k] = due ? next : hub + 0.2 * step; start[k].copy(hold[k]); }
       }
       if (air[k] >= 0) {
         air[k] = Math.min(1, air[k] + Math.max(turned / (1 - duty), own * dt / 0.34));
@@ -203,11 +205,12 @@ export function crawl(c: CrawlPlan) {
         way[k].copy(a);
         // Up at once, over whatever lies between, and down.
         const g = hold[k].y;
-        if (air[k] < 1) hold[k].y = Math.max(lerp(start[k].y, g, m), g) + c.legL * gait.lift * Math.sin(Math.PI * air[k] ** 0.8) ** 1.35 * (0.6 + 0.4 * going);
+        if (air[k] < 1) hold[k].y = Math.max(lerp(start[k].y, g, m), g) + c.legL * gait.lift * Math.sin(Math.PI * air[k] ** 0.8) ** 1.35 * (0.6 + 0.4 * going) * (1 - 0.5 * sink);
         else { air[k] = -1; still[k] = 0; }
       }
       const want = air[k] < 0 ? 1 : 0;
-      load[k] += (want - load[k]) * Math.min(1, dt * (want ? 16 : 22));
+      bears[k] += (want - bears[k]) * Math.min(1, dt * 15);
+      load[k] += (bears[k] - load[k]) * Math.min(1, dt * 15);
     }
   }
 
@@ -252,15 +255,18 @@ export function crawl(c: CrawlPlan) {
     }
     // It feels the ground over a few segments and takes a moment to follow it.
     for (let k = 0; k < 2; k++) for (let i = 0, was = smooth[0]; i <= RINGS; i++) { const now = smooth[i]; smooth[i] = 0.25 * was + 0.5 * now + 0.25 * smooth[Math.min(RINGS, i + 1)]; was = now; }
-    const settle = 1 - Math.exp(-dt / 0.16), crouch = Math.min(c.crouch, 0.32 * c.legL) * sink + 0.3 * c.legL * curl;
+    const settle = 1 - Math.exp(-dt / 0.16), crouch = Math.min(c.crouch, 0.32 * c.legL) * (jointed ? 0.4 : 0.65) * sink + 0.3 * c.legL * curl;
     for (let i = 0; i <= RINGS; i++) {
       const v = i / RINGS;
       under[i] = Number.isNaN(under[i]) ? smooth[i] : under[i] + (smooth[i] - under[i]) * settle;
       spot[i].y = under[i] + H + rise[i] + gait.hump * c.legL * between(aloft, v) * (1 - curl) - crouch - (jointed ? 0.12 : 0.35) * sink * R * ease(0.16, 0, v) + R * 0.02 * Math.sin(time * 1.1 - v * 4);
     }
     // Rolled up: the body turns about its own middle until both ends meet.
+    let bent = 0;
+    if (curl > 0.001) for (let i = 1; i < RINGS; i++) { a.subVectors(spot[i], spot[i - 1]); b.subVectors(spot[i + 1], spot[i]); bent += Math.atan2(a.z * b.x - a.x * b.z, a.x * b.x + a.z * b.z); }
     if (curl > 0.001) for (const dir of [1, -1]) {
-      const m = RINGS / 2, turn = curl * 3.5 / RINGS;
+      // It closes the way it already bends.
+      const m = RINGS / 2, turn = curl * (Math.sign(bent) * 4.2 - bent) / RINGS;
       p.copy(spot[m]); b.copy(p);
       for (let i = m; i !== (dir > 0 ? RINGS : 0); i += dir) {
         const s = spot[i + dir], w = turn * (i + 0.5 * dir - m), co = Math.cos(w), si = Math.sin(w);
@@ -310,6 +316,7 @@ export function crawl(c: CrawlPlan) {
         ankle.copy(foot).addScaledVector(out, -tl * lay).addScaledVector(UP, tl * Math.sqrt(1 - lay * lay));
         D.subVectors(ankle, hip);
         const l = D.length(), far = (la + lb) * 0.998;
+        taut[k] = l / far;
         if (l > far) ankle.copy(hip).addScaledVector(D, far / l);
         D.divideScalar(l);
         const dl = Math.max(Math.abs(la - lb) * 1.02, Math.min(l, far)), on = (la * la - lb * lb + dl * dl) / (2 * dl);

@@ -63,7 +63,7 @@ export const crawler: Builder = (s) => {
     const pose = (g: number, reach: number): LegPlan['joints'] | null => {
       const y0 = -0.3 * g, z0 = 0.72 * g, z3 = outer(g), tl = 0.3 * (H + y0), ay = -H + tl * 0.866, az = z3 - tl * 0.5, cap = edgeY * g - fat - 0.1 * g;
       const need = Math.hypot(ay - 0.035 - y0, az - z0, reach);
-      for (let k = 0; k < 60; k++) {
+      for (let k = 0; k < 44; k++) {
         const zk = edgeZ * g + 0.06 * g + k * 0.03 * g, la = Math.hypot(cap - y0, zk - z0), lb = Math.hypot(zk - az, cap - ay - gait.lift * legL);
         if ((la + lb) * 0.985 < need) continue;
         // The knee while it stands under its hip.
@@ -72,9 +72,11 @@ export const crawler: Builder = (s) => {
       }
       return null;
     };
-    for (; step > 0.01; step *= 0.93) if (hips.every((v) => pose(girth(v), 0.6 * step))) break;
+    // On the outer side of a bend a foot falls further ahead and stays further behind.
+    const reach = () => 0.52 * step * (1 + 0.75 * bend * outer(R)) + 0.02 * R;
+    for (; step > 0.01; step *= 0.93) if (hips.every((v) => pose(girth(v), reach()))) break;
     for (const v of hips) {
-      const g = girth(v), joints = pose(g, 0.6 * step)!, [j0, j1, j2] = joints, la = Math.hypot(j1[0] - j0[0], j1[1] - j0[1]), lb = Math.hypot(j2[0] - j1[0], j2[1] - j1[1]);
+      const g = girth(v), joints = pose(g, reach())!, [j0, j1, j2] = joints, la = Math.hypot(j1[0] - j0[0], j1[1] - j0[1]), lb = Math.hypot(j2[0] - j1[0], j2[1] - j1[1]);
       legs.push({ v, x: xAt(v), joints });
       // Crouching, the knees rise against the plates: as far as that and no further.
       for (let k = 0; k < 40; k++) {
@@ -83,12 +85,12 @@ export const crawler: Builder = (s) => {
       }
     }
   } else {
-    const out = (g: number) => habit === 'woolly' ? 0.8 * g + 0.16 * legL : 0.72 * g + legL * lerp(0.45, 0.85, spread) * (habit === 'frilled' ? 0.6 : 0.8);
-    fat = Math.min(R * 0.38 * (kind === 'spined' ? 0.66 : 1), 0.47 * pitch * inner(0.7 * R));
-    sole = Math.min(fat * 0.62, 0.25 * pitch * inner(out(R)));
-    [step, gap] = pace(Math.min(legL * 1.05, 0.9 * H), 2.5 * sole, out(R), Math.hypot(H - 0.36 * R, out(R) - 0.66 * R));
+    const out = (g: number) => habit === 'woolly' ? 0.86 * g + 0.16 * legL : 0.78 * g + legL * lerp(0.45, 0.85, spread) * (habit === 'frilled' ? 0.6 : 0.8);
+    fat = Math.min(R * 0.38 * (kind === 'spined' ? 0.66 : 1), 0.45 * pitch * (1 - gait.squeeze) * inner(0.7 * R));
+    sole = Math.min(fat * 0.62, 0.25 * pitch * (1 - gait.squeeze) * inner(out(R)));
+    [step, gap] = pace(Math.min(legL * 1.05, 0.9 * H), 2.85 * sole, out(R), Math.hypot(H - 0.36 * R, out(R) - 0.72 * R));
     for (const v of hips) {
-      const g = girth(v), y0 = -0.36 * g * flatten, z0 = 0.66 * g, ry = -H - y0, rz = out(g) - z0;
+      const g = girth(v), y0 = -0.43 * g * flatten, z0 = 0.72 * g, ry = -H - y0, rz = out(g) - z0;
       legs.push({ v, x: xAt(v), joints: [[y0, z0], [y0 + ry / 2 + 0.15 * rz, z0 + rz / 2 - 0.15 * ry], [-H, out(g)], [-H, out(g)]] });
     }
   }
@@ -150,10 +152,12 @@ export const crawler: Builder = (s) => {
     }
     // Plates: each rides stiff on its own segment, its hind edge over the front of the next, and slides there when the body bends.
     if (jointed) for (let j = 0; j < segs; j++) {
-      const t0 = 0.032 + 0.93 * j / segs, mid = t0 + 0.465 / segs, long = 0.93 * len / segs * 1.34, g = girth(mid), rough = s.range('boss', 0.4, 1), x0 = xAt(t0) + 0.02 * long, first = j === 0 ? 0.92 : 1;
+      const t0 = 0.032 + 0.93 * j / segs, mid = t0 + 0.465 / segs, long = 0.93 * len / segs * 1.34, broad = girth(mid), rough = s.range('boss', 0.4, 1), x0 = xAt(t0) + 0.02 * long, first = j === 0 ? 0.92 : 1;
       w.set({ colour: skin, layer: 'wax', repeat: 0.16, grain: 0.75, gloss: 0.34, fuzz: 0.06, thick: 0.02, bone: on(mid) });
       w.grid(26, 20, [R * 3, long * 1.3], (u, v, out) => {
         const e = u * 2 - 1, m = Math.abs(e), v1 = Math.min(1, v / 0.8), lip = ease(0.8, 1, v);
+        // The last two draw in with the tail they close.
+        const g = j < segs - 2 ? broad : Math.min(broad, girth(Math.min(0.985, t0 + v1 * 1.246 / segs)) * 1.04);
         // Seen from above: drawn out to a hind corner on the flat-backed ones, rounded on the others.
         const x = x0 - long * v1 + long * lip * 0.16 + long * (flat ? -0.2 * m ** 5 * v1 + 0.1 * m ** 6 * (1 - v1) : 0.24 * m ** 7 * v1 - 0.2 * m ** 7 * (1 - v1));
         const boss = flat ? rough * 0.035 * Math.max(0, Math.sin(v1 * Math.PI * 3)) * Math.max(0, Math.cos(e * 13)) * ease(1, 0.75, m) + 0.03 * ease(0.72, 0.9, m) * ease(1, 0.93, m) - 0.03 * Math.exp(-(((v1 - 0.36) / 0.05) ** 2)) * ease(0.8, 0.6, m)
@@ -259,7 +263,7 @@ export const crawler: Builder = (s) => {
       const wide = fat * slim(i), pad = sole * slim(i), end = V(x, -H + pad * 0.5, j3.z);
       w.set({ colour: skin, layer: 'velvet', repeat: 0.12, grain: 0.8, gloss: 0.22, fuzz: 0.45, thick: wide });
       // Rings that gather when the leg is short; the root widens into the flank.
-      w.tube([j0, j1, end], (q) => (lerp(wide, pad * 0.82, q ** 1.05) + wide * 0.32 * Math.exp(-q * 6)) * (1 + 0.055 * Math.sin(q * TAU * 8) * ease(0.1, 0.3, q)), { rows: 40, radial: 14, dye: (ink, _u, v) => {
+      w.tube([j0, j1, end], (q) => (lerp(wide, pad * 0.82, q ** 0.92) + wide * 0.32 * Math.exp(-q * 6)) * (1 + 0.055 * Math.sin(q * TAU * 8) * ease(0.1, 0.3, q)), { rows: 40, radial: 14, dye: (ink, _u, v) => {
         ink.bone = b + (v < 0.5 ? ease(0, 0.5, v) : 1 + ease(0.5, 1, v)) * 0.9995;
         ink.colour.lerp(foot, ease(0.5, 0.92, v)).lerp(wart, 0.35 * ease(0.6, 1, Math.sin(v * TAU * 8) * 0.5 + 0.5)).multiplyScalar((1 - 0.28 * ease(0.5, 0, Math.sin(v * TAU * 8) * 0.5 + 0.5)) * lerp(0.62, 1, ease(0.1, 0.34, v)));
       } });
@@ -282,9 +286,9 @@ export const crawler: Builder = (s) => {
   const line: Vector3[] = [], along = V(0, 0, 0);
   for (let i = 0; i < 64; i++) { const p = V(0, 0, 0); rail.at(rail.length * i / 64, p, along); line.push(p); }
   return {
-    info: { habit, len, R, pitch, bend, straight: sharpest(rail, 0), legL, H, fat, sole, step, gap, crouch, foot: legs[pairs >> 1].joints, speed: quick, girthMid: girth(0.5), innerFoot: inner(legs[pairs >> 1].joints[3][1]) },
+    plan: { legs, step, gap, fat, pitch },
     draw, animate: life.animate, gauge: life.gauge, focus: life.focus,
-    skin, inner: wart, dew: 0.2,
+    skin, inner: wart, dew: 0,
     way: { points: line, wide: Math.max(...legs.map((l) => l.joints[3][1])) + 0.7 * R },
     place: s.pick('place', ['rain', 'birch', 'cave', 'overcast', 'glade', 'rain', 'dawn', 'desert'] as const),
     carpet: { shoots: 5000, height: 0.036, setae: 5 },
