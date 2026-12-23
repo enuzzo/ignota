@@ -191,7 +191,7 @@ export function weaveLeg(w: Weave, p: LegPlan, first: number, o: LegLook) {
   const femur = (t: number) => thin * (0.86 + 0.42 * Math.exp(-(((t - 0.035) * 42) ** 2)) - 0.12 * Math.exp(-(((t - 0.085) * 40) ** 2)) + (o.thigh * 0.72 - 0.6) * Math.sin(Math.PI * clamp01((t - 0.06) / 0.92)) ** 1.3 * (1 - 0.42 * t) + 0.34 * ease(0.93, 0.975, t)) * closed(t, 40);
   w.tube([V(k0, 0, 0), V(k0 + A * 0.5, 0, 0), V(k1 + thin * 0.35, 0, 0)], femur, {
     rows: 46, radial: 12, lump: (u, t) => 0.055 * Math.cos(u * Math.PI * 8) + 0.3 * ease(0.93, 0.98, t) * (Math.sin(u * Math.PI * 2) ** 2 - 0.55) + 0.035 * Math.sin(t * 60 + Math.cos(u * 6.28) * 2) * ease(0.1, 0.2, t),
-    dye: (ink, u, v) => { ink.colour.lerp(o.band, 0.6 * ease(0.55, 0.85, Math.sin(v * 19) * 0.5 + 0.5)).lerp(o.dark, 0.75 * Math.max(ease(0.92, 0.97, v), ease(0.07, 0.03, v)) + 0.18 * ease(0.2, -0.8, Math.cos(u * Math.PI * 2))); },
+    dye: (ink, u, v) => { ink.colour.lerp(o.band, 0.8 * ease(0.52, 0.72, Math.sin(v * 19) * 0.5 + 0.5)).lerp(o.dark, 0.75 * Math.max(ease(0.92, 0.97, v), ease(0.07, 0.03, v)) + 0.18 * ease(0.2, -0.8, Math.cos(u * Math.PI * 2))); },
   });
   if (o.lobes > 0) lobe(k0 + A * 0.12, k0 + A * 0.93, A * o.lobes);
   for (let q = 0; q < 9; q++) { w.set({ colour: o.dark, layer: 'wax', grain: 0, gloss: 0.5, thick: 0.004 }); w.hair(V(k0 + A * (0.14 + 0.09 * q), femur(0.14 + 0.09 * q) * 0.9, 0), V(0.8, 1, q % 2 ? 0.6 : -0.6), thin * 1.5, thin * 0.13, undefined, 2); }
@@ -201,7 +201,7 @@ export function weaveLeg(w: Weave, p: LegPlan, first: number, o: LegLook) {
   const tibia = (t: number) => thin * (lerp(0.86, 0.5, t ** 0.8) - 0.2 * Math.exp(-((t * 30) ** 2)) + 0.12 * Math.exp(-(((t - 0.07) * 26) ** 2)) + 0.2 * ease(0.95, 0.985, t)) * closed(t, 50);
   w.tube([V(k1, 0, 0), V(k1 + B * 0.07, thin * 0.35, 0), V(k1 + B * 0.5, B * 0.012, 0), V(k2 + thin * 0.2, 0, 0)], tibia, {
     rows: 46, radial: 10, lump: (u, t) => 0.05 * Math.cos(u * Math.PI * 6) + 0.03 * Math.sin(t * 70 + u * 6.28),
-    dye: (ink, _u, v) => { ink.colour.lerp(o.band, 0.6 * ease(0.55, 0.85, Math.sin(v * 24) * 0.5 + 0.5)).lerp(o.dark, 0.8 * Math.max(ease(0.05, 0.02, v), ease(0.93, 0.98, v))); },
+    dye: (ink, _u, v) => { ink.colour.lerp(o.band, 0.8 * ease(0.52, 0.72, Math.sin(v * 24) * 0.5 + 0.5)).lerp(o.dark, 0.8 * Math.max(ease(0.05, 0.02, v), ease(0.93, 0.98, v))); },
   });
   if (o.shins > 0) lobe(k1 + B * 0.1, k1 + B * 0.6, A * o.shins);
   for (let q = 0; q < 12; q++) { w.set({ colour: o.dark, layer: 'wax', grain: 0, gloss: 0.55 }); const t = 0.1 + 0.072 * q; w.hair(V(k1 + B * t, -tibia(t) * 0.7, 0), V(1, -0.9, q % 2 ? 0.55 : -0.55), thin * (1.1 + 0.05 * q), thin * 0.12, undefined, 2); }

@@ -43,14 +43,14 @@ export const walker: Builder = (s) => {
   const inBody = (o: Vector3) => NECK + clamp01(0.5 - o.x / len) * B, onSpine = (t: number) => NECK + t * B;
 
   // The thorax, where the legs are born: short, in front, as in every insect. The rest of the body hangs behind it.
-  const chest = kind === 'seed' ? wide * 0.8 : kind === 'moss' ? wide * 0.66 : Math.max(kind === 'twig' ? wide * 1.2 : 0.036, thin * 2.5), belly = kind === 'moss' ? -0.055 : 0;
+  const chest = kind === 'seed' ? wide * 0.8 : kind === 'moss' ? wide * 0.62 : Math.max(kind === 'twig' ? wide * 1.2 : 0.036, thin * 2.5), belly = kind === 'moss' ? -0.055 : 0;
   const [t0, t1] = { leaf: [0.075, 0.075 + 0.13 * (rows - 1)], twig: [0.06, 0.06 + 0.14 * (rows - 1)], moss: [0.07, 0.07 + 0.145 * (rows - 1)], flower: [0.085, 0.085 + 0.125 * (rows - 1)], seed: [0.24, 0.76] }[kind];
   const stand = H + belly, bloom = chest * 1.1;
-  const spread = rows === 3 ? [0.82, -0.02, -0.88] : [1, 0.36, -0.34, -1.02], sweep = rows === 3 ? 0.36 : 0.27;
+  const spread = rows === 3 ? [0.76, -0.02, kind === 'moss' ? -0.74 : -0.88] : [0.9, 0.32, -0.32, kind === 'moss' ? -0.86 : -1.02], sweep = rows === 3 ? 0.36 : 0.27;
 
   const trunk = (w: Weave, r: number, tone = leg) => { w.set({ colour: tone, layer: 'bark', repeat: 0.2, grain: 0.9, gloss: 0.3, thick: 0.04, worn: 0 }); w.tube([V(len * 0.5, 0, 0), V(len * 0.15, 0.012, 0), V(-len * 0.2, 0, 0), V(-len * 0.5, 0.01, 0)], (t) => r * (0.7 + 0.5 * Math.sin(Math.PI * clamp01(0.1 + 0.8 * t))) * (1 + 0.22 * Math.exp(-(((t - 0.09) * 30) ** 2)) - 0.2 * Math.exp(-(((t - 0.17) * 30) ** 2))), { rows: 60, radial: 14, lump: (u, t) => (kind === 'twig' ? 0.16 * wob(u * 7, t * 30, 3) + 0.25 * Math.exp(-((((t * 6) % 1) - 0.5) ** 2) * 60) : 0), dye: (ink, _u, _v, o) => { ink.bone = inBody(o); } }); };
 
-  const cuticle = kind === 'flower' ? leg.clone().lerp(leaf, 0.35) : leg;
+  const cuticle = leg.clone().lerp(leaf, 0.1);
 
   /** What it carries: a leaf, leaves, moss, petals or wings. Drawn in the frame of the body, held `up` over its back. */
   const disguise = (w: Weave, pose: number, up: number, bare = false) => {
@@ -73,6 +73,9 @@ export const walker: Builder = (s) => {
       w.set({ colour: leg, layer: 'bark', repeat: 0.25, grain: 1.1, gloss: 0.2, thick: 0.1 });
       w.tube([V(len * 0.5, up, 0), V(len * 0.2, up + 0.03, 0), V(-len * 0.2, up + 0.03, 0), V(-len * 0.5, up, 0)], (t) => wide * (0.35 + 0.75 * Math.sin(Math.PI * clamp01(0.06 + 0.86 * t))) * Math.sqrt(clamp01((1.01 - t) * 9)), { rows: 60, radial: 30, up: UP, flat: 0.75, lump: (u, t) => 0.13 * wob(u * 9, t * 16, 2) - 0.62 * ease(0.1, 0.95, -Math.cos(u * TAU)), dye: (ink, _u, _v, o) => { ink.bone = inBody(o); } });
       if (!bare) for (let i = 0; i < 1500; i++) { const t = 0.12 + 0.8 * s.u('mt', i), a = 1.25 * s.s('ma', i), cl = wob(t * 14, a * 3, 5); if (cl < -0.05) continue; const r = wide * (0.35 + 0.75 * Math.sin(Math.PI * clamp01(0.06 + 0.86 * t))) * 0.98; p.set(xAt(t), up + 0.03 + Math.cos(a) * r * 0.75, Math.sin(a) * r); w.set({ bone: onSpine(t), colour: leaf.clone().lerp(vein, s.u('mc', i)), layer: 'wax', grain: 0, gloss: 0.3, fuzz: 0.5, thick: 0.003, sway: 0.002, phase: i }); w.hair(p, V(0.35 * s.s('mx', i), 1, Math.sin(a) + 0.3 * s.s('mz', i)), len * s.range('ml', 0.035, 0.085, i) * (0.7 + cl), 0.0042, V(0, -0.006, 0), 2); }
+      // The oldest shoots hang over the edge of the clod.
+      if (!bare) for (let i = 0; i < 620; i++) { const q = s.s('hemT', i), t = 0.5 + 0.485 * Math.sign(q) * Math.sqrt(Math.abs(q)), e = i % 2 ? 1 : -1, r = wide * (0.35 + 0.75 * Math.sin(Math.PI * clamp01(0.06 + 0.86 * t))) * 0.95, a = 1.3 + 0.35 * s.u('hemA', i); p.set(xAt(t), up + 0.03 + Math.cos(a) * r * 0.75, e * Math.sin(a) * r); w.set({ bone: onSpine(t), colour: leaf.clone().lerp(vein, 0.7 * s.u('hemC', i)).multiplyScalar(0.8), layer: 'wax', grain: 0, gloss: 0.25, fuzz: 0.5, thick: 0.003, sway: 0.003, phase: i }); w.hair(p, V(0.5 * s.s('hemX', i) + (0.5 - t) * 2.4, 0.15 - 0.5 * s.u('hemY', i), e), len * s.range('hemL', 0.03, 0.075, i), 0.0044, V(0, -0.022, 0), 3); }
+      if (!bare) for (let i = 0; i < 360; i++) { const e = i % 2, t = e ? 0.9 + 0.075 * s.u('endT', i) : 0.03 + 0.09 * s.u('endT', i), r = wide * (0.35 + 0.75 * Math.sin(Math.PI * clamp01(0.06 + 0.86 * t))) * Math.sqrt(clamp01((1.01 - t) * 9)) * 0.96, a = 1.4 * s.s('endA', i); p.set(xAt(t), up + 0.03 + Math.cos(a) * r * 0.75, Math.sin(a) * r); w.set({ bone: onSpine(t), colour: leaf.clone().lerp(vein, s.u('endC', i)), layer: 'wax', grain: 0, gloss: 0.3, fuzz: 0.5, thick: 0.003, sway: 0.002, phase: i }); w.hair(p, V(e ? -1.1 : 1.1, 0.9 * Math.cos(a) + 0.2, Math.sin(a)), len * s.range('endL', 0.03, 0.07, i), 0.0044, V(0, -0.012, 0), 2); }
       for (let i = 0; i < 9; i++) { const t = 0.2 + 0.65 * s.u('ct', i), a = 0.9 * s.s('ca', i), r = wide * 0.8, z = len * s.range('cz', 0.03, 0.065, i); p.set(xAt(t), up + 0.03 + Math.cos(a) * r * 0.75, Math.sin(a) * r); w.set({ bone: onSpine(t), colour: vein, layer: 'thallus', repeat: 0.1, grain: 0.9, gloss: 0.2, fuzz: 0.2, sway: 0 }); w.turn(p, V(0, 1, Math.sin(a) * 0.6), [[z * 0.25, 0], [z * 0.2, z * 1.1], [z * 0.75, z * 2], [z * 0.85, z * 2.1], [z * 0.5, z * 1.8], [0.001, z * 1.6]], { rows: 16, radial: 14, dye: (ink, _u, v) => { ink.colour.lerp(edge, ease(0.7, 0.78, v)); } }); }
     } else if (kind === 'flower') {
       const whorls = s.int('whorls', 2, 4), per = s.int('per', 5, 9), broad = s.range('broad', 0.15, 0.42), blown = s.range('blown', 0.1, 0.75), petal = s.pick('petal', [leaf, vein, edge]), throat = petal === edge ? vein : edge;
@@ -94,9 +97,9 @@ export const walker: Builder = (s) => {
     }
     // Where it grows out of the insect: a neck of the insect's own skin that widens into it.
     if (kind === 'leaf' || kind === 'flower') {
-      const foot = belly + chest * 0.35, top = (kind === 'leaf' ? chest * 0.75 + 0.036 : bloom + 0.02) + up, [mid, l0, l1, z1] = { leaf: [0.05, 0.16, 0.2, wide * 0.18], flower: [-0.05, 0.13, 0.1, len * 0.085] }[kind];
+      const foot = belly + chest * 0.35, top = (kind === 'leaf' ? chest * 0.75 + 0.036 : bloom + 0.02) + up, [mid, l0, l1, z1] = { leaf: [0.04, 0.12, 0.17, wide * 0.2], flower: [-0.05, 0.13, 0.1, len * 0.085] }[kind];
       w.set({ bone: NECK, colour: cuticle, layer: 'skin', repeat: 0.1, grain: 1.1, gloss: 0.36, fuzz: 0.16, thick: 0.04, worn: 0, sway: 0, breath: 0, shy: 0 });
-      w.grid(28, 12, [0.6, top - foot], (u, v, out) => { const h = v ** 2.1, a = u * TAU; out.set(len * mid + Math.cos(a) * len * lerp(l0, l1, h), lerp(foot, top - (kind === 'leaf' ? 0.2 * up * Math.max(0, Math.cos(a)) - 0.012 * Math.abs(Math.sin(a)) : 0), v) + 0.004 * wob(u * 9, v * 4, 8) * (1 - v), Math.sin(a) * lerp(chest * 0.55, z1, h)); }, true, (ink, u, v, o) => { ink.bone = inBody(o); ink.colour.lerp(leaf, 0.85 * ease(0.25, 1, v)).multiplyScalar(0.8 + 0.2 * Math.sin(u * TAU * 11) * v); });
+      w.grid(28, 12, [0.6, top - foot], (u, v, out) => { const h = v ** 3, a = u * TAU; out.set(len * mid + Math.cos(a) * len * lerp(l0, l1, h), lerp(foot, top - (kind === 'leaf' ? 0.2 * up * Math.max(0, Math.cos(a)) - 0.012 * Math.abs(Math.sin(a)) : 0), v) + 0.004 * wob(u * 9, v * 4, 8) * (1 - v), Math.sin(a) * lerp(chest * 0.55, z1, h)); }, true, (ink, u, v, o) => { ink.bone = inBody(o); ink.colour.lerp(membrane, 0.4 * Math.max(0, Math.sin(v * 22)) * (1 - v)).lerp(leaf, 0.8 * ease(0.6, 1, v)).multiplyScalar(0.72 + 0.2 * Math.sin(u * TAU * 13) * v); });
     }
   };
 
@@ -112,7 +115,7 @@ export const walker: Builder = (s) => {
     const t = lerp(t0, t1, i / (rows - 1)), round = kind === 'seed' ? Math.sin(Math.PI * clamp01(0.03 + 0.94 * t)) ** 0.6 : 1;
     const feels = kind === 'seed' && i === 1;
     return {
-      hip: V(xAt(t), belly - chest * 0.5, chest * round * (kind === 'seed' ? 0.98 : kind === 'twig' ? 0.86 : 0.7)), az: spread[i] + 0.06 * s.s('fan', i), sweep, coxa, slope: kind === 'seed' ? 0.1 : -0.62, tarsus, stand, reach: reach * (feels ? 1.35 : 1),
+      hip: V(xAt(t), belly - chest * 0.5, chest * round * (kind === 'seed' ? 0.98 : kind === 'twig' ? 0.86 : kind === 'moss' ? 0.8 : 0.7)), az: spread[i] + 0.06 * s.s('fan', i), sweep, coxa, slope: kind === 'seed' ? 0.1 : -0.62, tarsus, stand, reach: reach * (feels ? 1.35 : 1),
       knee: { leaf: 0.18, twig: 0.42, moss: 0.3, flower: 0.36, seed: 0.62 }[kind] + 0.1 * s.s('knee'), mid: kind === 'seed' ? 0.4 : 0.5, thick,
     };
   });
@@ -140,7 +143,7 @@ export const walker: Builder = (s) => {
       });
       if (kind !== 'twig') {
         // Abdomen: seven rings that slide over each other and pump, slowly.
-        const from = back + 0.016, to = -len * (kind === 'leaf' ? 0.4 : 0.44), rings = 7, fat = chest * (kind === 'moss' ? 0.95 : 1.12), ring = (t: number) => (t * rings) % 1;
+        const from = back + 0.016, to = -len * (kind === 'leaf' ? 0.4 : 0.44), rings = 7, fat = chest * (kind === 'moss' ? 0.86 : 1.12), ring = (t: number) => (t * rings) % 1;
         shell();
         w.set({ swell: chest * 0.035, breath: 0, pace: 0.85 });
         w.tube([V(from, belly, 0), V((from + to) / 2, belly - 0.004, 0), V(to, belly + chest * 0.25, 0)], (t) => fat * Math.sin(Math.PI * clamp01(0.16 + 0.8 * t)) ** 0.7 * (0.94 + 0.1 * ring(t) - 0.12 * ease(0.9, 1, ring(t))) * Math.sqrt(clamp01((1 - t) * 14 + 0.03) * clamp01(t * 20 + 0.03)), {
@@ -197,7 +200,7 @@ export const walker: Builder = (s) => {
       for (let i = 0; i < 46; i++) { const t = 0.16 + 0.82 * i / 46; w.set({ bone: base + t * (FEELER - 0.001), colour: cuticle, layer: 'wax', grain: 0, gloss: 0.3, thick: 0.002 }); w.hair(V(feel * t, 0, 0), V(0.7, Math.cos(i * 2.4), Math.sin(i * 2.4)), thin * 0.75, thin * 0.05, undefined, 2); }
     }
     w.set({ bone: -1, breath: 0, shy: 0 });
-    const far = Math.max(...plans.map((q) => Math.hypot(q.hip.x + Math.sin(q.az) * (q.out + tarsus), Math.cos(q.az) * (q.out + tarsus)))), rx = Math.max(len * 0.5 + 0.26, far * 0.98);
+    const far = Math.max(...plans.map((q) => Math.hypot(q.hip.x + Math.sin(q.az) * (q.out + tarsus), Math.cos(q.az) * (q.out + tarsus)))), rx = Math.max(len * 0.5 + 0.22, far * 0.84);
     for (let i = 0; i < 16; i++) { const a = i / 16 * TAU; w.outline.push(V(Math.cos(a) * rx, 0, Math.sin(a) * rx), V(Math.cos(a) * rx * 0.8, H * 1.4 + raise + (kind === 'flower' ? len * 0.25 : 0), Math.sin(a) * rx * 0.8)); }
   };
 
@@ -282,7 +285,7 @@ export const walker: Builder = (s) => {
       }
       // The head turns before the body does.
       const search = Math.sin(time * 0.71 + salt * 3) * 0.6 + Math.sin(time * 1.37 + salt) * 0.4;
-      lookYaw = soft(lookYaw, fright ? 0 : hand >= 0 ? (hand ? 0.08 : -0.08) : Math.max(-0.4, Math.min(0.4, off * 0.6)) + 0.16 * search * (moving ? 0.5 : 1), dt, fright ? 0.05 : 0.22);
+      lookYaw = soft(lookYaw, fright ? 0 : hand >= 0 ? (hand ? 0.08 : -0.08) : Math.max(-0.26, Math.min(0.26, off * 0.5)) + 0.16 * search * (moving ? 0.5 : 1), dt, fright ? 0.05 : 0.22);
       lookPitch = soft(lookPitch, fright ? -0.12 : hand >= 0 ? -0.2 : 0.07 * Math.sin(time * 0.93 + salt), dt, 0.2);
       hx.copy(X).multiplyScalar(Math.cos(lookYaw) * Math.cos(lookPitch)).addScaledVector(Z, Math.sin(lookYaw) * Math.cos(lookPitch)).addScaledVector(Y, Math.sin(lookPitch));
       hz.crossVectors(hx, Y).normalize(); hy.crossVectors(hz, hx);
