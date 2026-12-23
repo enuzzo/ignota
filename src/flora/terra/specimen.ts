@@ -62,8 +62,10 @@ export function buildSpecimen(genome: Genome, family: LandFamily, builder: Build
   const options: CarpetOptions = { shoots: 12000, reach: 1.9, height: 0.06, stones: 26, grit: 400, setae: 14, ...place.carpet, ...species.carpet };
   if (place.carpet.shoots !== undefined && species.carpet?.shoots === undefined) options.shoots = place.carpet.shoots * 2;
   // What grows under an animal is the place's to say, not the animal's: no moss on a dry pan.
-  if (species.animate) options.shoots = place.carpet.shoots ?? 5000;
-  if (!options.shoots) options.setae = 0;
+  if (species.animate) {
+    options.shoots = place.carpet.shoots ?? 5000;
+    if (!options.shoots) options.setae = 0;
+  }
   layGround(options, unitAt(seed.key, 0, 200) * 20);
   const rest = new Weave(), closed = new Weave();
   for (const [w, pose] of [[rest, 0], [closed, 1]] as const) {
