@@ -5,6 +5,7 @@ import {
 } from 'three/tsl';
 import { FleshMaterial } from '../creature/flesh';
 import { flora } from '../flora/materials';
+import { shelter } from './shelter';
 import type { N } from '../tsl';
 
 /**
@@ -149,6 +150,9 @@ function shootMaterial(): FleshMaterial {
   // Thin leaflets: light comes through them, the more the nearer the tip.
   m.radiusNode = float(0.002);
   m.glowNode = h.mul(1.2).add(0.2);
+  m.sheetNode = h.mul(0.8);
+  // Little sky gets down between the shoots, less still under the subject.
+  m.aoNode = (vertexStage as N)(shelter(positionWorld)).mul(h.mul(0.75).add(0.25));
   const pool = poolAt(p).mul(h.mul(h).mul(0.9).add(0.1));
   // Light falls on the moss and comes back in the moss's own colour, part tinted by the heart:
   // the pool warms the green, it does not paint it the heart's colour (a pink patch under the
@@ -206,6 +210,7 @@ function stoneMaterial(desert: boolean): FleshMaterial {
   // Rock is opaque: only quartz lets a little light in (more read as wax).
   m.radiusNode = mix(float(0.003), float(0.012), quartz);
   m.glowNode = quartz.mul(0.15);
+  m.aoNode = shelter(positionWorld);
   m.emissiveNode = poolLight().mul(colour).mul(poolAt(localPos()).mul(0.12));
   return m;
 }
@@ -223,6 +228,8 @@ function litterMaterial(): FleshMaterial {
   m.roughness = 0.8;
   m.radiusNode = float(0.004);
   m.glowNode = float(0.8);
+  m.sheetNode = float(0.45);
+  m.aoNode = shelter(positionWorld);
   m.emissiveNode = poolLight().mul(base).mul(poolAt(localPos()).mul(0.3));
   return m;
 }
@@ -263,6 +270,7 @@ function crumbMaterial(): FleshMaterial {
   m.roughnessNode = mix(float(0.95), float(0.55), smoothstep(0.3, 0.1, crumbs).mul(soil.wet));
   m.radiusNode = float(0.01);
   m.glowNode = float(0.2);
+  m.aoNode = shelter(positionWorld);
   m.emissiveNode = poolLight().mul(colour).mul(poolAt(localPos()).mul(0.2));
   return m;
 }

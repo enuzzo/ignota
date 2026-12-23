@@ -1,11 +1,13 @@
-import { Color, Mesh, MeshPhysicalNodeMaterial, PlaneGeometry, Vector2 } from 'three/webgpu';
+import { BufferAttribute, Color, Mesh, MeshPhysicalNodeMaterial, PlaneGeometry } from 'three/webgpu';
 import {
-  abs, cameraViewMatrix, clamp, exp, float, fract, mix, mx_fractal_noise_float, mx_worley_noise_float, mx_noise_float, mx_worley_noise_vec2, normalize, positionWorld,
-  normalWorldGeometry, positionLocal, sin, smoothstep, step, uniform, vec2, vec3, vec4,
+  abs, attribute, cameraViewMatrix, clamp, float, fract, mix, mx_fractal_noise_float, mx_worley_noise_float, mx_noise_float, mx_worley_noise_vec2, normalize, positionWorld,
+  normalWorldGeometry, positionLocal, sin, smoothstep, step, vec2, vec3, vec4,
 } from 'three/tsl';
 import type { N } from '../tsl';
 import { mossZone, soil, zoned } from './soil';
-import { crustRelief } from './terrain';
+import { shelter } from './shelter';
+import { floorColour, floorRelief } from './floor';
+import { crustRelief, cushion, cushionRise, cushions } from './terrain';
 import { flora } from '../flora/materials';
 
 /**
@@ -20,7 +22,7 @@ import { flora } from '../flora/materials';
  *  - shading: leaflets, grains, crumbs and veins under a millimetre, as a normal worked out
  *    from the same height function at three points (never from screen derivatives, which come
  *    per 2x2 block and draw a grid fixed to the screen at macro range).
- * Under the animal a soft contact darkening: the light the body hides from the ground.
+ * Under the animal the sky goes missing (shelter.ts): the light the body hides from the ground.
  */
 
 export const SURFACES = ['moss', 'bark', 'leaf', 'stone', 'soil', 'sand'] as const;
@@ -100,12 +102,8 @@ function reliefAt(surface: Surface, x: number, z: number, key: number): number {
 export interface Ground {
   mesh: Mesh;
   surface: Surface;
-  /** Where the animal touches the ground (world x, z) and how wide its footprint is. */
-  setContact(x: number, z: number, radius: number): void;
   dispose(): void;
 }
-
-const contact = { at: uniform(new Vector2()), radius: uniform(1) };
 
 /**
  * A disc of `radius` world units (a square grid, its far corners lost in blur and haze). The
@@ -120,20 +118,30 @@ export function buildGround(surface: Surface, radius: number, key: number, relie
   const geometry = new PlaneGeometry(2 * radius, 2 * radius, rows, rows);
   geometry.rotateX(-Math.PI / 2);
   const pos = geometry.attributes.position;
+  // The litter of a wood lies on moss, soil, bark and leaf; the cushions grow where the carpet put them.
+  const wood = surface === 'moss' || surface === 'soil' || surface === 'bark' || surface === 'leaf';
+  const grown = new Float32Array(pos.count);
   for (let i = 0; i < pos.count; i++) {
     // Pull the grid towards the middle (x |x|^0.6 style warp keeps the edge where it was).
     const u = pos.getX(i) / radius, v = pos.getZ(i) / radius;
     const wu = Math.sign(u) * Math.pow(Math.abs(u), warp), wv = Math.sign(v) * Math.pow(Math.abs(v), warp);
     const x = wu * radius, z = wv * radius;
     // A subject that brings its own ground cover (flora's moss carpet) asks for a flatter bed.
-    pos.setXYZ(i, x, reliefAt(surface, x, z, key) * reliefScale, z);
+    let y = reliefAt(surface, x, z, key) * reliefScale;
+    if (cushions.on && surface !== 'crust') {
+      const cx = x + cushions.x, cz = z + cushions.z;
+      grown[i] = cushion(cx, cz);
+      y = cushionRise(cx, cz);
+    }
+    pos.setXYZ(i, x, y, z);
   }
+  geometry.setAttribute('grown', new BufferAttribute(grown, 1));
   geometry.computeVertexNormals();
 
   const material = new MeshPhysicalNodeMaterial();
   // Moss and dry silt are a tangle of tiny facets: no sheet of light at grazing angles. A plain
   // plane kept a full Fresnel sheen there and drew a pale grey band behind the subject.
-  if (surface === 'moss' || surface === 'crust' || surface === 'sand') material.specularIntensity = 0.15;
+  if (surface === 'moss' || surface === 'crust' || surface === 'sand') material.specularIntensity = 0.3;
   const [deep, mid, high] = L.colours.map((c) => new Color(c));
   const p = (positionWorld as N).xz;
   // Slow masks of the desert floor, read once here (inside the height function they ran three
@@ -189,7 +197,11 @@ export function buildGround(surface: Surface, radius: number, key: number, relie
   // The fine slope tilts the geometry's own normal (clods and hollows keep their light).
   const worldNormal: N = normalize((normalWorldGeometry as N).add(vec3(f0.sub(hx).mul(depth), 0, f0.sub(hz).mul(depth))));
   const h0 = surface === 'crust' ? f0.add((mx_fractal_noise_float as N)(vec3(p.mul(0.35 / L.grain), 8.8), 3).mul(0.5)) : f0;
-  material.normalNode = normalize((cameraViewMatrix as N).mul(vec4(worldNormal, 0)).xyz);
+  const slope: N = wood ? floorRelief(p) : float(0);
+  if (wood) {
+    const tilted: N = (normalize as N)((normalWorldGeometry as N).add(vec3(slope.x.negate(), 0, slope.y.negate())));
+    material.normalNode = (normalize as N)((cameraViewMatrix as N).mul(vec4(tilted, 0)).xyz);
+  } else material.normalNode = (normalize as N)((cameraViewMatrix as N).mul(vec4(worldNormal, 0)).xyz);
 
   // Colour: high places and fine crests lighter, hollows deep; a slow patchiness on top.
   const patch = (mx_fractal_noise_float as N)(vec3(p.mul(0.15), 9.1), 3).mul(0.5).add(0.5);
@@ -218,10 +230,6 @@ export function buildGround(surface: Surface, radius: number, key: number, relie
   let colour: N = mix(mix(own[0], own[1], smoothstep(0, 0.5, tone)), own[2], smoothstep(0.5, 1, tone));
   // Peat and old moss gather in the rock's hollows.
   if (surface === 'stone') colour = mix(colour, mix((soil.peat as N).mul(1.5), (flora.moss as N).mul(0.35), smoothstep(0.35, 0.6, patch)), smoothstep(0.46, 0.2, crest).mul(smoothstep(0.62, 0.3, patch)).mul(0.8));
-  // The light the animal's body keeps off the ground: a soft darkening under its footprint.
-  const d2 = p.sub(contact.at).dot(p.sub(contact.at));
-  const shade = float(1).sub(exp(d2.div(contact.radius.mul(contact.radius)).negate()).mul(0.55));
-  colour = colour.mul(shade);
   // The dry desert floor.
   if (surface === 'crust') {
     // Plate tops take the warm mid and high tones by patch, the cracks between them go deep.
@@ -256,11 +264,24 @@ export function buildGround(surface: Surface, radius: number, key: number, relie
     // Cracks are grooves in the relief only (drawn dark lines read as paint); the silt a third less
     // saturated than its tone (warmth comes from the light); the hollows a third darker.
     floor = mix(vec3(floor.dot(vec3(0.3, 0.55, 0.15))), floor, 0.65).mul(float(1).sub(hollow.mul(0.32)));
-    colour = mix(floor, own[0].mul(0.6), crack.mul(0.12)).mul(shade);
+    colour = mix(floor, own[0].mul(0.6), crack.mul(0.12));
   }
-  material.colorNode = colour;
-  material.roughnessNode = float(L.roughness).sub(crest.mul(0.1));
-  material.aoNode = shade;
+  if (wood) {
+    // Moss creeps over the litter where the cushions are full, first in the gaps between the pieces.
+    const litter = floorColour(p, (soil.peat as N).mul(2.6).add((soil.litter as N).mul(0.45)));
+    const full = attribute('grown', 'float') as N;
+    const film = smoothstep(0.12, 0.62, full.sub(slope.z.mul(0.28)));
+    const green = zoned(flora.moss as N, undefined, false, mossZone(float(0), true)).mul(slope.z.mul(0.35).add(0.42));
+    colour = mix(litter, green, film.mul(0.9));
+    const damp = smoothstep(0.5, 0.8, patch.add(soil.wet.mul(0.35)).sub(slope.z.mul(0.25)));
+    material.colorNode = colour.mul(float(1).sub(damp.mul(0.35)));
+    material.roughnessNode = mix(float(0.92), float(0.38), damp.mul(float(1).sub(film)));
+  } else {
+    material.colorNode = colour;
+    material.roughnessNode = float(L.roughness).sub(crest.mul(0.1));
+  }
+  // The sky the subject's body hides from the ground.
+  material.aoNode = shelter(positionWorld);
 
   const mesh = new Mesh(geometry, material);
   mesh.receiveShadow = true;
@@ -270,7 +291,6 @@ export function buildGround(surface: Surface, radius: number, key: number, relie
   return {
     mesh,
     surface,
-    setContact(x, z, r) { contact.at.value.set(x, z); contact.radius.value = r; },
     dispose() { geometry.dispose(); material.dispose(); },
   };
 }

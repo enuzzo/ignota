@@ -148,6 +148,8 @@ function build(boned: boolean): FleshMaterial {
   m.clearcoatRoughness = 0.07;
   m.radiusNode = max(thick, 0.0025);
   m.glowNode = float(1).sub(scorched);
+  // Light crosses a petal by its real thickness, less along the veins, and not at all where it rots.
+  m.sheetNode = exp(thick.mul(-85)).mul(float(1.25).sub(h0.mul(grain).mul(0.8)).clamp(0.3, 1.2)).mul(float(1).sub(scorched)).mul(float(1).sub(clear));
   m.emissiveNode = I.rgb.mul(max(glow, 0).mul(glow.lessThan(8.9).select(float(1), float(0))))
     .add(mix(seen0, (living.sky as N).mul(smoothstep(-0.7, 0.8, through.y).mul(0.34).add(0.12)), tiny.mul(0.75)).mul(0.8).mul(float(1).sub(rimAt.mul(rimAt).mul(rimAt).mul(0.8))).add(crescent.mul(0.7)).mul(I.rgb).mul(clear));
   return m;
