@@ -9,6 +9,7 @@ import {
 } from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
+  cameraFar,
   cameraNear,
   cameraPosition,
   cameraProjectionMatrix,
@@ -20,6 +21,7 @@ import {
   mix,
   normalWorld,
   positionGeometry,
+  positionView,
   positionWorld,
   reflect,
   select,
@@ -29,6 +31,7 @@ import {
   vec2,
   vec3,
   vec4,
+  viewZToPerspectiveDepth,
 } from 'three/tsl';
 import { camera } from '../render/stage';
 import type { N } from '../tsl';
@@ -72,7 +75,7 @@ function shade(eye: N, ray: N, layout: Layout): N {
   const safe = d.add(d.sign().mul(1e-6)).add(1e-7);
   const a = low.sub(eye).div(safe), b = high.sub(eye).div(safe);
   const near = a.min(b), far = a.max(b);
-  const enter = near.x.max(near.y).max(near.z).toVar(), leave = far.x.min(far.y).min(far.z);
+  const enter = near.x.max(near.y).max(near.z).toVar(), leave = far.x.min(far.y).min(far.z).toVar();
   const box = enter.greaterThan(0).and(leave.greaterThan(enter)).toVar();
   const down = d.y.lessThan(-1e-4).and(eye.y.greaterThan(ground));
   const toFloor = select(down, float(ground).sub(eye.y).div(d.y.min(-1e-4)), 1e4).toVar();
@@ -113,7 +116,7 @@ function shade(eye: N, ray: N, layout: Layout): N {
   const plaster = vec3(0.86, 0.85, 0.82).mul(texture.r.sub(0.5).mul(0.16).add(1));
   const onPlaster = plaster.mul(
     (lamp as N).mul(spill.mul(0.075).add(glints.mul(0.05)).max(0)).add(tank.mul(halo.mul(0.115))).add(sun).add(sky.mul(wash))
-  ).mul(skirting).mul(smoothstep(wall, wall + 5, eye.z));
+  ).mul(skirting);
 
   // Floor. The cabinet hides the panes from its own foot; further out they light it.
   const away = outside(p.x, p.z.add(0.2), half, 3.3);
@@ -156,7 +159,11 @@ function shade(eye: N, ray: N, layout: Layout): N {
   const beyond = sky.mul(d.y.mul(3).pow2().negate().exp().mul(0.5).add(0.26)).mul(d.x.mul(-0.4).add(0.9));
   // The print cools the darks towards green. A room in the dark is not green.
   const met = select(box.or(toFloor.min(toWall).lessThan(9e3)), t.sub(30).max(0).mul(-0.024).exp(), 0);
-  return mix(beyond, found, met).add(0.0034).mul(vec3(1.19, 0.97, 1));
+  // Seen from its own side the wall dissolves before the lens passes through it.
+  const there = met.mul(select(box.or(onFloor), 1, smoothstep(wall, wall + 5, eye.z)));
+  // A lens inside the cabinet is in the dark.
+  const inside = enter.lessThanEqual(0).and(leave.greaterThan(0));
+  return select(inside, vec3(0), mix(beyond, found, there)).add(0.0034).mul(vec3(1.19, 0.97, 1));
 }
 
 function trace(layout: Layout) {
@@ -184,6 +191,8 @@ function screen(layout: Layout) {
   // Just past the near plane, on either backend's scale: no plane clips it, and it covers what stands on it.
   const first: N = (cameraProjectionMatrix as N).mul(vec4(0, 0, (cameraNear as N).mul(-1.02), 1));
   const below = (cameraPosition as N).y.lessThan(table);
+  // The lens must know how far it really is, or its doors melt as if they touched the glass.
+  material.depthNode = viewZToPerspectiveDepth((positionView as N).z.min((cameraNear as N).mul(-1.02)), cameraNear, cameraFar);
   material.vertexNode = select(below, vec4(clip.xy, clip.w.mul(first.z.div(first.w)), clip.w), vec4(2, 2, 2, 1));
   material.colorNode = Fn(() => shade(cameraPosition, (positionWorld as N).sub(cameraPosition), layout))();
   const mesh = new Mesh(box, material);

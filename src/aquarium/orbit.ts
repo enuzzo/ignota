@@ -95,6 +95,10 @@ export class Turntable {
     if (subject) this.goal.copy(subject);
     const k = reduce ? 1 : 1 - exp(-dt * 11.8);
     this.pivot.lerp(this.goal, subject ? 1 - (1 - k) ** 2 : k);
+    // The size of the picture is that of a lens this far away. The lens itself comes nearer.
+    const range = max(9.8 + this.pivot.length(), 21 / Math.sqrt(this.scale));
+    // The lens never goes under the floor of the room.
+    this.altitude = max(this.altitude, Math.asin(clamp((-9.6 - this.pivot.y) / range, -1, 1)));
     // Exact critical damping. Keep both angles unwrapped across repeated turns.
     const omega = 34, decay = reduce ? 0 : exp(-dt * omega);
     const dx = this.yaw - this.azimuth, dy = this.pitch - this.altitude;
@@ -106,8 +110,6 @@ export class Turntable {
     this.entry = reduce ? 1 : min(1, this.entry + dt / 0.48);
     this.scale += (this.magnification - this.scale) * k;
     const blendIn = this.entry ** 2 * (3 - 2 * this.entry);
-    // The size of the picture is that of a lens this far away. The lens itself comes nearer.
-    const range = max(9.8 + this.pivot.length(), 21 / Math.sqrt(this.scale));
     const cp = cos(this.pitch);
     this.away.set(sin(this.yaw) * cp, sin(this.pitch), cos(this.yaw) * cp);
     const stand = min(range, max(workingDistance(this.span, this.home), clearance(this.pivot, this.away)));

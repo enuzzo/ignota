@@ -224,6 +224,8 @@ export function buildCreature(genome: Genome): Creature {
     frill.frustumCulled = false;
     frill.castShadow = true;
     frill.receiveShadow = true;
+    // The wings of the glass angel always blend first, or the two would change places in the side view.
+    if (plan.family === 'sea angel') frill.renderOrder = -1;
     frill.onBeforeRender = farSheetsFirst(frill) as typeof frill.onBeforeRender;
     space.add(frill);
     frillDepth = surfaceMesh(frill.geometry, (materials.veilDepth ??= veilDepth()));

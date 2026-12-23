@@ -89,8 +89,8 @@ function frame() {
     seconds.value += dt;
     view.navigate(dt);
     view.update(dt);
-    nature.focus(view.zoom, 'high');
-    life?.update(dt, life.drifters.length, 'high', camera, nature.gap);
+    nature.focus(view.zoom, 'high', undefined, 6.36 / view.span);
+    life?.update(dt, life.drifters.length, 'high', camera, 6.36 / view.span, nature.gap);
     food.update(dt);
     school.update(dt, count, 'high', view.zoom, camera, large, view.pilot);
     flow.update(dt, seconds.value, population);

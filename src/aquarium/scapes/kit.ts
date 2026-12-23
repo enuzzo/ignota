@@ -123,7 +123,6 @@ export class Kit {
     const { lines, beads } = strung.meshes();
     this.group.add(lines, beads.mesh, beads.lens);
     this.layers.push(beads);
-    this.carpets.push(beads);
   }
   /** Life that rides the surface, half in the air. */
   surface(grow: (neuston: Neuston) => void) {
@@ -213,9 +212,10 @@ export class Kit {
         plants?.quality(tier);
         for (const c of this.carpets) c.density(tier);
       },
-      focus: (zoom: number, tier: Tier, eye?: Vector3) => {
+      /** `close` is how many times the tank is taller than the picture, on any screen and from any side. */
+      focus: (zoom: number, tier: Tier, eye?: Vector3, close = zoom) => {
         plants?.focus(zoom, tier, eye);
-        for (const l of this.layers) l.focus(zoom, tier, eye);
+        for (const l of this.layers) l.focus(this.carpets.includes(l as { density(tier: Tier): void }) ? close : zoom, tier, eye);
       },
     };
   }

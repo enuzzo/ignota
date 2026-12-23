@@ -182,7 +182,7 @@ function settlers(U: Draw, many: number, s: number, seat: (i: number) => { p: Ve
   if (cups.length) out.push(blooms(cups, { lobes: 7, sides: 12, cut: 0.4, lift: 1.5, deep: 0.3, paint: (row, a, _k, p) => { p.thin = row > 2 ? 0.5 : 0.1; p.tip = row >= 3 && row < 6 ? 0.85 : 0.15; p.pale = row < 2 ? 0.5 : row === 3 ? 0.35 * (0.5 + 0.5 * Math.cos(7 * a)) : 0; p.hollow = row === 6 ? 1 : row < 1 ? 0.5 : 0; } }));
   if (tubes.length) out.push(thicket(tubes, { rows: 8, sides: 7, r: (q) => (q > 0.97 ? 0.7 : 0.75 + 0.35 * q), form: (q) => 1 + 0.08 * Math.sin(q * 60), paint: (q, _a, _k, p) => { p.grow = -1; p.pale = 1; p.hollow = q > 0.97 ? 1 : 0.25 * (1 - q); } }));
   if (blades.length) out.push(thicket(blades, { rows: 5, sides: 6, oval: [1, 0.16], r: (q) => 0.35 + 1.1 * Math.sin(Math.PI * Math.min(0.12 + 0.86 * q, 1)) ** 0.8, paint: (q, _a, k, p) => { p.grow = -1; p.tip = k % 5 ? 0.9 : 0; p.mark = k % 5 ? 0 : 0.9; p.pale = 0.12 * q; p.fx = 0.015 * s * q * q; p.phase = k; } }));
-  for (const p of out) { const site = p.site!; p.site = (u, a, q) => { site(u, a, q); q.f = 0; }; }
+  for (const p of out) { p.lodger = true; const site = p.site!; p.site = (u, a, q) => { site(u, a, q); q.f = 0; }; }
   return out;
 }
 

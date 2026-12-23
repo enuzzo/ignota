@@ -98,6 +98,8 @@ function bloom(part: Finished) {
 
 export function finish(plan: Plan): Plan {
   const parts = plan.body.parts as Part[];
+  // The stone of the studio stays behind, and what lives on it.
+  for (let i = parts.length; i--; ) if (parts[i].lodger) parts.splice(i, 1);
   if (plan.family === 'frond soft') tree(parts);
   else parts.forEach(rounder);
   return plan;

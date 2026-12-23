@@ -59,7 +59,9 @@ export class Strings {
     const mat = new MeshBasicNodeMaterial({ side: DoubleSide }), a: N = attribute('traits', 'vec4'), c: N = attribute('core', 'vec4');
     const slack = c.w.div(10).floor().mul(0.01), thick = c.w.mod(10).mul(0.01), base = c.xyz.add(sway(c.xyz, a.x, slack, a.z));
     // Never thinner than the grain of the picture, or a harp seen from the room would break into dashes.
-    const least = (cameraPosition as N).sub(base).length().div((cameraProjectionMatrix as N).element(1).element(1)).mul(0.00095);
+    const least = (cameraPosition as N).sub(base).length().div((cameraProjectionMatrix as N).element(1).element(1)).mul(0.00095)
+      // The lamp photographs without perspective: it sees a thread as thin as it is, or its shade would be a band.
+      .mul((cameraProjectionMatrix as N).element(3).element(3).oneMinus());
     const width = thick.max(least), thinned = varying(thick.div(width).pow(0.2)) as N;
     mat.positionNode = base.add((positionGeometry as N).mul(width));
     const eye = normalize((cameraPosition as N).sub(positionWorld)), side = normalize(varying(positionGeometry as N)) as N, round = side.dot(eye).max(0);

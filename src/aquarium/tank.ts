@@ -392,9 +392,11 @@ export async function aquarium() {
     grazers?.advance(dt);
     view.update(dt);
     grazers?.draw(camera);
-    nature?.focus(pilot.active ? 1 : view.zoom, pacer.state.tier);
+    // How many times the height of the tank is larger than the picture. The zoom says it only on a wide screen seen from the front.
+    const close = pilot.active ? 4.6 : 6.36 / view.span;
+    nature?.focus(pilot.active ? 1 : view.zoom, pacer.state.tier, undefined, pilot.active ? 1 : close);
     if (reef) coralDetail(pilot.active ? 25 / camera.projectionMatrix.elements[5] : view.span);
-    life?.update(dt, count, pacer.state.tier, camera, open ? undefined : habitat.gap, view.tracking?.group);
+    life?.update(dt, count, pacer.state.tier, camera, close, open ? undefined : habitat.gap, view.tracking?.group);
     food.update(dt);
     bubbles.update(dt);
     school.update(dt, count - shoal.fish.length, pacer.state.tier, pilot.active ? 3.6 : view.zoom, camera, large, pilot);
@@ -406,7 +408,7 @@ export async function aquarium() {
     water(pilot.active, pacer.state.tier);
     const samples = occlusion();
     reflect(pacer.state.tier === 'high', pilot.active, view.mode === 'orbit');
-    if (pilot.active) nature?.focus(4.6, pacer.state.tier, camera.position);
+    if (pilot.active) nature?.focus(4.6, pacer.state.tier, camera.position, close);
     const borrowed = pilot.target?.group;
     if (borrowed) borrowed.visible = false;
     renderFrame(dt, samples);

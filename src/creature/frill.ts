@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Vector3, type Camera, type Mesh, type Scene } from 'three/webgpu';
+import { BufferAttribute, BufferGeometry, Matrix4, Vector3, type Camera, type Mesh, type Scene } from 'three/webgpu';
 
 /**
  * Frills: ruffled sheets rooted along a line (a collar round a body, a skirt). The mesh is a
@@ -41,6 +41,8 @@ export interface FrillSpec {
 }
 
 const ACROSS = 12;
+/** Rows of a strip that is sorted by its distance. One sheet folds over itself, so a whole one is too much. */
+const STRIP = 8;
 
 export function frillGeometry(specs: FrillSpec[]): BufferGeometry {
   const position: number[] = [], normal: number[] = [], ftan: number[] = [], fold: number[] = [];
@@ -48,7 +50,6 @@ export function frillGeometry(specs: FrillSpec[]): BufferGeometry {
   const T = new Vector3(), O = new Vector3(), S = new Vector3();
   const sheets: Sheet[] = [];
   for (const f of specs) {
-    const first = index.length, middle = new Vector3();
     const n = f.points.length, rows = f.closed ? n + 1 : n;
     const at = (i: number) => f.points[f.closed ? i % n : Math.min(i, n - 1)];
     const arc: number[] = [0];
@@ -96,12 +97,15 @@ export function frillGeometry(specs: FrillSpec[]): BufferGeometry {
         shade.push(0.5 + 0.5 * v);
       }
     }
+    const start = index.length;
     for (let i = 0; i < rows - 1; i++) for (let a = 0; a < ACROSS; a++) {
       const p = base + i * (ACROSS + 1) + a, q = p + ACROSS + 1;
       index.push(p, q, p + 1, p + 1, q, q + 1);
     }
-    f.points.forEach((p, i) => middle.addScaledVector(p, 1 / n).addScaledVector(f.out[i], (0.5 * f.width[i]) / n));
-    sheets.push({ first, count: index.length - first, middle, depth: 0 });
+    for (let from = 0; from < rows - 1; from += STRIP) {
+      const to = Math.min(rows - 1, from + STRIP), j = Math.floor((from + to) / 2) % n, row = ACROSS * 6;
+      sheets.push({ first: start + from * row, count: (to - from) * row, middle: f.points[j].clone().addScaledVector(f.out[j], 0.5 * f.width[j]), depth: 0 });
+    }
   }
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(new Float32Array(position), 3));
@@ -120,18 +124,20 @@ export function frillGeometry(specs: FrillSpec[]): BufferGeometry {
 interface Sheet { first: number; count: number; middle: Vector3; depth: number }
 
 /**
- * Sheets are see-through, so the far ones must be drawn first: whole sheets change places in the
- * index when the camera goes round. Returned as the mesh's onBeforeRender.
+ * Sheets are see-through, so the far ones must be drawn first: strips of them change places in the
+ * index when the camera or the animal has turned by a degree or two. Returned as the mesh's onBeforeRender.
  */
 export function farSheetsFirst(mesh: Mesh) {
   const sheets = mesh.geometry.userData.sheets as Sheet[], index = mesh.geometry.index!;
-  const source = index.array.slice(), at = new Vector3(), way = new Vector3();
+  const source = index.array.slice(), way = new Vector3(), last = new Vector3(), home = new Matrix4();
   let order = sheets.map((_, i) => i).join();
   return (_renderer: unknown, scene: Scene, camera: Camera) => {
     // A lamp's view needs no order.
     if (scene.name.startsWith('Shadow')) return;
-    camera.getWorldDirection(way);
-    for (const s of sheets) s.depth = at.copy(s.middle).applyMatrix4(mesh.matrixWorld).dot(way);
+    camera.getWorldDirection(way).transformDirection(home.copy(mesh.matrixWorld).invert());
+    if (way.dot(last) > 0.9996) return;
+    last.copy(way);
+    for (const s of sheets) s.depth = s.middle.dot(way);
     const sorted = sheets.map((_, i) => i).sort((a, b) => sheets[b].depth - sheets[a].depth), now = sorted.join();
     if (now === order) return;
     order = now;

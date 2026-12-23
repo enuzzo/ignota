@@ -178,7 +178,7 @@ export async function inhabit(realm: Realm, seed: number, company?: Company) {
       felt[i] = 0;
       colonies[i].mesh.worldToLocal(colonies[i].pose.tapPoint.copy(hit.point));
     },
-    update(dt: number, count: number, tier: Tier, camera: PerspectiveCamera, gap?: (x: number, y: number, z: number, r: number) => number, touched?: Group) {
+    update(dt: number, count: number, tier: Tier, camera: PerspectiveCamera, close: number, gap?: (x: number, y: number, z: number, r: number) => number, touched?: Group) {
       // Thalassa lives on a slower clock than the lamp and the food, and slower still when the light goes down.
       const real = dt;
       if (calm) {
@@ -217,7 +217,7 @@ export async function inhabit(realm: Realm, seed: number, company?: Company) {
         a.pose.wave = a.way === 'bell' ? 0.6 : 1;
         a.pose.glow.copy(a.cast.accent).multiplyScalar(stock[i][6] * ((a.group === touched ? 1 + 2.2 * woken : 1) + 0.9 * (supper?.joy(colonies.length + i) ?? 0) + (company ? 1.2 : 2.2) * called(a.group.position)));
       });
-      lawn?.update(tier, camera);
+      lawn?.update(tier, close);
       resolve(colonies, camera, tier);
       resolve(drifters, camera, tier);
       for (const m of dust) {

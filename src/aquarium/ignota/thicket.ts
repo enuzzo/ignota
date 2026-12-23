@@ -1,4 +1,4 @@
-import { Group, type PerspectiveCamera } from 'three/webgpu';
+import { Group } from 'three/webgpu';
 import type { Tier } from '../../render/pacer';
 import { max, noise, step } from '../nature/field';
 import type { Moment } from '../scapes/moment';
@@ -28,11 +28,9 @@ export function thicket(height: (x: number, z: number) => number, seats: { x: nu
   let tier: Tier | undefined;
   return {
     group,
-    update(next: Tier, camera: PerspectiveCamera) {
+    update(next: Tier, close: number) {
       if (next !== tier) for (const c of carpets) c.density((tier = next));
-      // How much of the height of the tank the picture holds.
-      const zoom = (3 * camera.projectionMatrix.elements[5]) / max(0.5, camera.position.z);
-      for (const c of carpets) c.focus(zoom, next);
+      for (const c of carpets) c.focus(close, next);
     },
   };
 }

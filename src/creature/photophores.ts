@@ -80,7 +80,10 @@ export const photophores = (p: N, px: N): N => {
   const r = max(r0, (px as N).mul(1.1));
   const keep = min(r0.div(r), 1).pow(2);
   // An organ sits in the flesh, not on it: a small heart, and the tissue round it lit by it.
-  const core = exp(d.div(r).pow(2).mul(-3.2)), halo = exp(d.div(r0.mul(2.6).max(px.mul(1.5))).pow(2).negate()).mul(0.07);
+  const core = exp(d.div(r).pow(2).mul(-3.2)), wide = max(r0.mul(2.6), (px as N).mul(1.5));
+  // It dies before the wall of its cell, where the next cell knows nothing of it.
+  const side = min(f, (f as N).oneMinus()) as N, wall = min(min(side.x, side.y), side.z) as N;
+  const halo = exp(d.div(wide).pow(2).negate()).mul(0.07).mul(min(r0.mul(2.6).div(wide), 1).pow(2)).mul(smoothstep(0, 0.22, wall));
   const strength = size.mul(0.6).add(0.55);
   return core.mul(keep).add(halo).mul(lit).mul(strength).mul(photo.power);
 };

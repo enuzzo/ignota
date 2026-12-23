@@ -303,7 +303,7 @@ export function tissueMaterial(clear: boolean): FleshMaterial {
     const depth = float(0.045).add(float(1).sub(thin).mul(1.6)).add(muscle.mul(0.05)).add(skin.w.mul(0.05));
     const gel = float(1).sub(exp(depth.div(max(facing, 0.07)).negate()));
     const jelly = max(gel, float(1).sub(float(1).sub(gel).mul(float(1).sub(max(dense.mul(0.9), canal.mul(0.62))))));
-    const solid = mix(float(1).sub(through), jelly, smoothstep(0.95, 1.15, own.clear)).clamp(0.02, 1);
+    const solid = select(stone, float(1), mix(float(1).sub(through), jelly, smoothstep(0.95, 1.15, own.clear)).clamp(0.02, 1));
     m.opacityNode = solid.mul(part.y.div((sway.pixel as N).mul(0.7)).clamp(0.12, 1));
   }
 
