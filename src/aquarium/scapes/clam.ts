@@ -15,7 +15,7 @@ const rim = (s: number, side: number, out: Vector3) => {
  * `turn` is round the vertical and `lean` towards the glass, in radians. The two colours are those of the mantle, middle and margin.
  */
 export function clam(kit: Kit, x: number, z: number, size: number, turn: number, middle: string, margin: string, key = 6100, lean = 0.62) {
-  const y = kit.bed(x, z) + (0.16 * sin(lean) - 0.09) * size, c = cos(turn), d = sin(turn), e = cos(lean), f = sin(lean), p = new Vector3();
+  const y = kit.bed(x, z) + (0.1 * sin(lean) - 0.09) * size, c = cos(turn), d = sin(turn), e = cos(lean), f = sin(lean), p = new Vector3();
   const put = (v: Vector3) => { const up = v.y * e - v.z * f, out = v.z * e + v.y * f; return v.set(x + size * (v.x * c - out * d), y + size * up, z + size * (v.x * d + out * c)); };
   kit.rock({ dark: [0.34, 0.31, 0.26], pale: [0.82, 0.78, 0.7], relief: 'scallop', scale: 0.5, bump: 1.6, sea: true, film: [[0.3, 0.2, 0.26], 0.3] }, (r) => {
     for (const side of [-1, 1]) r.sheet(110, 26, (s, t, out) => {
@@ -28,15 +28,15 @@ export function clam(kit: Kit, x: number, z: number, size: number, turn: number,
   }, false, key);
   const dark = new Color(middle), pale = new Color(margin), gold = new Color('#d8c46a'), ink = new Color('#0a1626'), tint = new Color();
   kit.coral(({ branches }) => {
-    for (const side of [-1, 1]) branches.rings(22, 150, (row, _a, u) => {
-      const t = row / 22, wave = fold(u);
+    for (const side of [-1, 1]) branches.rings(26, 200, (row, _a, u) => {
+      const t = row / 26, wave = fold(u);
       rim(u, side, p);
       // From the slit in the middle over the rim, and a little down the outside, in ruffles.
       const wide = p.z * side, reach = t * 1.42, ruffle = 0.02 * sin(u * PI * 34 + side) * t * t;
       p.z = side * (wide * reach + 0.004 + ruffle);
       p.x *= 0.96 + 0.05 * t;
       p.y += -0.035 * (1 - t) - 0.055 * step(0.68, 1, t) ** 2 + 0.018 * sin(PI * t) + 0.012 * wave * t + ruffle * 0.6;
-      const spot = noise(u * 46 + side * 9, t * 9), vein = abs(noise(u * 90, t * 5 + side * 4));
+      const spot = noise(u * 21 + side * 9 + 1.5 * t, t * 4.5 + 1.2 * sin(u * 40)), vein = abs(noise(u * 37 + t * 3, t * 5 + side * 4));
       tint.copy(dark).lerp(pale, step(0.35, 0.95, t + 0.25 * noise(u * 20, t * 4)));
       if (spot > 0.28) tint.lerp(gold, 0.75 * step(0.28, 0.5, spot));
       tint.lerp(ink, 0.7 * step(0.16, 0.02, vein) * (1 - t) + 0.6 * step(0.06, 0, t));
