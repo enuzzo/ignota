@@ -35,6 +35,9 @@ const caption: Record<Place, string> = {
   praeceps: host('regal'),
   spelunca: host('fire'),
   gorgonia: host('barbier'),
+  leuke: 'Serpula',
+  antheia: 'Serpula · Actinia',
+  amalthea: 'Ammonita',
 };
 // What lives on the Ignota side, where a tank is not the night of a planted one.
 const wild: Partial<Record<Layout, string>> = { reef: 'Tubuli · Crinoidea', galene: 'Medusae · Siphonophora' };

@@ -69,3 +69,10 @@ export const looks = {
   reef: { dark: [0.13, 0.105, 0.11], pale: [0.42, 0.35, 0.31], relief: 'scallop', scale: 0.7, bump: 2.8, crust: [[0.34, 0.11, 0.2], 0.5] },
   lava: { dark: [0.05, 0.03, 0.026], pale: [0.2, 0.11, 0.085], relief: 'scallop', scale: 1.1, bump: 3 },
 } as const satisfies Record<string, import('./rock').Look>;
+
+/** Water of a world that does not exist: what it takes, what it gives back, its wall, its lamp and its shade. */
+export const world = (loss: RGB, glow: RGB, low: RGB, high: RGB, lamp: RGB, shade: RGB, more: Partial<Water> = {}): Water => ({
+  loss, glow, shafts: 0.8, wall: [low, high],
+  lighting: [[v(...lamp), v(...shade)], [v(lamp[0] * 1.2, lamp[1] * 0.75, lamp[2] * 0.6), v(shade[0] * 1.5 + 0.03, shade[1] * 0.9, shade[2] * 0.7)], [v(lamp[0] * 0.2, lamp[1] * 0.3, lamp[2] * 0.6), v(shade[0] * 0.15, shade[1] * 0.25, shade[2] * 0.5)]],
+  ...more,
+});

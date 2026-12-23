@@ -72,7 +72,15 @@ function gravel() {
 }
 
 /** `edge` is negative over bare sand, `tint` colours that sand, `turf` is how green the soil between plants looks. */
-export interface Floor { edge?: Bed; tint?: [number, number, number]; turf?: number }
+export interface Floor {
+  edge?: Bed;
+  tint?: [number, number, number];
+  turf?: number;
+  /** Ground that is neither soil nor turf: its colour, dark and pale. */
+  soil?: [[number, number, number], [number, number, number]];
+  /** Light of its own, by place and by how much of it is planted. */
+  light?: (at: N, planted: N) => N;
+}
 export function ground(layout: Fresh, bed: Bed, relief: Relief, own?: Floor) {
   const edge = own ? own.edge : layout === 'ryuboku' ? channel : undefined;
   const floor = new Surface();
@@ -126,7 +134,8 @@ export function ground(layout: Fresh, bed: Bed, relief: Relief, own?: Floor) {
   const soil = mix(vec3(0.094, 0.058, 0.04), vec3(0.216, 0.183, 0.152), smoothstep(0.79, 1, loam.g)).mul(seed);
   const carpet = vec3(0.064, 0.164, 0.011).mul(grit.r.pow(2).mul(2.3).add(0.24));
   const turf = smoothstep(0.12, 0.36, float(2.5).sub(p.z).add(grit.g.mul(0.27)));
-  const earth = mix(soil, carpet, float(1).sub(wall).mul(a.x).mul(turf).mul(0.72 * (own?.turf ?? 1)));
+  const strange = own?.soil && mix(vec3(...own.soil[0]), vec3(...own.soil[1]), smoothstep(0.3, 0.75, grit.r.mul(0.6).add(loam.g.mul(0.4)))).mul(loam.r.mul(0.7).add(0.5));
+  const earth = strange ?? mix(soil, carpet, float(1).sub(wall).mul(a.x).mul(turf).mul(0.72 * (own?.turf ?? 1)));
   const sand = edge ? silica(uv, grit).mul(vec3(...(own?.tint ?? [1, 1, 1]))) : vec3(1);
   const contact = gravelBed ? mix(gravelBed.shadow, 1, wall) : float(1);
   const quartz = sand.mul(grit.g.mul(0.276).add(0.862)).mul(contact);
@@ -134,6 +143,7 @@ export function ground(layout: Fresh, bed: Bed, relief: Relief, own?: Floor) {
   const shade = a.w.mul(float(1).sub(smoothstep(0.012, 0.38, a.y).mul(0.74)));
   const rim = soil.mul(wall).mul(a.x).mul(0.68).mul(shade.mul(0.69).add(0.31));
   mat.colorNode = daylight(base, shade, n.dot(vec3(-0.25, 0.961, 0.119)).max(0), 0.62).add(rim);
+  if (own?.light) mat.colorNode = (mat.colorNode as N).add(own.light(p.xz, a.x).mul(wall.oneMinus()).mul(grit.g.mul(0.8).add(0.5)));
   const mesh = new Mesh(geo, mat);
   mesh.name = 'Substrate';
   if (gravelBed) mesh.add(gravelBed.mesh);

@@ -22,6 +22,7 @@ import { canopy } from './nature/canopy';
 import { surface } from './surface';
 import { pane, realm } from './ignota/realm';
 import { own } from './scapes/water';
+import { horizon } from './scapes/horizon';
 
 import { screens, type Screen } from './screens';
 
@@ -68,11 +69,17 @@ export function wall(layout: Layout) {
   // The skimmer hangs a finger away from two panes and shades them.
   const off = vec3(p.x.sub(inlet[0]).abs().sub(.2).max(0), float(1.36).sub(p.y).max(0).mul(.62), p.z.sub(inlet[1]).abs().sub(.22).max(0)).length();
   const berth = off.mul(3).pow2().negate().exp().mul(.42).oneMinus();
+  if (own?.far) {
+    // The bright place is part of the water behind the far shapes, so they stand against it.
+    const { wall, light } = horizon(own.far, own.sun ? base.mul(graze).add(sunOf(own.sun)) : base.mul(graze));
+    return mix(wall.mul(lamp).add(light), mix(nadir,zenith,height).mul(graze).mul(lamp), weight);
+  }
   const plain = mix(base,mix(nadir,zenith,height),weight).mul(graze).mul(own ? 1 : berth);
   if (!own?.sun) return plain.mul(lamp);
-  const [x, y, w, h, colour] = own.sun;
-  const spot = vec2(p.x.sub(x).div(w), p.y.sub(y).div(h)).length().pow2().negate().exp();
-  return plain.add(vec3(...colour).mul(spot)).mul(lamp);
+  return plain.add(sunOf(own.sun)).mul(lamp);
+}
+function sunOf([x, y, w, h, colour]: NonNullable<NonNullable<typeof own>['sun']>): N {
+  return vec3(...colour).mul(vec2(p.x.sub(x).div(w), p.y.sub(y).div(h)).length().pow2().negate().exp());
 }
 
 export function showcase(layout: Layout) {

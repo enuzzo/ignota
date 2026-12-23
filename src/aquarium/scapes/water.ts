@@ -1,4 +1,5 @@
 import type { Vector3 } from 'three/webgpu';
+import type { Far } from './horizon';
 
 export type RGB = [number, number, number];
 /** The water, the wall and the lamp of one tank. */
@@ -15,6 +16,8 @@ export interface Water {
   sun?: [number, number, number, number, RGB];
   /** A wall that keeps its light in the corners, as a lit panel does. */
   pale?: boolean;
+  /** What stands far behind that wall. */
+  far?: Far;
   /** Lamp and surface at each of the three settings. */
   lighting: [Vector3, Vector3][];
 }

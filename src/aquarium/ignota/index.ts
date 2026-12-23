@@ -12,8 +12,10 @@ import { lightingOf, type Realm } from './realm';
 
 /** seed, x, z, size, turn, how deep the foot sits in the rock, share of its own light */
 type Colony = [seed: number, x: number, z: number, size: number, turn: number, sink: number, glow: number];
+/** A rooted animal of a tank with ground of its own. Without `y` it stands on the highest rock at x, z. `up` turns it: hanging, or out of a wall. */
+export interface Settler { seed: number; x: number; z: number; size: number; y?: number; turn?: number; sink?: number; glow?: number; up?: [number, number, number] }
 /** seed, way, size, x, y, z, share of its own light */
-type Swimmer = [seed: number, way: Way, size: number, x: number, y: number, z: number, glow: number];
+export type Swimmer = [seed: number, way: Way, size: number, x: number, y: number, z: number, glow: number];
 
 const reef: Colony[] = [
   // The left summit carries the eye: a hill of tubes in flower before a tower of glass.
@@ -57,6 +59,8 @@ const drum: Swimmer[] = [
   [1003216, 'chain', 1.25, -4.7, 1.3, -1.0, 1], [1000224, 'bell', 1.45, 2.0, 0.55, 0.7, 0.8],
 ];
 const plankton = [1002213, 1004202];
+/** Who lives in a tank of the collection, and the solid ground they stand on. */
+export interface Company { settlers: Settler[]; swimmers: Swimmer[]; height: (x: number, z: number) => number }
 
 /** A turn of the event loop. A timer would wait a whole second each time in a page that is not in front. */
 const pause = () =>
@@ -69,14 +73,15 @@ const pause = () =>
     port2.postMessage(0);
   });
 
-export async function inhabit(realm: Realm, seed: number) {
+export async function inhabit(realm: Realm, seed: number, company?: Company) {
   const light = lightingOf(realm), solid = flesh(light, false), glassy = flesh(light, true), spicule = flesh(light, false, true);
   // One field of water for all: each animal crosses it at a time of its own.
   setWaves(drawWaves(seed, 4));
   const library = new Map<number, Cast>();
-  const stock = realm === 'galene' ? drum : reefSwimmers, seats = realm === 'galene' ? [] : reef;
+  const stock = company?.swimmers ?? (realm === 'galene' ? drum : reefSwimmers), height = company?.height ?? rockHeight;
+  const seats: Settler[] = company?.settlers ?? (realm === 'galene' ? [] : reef.map(([seed, x, z, size, turn, sink, glow]) => ({ seed, x, z, size, turn, sink, glow })));
   const started = performance.now();
-  for (const id of new Set([...seats, ...stock].map((s) => s[0]).concat(plankton))) {
+  for (const id of new Set([...seats.map((s) => s.seed), ...stock.map((s) => s[0]), ...plankton])) {
     library.set(id, cast(id));
     // The page stays alive between two births.
     await pause();
@@ -84,10 +89,12 @@ export async function inhabit(realm: Realm, seed: number) {
   const birth = performance.now() - started;
   const skin = (c: Cast): Material => (c.clear > 0 ? glassy : solid);
   const garden = new Group(), water = new Group(), shade: BufferGeometry[] = [];
-  const colonies: Living[] = seats.map(([id, x, z, size, turn, sink, glow], i) => {
+  const upright = new Vector3(0, 1, 0), up = new Vector3(), roll = new Quaternion();
+  const colonies: Living[] = seats.map(({ seed: id, x, y, z, size, turn = 0, sink = 0.08, glow = 0.6, up: way = [0, 1, 0] }, i) => {
     const c = library.get(id)!, a = living(c, size, 700 + i, skin(c), glow);
-    a.group.position.set(x, rockHeight(x, z) - sink + (c.height / c.size) * size * 0.5, z);
-    a.group.rotation.y = turn;
+    up.set(...way).normalize();
+    a.group.quaternion.setFromUnitVectors(upright, up).multiply(roll.setFromAxisAngle(upright, turn));
+    a.group.position.set(x, y ?? height(x, z), z).addScaledVector(up, (c.height / c.size) * size * 0.5 - sink);
     a.group.updateMatrixWorld(true);
     garden.add(a.group);
     // What stands on the rock keeps light and swimmers out of its own volume.
@@ -106,10 +113,10 @@ export async function inhabit(realm: Realm, seed: number) {
 
   // Skeletons of glass, a few millimetres wide, drifting everywhere: the plankton of the place.
   const dust = plankton.map((id, k) => {
-    const c = library.get(id)!, n = realm === 'galene' ? 22 : 26, m = new InstancedMesh(c.levels[2], spicule, n);
+    const c = library.get(id)!, n = company ? 12 : realm === 'galene' ? 22 : 26, m = new InstancedMesh(c.levels[2], spicule, n);
     m.frustumCulled = false;
     m.userData.sites = Float32Array.from({ length: n * 5 }, (_, i) => unitAt(6011 + k, i));
-    const shell = living(c, 1, 9 + k, spicule, realm === 'galene' ? 1.6 : 1.1);
+    const shell = living(c, 1, 9 + k, spicule, company ? 0.5 : realm === 'galene' ? 1.6 : 1.1);
     shell.pose.clear = 0;
     m.userData.pose = shell.pose;
     m.userData.size = c.size;
@@ -131,7 +138,7 @@ export async function inhabit(realm: Realm, seed: number) {
   return {
     garden, water, shade, colonies, drifters, current, birth, casts: library,
     /** What a flake comes to rest on. It passes among the branches, which may catch it. */
-    ground: realm === 'galene' ? () => -2.69 : rockHeight,
+    ground: realm === 'galene' ? () => -2.69 : height,
     serve(food: Food) {
       supper = table(food, colonies, drifters);
       ember.value = realm === 'galene' ? 2.4 : 0.8;
@@ -162,7 +169,7 @@ export async function inhabit(realm: Realm, seed: number) {
         const meal = shy ? undefined : supper?.closing(i), shut = !a.pose.fold ? 0 : shy ? 1 : meal ? 0.5 : 0;
         if (meal && a.pose.retract < 0.08) a.pose.tapPoint.copy(meal.from);
         a.pose.retract += (shut - a.pose.retract) * (1 - Math.exp(-dt / (shy ? 0.18 : 1.6)));
-        a.pose.glow.copy(a.cast.accent).multiplyScalar(seats[i][6] * (1 + 2.2 * Math.min(1, felt[i] * 6) * Math.exp(-felt[i] * 0.7) + 0.9 * (supper?.joy(i) ?? 0)));
+        a.pose.glow.copy(a.cast.accent).multiplyScalar((seats[i].glow ?? 0.6) * (1 + 2.2 * Math.min(1, felt[i] * 6) * Math.exp(-felt[i] * 0.7) + 0.9 * (supper?.joy(i) ?? 0)));
       });
       // An animal that is touched lights up, then forgets.
       if (touched !== last) {

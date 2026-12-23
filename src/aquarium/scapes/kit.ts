@@ -13,8 +13,10 @@ import { driftwood } from '../nature/wood';
 import type { Population } from '../population';
 import { Anthozoa, Facade, type Species } from './anthozoa';
 import { Blades } from './blades';
-import type { Settler, Swimmer } from './creatures';
+import type { Settler, Swimmer } from '../ignota';
+import { Neuston } from './neuston';
 import { Rock, type Look } from './rock';
+import { sward, type Sward } from './sward';
 import type { Water } from './water';
 
 /** One tank, written as data and as calls to the shared builders below. */
@@ -85,6 +87,23 @@ export class Kit {
     this.group.add(...(meshes as Object3D[]));
     this.layers.push(...layers);
   }
+  /** The living floor. Ask for it when the stone it grows round stands. */
+  sward(spec: Sward) {
+    const carpet = sward(spec, this.bed, this.relief);
+    if (!carpet.mesh.count) return;
+    this.group.add(carpet.mesh, carpet.lens);
+    this.layers.push(carpet);
+    this.carpets.push(carpet);
+  }
+  private readonly carpets: { density(tier: Tier): void }[] = [];
+  /** Life that rides the surface, half in the air. */
+  surface(grow: (neuston: Neuston) => void) {
+    const neuston = new Neuston();
+    grow(neuston);
+    const mesh = neuston.mesh();
+    this.group.add(mesh);
+    this.leaves.push(mesh.geometry);
+  }
   private reef?: Record<'calices' | 'skin' | 'ribs' | 'fan', Colony>;
   /** Corals of the first reef. `at` turns one out of a wall or a ceiling. */
   coral(grow: (beds: { hard: Colony; soft: Colony; maze: Colony; branches: Colony }, form: typeof forms) => void, at?: { x: number; y: number; z: number; up: [number, number, number] }) {
@@ -132,7 +151,10 @@ export class Kit {
     const low = relief.front(), high = this.vault?.front(), edge = high ? (x: number, y: number) => max(low(x, y), high(x, y)) : low;
     return {
       group, gap, bed: scape.bed, terrain: this.height, floor: sediment.surface, front: edge,
-      quality: (tier: Tier) => plants?.quality(tier),
+      quality: (tier: Tier) => {
+        plants?.quality(tier);
+        for (const c of this.carpets) c.density(tier);
+      },
       focus: (zoom: number, tier: Tier, eye?: Vector3) => {
         plants?.focus(zoom, tier, eye);
         for (const l of this.layers) l.focus(zoom, tier, eye);

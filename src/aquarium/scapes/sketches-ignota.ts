@@ -43,34 +43,6 @@ const urania: Scape = {
   },
 };
 
-const amalthea: Scape = {
-  id: 'amalthea', name: 'Amalthea', kind: 'ignota',
-  water: world([0.04, 0.055, 0.08], [0.5, 0.34, 0.16], [0.1, 0.05, 0.02], [0.52, 0.33, 0.14], [1.15, 1, 0.78], [0.18, 0.12, 0.07], [-2.6, 1.4, 2.4, 1.8, [0.45, 0.32, 0.14]]),
-  bed: land([[1.6, -0.5, 0.35, 2.6, 1.5], [-4.6, -1, 0.3, 1.8, 1.4]], { rise: 0.8 }), floor: bare([1.05, 0.85, 0.58]),
-  build(kit) {
-    // One shell, taller than a man would believe, half sunk in its sand.
-    const at: [number, number] = [1.55, -0.45], rings: Ring[] = [];
-    for (let i = 0; i <= 194; i++) { const a = i * 0.1, q = 0.17 * Math.exp(0.1435 * a), rib = i % 3 === 1 ? 1.07 : 0.93; rings.push([at[0] + q * cos(a + 2.35), at[1] + q * sin(a + 2.35), -0.55, q * 0.31 * rib]); }
-    kit.rock({ dark: [0.15, 0.085, 0.045], pale: [0.72, 0.52, 0.34], relief: 'crag', bump: 0.9, scale: 0.5 }, (r) => r.sweep(rings, { flat: 1.46, rough: 0.1, density: 30, sides: 36 }));
-    kit.rock({ dark: [0.12, 0.08, 0.05], pale: [0.42, 0.3, 0.19], relief: 'scallop', scale: 0.7, bump: 2.6 }, (r) => r.blobs([[-2.35, -2.15, 0.25, 0.6, 0.35, 0.5], [3.95, -2.1, 0.45, 0.7, 0.4, 0.5], [-1.75, -2.35, 0.75, 0.35, 0.2, 0.3], [-4.4, -2.1, -0.2, 0.65, 0.35, 0.5]]), false, 8200);
-    ([[1002148, -2.35, 0.3, 0.95], [1000118, 3.8, 0.5, 1.1], [1000151, 4.35, 0.15, 0.75], [1000185, -1.75, 0.8, 0.42], [1000190, 0.6, 1.05, 0.7], [1000118, -4.5, -0.15, 0.85], [1000343, 2.6, 1.05, 0.45]] as number[][]).forEach(([seed, x, z, size], i) => kit.settlers.push({ seed, x, z, size, turn: i, glow: 0.7 }));
-    kit.swimmers.push([1000036, 'shell', 0.75, -2.9, 0.9, 0.3, 0.6], [1000088, 'shell', 0.55, -3.9, 0.2, -0.4, 0.6], [1002043, 'shell', 0.5, -1.9, 1.7, -0.5, 0.6], [1000016, 'shell', 0.42, -4.4, 1.5, 0.2, 0.6], [1000105, 'shell', 0.36, -2.6, -0.6, 0.8, 0.6]);
-  },
-};
-
-const antheia: Scape = {
-  id: 'antheia', name: 'Antheia', kind: 'ignota',
-  water: world([0.06, 0.035, 0.045], [0.16, 0.42, 0.4], [0.42, 0.78, 0.66], [0.02, 0.07, 0.1], [0.75, 1.0, 0.95], [0.14, 0.3, 0.28], [1.4, -2.5, 3.6, 1.7, [1.3, 1.45, 0.85]], 0.6),
-  bed: land([], { rise: 0.35 }), floor: bare([3.0, 3.1, 2.5]),
-  build(kit) {
-    // The garden hangs from the lid and grows down towards a floor of light.
-    const roof = (x: number) => 2.2 - 1.15 * hill(x, 0, -2.6, 0, 1.9, 1) - 0.35 * hill(x, 0, 3.9, 0, 1.4, 1) + 0.12 * noise(x * 1.7, 3);
-    kit.rock({ dark: [0.05, 0.06, 0.07], pale: [0.2, 0.22, 0.23], relief: 'scallop', scale: 0.6, bump: 3, crust: [[0.26, 0.09, 0.2], 0.4] }, (r) => r.blobs(Array.from({ length: 15 }, (_, i) => { const x = -5.6 + i * 0.8, y = roof(x); return [x, (y + 2.75) / 2, -0.7 + 0.5 * noise(i, 4.5), 0.85, (2.75 - y) / 2 + 0.22, 1.25] as [number, number, number, number, number, number]; }), 1), true, 8300);
-    ([[1003097, -2.6, 0.1, 2.9], [1000710, -4.3, -0.3, 2.1], [1001076, -0.95, -0.2, 2.2], [1000190, -3.6, 0.45, 1.1], [1000024, 0.3, 0.1, 1.4], [1000275, 1.35, -0.4, 1.0], [1000710, 3.9, 0, 2.0], [1000343, 3.1, 0.3, 0.8], [1000024, 4.9, -0.3, 1.4], [1000343, -1.75, 0.6, 0.8], [1000185, 2.1, -0.1, 0.5], [1000223, -5.1, 0.3, 0.7]] as number[][]).forEach(([seed, x, z, size], i) => kit.settlers.push({ seed, x, z, y: roof(x) - 0.12, size, up: [0.12 * sin(i * 2), -1, 0.12], turn: i * 1.3, glow: 0.75 }));
-    kit.swimmers.push([1000198, 'feather', 1.15, 1.5, -0.9, 0.2, 0.7], [1000224, 'bell', 0.5, 3.0, -1.5, 0.4, 0.7], [1000224, 'bell', 0.36, 0.4, -1.7, -0.3, 0.7], [1000224, 'bell', 0.3, -1.7, -1.6, 0.6, 0.7]);
-  },
-};
-
 const euterpe: Scape = {
   id: 'euterpe', name: 'Euterpe', kind: 'ignota',
   water: world([0.07, 0.034, 0.03], [0.09, 0.42, 0.45], [0.015, 0.12, 0.15], [0.12, 0.52, 0.54], [1.1, 1.05, 0.95], [0.05, 0.22, 0.25], [3.2, 1.5, 2.2, 1.9, [0.3, 0.42, 0.32]]),
@@ -137,29 +109,6 @@ const hyale: Scape = {
   },
 };
 
-const keto: Scape = {
-  id: 'keto', name: 'Keto', kind: 'ignota',
-  water: world([0.075, 0.04, 0.05], [0.13, 0.36, 0.27], [0.012, 0.06, 0.05], [0.12, 0.38, 0.27], [1.1, 1.08, 0.9], [0.05, 0.15, 0.11], [2.1, 0.0, 1.3, 1.5, [0.55, 0.75, 0.42]]),
-  bed: land([[-4.6, -0.5, 0.3, 1.8, 1.6]], { rise: 0.6 }), floor: bare([0.85, 0.88, 0.7]),
-  build(kit) {
-    // The ribs of a giant: we stand inside, and look out through its breast.
-    const bone: Look = { dark: [0.26, 0.22, 0.15], pale: [0.74, 0.68, 0.52], relief: 'scallop', scale: 0.9, bump: 1.9, film: [[0.11, 0.17, 0.08], 0.26] }, spine: Ring[] = [];
-    kit.rock(bone, (r) => {
-      for (let i = 0; i < 8; i++) {
-        const t = i / 7, cx = -0.75 + 2.9 * t ** 0.8, z = 1.55 - 3.75 * t, w = 4.35 - 2.75 * t ** 0.75, top = 2.2 - 1.05 * t ** 0.9, thick = 0.2 - 0.09 * t;
-        spine.push([cx, top + 0.05, z, thick * 1.7]);
-        for (const side of [-1, 1]) {
-          const cut = i === 2 && side > 0 ? 0.62 : i === 5 && side < 0 ? 0.72 : 1;
-          r.sweep(Array.from({ length: 9 }, (_, k) => { const s = (k / 8) * cut, a = PI / 2 - side * s * 2.15; return [cx + w * cos(a) * (1 - 0.1 * s), top + (top + 2.0) * 0.62 * (sin(a) - 1), z + 0.25 * s, thick * (1.15 - 0.55 * s * s)] as Ring; }), { rough: 0.45, flat: 0.62, density: 13, sides: 18 });
-        }
-      }
-      r.sweep(spine, { rough: 0.9, density: 16, lumps: 2.2 });
-    });
-    ([[1000190, -3.9, 0.8, 0.9], [1000012, -3.0, 0.2, 1.1], [1000343, 3.9, 0.7, 0.7], [1000211, 3.4, 0.0, 0.9], [1000185, -2.3, 1.0, 0.5], [1000012, 0.3, -0.2, 0.6], [1000343, -4.7, 0.2, 0.7]] as number[][]).forEach(([seed, x, z, size], i) => kit.settlers.push({ seed, x, z, y: kit.bed(x, z), size, turn: i, glow: 0.7 }));
-    kit.swimmers.push([1000198, 'feather', 0.95, 1.7, -0.15, -0.9, 0.8], [1000021, 'oar', 0.75, -0.8, 0.5, 0.2, 0.7], [1000027, 'oar', 0.55, 0.3, -0.7, 0.5, 0.7], [1000021, 'oar', 0.45, -1.8, -0.4, -0.5, 0.7]);
-  },
-};
-
 const gorgo: Scape = {
   id: 'gorgo', name: 'Gorgo', kind: 'ignota',
   water: world([0.055, 0.06, 0.04], [0.26, 0.09, 0.2], [0.03, 0.008, 0.03], [0.34, 0.11, 0.22], [1.1, 0.85, 0.95], [0.15, 0.05, 0.12], [0.9, 1.6, 3.2, 1.4, [0.42, 0.14, 0.16]]),
@@ -173,16 +122,4 @@ const gorgo: Scape = {
   },
 };
 
-const leuke: Scape = {
-  id: 'leuke', name: 'Leuke', kind: 'ignota',
-  water: world([0.018, 0.015, 0.013], [0.86, 0.87, 0.88], [0.72, 0.74, 0.76], [0.9, 0.91, 0.92], [1.08, 1.04, 1], [0.42, 0.42, 0.44], undefined, 0.2, true),
-  bed: land([[-1.6, -0.4, 0.75, 1.9, 1.2]], { rise: 0.45 }), floor: bare([2.5, 2.75, 3.1]),
-  build(kit) {
-    // An Ignota tank in full daylight: white sand, white water, one red tree.
-    kit.rock({ dark: [0.42, 0.41, 0.4], pale: [0.8, 0.79, 0.76], relief: 'scallop', scale: 0.45, bump: 2.4 }, (r) => r.shards([[-2.7, -0.3, 1.1, 0.62, 0.5, 0.4, 0.1, -0.1], [-3.4, 0.2, 0.6, 0.5, 0.4, 0.25, 0.1, -0.1], [-0.55, 0.15, 0.55, 0.42, 0.36, -0.2, -0.1, 0.1], [2.9, 0.4, 0.36, 0.36, 0.28, 0.2, 0, 0]]));
-    ([[1003097, -1.55, -0.35, 3.7], [1000710, -2.75, 0.35, 0.95], [1000343, -0.75, 0.55, 0.45], [1000185, -3.5, 0.55, 0.4], [1000343, 2.85, 0.4, 0.38], [1000130, -0.1, 0.1, 0.6]] as number[][]).forEach(([seed, x, z, size], i) => kit.settlers.push({ seed, x, z, size, turn: i * 1.4, glow: 0.15 }));
-    kit.swimmers.push(...Array.from({ length: 11 }, (_, i) => { const q = (k: number) => unitAt(8900 + i, k); return [i % 3 ? 1000101 : 1000493, 'oar', 0.26 + 0.2 * q(0), 0.8 + 4.2 * q(1), -0.6 + 2.2 * q(2), -1 + 1.8 * q(3), 0.2] as [number, 'oar', number, number, number, number, number]; }));
-  },
-};
-
-export const ignota: Scape[] = [themis, urania, amalthea, antheia, euterpe, arachne, hestia, hyale, keto, gorgo, leuke];
+export const ignota: Scape[] = [themis, urania, euterpe, arachne, hestia, hyale, gorgo];

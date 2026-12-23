@@ -40,12 +40,14 @@ export class Rock {
   readonly surface = new Surface();
   readonly site: number[] = [];
   private serial = 0;
+  /** Highest point it may reach. Only a rock that leaves the water passes the lid. */
+  lid = 2.5;
   constructor(readonly bed: Bed, private readonly key = 4100) {}
 
   private point(x: number, y: number, z: number, phase: number, light: number) {
     // Rock that meets a pane or the lid is cut there, as if it had been scribed to the glass.
     x = max(-5.92, min(5.92, x));
-    y = min(2.5, y);
+    y = min(this.lid, y);
     z = max(-2.42, min(2.42, z));
     this.surface.position.push(x, y, z);
     this.surface.traits.push(phase, y, light, 1);

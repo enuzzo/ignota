@@ -38,6 +38,9 @@ export const collection = [
   { id: 'praeceps', name: 'Praeceps', kind: 'sea', scape: 'praeceps', ready: true },
   { id: 'spelunca', name: 'Spelunca', kind: 'sea', scape: 'spelunca', ready: true },
   { id: 'gorgonia', name: 'Gorgonia', kind: 'sea', scape: 'gorgonia', ready: true },
+  { id: 'leuke', name: 'Leuke', kind: 'ignota', scape: 'leuke', ready: false },
+  { id: 'antheia', name: 'Antheia', kind: 'ignota', scape: 'antheia', ready: false },
+  { id: 'amalthea', name: 'Amalthea', kind: 'ignota', scape: 'amalthea', ready: false },
 ] as const satisfies readonly (Entry & { ready: boolean })[];
 export type TankId = (typeof collection)[number]['id'];
 

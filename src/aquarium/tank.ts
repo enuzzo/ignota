@@ -67,7 +67,8 @@ export async function aquarium() {
   const fresh = planted(layout), clear = fresh || !!own;
   const alien = query.has('alien');
   nocturne(alien && planted(layout) ? layout : undefined);
-  const realm = !alien || fresh ? undefined : layout === 'galene' ? 'galene' : 'thalassa';
+  const strange = alien || scape?.kind === 'ignota';
+  const realm = !strange || fresh ? undefined : layout === 'galene' ? 'galene' : 'thalassa';
   enter(realm);
   const distance = clear ? 42 : 15;
   const lighting = scape ? scape.water.lighting
@@ -98,8 +99,9 @@ export async function aquarium() {
   const water = medium(shell);
   scene.add(room());
   const planting = !own && planted(layout) ? garden(layout) : null;
-  const nature = own ? own.build() : planting;
-  const life = realm ? await (await import('./ignota')).inhabit(realm, seed) : undefined;
+  const kit = own?.build();
+  const life = realm ? await (await import('./ignota')).inhabit(realm, seed, kit) : undefined;
+  const nature = kit ? kit.finish(life?.shade) : planting;
   const reef = nature || realm ? null : makeCoral();
   const open = realm === 'galene';
   if (nature) scene.add(nature.group);
@@ -410,7 +412,7 @@ export async function aquarium() {
     if (!debug.hidden) debug.textContent = pacer.state.fps.toFixed(1) + ' fps ' + pacer.state.tier;
     if (live) requestAnimationFrame(frame);
   }
-  pour(layout, alien);
+  pour(layout, strange);
   onLeave(drain);
   built('camera');
   // Everything the first pictures need, while the splash still covers the stage. Both faces of the
