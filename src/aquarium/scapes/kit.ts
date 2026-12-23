@@ -1,3 +1,4 @@
+import { unitAt } from '../../genome/hash';
 import { Group, Matrix4, Mesh, Quaternion, Vector3, type BufferGeometry, type Object3D } from 'three/webgpu';
 import type { Tier } from '../../render/pacer';
 import type { Fresh } from '../catalog';
@@ -14,6 +15,7 @@ import type { Population } from '../population';
 import { Anthozoa, Facade, type Species } from './anthozoa';
 import { Blades } from './blades';
 import type { Settler, Swimmer } from '../ignota';
+import * as madrepore from './madrepore';
 import { Neuston } from './neuston';
 import { Rock, type Look } from './rock';
 import { sward, type Sward } from './sward';
@@ -35,6 +37,8 @@ export interface Scape {
   look?: number;
   build(kit: Kit): void;
 }
+
+const every = { ...forms, ...madrepore };
 
 export class Kit {
   readonly relief = new Relief();
@@ -109,16 +113,16 @@ export class Kit {
   }
   private reef?: Record<'calices' | 'skin' | 'ribs' | 'fan', Colony>;
   /** Corals of the first reef. `at` turns one out of a wall or a ceiling. */
-  coral(grow: (beds: { hard: Colony; soft: Colony; maze: Colony; branches: Colony }, form: typeof forms) => void, at?: { x: number; y: number; z: number; up: [number, number, number] }) {
+  coral(grow: (beds: { hard: Colony; soft: Colony; maze: Colony; branches: Colony }, form: typeof every) => void, at?: { x: number; y: number; z: number; up: [number, number, number] }) {
     if (!this.reef) {
       this.group.add(polypLayer());
       this.reef = { calices: new Colony(), skin: new Colony(), ribs: new Colony(), fan: new Colony() };
     }
     settle(this.height);
     const beds = { hard: this.reef.calices, soft: this.reef.skin, maze: this.reef.ribs, branches: this.reef.fan };
-    if (!at) return grow(beds, forms);
+    if (!at) return grow(beds, every);
     const turn = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), new Vector3(...at.up).normalize());
-    growAt(new Matrix4().compose(new Vector3(at.x, at.y, at.z), turn, new Vector3(1, 1, 1)), () => grow(beds, forms));
+    growAt(new Matrix4().compose(new Vector3(at.x, at.y, at.z), turn, new Vector3(1, 1, 1)), () => grow(beds, every));
   }
 
   private seen?: Facade;
@@ -126,6 +130,23 @@ export class Kit {
   get facade() {
     if (!this.seen) for (const geo of ((this.seen = new Facade()), this.hard)) this.seen.add(geo);
     return this.seen;
+  }
+  /** Young stony corals on the faces a visitor would see bare, each growing straight out of the stone. `clear` keeps a place free. */
+  recruits(count: number, key: number, tones: [string, string][], size = 0.26, clear = (_x: number, _y: number) => false) {
+    const taken: Vector3[] = [];
+    for (let i = 0; i < count * 9 && taken.length < count; i++) {
+      const q = (k: number) => unitAt(key + i, k), x = -5.3 + 10.6 * ((i * 0.618034 + unitAt(key, 90)) % 1), y = -2.2 + 4 * q(0), at = clear(x, y) ? undefined : this.facade.at(x, y);
+      if (!at || at.n.y > 0.8 || at.p.z > 1.7 || taken.some((o) => o.distanceTo(at.p) < size * 1.75)) continue;
+      taken.push(at.p.clone());
+      const kind = q(1), s = size * (0.72 + 0.6 * q(2)), [dark, pale] = tones[Math.floor(q(3) * tones.length)], tilt = kind < 0.16 ? 0.35 : 1, root = at.p.clone().addScaledVector(at.n, -0.05);
+      this.coral(({ hard, maze: ribs }, { bush, shelves, maze }) => {
+        hard.vivid = 1.1;
+        if (kind < 0.16) shelves(hard, 0, 0, s * 1.35, dark, pale, i, 4);
+        else if (kind < 0.27) maze(ribs, 0, 0, s * 0.85, dark, pale, i);
+        else bush(hard, 0, 0, s * 1.1, s * 1.05, dark, pale, key + i, 'dome', 0.115);
+        hard.vivid = 0.86;
+      }, { x: root.x, y: root.y, z: root.z, up: [at.n.x * tilt, at.n.y * tilt + (tilt < 1 ? 1 : 0.3), at.n.z * tilt] });
+    }
   }
   /** Gorgonians, cup corals and soft corals of one species. */
   polyps(species: Species, key: number, grow: (colony: Anthozoa, rock: Facade) => void) {

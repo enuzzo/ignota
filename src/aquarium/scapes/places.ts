@@ -68,7 +68,7 @@ export const looks = {
   dragon: { dark: [0.17, 0.085, 0.04], pale: [0.5, 0.3, 0.16], relief: 'scallop', scale: 0.85, bump: 3.4 },
   reef: { dark: [0.13, 0.105, 0.11], pale: [0.42, 0.35, 0.31], relief: 'scallop', scale: 0.7, bump: 2.8, crust: [[0.34, 0.11, 0.2], 0.5] },
   /** Rock that corals have all but covered: what shows between them is dark. */
-  overgrown: { dark: [0.045, 0.04, 0.05], pale: [0.2, 0.165, 0.17], relief: 'scallop', scale: 0.7, bump: 2.8, crust: [[0.26, 0.09, 0.17], 0.3] },
+  overgrown: { dark: [0.045, 0.04, 0.05], pale: [0.2, 0.165, 0.17], relief: 'scallop', scale: 0.7, bump: 2.8, crust: [[0.26, 0.09, 0.17], 0.3], mantle: [[0.25, 0.07, 0.17], [0.05, 0.15, 0.13], [0.25, 0.115, 0.05]] },
   lava: { dark: [0.05, 0.03, 0.026], pale: [0.2, 0.11, 0.085], relief: 'scallop', scale: 1.1, bump: 3 },
 } as const satisfies Record<string, import('./rock').Look>;
 

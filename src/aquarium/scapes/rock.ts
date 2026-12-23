@@ -24,6 +24,8 @@ export interface Look {
   film?: [RGB, number];
   /** Growth in plates on every side, as coralline algae or sponge. */
   crust?: [RGB, number];
+  /** Three encrusting corals that share the rock out between them, each in plates with an edge. */
+  mantle?: [RGB, RGB, RGB];
   /** Light of its own in the fractures. */
   seam?: RGB;
   sea?: boolean;
@@ -183,7 +185,7 @@ export class Rock {
   }
 }
 
-function skin({ dark, pale, relief = 'crag', scale = 0.64, bump = 2.7, vein, film, crust, seam, sea, torch }: Look, overhead: boolean) {
+function skin({ dark, pale, relief = 'crag', scale = 0.64, bump = 2.7, vein, film, crust, mantle, seam, sea, torch }: Look, overhead: boolean) {
   const mat = new MeshBasicNodeMaterial({ side: DoubleSide });
   const p: N = positionWorld, flat: N = normalWorld, a: N = attribute('traits', 'vec4'), site: N = attribute('site', 'vec2');
   const axes = flat.abs().pow(5), share = axes.div(axes.x.add(axes.y).add(axes.z));
@@ -205,6 +207,13 @@ function skin({ dark, pale, relief = 'crag', scale = 0.64, bump = 2.7, vein, fil
   colour = colour.mul(smoothstep(0.02, 0.62, carved.r).mul(0.8).add(0.42)).mul(fine.r.mul(0.7).add(0.65)).mul(tiny.r.sub(0.5).mul(2.8).clamp(-0.6, 0.2).mul(close).add(1)).mul(a.z.clamp(0.4, 1.3));
   if (vein) colour = mix(colour, vec3(...vein), smoothstep(0.12, 0.5, carved.g).mul(0.85));
   if (crust) colour = mix(colour, mix(vec3(...crust[0]), vec3(...crust[0]).mul(vec3(0.95, 0.55, 1.5)), smoothstep(0.42, 0.6, wide.b)).mul(fine.g.mul(1.1).add(0.45)).mul(carved.r.mul(0.7).add(0.5)), smoothstep(0.62 - 0.4 * crust[1], 0.72 - 0.34 * crust[1], wide.r.mul(0.58).add(fine.g.mul(0.42))).mul(0.9));
+  if (mantle) {
+    const plan = grain(q.xy.mul(0.83).add(q.zx.mul(0.52))), cells = front.r.mul(0.35).add(fine.r.mul(0.9)).add(0.32), edge = fine.g.sub(0.5).mul(0.1);
+    const lay = (tone: RGB, where: N, from: number) => (colour = mix(colour, vec3(...tone).mul(cells).mul(smoothstep(from, from + 0.13, where.add(edge)).mul(-0.45).add(1.45)), smoothstep(from, from + 0.025, where.add(edge)).mul(0.78)));
+    lay(mantle[0], plan.r, 0.52);
+    lay(mantle[1], plan.g, 0.6);
+    lay(mantle[2], plan.r.oneMinus(), 0.63);
+  }
   // Algae and young moss keep to the crannies first, then close over the faces that look up.
   if (film) colour = mix(colour, mix(vec3(...film[0]), vec3(...film[0]).mul(vec3(1.7, 1.45, 1.1)), fine.g).mul(fine.r.mul(1.5).add(0.25)).mul(carved.r.mul(0.6).add(0.6)), smoothstep(0.98 - film[1], 1.14 - film[1], flat.y.mul(0.5).add(wide.g.mul(0.55)).add(fine.b.mul(0.42)).sub(carved.r.sub(0.5).mul(0.16))).mul(0.88));
   // The light dies where a stone meets the ground.

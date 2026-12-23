@@ -34,7 +34,7 @@ import {
 import { unitAt } from '../genome/hash';
 import type { N } from '../tsl';
 import { current, vibration } from './current';
-import { illuminate, seconds } from './light';
+import { illuminate, lamp, seconds } from './light';
 import { rockHeight } from './rocks';
 import { grain } from './nature/daylight';
 import { scallop } from './nature/scallop';
@@ -46,7 +46,7 @@ const point = (x: number, y: number, z: number) => new Vector3(x, y, z);
 /** The tank that hosts the colonies: how high its rock stands, or a frame of its own for one that grows sideways. */
 let height = rockHeight, frame: Matrix4 | undefined;
 export const settle = (rock: typeof rockHeight) => void (height = rock);
-const foot = (x: number, z: number) => (frame ? point(0, 0, 0) : point(x, height(x, z) - 0.09, z));
+export const foot = (x: number, z: number) => (frame ? point(0, 0, 0) : point(x, height(x, z) - 0.09, z));
 export function growAt(at: Matrix4, grow: () => void) {
   frame = at;
   grow();
@@ -55,6 +55,8 @@ export function growAt(at: Matrix4, grow: () => void) {
 const placed = new Vector3(), held = new Vector3();
 const bell = (x: number) => exp(-x * x);
 const tint = new Color();
+/** How much of its colour a coral gives back under blue light. */
+const GLOW = 0.62;
 type Surface = 'calices' | 'ribs' | 'skin' | 'fan';
 
 const extension = uniform(0);
@@ -127,8 +129,8 @@ export class Colony {
   private columns: number[] = [];
   // Chroma of the colony being built. Healthy ones keep theirs through age and algae.
   vivid = 0.86;
-  /** Fewer and simpler cups, for a tank with many small colonies: half the triangles. */
-  sparse = false;
+  /** Tissue read from near: every cup stands out, less dirt over it, and under the moon the colours answer with light of their own. */
+  crisp = false;
 
   vertex(p: Vector3, c: Color, light: number, u: number, v: number, flex = 0, attachment?: Vector3, seed = 0) {
     if (frame) {
@@ -239,20 +241,26 @@ export class Colony {
       const broad = grain(q.mul(0.53)),
         crust = grain(q.mul(2.9).add(broad.gr.mul(0.12))),
         cups = scallop(q.mul(1.9).add(broad.gr.mul(0.1)));
-      const rough = vec3(crust.b.sub(0.5), broad.b.sub(0.5), crust.a.sub(0.5)).mul(1.15).add(vec3(cups.b.sub(0.5), cups.a.sub(0.5), 0).mul(1.7));
-      const normal = n.add(vec3(n.z.mul(slope.x), slope.y, n.x.mul(slope.x).negate())).add(rough).normalize();
-      const age = broad.r.mul(1.15).add(crust.r.mul(1.05)).sub(0.36).clamp(0.4, 1.5);
+      const crisp = this.crisp;
+      const rough = vec3(crust.b.sub(0.5), broad.b.sub(0.5), crust.a.sub(0.5)).mul(1.15).add(vec3(cups.b.sub(0.5), cups.a.sub(0.5), 0).mul(1.7)).mul(crisp ? 0.3 : 1);
+      const normal = n.add(vec3(n.z.mul(slope.x), slope.y, n.x.mul(slope.x).negate()).mul(crisp ? 2 : 1)).add(rough).normalize();
+      const drift = broad.r.mul(1.15).add(crust.r.mul(1.05)).sub(0.36).clamp(0.4, 1.5), age = crisp ? drift.mul(0.42).add(0.6) : drift;
       const tone = color.rgb.dot(vec3(0.3, 0.59, 0.11));
       const tissue = mix(vec3(tone).mul(vec3(1.06, 0.98, 0.84)), color.rgb, smoothstep(0.3, 0.56, crust.g).mul(0.6).add(0.72))
-        .mul(detail.b.mul(2))
-        .mul(cups.r.mul(1.02).add(0.54))
+        .mul(crisp ? detail.b.mul(2).pow(1.35).add(smoothstep(0.62, 0.86, detail.b).mul(0.4)) : detail.b.mul(2))
+        .mul(crisp ? cups.r.mul(0.36).add(0.84) : cups.r.mul(1.02).add(0.54))
         .mul(age);
       // Symbiotic algae tan the tissue in drifts, and thin out towards new growth.
-      const tan = smoothstep(0.42, 0.66, broad.g).mul(0.44);
+      const tan = smoothstep(0.42, 0.66, broad.g).mul(crisp ? 0.16 : 0.44);
       const living = mix(tissue, vec3(tone).mul(vec3(1.22, 0.98, 0.6)).mul(cups.r.add(0.5)).mul(age), tan);
       // Thin shelves pass the overhead lamp through to the sheltered side.
       const underside = surface === 'calices' ? normal.y.min(0).mul(color.w) : 0;
       mat.colorNode = illuminate(living, normal.sub(vec3(0, underside, 0)).normalize(), true);
+      if (crisp) {
+        // Blue light goes in, the coral's own colour comes out: strongest under the moon, none at noon or in the evening.
+        const moon = (lamp as N).z.sub((lamp as N).x).max(0), own = color.rgb.div(color.rgb.r.max(color.rgb.g).max(color.rgb.b).max(0.05));
+        mat.colorNode = (mat.colorNode as N).add(living.mul(own.pow(1.6)).mul(moon.mul(GLOW)));
+      }
     }
     return new Mesh(geo, mat);
   }
@@ -261,7 +269,7 @@ export class Colony {
 // A ring of tentacles per open polyp. A single template per colony lets
 // the frustum discard whole colonies as the lens closes in. The projected
 // height determines when the tentacles separate from their underlying cups.
-function polyps(limit: number, cream: Color) {
+export function polyps(limit: number, cream: Color) {
   const petals = new Colony(),
     p = new Vector3(),
     white = new Color(1, 1, 1);
@@ -329,7 +337,7 @@ function acropora(
   const height = Math.max(0.57, crest - root.y);
   const flat = habit === 'table',
     horn = habit === 'horn';
-  const buds = bed.sparse ? (flat ? 11 : horn ? 13 : 19) : flat ? 14 : horn ? 16 : 34, sides = bed.sparse ? 6 : 8;
+  const buds = flat ? 14 : horn ? 16 : 34, sides = 8;
   const open = polyps(count * (buds + 1), pale);
   const p = new Vector3();
   for (let i = 0; i < count; i++) {
@@ -352,7 +360,7 @@ function acropora(
       );
     };
     const tilt = point(0.43 * cos(phi), 1, 0.48 + 0.31 * sin(phi));
-    bed.rings(14, bed.sparse ? 9 : 12, (row, a, u) => {
+    bed.rings(14, 12, (row, a, u) => {
       const t = Math.min(1, row / 10);
       const rad =
         width *
