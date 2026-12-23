@@ -116,6 +116,11 @@ def fanned(fin, alpha):
 for name in ids:
     spec = json.loads((root / f'tools/specimens/{name}.json').read_text())
     raw, colour, alpha = matte(plates / f"{spec['image']}.png", spec['key'])
+    if 'verdant' in spec:
+        # Pale green marks of its own on the fins: greener than their neighbours, far less than the key.
+        own = (raw[..., 1] - np.maximum(raw[..., 0], raw[..., 2]) < spec['verdant']) & ~nd.binary_dilation(alpha < .12, iterations=5)
+        alpha = np.where(own, 1, alpha).astype(np.float32); colour = np.where(own[..., None], raw, colour)
+    else: own = np.zeros((H, W), bool)
     if 'fill' in spec:
         # Skin too close to the key for the matte, outlined by hand.
         patch = Image.new('L', (W, H)); ImageDraw.Draw(patch).polygon([tuple(v) for v in spec['fill']], fill=255)
@@ -167,7 +172,7 @@ for name in ids:
     others = [i for i in range(3) if i != k]
     # White and silver skin may be a little bluer than grey. Only clip a real cast.
     level = np.maximum(colour[..., others[0]], colour[..., others[1]]) * (1.25 if k == 2 else 1.02)
-    colour[..., k] = np.where(core & (k != 2), colour[..., k], np.minimum(colour[..., k], level))
+    colour[..., k] = np.where((core | own) & (k != 2), colour[..., k], np.minimum(colour[..., k], level))
     sure = nd.binary_erosion(alpha > .96) | (alpha > .3) & ~nd.binary_dilation(inside, iterations=2)
     sure &= ~(void & inside)
     skin = bleed(colour, sure)
@@ -187,8 +192,8 @@ for name in ids:
         gain = 1 + (gain - 1) * np.clip((skin[..., 2] - np.minimum(skin[..., 0], skin[..., 1])) * 6 + .3, 0, 1)[..., None]
     skin = np.clip(skin * gain, 0, 1).astype(np.float32)
     for x, y, rx, ry, *tint in spec.get('marks', []):
-        spot = np.clip(1.6 - 1.6 * np.hypot((np.arange(W) - x) / rx, (np.arange(H)[:, None] - y) / ry), 0, 1)[..., None]
-        skin = (skin * (1 - spot) + np.array(tint, np.float32) * spot).astype(np.float32)
+        spot = np.clip(1.6 - 1.6 * np.hypot((np.arange(W) - x) / rx, (np.arange(H)[:, None] - y) / ry), 0, 1)[..., None] * (tint[3] if len(tint) > 3 else 1)
+        skin = (skin * (1 - spot) + np.array(tint[:3], np.float32) * spot).astype(np.float32)
     gx, gy = slopes(skin)
     # Fine shading belongs to the light of the tank. Calm it in the pigment, keep the markings.
     tone = np.log(skin @ np.array([.3, .55, .15], np.float32) + .04)
@@ -207,6 +212,16 @@ for name in ids:
         pale = np.clip((rgb @ np.array([.3, .59, .11], np.float32) - .3) * 5, 0, 1) * np.clip((.5 - chroma) * 5, 0, 1)
         return mask * (1 - nd.gaussian_filter(rim * pale, 1.2) * (1 - spec['hem']))
     if 'hem' in spec: cover = np.where(inside, cover, clear(skin, cover, 46)).astype(np.float32)
+
+    if 'clear' in spec:
+        # Glass flesh between the gill and the tail. What shines or holds the gut stays solid.
+        u = (sx - np.arange(W)) / unit
+        window = np.interp(u, *zip(*spec.get('window', [[.2, 0], [.36, 1], [.72, 1], [.8, .6]])))
+        dark = np.clip((.62 - skin @ np.array([.3, .59, .11], np.float32)) * 4, 0, 1)
+        for x, y, rx, ry in spec.get('solid', []):
+            dark = dark * np.clip(3 * np.hypot((np.arange(W) - x) / rx, (np.arange(H)[:, None] - y) / ry) - 2.4, 0, 1)
+        flesh = nd.gaussian_filter((window * dark * inside).astype(np.float32), 2.5)
+        cover = np.where(inside, 1 - spec['clear'] * flesh, cover).astype(np.float32)
 
     # The pectoral fin hid the flank, so it was photographed apart. Find it a free corner.
     p = spec['pectoral']; q = p['cell']
@@ -253,7 +268,7 @@ for name in ids:
     rib = lambda v: [f(c) for i, c in enumerate(v) for f in [(X, Y)[i % 2]]]
     ex, ey, er = spec['eye']
     data = {
-        'unit': R(unit), 'snout': [sx, axis], 'eye': [X(ex), Y(ey), R(er / unit)], 'gill': X(spec['gill']), **{k: spec[k] for k in ('matte', 'vary') if k in spec},
+        'unit': R(unit), 'snout': [sx, axis], 'eye': [X(ex), Y(ey), R(er / unit)], 'gill': X(spec['gill']), **{k: spec[k] for k in ('matte', 'vary', 'neon', 'clear', 'dense') if k in spec},
         'at': [R(v) for v in stations], 'upper': [Y(v) for v in upper], 'lower': [Y(v) for v in lower],
         'dorsal': [[rib(v) for v in ribs] for ribs in spec['dorsal']],
         **{k: [rib(v) for v in ribs] for k, ribs in fins.items()},

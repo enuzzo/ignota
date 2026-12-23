@@ -58,8 +58,8 @@ The transverse and longitudinal sections in [The Zebrafish, figures 2.1A and 2.1
 | [Chromis chromis](https://fishes-fnam.linnaeus.naturalis.nl/linnaeus_ng/app/views/species/nsr_taxon.php?id=109625) | `castagnola` | Brown-black, a golden centre on every scale, fork with black outer lobes | Loose shoal in open water by the cliff |
 | [Anthias anthias](https://en.wikipedia.org/wiki/Anthias_anthias) | `barbier` | Rose, three yellow bands on the head, long third dorsal spine, lower tail lobe the longer | Cloud close to the sea fans |
 | [Coris julis](https://en.wikipedia.org/wiki/Mediterranean_rainbow_wrasse), terminal male | `julis` | Slender, toothed orange band, long blue-black patch below it | Rows along the rock, pecks |
-| Zebrasoma gemmatum | `gem` | Blue-black disc with rows of pale dots, yellow tail | Rows along the reef, grazes |
-| Chaetodontoplus conspicillatus | `conspic` | Smoky oblong, golden face with blue spectacles, white-edged black fins | Slow turns between branches |
+| Zebrasoma gemmatum | `gem` | Tapered blue-black oval, pale dots that fuse into broken lines and run out over the fins, yellow tail | Rows along the reef, grazes |
+| Chaetodontoplus conspicillatus | `conspic` | Outline of a rectangle, grey back over rust over black, golden face with an olive mask ringed in blue | Slow turns between branches |
 | Chaetodon daedalma | `daedalma` | Silver net on black, yellow hems | Keeps close company, sculls |
 | Acanthurus leucosternon | `powder` | Powder blue, black face, white throat, yellow back | Restless cruise, chases |
 | Anampses femininus, female | `femina` | Fine blue lines on gold, ultramarine tail | Rows in small groups, pecks |
@@ -68,7 +68,7 @@ The transverse and longitudinal sections in [The Zebrafish, figures 2.1A and 2.1
 | Pseudanthias bartlettorum | `bartlett` | Lilac below, golden back, lyre tail | Cloud above the coral |
 | Zoramia leptacantha | `threadfin` | Glassy, electric blue eye, orange and violet lines, one dorsal thread | Hovers in a close cloud over branches |
 | Pseudanthias rubrizonatus, male | `redbar` | Rose, one blood red bar | Cloud, hovers |
-| Symphorichthys spilurus, subadult | `snapper` | Steep forehead, blue lines, free fin threads, black saddle on the tail base | Large and slow, threads trail |
+| Symphorichthys spilurus, subadult | `snapper` | White with light blue lines, steep forehead, narrow fins far back with free threads, black saddle on the tail base | Large and slow, threads trail |
 
 ## Specimen plates
 

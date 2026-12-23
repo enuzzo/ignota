@@ -1083,3 +1083,15 @@ archive checksum. Any scan failure or finding stops the deployment.
   the bed, while food settles at z 0.4 to 1.7, so nearly every crumb lay where they could not go. For food they follow the height
   of the ground instead, if the way has no steep step, and a steep stone turns them aside. Whoever lives on the bed also measures
   the distance home along the bed, or a fish that does not hop never pecks.
+
+### 2026-12-23 | The fish of the masters, second pass
+
+- 2026-12-23: the owner passed all eleven ("Va bene così") for the masters' tanks, on condition that each is checked again against
+  references: "balanced and similar to the original", not a contest of natural history. All eleven plates were drawn again after 17 to
+  24 more photographs per species. Ids, names and sizes stay the same.
+- 2026-12-23: the photographs prove his remarks right. `conspic` and `daedalma` are rectangles: dorsal and anal end in an upright rear
+  edge and carry the livery. The dots of `gem` fuse into broken lines. The black fins of `goldflake` end in round paddles. `leopard`
+  has a short blunt head. `redbar` has one crisp bar between two zones. `snapper` feeds over sand, though schools also cross open water.
+- 2026-12-23: three marks of a plate, all off by default, so no fish already approved changes: `neon` (blue marks return more light
+  than pigment: `femina`, `threadfin`), `clear` (flesh that lets the tank show through, painted into the coverage of the relief) and
+  `dense` (black fins that no light crosses: at 98.5 % a white coral still showed behind them).

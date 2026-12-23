@@ -44,14 +44,15 @@ export function pelt(material: MeshBasicNodeMaterial, id: string, plate: Plate, 
   // Side on, an open pectoral lies over a flank of its own colour. Its membrane must dim what
   // is behind it, or the fin vanishes.
   const paddle = region(5);
-  let cover: N = smoothstep(0.02, mix(float(0.86), float(0.5), paddle), surface.b).mul(0.985);
+  let cover: N = smoothstep(0.02, mix(float(0.86), float(0.5), paddle), surface.b).mul(plate.dense ? 1 : 0.985);
   // Some pectorals are clear as glass, and on a silver flank pale rays vanish too. The film then
   // quietens the scales behind it, and the rays and the thick leading edge stand on that.
   const { glass } = plate.pectoral;
   const strut = smoothstep(film.mul(-0.2).add(0.42), film.mul(-0.26).add(0.8), surface.b), brow = smoothstep(0.085, 0.025, organ.x);
   const hem = smoothstep(0.9, 0.97, film).mul(0.5);
   if (glass) cover = mix(cover, strut.max(brow).max(hem).mul(1 - glass[3]).mul(0.92).add(glass[3]).mul(smoothstep(0, 0.1, surface.b)), paddle);
-  material.opacityNode = mix(float(1), cover, web);
+  // Glass flesh: the plate says where the animal lets the tank show through.
+  material.opacityNode = mix(plate.clear ? mix(surface.b, float(1), eye) : float(1), cover, web);
 
   // Empty water between the rays must not write depth, or the backdrop turns sharp there.
   material.alphaTest = 0.09;
@@ -158,6 +159,12 @@ export function pelt(material: MeshBasicNodeMaterial, id: string, plate: Plate, 
     const pane = smoothstep(0.72, 0.8, dome.y).mul(smoothstep(-0.05, 0.12, dome.x.mul(0.6).add(dome.z.mul(0.45))));
     const cornea = iris.add((lamp as N).mul(pane).mul(0.5)).add(surroundings(dome.y, float(0.3)).mul(angle.pow(4).mul(0.35).add(0.018)));
     const colour = mix(skin, cornea, eye).toVar();
+
+    if (plate.neon) {
+      // Blue lines of a wrasse return more light than any pigment: they keep their colour in the shade.
+      const blue = smoothstep(0.12, 0.5, albedo.b.sub(albedo.r)).mul(float(1).sub(eye));
+      colour.addAssign(albedo.mul(lamp as N).mul(glow).mul(blue).mul(plate.neon));
+    }
 
     if (night) {
       // Photophores and luminous ray tips. Their light also soaks into the skin around them.
