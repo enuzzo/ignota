@@ -1,5 +1,5 @@
 import { Color, DoubleSide, FrontSide, MeshBasicNodeMaterial, Vector3, Vector4, type Object3D } from 'three/webgpu';
-import { Fn, attribute, step, cameraPosition, float, max, mix, modelWorldMatrix, normalize, positionGeometry, positionWorld, sin, smoothstep, uniform, varying, vec2, vec4 } from 'three/tsl';
+import { Fn, attribute, step, cameraPosition, float, max, mix, modelWorldMatrix, normalize, positionGeometry, positionWorld, sin, smoothstep, uniform, varying, vec2, vec3, vec4 } from 'three/tsl';
 import { bodyPoint, sway } from '../../motion/sway';
 import type { N } from '../../tsl';
 import { lamp } from '../light';
@@ -121,10 +121,17 @@ export function flesh(light: Lighting, see: boolean, swarm = false) {
   const turned = facing.dot(view), normal: N = see ? facing.mul(turned.sign()) : facing;
   const open = turned.abs().clamp(0, 1).toVar() as N;
   // Fine texture of the skin: seen close, gone at the width of the tank.
-  const speck = grain(vec2(rest.x.add(rest.z.mul(0.71)), rest.y.sub(rest.z.mul(0.37))).mul(0.62));
-  const bump = normalize(normal.add(facing.yzx.mul(speck.b.sub(0.5)).add(facing.zxy.mul(speck.a.sub(0.5))).mul(0.7)));
-  const base = pigment.rgb.pow(2.222).mul(speck.r.mul(0.7).add(0.65));
-  const lit = light(base, bump, matter.x).mul(pigment.a.mul(0.86).add(0.14));
+  // Laid from the front and from the side by the way the skin looks, so it never runs into streaks.
+  const own2 = (attribute('facet', 'vec4') as N).xyz.abs(), flankwise = smoothstep(0.35, 0.65, own2.x.div(own2.x.add(own2.z).add(0.02)));
+  const low = rest.y.add(own2.y.pow(4).mul(rest.z.sub(rest.y))).mul(0.62);
+  const speck = mix(grain(vec2(rest.x.mul(0.62), low)), grain(vec2(rest.z.mul(0.62).add(0.37), low)), flankwise) as N;
+  // Pores, which only the lens finds.
+  const pore = grain(vec2(rest.x.add(rest.z.mul(0.8)), low.mul(1.6)).mul(4.7)) as N;
+  const bump = normalize(normal.add(facing.yzx.mul(speck.b.sub(0.5).add(pore.b.sub(0.5).mul(0.8))).add(facing.zxy.mul(speck.a.sub(0.5).add(pore.a.sub(0.5).mul(0.8)))).mul(0.7)));
+  const base = pigment.rgb.pow(2.222).mul(speck.r.mul(0.7).add(0.65)).mul(pore.r.mul(0.7).add(0.65));
+  // Every one of them is wet: a small sharp mirror of the lamp sits on the skin, broken by the pores.
+  const wet = bump.dot(normalize(view.add(vec3(-0.27, 0.87, 0.41)))).max(0).pow(70).mul(matter.x.mul(0.35).add(0.3));
+  const lit = light(base, bump, matter.x).add(vec3(0.85, 0.95, 1).mul(wet).mul(lamp)).mul(pigment.a.mul(0.86).add(0.14));
   // Its own light runs along the body and dims behind the front, like the flash of a comb jelly.
   const run = sin((sway.time as N).mul(0.9).sub(place.x.mul(5.2))).mul(0.5).add(0.5);
   // Their own light shows when the lamp goes down. Folds and edges stay darker, so a bright body keeps its volume.
