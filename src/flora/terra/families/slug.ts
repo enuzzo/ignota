@@ -222,7 +222,7 @@ export const slug: Builder = (s) => {
     },
     skin: mantle, inner: foot, focus,
     place: s.pick('place', ['rain', 'birch', 'alp', 'overcast', 'cave', 'dawn', 'night', 'desert'] as const),
-    carpet: { shoots: 2200, height: 0.026, setae: 4 },
+    carpet: { shoots: 5000, height: 0.036, setae: 5 },
     view: V(0.3 * s.s('viewX'), s.range('view', 0.15, 0.48), 1),
   };
 };

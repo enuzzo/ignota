@@ -53,7 +53,9 @@ export function buildSpecimen(genome: Genome, family: LandFamily, builder: Build
     w.framed = false;
     if (place.litter) scatterLitter(w, seed, place.litter.share, place.litter.colours, species.roots ?? []);
   }
-  const geometry = rest.join(closed).geometry();
+  // Sized against the specimen itself: a small sundew and a tall crozier carry the same fine down.
+  const span = new Box3().setFromPoints(rest.outline).getSize(new Vector3()).length() / 2;
+  const geometry = rest.join(closed).dress(seed.u('dew'), place.dew ?? 0, span / 1.2).geometry();
   const mesh = new Mesh(geometry, livingMaterial(!!species.animate));
   mesh.frustumCulled = false;
   mesh.castShadow = true;

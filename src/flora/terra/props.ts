@@ -32,7 +32,8 @@ export interface BladeOptions {
 
 /** A leaf, petal or sepal: a sheet that follows a spine, its face towards `face`. */
 export function blade(w: Weave, spine: Vector3[], face: Vector3, width: (t: number) => number, o: BladeOptions = {}) {
-  const rows = o.rows ?? 18, columns = o.columns ?? 8, k = o.salt ?? 0;
+  // Broad blades are woven finer than asked: a petal's outline is a curve, never a row of steps.
+  const broad = (o.columns ?? 8) >= 10 ? 1.7 : 1, rows = Math.round((o.rows ?? 18) * broad), columns = Math.round((o.columns ?? 8) * (broad > 1 ? 1.4 : 1)), k = o.salt ?? 0;
   const at: Vector3[] = [], across: Vector3[] = [], normal: Vector3[] = [];
   let length = 0, wide = 0;
   const t = new Vector3();
@@ -87,7 +88,8 @@ export function stone(w: Weave, at: Vector3, size: Vector3, salt: number, detail
     const e = v * Math.PI;
     q.set(Math.cos(u * TAU) * Math.sin(e), -Math.cos(e), Math.sin(u * TAU) * Math.sin(e));
     out.copy(q).multiplyScalar(skin(q)).multiply(size).applyQuaternion(turn).add(at);
-  }, true);
+    // The rock's grain is pinched where the net closes: it fades there, or every stone wears a navel.
+  }, true, (ink, _u, v) => { ink.grain *= ease(0.02, 0.2, Math.min(v, 1 - v)); });
 }
 
 /** Radius of a log at t along it and u round it (0 the top, 0.75 the side to the lens). */
