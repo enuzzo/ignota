@@ -48,7 +48,7 @@ function inspect() {
   const seen = r => r.right - r.left > 1 && r.bottom - r.top > 1;
   const over = (a, b) => Math.min(Math.min(a.right, b.right) - Math.max(a.left, b.left), Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
   const $ = s => document.querySelector(s);
-  const controls = { draw: box($('#new')), corner: box($('#corner')), strip: box($('#strip')) };
+  const controls = { draw: box($('#new')), doors: box($('#doors')), corner: box($('#corner')), strip: box($('#strip')) };
   const words = { name: text($('#name')), kind: text($('#kind')) };
   const px = (a, b, n) => faults.push(`${a} under ${b} by ${Math.round(n)} px`);
   const body = window.__ignota.outline?.();

@@ -62,10 +62,9 @@ try {
     if (check) assert.ok(await f.evaluate(check), what);
     console.log(backend, what, '·', decodeURIComponent(page.url()).split('/').pop().slice(0, 70));
   };
-  const worlds = { reef: 'sea', iwagumi: 'fresh', ryuboku: 'fresh', sanzon: 'fresh' };
   const tank = (id) => async () => {
-    await click(`[data-world="${worlds[id]}"]`);
-    await click(`#strip [data-id="${id}"]`);
+    await click('#all');
+    await click(`#wall [data-id="${id}"]`);
   };
   const tuning = async (selector) => { await click('#tune'); await click(selector); };
   const inTank = () => !!window.__ignota?.school;
