@@ -2,6 +2,7 @@ import { Vector3 } from 'three/webgpu';
 import { unitAt } from '../../genome/hash';
 import type { Site } from './substrate';
 import type { GrazerPose } from './batch';
+import { dash, flying, hop, Limbs } from './limbs';
 
 export type Kind = 'shrimp' | 'snails';
 export interface Target {
@@ -39,6 +40,11 @@ export class Grazer implements GrazerPose, Target {
   time = 0;
   pace = 0;
   forage = 0;
+  /** Seconds into a flick of the tail; below 0, seconds until the next. */
+  flight: number;
+  readonly limbs?: Limbs;
+  private readonly level = new Vector3();
+  private readonly way = new Vector3();
   a = 0;
   b = 0;
   constructor(
@@ -60,7 +66,9 @@ export class Grazer implements GrazerPose, Target {
     this.time = this.phase;
     this.forage = this.time * 2;
     this.span = length * (this.shrimp ? 1.073 : 1.48);
+    this.flight = -6 - 50 * gene(6);
     this.step(0);
+    if (this.shrimp) this.limbs = new Limbs(this);
     this.last.copy(this.point);
     this.chooseAngle();
   }
@@ -117,7 +125,14 @@ export class Grazer implements GrazerPose, Target {
     const t = this.time;
     const urge = sin(t * 0.926 + this.phase) + 0.52 * cos(t * 2.071);
     const speed = this.shrimp ? 0.017 + 0.973 / (1 + exp(-6.4 * (urge - 0.235))) : 0.673 + 0.287 * sin(t * 0.429);
-    this.angle += dt * this.rate * speed;
+    if (this.shrimp && dt > 0) {
+      // Startled by nothing we can see, a shrimp flicks its tail and shoots back the way it came.
+      const was = this.flight, far = min(1.35 * this.length, 1.25 * site.radius) / site.radius;
+      this.flight += dt;
+      this.angle -= far * (dash(this.flight) - dash(was));
+      if (this.flight > 1.4) this.flight = -28 - 45 * unitAt(this.index + 77, Math.floor(t), 3);
+    }
+    this.angle += dt * this.rate * speed * (this.flight > 0 ? 0 : 1);
     const sa = sin(this.angle),
       ca = cos(this.angle),
       dir = this.sense;
@@ -154,8 +169,16 @@ export class Grazer implements GrazerPose, Target {
     }
     this.forward.normalize();
     this.up.normalize();
+    if (this.shrimp) {
+      // The body has weight: it tilts and turns a little after the ground does.
+      const soon = this.limbs ? 1 - exp(-dt / 0.14) : 1;
+      this.up.copy(this.level.lerp(this.up, soon)).normalize();
+      this.forward.copy(this.way.lerp(this.forward, soon)).addScaledVector(this.up, -this.forward.dot(this.up)).normalize();
+    }
     this.right.crossVectors(this.forward, this.up).normalize();
     this.point.addScaledVector(this.up, this.shrimp ? 0.00063 : 0.00037);
+    // It breathes, sinks a little on its legs as it walks, and leaves the ground in a flick.
+    if (this.shrimp) this.point.addScaledVector(this.up, this.length * (0.006 * sin(t * 1.3 + this.phase) - 0.007 * this.pace + 0.62 * hop(this.flight)));
     this.position
       .copy(this.point)
       .addScaledVector(this.up, this.length * (this.shrimp ? 0.171 : 0.412))
@@ -166,11 +189,12 @@ export class Grazer implements GrazerPose, Target {
       .addScaledVector(this.up, this.length * (this.shrimp ? 0.179 : 0.236));
     if (dt > 0) {
       const stride = this.point.distanceTo(this.last) / this.length;
-      const pace = min(1, Math.sqrt((stride / dt) * 7.41));
+      const pace = flying(this.flight) ? 0 : min(1, Math.sqrt((stride / dt) * 7.41));
       this.pace += (pace - this.pace) * (1 - exp(-12 * dt));
       this.gait += this.shrimp ? (stride * 2 * PI) / (0.144 * max(0.164, this.pace)) : stride * 17.3 + dt * 0.86;
       this.forage += dt * (10.73 + 3.481 * sin(t * 0.751) + 1.753 * cos(t * 2.98)) * (1 - 0.37 * this.pace);
     }
     this.last.copy(this.point);
+    if (dt > 0) this.limbs?.step(dt);
   }
 }
