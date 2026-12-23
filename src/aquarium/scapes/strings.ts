@@ -59,13 +59,15 @@ export class Strings {
     const mat = new MeshBasicNodeMaterial({ side: DoubleSide }), a: N = attribute('traits', 'vec4'), c: N = attribute('core', 'vec4');
     const slack = c.w.div(10).floor().mul(0.01), thick = c.w.mod(10).mul(0.01), base = c.xyz.add(sway(c.xyz, a.x, slack, a.z));
     // Never thinner than the grain of the picture, or a harp seen from the room would break into dashes.
-    const least = (cameraPosition as N).sub(base).length().div((cameraProjectionMatrix as N).element(1).element(1)).mul(0.00115);
-    const width = thick.max(least), thinned = varying(thick.div(width).pow(0.55)) as N;
+    const least = (cameraPosition as N).sub(base).length().div((cameraProjectionMatrix as N).element(1).element(1)).mul(0.00095);
+    const width = thick.max(least), thinned = varying(thick.div(width).pow(0.2)) as N;
     mat.positionNode = base.add((positionGeometry as N).mul(width));
     const eye = normalize((cameraPosition as N).sub(positionWorld)), side = normalize(varying(positionGeometry as N)) as N, round = side.dot(eye).max(0);
     const ply = wave(a.x.mul(900).add(side.dot(vec3(0.3, 0.8, 0.5)).mul(3))).mul(0.5).add(0.5), uneven = grain(vec2(a.x.mul(2.3), a.y));
     const lit = varying(passing(a.x, a.z, 0.16).mul(2.4).add(murmur(a.x, a.y).mul(0.9))) as N;
-    mat.colorNode = vec3(...this.silk).mul(round.mul(0.75).add(0.3)).mul(ply.mul(0.5).add(0.6)).mul(uneven.r.mul(1.1).add(0.4)).mul(thinned).mul(a.w).add(vec3(...this.light).mul(lit).mul(round.mul(0.6).add(0.4)).mul(dusk(0.6)));
+    // Here and there a stretch of it turns its bright side to the lens.
+    const glint = smoothstep(0.52, 0.72, uneven.g).mul(round.pow(3)).mul(0.9);
+    mat.colorNode = vec3(...this.silk).mul(round.mul(0.6).add(0.45)).mul(ply.mul(0.3).add(0.75)).mul(uneven.r.mul(0.7).add(0.6)).add(vec3(1, 0.95, 0.84).mul(glint)).mul(thinned).mul(a.w).add(vec3(...this.light).mul(lit).mul(round.mul(0.6).add(0.4)).mul(dusk(0.6)));
     const lines = new Mesh(geo, mat);
     lines.name = 'Strings';
     lines.frustumCulled = false;

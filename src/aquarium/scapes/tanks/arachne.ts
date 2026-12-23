@@ -52,17 +52,17 @@ export const scape: Scape = {
   build(kit) {
     kit.rock({ dark: [0.035, 0.022, 0.035], pale: [0.19, 0.125, 0.16], scale: 0.55, bump: 3, crust: [[0.26, 0.05, 0.13], 0.36] }, (r) => r.shards([[-4.3, -0.5, 4.2, 0.72, 0.6, 0.55, 0.1, -0.1], [-5.2, -0.8, 2.2, 0.7, 0.6, 0.3, 0.1, -0.1], [-3.6, 0.3, 0.9, 0.5, 0.42, 0.3, 0.1, -0.1], [4.6, -0.5, 2.9, 0.62, 0.55, -0.45, -0.1, 0.1], [5.4, -0.2, 1.4, 0.55, 0.5, -0.2, -0.1, 0.1], [3.8, 0.4, 0.6, 0.42, 0.34, -0.2, -0.1, 0.1]]));
     // Threads from pillar to pillar turn over on their way: a harp that is also a wing. No two are strung alike, and dew holds on every one.
-    const web = new Strings([1.25, 0.8, 0.42], [1.25, 0.72, 0.34], [2.1, 0.95, 0.3], signal), q = web.random, here = new Vector3();
+    const web = new Strings([2.7, 2.2, 1.5], [2.5, 2.05, 1.4], [2.3, 1.5, 0.72], signal), q = web.random, here = new Vector3();
     const line = (from: Vector3, to: Vector3, sag: number, out: number) => (s: number, p: Vector3) => p.lerpVectors(from, to, s).add(here.set(0, -sag * 4 * s * (1 - s), out * sin(PI * s)));
-    const string = (t: number, u = t, slip = 0) => line(new Vector3(-4.0 - 0.4 * (1 - t), -1.45 + 3.45 * t, -0.35), new Vector3(4.4 + 0.2 * u, 1.0 - 2.75 * u, -0.25 - 0.6 * sin(PI * u)), 0.16 + 0.32 * sin(PI * t) + slip, 0.9 * (t - 0.5));
-    for (let i = 0; i < 64; i++) {
-      const k = (j: number) => q(700 + i, j), t = (i + 0.75 * (k(0) - 0.5)) / 63, u = (i + 0.75 * (k(1) - 0.5)) / 63;
-      web.span(string(t, u, 0.07 * (k(2) - 0.4)), { radius: 0.0036 + 0.003 * k(3) ** 2, rows: 46, drops: 11, size: 0.036, slack: 0.22, order: 1.1 * t, bright: 0.7 + 0.6 * k(4) });
+    const string = (t: number, u = t, slip = 0) => line(new Vector3(-3.84 - 0.5 * (1 - t), -1.45 + 3.45 * t, -0.35), new Vector3(4.24 + 0.34 * u, 1.0 - 2.75 * u, -0.25 - 0.6 * sin(PI * u)), 0.16 + 0.32 * sin(PI * t) + slip, 0.9 * (t - 0.5));
+    for (let i = 0; i < 88; i++) {
+      const k = (j: number) => q(700 + i, j), t = (i + 0.3 * (k(0) - 0.5)) / 87, u = (i + 0.3 * (k(1) - 0.5)) / 87;
+      web.span(string(t, u, 0.035 * (k(2) - 0.4)), { radius: 0.0013 + 0.0009 * k(3) ** 2, rows: 46, drops: 8, size: 0.026, slack: 0.22, order: 1.1 * t, bright: 0.7 + 0.6 * k(4) });
     }
     // Short bridges from line to line, where the weaver changed its mind.
     for (let i = 0; i < 34; i++) {
       const k = (j: number) => q(1200 + i, j), t = 0.08 + 0.8 * k(0), s = 0.06 + 0.3 * k(1) + (k(2) > 0.5 ? 0.58 : 0);
-      web.span(line(string(t)(s, new Vector3()), string(t + 0.05 + 0.1 * k(3))(s + 0.05 * (k(4) - 0.5), new Vector3()), 0.02, 0), { radius: 0.003, rows: 10, drops: 3, size: 0.026, slack: 0.02, order: 1.1 * t + s, bright: 0.8 });
+      web.span(line(string(t)(s, new Vector3()), string(t + 0.05 + 0.1 * k(3))(s + 0.05 * (k(4) - 0.5), new Vector3()), 0.02, 0), { radius: 0.0011, rows: 10, drops: 3, size: 0.019, slack: 0.02, order: 1.1 * t + s, bright: 0.8 });
     }
     // Stays run from the pillars down to the ground: the whole floor is strung. None goes through a stone.
     for (let i = 0; i < 60; i++) {
@@ -70,7 +70,7 @@ export const scape: Scape = {
       if (way(x, z) < 0.1) continue;
       const at = line(new Vector3(left ? -4.05 : 4.4, -1.35 + 1.7 * k(2), -0.2), new Vector3(x, kit.height(x, z) - 0.02, z), 0.12, 0);
       if (Array.from({ length: 12 }, (_, j) => at(0.3 + 0.055 * j, p) && kit.height(p.x, p.z) > p.y - 0.03).some(Boolean)) continue;
-      web.span(at, { radius: 0.0034, rows: 26, drops: 6, size: 0.028, slack: 0.09, order: 1.2 + 0.6 * k(3), bright: 0.8 });
+      web.span(at, { radius: 0.0013, rows: 26, drops: 6, size: 0.021, slack: 0.09, order: 1.2 + 0.6 * k(3), bright: 0.8 });
     }
     kit.strings(web);
     const planted = (x: number, z: number) => step(0.02, 0.26, way(x, z)), wide = (x: number, z: number) => 0.5 + 0.5 * noise(x * 0.85 + 31, z * 1.05);
@@ -78,8 +78,8 @@ export const scape: Scape = {
     kit.sward({ habit: 'bract', count: 19000, where: (x, z) => planted(x, z) * 0.95, height: () => 0.075, width: 1.05, low: [0.03, 0.008, 0.02], high: [0.3, 0.07, 0.17], other: [0.12, 0.05, 0.2], patch: (x, z) => step(0.45, 0.7, wide(x * 1.5, z * 1.5 + 3)), glow: [0.35, 0.03, 0.12], day: 0.3, pulse, moment, soft: 0.1, lean: 0.4 });
     kit.sward({ habit: 'club', count: 9500, key: 9351, climb: true, where: (x, z) => planted(x, z) * step(0.36, 0.62, wide(x, z)), height: (x, z) => 0.12 + 0.24 * wide(x * 1.3, z * 1.2) ** 1.5 + 0.12 * step(-0.8, -2.2, z), width: 0.17, low: [0.06, 0.016, 0.035], high: [0.85, 0.1, 0.16], other: [0.95, 0.46, 0.14], patch: (x, z) => step(0.62, 0.78, wide(x * 1.8 + 7, z * 1.6)), glow: [2.2, 0.22, 0.38], day: 0.4, pulse, moment, soft: 0.5, lean: 0.5 });
     kit.sward({ habit: 'lash', count: 5200, key: 9352, where: (x, z) => planted(x, z) * step(0.55, 0.75, wide(x * 1.2 + 14, z)), height: (x) => 0.3 + 0.3 * max(0, noise(x * 1.3, 4)), width: 0.06, low: [0.05, 0.012, 0.04], high: [0.8, 0.42, 0.24], glow: [2.4, 1.1, 0.3], day: 0.5, pulse, moment, lean: 0.7 });
-    // Lanterns of resin between the clubs, and a rim of small cups along the sand.
-    kit.sward({ habit: 'globe', count: 170, key: 9353, where: (x, z) => planted(x, z) * step(0.52, 0.66, wide(x * 1.6 + 5, z * 1.5)), height: (x, z) => 0.24 + 0.18 * wide(x * 3, z * 2), width: 0.36, low: [0.08, 0.02, 0.03], high: [0.95, 0.5, 0.16], glow: [2.6, 1.1, 0.24], day: 0.55, pulse, moment, soft: 0.6, lean: 0.35 });
+    // Lanterns of resin sunk between the clubs, and a rim of small cups along the sand.
+    kit.sward({ habit: 'globe', count: 64, key: 9353, sink: 0.42, where: (x, z) => planted(x, z) * step(0.52, 0.66, wide(x * 1.6 + 5, z * 1.5)), height: (x, z) => 0.17 + 0.12 * wide(x * 3, z * 2), width: 0.36, low: [0.08, 0.02, 0.03], high: [0.95, 0.6, 0.3], glow: [2.6, 1.1, 0.24], day: 0.55, pulse, moment, soft: 0.6, lean: 0.35 });
     kit.sward({ habit: 'cup', count: 1900, key: 9354, where: (x, z) => step(0.01, 0.07, way(x, z)) * step(0.4, 0.14, way(x, z)) * step(0.4, 0.6, wide(x * 2 + 2, z * 2.2)), height: () => 0.085, width: 0.7, low: [0.05, 0.012, 0.03], high: [0.62, 0.16, 0.34], glow: [1.5, 0.2, 0.5], day: 0.4, pulse, moment, soft: 0.2 });
     ([[1000343, -3.55, 0.45, 0.6], [1000343, 3.8, 0.5, 0.5], [1000185, -2.4, 1.2, 0.45], [1000258, -4.95, 0.35, 0.95], [1000406, 5.1, 0.55, 0.8], [1000185, 2.75, 1.25, 0.4]] as number[][]).forEach(([seed, x, z, size], i) => kit.settlers.push({ seed, x, z, size, turn: i, glow: 0.9 }));
     kit.swimmers.push([1000198, 'feather', 1.5, 0.75, 0.55, 0.9, 1], [1000539, 'feather', 0.65, -1.7, -1.15, 1.0, 0.9], [1122998, 'feather', 0.6, 2.4, 1.75, 0.6, 1], [1000224, 'bell', 0.34, -1.2, 1.85, -1.2, 1], [1000224, 'bell', 0.26, 2.9, -0.55, 1.1, 1], [1000224, 'bell', 0.3, -2.6, 0.2, 1.3, 1]);

@@ -168,11 +168,11 @@ const draw: Record<Habit, (f: Form, d: Detail, w: number) => void> = {
   },
   /** A cage of glass thread on a thread, with something alive in the middle. */
   globe(f, d, w) {
-    const y0 = 0.74, r = 0.26, wide = max(w, 0.24), n = [5, 7, 9][d], thick = 0.03 * w;
+    const y0 = 0.74, r = 0.26, wide = max(w, 0.24), n = [5, 7, 9][d], thick = 0.02 * w;
     stalk(f, d, 0.05 * w, 0.03 * w, y0 - r, 0.12 * w, 0.4);
     for (let k = 0; k < n; k++) {
       const a = (k / n) * PI, c = cos(a), e = sin(a);
-      const loop = (t: number, at: Vector3) => { const b = t * 2 * PI; return at.set(c * sin(b) * wide, y0 - r * cos(b), e * sin(b) * wide); };
+      const loop = (t: number, at: Vector3) => { const b = t * 2 * PI, q = 1 + 0.045 * sin(2 * b + 2.3 * k) * sin(b); return at.set(c * sin(b) * wide * q, y0 - r * cos(b) * q, e * sin(b) * wide * q); };
       if (d) f.limb([0, 4, 6][d], [0, 24, 48][d], loop, (_, at) => { at.matter(0.6, 1, 0.95, 0.9); return thick * 0.8; });
       else f.sheet(1, 12, (u, t, at) => { loop(t, at); const v = (u * 2 - 1) * thick * 1.35; at.x -= e * v; at.z += c * v; at.matter(0.6, 1, 0.9); });
     }

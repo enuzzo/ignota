@@ -36,6 +36,8 @@ export interface Sward {
   climb?: boolean;
   /** Hangs from the front edge of the stone, into the drop below it. */
   hangs?: boolean;
+  /** Share of its height that stays in the ground. */
+  sink?: number;
   /** How much the water moves it. */
   soft?: number;
   /** The slow event of its tank: the light it brings, and whether the flowers wait for it to open. */
@@ -48,7 +50,7 @@ export interface Sward {
 
 /** One living carpet: many of one habit, each with its own turn, tone and time. */
 export function sward(spec: Sward, bed: Bed, relief: Pick<Relief, 'top' | 'access'>) {
-  const { habit, count, where, height, width = 0.3, low, high, other, patch, glow, day = 0.3, pulse, lean = 0.3, climb, soft = 1, key = 9300, moment, opens, hangs, light: under } = spec;
+  const { habit, count, where, height, width = 0.3, low, high, other, patch, glow, day = 0.3, pulse, lean = 0.3, climb, soft = 1, key = 9300, moment, opens, hangs, sink = 0, light: under } = spec;
   const records: number[] = [], flat = habit === 'bract' || habit === 'needles' || habit === 'bead';
   for (let i = 0; i < count; i++) {
     const r = (k: number) => unitAt(key, i, k), x = 11.94 * (r(0) - 0.5);
@@ -74,7 +76,7 @@ export function sward(spec: Sward, bed: Bed, relief: Pick<Relief, 'top' | 'acces
     const h = (hangs ? min(height(x, z), drop * 0.95) : height(x, z)) * (0.55 + 0.75 * r(3) ** 1.3) * (0.7 + 0.3 * min(1, share * 1.4)) * (0.6 + 0.4 * step(2.5, 2.05, z));
     if (h < 0.015) continue;
     const a = hangs ? 1.5 * (r(4) - 0.5) : 2 * PI * r(4);
-    records.push(x, y - 0.02, z, hangs ? -h : min(h, 2.62 - y), cos(a), sin(a), h * width * (0.8 + 0.45 * r(5)), h * lean * (0.2 + r(6)), hangs ? max(0.6, relief.access(x, y + 0.1, z)) : relief.access(x, y + 0.1, z), 0.7 + 0.6 * r(7), 2 * PI * r(8), patch ? min(1, max(0, patch(x, z) + 0.3 * (r(9) - 0.5))) : 0);
+    records.push(x, y - 0.02 - sink * h, z, hangs ? -h : min(h, 2.62 - y), cos(a), sin(a), h * width * (0.8 + 0.45 * r(5)), h * lean * (0.2 + r(6)), hangs ? max(0.6, relief.access(x, y + 0.1, z)) : relief.access(x, y + 0.1, z), 0.7 + 0.6 * r(7), 2 * PI * r(8), patch ? min(1, max(0, patch(x, z) + 0.3 * (r(9) - 0.5))) : 0);
   }
   const forms = [form(habit, 0, width), form(habit, 1, width), form(habit, 2, width)] as [ReturnType<typeof form>, ReturnType<typeof form>, ReturnType<typeof form>];
   const mat = new MeshBasicNodeMaterial({ side: DoubleSide }), mark: N = attribute('mark', 'vec4');
