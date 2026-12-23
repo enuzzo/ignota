@@ -33,7 +33,7 @@ export const scape: Scape = {
     edge: way, tint: [1.15, 0.92, 0.62], soil: [[0.11, 0.05, 0.022], [0.32, 0.18, 0.08]],
     light: (p, planted) => mix(vec3(0.02, 0.012, 0), vec3(0.28, 0.11, 0.015), smoothstep(0.1, 0.8, planted)).mul(ring(p, pulse)).mul(dusk(0.3)),
   },
-  look: 1.4,
+  look: 0.3,
   build(kit) {
     // One shell, taller than a man would believe, half sunk in its sand.
     const rings: Ring[] = [];

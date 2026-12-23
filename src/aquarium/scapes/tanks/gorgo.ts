@@ -46,7 +46,7 @@ export const scape: Scape = {
     edge: way, tint: [1.9, 1.25, 1.5], soil: [[0.08, 0.02, 0.055], [0.26, 0.09, 0.17]],
     light: (at, planted) => mix(vec3(0.05, 0.015, 0.03), vec3(0.2, 0.02, 0.12), smoothstep(0.1, 0.8, planted)).mul(ring(at, pulse)).mul(dusk(0.35)),
   },
-  look: 1.3,
+  look: 2.1,
   build(kit) {
     // One animal is the sky. Everything else lives under it.
     kit.swimmers.push([1000717, 'bell', 4.2, 1.35, -0.7, -0.4, 0.8]);
