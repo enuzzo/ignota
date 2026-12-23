@@ -1033,6 +1033,9 @@ archive checksum. Any scan failure or finding stops the deployment.
   snapper it showed as a purple patch above the mouth.
 - They are on the shelf, not in any community: the tanks that need them name them.
 
+- 2026-12-23: the owner approved all eleven in their second drawing (`5129102`), each beside its first drawing and a real
+  photograph, with no remark left. They are final: change them only if asked.
+
 ### 2026-12-23 | The strip and the wall
 
 - 2026-12-23: one interface for creatures and tanks: a strip of worlds and photographs, one big button, two corner buttons, and
