@@ -15,7 +15,7 @@ const colours: [string, string][] = [['#b8506a', '#ffd9dc'], ['#5a4a9c', '#dcd2f
 export const scape: Scape = {
   id: 'copia', name: 'Copia', kind: 'sea', water: lit(seas.reef, [0.9, 1.9, 3.0, 1.4, [0.02, 0.22, 0.4]]),
   bed: land([], { rise: 0.15 }), floor: { ...sand, tint: [1.5, 1.55, 1.6] },
-  people: { anthias: 74, yellow: 11, regal: 2, cleaner: 4, flame: 2 },
+  people: { threadfin: 46, anthias: 40, bartlett: 24, yellow: 11, leopard: 2, powder: 1, regal: 1, cleaner: 4 },
   build(kit) {
     kit.coral(({ hard }) => { hard.sparse = true; });
     kit.rock(looks.overgrown, (r) => {

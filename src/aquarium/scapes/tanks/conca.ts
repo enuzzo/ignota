@@ -12,7 +12,7 @@ const colours: [string, string][] = [['#8a5fb0', '#f0dcff'], ['#2f8a7c', '#c8ffe
 export const scape: Scape = {
   id: 'conca', name: 'Conca', kind: 'sea', water: lit(seas.lagoon, [0.3, 0.6, 3.4, 2, [0.05, 0.3, 0.34]]),
   bed: land([], { rise: 0.3 }), floor: { ...sand, tint: [2.3, 2.25, 2.05] },
-  people: { anthias: 26, yellow: 3, cleaner: 3 },
+  people: { bartlett: 18, anthias: 12, femina: 2, goldflake: 2, leopard: 2, powder: 1, yellow: 2, cleaner: 2 },
   build(kit) {
     kit.coral(({ hard }) => { hard.sparse = true; });
     kit.rock(looks.overgrown, (r) => {

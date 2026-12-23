@@ -1073,3 +1073,6 @@ archive checksum. Any scan failure or finding stops the deployment.
   as a white texel; since the loader rehearses the first picture with shaders still in the making, that one drawing was left out
   and the map stayed black: tanks at a tenth of their light, specimens at none. `renderFrame` asks for it again until
   `settled()`. `node tools/tiers.mjs dist` compares the light of the tiers, and `--fall` lets the pacer go down and up by itself.
+- 2026-12-23: the reefs after the masters are stocked as their own tanks were, with the eleven species drawn for them. Those lists mix
+  oceans, which section 10 of `docs/AQUASCAPING.md` forbids: here the source is a real tank, not a real place, and the rule keeps
+  holding for every other tank. The threadfin snapper keeps near the bottom, so Aurea leaves its sand open between the two hills.
