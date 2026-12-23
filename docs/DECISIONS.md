@@ -1129,3 +1129,24 @@ archive checksum. Any scan failure or finding stops the deployment.
   large bowls that looked torn. The anemone before it is orange, as in the master's tank.
 - 2026-12-23: `kit.recruits` plants young colonies on faces of rock a visitor would see bare, and `Look.mantle` lays three encrusting
   corals over the stone itself. The masters show almost no bare rock.
+
+### 2026-12-23 | V2, the light in the tanks
+
+- 2026-12-23: the owner calls what is live a first draft and leaves the choice of what to improve to us. The first thing is light. Against
+  26 grand prizes of the IAPLC contest and 11 of ADA's own plates our tanks had the right hue and saturation, but near contrast was
+  half of theirs and almost nothing in the frame was close to black.
+- 2026-12-23: `sunprint.ts` photographs the scenery from the lamp every eighth frame. That one picture gives shadows that are sharp at
+  the foot and soft far away, light that takes the colour of the leaf it crosses, and colour thrown back by what stands near. It is
+  read once per pixel of the finished frame (`relight` in `pipeline.ts`), so a thousand leaves cost what a bare floor costs.
+- 2026-12-23: the haze is gathered at half resolution, with the same picture saying where a shaft is cut.
+- 2026-12-23: `darkroom.ts` holds the print of every tank, for the page and for the sketches: more near contrast, a paper white screen.
+- 2026-12-23: rows of the page count from the top, the world counts from below. The first version of `relight` read a mirror image of the
+  tank and still looked better than before. A straight line across the stones of Izumi, at half the height of the picture, gave it away.
+- 2026-12-23: with the light the right way up its strength was set again, in two kinds of water. Plants stand in the open: sun 1.4, shade 0.3.
+  A reef lives under its own roofs: sun 1.6, shade 0.5, and its shadows are lit by the water around, so they turn blue and not black.
+- 2026-12-23: a lawn grows in cushions of about 4 cm with dark gaps between them, and its blades open away from the middle of their cushion.
+  It was one even pile in one green, which is what gave it away as a carpet. Same number of blades.
+- 2026-12-23: stone wears its relief twice, the second time at a third of the size, so it stays crisp when a whole tank is in the frame.
+- 2026-12-23: the mantle of the giant clam is drawn per pixel. Colours kept at the corners of the mesh broke into steps from near.
+- 2026-12-23: a script that waits for `/tmp/ignota-bench.lock` must also catch SIGALRM and SIGHUP. One that was killed by a time limit in the
+  second it took the lock left it behind, and every other job stood still for ten minutes.

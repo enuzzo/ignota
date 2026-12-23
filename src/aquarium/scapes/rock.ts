@@ -5,6 +5,7 @@ import type { N } from '../../tsl';
 import { post } from '../../render/pipeline';
 import { illuminate, seconds } from '../light';
 import { crag } from '../nature/crag';
+import { coralline } from '../nature/coralline';
 import { daylight, grain } from '../nature/daylight';
 import { PI, Surface, abs, cos, max, min, noise, sin, sqrt, step, type Relief } from '../nature/field';
 import { scallop } from '../nature/scallop';
@@ -202,10 +203,19 @@ function skin({ dark, pale, relief = 'crag', scale = 0.64, bump = 2.7, vein, fil
   // The grain of the stone itself comes up as the picture gets close: over a whole stone its tile would show.
   const close = (post.macro as N).pow(1.5);
   const near = (uv: N): N => grain(uv.mul(11.7)), tiny: N = near(q.xy).mul(share.z).add(near(q.zy).mul(share.x)).add(near(q.xz).mul(share.y));
-  const n: N = normalize(flat.add(cut.mul(bump)).add(vec3(fine.b.sub(0.5), fine.a.sub(0.5), wide.b.sub(0.5)).mul(0.36)).add(vec3(tiny.b.sub(0.5), tiny.a.sub(0.5), tiny.b.sub(tiny.a)).mul(close.mul(1.15))));
+  // Under the sea nothing stays bare: plates of limestone algae, warts and pores.
+  const living = sea && (crust || mantle), plates = (uv: N): N => coralline(uv.mul(1.05));
+  const lime: N = living ? plates(q.xy).mul(share.z).add(plates(q.zy).mul(share.x)).add(plates(q.xz).mul(share.y)) : undefined;
+  const skinned = living ? vec3(lime.b.sub(0.5), lime.a.sub(0.5), lime.a.sub(0.5).mul(share.y)).mul(1.5) : vec3(0);
+  // The same water and the same breaks at a third of the size: dry stone is crisp from any distance.
+  const small = q.mul(2.93), hew = !mantle ? [carve(vec2(small.x.mul(0.8).sub(small.y.mul(0.6)), small.y.mul(0.8).add(small.x.mul(0.6)).mul(0.8))), carve(small.xz), carve(small.zy.mul(vec2(1, 0.8)))] : undefined;
+  const chisel: N = hew ? hew[0].mul(share.z).add(hew[1].mul(share.y)).add(hew[2].mul(share.x)) : undefined;
+  const notch = hew ? vec3(chisel.b.sub(0.5), chisel.a.sub(0.5), chisel.b.sub(chisel.a)).mul(1.1) : vec3(0);
+  const n: N = normalize(flat.add(cut.mul(bump)).add(notch).add(skinned).add(vec3(fine.b.sub(0.5), fine.a.sub(0.5), wide.b.sub(0.5)).mul(0.36)).add(vec3(tiny.b.sub(0.5), tiny.a.sub(0.5), tiny.b.sub(tiny.a)).mul(close.mul(1.15))));
   let colour: N = mix(vec3(...dark), vec3(...pale), smoothstep(0.28, 0.72, wide.g.mul(0.6).add(fine.r.mul(0.4))));
   colour = colour.mul(smoothstep(0.02, 0.62, carved.r).mul(0.8).add(0.42)).mul(fine.r.mul(0.7).add(0.65)).mul(tiny.r.sub(0.5).mul(2.8).clamp(-0.6, 0.2).mul(close).add(1)).mul(a.z.clamp(0.4, 1.3));
-  if (vein) colour = mix(colour, vec3(...vein), smoothstep(0.12, 0.5, carved.g).mul(0.85));
+  if (hew) colour = colour.mul(smoothstep(0.08, 0.56, chisel.r).mul(0.62).add(0.5));
+  if (vein) colour = mix(colour, vec3(...vein), smoothstep(0.12, 0.5, hew ? carved.g.max(chisel.g.mul(0.7)) : carved.g).mul(0.85));
   if (crust) colour = mix(colour, mix(vec3(...crust[0]), vec3(...crust[0]).mul(vec3(0.95, 0.55, 1.5)), smoothstep(0.42, 0.6, wide.b)).mul(fine.g.mul(1.1).add(0.45)).mul(carved.r.mul(0.7).add(0.5)), smoothstep(0.62 - 0.4 * crust[1], 0.72 - 0.34 * crust[1], wide.r.mul(0.58).add(fine.g.mul(0.42))).mul(0.9));
   if (mantle) {
     const plan = grain(q.xy.mul(0.83).add(q.zx.mul(0.52))), cells = front.r.mul(0.35).add(fine.r.mul(0.9)).add(0.32), edge = fine.g.sub(0.5).mul(0.1);
@@ -213,6 +223,12 @@ function skin({ dark, pale, relief = 'crag', scale = 0.64, bump = 2.7, vein, fil
     lay(mantle[0], plan.r, 0.52);
     lay(mantle[1], plan.g, 0.6);
     lay(mantle[2], plan.r.oneMinus(), 0.63);
+  }
+  if (living) {
+    const rim = smoothstep(0.12, 0.4, lime.r).mul(smoothstep(0.4, 0.62, lime.r).oneMinus());
+    const tint = mix(vec3(0.72, 0.8, 1.05), vec3(1.22, 0.96, 0.9), lime.g);
+    colour = colour.mul(tint).mul(lime.r.mul(0.95).add(0.34)).mul(lime.g.mul(0.5).add(0.72));
+    colour = mix(colour, colour.mul(1.2).add(vec3(0.05, 0.036, 0.042)), rim.mul(0.55));
   }
   // Algae and young moss keep to the crannies first, then close over the faces that look up.
   if (film) colour = mix(colour, mix(vec3(...film[0]), vec3(...film[0]).mul(vec3(1.7, 1.45, 1.1)), fine.g).mul(fine.r.mul(1.5).add(0.25)).mul(carved.r.mul(0.6).add(0.6)), smoothstep(0.98 - film[1], 1.14 - film[1], flat.y.mul(0.5).add(wide.g.mul(0.55)).add(fine.b.mul(0.42)).sub(carved.r.sub(0.5).mul(0.16))).mul(0.88));

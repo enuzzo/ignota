@@ -172,7 +172,12 @@ export class Herbarium {
     const light = front.max(0).add(back.abs().mul(.57)).mul(.88).add(.116);
     const spec = n.dot(vec3(-.197,.641,.742)).max(0).pow(32).mul(.143).mul(noise.g.add(.26));
     const edge = smoothstep(.837,.997,u).mul(.192);
-    const pigment = tint.rgb.mul(noise.g.mul(.49).add(noise.r.mul(.33)).add(.576)).mul(u.mul(.18).add(.87));
+    // A wet leaf returns little and dull green. Held against the lamp it lets the yellow greens
+    // through, and a red leaf glows. The normal always faces the lens, so the sign says which.
+    const lamp = n.dot(vec3(-.27,.9,.34));
+    const through = smoothstep(.1,-.22,lamp);
+    const glow = mix(vec3(.8,.84,.98),vec3(1.62,1.38,.56),through);
+    const pigment = tint.rgb.mul(glow).mul(noise.g.mul(.49).add(noise.r.mul(.33)).add(.576)).mul(u.mul(.18).add(.87));
     const fabric = mix(pigment,vec3(.487,.654,.151),ribs.mul(.275).add(vein.mul(.109)).add(edge)).add(spec);
     mat.colorNode = daylight(fabric,a.w,light,.351);
     if (night) {
