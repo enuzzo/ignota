@@ -69,7 +69,7 @@ function refill(to: Ink, from: Ink) {
 export type Dye = (ink: Ink, u: number, v: number, p: Vector3) => void;
 
 const TAU = Math.PI * 2;
-const a = new Vector3(), b = new Vector3(), n = new Vector3(), side = new Vector3(), t = new Vector3(), c = new Vector3();
+const a = new Vector3(), b = new Vector3(), n = new Vector3(), side = new Vector3(), t = new Vector3(), b1 = new Vector3();
 
 export class Weave {
   data = new Float32Array(STRIDE * 4096);
@@ -83,6 +83,8 @@ export class Weave {
   framed = true;
   outline: Vector3[] = [];
   private pen = ink();
+  /** Surfaces large enough to carry down and dew (`dress`). */
+  private skins: { start: number; columns: number; rows: number; wrap: boolean; area: number }[] = [];
   private spots: Vector3[] = [];
 
   /** Sets part of the current ink. */
@@ -123,10 +125,11 @@ export class Weave {
       b.subVectors(p[Math.min(j + 1, rows) * w + i], p[Math.max(j - 1, 0) * w + i]);
       n.crossVectors(a, b);
       if (n.lengthSq() < 1e-20) {
-        // A pole: every column meets here. The next ring gives the direction.
-        n.subVectors(p[k], p[(j === 0 ? Math.min(1, rows) : j - 1) * w + i]);
-        for (let q = 1; q < columns; q += Math.max(1, columns >> 2)) n.add(c.subVectors(p[k], p[(j === 0 ? Math.min(1, rows) : j - 1) * w + q]));
-        if (n.lengthSq() < 1e-20) n.set(0, 1, 0);
+        // A pole: every column meets here. The fan of triangles round it gives the direction, on the same side as the rest.
+        const near = (j === 0 ? Math.min(1, rows) : j - 1) * w, way = j === 0 ? 1 : -1;
+        n.set(0, 0, 0);
+        for (let q = 0; q < columns; q++) n.add(a.subVectors(p[near + q + 1], p[near + q]).cross(b.subVectors(p[near + q], p[k]).multiplyScalar(way)));
+        if (n.lengthSq() < 1e-24) n.set(0, 1, 0);
       }
       n.normalize();
       const u = i / columns, v = j / rows;
@@ -142,6 +145,7 @@ export class Weave {
       const k = start + j * w + i;
       this.index.push(k, k + 1, k + w, k + 1, k + w + 1, k + w);
     }
+    if (columns > 3 && rows > 5) this.skins.push({ start, columns, rows, wrap, area: size[0] * size[1] });
     if (this.framed) for (let k = 0; k < total; k += Math.max(1, Math.floor(total / 9))) this.outline.push(p[k].clone());
   }
 
@@ -252,6 +256,90 @@ export class Weave {
         this.data[o + 3 + k] = closed.data[o + k];
         this.data[o + 9 + k] = closed.data[o + 6 + k];
       }
+    }
+    return this;
+  }
+
+  /**
+   * What a macro lens finds on any living surface: down where the ink is fuzzy, and dew, on the
+   * tips of the hairs and lying on the skin. Grown after `join`, so both poses carry it. `wet` is
+   * the share of dew the place has, `scale` the specimen's reach over 1.
+   */
+  dress(salt: number, wet: number, scale: number): this {
+    const room = 9000, drops = Math.round(190 * wet);
+    const live = this.skins.filter((k) => { const o = k.start * STRIDE; return this.data[o + 26] > -1.5 && this.data[o + 21] < 8 && LAYERS[this.data[o + 14]] !== 'stone' && LAYERS[this.data[o + 14]] !== 'bark'; });
+    const mid = (k: (typeof live)[number], at: number) => this.data[(k.start + ((k.rows >> 1) * (k.columns + 1)) + (k.columns >> 1)) * STRIDE + at];
+    const wool = live.map((k) => k.area * Math.max(0, mid(k, 22) - 0.12)), skin = live.map((k) => k.area);
+    const woolly = wool.reduce((x, y) => x + y, 0), whole = skin.reduce((x, y) => x + y, 0);
+    let seed = Math.floor(salt * 1e6) | 0;
+    const rand = () => { seed = (seed + 0x6d2b79f5) | 0; let q = Math.imul(seed ^ (seed >>> 15), 1 | seed); q = (q + Math.imul(q ^ (q >>> 7), 61 | q)) ^ q; return ((q ^ (q >>> 14)) >>> 0) / 4294967296; };
+    const p0 = new Vector3(), p1 = new Vector3(), n0 = new Vector3(), n1 = new Vector3(), m = new Vector3(), out = new Vector3(), x = new Vector3();
+    /** A place on a skin, in both poses, with its normals turned outwards. Returns the vertex it copies. */
+    const find = (k: (typeof live)[number]): number => {
+      const w = k.columns + 1, i = Math.min(k.columns - 1, Math.floor(rand() * k.columns)), j = Math.min(k.rows - 1, Math.floor(rand() * k.rows)), f = rand(), g = rand();
+      const o = (k.start + j * w + i) * STRIDE, d = this.data, right = o + STRIDE, up = o + w * STRIDE;
+      const mix = (to: Vector3, at: number) => to.set(...[0, 1, 2].map((q) => d[o + at + q] * (1 - f - g + f * g) + d[right + at + q] * f * (1 - g) + d[up + at + q] * (1 - f) * g + d[up + STRIDE + at + q] * f * g) as [number, number, number]);
+      mix(p0, 0); mix(p1, 3); mix(n0, 6).normalize(); mix(n1, 9).normalize();
+      let sign = 1;
+      if (k.wrap) {
+        m.set(0, 0, 0);
+        for (let q = 0; q < k.columns; q++) { const r = (k.start + j * w + q) * STRIDE; m.x += d[r]; m.y += d[r + 1]; m.z += d[r + 2]; }
+        sign = out.copy(p0).addScaledVector(m, -1 / k.columns).dot(n0) < 0 ? -1 : 1;
+      } else if (n0.y < 0) sign = -1;
+      n0.multiplyScalar(sign); n1.multiplyScalar(sign);
+      return o;
+    };
+    const vertex = (from: number, a0: Vector3, a1: Vector3, change: (d: Float32Array, o: number) => void) => {
+      this.room(1);
+      const o = this.count++ * STRIDE;
+      this.data.copyWithin(o, from, from + STRIDE);
+      a0.toArray(this.data, o); a1.toArray(this.data, o + 3); n0.toArray(this.data, o + 6); n1.toArray(this.data, o + 9);
+      change(this.data, o);
+      return this.count - 1;
+    };
+    const bead = (from: number, r: number, lying: boolean) => {
+      const sink = lying ? 0.45 : 0;
+      const c0 = p0.clone().addScaledVector(n0, r * sink), c1 = p1.clone().addScaledVector(n1, r * sink), rows = r > 0.012 * scale ? 7 : 4, around = rows + 3;
+      const e = n0.clone(), y0 = new Vector3(Math.abs(e.y) > 0.9 ? 1 : 0, Math.abs(e.y) > 0.9 ? 0 : 1, 0).cross(e).normalize(), z0 = new Vector3().crossVectors(e, y0), first = this.count;
+      for (let j = 0; j <= rows; j++) for (let i = 0; i <= around; i++) {
+        const b = j / rows * Math.PI, q = i / around * TAU;
+        n0.copy(e).multiplyScalar(Math.cos(b)).addScaledVector(y0, Math.sin(b) * Math.cos(q)).addScaledVector(z0, Math.sin(b) * Math.sin(q));
+        n1.copy(n0);
+        x.copy(n0).multiplyScalar(r).addScaledVector(e, -0.16 * r * Math.cos(b));
+        vertex(from, a.copy(c0).add(x), b1.copy(c1).add(x), (d, o) => {
+          for (let c = 16; c < 19; c++) d[o + c] = lying ? d[o + c] : 1;
+          d[o + 15] = 0; d[o + 19] = r; d[o + 20] = 1; d[o + 21] = lying ? 11 : 10; d[o + 22] = 0; d[o + 23] = 0; d[o + 28] = 0;
+        });
+        if (i && j) { const k = first + j * (around + 1) + i; this.index.push(k - around - 2, k - 1, k, k - around - 2, k, k - around - 1); }
+      }
+    };
+    const total = Math.min(room, Math.round(woolly / scale ** 2 * 5200));
+    if (woolly > 0) live.forEach((k, at) => {
+      const share = Math.round(total * wool[at] / woolly);
+      for (let q = 0; q < share; q++) {
+        const from = find(k), fuzz = this.data[from + 22];
+        if (this.data[from + 15] > 0.1 || fuzz < 0.12) continue;
+        const l = scale * (0.012 + 0.032 * rand() ** 2) * (0.6 + fuzz), r = scale * 0.0011;
+        const thin = !k.wrap && rand() < 0.5 ? -1 : 1;
+        m.set(rand() - 0.5, rand() - 0.62, rand() - 0.5).multiplyScalar(1.1);
+        const tip = (p: Vector3, e: Vector3) => p.clone().addScaledVector(out.copy(e).multiplyScalar(thin).add(m).normalize(), l);
+        const t0 = tip(p0, n0), t1 = tip(p1, n1), pale = (d: Float32Array, o: number) => {
+          for (let c = 16; c < 19; c++) d[o + c] = d[o + c] * 0.75 + 0.2;
+          d[o + 15] = 0; d[o + 19] = 0.002; d[o + 20] = 0.35; d[o + 21] = 0; d[o + 22] = 0; d[o + 23] = 0;
+        };
+        x.crossVectors(n0, m).normalize().multiplyScalar(r);
+        const i0 = vertex(from, a.copy(p0).add(x), b1.copy(p1).add(x), pale), i1 = vertex(from, a.copy(p0).sub(x), b1.copy(p1).sub(x), pale), i2 = vertex(from, t0, t1, pale);
+        this.index.push(i0, i1, i2);
+        if (rand() < 0.035 * wet) { p0.copy(t0); p1.copy(t1); bead(from, scale * (0.004 + 0.005 * rand()), false); }
+      }
+    });
+    for (let q = 0; q < drops; q++) {
+      let r = rand() * whole, at = 0;
+      while (at < live.length - 1 && (r -= skin[at]) > 0) at++;
+      if (!live[at]) break;
+      const from = find(live[at]);
+      if (this.data[from + 15] > 0.1 || n0.y < 0.1) continue;
+      bead(from, scale * (0.0045 + 0.018 * rand() ** 5), true);
     }
     return this;
   }

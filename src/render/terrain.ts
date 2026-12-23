@@ -89,3 +89,25 @@ export function crustRelief(x: number, z: number): number {
   const settle = smooth(0.06, 0.18, r);
   return (raw(x, z) - origin) * settle - 0.003 * (1 - settle);
 }
+
+/**
+ * The moss floor's cushions, shared by the bed's mesh and by all that grows on it: pillows with
+ * creases between them. Low under the subject, where feet and fallen leaves lie, and rounder
+ * the further out. The carpet sets the numbers before the ground is built.
+ */
+export const cushions = { on: false, x: 0, z: 0, salt: 0, reach: 1.9, height: 0.05 };
+
+/** Fullness of the moss at a place of the carpet: 0 bare to 1. */
+export function cushion(x: number, z: number): number {
+  const f = (0.05 / cushions.height) ** 0.6, k = cushions.salt;
+  const u = x * f, v = z * f;
+  const a = vnoise(u * 2.7 + k, v * 2.7 - k, 11) * 0.68 + vnoise(u * 6.1, v * 6.1 + k, 12) * 0.32;
+  return Math.min(1, Math.max(0, (a - 0.3) * 2.3 + (vnoise(u * 17, v * 17, 13) - 0.5) * 0.3));
+}
+
+/** Height of the cushions there, in the carpet's own frame. */
+export function cushionRise(x: number, z: number): number {
+  const far = smooth(0.4, 1.05, Math.hypot(x, z) / cushions.reach);
+  const full = cushion(x, z);
+  return cushions.height * (0.25 + 2.1 * far) * Math.sqrt(smooth(0.12, 0.95, full)) + cushions.height * 2.2 * far * (fbm(x * 0.8, z * 0.8, 29, 2) - 0.45);
+}

@@ -9,6 +9,7 @@ import type { Palette } from '../creature/palette';
 import { rehearse } from './rehearse';
 import { lamps, softShadowFilter } from './softShadow';
 import { caustics, water } from './water';
+import { throughLeaves } from './canopy';
 import type { N } from '../tsl';
 import { onLeave } from '../ui/travel';
 
@@ -147,8 +148,8 @@ export async function initStage(container: HTMLElement) {
   // It has a target at once. The light arrives in it while the first subject is built.
   lighting = rehearse(light).finally(() => (lighting = undefined));
   scene.environment = envTarget!.texture;
-  // The sun's light through a moving surface (a gain of 1 out of pale water).
-  (key as unknown as { colorNode: N }).colorNode = Fn(() => caustics());
+  // The sun's light through a moving surface (a gain of 1 out of pale water), or through leaves on land.
+  (key as unknown as { colorNode: N }).colorNode = Fn(() => caustics().mul(throughLeaves()));
 
   aquaticBackdrop = paperNode();
   scene.backgroundNode = habitat === 'terrestrial' && landBackdrop ? landBackdrop : aquaticBackdrop;

@@ -34,6 +34,8 @@ interface Lamp {
   widest: N;
   least: N;
   tolerance: N;
+  /** Thickness a leaf turned from the lamp looks past, so its own lit face does not shade it (0: none). */
+  leaf: N;
   /** Blocker lookups and comparisons per fragment: set by the quality tier. */
   searchTaps: N;
   taps: N;
@@ -41,7 +43,7 @@ interface Lamp {
 
 const lampUniforms = (): Lamp => ({
   near: uniform(1), far: uniform(10), half: uniform(0.5), size: uniform(2048), lamp: uniform(1),
-  search: uniform(0.22), widest: uniform(0.3), least: uniform(0), tolerance: uniform(0.002),
+  search: uniform(0.22), widest: uniform(0.3), least: uniform(0), tolerance: uniform(0.002), leaf: uniform(0),
   searchTaps: uniform(8, 'int'), taps: uniform(32, 'int'),
 });
 
@@ -67,7 +69,12 @@ function makeFilter(lamp: Lamp, perspective: boolean, levels: number) {
   return Fn(({ depthTexture, shadowCoord, shadow }: N, builder: N) => {
     const lit = (at: N, z: N): N => texture(depthTexture, at).compare(toDepth(z));
     const uv0 = shadowCoord.xy;
-    const z0 = toDistance(shadowCoord.z);
+    const view = uniform(shadow.camera.matrixWorldInverse) as N;
+    const ndc = (at: N): N => vec2(at.x.mul(2).sub(1), float(1).sub(at.y.mul(2)));
+    const toLamp = perspective ? (normalize as N)(vec3(ndc(uv0).mul(half), -1)).negate() : vec3(0, 0, 1);
+    const raw = (normalize as N)(view.mul(vec4(normalWorld, 0)).xyz);
+    const facing = (dot as N)(raw, toLamp).toVar();
+    const z0 = toDistance(shadowCoord.z).sub(lamp.leaf.mul(facing.mul(-6).clamp(0, 1))).toVar();
     // World units per unit of the map's uv at this distance.
     const span = perspective ? z0.mul(half).mul(2) : half.mul(2);
     const texelWorld = span.div(size);
@@ -76,13 +83,8 @@ function makeFilter(lamp: Lamp, perspective: boolean, levels: number) {
     // through a texel meets the tangent plane. (Screen derivatives gave it per 2x2 block of
     // pixels: on facets and at every edge it jumped, and each jump showed as a dark speck.)
     // Shadow uv has y flipped from the lamp's view (three follows the WebGPU convention).
-    const view = uniform(shadow.camera.matrixWorldInverse) as N;
-    const ndc = (at: N): N => vec2(at.x.mul(2).sub(1), float(1).sub(at.y.mul(2)));
-    const toLamp = perspective ? (normalize as N)(vec3(ndc(uv0).mul(half), -1)).negate() : vec3(0, 0, 1);
-    const raw = (normalize as N)(view.mul(vec4(normalWorld, 0)).xyz);
     // Not followed past 81 degrees from the lamp: the plane would run away over a penumbra
     // (and a face turned from the lamp has no use for it).
-    const facing = (dot as N)(raw, toLamp);
     const side = raw.sub(toLamp.mul(facing));
     const tilted = (normalize as N)(side).mul(0.9887).add(toLamp.mul(0.15));
     const nl: N = select(facing.lessThan(0.15), select(length(side).greaterThan(1e-4), tilted, toLamp), raw);
@@ -171,6 +173,9 @@ export const softShadowFilter = {
       l.least.value = 0.12 * s;
     }
   },
+  /** Land's thin sheets let the lamps through (world units; 0 in water). */
+  setLeaf(thickness: number) { lamps.key.leaf.value = lamps.back.leaf.value = thickness; },
+  setLeast(width: number) { lamps.key.least.value = lamps.back.least.value = width; },
   /** Shadow cameras: key near, far, tangent of its half field; back near, far, half-width. */
   setFrusta(kn: number, kf: number, kHalf: number, bn: number, bf: number, bHalf: number) {
     lamps.key.near.value = kn;

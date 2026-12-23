@@ -7,6 +7,7 @@ import type { LandFamily } from '../../genome/landFamilies';
 import { drawWaves, setWaves } from '../../motion/field';
 import { sway } from '../../motion/sway';
 import { LAND_RIGS } from '../../render/land';
+import { cushions } from '../../render/terrain';
 import { buildCarpet, type CarpetOptions, type Root } from '../carpet';
 import { flora } from '../materials';
 import { living, livingMaterial } from './living';
@@ -52,7 +53,9 @@ export function buildSpecimen(genome: Genome, family: LandFamily, builder: Build
     w.framed = false;
     if (place.litter) scatterLitter(w, seed, place.litter.share, place.litter.colours, species.roots ?? []);
   }
-  const geometry = rest.join(closed).geometry();
+  // Sized against the specimen itself: a small sundew and a tall crozier carry the same fine down.
+  const span = new Box3().setFromPoints(rest.outline).getSize(new Vector3()).length() / 2;
+  const geometry = rest.join(closed).dress(seed.u('dew'), place.dew ?? 0, span / 1.2).geometry();
   const mesh = new Mesh(geometry, livingMaterial(!!species.animate));
   mesh.frustumCulled = false;
   mesh.castShadow = true;
@@ -61,7 +64,7 @@ export function buildSpecimen(genome: Genome, family: LandFamily, builder: Build
   const space = new Group();
   space.add(mesh);
   flora.groundReach.value = 7;
-  const options: CarpetOptions = { shoots: 12000, reach: 1.9, height: 0.045, stones: 26, grit: 400, setae: 14, ...place.carpet, ...species.carpet };
+  const options: CarpetOptions = { shoots: 12000, reach: 1.9, height: 0.06, stones: 26, grit: 400, setae: 14, ...place.carpet, ...species.carpet };
   if (place.carpet.shoots !== undefined && species.carpet?.shoots === undefined) options.shoots = place.carpet.shoots * 2;
   const carpet = buildCarpet((i, slot = 0) => unitAt(seed.key, i, slot), options, species.roots ?? []);
   for (const part of carpet.parts) space.add(part.mesh);
@@ -73,6 +76,8 @@ export function buildSpecimen(genome: Genome, family: LandFamily, builder: Build
   const bounds = new Box3().setFromPoints(points);
   const middle = bounds.getCenter(new Vector3());
   space.position.copy(middle).negate();
+  cushions.x = middle.x;
+  cushions.z = middle.z;
   bounds.translate(middle.clone().negate());
   for (const p of points) p.sub(middle);
   const extent = bounds.getSize(new Vector3());

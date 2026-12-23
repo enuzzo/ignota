@@ -200,7 +200,7 @@ export const crawler: Builder = (s) => {
     },
     skin, inner: wart, focus,
     place: s.pick('place', ['rain', 'birch', 'cave', 'overcast', 'glade', 'rain', 'dawn', 'desert'] as const),
-    carpet: { shoots: 2600, height: 0.028, setae: 4 },
+    carpet: { shoots: 5000, height: 0.036, setae: 5 },
     view: V(0.3 * s.s('viewX'), s.range('view', 0.2, 0.55), 1),
   };
 };

@@ -27,7 +27,7 @@ const FEELER = 5, SPINE = 6;
 export const walker: Builder = (s) => {
   const P = s.genome.plan, L = s.livery(LIVERIES), hue = 12 * s.s('hue');
   const c = (k: readonly number[]) => oklch(k[0], k[1], k[2] + hue);
-  const leaf = c(L.leaf), vein = c(L.vein), edge = c(L.edge), leg = c(L.leg);
+  const leaf = c(L.leaf), vein = c(L.vein), edge = c(L.edge), leg = c(L.leg).multiplyScalar(0.62), joint = vein.clone().multiplyScalar(0.6);
   const { kind, legs } = walkerCount(s);
   const len = { leaf: 1.05, twig: 1.45, moss: 0.86, flower: 0.72, seed: 0.42 }[kind] * lerp(0.85, 1.2, P.size), wide = { leaf: s.range('wide', 0.26, 0.42), twig: 0.035, moss: 0.2, flower: 0.16, seed: 0.42 }[kind] * len;
   const H = lerp(0.32, 0.6, P.tall) * (kind === 'seed' ? 1.15 : kind === 'twig' ? 0.7 : 1), reach = H * s.range('reach', 0.75, 1.15);
@@ -48,11 +48,11 @@ export const walker: Builder = (s) => {
     if (kind === 'leaf') {
       trunk(0.038);
       const lobes = s.pick('lobes', [0, 5, 9]), tail = s.range('tail', 0.02, 0.35);
-      w.set({ colour: leaf, layer: 'vein', repeat: len * 0.42, grain: 1.1, gloss: 0.45, thick: 0.009, worn: eaten ? 0.5 : 0 });
+      w.set({ colour: leaf, layer: 'vein', repeat: len * 0.42, grain: 1.5, gloss: 0.4, thick: 0.009, worn: eaten ? 0.5 : 0 });
       const pts = [V(len * 0.47, 0.03, 0), V(len * 0.15, 0.065, 0), V(-len * 0.25, 0.05 + 0.03 * pose, 0), V(-len * (0.5 + tail), 0.0 + 0.1 * pose, 0)];
       blade(w, pts, UP, (t) => wide * Math.sin(Math.PI * clamp01(0.03 + 0.95 * t ** 0.85)) ** 0.75 * (1 - 0.4 * ease(0.72, 1, t)) + 0.002, { columns: 34, rows: 90, cup: () => -0.1 + 0.7 * pose, ruffle: 0.16, waves: 11, salt: 3, margin: (e, t) => 1 - Math.abs(e) * (lobes ? 0.3 * (0.5 - 0.5 * Math.cos(t * TAU * lobes)) : 0.06 * ((t * 24) % 1)), dye: (ink, u, v, o) => {
         const x = Math.abs(u * 2 - 1), rib = Math.exp(-((x * 17) ** 2)), side = ease(0.9, 0.99, Math.sin((v - x * 0.17) * 66) * 0.5 + 0.5);
-        ink.bone = inBody(o); ink.colour.lerp(vein, 0.85 * Math.max(rib, side * 0.75)).lerp(edge, 0.85 * ease(0.8, 1, x) * (0.5 + 0.5 * Math.sin(v * 40)) + 0.6 * ease(0.2, 0.5, wob(u * 8, v * 11, 6)) * s.u('blotch')); ink.thick = lerp(0.014, 0.004, x);
+        ink.bone = inBody(o); ink.colour.multiplyScalar(0.62 + 0.3 * Math.sin((v - x * 0.17) * 66 - 1.2) - 0.18 * x).lerp(vein, 0.6 * Math.max(rib, side * 0.75)).lerp(edge, 0.85 * ease(0.8, 1, x) * (0.5 + 0.5 * Math.sin(v * 40)) + 0.6 * ease(0.2, 0.5, wob(u * 8, v * 11, 6)) * s.u('blotch')); ink.thick = lerp(0.014, 0.004, x);
       } });
     } else if (kind === 'twig') {
       trunk(wide, leg.clone().lerp(leaf, 0.25));
@@ -94,18 +94,18 @@ export const walker: Builder = (s) => {
       w.tally++;
       const b = legBase + i * 2;
       w.set({ bone: b, colour: leg, layer: 'skin', repeat: 0.12, grain: 0.7, gloss: 0.5, fuzz: 0.25, thick: 0.012, shy: 0 });
-      w.tube([V(-0.01, 0, 0), V(A * 0.5, 0, 0), V(A, 0, 0)], (t) => thin * (0.75 + (thigh - 0.75) * Math.exp(-(((t - 0.35) * 3.2) ** 2)) + 0.6 * ease(0.93, 1, t)), { rows: 30, radial: 9, dye: (ink, _u, v) => { ink.colour.lerp(vein, 0.75 * ease(0.55, 0.85, Math.sin(v * 19) * 0.5 + 0.5)); } });
+      w.tube([V(-0.01, 0, 0), V(A * 0.5, 0, 0), V(A, 0, 0)], (t) => thin * (0.75 + (thigh - 0.75) * Math.exp(-(((t - 0.35) * 3.2) ** 2)) + 0.6 * ease(0.93, 1, t)), { rows: 30, radial: 9, dye: (ink, _u, v) => { ink.colour.lerp(joint, 0.75 * ease(0.55, 0.85, Math.sin(v * 19) * 0.5 + 0.5)); } });
       if (leafy) { w.set({ colour: leaf, layer: 'vein', repeat: 0.14, thick: 0.005 }); blade(w, [V(A * 0.15, thin, 0), V(A * 0.5, thin * 1.5, 0), V(A * 0.92, thin, 0)], V(0, 0, 1), (t) => A * 0.11 * Math.sin(Math.PI * clamp01(t)) ** 0.6 * (1 - 0.35 * ((t * 5) % 1)) + 0.0005, { columns: 6, rows: 26, dye: (ink, u) => { ink.colour.lerp(edge, 0.6 * Math.abs(u * 2 - 1)); } }); }
       for (let q = 0; q < 9; q++) { w.set({ colour: edge, layer: 'wax', grain: 0, gloss: 0.6, thick: 0.004 }); w.hair(V(A * (0.15 + 0.09 * q), thin * 0.6, 0), V(0.5, 1, q % 2 ? 0.7 : -0.7), thin * 2.6, thin * 0.2, undefined, 2); }
       w.set({ bone: b + 1, colour: leg, layer: 'skin', grain: 0.7, thick: 0.01 });
-      w.tube([V(0, 0, 0), V(Bn * 0.5, Bn * 0.02, 0), V(Bn, 0, 0)], (t) => thin * lerp(0.95, 0.42, t) * (1 + 0.5 * ease(0.04, 0, t)), { rows: 26, radial: 8, dye: (ink, _u, v) => { ink.colour.lerp(vein, 0.75 * ease(0.55, 0.85, Math.sin(v * 24) * 0.5 + 0.5)).lerp(edge, ease(0.85, 1, v)); } });
+      w.tube([V(0, 0, 0), V(Bn * 0.5, Bn * 0.02, 0), V(Bn, 0, 0)], (t) => thin * lerp(0.95, 0.42, t) * (1 + 0.5 * ease(0.04, 0, t)), { rows: 26, radial: 8, dye: (ink, _u, v) => { ink.colour.lerp(joint, 0.75 * ease(0.55, 0.85, Math.sin(v * 24) * 0.5 + 0.5)).lerp(edge, ease(0.85, 1, v)); } });
       for (let q = 0; q < 12; q++) { w.set({ colour: edge, layer: 'wax', grain: 0 }); w.hair(V(Bn * (0.1 + 0.07 * q), 0, 0), V(0.6, q % 2 ? 1 : -1, q % 3 - 1), thin * 1.7, thin * 0.14, undefined, 2); }
       for (const e of [-1, 1]) { w.set({ colour: edge, gloss: 0.9 }); w.hair(V(Bn, 0, 0), V(0.4, 0.3 * e, e), thin * 2, thin * 0.32, V(thin * 0.8, 0, -e * thin * 0.5), 3); }
     }
     for (const e of [0, 1]) {
       const base = feelBase + e * (FEELER + 1);
       w.set({ colour: leg, layer: 'wax', repeat: 0.1, grain: 0.3, gloss: 0.5, thick: 0.004, shy: 0 });
-      w.tube([V(0, 0, 0), V(feel * 0.5, 0, 0), V(feel, 0, 0)], (t) => thin * 0.55 * (1.05 - 0.75 * t) * (1 + 0.25 * Math.sin(t * 160)), { rows: 80, radial: 5, dye: (ink, _u, v) => { ink.bone = base + v * (FEELER - 0.001); ink.colour.lerp(vein, 0.6 * ease(0.4, 0.9, Math.sin(v * 24) * 0.5 + 0.5)); } });
+      w.tube([V(0, 0, 0), V(feel * 0.5, 0, 0), V(feel, 0, 0)], (t) => thin * 0.55 * (1.05 - 0.75 * t) * (1 + 0.25 * Math.sin(t * 160)), { rows: 80, radial: 5, dye: (ink, _u, v) => { ink.bone = base + v * (FEELER - 0.001); ink.colour.lerp(joint, 0.6 * ease(0.4, 0.9, Math.sin(v * 24) * 0.5 + 0.5)); } });
     }
     w.set({ bone: -1, breath: 0, shy: 0 });
     for (let i = 0; i < 8; i++) { const a = i * 2.4, r = lerp(0.3, 1.5, s.u('sr', i)), z = s.range('sz', 0.05, 0.16, i); w.set({ colour: s.pick('rc', [oklch(0.5, 0.02, 250), oklch(0.55, 0.03, 70), oklch(0.42, 0.04, 140)], i), layer: 'stone', repeat: 0.3, grain: 0.9, gloss: 0.3, fuzz: 0, thick: 0.2 }); stone(w, V(Math.cos(a) * r, 0, Math.sin(a) * r), V(z, z * 0.5, z * 0.8), i * 2.7, 14); }

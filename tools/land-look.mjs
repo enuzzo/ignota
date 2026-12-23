@@ -4,12 +4,14 @@
 //
 // zoom 1 is the opening frame, 0.3 a macro of the point x,y (shares of the frame). --touch taps the
 // specimen 0.6 s before the picture. --times=0,1500,3000 repeats each view that many ms apart.
+// --each=<folder> also writes every picture on its own, by seed and zoom; --tier=low forces a tier; --turn=<px> drags
+// the view round first; --server=<url> uses a Vite that is already running, --dist=<folder> a build. The GPU lock is held while pages are open.
 // Starts its own Vite on a free port and closes Chromium gracefully.
 import { chromium } from 'playwright-core';
-import { createServer } from 'vite';
-import { existsSync, readdirSync, writeFileSync } from 'node:fs';
+import { createServer, preview } from 'vite';
+import { existsSync, mkdirSync, readdirSync, rmdirSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 
 const args = process.argv.slice(2);
 const opt = (name, fallback) => (args.find((a) => a.startsWith(`--${name}=`)) ?? `--${name}=${fallback}`).slice(name.length + 3);
@@ -23,9 +25,19 @@ function chromiumPath() {
   return (existsSync(cache) ? readdirSync(cache) : []).filter((n) => /^chromium-\d+$/.test(n)).sort().reverse()
     .map((n) => join(cache, n, 'chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing')).find((p) => existsSync(p)) ?? own;
 }
-const vite = await createServer({ server: { port: 0, host: '127.0.0.1', hmr: false, watch: null }, logLevel: 'error' });
-await vite.listen();
-const base = `http://127.0.0.1:${vite.httpServer.address().port}${vite.config.base}`;
+const own = opt('server', ''), each = opt('each', ''), tier = opt('tier', ''), turn = Number(opt('turn', 0));
+const built = opt('dist', '');
+const vite = own ? null : built ? await preview({ build: { outDir: resolve(built) }, preview: { port: 0, host: '127.0.0.1' }, logLevel: 'error' })
+  : await createServer({ server: { port: 0, host: '127.0.0.1', hmr: false, watch: null }, logLevel: 'error' });
+if (vite && !built) await vite.listen();
+const base = own || `http://127.0.0.1:${vite.httpServer.address().port}${vite.config.base}`;
+const LOCK = '/tmp/ignota-bench.lock';
+for (;;) { try { mkdirSync(LOCK); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
+let held = true;
+const release = () => { if (held) rmdirSync(LOCK); held = false; };
+process.on('exit', release);
+for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => process.exit(1));
+if (each) mkdirSync(each, { recursive: true });
 const browser = await chromium.launch({ executablePath: chromiumPath(), args: ['--enable-unsafe-webgpu', '--enable-gpu', '--use-angle=metal', '--ignore-gpu-blocklist', '--headless=new', '--use-mock-keychain'] });
 try {
   const shots = views.map((v) => { const [seed, zoom = '1', at = '0.5,0.5'] = v.split(':'); return { seed, zoom: Number(zoom), at: at.split(',').map(Number), v }; });
@@ -38,9 +50,16 @@ try {
     while (next < shots.length) {
       const s = shots[next++];
       await page.goto('about:blank');
-      await page.goto(`${base}${args.includes('--webgl') ? '?webgl' : ''}#${s.seed}`, { waitUntil: 'commit' });
+      await page.goto(`${base}?${args.includes('--webgl') ? 'webgl&' : ''}${tier ? `tier=${tier}` : ''}#${s.seed}`, { waitUntil: 'commit' });
       await page.waitForSelector('#genesis', { state: 'detached', timeout: 25000 }).catch(() => errors.push('loader never left'));
       const x = s.at[0] * width, y = s.at[1] * height;
+      if (turn) {
+        await page.mouse.move(width / 2, height / 2);
+        await page.mouse.down();
+        await page.mouse.move(width / 2 + turn, height / 2, { steps: 8 });
+        await page.mouse.up();
+        await page.waitForTimeout(700);
+      }
       if (s.zoom < 1) {
         await page.mouse.click(x, y);
         await page.waitForTimeout(200);
@@ -53,6 +72,7 @@ try {
       s.jpg = [];
       let past = 0;
       for (const t of times) { await page.waitForTimeout(t - past); past = t; s.jpg.push(await page.screenshot({ type: 'jpeg', quality: 92 })); }
+      if (each) s.jpg.forEach((j, i) => writeFileSync(join(each, `${s.v.replaceAll(/[:,]/g, '_')}${i ? `-${times[i]}` : ''}.jpg`), j));
       if (errors.length) console.log(s.v, [...new Set(errors)].join(' | ').slice(0, 900));
       errors.length = 0;
     }
@@ -74,5 +94,6 @@ try {
   writeFileSync(out, Buffer.from(url.split(',')[1], 'base64'));
 } finally {
   await browser.close();
-  await vite.close();
+  release();
+  await vite?.close();
 }

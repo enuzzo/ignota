@@ -22,6 +22,7 @@ import { papillaGeometry, stigma } from './stigma';
 import { corolla, rosetteGeometry, type Corolla, type Rosette } from './anemone';
 import { dress, lightOf, PLACES, type PlaceName } from './terra/places';
 import { buildCarpet, type CarpetOptions, type Root } from './carpet';
+import { cushions } from '../render/terrain';
 import type { Sheet } from './clash';
 import { flora, floraMaterials } from './materials';
 import { channel, filament, seamNormals, sheetPoint, slab, smoothLathe, smoothTube, type SlabShape } from './shapes';
@@ -204,7 +205,7 @@ function settle(name: PlaceName, sun: number, pool = 0): CarpetOptions {
   });
   dress(place);
   flora.pool.value = pool;
-  return { shoots: 12000, reach: 1.9, height: 0.045, stones: 30, grit: 400, setae: 16, ...place.carpet, ...(place.carpet.shoots !== undefined ? { shoots: place.carpet.shoots * 2 } : {}) };
+  return { shoots: 12000, reach: 1.9, height: 0.06, stones: 30, grit: 400, setae: 16, ...place.carpet, ...(place.carpet.shoots !== undefined ? { shoots: place.carpet.shoots * 2 } : {}) };
 }
 
 /** Turns the family's photographed flesh colours by `degrees` round the grey axis. */
@@ -569,7 +570,7 @@ function lanterns(rand: Rand, genome: Genome): Built {
   // Teal moss, the heart's glow pooled warm on it (owner, soil review); the leaves stay cold blue above it.
   ground({ moss: oklch(0.56, 0.11, 165), moss2: oklch(0.46, 0.09, 180), stone: oklch(0.42, 0.015, 250), seta: oklch(0.45, 0.08, 190), pool: 1.6, poolReach: 0.45 });
   const home = pick(rand(17, 200), [null, 'night', 'rain', 'glade', 'cave', 'dawn', 'overcast', 'birch'] as const);
-  const carpet = home ? settle(home, rand(18, 200) - 0.5, home === 'cave' || home === 'night' ? 1.2 : 0.2) : { shoots: 30000, reach: 2, height: 0.045, stones: 30, grit: 400, setae: 28 };
+  const carpet = home ? settle(home, rand(18, 200) - 0.5, home === 'cave' || home === 'night' ? 1.2 : 0.2) : { shoots: 30000, reach: 2, height: 0.06, stones: 30, grit: 400, setae: 28 };
   return {
     tally: [stamenCount], parts, focus, still: [still(mergeGeometries(stems), mats.wax)], outline, palette, roots, carpet };
 }
@@ -1136,6 +1137,8 @@ export function buildGarden(genome: Genome, family: FloraFamily): Creature {
   const bounds = new Box3().setFromPoints(built.outline);
   const middle = bounds.getCenter(new Vector3());
   space.position.copy(middle).negate();
+  cushions.x = middle.x;
+  cushions.z = middle.z;
   bounds.translate(middle.clone().negate());
   const outline = built.outline.map((p) => p.clone().sub(middle));
   const extent = bounds.getSize(new Vector3());

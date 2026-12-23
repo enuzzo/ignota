@@ -40,9 +40,9 @@ export const crystal: Builder = (s) => {
   };
   const living: Dye = (ink, _u, v) => {
     // Alive below, mineral above: green shows through the glass and fades out.
-    const k = ease(0.7, 0.0, v), ring = ease(0.75, 0.98, Math.sin(v * lines) * 0.5 + 0.5);
+    const k = ease(0.7, 0.0, v), ring = 0.35 * ease(0.75, 0.98, Math.sin(v * lines) * 0.5 + 0.5) + 0.65 * ease(0.8, 1, Math.sin(v * lines * 3.7 + 1.3 * Math.sin(v * 11)) * 0.5 + 0.5);
     ink.colour.lerp(core, 0.85 * k).lerp(edge, 0.4 * ring);
-    ink.glow = lerp(ink.glow, 9.3, 0.7 * k + 0.25 * ring);
+    ink.glow = lerp(ink.glow, 9.62, 0.7 * k + 0.25 * ring);
   };
 
   const crust = (w: Weave, R: number, n: number) => {
@@ -67,7 +67,7 @@ export const crystal: Builder = (s) => {
           const shape = (t: number) => habit === 'panes' ? wide * (0.35 + 0.65 * Math.sin(Math.PI * clamp01(0.08 + 0.72 * t))) * (t > 0.94 ? Math.sqrt(clamp01((1.002 - t) / 0.06)) : 1) : wide * (broken ? 1 : Math.sqrt(clamp01((1.002 - t) * 3.5)));
           const cutPts = broken ? [0, 0.35, 0.7, 1].map((t) => along(pts, t * cutAt, new Vector3())) : pts;
           // Two sheets meet at sharp edges: the front one ridged, the back flat.
-          for (const e of [1, -1]) blade(w, cutPts, face.clone().multiplyScalar(e), shape, { columns: habit === 'panes' ? 14 : 6, rows: 44, cup: () => (habit === 'panes' ? 0.1 : -0.5), margin: (u, t) => 1 + 0.05 * Math.sin(t * lines * 1.5) + (habit === 'panes' ? 0.12 * wob(t * 9, u * 2, i) : 0) + (broken && t > 0.93 ? 0.25 * wob(t * 80, u * 4, i) : 0), dye: (ink, u, v, p) => { living(ink, u, v * cutAt, p); ink.colour.lerp(edge, 0.7 * ease(0.8, 1, Math.abs(u * 2 - 1))); if (habit === 'panes') { const vein = Math.exp(-(((u - 0.5) * 22) ** 2)); ink.colour.lerp(core, 0.7 * vein); ink.glow = lerp(ink.glow, 9.1, vein); } } });
+          for (const e of [1, -1]) blade(w, habit === 'panes' ? cutPts : Array.from({ length: 15 }, (_, q) => along(cutPts, q / 14, new Vector3()).addScaledVector(face, e * 0.42 * shape(q / 14) * Math.sqrt(clamp01((1.002 - q / 14) * 12)))), face.clone().multiplyScalar(e), shape, { columns: habit === 'panes' ? 14 : 6, rows: 44, cup: () => (habit === 'panes' ? 0.1 : -0.42), margin: (u, t) => 1 + 0.05 * Math.sin(t * lines * 1.5) + (habit === 'panes' ? 0.12 * wob(t * 9, u * 2, i) : 0) + (broken && t > 0.93 ? 0.25 * wob(t * 80, u * 4, i) : 0), dye: (ink, u, v, p) => { living(ink, u, v * cutAt, p); ink.colour.lerp(edge, 0.7 * ease(0.8, 1, Math.abs(u * 2 - 1))); if (habit === 'panes') { const vein = Math.exp(-(((u - 0.5) * 22) ** 2)); ink.colour.lerp(core, 0.7 * vein); ink.glow = lerp(ink.glow, 9.1, vein); } } });
         }
       } else if (habit === 'prisms') {
         const stout = s.pick('stout', [0.6, 1, 1.7]), open = s.pick('open', [0.35, 1, 1.9]), sides = s.pick('sides', [6, 6, 4, 8]);

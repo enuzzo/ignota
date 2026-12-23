@@ -30,6 +30,7 @@ export const orchid: Builder = (s) => {
   const { habit, spray, n } = orchidCount(s);
   const lip = s.pick('lip', ['bee', 'slipper', 'comb', 'bee', 'spider'] as const);
   const wide = s.range('wide', 0.3, 0.62), long = s.range('long', 0.8, 1.35), curl = s.range('curl', -0.5, 0.9), tail = s.chance('tail', 0.35) ? s.range('tailL', 0.5, 1.3) : 0;
+  const frill = s.range('frill', 0.12, 0.34);
   const petals = s.pick('petals', ['horns', 'wings', 'threads', 'wings'] as const);
   const blooms: Bloom[] = [];
   const stems: { points: Vector3[]; r: number }[] = [];
@@ -90,9 +91,11 @@ export const orchid: Builder = (s) => {
       });
       const tone = dead ? brown : sepal;
       w.set({ colour: tone, layer: dead ? 'paper' : 'vein', repeat: z * 1.1, grain: 0.7, gloss: dead ? 0.1 : 0.42, fuzz: 0.3, thick: 0.009, worn: dead ? 0.62 : s.chance('eaten', 0.1, b.i * 7 + salt) ? 0.48 : 0, glow: 0, swell: 0, phase, sway: 0.012, breath: 0.6, shy: 0.8, bone: -1, pace: 1 });
-      blade(w, pts, F, (t) => z * wd * (kind === 'thread' ? 0.12 + 0.12 * (1 - t) : Math.sin(Math.PI * clamp01(0.06 + 0.9 * t ** 0.8)) ** 0.75 * (tail && kind === 'sepal' ? Math.max(0.16, 1 - ease(0.45, 0.75, t)) : 1) + 0.02 * (1 - t)), {
-        columns: kind === 'thread' ? 4 : 14, rows: kind === 'thread' ? 14 : 22, cup: () => (dead ? 0.9 : 0.28), ruffle: kind === 'sepal' ? 0.1 : 0.05, waves: 5, salt,
-        dye: (ink, u, v) => { if (!dead) marks(ink, u * 2 - 1, v, salt); ink.thick = 0.007 + 0.012 * Math.exp(-(((u - 0.5) * 9) ** 2)); },
+      blade(w, pts, F, (t) => z * wd * (kind === 'thread' ? 0.12 + 0.12 * (1 - t) : Math.sin(Math.PI * clamp01(0.06 + 0.9 * t ** 0.8)) ** 0.75 * (tail && kind === 'sepal' ? Math.max(0.16, 1 - 0.9 * ease(0.36, 0.84, t)) : 1) + 0.02 * (1 - t)), {
+        columns: kind === 'thread' ? 4 : 14, rows: kind === 'thread' ? 14 : 22, cup: () => (dead ? 0.9 : 0.28), ruffle: kind === 'thread' ? 0.05 : frill, waves: 11, salt,
+        // A crimped hem, thin as wet paper.
+        margin: kind === 'thread' ? undefined : (e, v) => 1 + 0.12 * frill * Math.abs(e) * wob(v * 23 + e, v * 41, salt) * Math.sin(Math.PI * v),
+        dye: (ink, u, v) => { if (!dead) marks(ink, u * 2 - 1, v, salt); ink.thick = lerp(0.008, 0.0035, ease(0.55, 1, Math.abs(u * 2 - 1))) + 0.012 * Math.exp(-(((u - 0.5) * 9) ** 2)); },
       });
     };
     const reflex = curl;

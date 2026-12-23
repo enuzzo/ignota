@@ -101,7 +101,7 @@ export const plasmodium: Builder = (s) => {
       else if (seat === 'stump') {
         w.set({ colour: oklch(0.4, 0.05, 60), layer: 'bark', repeat: 0.5, grain: 1.1, gloss: 0.3, thick: 0.2 });
         w.turn(V(0, 0, 0), UP, [[stumpR * 1.2, -0.05], [stumpR * 1.02, 0.1], [stumpR, stumpH * 0.6], [stumpR * 0.99, stumpH], [stumpR * 0.9, stumpH + 0.012], [0.001, stumpH - 0.01]], { rows: 60, radial: 90, lump: (u, v) => 0.022 * Math.abs(Math.sin(u * TAU * 11 + Math.sin(v * 7))) - 0.02, dye: (ink, u, v) => { if (v > 0.78) ink.colour.lerp(oklch(0.55, 0.06, 70), 0.6 + 0.3 * Math.sin((1 - v) * 260 + wob(u * TAU, v, 2))); } });
-      } else { w.set({ colour: s.pick('rock', [oklch(0.46, 0.015, 250), oklch(0.5, 0.035, 60), oklch(0.36, 0.02, 150)]), layer: 'stone', repeat: 0.6, grain: 0.9, gloss: 0.25, thick: 0.3 }); stone(w, V(0, 0, 0), dome, rockSalt, 60); }
+      } else { w.set({ colour: s.pick('rock', [oklch(0.6, 0.015, 250), oklch(0.62, 0.035, 60), oklch(0.52, 0.02, 120)]), layer: 'stone', repeat: 0.6, grain: 0.9, gloss: 0.25, thick: 0.3 }); stone(w, V(0, 0, 0), dome, rockSalt, 60); }
       w.framed = true;
 
       // Veins: half sunk, swollen in turn by the pulse.
