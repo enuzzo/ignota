@@ -98,7 +98,7 @@ function matter({ dark, pale, band, glow, last, moment, at: seat }: Coil) {
   // Dust and a brown film lie in the furrows and where turn meets turn.
   const crease = smoothstep(-0.98, -0.35, across), low = smoothstep(0, 1, a.z);
   colour = mix(vec3(...dark).mul(0.6), colour, crease.mul(low.mul(0.6).add(0.4)).max(inner)).mul(outer.mul(crease.mul(0.35).add(0.65)).add(inner));
-  const deep = (g.w.mul(-3.4).exp() as N).mul((wave(g.x.mul(46).add(wide.g.mul(9))) as N).mul(0.16).add((wave(g.x.mul(171)) as N).mul(0.08)).add(0.86)), shade = a.w.mul(0.6).add(0.5);
+  const deep = (g.w.mul(-5.8).exp() as N).mul((wave(g.x.mul(46).add(wide.g.mul(9))) as N).mul(0.16).add((wave(g.x.mul(171)) as N).mul(0.08)).add(0.86)), shade = a.w.mul(0.6).add(0.5);
   const gleam = n.dot(normalize(eye.add(vec3(-0.27, 0.87, 0.41)))).max(0);
   const wet = gleam.pow(60).mul(0.35).add(gleam.pow(9).mul(0.12)).mul(bare.max(inner).mul(1.3).add(0.25)).mul(outer.mul(0.7).add(0.3));
   mat.colorNode = illuminate(colour.mul(shade).mul(mix(float(1), deep, inner)), n, true).add(illuminate(vec3(0.95, 0.9, 0.82), n, true).mul(wet));
