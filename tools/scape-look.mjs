@@ -1,5 +1,6 @@
 // Photograph sketches, or the tanks of a published site, all from the same camera.
 //   node tools/scape-look.mjs local <folder> <id,id,...> [--webgl] [--phone] [--close x,y,z,span] [--light 0]
+//   --hours adds evening and night, <id>-eve and <id>-night, from the same page.
 //   <id>@<label>/x/y/z/span photographs one place of a tank from near.
 //   node tools/scape-look.mjs https://enuzzo.github.io/ignota/ <folder> iwagumi,iwagumi:a --live
 // 'local' serves this checkout itself and closes it at the end. Waits for the GPU lock, takes it, gives it back.
@@ -55,6 +56,13 @@ try {
           await wait(250);
         }
         await page.screenshot({ path: join(folder, name.replace(':', '-') + (shot ? '-' + shot : '') + value('tag', '') + '.png') });
+        // The other two hours, without building the tank again.
+        if (flag('hours')) for (const [hour, tag] of [[1, '-eve'], [2, '-night']]) {
+          await page.evaluate((h) => { window.__sketch.illuminate(h); window.__sketch.steps = 69; }, hour);
+          await page.waitForFunction(() => window.__sketch.steps < -4, null, { timeout: 40000 });
+          await wait(250);
+          await page.screenshot({ path: join(folder, name + tag + '.png') });
+        }
         console.log(id, ((Date.now() - t) / 1000).toFixed(1) + 's', live ? '' : await page.evaluate(() => `${window.__sketch.backend()} built ${window.__sketch.built.toFixed(0)}ms`), errors.length ? errors.slice(0, 2).join(' | ').slice(0, 900) : 'ok');
       } catch (e) { errors.push(e); console.log(id, 'FAILED', String(e).slice(0, 300), errors.slice(0, 2).join(' | ').slice(0, 900)); }
       failed += errors.length;

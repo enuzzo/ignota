@@ -41,6 +41,19 @@ export const collection = [
   { id: 'leuke', name: 'Leuke', kind: 'ignota', scape: 'leuke', ready: false },
   { id: 'antheia', name: 'Antheia', kind: 'ignota', scape: 'antheia', ready: false },
   { id: 'amalthea', name: 'Amalthea', kind: 'ignota', scape: 'amalthea', ready: false },
+  { id: 'urania', name: 'Urania', kind: 'ignota', scape: 'urania', ready: false },
+  { id: 'arachne', name: 'Arachne', kind: 'ignota', scape: 'arachne', ready: false },
+  { id: 'euterpe', name: 'Euterpe', kind: 'ignota', scape: 'euterpe', ready: false },
+  { id: 'hestia', name: 'Hestia', kind: 'ignota', scape: 'hestia', ready: false },
+  { id: 'hyale', name: 'Hyale', kind: 'ignota', scape: 'hyale', ready: false },
+  { id: 'themis', name: 'Themis', kind: 'ignota', scape: 'themis', ready: false },
+  { id: 'gorgo', name: 'Gorgo', kind: 'ignota', scape: 'gorgo', ready: false },
+  { id: 'nemus', name: 'Nemus', kind: 'sea', scape: 'nemus', ready: false },
+  { id: 'conca', name: 'Conca', kind: 'sea', scape: 'conca', ready: false },
+  { id: 'copia', name: 'Copia', kind: 'sea', scape: 'copia', ready: false },
+  { id: 'turres', name: 'Turres', kind: 'sea', scape: 'turres', ready: false },
+  { id: 'aurea', name: 'Aurea', kind: 'sea', scape: 'aurea', ready: false },
+  { id: 'tapete', name: 'Tapete', kind: 'sea', scape: 'tapete', ready: false },
 ] as const satisfies readonly (Entry & { ready: boolean })[];
 export type TankId = (typeof collection)[number]['id'];
 

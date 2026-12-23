@@ -17,6 +17,19 @@ const tanks: Record<TankId, () => Promise<{ scape: Scape }>> = {
   leuke: () => import('./tanks/leuke'),
   antheia: () => import('./tanks/antheia'),
   amalthea: () => import('./tanks/amalthea'),
+  urania: () => import('./tanks/urania'),
+  arachne: () => import('./tanks/arachne'),
+  euterpe: () => import('./tanks/euterpe'),
+  hestia: () => import('./tanks/hestia'),
+  hyale: () => import('./tanks/hyale'),
+  themis: () => import('./tanks/themis'),
+  gorgo: () => import('./tanks/gorgo'),
+  nemus: () => import('./tanks/nemus'),
+  conca: () => import('./tanks/conca'),
+  copia: () => import('./tanks/copia'),
+  turres: () => import('./tanks/turres'),
+  aurea: () => import('./tanks/aurea'),
+  tapete: () => import('./tanks/tapete'),
 };
 /** The builders come with the first tank that needs them. Nothing of this is in the first load. */
 export async function openTank(id: TankId) {

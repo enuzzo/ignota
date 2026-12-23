@@ -11,7 +11,7 @@ import { dusk, ring, type Pulse } from './pulse';
 import type { RGB } from './water';
 
 /** The small life that covers a floor. Each habit is a form of its own, never a colour of another one. */
-export type Habit = 'lash' | 'bead' | 'cup' | 'parasol' | 'club' | 'plume' | 'crozier' | 'needles' | 'bract' | 'tube';
+export type Habit = 'lash' | 'bead' | 'cup' | 'parasol' | 'club' | 'plume' | 'crozier' | 'needles' | 'bract' | 'tube' | 'globe' | 'flute' | 'star' | 'bell' | 'coil';
 export interface Sward {
   habit: Habit;
   count: number;
@@ -67,6 +67,12 @@ class Form {
     }
     return this;
   }
+  /** What was drawn since `first` is moved aside and stretched: one of a cluster. */
+  shift(first: number, x: number, y: number, z: number, tall = 1) {
+    for (let i = first; i < this.count; i++) { this.at[i * 3] += x; this.at[i * 3 + 1] = this.at[i * 3 + 1] * tall + y; this.at[i * 3 + 2] += z; }
+    return this;
+  }
+  get count() { return this.at.length / 3; }
   /** Everything above `from` leans over: a mouth that is seen from the side as well. */
   tip(slope: number, from: number) {
     for (let i = 0; i < this.at.length; i += 3) { const y = this.at[i + 1], k = step(from, 1, y); this.at[i + 1] = y - k * (this.at[i] * slope + 0.5 * slope * slope); this.at[i] += k * slope * 0.8 * (y - from); }
@@ -96,6 +102,28 @@ function form(habit: Habit, near: boolean): BufferGeometry {
     for (let i = 1; i <= n; i++) for (const side of [-1, 1]) { const t = 0.14 + 0.84 * (i / n), y = t * (1 - 0.1 * t), z = 0.5 * t * t, l = sin(PI * (0.12 + 0.86 * t)) ** 0.7, w = 0.62 / n; const a = f.point(0, y - w * 0.5, z, 0.1, t * 0.4), b = f.point(0, y + w * 0.6, z, 0.1, t * 0.4), c = f.point(side * l, y + 0.2 * l, z + 0.16 * l, 1, 1); if (side > 0) f.face(a, c, b); else f.face(a, b, c); }
   } else if (habit === 'crozier') f.stem(near ? 44 : 32, near ? 6 : 3, (t) => { const u = max(0, (t - 0.4) / 0.6), r = 0.27 * (1 - 0.83 * u), a = u * 3.6 * PI; return t < 0.4 ? [0.085 - 0.03 * t, (t / 0.4) * 0.73, 0.1 * sin(t * 2.5 * PI), 0, t] : [0.073 * (1 - 0.55 * u) + 0.05 * step(0.93, 1, u), 0.73 + r * sin(a), 1.9 * (0.27 - r * cos(a)), u ** 1.5, 0.3 + 0.7 * u]; });
   else if (habit === 'needles') { const n = near ? 11 : 7; for (let i = 0; i < n; i++) { const a = i * 2.4, tilt = 0.18 + 1.05 * Math.sqrt(i / n), l = 1 - 0.35 * (i / n), c = cos(a) * sin(tilt), d = sin(a) * sin(tilt), w = 0.045; const p = f.point(-sin(a) * w, 0, cos(a) * w, 0, 0.1), q = f.point(sin(a) * w, 0, -cos(a) * w, 0, 0.1), e = f.point(c * l, cos(tilt) * l, d * l, 1, 1); f.face(p, q, e); } }
+  else if (habit === 'globe') {
+    // A cage of glass thread on a thread, with something alive in the middle.
+    f.strip(2, (t) => [0.05, t * 0.5, 0, 0.1, t * 0.4]);
+    const n = near ? 9 : 6, m = near ? 9 : 5, w = near ? 0.05 : 0.085;
+    for (let k = 0; k < n; k++) { const a = (k / n) * PI, from = f.count; for (let j = 0; j <= 2 * m; j++) { const b = (j / m) * PI, r = sin(b), y = 0.74 - 0.26 * cos(b); f.point(cos(a) * r - sin(a) * w, y, sin(a) * r + cos(a) * w, 0.55, 1); f.point(cos(a) * r + sin(a) * w, y, sin(a) * r - cos(a) * w, 0.55, 1); if (j) { const c = from + j * 2 - 2; f.face(c, c + 1, c + 2); f.face(c + 1, c + 3, c + 2); } } }
+    f.lathe([[0.02, 0.66, 1, 0.7], [0.3, 0.74, 1, 0.8], [0.02, 0.82, 1, 0.7]], near ? 7 : 4);
+  } else if (habit === 'flute') {
+    // Pipes of an organ that somebody cut to length.
+    const pipes = [[0, 0, 1], [0.62, 0.2, 0.74], [-0.5, 0.42, 0.86], [0.12, -0.6, 0.6], [-0.62, -0.28, 0.46]];
+    for (const [x, z, tall] of near ? pipes : pipes.slice(0, 4)) { const from = f.count; f.lathe([[0.2, 0, 0, 0], [0.25, 0.5, 0.05, 0.35], [0.31, 0.97, 0.4, 0.85], [0.33, 1, 1, 1], [0.2, 0.95, 0.5, 0.2], [0.05, 0.75, 0.2, 0]].slice(0, near ? 6 : 5) as [number, number, number, number][], near ? 9 : 5).shift(from, x, 0, z, tall); }
+  } else if (habit === 'star') {
+    // An open flower of narrow plates, its face to the light.
+    f.strip(near ? 3 : 1, (t) => [0.06, t * 0.8, 0, 0, t * 0.3]);
+    const n = near ? 8 : 6;
+    for (const [reach, lift, turn] of near ? [[1, 0.14, 0], [0.62, 0.26, 0.39]] : [[1, 0.17, 0]]) for (let k = 0; k < n; k++) { const a = (k / n) * 2 * PI + turn, c = cos(a), d = sin(a), w = 0.24 * reach; const p = f.point(0, 0.78, 0, 1, 0.5), l = f.point(c * 0.5 * reach - d * w, 0.78 + lift, d * 0.5 * reach + c * w, 0.35, 0.8), r = f.point(c * 0.5 * reach + d * w, 0.78 + lift, d * 0.5 * reach - c * w, 0.35, 0.8), e = f.point(c * reach, 0.8 + lift * 0.9, d * reach, 0.9, 1); f.face(p, l, r); f.face(l, e, r); }
+    f.tip(0.35, 0.4);
+  } else if (habit === 'bell') {
+    // A stem that bows under its own bells.
+    const arc = (t: number): [number, number] => [sin(t * 2.1) * 0.98, 1.9 * t ** 2.4];
+    f.strip(near ? 10 : 5, (t) => [0.05 * (1 - 0.6 * t), arc(t)[0], arc(t)[1], 0, 0.2 + 0.2 * t]);
+    for (let k = 0; k < (near ? 6 : 4); k++) { const t = 0.42 + (0.56 * k) / (near ? 5 : 3), [y, z] = arc(t), from = f.count, q = 0.36 - 0.12 * k / 5; f.lathe([[0.03, 0, 0.1, 0.6], [0.6 * q, -0.045, 0.3, 0.8], [q, -0.14, 1, 1]], near ? 8 : 4).shift(from, 0.12 * (k % 2 ? 1 : -1), y, z); }
+  } else if (habit === 'coil') f.stem(near ? 26 : 13, near ? 6 : 3, (t) => [0.3 * (1 - t) ** 0.8 + 0.045 + 0.06 * step(0.9, 0.97, t) * (1 - step(0.97, 1, t)), t * (1 - 0.12 * t * t), 1.5 * t * sin(t * 7.2), 0.15 * t + 0.85 * step(0.55, 0.95, t), t]);
   else { // bract: a wavy bowl that lies half open, as a lichen or a plate of bark
     const n = near ? 10 : 6, m = near ? 3 : 2, from = 0;
     for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) { const t = j / m, a = (i / n - 0.5) * 4.6, r = t * (1 + 0.14 * sin(i * 2.3)); f.point(r * sin(a), 0.12 + 0.88 * t ** 1.6 * (0.62 + 0.38 * cos(a)) + 0.1 * t * sin(i * 1.9), r * cos(a) * 0.8, step(0.6, 1, t), t); }

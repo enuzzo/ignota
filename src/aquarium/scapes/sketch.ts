@@ -24,9 +24,7 @@ import { fill } from './water';
 
 /** One sketch, alone on a page: ?id=<tank>. The clock is stepped by the photograph tool. */
 const query = new URLSearchParams(location.search);
-const known = collection.find((t) => t.id === query.get('id'));
-// Ideas that nobody has chosen yet live beside the collection, never in it.
-const scape = known ? (await openTank(known.id)).scape : (await import('./sketches-ignota')).ignota.find((s) => s.id === query.get('id'))!;
+const { scape } = await openTank(collection.find((t) => t.id === query.get('id'))!.id);
 const seed = 4821, distance = Number(query.get('distance') ?? 42);
 document.title = scape.name;
 await renderer.init();
@@ -49,9 +47,12 @@ const flow = pump(nature, kit.sea);
 const food = feeder(seed, nature.terrain, flow.at);
 const school = stream(seed, 'rummy', nature.terrain, nature.front, undefined, [], scape.people ?? {}, warm, food);
 await skinsReady();
-const [bright, tint] = scape.water.lighting[Number(query.get('light') ?? 0)];
-lamp.value.copy(bright);
-sea.value.copy(tint);
+const illuminate = (hour: number) => {
+  const [bright, tint] = scape.water.lighting[hour];
+  lamp.value.copy(bright);
+  sea.value.copy(tint);
+};
+illuminate(Number(query.get('light') ?? 0));
 const expose = causticProjector(renderer, slopeField);
 expose('high');
 const large: Animal[] = [], reflect = glass(large, distance, layout, rear);
@@ -77,7 +78,7 @@ size();
 addEventListener('resize', size);
 nature.quality('high');
 const count = school.fish.length;
-const state = { steps: Number(query.get('steps') ?? 1e9), built: performance.now() - t0, backend: () => (isWebGPU() ? 'webgpu' : 'webgl2'), view, triangles: () => renderer.info.render.triangles, calls: () => renderer.info.render.drawCalls };
+const state = { illuminate, steps: Number(query.get('steps') ?? 1e9), built: performance.now() - t0, backend: () => (isWebGPU() ? 'webgpu' : 'webgl2'), view, triangles: () => renderer.info.render.triangles, calls: () => renderer.info.render.drawCalls };
 let first = true, sick = false;
 function frame() {
   if (state.steps-- > 0) {

@@ -72,6 +72,8 @@ export const scape: Scape = {
     kit.sward({ habit: 'parasol', count: 520, key: 9312, where: (x, z) => 0.6 * step(-0.9, -1.7, z) * step(0.3, 0.6, way(x, z)) * step(0.42, 0.62, wide(x * 1.4, z)), height: (x) => 0.5 + 0.8 * max(0, noise(x * 1.2, 8)), width: 0.17, low: [0.06, 0.08, 0.11], high: [0.42, 0.5, 0.62], glow: [0.3, 1.1, 1.5], day: 0.6, pulse, soft: 0.6 });
     kit.sward({ habit: 'needles', count: 2600, key: 9313, climb: true, where: (x, z) => 0.5 * step(0.5, 0.72, wide(x * 1.7, z * 1.6 + 5)) * step(-0.05, 0.1, way(x, z)), height: () => 0.13, width: 0.95, low: [0.3, 0.32, 0.36], high: [0.9, 0.93, 0.97], soft: 0 });
     ([[1003097, -1.55, -0.35, 3.75, 0.3], [1000710, -2.8, 0.35, 0.95, 0.5], [1000343, -0.95, 1.05, 0.5, 0.7], [1000185, -3.5, 0.55, 0.4, 0.6], [1000343, 2.85, 0.45, 0.36, 0.6], [1000130, -0.1, 0.1, 0.6, 0.5]] as number[][]).forEach(([seed, x, z, size, glow], i) => kit.settlers.push({ seed, x, z, size, turn: i * 1.4, glow }));
+    // Three of a middle size, slow and soft: one near the glass, one over the far slope, one by the crown.
+    kit.swimmers.push([1003046, 'feather', 1.75, 2.35, 1.05, 0.55, 0.7], [1009591, 'oar', 1.35, 4.2, -0.5, -0.3, 0.7], [2000000011, 'feather', 1.15, -4.35, 0.35, 0.35, 0.8]);
     kit.swimmers.push(...Array.from({ length: 11 }, (_, i) => { const q = (k: number) => unitAt(8900 + i, k); return [i % 3 ? 1000101 : 1000493, 'oar', 0.26 + 0.2 * q(0), 0.8 + 4.2 * q(1), -0.6 + 2.2 * q(2), -1 + 1.8 * q(3), 0.5] as [number, 'oar', number, number, number, number, number]; }));
   },
 };
