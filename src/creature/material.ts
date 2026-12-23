@@ -1,9 +1,10 @@
 import { touchLight, veilFold } from '../motion/veil';
-import { Color, DoubleSide } from 'three/webgpu';
-import { FleshMaterial } from './flesh';
-import { Fn, If, abs, attribute, cameraPosition, cos, cross, dot, float, normalView, positionViewDirection, fwidth, length, max, min, mix, modelWorldMatrixInverse, mx_noise_float, normalLocal, normalize, positionGeometry, select, sin, smoothstep, uniform, varying, vec3, vec4, vertexStage } from 'three/tsl';
+import { Color, DoubleSide, MeshBasicNodeMaterial, Vector3 } from 'three/webgpu';
+import { FleshMaterial, girth } from './flesh';
+import { Fn, If, abs, attribute, cameraPosition, cameraViewMatrix, normalWorld, positionWorld, reflect, cos, cross, dot, exp, float, normalView, positionViewDirection, fwidth, length, max, min, mix, modelWorldMatrixInverse, mx_noise_float, normalLocal, normalize, positionGeometry, select, sin, smoothstep, uniform, varying, vec3, vec4, vertexStage } from 'three/tsl';
 import { leopardAt, livery, liveryAt, pigment, setLivery, wear } from './livery';
 import { bend, crest, hollow, micro, pool, relief, setMicroPattern, slopeToView } from './micro';
+import { colourCells } from './cells';
 import { photophoreLight, setPhotophores } from './photophores';
 import { crestTone, curlerCoat, mottled } from './curlerCoat';
 import { azimuth, bodyPoint, curlPoint, elementPoint, sway } from '../motion/sway';
@@ -105,7 +106,7 @@ export const pixel = (p: N): N => length(fwidth(p)).mul(livery.shape.x).mul(1.2)
 export const drift = (p: N): N => mx_noise_float(p.mul(1.6)).mul(0.65).add(mx_noise_float(p.mul(3.7)).mul(0.35));
 
 export function flesh(): FleshMaterial {
-  const material = new FleshMaterial();
+  const material = new FleshMaterial().letThrough();
   // Matte, like silicone or living tissue out of the water: a gloss reads as plastic.
   // The wet gene only adds a thin, soft coat.
   material.clearcoatNode = (look.wet as N).mul(0.12);
@@ -132,6 +133,7 @@ export function skin(material: FleshMaterial, r: N, toRest: (slope: N) => N, fil
   material.normalNode = bend(slope);
   material.clearcoatNormalNode = bend(slope, 0.33);
   const cav = hollow(r.x), top = crest(r.x);
+  material.colorNode = layered(material.colorNode as N, girth(material.radiusNode as N));
   material.colorNode = pool(material.colorNode as N, cav);
   material.colorNode = mix(material.colorNode as N, (material.colorNode as N).mul(1.07).add(0.012), top.mul(0.6));
   material.roughnessNode = (material.roughnessNode as N).add(cav.mul(0.09)).sub(top.mul(0.07));
@@ -149,6 +151,13 @@ export function skin(material: FleshMaterial, r: N, toRest: (slope: N) => N, fil
   material.sheenNode = vec3(0.08).mul(underwater(water.sheen));
   material.glowNode = (material.glowNode as N).mul(underwater(water.glow));
 }
+
+/**
+ * Flesh is a clear skin over dense tissue. Looking straight in, the eye goes through the whole
+ * girth and the colour is deep and warm; at the outline it crosses only the skin, pale and clear.
+ */
+export const layered = (colour: N, dense: N): N =>
+  mix(colour.mul(1.1).add((livery.pale as N).mul(0.07)), colour.max(0.0001).pow(vec3(1.16)).mul(mix(vec3(1), (look.inner as N).mul(0.9).add(0.55), 0.3)), dense);
 
 /** Where the wet film lies thickest (0..1): a slow field over the animal, drying in patches. */
 export const filmAt = (slow: N): N => smoothstep(-0.35, 0.45, slow);
@@ -190,8 +199,28 @@ function coatSkin(material: FleshMaterial, params: N, own: N, grad: N, root: N) 
   skin(material, r.mul(float(1).sub(smoothstep(3.5, 3.9, own.x))), (g) => b1.mul(g.x).add(axis.mul(g.y)).add(b2.mul(g.z)), filmAt(drift(root)));
 }
 
+/** The soft box, from the subject (render/stage.ts), and two axes across it. */
+const BOX = new Vector3(-4.5, 6.2, 3.2).normalize(), BOX_X = new Vector3(0, 1, 0).cross(BOX).normalize(), BOX_Y = BOX.clone().cross(BOX_X);
+const v3 = (v: Vector3): N => vec3(v.x, v.y, v.z);
+/**
+ * What the cornea mirrors: the soft box as a small bright window and, fainter, the lit water above.
+ * The blurred environment has neither sharp enough, and without them an eye does not look back.
+ */
+const catchlight = (): N => {
+  const ray = reflect((positionWorld as N).sub(cameraPosition).normalize(), normalWorld) as N;
+  const x = abs(dot(ray, v3(BOX_X))), y = abs(dot(ray, v3(BOX_Y))), front = smoothstep(0.2, 0.4, dot(ray, v3(BOX)));
+  const box = float(1).sub(smoothstep(0.23, 0.31, x)).mul(float(1).sub(smoothstep(0.17, 0.25, y))).mul(front);
+  const above = smoothstep(0.55, 1, ray.y).mul(0.05);
+  return vec3(1, 0.97, 0.92).mul(box.mul(3.2)).add(vec3(0.5, 0.8, 1).mul(above));
+};
+/** The iris lies in the hollow behind the cornea: light that enters on one side gathers on the other. */
+const eyeDepth = (): N => {
+  const from = (cameraViewMatrix as N).mul(vec4(v3(BOX), 0)).xy as N;
+  return smoothstep(-0.55, 0.75, dot((normalView as N).xy, from).negate()).mul(1.25).add(0.5);
+};
+
 /** Material of the body. Geometry attributes: `centre`, `along`, `part` (freedom, thickness). */
-export function bodyMaterial(form: 'body' | 'curler' = 'body'): FleshMaterial {
+export function bodyMaterial(form: 'body' | 'curler' | 'glass' = 'body'): FleshMaterial {
   const curler = form === 'curler';
   const material = flesh();
   const along = attribute('along', 'vec2') as N;
@@ -239,14 +268,27 @@ export function bodyMaterial(form: 'body' | 'curler' = 'body'): FleshMaterial {
   const faceTint = face.mul(smoothstep(-0.5, 0.45, up)).mul(float(1).sub(smoothstep(0.45, 0.84, up)));
   material.colorNode = mix(material.colorNode as N, throat, faceTint.mul(0.53).mul(float(1).sub(masks.x)));
   material.colorNode = seeThrough(material.colorNode as N, max(pigment(masks), faceTint));
+  const pixelHere = length(fwidth(positionGeometry)) as N;
+  const cell = colourCells(positionGeometry, pixelHere, slow.mul(0.9).add(0.42).clamp(0, 1));
+  material.colorNode = mix(material.colorNode as N, mix(look.mark as N, look.inner as N, 0.35).mul(0.55), cell.x.mul(0.5));
   // The body's rest space is the model's own: its slope needs no turning. Under a dense patch
   // of pigment the relief lies lower: the pigment and the skin it sits in are one surface.
   // Clear tissue is smooth: its relief fades with it, so it reads as a membrane, not a hide.
   const flat = float(1).sub(pigment(masks).mul(0.45)).mul(float(1).sub((look.clear as N).mul(1.1)).max(0.15));
   skin(material, relief(positionGeometry, length(fwidth(positionGeometry)), float(1)).mul(vec4(flat, flat, flat, flat)), (g) => g, filmAt(slow));
   // A gut or a lantern seen through the flesh: unclamped, so out of focus it opens into a disc.
-  material.emissiveNode = (look.lit as N).mul(curler ? 0 : aux.x).add(photophoreLight(positionGeometry, length(fwidth(positionGeometry))))
-    .add(frosted(worn, edge)).add((look.inner as N).mul(belly.mul(0.18)));
+  // In a glass body the gut is a spindle of its own along the axis: the sight line meets it only
+  // where it passes near enough to the middle, and it is thickest there.
+  const facing = abs(dot(normalView, positionViewDirection)) as N;
+  const organ = form === 'glass' ? smoothstep(0, 0.34, aux.x.mul(0.62).sub(float(1).sub(facing.mul(facing)))).mul(slow.mul(0.5).add(1)) as N : aux.x;
+  if (form === 'glass') {
+    material.transparent = true;
+    material.glassy = true;
+    const depth = float(0.34).add(pigment(masks).mul(0.9)).add(organ.mul(1.6)).add(cell.x.mul(1.2)) as N;
+    material.opacityNode = float(1).sub(exp(depth.div(facing.max(0.14)).negate())).clamp(0.1, 1);
+  }
+  material.emissiveNode = (look.lit as N).mul(curler ? 0 : organ).add(photophoreLight(positionGeometry, length(fwidth(positionGeometry))))
+    .add(frosted(worn, edge)).add((look.inner as N).mul(belly.mul(0.18))).add(cell.yzw.mul(open.mul(0.16)));
   return material;
 }
 
@@ -426,12 +468,30 @@ export function coatMaterial(cilia = false): FleshMaterial {
   material.clearcoatNode = mix(material.clearcoatNode as N, float(0.53), eye);
   material.clearcoatRoughnessNode = mix(material.clearcoatRoughnessNode as N, float(0.085), eye);
   material.glowNode = (material.glowNode as N).mul(float(1).sub(eye));
+  material.colorNode = (material.colorNode as N).mul(mix(float(1), eyeDepth(), eye));
   // Light of their own: organs of tone 3 are lanterns in the accent colour, unclamped, so out
   // of focus they open into discs.
   const lantern = smoothstep(2.5, 3, own.x).mul(float(1).sub(eye));
   material.emissiveNode = (look.tip as N).mul(lantern).mul(smoothstep(0.55, 1, grad)).mul(2.4)
     .add(photophoreLight(organPoint(params), length(fwidth(organPoint(params)))).mul(float(1).sub(eye)))
-    .add(frosted(outside, smoothstep(0.4, 1, grad)).mul(float(1).sub(eye)));
+    .add(frosted(outside, smoothstep(0.4, 1, grad)).mul(float(1).sub(eye)))
+    .add(catchlight().mul(eye));
+  return material;
+}
+
+/** Every point of a sheet, folded. The motion is one definition for every frill (motion/veil.ts). */
+const pleated = () => Fn(() => {
+  const along = attribute('along', 'vec3') as N;
+  const { offset, normal } = veilFold(attribute('fold', 'vec4') as N, along.y, attribute('normal', 'vec3') as N, attribute('ftan', 'vec3') as N);
+  normalLocal.assign(normal);
+  return bodyPoint((positionGeometry as N).add(offset), along.x, attribute('centre', 'vec3'), (attribute('part', 'vec2') as N).x);
+})();
+
+/** Only the depth of the sheets, drawn once their colours have all blended: the lens focuses by it. */
+export function veilDepth(): MeshBasicNodeMaterial {
+  const material = new MeshBasicNodeMaterial({ side: DoubleSide, transparent: true, colorWrite: false });
+  material.forceSinglePass = true;
+  material.positionNode = pleated();
   return material;
 }
 
@@ -444,15 +504,8 @@ export function frillMaterial(form: 'veil' | 'curler' = 'veil'): FleshMaterial {
   const crest = form === 'curler';
   const material = flesh();
   material.side = DoubleSide;
-  const fold = attribute('fold', 'vec4') as N, T = attribute('ftan', 'vec3') as N, S = attribute('normal', 'vec3') as N;
   const along = attribute('along', 'vec3') as N, part = attribute('part', 'vec2') as N;
-  material.positionNode = Fn(() => {
-    // The motion of the sheet is one definition for every frill (motion/veil.ts).
-    const { offset, normal } = veilFold(fold, along.y, S, T);
-    const folded = (positionGeometry as N).add(offset);
-    normalLocal.assign(normal);
-    return bodyPoint(folded, along.x, attribute('centre', 'vec3'), part.x);
-  })();
+  material.positionNode = pleated();
   const slow = drift(positionGeometry);
   // The frill's free edge reads as a margin; lines run across it, round the creature's axis.
   const p = positionGeometry as N;
@@ -463,7 +516,7 @@ export function frillMaterial(form: 'veil' | 'curler' = 'veil'): FleshMaterial {
   // Opaque sheets pale towards the free edge, where they are thinnest. Clear veils go the other
   // way (reference 36): milky at the root, deepening to cobalt towards the tip, where the light
   // that crosses them has gone through more blue tissue.
-  const opaqueTone = mix(base, base.mul(1.12).add(0.03), along.y.mul(0.7));
+  const opaqueTone = mix(base.mul(0.82), base.mul(1.12).add(0.03), along.y);
   const clearTone = mix(mix(base, livery.pale as N, 0.55), mix(base, look.mark as N, 0.35), smoothstep(0.05, 0.8, along.y));
   material.colorNode = mix(opaqueTone, clearTone, min((look.clear as N).mul(2), 1)).mul(slow.mul(0.12).add(1));
   // Abyssal opaque sheets blush pink towards the free edge, over the last third (owner, sp. 4).
@@ -476,12 +529,20 @@ export function frillMaterial(form: 'veil' | 'curler' = 'veil'): FleshMaterial {
   const blade = smoothstep(5.5, 6, livery.kind);
   const across = mix(along.z, along.y.mul(0.48).add(along.z.mul(0.21)), blade);
   const rayPx = fwidth(across.mul(120));
-  const rays = sin(across.mul(120).add(mx_noise_float(p.mul(6)).mul(2))).mul(float(1).sub(smoothstep(0.8, 2.9, rayPx)));
+  const wander = mx_noise_float(p.mul(6)) as N;
+  const rays = sin(across.mul(120).add(wander.mul(2))).mul(float(1).sub(smoothstep(0.8, 2.9, rayPx)));
+  // The struts of the sheet: each leaves the root as one and forks in two on its way to the edge.
+  // They are thicker than the membrane between them, so they hold more light and more colour.
+  const strut = across.mul(11).add(wander.mul(0.22)), fork = smoothstep(0.3, 0.75, along.y).mul(0.25);
+  const off = abs(abs(strut.fract().sub(0.5)).sub(fork)) as N, strutPx = fwidth(strut) as N;
+  const wide = float(0.075).sub(along.y.mul(0.045));
+  const ribs = float(1).sub(smoothstep(wide.mul(0.3), wide.add(strutPx), off)).mul(float(1).sub(smoothstep(0.25, 0.6, strutPx))).mul(float(1).sub(blade)) as N;
   material.colorNode = (material.colorNode as N).mul(rays.mul(0.09).add(1));
+  material.colorNode = mix(material.colorNode as N, mix(base.mul(1.25), livery.pale as N, 0.3), ribs.mul(0.6));
   material.colorNode = seeThrough(material.colorNode as N, pigment(masks));
   material.roughnessNode = slow.mul(0.15).add(0.55);
-  material.radiusNode = part.y.mul(float(1).sub(along.y.mul(0.7)));
-  material.glowNode = along.y.mul(0.6).add(0.4).mul(look.translucency as N);
+  material.radiusNode = part.y.mul(float(1).sub(along.y.mul(0.7))).mul(ribs.mul(0.8).add(1));
+  material.glowNode = along.y.mul(0.6).add(0.4).mul(float(1).sub(ribs.mul(0.35))).mul(look.translucency as N);
   const open = attribute('shade', 'float') as N;
   material.aoNode = open;
   const film = float(1).sub((look.clear as N).mul(1.3)).max(0.1);
@@ -492,14 +553,21 @@ export function frillMaterial(form: 'veil' | 'curler' = 'veil'): FleshMaterial {
   const vein = rays.mul(0.5).add(0.5).pow(4).mul(root);
   const lip = smoothstep(0.97, 1, along.y);
   const filament = vein.mul(0.45).add(root.mul(0.16)).add(lip.mul(0.09)).mul(blade);
-  material.emissiveNode = photophoreLight(p, length(fwidth(p))).add(frosted(base, along.y)).add((livery.pale as N).mul(filament))
+  material.emissiveNode = photophoreLight(p, length(fwidth(p))).add(frosted(base, along.y.pow(5))).add((livery.pale as N).mul(filament))
     .add((look.tip as N).mul(touchLight(p).mul(along.y.mul(0.7).add(0.5))));
   // Thin sheets of clear animals let what lies behind them show: the body, the backdrop, and
   // (drawn before them) other veils. Thinner towards the free edge, solid under pigment. The
-  // depth is still written, so the depth of field focuses on the veil itself.
+  // depth is written after them (veilDepth), so no fold cuts the one behind it out of the picture.
   material.transparent = true;
-  const sheer = (look.clear as N).mul(along.y.mul(0.3).add(0.6)).mul(float(1).sub(pigment(masks).mul(0.7)));
-  material.opacityNode = float(1).sub(sheer.add(blade.mul(0.12)).min(0.63));
+  material.depthWrite = false;
+  // What the eye crosses is the membrane's thickness over the cosine of its tilt: a pleat seen
+  // edge on is dense, the flat of the sheet is a veil. The root is as solid as the body.
+  const facing = abs(dot(normalView, positionViewDirection)) as N;
+  const depth = mix(float(2.2), float(0.42), smoothstep(0, 0.5, along.y)).mul(float(1).sub((look.clear as N).mul(0.55)))
+    .add(ribs.mul(0.75)).add(pigment(masks).mul(0.7)).add(rays.mul(0.06)).add(lip.mul(0.35)) as N;
+  material.opacityNode = float(1).sub(exp(depth.div(facing.max(0.16)).negate())).clamp(0.12, 1);
+  material.glassy = true;
+  material.forceSinglePass = true;
   return material;
 }
 
@@ -542,6 +610,9 @@ export function fishMaterial(): FleshMaterial {
   const scales = sin(u.mul(317).add(high.mul(4)).add(cos(high.mul(55).add(coarse.mul(12))).mul(.89)));
   const shell = smoothstep(.73,.99,scales).mul(float(1).sub(smoothstep(.011,.038,px)));
   const rays = cos(aux.y.mul(Math.PI*2));
+  // Soft rays: one at the root, two beyond the middle of the fin, with clear skin between.
+  const split = smoothstep(.35, .85, membrane).mul(.25), offRay = abs(abs(aux.y.fract().sub(.5)).sub(split)) as N, rayPx = fwidth(aux.y) as N;
+  const spine = float(1).sub(smoothstep(.02, float(.075).add(rayPx), offRay)).mul(float(1).sub(smoothstep(.3, .7, rayPx))) as N;
   const thread = smoothstep(.53,.97,rays).mul(float(1).sub(smoothstep(.24,.55,fwidth(aux.y))));
   const rim = smoothstep(.957,.998,membrane);
   const pearl = livery.pale as N;
@@ -552,7 +623,7 @@ export function fishMaterial(): FleshMaterial {
   const glass = mix(look.mark as N, look.water as N, float(.46).add(membrane.mul(.37)));
   const silk = mix(glass, look.tip as N, rim.mul(.57));
   const pigment = mix(spots, silk, smoothstep(.035,.83,membrane));
-  const silver = thread.mul(membrane).mul(.31).add(bead.mul(flank)).add(shell.mul(waist).mul(flank).mul(.112));
+  const silver = spine.mul(membrane).mul(.42).add(bead.mul(flank)).add(shell.mul(waist).mul(flank).mul(.112));
   const base = mix(pigment, pearl, silver.clamp(0,1));
   const cheek = smoothstep(.057,.203,u).mul(float(1).sub(smoothstep(.197,.301,u)));
   const flecks = smoothstep(.31,.62,grain).mul(cheek);
@@ -562,6 +633,14 @@ export function fishMaterial(): FleshMaterial {
   material.radiusNode = part.y;
   material.glowNode = (look.translucency as N).mul(membrane.mul(.84).add(.59));
   material.aoNode = (attribute('shade', 'float') as N).mul(.85).add(.15);
+  // The upright fins and the tail let the water show through; the paired ones lie over the flank,
+  // drawn in the same mesh, and stay whole.
+  const upright = smoothstep(.55, .8, abs(lat)).max(smoothstep(.8, .86, u)) as N;
+  const film = smoothstep(.3, .95, membrane).mul(upright) as N;
+  const depthOf = mix(float(6), float(.42), film).add(spine.mul(1.1)).add(rim.mul(.6)) as N;
+  material.transparent = true;
+  material.glassy = true;
+  material.opacityNode = float(1).sub(exp(depthOf.div(facing.max(.2)).negate())).max(float(1).sub(film)).clamp(.2, 1);
   const luminous = (look.tip as N).mul(rim.mul(.124).add(ring.mul(.12)))
     .add(pearlescence(pearl, bead.mul(flank), membrane, thread, fresnel));
   material.emissiveNode = luminous.add(photophoreLight(positionGeometry, px).mul(.46));
@@ -570,5 +649,5 @@ export function fishMaterial(): FleshMaterial {
 }
 
 function pearlescence(pearl: N, bead: N, membrane: N, thread: N, fresnel: N) {
-  return pearl.mul(bead.mul(.85).add(thread.mul(membrane).mul(.122)).add(fresnel.mul(.085)));
+  return pearl.mul(bead.mul(.85).add(thread.mul(membrane).mul(.05)).add(fresnel.mul(.085)));
 }

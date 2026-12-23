@@ -1,9 +1,11 @@
 import { MeshPhysicalNodeMaterial, PhysicalLightingModel } from 'three/webgpu';
-import { diffuseContribution, dot, exp, float, max, normalView, positionViewDirection, pow, saturate, uniform, vec3 } from 'three/tsl';
+import { Fn, abs, clearcoat, diffuseColor, diffuseContribution, dot, exp, float, max, mix, normalView, positionViewDirection, pow, property, saturate, smoothstep, uniform, vec3 } from 'three/tsl';
 import { Vector3 } from 'three';
 import type { N } from '../tsl';
 import { setMicroReach } from './micro';
+import { cells } from './cells';
 import { setPhotoReach } from './photophores';
+import { fleshFar, fleshThick } from '../render/softShadow';
 
 /**
  * Light inside flesh.
@@ -24,7 +26,9 @@ export const scatter = {
   /** Colour of light that has crossed the flesh. */
   through: uniform(new Vector3(1, 0.8, 0.7)),
   /** Strength of light crossing thin parts from behind. */
-  transmit: uniform(0.5),
+  transmit: uniform(0.45),
+  /** How many mean free paths light crosses before it is spent (forward scattering). */
+  reach: uniform(5),
 };
 
 /**
@@ -42,26 +46,76 @@ export function setFlesh(skin: { r: number; g: number; b: number }, inner: { r: 
   scatter.through.value.set(glow(skin.r, inner.r), glow(skin.g, inner.g), glow(skin.b, inner.b));
   setMicroReach(reach);
   setPhotoReach(reach);
+  cells.size.value = reach * 0.0095;
 }
 
+/** How deep the eye looks into a shape of this radius: 0 through the outline, 1 through its girth. */
+export const girth = (radius: N): N => {
+  const facing = abs(dot(normalView, positionViewDirection)) as N;
+  return float(1).sub(exp(max(radius, 0.004).mul(facing).div((scatter.path as N).y.mul(2)).add(facing.mul(facing).mul(0.9)).negate()));
+};
+
+/** What the shadow filter found, kept apart from the lamp's colour. */
+const fleshLit = property('float', 'fleshLit') as N;
+
 class FleshLightingModel extends PhysicalLightingModel {
+  start(builder: N) {
+    const material = builder.material as FleshMaterial;
+    if (material.deep) fleshThick.assign(max(material.radiusNode as N, 0.004).mul(2.2));
+    (super.start as (b: N) => void)(builder);
+  }
+
+  finish(builder: N) {
+    (super.finish as (b: N) => void)(builder);
+    if (!(builder.material as FleshMaterial).glassy) return;
+    // Glass reflects as much where it is clear: undo what blending will take from the reflections.
+    const { outgoingLight, reflectedLight } = builder.context;
+    const self = this as unknown as { clearcoatSpecularDirect: N; clearcoatSpecularIndirect: N };
+    const coat = self.clearcoatSpecularDirect ? self.clearcoatSpecularDirect.add(self.clearcoatSpecularIndirect).mul(clearcoat) : vec3(0);
+    outgoingLight.addAssign((reflectedLight.directSpecular as N).add(reflectedLight.indirectSpecular).add(coat)
+      .mul(float(1).div(max((diffuseColor as N).a, 0.03)).sub(1).min(5)));
+  }
+
   direct(input: N, builder: N) {
-    const { lightDirection, lightColor, reflectedLight } = input;
+    const material = builder.material as FleshMaterial;
+    const { lightDirection, reflectedLight } = input;
+    let lightColor = input.lightColor as N, whole = lightColor;
+    if (material.deep) {
+      fleshLit.assign(1);
+      fleshFar.assign(1);
+      whole = lightColor.toVar();
+      lightColor = whole.mul(fleshLit).toVar();
+    }
     // Let three do the specular, sheen and clearcoat; its Lambert diffuse goes to a sink.
     const sink = vec3(0).toVar();
-    super.direct({ ...input, reflectedLight: { ...reflectedLight, directDiffuse: sink } }, builder);
+    super.direct({ ...input, lightColor, reflectedLight: { ...reflectedLight, directDiffuse: sink } }, builder);
 
-    const material = builder.material as FleshMaterial;
     const radius = max(material.radiusNode as N, 0.004);
     const x = dot(normalView, lightDirection);
     // How far round the shape each colour reaches: the share of the radius it can cross.
-    const w = saturate((scatter.path as N).div(radius).mul(1.6)).mul(1.4);
+    const w = saturate((scatter.path as N).div(radius).mul(1.6)).mul(1.1);
     // Normalised so the wrapped light carries no more energy than Lambert's: the plain form
     // added about a third to the shadow side.
     const wrapped = pow(saturate(vec3(x).add(w).div(w.add(1))), w.add(1)).mul(w.add(2).div(w.add(1).mul(2)));
     const albedo = (diffuseContribution as N).mul(1 / Math.PI);
     (reflectedLight.directDiffuse as N).addAssign(wrapped.mul(lightColor).mul(albedo));
 
+    if (material.deep) {
+      // Along the lamp's ray a round shape is 2 r |n.l| thick at this point: nothing at the outline,
+      // where the light comes through clear and bright, the whole girth in the middle.
+      const chord = radius.mul(2).mul(saturate(x.negate()));
+      const crossing = exp(chord.negate().div((scatter.path as N).mul(scatter.reach)));
+      // Most of it goes straight on, the rest leaves every way.
+      const ahead = saturate(dot(positionViewDirection, lightDirection.negate()));
+      const lobe = pow(ahead, 3).mul(0.9).add(0.07);
+      // It leaves by the side turned from the lamp; the lit side is the wrapped light above.
+      const side = smoothstep(0.3, -0.15, x);
+      const tone = mix(diffuseContribution as N, scatter.through as N, 0.35);
+      (reflectedLight.directDiffuse as N).addAssign(
+        whole.mul(fleshFar).mul(crossing).mul(lobe).mul(side).mul(tone).mul(scatter.transmit).mul(material.glowNode as N),
+      );
+      return;
+    }
     // From behind: what crosses the full thickness of the shape towards the eye.
     const back = lightDirection.add(normalView.mul(0.35)).normalize().negate();
     const lobe = pow(saturate(dot(positionViewDirection, back)), 3);
@@ -78,6 +132,20 @@ export class FleshMaterial extends MeshPhysicalNodeMaterial {
   radiusNode: N = float(0.1);
   /** Extra weight of light crossing from behind (tips glow more than roots). */
   glowNode: N = float(1);
+  /** Light crosses the shape although the shape stands in its own shadow (render/softShadow.ts). */
+  deep = false;
+  /** Clear tissue drawn by blending: its reflections keep their full strength. */
+  glassy = false;
+
+  /** For the animals of the sea: call it before the first render. */
+  letThrough(): this {
+    this.deep = true;
+    this.receivedShadowNode = ((shadow: N) => Fn(() => {
+      fleshLit.assign(shadow);
+      return float(1);
+    })()) as N;
+    return this;
+  }
 
   setupLightingModel() {
     const self = this as unknown as Record<string, boolean>;
