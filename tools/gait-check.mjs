@@ -127,7 +127,7 @@ function walk(genome, { TERRA, Seed, Weave, STRIDE, boneRows, sway, groundAt, bu
     for (let i = 0; i < p.columns; i += si) us.push(i); us.push(p.columns);
     for (let j = 0; j < p.rows; j += sj) vs.push(j); vs.push(p.rows);
     const base = verts.length;
-    for (const j of vs) for (const i of us) verts.push({ i: p.start + j * (p.columns + 1) + i, now: [0, 0, 0] });
+    for (const j of vs) for (const i of us) verts.push({ part: parts.indexOf(p), i: p.start + j * (p.columns + 1) + i, now: [0, 0, 0] });
     for (let j = 0; j + 1 < vs.length; j++) for (let i = 0; i + 1 < us.length; i++) { const k = base + j * us.length + i; tris.push([k, k + 1, k + us.length], [k + 1, k + us.length + 1, k + us.length]); }
   }
   let x0 = Infinity, x1 = -Infinity;
@@ -183,7 +183,10 @@ function walk(genome, { TERRA, Seed, Weave, STRIDE, boneRows, sway, groundAt, bu
       else if (!leg.stand) leg.stand = tip;
       else {
         tell('slip', 100 * Math.hypot(tip[0] - leg.stand[0], tip[2] - leg.stand[2]) / len, time, `leg ${i}`);
-        tell('hover', 100 * (low - ground) / len, time, `leg ${i}`);
+        // The nearest part of the foot counts, not the lowest: on a slope they are not the same.
+        let gap = low - ground;
+        for (const r of leg.rings) if (r.now[1] - r.r < low + 0.05 * len) gap = Math.min(gap, r.now[1] - r.r - groundAt(r.now[0], r.now[2]));
+        tell('hover', 100 * gap / len, time, `leg ${i}`);
       }
       if (leg.g?.limits) for (let q = 0; q + 1 < leg.joints; q++) {
         const [min, max] = leg.g.limits[q], a = (leg.first + q) * 3, b = a + 3;
@@ -241,7 +244,7 @@ function walk(genome, { TERRA, Seed, Weave, STRIDE, boneRows, sway, groundAt, bu
       const near = around(r.now, r.r);
       for (const t of near) {
         const d = r.r - apart(r.now, verts[t[0]].now, verts[t[1]].now, verts[t[2]].now);
-        if (d > 0) tell('body', 100 * d / len, time, `leg ${i} bone ${(r.bone - leg.first).toFixed(1)}`);
+        if (d > 0) tell('body', 100 * d / len, time, `leg ${i} bone ${(r.bone - leg.first).toFixed(1)}, part ${verts[t[0]].part} of the body`);
       }
       const n = rings[j + 1];
       if (n) {
