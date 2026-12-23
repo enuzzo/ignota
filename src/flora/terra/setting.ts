@@ -172,6 +172,8 @@ class Kit {
 
   /** A stone sunk by a third, lichened or wet. */
   rock(at: Vector3, size: number, colour: Color, salt: number, o: { flat?: number; wet?: number; long?: number; tread?: boolean; sink?: number } = {}) {
+    // No stone stays on the flank of another, or on a branch.
+    if (at.y > 0.12) return;
     const flat = o.flat ?? 0.6, long = o.long ?? 1.2, from = this.w.index.length;
     this.still({ colour, layer: 'stone', repeat: 0.28, grain: 0.95, gloss: 0.25 + 0.5 * (o.wet ?? 0), thick: 0.2 });
     const y = at.y + size * flat * (0.5 - (o.sink ?? 0.3));
@@ -465,7 +467,7 @@ const SCENES: Record<PlaceName, (k: Kit) => void> = {
     k.grass(k.aside(k.spot(side * 0.85, 1.45), 0.4), 20, 1.25, green, straw, 1.1, 0.5);
     k.grass(k.aside(k.spot(-side * 1.2, 2), 0.45), 20, 1.5, green, straw, 2.2, 0.35);
     k.grass(k.aside(k.spot(side * 1.7, 0.5), 0.25), 12, 0.8, green, straw, 3.3, 0.6);
-    k.grass(k.spot(-side * 1.1, -2.2), 12, 0.75, green, straw, 4.4, 0.7);
+    k.grass(k.spot(-side * 1.45, -2.1), 12, 0.7, green, straw, 4.4, 0.7);
     k.grass(k.spot(side * 1.25, -1.8), 7, 0.55, green, straw, 7.7, 0.7);
     k.grass(k.spot(side * 0.1, 3.2), 26, 1.7, green, straw, 9.1, 0.3);
     for (let i = 0; i < 7; i++) k.twig(k.spot(s.s('e.twX', i) * 1.4, s.s('e.twZ', i) * 1.2), s.u('e.twY', i) * TAU, s.range('e.twL', 0.7, 1.5, i), s.range('e.twR', 0.008, 0.013, i), straw, i * 0.63 + 3.9);
@@ -536,11 +538,15 @@ const SCENES: Record<PlaceName, (k: Kit) => void> = {
 };
 
 /** Weaves the place round the animal. Returns the moss that grows on what was laid. */
-export function furnish(w: Weave, s: Seed, place: PlaceName, outline: Vector3[], way: Way | undefined, view: Vector3): Tuft[] {
+export function furnish(w: Weave, s: Seed, place: PlaceName, outline: Vector3[], way: Way | undefined, view: Vector3, meal = false): Tuft[] {
   let E = 0.5;
   for (const p of outline) E = Math.max(E, Math.hypot(p.x, p.z));
   const k = new Kit(w, s, E, way, view);
   w.framed = false;
+  if (meal) for (let i = 0; i < 2; i++) {
+    const L = s.range('e.mealL', 0.4, 0.62, i), at = k.aside(k.spot(k.side * (i ? -1.05 : 0.9), i ? 0.35 : -0.75), L * 0.4);
+    k.leaf(at, s.u('e.mealY', i) * TAU, L, { colour: oklch(0.5, 0.1, 118), shape: 'beech', curl: 0.09, bow: 0.05, lace: 0.55, salt: 31 + i * 7 });
+  }
   SCENES[place](k);
   return k.tufts;
 }

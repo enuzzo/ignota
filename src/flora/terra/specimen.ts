@@ -41,6 +41,8 @@ export interface Species {
   way?: { points: Vector3[]; wide: number };
   /** Animals: a foot that leaves a film of slime. */
   slime?: boolean;
+  /** Animals: it has gnawed two green leaves beside its way. */
+  meal?: boolean;
   /** Animals: writes the bones for time t. The ground they stand on is `groundAt` (footing.ts). */
   animate?(t: number, dt: number): void;
 }
@@ -91,7 +93,7 @@ export function buildSpecimen(genome: Genome, family: LandFamily, builder: Build
   // The things round an animal: a mesh of their own, that never moves.
   let set: Mesh | null = null, laid: Laid | undefined;
   if (species.animate) {
-    const w = new Weave(), tufts = furnish(w, seed, species.place, rest.outline, species.way, view!);
+    const w = new Weave(), tufts = furnish(w, seed, species.place, rest.outline, species.way, view!, species.meal);
     set = new Mesh(w.dress(seed.u('e.dew'), (place.dew ?? 0) * 0.8, span / 1.2).geometry(), livingMaterial('set'));
     set.castShadow = set.receiveShadow = true;
     space.add(set);

@@ -1,7 +1,7 @@
 import { Vector3 } from 'three/webgpu';
 import { oklch } from '../../../creature/palette';
 import { bone, Rail, tempo } from '../bones';
-import { blade, clamp01, ease, lerp, TAU, V, wob } from '../props';
+import { clamp01, ease, lerp, TAU, V, wob } from '../props';
 import { groundAt } from '../footing';
 import type { Builder } from '../specimen';
 import { UP, type Weave } from '../weave';
@@ -170,15 +170,6 @@ export const slug: Builder = (s) => {
       w.ball(V(l, 0, 0), h.r * (h.eye ? 1.05 : 0.95), { detail: 9 });
     } });
     w.set({ bone: -1, breath: 0, shy: 0, phase: 0, glow: 0, worn: 0 });
-    // Its meal: gnawed leaves beside the track, curled as they dry, never under the foot.
-    if (s.chance('leafMeal', 0.6)) for (let i = 0; i < 2; i++) {
-      const a = pA + i * 2.6, l = 0.5 - 0.12 * i, r = turnR * 1.1 + R * 1.5, o = V(Math.cos(a) * r * 1.2, 0.035 + groundAt(Math.cos(a) * r * 1.2, Math.sin(a) * r), Math.sin(a) * r), t = V(-Math.sin(a), 0, Math.cos(a)), out = V(Math.cos(a), 0, Math.sin(a));
-      const green = oklch(0.47, 0.1, 118), dry = oklch(0.4, 0.075, 62);
-      w.set({ colour: green, layer: 'vein', repeat: 0.3, grain: 1, gloss: 0.5, fuzz: 0.1, thick: 0.007, worn: 0.5 });
-      blade(w, [o, o.clone().addScaledVector(t, l * 0.35).add(V(0, 0.045, 0)), o.clone().addScaledVector(t, l * 0.75).addScaledVector(out, 0.04).add(V(0, 0.03, 0)), o.clone().addScaledVector(t, l).addScaledVector(out, 0.1).add(V(0, 0.1, 0))], UP,
-        (v) => l * 0.3 * Math.sin(Math.PI * clamp01(0.03 + 0.95 * v)) ** 0.8, { columns: 18, rows: 34, cup: (v) => 0.28 + 0.2 * v, ruffle: 0.3, waves: 7, salt: i * 5 + pA,
-          dye: (ink, u, v) => { const x = Math.abs(u * 2 - 1); ink.colour.lerp(dry, ease(0.5, 1, x * 0.75 + 0.5 * v + 0.35 * wob(u * 6, v * 9, i))).lerp(vein, 0.35 * ease(0.08, 0.02, x)); ink.thick = lerp(0.016, 0.006, ease(0, 0.12, x)); } });
-    }
     w.outline.push(...rail.outline(R * (kind === 'shell' ? 3.2 : 2), R));
   };
 
@@ -190,6 +181,7 @@ export const slug: Builder = (s) => {
   return {
     draw,
     slime: true,
+    meal: s.chance('leafMeal', 0.6),
     way: { points: rail.places(), wide: R * 1.6 },
     animate(time, dt) {
       going += (tempo(time * 0.8, salt, lazy) - going) * Math.min(1, dt * 1.6);
