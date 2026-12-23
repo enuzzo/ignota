@@ -1056,6 +1056,8 @@ archive checksum. Any scan failure or finding stops the deployment.
   those of Thalassa, never a second copy.
 - 2026-12-23: Thalassa runs on its own slower clock (0.6 of real time by day, 0.38 at night) instead of a slower number in each movement, so stroke, drift and closing stay in proportion. The owner found the feeding of anemone, nautilus and crinoid too brisk. Galene, which the owner liked, does not read any of it.
 - 2026-12-23: living light has one law, `nature/neon.ts`: a mask that is zero almost everywhere, a saturated hue, a breath, and the gain of `dusk` in `scapes/pulse.ts`, shared with the living floors: about 0.6 by day and 1.3 at night. The accents of Selene, Nemea and Vespera (`nature/lumina.ts`) use colours the rest of each tank does not have, few enough to count. A first halo that lit the water behind them washed the whole tank and was cut to a trace.
+- 2026-12-23: the owner approved the calmer Thalassa (crinoid, anemone, nautilus, whole tank, by day and at night) and the neon
+  accents of Selene, Nemea and Vespera as they are, with no remark.
 - 2026-12-23: when the pointer is over open water the lens focuses on the stone or wood nearest to it, not half way across the
   tank. Halfway was right for a hill of stone, wrong between trunks (Mori) or above a roof (Izumi), where it left all of a close
   picture soft. On an edge the focus rests a little way in: the grid of solids is only good to about a centimetre.
