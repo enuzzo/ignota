@@ -1,7 +1,7 @@
 import { Mesh, MeshBasicNodeMaterial, PlaneGeometry, Vector3 } from 'three/webgpu';
-import { exp, float, mix, positionWorld, smoothstep, vec3 } from 'three/tsl';
+import { exp, float, mix, positionWorld, sin, smoothstep, vec2, vec3 } from 'three/tsl';
 import type { N } from '../../tsl';
-import { illuminate, lamp } from '../light';
+import { illuminate, lamp, seconds } from '../light';
 import { pool } from '../lamp';
 import { canopy } from '../nature/canopy';
 import type { Lighting } from './flesh';
@@ -73,12 +73,26 @@ export function floor() {
   return mesh;
 }
 
+/** A great bell so far behind the drum that only its light arrives: middle, radius, phase. */
+function ghost(p: N, x: number, y: number, r: number, k: number): N {
+  const t = seconds as N, beat = sin(t.mul(0.42 / r).add(k * 2)).mul(0.07) as N;
+  const way = vec2(sin(t.mul(0.023).add(k)).mul(0.5).add(x), sin(t.mul(0.031).add(k * 1.7)).mul(0.32).add(y).add(beat.mul(0.4 * r))) as N;
+  const q = (p.xy as N).sub(way).div(r) as N, u = q.x.add(q.y.mul(0.16 * Math.sin(k * 3))) as N;
+  const d = vec2(u.mul(beat.add(1)), q.y.mul(beat.mul(-1.4).add(1.35))).length() as N;
+  const cap = smoothstep(0.78, 1.14, d).oneMinus().mul(smoothstep(-0.3, -0.04, q.y)) as N;
+  const ribs = sin(u.mul(d.mul(d).mul(5).add(7)).mul(2.2)).mul(0.14).add(0.86) as N;
+  const strand = sin(u.mul(17).add(sin(q.y.mul(2.6).add(t.mul(0.21)).add(k)).mul(1.5))).mul(0.5).add(0.5) as N;
+  const trail = smoothstep(0.42, 0.86, u.add(sin(q.y.mul(1.9).add(t.mul(0.17))).mul(0.1)).abs()).oneMinus().mul(smoothstep(-0.4, -0.02, q.y).oneMinus()).mul(q.y.mul(0.95).min(0).exp()) as N;
+  return cap.mul(smoothstep(0.1, 1, d).mul(0.75).add(0.3)).mul(ribs).add(trail.mul(strand.mul(0.5).add(0.18)).mul(0.6)) as N;
+}
+
 /** The rear pane: the drum's light dies towards the middle, the reef's towards the corners. */
 export function pane(p: N): N {
   const [r, g, b] = seas[realm!].wall, base = vec3(r, g, b);
   if (realm === 'galene') {
     const { left, right } = flank(p);
-    return base.mul(smoothstep(-3.4, 3.2, p.y).mul(0.9).add(0.2)).mul(exp(p.x.add(1.6).mul(0.26).pow2().negate()).mul(1.5).add(0.35)).add(left.mul(vec3(0.01, 0.045, 0.1))).add(right.mul(vec3(0.035, 0.008, 0.045))).mul(lamp);
+    const far = vec3(0.03, 0.1, 0.26).mul(ghost(p, -4.1, 0.5, 1.15, 1)).add(vec3(0.05, 0.06, 0.24).mul(ghost(p, 0.9, 1.15, 0.72, 2.3))).add(vec3(0.17, 0.04, 0.19).mul(ghost(p, 4.7, -0.75, 0.95, 4.1))).add(vec3(0.02, 0.06, 0.2).mul(ghost(p, -1.9, -1.35, 0.5, 5.2)));
+    return base.mul(smoothstep(-3.4, 3.2, p.y).mul(0.9).add(0.2)).mul(exp(p.x.add(1.6).mul(0.26).pow2().negate()).mul(1.5).add(0.35)).add(left.mul(vec3(0.01, 0.045, 0.1))).add(right.mul(vec3(0.035, 0.008, 0.045))).add(far).mul(lamp);
   }
   const depth = smoothstep(-2.7, 2.7, p.y);
   return mix(base.mul(0.35), base.mul(vec3(0.9, 1.7, 1.35)), depth).mul(pool(p).pow(1.4).mul(0.9).add(0.15)).mul(float(0.6).add(canopy(p.mul(vec3(0.985, 1, 0.96))).mul(0.4))).mul(lamp);

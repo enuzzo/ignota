@@ -1185,3 +1185,20 @@ archive checksum. Any scan failure or finding stops the deployment.
   underside is lit by the water instead, so it ends in blue and not in a cut-out. It carries crusts and small settlers.
 - 2026-12-23: `tools/builds.mjs micro` builds sea bodies for microscope genomes, which the page never draws (`micro/scope.ts` does). A change
   to a sea plan shows up there as changed seeds and means nothing for the microscope.
+### 2026-12-23 | V2, the twelve Ignota tanks
+
+- 2026-12-23: `habits.ts` models fifteen habits of small life, each a form of its own at three distances, and `carpet.ts` draws them. The
+  floors had one tuft in several colours. Compositions, characters and colours that were approved stay.
+- 2026-12-23: every tank has one slow event of its own (`moment.ts`), the first within half a minute, then every 64 to 96 seconds: a light that walks the spiral of Amalthea, spores from the crown of Leuke, a signal along the harp of Arachne. Nothing announces it.
+- 2026-12-23: the shell of Amalthea is a real coil (`shell.ts`) that lies against its last turn, with a room inside. A lit inner wall
+  read as a plate on a cut pipe, so the mouth goes dark with depth and keeps its nacre near the lip.
+- 2026-12-23: the silk of Arachne is a third as thick as in the first try, pale gold, with small drops as the bright points. The first
+  try was thinner than the old cords on paper, but orange and unevenly spaced, and read as rope. Colour and spacing make a veil, not width.
+- 2026-12-23: a thread is never drawn thinner than about a pixel, or it breaks into dashes from the room, above all without multisampling.
+- 2026-12-23: growth can hang from the front edge of stone (`hangs` of a sward). On slanted stones it lay half buried and looked like
+  dashes, so only the upright basalt of Euterpe wears it.
+- 2026-12-23: a tank with a world of its own takes the colour of its shadows from its own water (`Water.cast`), at half the strength of the
+  sea, because its lamp has tinted the shade already. The blue of the reef turned pale bark blue and was wrong in amber water.
+- 2026-12-23: behind the front pane the soil runs on under the sand in an uneven wedge about half a unit wide, mixed grain by grain. The
+  colour of the floor above used to go straight down and left a ruled vertical line. This is in `ground.ts`, for every tank with a path.
+- 2026-12-23: the far bells of Galene are drawn on the rear pane. They give the drum a back for the price of a few waves per pixel.

@@ -46,24 +46,28 @@ export class Neuston {
     const { x, z, radius: R, hang = 0.8, threads = 30, sail = 0, disc, rim, thread, glow = 0.6 } = spec, id = this.serial++, phase = 6.283 * this.random(id, 0), p = new Vector3(), c: RGB = [0, 0, 0];
     const blend = (a: RGB, b: RGB, t: number) => { for (let k = 0; k < 3; k++) c[k] = a[k] + (b[k] - a[k]) * t; return c; };
     // The float itself: a ribbed lens, its edge turned down into the water, its back a little in the air.
-    for (const under of [false, true]) this.body.grid(40, 7, (s, t) => {
-      const a = s * 2 * PI, ribs = 0.012 * R * cos(a * 20) * step(0.15, 0.6, t), edge = 1 + 0.05 * sin(3 * a + phase) + 0.035 * sin(7 * a + 2 * phase);
-      const r = R * t * edge, lift = R * (0.16 * (1 - t * t) + 0.05 * step(0.75, 1, t)) + ribs;
-      p.set(x + r * cos(a), level + (under ? -0.1 * R * (1 - t ** 4) - 0.012 : lift * 0.7 + 0.008), z + r * sin(a) * 0.9);
-      this.vertex(p, x, z, 0, blend(disc, rim, step(0.45, 1, t) * (0.7 + 0.3 * cos(a * 20))), glow * step(0.7, 1, t), 0.6, phase, t);
+    for (const under of [false, true]) this.body.grid(96, 16, (s, t) => {
+      const a = s * 2 * PI, spoke = cos(a * 22 + 0.5 * sin(3 * a)), ribs = 0.022 * R * spoke * step(0.12, 0.6, t), rings = 0.006 * R * sin(t * t * 62 + 0.4 * spoke), edge = 1 + 0.05 * sin(3 * a + phase) + 0.035 * sin(7 * a + 2 * phase) + 0.018 * spoke * step(0.8, 1, t);
+      // The lip rolls: up out of the water on the back, down into it below.
+      const lip = step(0.84, 1, t), r = R * t * edge * (1 - 0.02 * lip), lift = R * (0.17 * (1 - t * t) + 0.09 * lip - 0.03 * step(0.6, 0.85, t) * (1 - lip)) + ribs + rings;
+      p.set(x + r * cos(a), level + (under ? -0.12 * R * (1 - t ** 4) - 0.014 + ribs + 0.05 * R * lip : lift * 0.7 + 0.008), z + r * sin(a) * 0.9);
+      const worn = 0.78 + 0.3 * this.random(id * 7 + 1, Math.floor(s * 22)) * step(0.2, 0.5, t), deep = 0.72 + 0.28 * step(-0.6, 0.7, spoke);
+      const tone = blend(disc, rim, step(0.4, 1, t) * (0.62 + 0.38 * spoke));
+      for (let k = 0; k < 3; k++) tone[k] *= worn * deep;
+      this.vertex(p, x, z, 0, tone, glow * (step(0.86, 1, t) + 0.35 * step(0.55, 0.9, spoke) * step(0.3, 0.7, t)), 0.6 + 0.35 * lip, phase, t);
     }, under);
     // Threads: the longest from the middle, a fringe of short ones round the edge.
-    for (let i = 0; i < threads; i++) {
-      const q = (k: number) => this.random(id * 97 + i, k + 3), fringe = i % 3 > 0, a = i * 2.4 + q(0), r = R * (fringe ? 0.92 : 0.7 * Math.sqrt(q(1))), length = hang * (fringe ? 0.16 + 0.24 * q(2) : 0.45 + 0.6 * q(2)), rows = fringe ? 7 : 16, w0 = 0.011 + 0.012 * q(3), curl = 1.5 + 3 * q(4), out = fringe ? 0.45 : 0.08;
+    for (let i = 0; i < threads * 2; i++) {
+      const q = (k: number) => this.random(id * 97 + i, k + 3), fringe = i % 3 > 0, a = i * 2.4 + q(0), r = R * (fringe ? 0.92 : 0.7 * Math.sqrt(q(1))), length = hang * (fringe ? 0.16 + 0.24 * q(2) : 0.45 + 0.6 * q(2)), rows = fringe ? 10 : 34, w0 = 0.0032 + 0.0062 * q(3) ** 2, curl = 1.5 + 3 * q(4), out = fringe ? 0.45 : 0.08;
       const bx = x + r * cos(a), bz = z + r * sin(a) * 0.9;
-      this.body.grid(4, rows, (s, t) => {
-        const b = s * 2 * PI, bead = 1 + 0.7 * max(0, sin(t * length * 46 + 6 * q(5))) ** 4, w = w0 * (1 - 0.65 * t) * bead + (fringe ? w0 * 1.1 * step(0.86, 0.95, t) * (1 - step(0.97, 1, t)) : 0);
+      this.body.grid(5, rows, (s, t) => {
+        const b = s * 2 * PI, bead = 1 + 1.7 * max(0, sin(t * rows * 0.785 + 6 * q(5))) ** 6 * step(0.1, 0.3, t), w = w0 * (1 - 0.65 * t) * bead + (fringe ? w0 * 2.2 * step(0.8, 0.92, t) * (1 - step(0.97, 1, t)) : 0);
         p.set(bx + cos(a) * out * length * t ** 0.7 + 0.05 * length * sin(curl * t * 3 + phase) * t + w * cos(b), level - 0.03 - length * t * (fringe ? 0.85 : 1), bz + sin(a) * out * length * t ** 0.7 + 0.05 * length * cos(curl * t * 3) * t + w * sin(b));
         this.vertex(p, x, z, (length * t) ** 1.5 * 0.55, blend(thread, rim, step(0.7, 1, t)), glow * (fringe ? step(0.8, 0.95, t) : 0.35 * (bead - 1)), 0.8, phase + i, t);
       }, true);
     }
     // The sail: a stiff veil set across the float, ribbed, higher in the middle.
-    if (sail) this.body.grid(26, 9, (s, t) => {
+    if (sail) this.body.grid(64, 14, (s, t) => {
       const u = s * 2 - 1, top = sail * (1 - u * u) ** 0.7 * (1 + 0.1 * sin(6 * u + phase)), turn = 0.5 + 0.7 * this.random(id, 2), bow = 0.22 * R * sin(PI * s) + 0.05 * R * sin(t * 4 + 5 * u);
       p.set(x + cos(turn) * u * R * 0.86 - sin(turn) * bow, level + 0.1 * R + top * t, z + sin(turn) * u * R * 0.8 + cos(turn) * bow);
       this.vertex(p, x, z, 0, blend(disc, rim, 0.25 + 0.75 * t * (0.75 + 0.25 * cos(u * 40))), glow * 0.7 * step(0.75, 1, t), 1, phase, t);
@@ -77,7 +81,7 @@ export class Neuston {
     for (let i = 0; i < n; i++) {
       const q = (k: number) => this.random(id * 131 + i, k + 40), d = spread * Math.sqrt((i + 0.3) / n), a = i * 2.4 + 0.6 * q(0), r = size * (1.15 - 0.75 * d / spread) * (0.65 + 0.7 * q(1)), cx = x + d * cos(a), cz = z + 0.62 * d * sin(a), phase = 6.283 * q(2);
       const lift = (q(3) - 0.42) * r;
-      this.body.grid(12, 8, (s, t) => {
+      this.body.grid(22, 12, (s, t) => {
         const u = s * 2 * PI, v = (t - 0.5) * PI;
         p.set(cx + r * cos(u) * cos(v), level + lift + r * 0.82 * sin(v), cz + r * sin(u) * cos(v));
         for (let k = 0; k < 3; k++) c[k] = low[k] + (high[k] - low[k]) * t;

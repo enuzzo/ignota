@@ -3,6 +3,7 @@ import { Vector3 } from 'three/webgpu';
 import { PI, cos, hill, max, noise, sin, step } from '../../nature/field';
 import type { Scape } from '../kit';
 import { land, path, world } from '../places';
+import { visit, type Moment } from '../moment';
 import { dusk, ring, type Pulse } from '../pulse';
 import type { Look } from '../rock';
 import { limb, ink, ridge, sparks } from '../silhouettes';
@@ -13,6 +14,9 @@ const pulse: Pulse = { from: [1.9, 2.6], length: 2.6, speed: -0.36, rest: 0.16, 
 const reach = (x: number) => step(1.9, -4.6, x);
 const roof = (x: number) => 2.3 - 0.95 * hill(x, 0, -2.7, 0, 1.5, 1) - 1.5 * hill(x, 0, -6.2, 0, 1.5, 1) + 0.1 * noise(x * 1.7, 3);
 const spur = (x: number) => 2.2 - 0.5 * hill(x, 0, 6, 0, 1.4, 1);
+
+/** The garden drops its seed, and the flowers of the floor open under it. */
+const moment: Moment = { from: [-2.6, 0.2], every: 84, first: 20, speed: 0.45, gain: 1.3 };
 
 export const scape: Scape = {
   id: 'antheia', name: 'Antheia', kind: 'ignota',
@@ -36,7 +40,7 @@ export const scape: Scape = {
   floor: {
     edge: way, tint: [2.3, 2.45, 1.95], soil: [[0.035, 0.09, 0.075], [0.13, 0.26, 0.2]],
     // The light of this place rises from its sand.
-    light: (at, planted) => mix(vec3(0.42, 0.55, 0.3), vec3(0.03, 0.16, 0.11), smoothstep(0, 0.6, planted)).mul(ring(at, pulse).mul(0.7).add(0.3)).mul(dusk(0.45)),
+    light: (at, planted) => mix(vec3(0.42, 0.55, 0.3), vec3(0.03, 0.16, 0.11), smoothstep(0, 0.6, planted)).mul(ring(at, pulse).mul(0.7).add(0.3).add(visit(at, moment))).mul(dusk(0.45)),
   },
   look: -2.1,
   build(kit) {
@@ -62,10 +66,14 @@ export const scape: Scape = {
     });
     const planted = (x: number, z: number) => step(0.02, 0.3, way(x, z)), wide = (x: number, z: number) => 0.5 + 0.5 * noise(x * 0.8 + 11, z);
     // What falls from the garden takes root below: open cups that wait for it, and feathers.
-    kit.sward({ habit: 'cup', count: 11000, where: (x, z) => planted(x, z) * (0.25 + 0.75 * step(0.3, 0.6, wide(x, z))), height: (x, z) => 0.1 + 0.15 * wide(x, z) ** 1.5, width: 0.42, low: [0.008, 0.05, 0.045], high: [0.3, 0.68, 0.5], other: [0.78, 0.42, 0.62], patch: (x, z) => step(0.55, 0.8, wide(x * 1.3 + 6, z * 1.4)), glow: [0.4, 1.15, 0.72], day: 0.45, pulse, lean: 0.35, soft: 0.5 });
-    kit.sward({ habit: 'plume', count: 2600, key: 9321, where: (x, z) => planted(x, z) * step(0.3, -1.3, z) * step(0.4, 0.62, wide(x * 1.2, z + 3)), height: (x, z) => 0.35 + 0.5 * max(0, noise(x, 6)) + 0.18 * step(-0.6, -2, z), width: 0.34, low: [0.02, 0.11, 0.1], high: [0.2, 0.6, 0.5], glow: [0.35, 1.1, 0.75], day: 0.3, pulse, lean: 0.6 });
+    kit.sward({ habit: 'cup', count: 11000, where: (x, z) => planted(x, z) * (0.25 + 0.75 * step(0.3, 0.6, wide(x, z))), height: (x, z) => 0.1 + 0.15 * wide(x, z) ** 1.5, width: 0.42, low: [0.008, 0.05, 0.045], high: [0.3, 0.68, 0.5], other: [0.78, 0.42, 0.62], patch: (x, z) => step(0.55, 0.8, wide(x * 1.3 + 6, z * 1.4)), glow: [0.4, 1.15, 0.72], day: 0.45, pulse, moment, lean: 0.35, soft: 0.5 });
+    kit.sward({ habit: 'plume', count: 2600, key: 9321, where: (x, z) => planted(x, z) * step(0.3, -1.3, z) * step(0.4, 0.62, wide(x * 1.2, z + 3)), height: (x, z) => 0.35 + 0.5 * max(0, noise(x, 6)) + 0.18 * step(-0.6, -2, z), width: 0.34, low: [0.02, 0.11, 0.1], high: [0.2, 0.6, 0.5], glow: [0.35, 1.1, 0.75], day: 0.3, pulse, moment, lean: 0.6 });
+    kit.sward({ habit: 'bract', count: 13000, key: 9323, where: (x, z) => planted(x, z) * step(0.75, 0.35, wide(x, z)), height: (x, z) => 0.04 + 0.04 * wide(x * 3, z * 3), width: 1.25, low: [0.01, 0.045, 0.04], high: [0.12, 0.36, 0.27], other: [0.36, 0.22, 0.34], patch: (x, z) => step(0.5, 0.72, wide(x * 2 + 8, z * 2)), glow: [0.08, 0.5, 0.3], day: 0.3, pulse, moment, soft: 0.05, lean: 0.35 });
+    kit.sward({ habit: 'bell', count: 420, key: 9324, where: (x, z) => planted(x, z) * step(0.62, 0.72, wide(x * 1.5 + 12, z * 1.6)), height: (x, z) => 0.26 + 0.16 * wide(x * 3, z), width: 0.32, low: [0.05, 0.08, 0.07], high: [0.92, 0.5, 0.66], other: [0.98, 0.8, 0.36], patch: (x, z) => step(0.5, 0.6, wide(x * 3, z * 3 + 4)), glow: [1.5, 0.45, 0.7], day: 0.4, pulse, moment, soft: 0.7, lean: 0.5 });
     // Embers of magenta among the green cups.
-    kit.sward({ habit: 'star', count: 240, key: 9322, where: (x, z) => 0.8 * planted(x, z) * step(0.5, 0.62, wide(x * 1.6 + 3, z * 1.5)), height: () => 0.2, width: 0.6, low: [0.12, 0.01, 0.06], high: [0.95, 0.22, 0.5], glow: [1.7, 0.1, 0.75], day: 0.5, soft: 0.4 });
+    kit.sward({ habit: 'star', count: 240, key: 9322, where: (x, z) => 0.8 * planted(x, z) * step(0.5, 0.62, wide(x * 1.6 + 3, z * 1.5)), height: () => 0.2, width: 0.6, low: [0.12, 0.01, 0.06], high: [0.95, 0.22, 0.5], glow: [1.7, 0.1, 0.75], day: 0.5, soft: 0.4, moment, opens: true });
+    // What the garden lets fall is the seed of the floor: it glows on its way down.
+    kit.spores({ count: 380, from: (_i, q) => { const x = -5.2 + 6.4 * q(0), z = -1.4 + 2 * q(1); return [x, roof(x) - 0.25 - 1.3 * q(2) ** 2, z]; }, size: 0.012, colour: [2.2, 0.5, 1.3], other: [0.9, 2.1, 1.1], rise: -0.075, stray: 0.5, life: 40, over: 18, moment, day: 0.55 });
     kit.surface((s) => {
       const violet: [number, number, number] = [0.3, 0.2, 0.62], rose: [number, number, number] = [0.92, 0.45, 0.6], blue: [number, number, number] = [0.1, 0.4, 0.75], pale: [number, number, number] = [0.75, 0.9, 0.86];
       s.float({ x: 2.35, z: 0.4, radius: 0.62, hang: 1.15, threads: 54, sail: 0.36, disc: blue, rim: pale, thread: [0.05, 0.24, 0.62] });

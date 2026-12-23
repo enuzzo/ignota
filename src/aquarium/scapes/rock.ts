@@ -155,7 +155,7 @@ export class Rock {
       const tilt = 0.12 * (unitAt(198, id) - 0.5);
       for (let i = 0; i < 6; i++) {
         const a = turn + (i * PI) / 3, b = a + PI / 3, w = 1 + 0.12 * (unitAt(199, id, i) - 0.5);
-        this.surface.grid(4, max(3, Math.round(h * 9)), (s, t) => {
+        this.surface.grid(4, max(4, Math.round(h * 15)), (s, t) => {
           const e = min(1, (1 - t) * h * 14 + 0.86), joint = 0.03 * step(0.06, 0, abs(((t * h * 2.3 + phase) % 1) - 0.5));
           const px = (cos(a) * (1 - s) + cos(b) * s) * r * w * (e - joint), pz = (sin(a) * (1 - s) + sin(b) * s) * r * w * (e - joint);
           const n = 0.02 * noise(phase + px * 8 + pz * 8, t * h * 5);
@@ -163,8 +163,8 @@ export class Rock {
         }, true);
       }
       this.surface.grid(12, 3, (s, t) => {
-        const a = turn + s * PI * 2, k = ((s * 6) % 1) - 0.5, edge = cos(PI / 6) / cos(k * (PI / 3)), px = cos(a) * r * t * edge * 0.98, pz = sin(a) * r * t * edge * 0.98;
-        this.point(x + px, y0 + h + 0.2 + tilt * px - 0.03 * t * t, z + pz, phase, 1.05);
+        const a = turn + s * PI * 2, k = ((s * 6) % 1) - 0.5, edge = cos(PI / 6) / cos(k * (PI / 3)), wide = 0.875 * (1 + 0.12 * (unitAt(199, id, Math.floor(s * 6) % 6) - 0.5)), px = cos(a) * r * t * edge * wide, pz = sin(a) * r * t * edge * wide;
+        this.point(x + px, y0 + h + 0.2 + tilt * px + 0.03 * (1 - t * t), z + pz, phase, 1.05);
       }, false);
     }
     return this;

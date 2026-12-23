@@ -73,7 +73,8 @@ export function resolve(animals: Living[], camera: PerspectiveCamera, tier: Tier
   const scale = (camera.projectionMatrix.elements[5] * innerHeight) / 2, bias = tier === 'high' ? 1 : tier === 'medium' ? 1.5 : 2.6;
   for (const a of animals) {
     const px = (a.group.scale.x * scale) / max(0.2, camera.position.distanceTo(a.group.position)) / bias;
-    const near = a.level === 0 ? 330 : 400, far = a.level === 2 ? 135 : 110;
+    // A tree has many small things on it, each of which must be round before the whole of it fills the picture.
+    const dense = a.cast.triangles[0] > 90000 ? 2.4 : 1, near = (a.level === 0 ? 270 : 320) * dense, far = a.level === 2 ? 135 : 110;
     const level = px > near ? 0 : px > far ? 1 : 2;
     if (level === a.level && a.mesh.geometry === a.cast.levels[level]) continue;
     a.level = level;
