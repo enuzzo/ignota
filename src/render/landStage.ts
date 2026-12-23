@@ -1,4 +1,4 @@
-import { Vector3 } from 'three/webgpu';
+import { type Color, Vector3 } from 'three/webgpu';
 import { lensUniforms } from './lens';
 import { fog, rangeFogFactor, uniform } from 'three/tsl';
 import type { Palette } from '../creature/palette';
@@ -48,9 +48,10 @@ function rig(): LandRig { return { ...LAND_RIGS[rigName], ...ownLight }; }
 export function refreshLand() {
   if (!ground) return;
   const r = rig();
-  fill.color.set(r.sky);
-  fill.groundColor.set(r.bounce);
-  fill.intensity = r.fill;
+  // The shade is lit by the sky and by the floor, in their hues: `fill` is their share of the sun.
+  hueOf(fill.color.set(r.sky), 1);
+  hueOf(fill.groundColor.set(r.bounce), 0.75);
+  fill.intensity = r.fill * r.keyLight;
   // The studio's offsets were set for an animal in open water: on land they lifted every shadow
   // off the ground under a foot, and shaded each petal with its own far side.
   const s = reach / 2.2;
@@ -132,6 +133,13 @@ export function updateLand(cameraDistance: number, azimuth: number, polar: numbe
 
 /** The camera's usual direction on land: low, at the height of a beetle, a little above the ground. */
 export const LAND_VIEW = new Vector3(0.3, 0.2, 1);
+
+/** Keeps a colour's hue, softened by a third towards grey, at a given brightness. */
+function hueOf(c: Color, level: number) {
+  const l = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+  if (l < 1e-4) return c.setScalar(level);
+  return c.multiplyScalar(0.67 / l).addScalar(0.33).multiplyScalar(level);
+}
 
 let bed = () => {};
 

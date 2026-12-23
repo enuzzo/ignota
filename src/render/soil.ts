@@ -80,7 +80,7 @@ const wetAt = (p: N): N => smoothstep(0.55, 0.75, (mx_fractal_noise_float as N)(
  */
 export const emerald = (c: N): N => {
   const yellow = saturate(c.x.sub(c.z).div(max(c.y, 0.001)).mul(1.6));
-  return mix(c, vec3(c.x.mul(0.45), c.y.mul(1.02), c.z.add(c.y.mul(0.28))), yellow.mul(0.55));
+  return mix(c, vec3(c.x.mul(0.62), c.y.mul(0.92), c.z.add(c.y.mul(0.17))), yellow.mul(0.55));
 };
 
 /**
@@ -107,7 +107,11 @@ export const mossZone = (dither: N = float(0), perVertex = false): N => {
   return perVertex ? (vertexStage as N)(z) : z;
 };
 /** A moss colour in its zone: emerald, gold-olive, or between. */
-export const zoned = (c: N, dither?: N, perVertex = false, zone?: N): N => mix(amber(c), emerald(c), zone ?? mossZone(dither, perVertex));
+export const zoned = (c: N, dither?: N, perVertex = false, zone?: N): N => {
+  const t = mix(amber(c), emerald(c), zone ?? mossZone(dither, perVertex)) as N;
+  // Under a strong sun the print pushes a pure green to neon: living moss keeps some grey.
+  return mix(t, vec3(t.y.mul(0.84), t.y.mul(0.84), t.y.mul(0.62)), 0.3);
+};
 
 /**
  * Light a glowing plant pours on the floor: mostly its heart's colour (owner, 2026-12-11: the

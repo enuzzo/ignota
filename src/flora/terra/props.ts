@@ -80,6 +80,8 @@ export function stoneSkin(salt: number): (dir: Vector3) => number {
   };
 }
 
+const LICHEN = new Color(0.3, 0.33, 0.24);
+
 /** A stone: a ball flattened, faceted by a few planes and pitted. */
 export function stone(w: Weave, at: Vector3, size: Vector3, salt: number, detail = 22, yaw = 0) {
   const skin = stoneSkin(salt);
@@ -89,7 +91,14 @@ export function stone(w: Weave, at: Vector3, size: Vector3, salt: number, detail
     q.set(Math.cos(u * TAU) * Math.sin(e), -Math.cos(e), Math.sin(u * TAU) * Math.sin(e));
     out.copy(q).multiplyScalar(skin(q)).multiply(size).applyQuaternion(turn).add(at);
     // The rock's grain is pinched where the net closes: it fades there, or every stone wears a navel.
-  }, true, (ink, _u, v) => { ink.grain *= ease(0.02, 0.2, Math.min(v, 1 - v)); });
+  }, true, (ink, _u, v, p) => {
+    ink.grain *= ease(0.02, 0.2, Math.min(v, 1 - v));
+    // Weather: a bleached crown, a damp foot, and blotches of crust where lichen has settled.
+    const x = (p.x - at.x) / size.x, y = (p.y - at.y) / size.y, z = (p.z - at.z) / size.z;
+    const crust = ease(0.25, 0.6, wob(x * 6 + y * 4, z * 6 - y * 3, salt + 2) * 0.6 + wob(x * 15, z * 15 + y * 9, salt) * 0.4 + 0.3 * y);
+    ink.colour.multiplyScalar(lerp(0.55, 1.35, ease(-0.5, 0.8, y)) * (1 + 0.16 * wob(x * 9, y * 9 + z * 5, salt + 5)));
+    ink.colour.lerp(LICHEN, 0.55 * crust);
+  });
 }
 
 /** Radius of a log at t along it and u round it (0 the top, 0.75 the side to the lens). */

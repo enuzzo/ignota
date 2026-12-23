@@ -1,5 +1,5 @@
 import { succulentCount } from '../../../genome/landCounts';
-import { Vector3 } from 'three/webgpu';
+import { Color, Vector3 } from 'three/webgpu';
 import { oklch } from '../../../creature/palette';
 import { blade, clamp01, ease, lerp, stone, TAU, V, wob } from '../props';
 import type { Builder } from '../specimen';
@@ -47,11 +47,19 @@ export const succulent: Builder = (s) => {
     w.set({ colour: oklch(0.72, 0.05, 72), layer: 'paper', repeat: 0.18, grain: 1, gloss: 0.2, fuzz: 0.1, thick: 0.004, worn: 0.35, breath: 0.2, shy: 0.2 });
     w.turn(at, UP, [[r * 1.02, -0.03], [r * 1.12, r * 0.22], [r * 1.07, r * 0.5 * papery], [r * 1.22, r * 0.78 * papery]], { rows: 14, radial: 40, lump: (u, v) => 0.06 * wob(u * 14, v * 6, salt), lift: (u, v) => v * r * 0.22 * Math.sin(u * TAU * 4 + salt) * papery });
   };
+  const throat = bloom.clone().multiply(new Color(0.62, 0.2, 0.55));
   const flower = (w: Weave, at: Vector3, r: number, open: number, salt: number) => {
     for (let ring = 0; ring < 2; ring++) for (let i = 0; i < 26; i++) {
       const a = (i + ring * 0.5) / 26 * TAU, d = V(Math.cos(a), 0, Math.sin(a)), l = r * (1 - ring * 0.18) * s.range('petal', 0.85, 1.08, i + ring * 30);
-      w.set({ colour: bloom, layer: 'vein', repeat: 0.12, grain: 0.45, gloss: 0.5, thick: 0.005, fuzz: 0.1, breath: 0.5, shy: 1.2, sway: 0.004, phase: salt });
-      blade(w, [at, at.clone().addScaledVector(d, l * 0.4 * open).addScaledVector(UP, l * (0.3 + 0.35 * (1 - open)) + ring * 0.01), at.clone().addScaledVector(d, l * open).addScaledVector(UP, l * (0.28 + 0.75 * (1 - open)) + ring * 0.015)], UP.clone().addScaledVector(d, -0.3), (t) => l * 0.075 * Math.sin(Math.PI * clamp01(0.12 + 0.83 * t)) ** 0.5, { columns: 3, rows: 7, cup: () => 0.5, dye: (ink, _u, v) => { ink.colour.lerp(oklch(0.96, 0.03, 95), 0.8 * ease(0.35, 0, v)); } });
+      w.set({ colour: bloom, layer: 'vein', repeat: 0.12, grain: 0.8, gloss: 0.42, worn: 0, glow: 0, thick: 0.004, fuzz: 0.12, breath: 0.5, shy: 1.2, sway: 0.004, phase: salt });
+      // Each petal rides a little over or under its neighbours, so one shades the next.
+      const lie = l * (0.05 * s.s('lie', i + ring * 30) + (i % 2 ? 0.045 : 0)), tone = s.range('petalTone', 0.82, 1.08, i + ring * 30);
+      blade(w, [at, at.clone().addScaledVector(d, l * 0.4 * open).addScaledVector(UP, l * (0.3 + 0.35 * (1 - open)) + ring * 0.03 * r + lie * 0.6), at.clone().addScaledVector(d, l * open).addScaledVector(UP, l * (0.25 + 0.75 * (1 - open)) + ring * 0.08 * r + lie)], UP.clone().addScaledVector(d, -0.3), (t) => l * 0.075 * Math.sin(Math.PI * clamp01(0.12 + 0.83 * t)) ** 0.5, { columns: 10, rows: 9, cup: () => 0.62, ruffle: 0.1, salt: i + ring * 30, dye: (ink, u, v) => {
+        // A fold down the middle, fine veins beside it, a deep throat and a tip thin enough to glow.
+        const x = Math.abs(u * 2 - 1), fold = Math.exp(-((x * 5) ** 2)), veins = 0.5 + 0.5 * Math.cos(x * 15);
+        ink.colour.lerp(throat, Math.min(1, 0.9 * ease(0.75, 0.1, v) + 0.6 * fold * (1 - 0.6 * v) + 0.42 * veins * (1 - v * 0.5))).multiplyScalar(tone * lerp(0.72, 1.05, v));
+        ink.thick = lerp(0.009, 0.0015, ease(0.15, 0.9, v)) + 0.004 * fold * (1 - v);
+      } });
     }
     w.set({ colour: oklch(0.85, 0.16, 90), layer: 'wax', gloss: 0.3, thick: 0.004 });
     for (let i = 0; i < 60; i++) { const a = i * 2.4, q = r * 0.22 * Math.sqrt(i / 60), p = at.clone().add(V(Math.cos(a) * q, r * 0.28, Math.sin(a) * q)); w.hair(at, p.clone().sub(at), p.distanceTo(at), 0.0028, undefined, 2); w.ball(p, 0.0062, { detail: 3 }); }

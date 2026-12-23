@@ -105,18 +105,18 @@ export const sundew: Builder = (s) => {
       frame(t);
       const half = l.width(t), end = ease(0.86, 1, t);
       const root = at.clone().addScaledVector(S, x * half).addScaledVector(N, (0.28 + 0.75 * pose) * x * x * half);
-      const len = (rim ? s.range('gl', 0.075, 0.125, id) : s.range('gl', 0.022, 0.055, id)) * reachOut * (old ? 0.6 : 1);
+      const len = (rim ? s.range('gl', 0.075, 0.125, id) : s.range('gl', 0.022, 0.055, id)) * reachOut * (old ? 0.6 : 1.2);
       const dir = N.clone().multiplyScalar(rim ? 0.55 : 1).addScaledVector(S, x * (rim ? 1.05 : 0.25)).addScaledVector(T, end * 0.8 + 0.25 * s.s('gd', id)).normalize();
       // Drawn in, the stalk bows over to the middle of the leaf.
       const inward = N.clone().multiplyScalar(0.55).addScaledVector(S, -x * 1.1).addScaledVector(T, -end * 0.7);
       const bend = inward.multiplyScalar(len * (0.12 + pose * 0.95));
       w.set({ colour: old ? tone : stalk, layer: 'wax', grain: 0, gloss: 0.45, fuzz: 0, thick: 0.005, worn: 0, glow: 0, phase: l.i * 1.1 + 0.8 * s.u('gp', id), breath: 0.14, shy: 1.2 });
       w.hair(root, dir, len, 0.0042, bend, 4);
-      const tip = root.clone().addScaledVector(dir, len).add(bend), r = (rim ? s.range('gr', 0.0115, 0.0185, id) : s.range('gr', 0.007, 0.012, id)) * (old ? 0.5 : 1);
-      if (old) { w.set({ colour: gland, gloss: 0.3 }); w.ball(tip, r, { detail: 5 }); continue; }
+      const tip = root.clone().addScaledVector(dir, len).add(bend), r = (rim ? s.range('gr', 0.0115, 0.0185, id) : s.range('gr', 0.007, 0.012, id)) * (old ? 0.42 : 1.35);
+      if (old) { w.set({ colour: gland.clone().multiplyScalar(0.3), gloss: 0.6 }); w.ball(tip, r, { detail: 5 }); continue; }
       // The drop: a red gland seen through clear glue.
       w.set({ colour: drop, glow: 10, gloss: 1, thick: r });
-      w.ball(tip, r, { detail: 5, axis: dir, long: 1.12, dye: (ink, _u, v) => { ink.colour.lerp(gland, 0.85 * ease(0.62, 0.15, v)); } });
+      w.ball(tip, r, { detail: 5, axis: dir, long: 1.12, dye: (ink, _u, v) => { ink.colour.lerp(gland, 0.6 * ease(0.45, 0.1, v)); } });
     }
     if (l.prey) { frame(lerp(l.from, 1, 0.55)); gnat(w, at.clone(), N.clone(), T.clone().applyAxisAngle(N, s.u('gnat', l.i) * 6), 0.055); }
   };

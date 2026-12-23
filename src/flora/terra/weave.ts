@@ -69,7 +69,7 @@ function refill(to: Ink, from: Ink) {
 export type Dye = (ink: Ink, u: number, v: number, p: Vector3) => void;
 
 const TAU = Math.PI * 2;
-const a = new Vector3(), b = new Vector3(), n = new Vector3(), side = new Vector3(), t = new Vector3(), c = new Vector3(), b1 = new Vector3();
+const a = new Vector3(), b = new Vector3(), n = new Vector3(), side = new Vector3(), t = new Vector3(), b1 = new Vector3();
 
 export class Weave {
   data = new Float32Array(STRIDE * 4096);
@@ -125,10 +125,11 @@ export class Weave {
       b.subVectors(p[Math.min(j + 1, rows) * w + i], p[Math.max(j - 1, 0) * w + i]);
       n.crossVectors(a, b);
       if (n.lengthSq() < 1e-20) {
-        // A pole: every column meets here. The next ring gives the direction.
-        n.subVectors(p[k], p[(j === 0 ? Math.min(1, rows) : j - 1) * w + i]);
-        for (let q = 1; q < columns; q += Math.max(1, columns >> 2)) n.add(c.subVectors(p[k], p[(j === 0 ? Math.min(1, rows) : j - 1) * w + q]));
-        if (n.lengthSq() < 1e-20) n.set(0, 1, 0);
+        // A pole: every column meets here. The fan of triangles round it gives the direction, on the same side as the rest.
+        const near = (j === 0 ? Math.min(1, rows) : j - 1) * w, way = j === 0 ? 1 : -1;
+        n.set(0, 0, 0);
+        for (let q = 0; q < columns; q++) n.add(a.subVectors(p[near + q + 1], p[near + q]).cross(b.subVectors(p[near + q], p[k]).multiplyScalar(way)));
+        if (n.lengthSq() < 1e-24) n.set(0, 1, 0);
       }
       n.normalize();
       const u = i / columns, v = j / rows;

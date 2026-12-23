@@ -125,7 +125,11 @@ function build(boned: boolean): FleshMaterial {
   const lying = saturate(glow.sub(10));
   const worldN = cameraViewMatrix.transpose().mul(vec4(bent, 0)).xyz;
   const worldV = cameraViewMatrix.transpose().mul(vec4(view, 0)).xyz;
-  const through = normalize(worldV.negate().sub(worldN.mul(0.85)));
+  // Solid glass is never empty: veils, healed cracks and clouds, read from the tissue at a third of its scale.
+  const solid = clear.mul(smoothstep(9.995, 9.96, glow));
+  const veil = map.sample(T.xy.mul(0.29).add(0.17)).depth(layer) as N;
+  const flaw = (map.sample(T.yx.mul(0.41).add(0.6)).depth(layer) as N).a;
+  const through = normalize(worldV.negate().sub(worldN.mul(0.85)).add(vec3(veil.a.sub(0.5), flaw.sub(0.5), veil.a.sub(flaw)).mul(solid).mul(2.2)));
   const lamp = normalize(modelWorldMatrix.mul(vec4(living.sun as N, 0)).xyz);
   // Above the horizon the wood itself, discs and all, folded small; below it the floor.
   const wood = farWorld(atan(through.x, through.z).div(Math.PI).add(0.5), through.y.mul(0.3).add(0.66).clamp(0.55, 0.96), 2) as N;
@@ -133,6 +137,9 @@ function build(boned: boolean): FleshMaterial {
   // A drop on a hair is a tiny lens: it gathers sky from all round and never shows a dark floor.
   const tiny = smoothstep(0.03, 0.016, thick);
   const crescent = smoothstep(0.55, 0.95, dot(through, lamp)).mul(1.6).add(smoothstep(0.93, 0.99, dot(through, lamp)).mul(3));
+
+  // Its colour deepens where the way through is long, and goes milky along the veils.
+  const body = I.rgb.mul(I.rgb).mul(flaw.mul(1.3).add(0.25)).add(smoothstep(0.62, 0.8, veil.a).mul(0.35)).mul(rimAt.mul(-0.55).add(1));
 
   // Films (slime moulds' cases): the colours of a soap bubble, by the angle and the thickness.
   const film = saturate(glow.negate());
@@ -148,6 +155,8 @@ function build(boned: boolean): FleshMaterial {
   const lost = bite.sub(T.w.mul(0.62));
   const scorched = smoothstep(0.075, 0.005, lost).mul(smoothstep(0.02, 0.08, T.w)).mul(smoothstep(0.95, 0.85, gloss));
   colour = mix(colour, vec3(0.13, 0.065, 0.025), scorched.mul(0.9));
+  // No living skin sends back all the light: pale and vivid tissue is held under the sun, so it keeps its relief.
+  colour = colour.div(max(colour.r, max(colour.g, colour.b)).mul(0.65).add(1));
   m.colorNode = mix(colour, vec3(0.01), clear.mul(float(0.85).sub(lying.mul(0.6))));
   m.maskNode = lost.greaterThan(0).or(T.w.lessThan(0.02));
   m.roughnessNode = mix(float(0.86), float(0.16), gloss).add(h0.sub(0.5).mul(-0.35).mul(grain)).clamp(0.04, 1).mul(mix(float(1), float(0.3), clear));
@@ -159,7 +168,7 @@ function build(boned: boolean): FleshMaterial {
   // Light crosses a petal by its real thickness, less along the veins, and not at all where it rots.
   m.sheetNode = exp(thick.mul(-85)).mul(float(1.25).sub(h0.mul(grain).mul(0.8)).clamp(0.3, 1.2)).mul(float(1).sub(scorched)).mul(float(1).sub(clear));
   m.emissiveNode = I.rgb.mul(max(glow, 0).mul(glow.lessThan(8.9).select(float(1), float(0))))
-    .add(mix(seen0, (living.sky as N).mul(smoothstep(-0.7, 0.8, through.y).mul(0.34).add(0.12)), tiny.mul(0.75)).mul(0.8).mul(float(1).sub(rimAt.mul(rimAt).mul(rimAt).mul(0.8))).mul(float(1).sub(lying.mul(0.88))).add(crescent.mul(0.7)).mul(I.rgb).mul(clear));
+    .add(mix(seen0, (living.sky as N).mul(smoothstep(-0.7, 0.8, through.y).mul(0.34).add(0.12)), tiny.mul(0.75)).mul(0.8).mul(float(1).sub(rimAt.mul(rimAt).mul(rimAt).mul(0.8))).mul(float(1).sub(lying.mul(0.88))).add(crescent.mul(0.7)).mul(mix(I.rgb, body, solid)).mul(clear));
   return m;
 }
 
