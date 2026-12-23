@@ -57,12 +57,12 @@ export const scape: Scape = {
     const string = (t: number, u = t, slip = 0) => line(new Vector3(-3.84 - 0.5 * (1 - t), -1.45 + 3.45 * t, -0.35), new Vector3(4.24 + 0.34 * u, 1.0 - 2.75 * u, -0.25 - 0.6 * sin(PI * u)), 0.16 + 0.32 * sin(PI * t) + slip, 0.9 * (t - 0.5));
     for (let i = 0; i < 88; i++) {
       const k = (j: number) => q(700 + i, j), t = (i + 0.3 * (k(0) - 0.5)) / 87, u = (i + 0.3 * (k(1) - 0.5)) / 87;
-      web.span(string(t, u, 0.035 * (k(2) - 0.4)), { radius: 0.0013 + 0.0009 * k(3) ** 2, rows: 46, drops: 8, size: 0.026, slack: 0.22, order: 1.1 * t, bright: 0.7 + 0.6 * k(4) });
+      web.span(string(t, u, 0.035 * (k(2) - 0.4)), { radius: 0.0013 + 0.0009 * k(3) ** 2, rows: 24, drops: 8, size: 0.026, slack: 0.22, order: 1.1 * t, bright: 0.7 + 0.6 * k(4) });
     }
     // Short bridges from line to line, where the weaver changed its mind.
     for (let i = 0; i < 34; i++) {
       const k = (j: number) => q(1200 + i, j), t = 0.08 + 0.8 * k(0), s = 0.06 + 0.3 * k(1) + (k(2) > 0.5 ? 0.58 : 0);
-      web.span(line(string(t)(s, new Vector3()), string(t + 0.05 + 0.1 * k(3))(s + 0.05 * (k(4) - 0.5), new Vector3()), 0.02, 0), { radius: 0.0011, rows: 10, drops: 3, size: 0.019, slack: 0.02, order: 1.1 * t + s, bright: 0.8 });
+      web.span(line(string(t)(s, new Vector3()), string(t + 0.05 + 0.1 * k(3))(s + 0.05 * (k(4) - 0.5), new Vector3()), 0.02, 0), { radius: 0.0011, rows: 5, drops: 3, size: 0.019, slack: 0.02, order: 1.1 * t + s, bright: 0.8 });
     }
     // Stays run from the pillars down to the ground: the whole floor is strung. None goes through a stone.
     for (let i = 0; i < 60; i++) {
@@ -70,7 +70,7 @@ export const scape: Scape = {
       if (way(x, z) < 0.1) continue;
       const at = line(new Vector3(left ? -4.05 : 4.4, -1.35 + 1.7 * k(2), -0.2), new Vector3(x, kit.height(x, z) - 0.02, z), 0.12, 0);
       if (Array.from({ length: 12 }, (_, j) => at(0.3 + 0.055 * j, p) && kit.height(p.x, p.z) > p.y - 0.03).some(Boolean)) continue;
-      web.span(at, { radius: 0.0013, rows: 26, drops: 6, size: 0.021, slack: 0.09, order: 1.2 + 0.6 * k(3), bright: 0.8 });
+      web.span(at, { radius: 0.0013, rows: 14, drops: 6, size: 0.021, slack: 0.09, order: 1.2 + 0.6 * k(3), bright: 0.8 });
     }
     kit.strings(web);
     const planted = (x: number, z: number) => step(0.02, 0.26, way(x, z)), wide = (x: number, z: number) => 0.5 + 0.5 * noise(x * 0.85 + 31, z * 1.05);

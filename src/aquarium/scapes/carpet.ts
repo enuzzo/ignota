@@ -56,7 +56,7 @@ export function carpet(name: string, records: number[], material: Material, form
   return {
     mesh,
     lens,
-    density(tier: Tier) { mesh.count = Math.floor(n * (tier === 'high' ? 1 : tier === 'medium' ? 0.76 : 0.47)); },
+    density(tier: Tier) { mesh.count = Math.floor(n * (tier === 'high' ? 1 : tier === 'medium' ? 0.72 : 0.38)); },
     focus(zoom: number, tier: Tier, _eye?: Vector3) {
       const close = zoom > (tier === 'high' ? 1.45 : tier === 'medium' ? 2.2 : 3.4) - (lens.visible ? 0.15 : 0);
       mesh.visible = !close;
