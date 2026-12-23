@@ -78,7 +78,7 @@ export const orchid: Builder = (s) => {
   const bloom = (w: Weave, b: Bloom, pose: number) => {
     const F = b.out.clone().normalize(), R = new Vector3().crossVectors(UP, F).normalize(), U = new Vector3().crossVectors(F, R);
     const z = b.size, at = (r: number, u: number, f: number) => b.at.clone().addScaledVector(R, r * z).addScaledVector(U, u * z).addScaledVector(F, f * z);
-    const shut = clamp01(1 - b.ripe * 1.25) + 0.05 * pose, dead = b.dead;
+    const bud = clamp01(1 - b.ripe * 1.25), shut = bud + 0.05 * pose, dead = b.dead;
     const brown = oklch(0.38, 0.06, 55);
     const phase = b.i * 1.3;
     const petal = (angle: number, len: number, wd: number, bend: number, salt: number, kind: 'sepal' | 'horn' | 'thread') => {
@@ -102,7 +102,8 @@ export const orchid: Builder = (s) => {
     const hornL = petals === 'wings' ? 0.85 * long : petals === 'horns' ? 0.5 : 1.1, hornW = petals === 'wings' ? wide * 0.6 : petals === 'horns' ? 0.12 : 0.16;
     petal(1.12, hornL, hornW, -0.5, 4, petals === 'threads' ? 'thread' : 'horn');
     petal(-1.12, hornL, hornW, -0.5, 5, petals === 'threads' ? 'thread' : 'horn');
-    if (shut > 0.75) return;
+    // A tight bud has no lip yet. Asked of the flower at rest: both poses must weave the same parts.
+    if (bud > 0.75) return;
 
     // The lip hangs from its hinge under the column. Drawn in, it swings up and closes the way.
     const swing = -0.95 + 0.25 * s.s('lipTilt') + 1.35 * pose, hinge = at(0, -0.05, 0.16);

@@ -998,3 +998,4 @@ archive checksum. Any scan failure or finding stops the deployment.
 - 2026-12-23: a tank may name where a tall screen looks first (`look` in its scape: Izumi -2.2, Spelunca 1.4). A phone opens
   on a slice of the tank, and the middle of Izumi is open water. Only the opening uses it: `Whole` still shows the whole tank.
   Moving the lens changes the perspective, so these tanks have a second loader drawing (`line-*-tall.bin`), not a shifted one.
+- 2026-12-23: an orchid bud decides whether it has a lip from the flower at rest, never from the pose being woven. The drawn-in pose closed each bud by a further 0.05, so a bud just under the threshold had a lip at rest and none when touched: 317 orchids in 5000 threw while building and left an empty meadow. Every orchid that already built is identical, proved by hash with `tools/builds.mjs`.
