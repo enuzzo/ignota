@@ -22,9 +22,9 @@ export const hues = {
   violet: [0.5, 0.12, 1.5],
 } as const satisfies Record<string, Hue>;
 
-/** `phase` in radians: neighbours with different phases breathe apart. */
-export function neon(mask: N, colour: N | Hue, phase: N): N {
+/** `phase` in radians: neighbours with different phases breathe apart. `day` is what is left of the light at noon. */
+export function neon(mask: N, colour: N | Hue, phase: N, day = 0.55): N {
   const tint = Array.isArray(colour) ? vec3(...(colour as unknown as [number, number, number])) : (colour as N);
   const breath = sin((seconds as N).mul(0.63).add(phase)).mul(0.24).add(0.76);
-  return tint.mul(mask).mul(breath).mul(dusk(0.55)).mul(0.85) as N;
+  return tint.mul(mask).mul(breath).mul(dusk(day)).mul(0.85) as N;
 }
