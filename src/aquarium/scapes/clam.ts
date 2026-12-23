@@ -37,7 +37,7 @@ function mantle(middle: string, margin: string) {
   skin = skin.mul(float(1).sub(hole.mul(0.97)));
   // Wet and velvety: a soft sheen from the lamp, none in the dark of a mouth.
   const half = (cameraPosition as N).sub(positionWorld).normalize().add(vec3(-0.27, 0.87, 0.41)).normalize();
-  mat.colorNode = illuminate(skin, n, true).add((lamp as N).mul(n.dot(half).max(0).pow(22).mul(0.1)).mul(hole.oneMinus()));
+  mat.colorNode = illuminate(skin, n, true).add((lamp as N).mul(n.dot(half).max(0).pow(9).mul(0.03)).mul(hole.oneMinus()));
   return mat;
 }
 
