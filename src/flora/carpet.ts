@@ -204,7 +204,7 @@ export function buildCarpet(rand: Rand, o: CarpetOptions, roots: Root[]): { part
     // Bare humus between the cushions, with a few stray shoots in it.
     if (c < 0.28 && rand(i, 203) > 0.12) continue;
       const rim = pressed(x, z);
-    shots.push({ at: new Vector3(x, rise(x, z) - 0.004, z), h: o.height * rim * (0.5 + 0.6 * Math.max(c, o.hummock ? rise(x, z) / o.hummock : 0)) * (0.8 + 0.4 * rand(i, 204)), lean: new Vector3(rand(i, 205) - 0.5, 0, rand(i, 206) - 0.5).multiplyScalar(0.5), yaw: rand(i, 207) * TAU });
+    shots.push({ at: new Vector3(x, rise(x, z) - 0.004, z), h: o.height * rim * (0.64 + 0.76 * Math.max(c, o.hummock ? rise(x, z) / o.hummock : 0)) * (0.8 + 0.4 * rand(i, 204)), lean: new Vector3(rand(i, 205) - 0.5, 0, rand(i, 206) - 0.5).multiplyScalar(0.5), yaw: rand(i, 207) * TAU });
   }
   if (o.shoots > 0) {
     roots.forEach((root, j) => {
@@ -469,14 +469,16 @@ export function buildCarpet(rand: Rand, o: CarpetOptions, roots: Root[]): { part
  * of focus, so the floor runs on to the haze and under the lens instead of ending in a rim.
  */
 function outerMoss(rand: Rand, o: CarpetOptions, material: InstancedMesh['material']): CarpetPart[] {
-  const count = Math.round(3400 * Math.min(1, o.shoots / 11000));
+  // A sparse carpet (an animal's ground) is turfed all over with low clumps, and only on its fuller cushions.
+  const sparse = o.shoots < 9000, turf = sparse ? Math.round(1700 * Math.min(1, o.shoots / 5000)) : 0;
+  const count = turf + Math.round(3400 * Math.min(1, o.shoots / 11000));
   const m = new Matrix4(), q = new Quaternion(), s = new Vector3(), up = new Vector3(0, 1, 0), at = new Vector3();
   const bins = Array.from({ length: 8 }, () => [] as { i: number; at: Vector3; size: number }[]);
   for (let i = 0; i < count; i++) {
-    const a = rand(i, 310) * TAU, r = o.reach * (0.86 + 1.9 * rand(i, 311) ** 0.8);
+    const a = rand(i, 310) * TAU, r = o.reach * (i < turf ? 0.92 * Math.sqrt(rand(i, 311)) : 0.86 + 1.9 * rand(i, 311) ** 0.8);
     const x = Math.cos(a) * r, z = Math.sin(a) * r, c = cushion(x, z);
-    if (c < 0.24 && rand(i, 312) > 0.15) continue;
-    const size = o.height * (1.1 + 0.75 * (r / o.reach - 0.86)) * (0.75 + 0.5 * rand(i, 313)) * (0.7 + 0.45 * c);
+    if (c < (sparse ? 0.4 : 0.24) && rand(i, 312) > 0.1) continue;
+    const size = o.height * (0.95 + 0.8 * Math.max(0, r / o.reach - 0.86)) * (0.75 + 0.5 * rand(i, 313)) * (0.7 + 0.45 * c);
     bins[Math.floor((a / TAU) * 8) % 8].push({ i, at: new Vector3(x, cushionRise(x, z) - size * 0.12, z), size });
   }
   const clump = clumpGeometry();

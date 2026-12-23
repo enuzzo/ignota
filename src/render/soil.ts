@@ -80,7 +80,7 @@ const wetAt = (p: N): N => smoothstep(0.55, 0.75, (mx_fractal_noise_float as N)(
  */
 export const emerald = (c: N): N => {
   const yellow = saturate(c.x.sub(c.z).div(max(c.y, 0.001)).mul(1.6));
-  return mix(c, vec3(c.x.mul(0.45), c.y.mul(1.02), c.z.add(c.y.mul(0.28))), yellow.mul(0.85));
+  return mix(c, vec3(c.x.mul(0.45), c.y.mul(1.02), c.z.add(c.y.mul(0.28))), yellow.mul(0.55));
 };
 
 /**
@@ -90,7 +90,7 @@ export const emerald = (c: N): N => {
 const amber = (c: N): N => {
   // Only a true green warms: teal and blue-green mosses (the lantern's night floor) stay cool.
   const green = saturate(c.y.sub(c.z).div(max(c.y, 0.001)).sub(0.27).mul(5));
-  return mix(c, vec3(c.y.mul(0.8).add(c.x.mul(0.3)), c.y.mul(0.85), c.z.mul(0.45)), green.mul(0.75));
+  return mix(c, vec3(c.y.mul(0.66).add(c.x.mul(0.25)), c.y.mul(0.8), c.z.mul(0.6)), green.mul(0.7));
 };
 /**
  * Where the moss is emerald (1) and where it is gold-olive (0): broad zones with soft gradients
