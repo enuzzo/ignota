@@ -112,11 +112,12 @@ export function interior(layout: Layout) {
     .mul(1.136);
   const sky = mix(mirror.mul(0.862).add(water.mul(lamp).mul(0.13)), dome.mul(lamp), air(sight));
   pane(12.04, 5.04, 0, 2.698, 0, Math.PI / 2, 0, sky);
+  group.visible = false;
   scene.add(group);
   const clear = new Color(),
     frustum = new Frustum(),
     clip = new Matrix4();
-  return (submerged: boolean, high: boolean) => {
+  const draw = (submerged: boolean, high: boolean) => {
     group.visible = false;
     immersion.value = Number(submerged);
     if (!submerged) return;
@@ -134,4 +135,5 @@ export function interior(layout: Layout) {
     scene.background = background;
     group.visible = true;
   };
+  return Object.assign(draw, { group });
 }

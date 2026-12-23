@@ -474,9 +474,11 @@ export async function aquarium() {
       size: () => renderer.getDrawingBufferSize(new Vector2()).toArray().join('x'),
     },
   });
-  // The first pinch and the first bubbles must not wait for their shaders.
+  // The first pinch, the first bubbles, the first turn and the first dive must not wait for their shaders.
   // One after the other: the renderer compiles one list at a time.
-  void warm(food.mesh).then(() => warm(bubbles.mesh));
+  void (async () => {
+    for (const mesh of [food.mesh, bubbles.mesh, ...reflect.unseen()]) await warm(mesh);
+  })();
   stage.classList.add('live');
   reveal();
 }

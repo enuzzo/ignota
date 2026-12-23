@@ -61,19 +61,25 @@ export function glass(layout: Layout, rear: Mesh) {
   let inside: ReturnType<typeof interior> | undefined;
   let previous = 'front';
   let surround: ReturnType<typeof showcase> | undefined;
-  return (high: boolean, submerged = false, orbit = false, warm = false) => {
+  const around = () => {
+    if (!surround) {
+      surround = showcase(layout);
+      surround.group.visible = false;
+      scene.add(surround.group);
+    }
+    return surround;
+  };
+  const within = () => (inside ??= interior(layout));
+  const draw = (high: boolean, submerged = false, orbit = false, warm = false) => {
     const next = submerged ? 'inside' : orbit ? 'orbit' : 'front';
     if (previous !== next) {
       previous = next;
       for (const obj of exterior) obj.visible = next === 'front';
-      if (orbit && !surround) {
-        surround = showcase(layout);
-        scene.add(surround.group);
-      }
+      if (orbit) around();
       if (surround) surround.group.visible = next === 'orbit';
       frame.visible = !submerged;
       rear.visible = next !== 'orbit';
-      if (submerged && !inside) inside = interior(layout);
+      if (submerged) within();
       if (!submerged) inside?.(false, high);
     }
     if (submerged) {
@@ -93,4 +99,6 @@ export function glass(layout: Layout, rear: Mesh) {
       }
     }
   };
+  /** What the front view never shows, so that its shaders can be ready before the first turn and the first dive. */
+  return Object.assign(draw, { unseen: () => [around().group, within().group] });
 }
