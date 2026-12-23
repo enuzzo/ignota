@@ -35,6 +35,54 @@ then sound, view, photo, link, and cross (creature) or fish (tank). The fish she
 the name and classification, focal length and aperture, quality and the index keep working: each has a home in the
 panel or behind the name. Write the list of every control of today and where it went before removing any.
 
+## Every control of today and its new home
+
+Written before anything was removed. "Panel" is the tuning panel. Ids kept are named, the tests lean on them.
+
+### On a creature
+
+| Today | New home |
+|---|---|
+| `Specimen / Aquariums` switch (`#to-specimen`, `#enter-tank`) | The six worlds of the strip |
+| Random, `#new`, Space | The big button, `#new`, Space. It draws from every creature family but the one in view |
+| Five habitats (`#biome`), Families panel (`#families`) | The strip (a world, then a family) and the wall. A link with `biome` and `family` still narrows what Space draws, until a tile is touched. The saved habitat is no longer read: nothing on screen would show it |
+| `Cephalopoda`, which drew an Umbra or a Velata | The two families themselves. Links with `family=cephalopods` still open |
+| Name, record with three tabs (`#tag`, `#record`) | The name, above the strip. The record opens over it |
+| Readout: number, habitat, filter | The record (Specimen, Habitat); the strip lights world and family |
+| Readout: magnification, effective aperture (`#lensline`), scale bar (`#scale`) | Panel. The saved plate prints them as before |
+| Cross, `#cross`, X | Panel, X |
+| Save plate, `#still`, S | Panel (Photo), S |
+| Full screen, `#full`, Enter | Second corner button, Enter |
+| Copy link, `#link`, L and C | Panel, L and C |
+| Add to aquarium, `#stock-tank` | Panel, on water animals |
+| Lens button and paper sheet: focal length, aperture, habitat | Panel: two sliders. F, `[` and `]` as before |
+| Wheel over the lens button | Wheel over the aperture slider |
+| Hide the interface, H | H, and Hide in the panel, so that a finger can do it too |
+| Tap to focus, drag, wheel, pinch, `?debug`, `?fps` | Unchanged |
+
+### In a tank
+
+| Today | New home |
+|---|---|
+| Row of tanks (`#dock`) with three shores | The strip: fresh water, reef, Ignota tanks |
+| Tank name | The name, above the strip |
+| Food, `#feed` | The big button, and Space when nobody is being piloted |
+| Fish shelf, `#fish-control`: add, remove, empty, undo, own community, a stranger | Panel (Fish). The shelf stands in the place of the strip and has a cross |
+| Views and backgrounds, `#camera-menu`: front, orbit, free, fish; sensitivity | Panel (View). Keys 0 R O V F as before |
+| Backgrounds, comparison page (`#backdrops`) | Panel: swatches, and the comparison beside them |
+| Zoom, + and - | Panel: the lens slider. Keys, wheel and pinch as before |
+| Light, `#lamp`: one button through three lights | Panel: three photographs of this tank |
+| Sound, `#sound` | Panel |
+| Natural history, `#index-control`, I | Panel, I |
+| Tour, another arrangement, quality with its reading | Panel, under More |
+| Copy link, full screen | Panel, corner button |
+| Whole tank, `#whole` | Appears beside the corner buttons when the camera has moved |
+| Followed animal: name, fish view, school, reset (`#animal`) | Unchanged, at the top |
+| Gallery page, `?gallery` | The wall. `?atlas` and `?screens` open the pages they always did |
+| Controls that leave after a while | Unchanged |
+
+New in both: `All` at the end of the strip, or pulling the strip up, opens the wall. New in a tank: Photo.
+
 ## Must hold
 
 - Full screen survives every change until Escape (`ui/travel.ts`), old links open as before, same seed same creature.
