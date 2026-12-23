@@ -9,6 +9,7 @@ export const scape: Scape = {
   id: 'spelunca', name: 'Spelunca', kind: 'sea', water: lit(seas.cave, [1.5, 0.75, 1.7, 1.6, [0.05, 0.62, 1.05]]),
   bed: land([[-4.4, 0, 0.5, 1.8, 2], [5.3, 0, 0.45, 1.4, 2]], { rise: 0.6 }), floor: { ...sand, tint: [0.9, 0.95, 1] },
   people: { anthias: 26, cleaner: 3, fire: 4 },
+  look: 1.4,
   build(kit) {
     const eye = [1.45, 0.35];
     // The mouth of the cave: rings of rock, the nearer the wider, so that the walls recede to the door.

@@ -29,6 +29,8 @@ export interface Scape {
   people?: Population;
   /** Planted Ignota tanks glow with the light of one of the first three. */
   night?: Fresh;
+  /** What a phone shows first is centred here, for a tank whose middle is open water. The loader has its own copy in `index.html`. */
+  look?: number;
   build(kit: Kit): void;
 }
 

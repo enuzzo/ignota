@@ -994,3 +994,7 @@ archive checksum. Any scan failure or finding stops the deployment.
   arrives exactly under the lines. An animal is measured while its shaders wait; the tanks are drawn beforehand
   (`public/aquarium/line-*.bin`, one small file each): run `node tools/etch-tanks.mjs` when a hardscape or the framing changes.
   Nothing under the microscope has a depth, so there only the axes are drawn: it is ready in half a second.
+
+- 2026-12-23: a tank may name where a tall screen looks first (`look` in its scape: Izumi -2.2, Spelunca 1.4). A phone opens
+  on a slice of the tank, and the middle of Izumi is open water. Only the opening uses it: `Whole` still shows the whole tank.
+  Moving the lens changes the perspective, so these tanks have a second loader drawing (`line-*-tall.bin`), not a shifted one.

@@ -26,14 +26,16 @@ export function viewfinder(
   select: (target?: Animal, inside?: boolean, manual?: boolean, plate?: Plate) => void,
   habitat: Habitat,
   distance = 15,
-  grazers: () => Target[] = () => []
+  grazers: () => Target[] = () => [],
+  /** Where a tall screen, which cannot hold the whole tank, looks first. */
+  look = 0
 ) {
   /** The front pane, and how far the lens stands from it to see the whole tank. */
   const pane = 2.5, front = distance - pane;
   const aspect = () => innerWidth / innerHeight;
   const height = () => Math.max(6.36, 12.78 / aspect());
-  const centre = new Vector2(),
-    goal = new Vector2(),
+  const centre = new Vector2(aspect() < 1 ? look : 0),
+    goal = centre.clone(),
     screen = new Vector3();
   let zoom = aspect() < 1 ? height() / 6.8 : 1,
     target = zoom;

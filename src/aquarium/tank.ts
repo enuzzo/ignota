@@ -206,7 +206,8 @@ export async function aquarium() {
     },
     habitat,
     distance,
-    () => grazers?.visible ?? []
+    () => grazers?.visible ?? [],
+    scape?.look
   );
   const forced = query.get('tier') as Tier;
   if (!TIERS.includes(forced)) query.delete('tier');

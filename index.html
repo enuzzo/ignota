@@ -49,7 +49,7 @@
       const bar = loader.firstElementChild;
       const reduce = matchMedia('(prefers-reduced-motion: reduce)');
       let canvas = loader.querySelector('canvas');
-      let progress = 6, drawing, plate, worker, source, local, finished = false;
+      let progress = 6, look = 0, drawing, plate, worker, source, local, finished = false;
       // The tanks are drawn beforehand (tools/etch-tanks.mjs), an animal as soon as its shape is known.
       const query = new URLSearchParams(location.search), tank = query.has('aquarium');
       if (tank) {
@@ -57,7 +57,9 @@
         const asked = query.get('scape'), layout = /^[a-z]+$/.test(asked ?? '') ? asked : old ? 'reef' : 'iwagumi';
         // Only the first tanks have another side.
         const alien = layout === 'galene' || query.has('alien') && ['iwagumi', 'ryuboku', 'sanzon', 'reef'].includes(layout);
-        plate = new URL(`%BASE_URL%aquarium/line-${alien ? 'alien-' : ''}${layout}.bin`, location.href).href;
+        // A tall screen opens on the side of these tanks (`look` in aquarium/scapes/tanks).
+        look = innerWidth < innerHeight && { izumi: -2.2, spelunca: 1.4 }[layout] || 0;
+        plate = new URL(`%BASE_URL%aquarium/line-${alien ? 'alien-' : ''}${layout}${look ? '-tall' : ''}.bin`, location.href).href;
       }
 
       // Ink. Construction lines first, then the subject itself, drawn as the work gets done.
@@ -70,7 +72,7 @@
         const pane = (w, h) => w < h ? 6.8 : max(6.36, 12.78 * h / w);
         // What is known before anything is loaded: the front pane of a tank, the axes of a plate.
         function guide() {
-          const { w, h, tank } = state, long = tank ? 0 : min(w, h), x = w / 2, y = h / 2;
+          const { w, h, tank, look } = state, long = tank ? 0 : min(w, h), x = w / 2 - (tank ? look * h / pane(w, h) : 0), y = h / 2;
           const line = (...p) => {
             const x = [p[0]], y = [p[1]];
             for (let i = 2; i < p.length; i += 2) for (let s = 1; s <= 40; s++) { x.push(p[i - 2] + (p[i] - p[i - 2]) * s / 40); y.push(p[i - 1] + (p[i + 1] - p[i - 1]) * s / 40); }
@@ -161,7 +163,7 @@
 
       function view() {
         const scale = Math.min(devicePixelRatio, 2);
-        return { progress, tank, plate, ready: finished, reduce: reduce.matches, w: Math.round(innerWidth * scale), h: Math.round(innerHeight * scale) };
+        return { progress, tank, look, plate, ready: finished, reduce: reduce.matches, w: Math.round(innerWidth * scale), h: Math.round(innerHeight * scale) };
       }
       function sync() {
         bar.setAttribute('aria-valuenow', String(progress));
