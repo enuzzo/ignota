@@ -9,6 +9,7 @@ import { BASKETS } from '../../creature/plans/baskets';
 import { alone, type Grow } from '../../creature/plans/reef';
 import { SERPULIDS } from '../../creature/plans/tubeworms';
 import { TRUMPETS } from '../../creature/plans/vases';
+import { finish, type Finished } from './finish';
 import { abyssal, fromSeed, type Genome } from '../../genome/genome';
 import { unitAt } from '../../genome/hash';
 
@@ -38,12 +39,12 @@ const detail = [[0.8, 0.85], [0.42, 0.5], [0.22, 0.32]] as const;
 const FLOATS = 26;
 
 /** Rows a level keeps. A part may be many stems in one grid: each run between two points keeps its ends. */
-function rowsKept(points: boolean[], share: number): number[] {
+function rowsKept(points: boolean[], share: number, least: number): number[] {
   const kept: number[] = [];
   for (let start = 0; start < points.length; ) {
     let end = start + 1;
     while (end < points.length && !(points[end] && points[end - 1] && end - 1 > start)) end++;
-    const last = end - 1, n = Math.min(last - start, Math.max(points[start] && points[last] ? 3 : 2, Math.round((last - start) * share)));
+    const last = end - 1, n = Math.min(last - start, Math.max(points[start] && points[last] ? 3 : 2, Math.round((last - start) * share), last - start >= 40 ? least : 0));
     // The rings beside a closed end round it off: keep them, and spread the others between.
     for (let i = 0; i <= n; i++) kept.push(start + Math.round((i / Math.max(n, 1)) * (last - start)));
     start = end;
@@ -51,7 +52,7 @@ function rowsKept(points: boolean[], share: number): number[] {
   return [...new Set(kept)];
 }
 
-function indices(body: Body, data: Float32Array, rows: number, sides: number): Uint32Array {
+function indices(body: Body, data: Float32Array, rows: number, sides: number, level: number): Uint32Array {
   const out: number[] = [];
   let base = 0;
   for (const part of body.parts) {
@@ -62,8 +63,9 @@ function indices(body: Body, data: Float32Array, rows: number, sides: number): U
         const a = (base + i * row) * FLOATS, b = (base + i * row + (S >> 1)) * FLOATS;
         point.push(Math.hypot(data[a] - data[b], data[a + 1] - data[b + 1], data[a + 2] - data[b + 2]) < 1e-5);
       }
-      const keep = rowsKept(point, rows);
-      const n = Math.min(S, Math.max(S > 6 ? 5 : 3, Math.round(S * sides)));
+      const { run, rings, corners } = part as Finished;
+      const keep = run && rings ? Array.from({ length: (R + 1) / run }, (_, k) => rings[level].map((r) => k * run + r)).flat() : rowsKept(point, rows, [48, 34, 22][level]);
+      const n = corners ? corners[level] : Math.min(S, Math.max(S > 6 ? 5 : 3, Math.round(S * sides), S >= 40 ? [48, 36, 24][level] : 0));
       const columns = Array.from({ length: n + 1 }, (_, j) => Math.round((j * S) / n));
       for (let i = 1; i < keep.length; i++) {
         const lower = base + keep[i - 1] * row, upper = base + keep[i] * row;
@@ -98,14 +100,14 @@ function single(genome: Genome, key: number, plan: Plan): Plan {
 }
 
 export function cast(seed: number): Cast {
-  const genome = fromSeed(seed), key = creatureKey(genome), plan = single(genome, key, buildPlan(genome, key));
+  const genome = fromSeed(seed), key = creatureKey(genome), plan = finish(single(genome, key, buildPlan(genome, key)));
   const palette = buildPalette(genome.palette, abyssal(genome) || plan.abyss === true, plan.livery === 'leopard');
   plan.tissue?.dye?.(palette);
   const mesh = tissueMesh(plan.body);
   const data = (mesh.getAttribute('position') as InterleavedBufferAttribute).data.array as Float32Array;
   mesh.dispose();
   const count = data.length / FLOATS;
-  const near = detail.map(([r, s]) => indices(plan.body, data, r, s));
+  const near = detail.map(([r, s], level) => indices(plan.body, data, r, s, level));
   const used = new Uint8Array(count);
   for (const list of near) for (const i of list) used[i] = 1;
 
@@ -126,6 +128,9 @@ export function cast(seed: number): Cast {
   plan.body.parts.forEach((part, k) => {
     const end = base + (part.rows + 1) * (part.sides + 1);
     const sky = data[base * FLOATS + 25] > -0.5 ? skyPast(plan.body, k, size * 0.16) : undefined;
+    // On small flowers the shade changes slowly round a ring: every fourth place is asked.
+    const row = part.sides + 1, every = part.rows > 1000 && part.sides > 12 ? 4 : 1;
+    let shade = 1;
     for (let i = base; i < end; i++) {
       if (!used[i] || !sky) continue;
       const o = i * FLOATS, [x, y, z, nx, ny, nz] = data.subarray(o, o + 6);
@@ -143,7 +148,8 @@ export function cast(seed: number): Cast {
         v *= (1 + cloud * 0.1) * (1 - groove * 0.24);
         pigment[i * 4 + c] = byte(v);
       }
-      pigment[i * 4 + 3] = byte(sky(x, y, z, nx, ny, nz) * (1 - groove * 0.5));
+      if (every === 1 || (i - base) % row % every < 1 || !used[i - 1]) shade = sky(x, y, z, nx, ny, nz);
+      pigment[i * 4 + 3] = byte(shade * (1 - groove * 0.5));
       // What the tank asks of the flesh: how thin, how hard, its own light, how dense its pigment is.
       matter.set([byte(thin), byte(shell), byte(Math.max(glow, tipBy * 0.8, paleBy * 0.22)), byte(Math.max(markBy, deepBy, paleBy) * 0.8)], i * 4);
     }

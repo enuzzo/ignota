@@ -1129,6 +1129,82 @@ archive checksum. Any scan failure or finding stops the deployment.
   large bowls that looked torn. The anemone before it is orange, as in the master's tank.
 - 2026-12-23: `kit.recruits` plants young colonies on faces of rock a visitor would see bare, and `Look.mantle` lays three encrusting
   corals over the stone itself. The masters show almost no bare rock.
+
+### 2026-12-23 | V2, the light in the tanks
+
+- 2026-12-23: the owner calls what is live a first draft and leaves the choice of what to improve to us. The first thing is light. Against
+  26 grand prizes of the IAPLC contest and 11 of ADA's own plates our tanks had the right hue and saturation, but near contrast was
+  half of theirs and almost nothing in the frame was close to black.
+- 2026-12-23: `sunprint.ts` photographs the scenery from the lamp every eighth frame. That one picture gives shadows that are sharp at
+  the foot and soft far away, light that takes the colour of the leaf it crosses, and colour thrown back by what stands near. It is
+  read once per pixel of the finished frame (`relight` in `pipeline.ts`), so a thousand leaves cost what a bare floor costs.
+- 2026-12-23: the haze is gathered at half resolution, with the same picture saying where a shaft is cut.
+- 2026-12-23: `darkroom.ts` holds the print of every tank, for the page and for the sketches: more near contrast, a paper white screen.
+- 2026-12-23: rows of the page count from the top, the world counts from below. The first version of `relight` read a mirror image of the
+  tank and still looked better than before. A straight line across the stones of Izumi, at half the height of the picture, gave it away.
+- 2026-12-23: with the light the right way up its strength was set again, in two kinds of water. Plants stand in the open: sun 1.4, shade 0.3.
+  A reef lives under its own roofs: sun 1.6, shade 0.5, and its shadows are lit by the water around, so they turn blue and not black.
+- 2026-12-23: a lawn grows in cushions of about 4 cm with dark gaps between them, and its blades open away from the middle of their cushion.
+  It was one even pile in one green, which is what gave it away as a carpet. Same number of blades.
+- 2026-12-23: stone wears its relief twice, the second time at a third of the size, so it stays crisp when a whole tank is in the frame.
+- 2026-12-23: the mantle of the giant clam is drawn per pixel. Colours kept at the corners of the mesh broke into steps from near.
+  Its shell is cream and rose with five folds and a lip for every season: white with an even stripe looked like chrome.
+- 2026-12-23: the underside of a table coral is a fan of branches grown together, forking outwards. It was a smooth cone with a woven tile.
+- 2026-12-23: a script that waits for `/tmp/ignota-bench.lock` must also catch SIGALRM and SIGHUP. One that was killed by a time limit in the
+  second it took the lock left it behind, and every other job stood still for ten minutes.
+
+### 2026-12-23 | V2, the vessel: room, water surface, glass
+
+- 2026-12-23: a tank stands in a room now, not in the dark: a wall, a cabinet, a floor and a lamp on wires, lit only by the tank, its lamp
+  and a window out of the picture that changes with the hour. The room is not built but traced, one ray a pixel on the far plane, so it
+  fills any screen from a phone to a very wide one, and costs only where the tank leaves the picture free.
+- 2026-12-23: from the front the surface is what it is in a real tank, a mirror seen from below. It reads the frame already drawn, along the
+  sight line that each wave bends down, so the plants and the fish of this moment are in it. The baked and the live mirror pass that made
+  a grey strip are gone.
+- 2026-12-23: the lamp steps aside when the lens looks down into the water. It leaves no depth: while it faded it cut its own shape out of
+  the surface.
+- 2026-12-23: seen from above, the lamp on the water is broken by wavelets a finger wide into short glints with soft ends. One unbroken
+  line per bar read as a white crack.
+- 2026-12-23: the edges of the panes are paler, a low-iron aqua, and take their light from the water beside them. Dark jade edges with an
+  even white line round them read as a drawing.
+- 2026-12-23: a lit screen has a soft heart and dies towards the corners, and the scape throws a wide shade on it. The hues are the approved
+  ones. The heart is kept low on the pale screens, because the new print already takes them close to paper white.
+- 2026-12-23: from below the table top the cabinet is drawn first, just past the near plane. That depth is measured from the projection,
+  because WebGPU counts depth from 0 and WebGL from -1: with a fixed number the tank showed through the cabinet on WebGL.
+
+### 2026-12-23 | V2, the sea studio: glass, veils, stone
+
+- 2026-12-23: sea flesh is lit from behind too. The shadow map is read a second time from the far side, which gives the thickness the light
+  crossed, and what comes through fades with it. Only materials marked `letThrough` pay for it: the land is untouched.
+- 2026-12-23: veils and frills blend and no longer write depth while they do. Whole sheets are drawn far to near, and a last pass writes only
+  their depth, for the lens. Hard steps of tone where two sheets crossed were the depth test cutting one of them.
+- 2026-12-23: the sea angel is glass, with its gut inside. Its depth is written after the wings, which root in the flank: with the usual order
+  the body cut them into a white plate. A wing is nothing at the root and brightest at the rim.
+- 2026-12-23: a jelly's bell casts no shadow of its own on its inside, so the canals and the gonads are lit through the glass.
+- 2026-12-23: the stone of the sessile families takes no wrap, no sheen and no frost: light crossing its rim drew a pale outline round it. Its
+  underside is lit by the water instead, so it ends in blue and not in a cut-out. It carries crusts and small settlers.
+- 2026-12-23: `tools/builds.mjs micro` builds sea bodies for microscope genomes, which the page never draws (`micro/scope.ts` does). A change
+  to a sea plan shows up there as changed seeds and means nothing for the microscope.
+### 2026-12-23 | V2, the twelve Ignota tanks
+
+- 2026-12-23: `habits.ts` models fifteen habits of small life, each a form of its own at three distances, and `carpet.ts` draws them. The
+  floors had one tuft in several colours. Compositions, characters and colours that were approved stay.
+- 2026-12-23: every tank has one slow event of its own (`moment.ts`), the first within half a minute, then every 64 to 96 seconds: a light that walks the spiral of Amalthea, spores from the crown of Leuke, a signal along the harp of Arachne. Nothing announces it.
+- 2026-12-23: the shell of Amalthea is a real coil (`shell.ts`) that lies against its last turn, with a room inside. A lit inner wall
+  read as a plate on a cut pipe, so the mouth goes dark with depth and keeps its nacre near the lip.
+- 2026-12-23: the silk of Arachne is a third as thick as in the first try, pale gold, with small drops as the bright points. The first
+  try was thinner than the old cords on paper, but orange and unevenly spaced, and read as rope. Colour and spacing make a veil, not width.
+- 2026-12-23: a thread is never drawn thinner than about a pixel, or it breaks into dashes from the room, above all without multisampling.
+- 2026-12-23: growth can hang from the front edge of stone (`hangs` of a sward). On slanted stones it lay half buried and looked like
+  dashes, so only the upright basalt of Euterpe wears it.
+- 2026-12-23: a tank with a world of its own takes the colour of its shadows from its own water (`Water.cast`), at half the strength of the
+  sea, because its lamp has tinted the shade already. The blue of the reef turned pale bark blue and was wrong in amber water.
+- 2026-12-23: behind the front pane the soil runs on under the sand in an uneven wedge about half a unit wide, mixed grain by grain. The
+  colour of the floor above used to go straight down and left a ruled vertical line. This is in `ground.ts`, for every tank with a path.
+- 2026-12-23: the far bells of Galene are drawn on the rear pane. They give the drum a back for the price of a few waves per pixel.
+
+### 2026-12-23 | V2, the land in the studio
+
 - 2026-12-23: behind a land specimen stands a far world drawn once per specimen into a 1024 map (`distance.ts`): trunks, blades,
   shafts and points of light, each layer melted by its own circle of confusion. The depth of field never touches the backdrop, so
   the discs have to be in the map. It costs one reading a pixel; the old row of blurred leaves was the same behind every seed.

@@ -336,8 +336,12 @@ export function driftwood(relief: Relief, own?: { limbs: Limb[]; roots?: Limb[];
   const p: N = positionWorld;
   const stains = grain(rind0 ? vec2(barkUV.x.mul(1.9), barkUV.y.mul(0.24)) : p.xy.add(p.zx.mul(0.67)).mul(1.416));
   const speck = grain(p.xy.add(p.zx.mul(0.43)).mul(7.83));
-  const rough = vec3(coarse.a.sub(0.5), inner.a.sub(0.5), speck.b.sub(0.5));
-  const n: N = normalize((normalWorld as N).add(rough.mul(0.46)));
+  // The grain at a hand's distance: threads of dead fibre, and the cracks between them.
+  const thread = wood.sample(vec2(barkUV.x.mul(8.7).add(coarse.r.mul(0.03)).add(0.37), barkUV.y.mul(4.6)));
+  const round: N = normalize((normalWorld as N).cross(vec3(0.17, 1, 0.12)).add(vec3(0.001, 0, 0)));
+  const ridge = coarse.a.sub(0.5).mul(1.1).add(inner.a.sub(0.5).mul(1.15)).add(thread.a.sub(0.5).mul(0.95));
+  const n: N = normalize((normalWorld as N).add(round.mul(ridge)).add(speck.ba.sub(0.5).dot(vec2(1, 1)).mul(vec3(0, 0.3, 0))));
+  const worn = smoothstep(0.24, 0.66, thread.r.mul(0.55).add(inner.r.mul(0.45))).mul(0.78).add(0.42).mul(thread.g.mul(-0.45).add(1));
   const facing: N = normalize((cameraPosition as N).sub(p));
   const key = vec3(-0.36, 0.804, 0.473);
   const sky = n.dot(key).mul(0.91).add(0.09).max(0);
@@ -352,7 +356,7 @@ export function driftwood(relief: Relief, own?: { limbs: Limb[]; roots?: Limb[];
   const fibre = split.mul(0.92).add(0.554).max(0.076).pow(1.63).mul(burn.mul(-0.68).add(1));
   const half: N = normalize(facing.add(key));
   const glint = n.dot(half).max(0).pow(38).mul(0.039).mul(inner.b).mul(coarse.b.add(0.35));
-  const plain = rot.mul(fibre).mul(attr.z.pow(1.74)).add(glint);
+  const plain = rot.mul(fibre).mul(worn).mul(attr.z.pow(1.74)).add(glint);
   const base = own?.tone ? plain.mul(vec3(...own.tone)) : plain;
   const mat = new MeshBasicNodeMaterial({ side: DoubleSide });
   // At night the bark keeps a violet cast that sets it apart from water and leaves.

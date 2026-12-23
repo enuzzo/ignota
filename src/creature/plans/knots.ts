@@ -3,7 +3,8 @@ import type { Genome } from '../../genome/genome';
 import { unitAt } from '../../genome/hash';
 import { Body, basis, type Paint, type Part } from '../parts';
 import type { TissueSpec } from '../tissue';
-import { BARE, bare, bump, clamp01, curve, dyed, ease, eye, lerp, limb, perch, rooted, thicket, turned, turnTo, type Dye, type Stem } from './kit';
+import { BARE, bare, bump, clamp01, curve, dyed, ease, eye, lerp, limb, rooted, thicket, turned, turnTo, type Dye, type Stem } from './kit';
+import { perch } from './reef';
 import { TAU, V } from './shared';
 import type { MotionMode, Plan, Ring } from './types';
 
@@ -125,7 +126,7 @@ function hag({ parts, P, U }: Make): Made {
 }
 
 function serpent({ parts, P, U }: Make): Made {
-  parts.push(perch(0.44, Math.floor(U(1) * 97), 0.5));
+  parts.push(...perch(0.44, Math.floor(U(1) * 97), 0.5));
   const H = 2.6 + 0.5 * P.tall, bend = 0.3 * (U(2) - 0.5), rw = 0.065 + 0.02 * P.size, ra = 0.062 + 0.024 * P.size, line = curve([V(0, 0.05, 0), V(bend, H * 0.35, 0.08), V(-bend * 0.6, H * 0.7, -0.05), V(bend, H, 0.1)], 60);
   const whip = limb({ points: line, dorsal: V(0, 0, 1), rows: 90, sides: 12, close: 'end', r: (u) => rw * (1.3 - 0.75 * u), form: (u, a) => 1 + 0.06 * Math.sin(u * 90 + a * 3), paint: (_u, a, _s, p) => { p.shell = 1; p.tip = 0.75; p.deep = 0.35 + 0.2 * Math.sin(a * 3); } });
   parts.push(whip);

@@ -74,7 +74,7 @@ export const looks = {
 
 /** Water of a world that does not exist: what it takes, what it gives back, its wall, its lamp and its shade. */
 export const world = (loss: RGB, glow: RGB, low: RGB, high: RGB, lamp: RGB, shade: RGB, more: Partial<Water> = {}): Water => ({
-  loss, glow, shafts: 0.8, wall: [low, high],
+  loss, glow, shafts: 0.8, wall: [low, high], cast: shade,
   lighting: [[v(...lamp), v(...shade)], [v(lamp[0] * 1.2, lamp[1] * 0.75, lamp[2] * 0.6), v(shade[0] * 1.5 + 0.03, shade[1] * 0.9, shade[2] * 0.7)], [v(lamp[0] * 0.2, lamp[1] * 0.3, lamp[2] * 0.6), v(shade[0] * 0.15, shade[1] * 0.25, shade[2] * 0.5)]],
   ...more,
 });

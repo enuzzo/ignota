@@ -16,6 +16,8 @@ export interface Water {
   sun?: [number, number, number, number, RGB];
   /** A wall that keeps its light in the corners, as a lit panel does. */
   pale?: boolean;
+  /** Colour of the light left in a shadow, where the water is not blue. */
+  cast?: RGB;
   /** What stands far behind that wall. */
   far?: Far;
   /** Lamp and surface at each of the three settings. */

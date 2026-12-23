@@ -1,5 +1,6 @@
 import { Fn, If, dot, float, floor, fract, max, modelViewMatrix, normalView, normalize, smoothstep, uniform, vec3, vec4 } from 'three/tsl';
 import type { N } from '../tsl';
+import { cells } from './cells';
 
 /**
  * Micro-relief: the fine surface of living tissue seen through a macro lens. Tubercles and soft
@@ -32,6 +33,7 @@ export const micro = {
 /** Tier to detail: the density each tier draws (1, 0.7, 0.42) tells them apart. */
 export function setDetail(density: number) {
   micro.detail.value = density > 0.9 ? 1 : density > 0.55 ? 0.5 : 0;
+  cells.on.value = density > 0.55 ? 1 : 0;
 }
 
 const genes = { reach: 2, grain: 0.5, speck: 0.5, warp: 0.5, glass: false };

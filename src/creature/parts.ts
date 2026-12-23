@@ -48,6 +48,8 @@ export const copySample = (s: SurfaceSample): SurfaceSample => ({ ...s });
 export type Role = 'body' | 'foot' | 'column' | 'disc' | 'bell' | 'manubrium' | 'cluster' | 'neck' | 'bulbs' | 'pebble' | 'stalk';
 
 export interface Part {
+  /** Small life on the stone under an animal, not the animal: it goes where the stone goes. */
+  lodger?: boolean;
   role: Role;
   /** Mesh grid: rows along u, sides around. */
   rows: number;

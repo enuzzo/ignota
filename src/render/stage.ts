@@ -2,7 +2,8 @@ import {
   BackSide, Color, DirectionalLight, DoubleSide, HemisphereLight, Mesh, MeshBasicNodeMaterial, NeutralToneMapping, PCFShadowMap, PMREMGenerator,
   PerspectiveCamera, PlaneGeometry, Scene, SphereGeometry, SpotLight, Vector3, WebGPURenderer,
 } from 'three/webgpu';
-import { Fn, clamp, float, max, mix, positionWorld, screenUV, smoothstep, sqrt, uniform, vec2, vec3 } from 'three/tsl';
+import { Fn, atan, cameraPosition, clamp, exp, float, max, mix, positionWorld, screenSize, screenUV, sin, smoothstep, sqrt, uniform, vec2, vec3 } from 'three/tsl';
+import { sway } from '../motion/sway';
 import { sRGBTransferEOTF, sRGBTransferOETF } from 'three/tsl';
 import type { Palette } from '../creature/palette';
 import { rehearse } from './rehearse';
@@ -68,7 +69,7 @@ export const studio = {
   environment: 0.4,
   /** Dark studio: gains of the key, of its side component, of the back light and of the
    * environment, and the floor bounce. */
-  dark: { key: 1.4, side: 0.8, back: 0.5, environment: 0.55, floor: 1 },
+  dark: { key: 1.25, side: 0.8, back: 1.15, environment: 0.55, floor: 1 },
   /** Widening of the penumbrae beyond the lamps' own size (search and widest), key and back. */
   keySoft: 1,
   backSoft: 1,
@@ -183,7 +184,34 @@ function paperNode(): N {
   const print = (sRGBTransferEOTF as N)(mix(centre, edge, t));
   const depth = float(1).sub((screenUV as N).y);
   const shaft = float(1).sub(smoothstep(0.02, 0.63, q.x.sub(q.y.mul(0.24)).abs().div(512)));
-  return print.add(vec3(0.0018,0.009,0.022).mul(studioDark).mul(depth.pow(2.4)).mul(shaft.mul(0.7).add(0.3)));
+  const glow = vec3(0.0018,0.009,0.022).mul(studioDark).mul(depth.pow(2.4)).mul(shaft.mul(0.7).add(0.3));
+  return column(print.add(glow));
+}
+
+/**
+ * Depth in the water behind the animal, all of it wider than the lens would blur: slanting beams
+ * from the surface, fans of one point above the frame, that wander and swell over many seconds; the
+ * pool of light the lamps leave round the animal, which lifts its dark side off the ground; and the
+ * blue that comes back from below, so the far corner is deep and not empty. The beams turn with the
+ * camera (whole turns only, so nothing jumps behind the animal).
+ */
+function column(paper: N): N {
+  const at = screenUV as N, ratio = (screenSize as N).x.div((screenSize as N).y), t = sway.time as N;
+  const x = at.x.sub(0.5).mul(ratio), y = at.y;
+  const turn = atan((cameraPosition as N).x, (cameraPosition as N).z) as N;
+  const ray = x.add(0.62).div(y.add(0.55)) as N;
+  const beams = sin(ray.mul(7.3).add(t.mul(0.05)).add(turn)).mul(0.5)
+    .add(sin(ray.mul(12.7).sub(t.mul(0.037)).add(turn.mul(2)).add(1.9)).mul(0.32))
+    .add(sin(ray.mul(21.1).add(t.mul(0.061)).sub(turn).add(4.1)).mul(0.18)) as N;
+  const breath = sin(t.mul(0.11)).mul(0.5).add(sin(t.mul(0.067).add(2)).mul(0.5)) as N;
+  const beam = smoothstep(-0.35, 0.95, beams).mul(exp(y.mul(-1.7))).mul(breath.mul(0.18).add(1));
+  const pool = exp(x.mul(x).add(y.sub(0.5).mul(y.sub(0.5)).mul(1.5)).mul(-4.2)) as N;
+  const light = (vec3 as N)(backdrop.centre) as N;
+  const dark = light.mul(beam.mul(0.5).add(pool.mul(0.2))).add(light.mul(vec3(0.45, 0.8, 1.1)).mul(smoothstep(0.2, 1.1, y).mul(0.05).add(0.045)));
+  // By day the beams take light as much as they give it, and the water deepens and turns bluer below.
+  const day = paper.mul(beam.sub(0.26).mul(0.36).add(1)).mul(mix(vec3(1.05), vec3(0.6, 0.78, 0.9), smoothstep(0.15, 1.15, y)))
+    .add(light.mul(pool.mul(0.07))) as N;
+  return mix(day, paper.add(dark), studioDark);
 }
 
 /**

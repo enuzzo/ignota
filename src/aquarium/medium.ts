@@ -1,4 +1,4 @@
-import { Loop, float, int, mix, smoothstep, uniform, vec3, vec4 } from 'three/tsl';
+import { Loop, float, fract, int, mix, screenCoordinate, smoothstep, uniform, vec3, vec4 } from 'three/tsl';
 import { camera } from '../render/stage';
 import { develop, setVeil } from '../render/pipeline';
 import type { Tier } from '../render/pacer';
@@ -8,6 +8,7 @@ import { waterTint } from './backdrop';
 import { irradiance } from './irradiance';
 import { lamp } from './light';
 import { pool } from './lamp';
+import { beam } from './sunprint';
 import { canopy } from './nature/canopy';
 import { night } from './nature/nocturne';
 import { flank, realm, seas } from './ignota/realm';
@@ -15,6 +16,8 @@ import { own } from './scapes/water';
 
 const inverse = uniform(camera.projectionMatrixInverse),
   world = uniform(camera.matrixWorld);
+/** How much of the haze stands in the light of the lamp alone. */
+const SHAFT = 0.6;
 const steps = uniform(4, 'int'),
   wet = uniform(1);
 
@@ -40,12 +43,12 @@ const nocturnal: Water = { loss: [0.1, 0.062, 0.05], glow: [0.06, 0.34, 0.55], s
 export function medium(layout: Layout) {
   const { loss, glow, shafts } = own ?? (realm ? seas[realm] : night ? nocturnal : waters[layout as keyof typeof waters]);
   const sigma = vec3(...loss);
-  develop((colour: N, at: N, distance: N) => {
+  /** Where the line of sight runs through the body of water: its start, its span, its length. */
+  const crossing = (at: N, distance: N) => {
     const lens: N = (inverse as N).mul(vec4(at.x.mul(2).sub(1), at.y.mul(2).oneMinus(), 0.5, 1));
     const ray: N = lens.xyz.div(lens.z.negate());
     const eye: N = (world as N).mul(vec4(0, 0, 0, 1)).xyz;
     const reach: N = (world as N).mul(vec4(ray.mul(distance), 0)).xyz.toVar();
-    // Clip the line of sight to the body of water.
     const safe = reach.add(reach.sign().mul(1e-5)).add(1e-6);
     const a = vec3(-6, -2.7, -2.5).sub(eye).div(safe),
       b = vec3(6, 2.7, 2.5).sub(eye).div(safe);
@@ -54,29 +57,40 @@ export function medium(layout: Layout) {
     const enter = near.x.max(near.y).max(near.z).clamp(0, 1).toVar();
     const leave = far.x.min(far.y).min(far.z).clamp(0, 1);
     const share = leave.sub(enter).max(0).toVar();
-    const path = share.mul(reach.length()).toVar();
-    const light = (realm === 'galene' ? vec3(0) : float(0)).toVar() as N,
-      weight = float(0).toVar();
+    return { eye, reach, enter, share, path: share.mul(reach.length()).toVar() };
+  };
+  develop((colour: N, at: N, distance: N, light: N) => {
+    const { path } = crossing(at, distance);
+    const through = sigma.mul(path).negate().exp();
+    const haze = waterTint(vec3(...glow)).mul(lamp).mul(light);
+    const seen = colour.mul(through).add(haze.mul(float(1).sub(through)));
+    return mix(colour, seen, (wet as N).mul(smoothstep(0, 0.01, path)));
+  }, (at: N, distance: N) => {
+    const { eye, reach, enter, share, path } = crossing(at, distance);
+    const light = vec3(0).toVar() as N,
+      weight = float(1e-4).toVar();
+    // Every pixel starts its steps elsewhere: a few of them draw a shaft without bands.
+    const pixel = (screenCoordinate as N).xy;
+    const start = fract(fract(pixel.x.mul(0.06711056).add(pixel.y.mul(0.00583715))).mul(52.9829189));
     Loop({ start: int(0), end: steps, type: 'int', condition: '<' }, ({ i }: { i: N }) => {
-      const s = float(i).add(0.5).div(float(steps));
+      const s = float(i).add(start).div(float(steps));
       const q: N = eye.add(reach.mul(enter.add(share.mul(s)))).toVar();
-      const beam = irradiance(q).sub(1).mul(shafts).add(1).max(0.05);
-      const open = canopy(q).mul(0.72).add(0.28);
       const w = path.mul(s).mul(-0.06).exp();
       if (realm === 'galene') {
         const { left, right } = flank(q);
         light.addAssign(left.add(right).mul(0.85).add(pool(q).mul(0.32)).mul(w));
-      } else light.addAssign(beam.mul(open).mul(pool(q)).mul(w));
+      } else {
+        const ripple = irradiance(q).sub(1).mul(shafts).add(1).max(0.05);
+        const open = canopy(q).mul(0.62).add(0.38).mul(beam(q).mul(SHAFT).add(1 - SHAFT * 0.62));
+        light.addAssign(ripple.mul(open).mul(pool(q)).mul(w));
+      }
       weight.addAssign(w);
     });
-    const through = sigma.mul(path).negate().exp();
-    const haze = waterTint(vec3(...glow)).mul(lamp).mul(light.div(weight));
-    const seen = colour.mul(through).add(haze.mul(float(1).sub(through)));
-    return mix(colour, seen, (wet as N).mul(smoothstep(0, 0.01, path)));
+    return light.div(weight);
   });
   return (submerged: boolean, tier: Tier) => {
     wet.value = submerged ? 0 : 1;
-    steps.value = tier === 'high' ? 4 : tier === 'medium' ? 3 : 2;
+    steps.value = tier === 'high' ? 9 : tier === 'medium' ? 6 : 4;
     setVeil(submerged || tier === 'low' ? 0 : 0.07);
   };
 }

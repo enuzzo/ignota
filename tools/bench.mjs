@@ -66,7 +66,7 @@ async function serve() {
     await new Promise((resolve, reject) => build.on('exit', (code) => (code === 0 ? resolve() : reject(new Error('build failed')))));
   }
   const server = spawn('npx', ['vite', 'preview', '--port', String(port), '--strictPort'], { stdio: 'ignore' });
-  for (let i = 0; i < 50; i++) {
+  for (let i = 0; i < 300; i++) {
     try { if ((await fetch(`http://localhost:${port}/`)).ok) return server; } catch { /* not up yet */ }
     await sleep(200);
   }

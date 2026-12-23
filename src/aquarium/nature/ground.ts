@@ -84,11 +84,13 @@ export interface Floor {
 export function ground(layout: Fresh, bed: Bed, relief: Relief, own?: Floor) {
   const edge = own ? own.edge : layout === 'ryuboku' ? channel : undefined;
   const floor = new Surface();
+  // Behind the front pane the soil runs on under the sand, as when one is poured beside the other.
+  const under = (x: number, d: number) => d * (0.5 + 0.17 * noise(x * 1.9 + 3, 41)) + 0.05 * noise(x * 7, d * 3 + 9) * step(0, 0.3, d);
   const vertex = (x: number, z: number, drop: number) => {
     const top = bed(x, z),
       y = top * (1 - drop) - 2.701 * drop;
     floor.position.push(x, y, z);
-    floor.traits.push(edge ? step(-0.02, 0.21, edge(x, z)) : 1, top - y, noise(x, z), 1);
+    floor.traits.push(edge ? step(-0.02, 0.21, edge(x, z) + (z === 2.5 ? under(x, drop) : 0)) : 1, top - y, noise(x, z), 1);
   };
   const cols = 276,
     rows = 120;
@@ -115,7 +117,7 @@ export function ground(layout: Fresh, bed: Bed, relief: Relief, own?: Floor) {
       : diagonal + (inner - diagonal) * (1 - a) + (right - diagonal) * (1 - b);
   };
   const gravelBed = edge ? alluvium(triangle, relief, edge) : undefined;
-  floor.grid(276, 3, (s, t) => vertex((s - 0.5) * 12, 2.5, 1 - t));
+  floor.grid(276, edge ? 12 : 3, (s, t) => vertex((s - 0.5) * 12, 2.5, 1 - t));
   floor.grid(276, 3, (s, t) => vertex((0.5 - s) * 12, -2.5, 1 - t));
   for (const side of [-1, 1]) floor.grid(120, 3, (s, t) => vertex(side * 6, side * (0.5 - s) * 5, 1 - t));
   const geo = floor.geometry();
@@ -139,9 +141,11 @@ export function ground(layout: Fresh, bed: Bed, relief: Relief, own?: Floor) {
   const sand = edge ? silica(uv, grit).mul(vec3(...(own?.tint ?? [1, 1, 1]))) : vec3(1);
   const contact = gravelBed ? mix(gravelBed.shadow, 1, wall) : float(1);
   const quartz = sand.mul(grit.g.mul(0.276).add(0.862)).mul(contact);
-  const base = mix(quartz, earth, a.x).mul(grit.a.mul(0.4).add(0.8));
+  // Grain by grain along the seam.
+  const seam = smoothstep(0.38, 0.62, a.x.add(loam.b.mul(0.62).add(grit.a.mul(0.3)).sub(0.46)));
+  const base = mix(quartz, earth, edge ? mix(a.x, seam, wall) : a.x).mul(grit.a.mul(0.4).add(0.8));
   const shade = a.w.mul(float(1).sub(smoothstep(0.012, 0.38, a.y).mul(0.74)));
-  const rim = soil.mul(wall).mul(a.x).mul(0.68).mul(shade.mul(0.69).add(0.31));
+  const rim = soil.mul(wall).mul(edge ? seam : a.x).mul(0.68).mul(shade.mul(0.69).add(0.31));
   mat.colorNode = daylight(base, shade, n.dot(vec3(-0.25, 0.961, 0.119)).max(0), 0.62).add(rim);
   if (own?.light) mat.colorNode = (mat.colorNode as N).add(own.light(p.xz, a.x).mul(wall.oneMinus()).mul(grit.g.mul(0.8).add(0.5)));
   const mesh = new Mesh(geo, mat);

@@ -1,11 +1,12 @@
-import { DataArrayTexture, Vector3, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RGBAFormat, RepeatWrapping, type Texture, UnsignedByteType } from 'three/webgpu';
-import { Fn, abs, attribute, cos, cross, dFdx, dFdy, dot, float, fwidth, length, max, mix, normalView, positionGeometry, positionView, positionViewDirection, pow, select, sin, smoothstep, texture, uniform, vec2, vec3 } from 'three/tsl';
+import { DataArrayTexture, Vector3, Vector4, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RGBAFormat, RepeatWrapping, type Texture, UnsignedByteType } from 'three/webgpu';
+import { Fn, If, abs, attribute, cos, cross, dFdx, dFdy, dot, exp, float, fwidth, length, max, mix, normalView, positionGeometry, positionView, positionViewDirection, pow, select, sin, smoothstep, texture, uniform, vec2, vec3 } from 'three/tsl';
 import { bodyPoint, sway } from '../motion/sway';
 import { underwater, water } from '../render/water';
 import type { N } from '../tsl';
-import { FleshMaterial } from './flesh';
+import { FleshMaterial, girth } from './flesh';
 import { livery, liveryAt, wear } from './livery';
-import { drift, filmAt, frosted, look, pixel } from './material';
+import { colourCells } from './cells';
+import { drift, filmAt, frosted, layered, look, pixel } from './material';
 import { bend, crest, hollow, pool, relief, slopeToView } from './micro';
 import type { Palette } from './palette';
 import { photophoreLight } from './photophores';
@@ -47,6 +48,12 @@ export interface TissueSpec {
   turns?: number;
   /** Suture lines across a chambered shell: how many per unit of growth, lobes round it, strength. */
   suture?: [number, number, number];
+  /**
+   * Canals of a bell whose Paint.grow runs from apex (0) to margin (1) and back up inside it (2):
+   * how many, where each forks in two, where each half forks again (2 for never), half width, all
+   * but the first in bell radii.
+   */
+  canals?: [number, number, number, number];
   /** Colours of the species, over those of the seed. */
   dye?(palette: Palette): void;
 }
@@ -72,7 +79,7 @@ const skins = texture(empty as unknown as Texture) as N;
 const own = {
   layer: uniform(0), hardLayer: uniform(0), scale: uniform(0.7), hardScale: uniform(0.7),
   relief: uniform(1), hardRelief: uniform(1), stain: uniform(0.5), print: uniform(0.6), clear: uniform(0), nacre: uniform(0),
-  rate: uniform(0.9), turns: uniform(2), suture: uniform(new Vector3()),
+  rate: uniform(0.9), turns: uniform(2), suture: uniform(new Vector3()), canals: uniform(new Vector4()),
 };
 
 let asked = false;
@@ -128,6 +135,7 @@ export function setTissue(o: TissueSpec) {
   own.nacre.value = o.nacre ?? 0;
   own.rate.value = o.rate ?? 0.9;
   own.suture.value.set(...(o.suture ?? [0, 0, 0]));
+  own.canals.value.set(...(o.canals ?? [0, 2, 2, 0.004]));
   own.turns.value = Math.round(o.turns ?? 2);
 }
 
@@ -137,21 +145,29 @@ export function setTissue(o: TissueSpec) {
  * opaque pixels let the GPU skip what is hidden.
  */
 export function tissueMaterial(clear: boolean): FleshMaterial {
-  const m = new FleshMaterial();
+  const m = new FleshMaterial().letThrough();
   const along = attribute('along', 'vec2') as N, part = attribute('part', 'vec2') as N, centre = attribute('centre', 'vec3') as N;
   const tint = attribute('tint', 'vec4') as N, tissue = attribute('tissue', 'vec4') as N, flex = attribute('flex', 'vec4') as N;
   const grow = attribute('grow', 'float') as N, open = attribute('shade', 'float') as N, normal = attribute('normal', 'vec3') as N;
-  m.positionNode = Fn(() => {
+  const pose = (shadow: boolean) => Fn(() => {
     const now = (sway.time as N).mul(own.rate).add(flex.w);
     const own3 = (flex.xyz as N).mul(sin(now).mul(0.85).add(sin(now.mul(0.53).add(1.7)).mul(0.25)));
-    return bodyPoint((positionGeometry as N).add(own3), along.x, centre, part.x);
+    // A thread is never drawn thinner than a pixel: it pales instead (opacity below).
+    const pad = clear ? (sway.pixel as N).mul(0.7).sub(part.y).max(0) : float(0);
+    return bodyPoint((positionGeometry as N).add(own3).add((normal as N).mul(pad)), along.x, centre, part.x)
+      // A glass bell throws no shade on what hangs in it: it is folded away in the lamps' view.
+      .mul(shadow ? select(own.clear.greaterThan(1).and(grow.greaterThan(1e-4)), float(0), float(1)) : float(1));
   })();
+  m.positionNode = pose(false);
+  if (clear) m.castShadowPositionNode = pose(true);
 
   const p = positionGeometry as N;
   const thin = tissue.x, shell = tissue.y, groove = tissue.z;
   const facing = abs(dot(normalView, positionViewDirection)) as N;
   const slow = drift(p).toVar() as N;
   const px = length(fwidth(p));
+
+  const bellPx = clear ? fwidth(grow) as N : float(0);
 
   // The photographed skin, laid from three sides in rest space, or along the growth of a part.
   // Paint.grow below zero marks the stone an animal stands on: dry-looking, colours of its own.
@@ -180,8 +196,9 @@ export function tissueMaterial(clear: boolean): FleshMaterial {
   const grownSlope = tu.mul(ds.x).add(tv.mul(ds.y)).div(scale2);
   const fine = relief(p, px, float(1)) as N;
   const soft = float(1).sub(shell);
-  const slope = select(grown, grownSlope, slopeToView(rest)).mul(deepness).mul(0.8)
-    .add(slopeToView(fine.yzw).mul(soft.mul(0.45).add(0.1))) as N;
+  const bellSkin = clear ? own.clear.greaterThan(1).and(grown) as N : grown.and(false) as N;
+  const slope = select(grown, grownSlope, slopeToView(rest)).mul(deepness).mul(select(bellSkin, float(0.22), float(0.8)))
+    .add(slopeToView(fine.yzw).mul(select(stone, float(1.3), soft.mul(0.45).add(0.1)))) as N;
   m.normalNode = bend(slope);
   m.clearcoatNormalNode = bend(slope, 0.45);
 
@@ -197,6 +214,28 @@ export function tissueMaterial(clear: boolean): FleshMaterial {
   const place = grow.mul(own.suture.x).add(frill) as N, wide = fwidth(place) as N;
   const seam = float(1).sub(smoothstep(float(0.02), wide.mul(1.2).add(0.05), abs(place.fract().sub(0.5))))
     .mul(shell).mul(select(grown, float(1), float(0))).mul(own.suture.z).mul(float(1).sub(smoothstep(0.25, 0.6, wide))) as N;
+  const cell = colourCells(p, px, slow.mul(0.9).add(0.4).clamp(0, 1)).mul(soft).mul(select(stone, float(0), float(1))) as N;
+  // Canals of a clear bell, drawn here so they stay hair-fine at any distance: from the stomach
+  // each runs out, forks, forks again; the fork opens over a short way.
+  const bell = clear ? grown.and(own.canals.x.greaterThan(0.5)).select(float(1), float(0)) as N : float(0);
+  const inside = smoothstep(1, 1.02, grow), t0 = mix(grow, float(2).sub(grow), inside) as N;
+  const canal = clear ? Fn(() => {
+    const line = float(0).toVar();
+    If(bell.greaterThan(0.5), () => {
+      const angle = along.y.add(sin(t0.mul(11).add(along.y.mul(3))).mul(0.012)).add(slow.mul(0.02));
+      const x = angle.mul(own.canals.x).div(Math.PI * 2), one = smoothstep(own.canals.y, own.canals.y.add(0.16), t0), two = smoothstep(own.canals.z, own.canals.z.add(0.12), t0);
+      const u1 = abs(x.fract().sub(0.5)), d1 = abs(u1.sub(one.mul(0.25)));
+      const u2 = abs(x.mul(2).fract().sub(0.5)), d2 = abs(u2.sub(two.mul(0.25))).mul(0.5);
+      const d = select(t0.lessThan(own.canals.z), d1, d2).mul(t0).mul(Math.PI * 2).div(own.canals.x);
+      const wide = own.canals.w.mul(float(1.35).sub(t0.mul(0.75))), aa = bellPx.mul(1.1).max(wide.mul(0.35));
+      const radial = float(1).sub(smoothstep(wide.sub(aa), wide.add(aa), d)).mul(wide.div(max(wide, bellPx)).min(1)).mul(smoothstep(0.3, 0.36, t0));
+      const ring = float(1).sub(smoothstep(0, wide.mul(1.6).add(bellPx), abs(t0.sub(0.972))));
+      line.assign(max(radial, ring.mul(0.8)).mul(float(1).sub(inside.mul(0.75))));
+    });
+    return line;
+  })().toVar() as N : float(0);
+  // Rings of muscle under the bell.
+  const muscle = clear ? sin(t0.mul(230).add(slow.mul(5))).mul(0.5).add(0.5).mul(inside).mul(bell).mul(float(1).sub(smoothstep(0.004, 0.012, bellPx))) as N : float(0);
   const colour = Fn(() => {
     const t = g(worn).toVar() as N;
     // Flesh is never one colour: blood and gut tint it from inside, in slow clouds.
@@ -207,12 +246,15 @@ export function tissueMaterial(clear: boolean): FleshMaterial {
     t.assign(mix(t, g(look.tip), tint.w));
     const pigmented = mix(g(look.mark), g(livery.deep), tint.x.mul(0.6).add(0.25));
     t.assign(mix(t, pigmented, fleck.mul(float(1).sub(tint.z.mul(0.6))).mul(float(1).sub(tint.w.mul(0.5)))));
+    t.assign(mix(t, pigmented, cell.x.mul(0.45)));
+    if (clear) t.assign(mix(t, mix(g(livery.pale), g(look.tip), 0.35), canal.mul(0.8)));
     t.mulAssign(h.mul(0.2).add(slow.mul(0.09)).add(1));
     t.mulAssign(float(1).sub(seam.mul(0.6)));
     // Hollows pool pigment, thin edges pale as light crosses them.
     t.assign(mix(t, t.mul(1.1).add(0.03), thin.mul(0.6)));
     const l = pool(t.pow(vec3(2.2)), hollow(fine.x)).toVar() as N;
     l.assign(l.pow(vec3(groove.mul(0.45).add(1))).mul(float(1).sub(groove.mul(0.5))));
+    l.assign(mix(layered(l, girth(part.y.mul(float(1).sub(thin.mul(0.88))))), l, shell));
     // Light between the layers of a shell: hues that turn with the view.
     const hue = facing.mul(1.35).add(slow.mul(0.5)).add(h.mul(0.12)).add(vec3(0, 0.33, 0.67)).mul(Math.PI * 2);
     l.assign(mix(l, l.mul(cos(hue).mul(0.42).add(1)).add(cos(hue).mul(0.02).add(0.02)), shell.mul(own.nacre)));
@@ -225,7 +267,11 @@ export function tissueMaterial(clear: boolean): FleshMaterial {
     bed.assign(mix(bed, vec3(0.46, 0.4, 0.31).mul(h.mul(0.35).add(0.8)), bite(tint.z, 0.35).mul(0.85)));
     bed.assign(mix(bed, mix(vec3(0.075, 0.08, 0.026), vec3(0.17, 0.16, 0.05), h.add(0.5).clamp(0, 1)), bite(tint.w, 0.35).mul(0.85)));
     bed.assign(mix(bed, mix(vec3(0.2, 0.062, 0.1), vec3(0.46, 0.2, 0.27), h.mul(0.6).add(slow.mul(0.35)).add(0.4).clamp(0, 1)), bite(tint.x, 0.35).mul(0.9)));
-    bed.mulAssign(float(1).sub(groove.mul(0.65)));
+    // Silt pales the tops of its grain, the pits stay dark, and turf swallows light at the outline.
+    bed.assign(mix(bed, bed.mul(1.25).add(vec3(0.03, 0.028, 0.022)), crest(fine.x).mul(0.7)));
+    bed.mulAssign(float(1).sub(hollow(fine.x).mul(0.45)));
+    bed.mulAssign(smoothstep(0, 0.55, facing).mul(0.75).add(0.25));
+    bed.mulAssign(float(1).sub(groove.mul(0.5)));
     l.assign(select(stone, bed, l));
     return l.mul(open.mul(0.2).add(0.8));
   })().toVar() as N;
@@ -234,26 +280,37 @@ export function tissueMaterial(clear: boolean): FleshMaterial {
   const film = filmAt(slow) as N, top = crest(fine.x).mul(soft);
   m.roughnessNode = mix(slow.mul(0.14).add(0.55), slow.mul(0.12).add(0.42), shell).sub(h.mul(0.08)).sub(top.mul(0.05)).clamp(0.2, 0.9).max(select(stone, float(0.9), float(0)));
   m.radiusNode = part.y.mul(float(1).sub(thin.mul(0.88)));
-  m.glowNode = min1((look.translucency as N).mul(thin.mul(1.3).add(0.5)).mul(float(1).sub(shell.mul(0.6)))).mul(underwater(water.glow));
+  m.glowNode = select(stone, float(0), float(1)).mul(min1((look.translucency as N).mul(thin.mul(1.3).add(0.5)).mul(float(1).sub(shell.mul(0.6))))).mul(underwater(water.glow));
   m.aoNode = open.mul(0.92).add(0.08).mul(float(1).sub(groove.mul(0.6))).mul(float(1).sub(h.negate().max(0).mul(0.3)));
   // Wet: a film that fills the pits, broken by the relief, never a coat of varnish.
   const wet = mix(film.mul(0.3).add(0.14), film.mul(0.25).add(0.3), shell).add((look.wet as N).mul(0.12));
-  m.clearcoatNode = wet.mul(open.mul(0.7).add(0.3)).mul(underwater(float(0.5))).mul(select(stone, float(0.06), float(1)));
+  m.clearcoatNode = wet.mul(open.mul(0.7).add(0.3)).mul(underwater(float(0.5))).mul(select(stone, float(0), float(1)));
   m.clearcoatRoughnessNode = mix(float(0.3), float(0.2), film).add(h.negate().max(0).mul(0.2));
-  m.sheenNode = vec3(0.08).mul(underwater(water.sheen));
+  if (clear) m.clearcoatRoughnessNode = mix(m.clearcoatRoughnessNode as N, float(0.13), bell);
+  if (clear) m.roughnessNode = mix(m.roughnessNode as N, float(0.34), bell);
+  m.sheenNode = vec3(0.08).mul(select(stone, float(0), float(1))).mul(underwater(water.sheen));
   m.sheenRoughness = 0.7;
-  m.specularIntensityNode = underwater(float(0.35)).mul(select(stone, float(0.4), float(1)));
+  m.specularIntensityNode = underwater(float(0.35)).mul(select(stone, float(0.12), float(1)));
 
   // Clear tissue shows what was drawn before it: the organs come first in the mesh.
   if (clear) {
     m.transparent = true;
-    const dense = max(max(tint.x, tint.y), tint.z).mul(0.7).max(fleck.mul(0.45));
+    m.glassy = true;
+    const dense = max(max(tint.x, tint.y), tint.z).mul(0.7).max(fleck.mul(0.45)).max(tint.w.mul(0.5));
     const through = own.clear.mul(thin).mul(facing.mul(0.72).add(0.12)).mul(float(1).sub(dense));
-    m.opacityNode = float(1).sub(through).clamp(0.08, 1);
+    // Jelly is nearly all water: what the eye crosses veils the picture a little, more at the outline,
+    // and the canals, the muscle and the lip are what one sees.
+    const depth = float(0.045).add(float(1).sub(thin).mul(1.6)).add(muscle.mul(0.05)).add(skin.w.mul(0.05));
+    const gel = float(1).sub(exp(depth.div(max(facing, 0.07)).negate()));
+    const jelly = max(gel, float(1).sub(float(1).sub(gel).mul(float(1).sub(max(dense.mul(0.9), canal.mul(0.62))))));
+    const solid = select(stone, float(1), mix(float(1).sub(through), jelly, smoothstep(0.95, 1.15, own.clear)).clamp(0.02, 1));
+    m.opacityNode = solid.mul(part.y.div((sway.pixel as N).mul(0.7)).clamp(0.12, 1));
   }
 
   const lit = mix(look.tip as N, look.lit as N, smoothstep(0, 0.02, dot(look.lit as N, vec3(1, 1, 1)))) as N;
-  m.emissiveNode = lit.mul(tissue.w).add(photophoreLight(p, px).mul(soft).mul(select(stone, float(0), float(1)))).add(frosted(worn, thin).mul(0.8));
+  m.emissiveNode = lit.mul(tissue.w).add(photophoreLight(p, px).mul(soft).mul(select(stone, float(0), float(1)))).add(frosted(worn, thin).mul(select(stone, float(0), float(0.8)))).add(cell.yzw.mul(open.mul(0.14)))
+    // The water's light from below and behind, broad and soft: the stone's lower edge ends in it.
+    .add(select(stone, (colour as N).mul(vec3(0.7, 1.5, 2.3)).add(vec3(0.004, 0.016, 0.034)).mul(float(0.5).sub(normal.y.mul(0.5)).pow(1.5)).mul(float(1.3).sub(facing.mul(0.6))).mul(open), vec3(0)));
   return m;
 }
 

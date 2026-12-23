@@ -8,8 +8,11 @@ import { advance, drifter, living, resolve, type Current, type Drifter, type Liv
 import { flesh, wear } from './flesh';
 import { ember, type Food } from '../feed';
 import { table } from './supper';
+import { passes, type Moment } from '../scapes/moment';
+import { spores } from '../scapes/spores';
 import { drawWaves, setWaves } from '../../motion/field';
 import { lightingOf, type Realm } from './realm';
+import { thicket } from './thicket';
 
 /** seed, x, z, size, turn, how deep the foot sits in the rock, share of its own light */
 type Colony = [seed: number, x: number, z: number, size: number, turn: number, sink: number, glow: number];
@@ -64,7 +67,13 @@ const drum: Swimmer[] = [
 ];
 const plankton = [1002213, 1004202];
 /** Who lives in a tank of the collection, and the solid ground they stand on. */
-export interface Company { settlers: Settler[]; swimmers: Swimmer[]; height: (x: number, z: number) => number }
+export interface Company { settlers: Settler[]; swimmers: Swimmer[]; height: (x: number, z: number) => number; moment?: Moment }
+
+/** On the reef the tubes call and the tree lets go of its eggs. In the drum a light goes from the great bell to all the others. */
+const events: Record<Realm, Moment> = {
+  thalassa: { from: [-2.3, -0.9], every: 84, first: 20, speed: 0.55 },
+  galene: { from: [-1.05, 0.35], every: 64, first: 14, speed: 0.5 },
+};
 
 /** A turn of the event loop. A timer would wait a whole second each time in a page that is not in front. */
 const pause = () =>
@@ -109,7 +118,16 @@ export async function inhabit(realm: Realm, seed: number, company?: Company) {
     shade.push(g);
     return a;
   });
-  const calm = realm === 'thalassa';
+  const calm = realm === 'thalassa', moment = company ? company.moment : events[realm];
+  /** What the front of the moment adds to an animal as it goes by. In the drum it climbs as it spreads. */
+  const called = ({ x, y, z }: Vector3) => (moment ? passes(Math.hypot(x - moment.from[0], company || calm ? z - moment.from[1] : y - moment.from[1]), moment) : 0);
+  if (!company && calm) {
+    const tubes = (q: (k: number) => number): [number, number, number] => { const a = 6.283 * q(0), r = 0.75 * Math.sqrt(q(1)); return [-2.3 + r * Math.cos(a), 0.2 + 0.5 * q(2), -0.75 + 0.6 * r * Math.sin(a)]; };
+    const tree = (q: (k: number) => number): [number, number, number] => { const a = 6.283 * q(0), r = 0.9 * Math.sqrt(q(1)); return [3.75 + r * Math.cos(a), 0.1 + 1.3 * q(2), -0.7 + 0.6 * r * Math.sin(a)]; };
+    water.add(spores({ count: 420, from: (i, q) => (i % 3 ? tree(q) : tubes(q)), size: 0.0125, colour: [2.9, 1.5, 0.3], other: [2.4, 0.6, 1.2], rise: 0.075, stray: 0.5, life: 40, over: 16, after: (x) => (x > 0 ? 6 : 0), moment: events.thalassa, day: 0.5 }));
+  }
+  const lawn = !company && calm ? thicket(height, seats, light, events.thalassa) : undefined;
+  if (lawn) garden.add(lawn.group);
   const drifters: Drifter[] = stock.map(([id, way, size, x, y, z, glow, rise], i) => {
     const c = library.get(id)!, a = drifter(living(c, size, seed + i * 31, skin(c), glow, calm), way, seed + i * 31, new Vector3(x, y, z), realm === 'galene' && i > 3, way === 'slug' ? 2.1 : undefined, rise);
     water.add(a.group);
@@ -160,7 +178,7 @@ export async function inhabit(realm: Realm, seed: number, company?: Company) {
       felt[i] = 0;
       colonies[i].mesh.worldToLocal(colonies[i].pose.tapPoint.copy(hit.point));
     },
-    update(dt: number, count: number, tier: Tier, camera: PerspectiveCamera, gap?: (x: number, y: number, z: number, r: number) => number, touched?: Group) {
+    update(dt: number, count: number, tier: Tier, camera: PerspectiveCamera, close: number, gap?: (x: number, y: number, z: number, r: number) => number, touched?: Group) {
       // Thalassa lives on a slower clock than the lamp and the food, and slower still when the light goes down.
       const real = dt;
       if (calm) {
@@ -184,7 +202,7 @@ export async function inhabit(realm: Realm, seed: number, company?: Company) {
         closing[i] += ((shut - a.pose.retract) * w * w - 2 * w * closing[i]) * h;
         a.pose.retract = Math.max(0, a.pose.retract + closing[i] * h);
         a.pose.late += (a.pose.retract - a.pose.late) * (1 - Math.exp(-h / (shy ? 0.3 : 1.4)));
-        a.pose.glow.copy(a.cast.accent).multiplyScalar((seats[i].glow ?? 0.6) * (1 + 2.2 * Math.min(1, felt[i] * 6) * Math.exp(-felt[i] * 0.7) + 0.9 * (supper?.joy(i) ?? 0)));
+        a.pose.glow.copy(a.cast.accent).multiplyScalar((seats[i].glow ?? 0.6) * (1 + 2.2 * Math.min(1, felt[i] * 6) * Math.exp(-felt[i] * 0.7) + 0.9 * (supper?.joy(i) ?? 0) + 1.8 * called(a.group.position)));
       });
       // An animal that is touched lights up, then forgets.
       if (touched !== last) {
@@ -197,8 +215,9 @@ export async function inhabit(realm: Realm, seed: number, company?: Company) {
       woken *= Math.exp(-dt * 0.7);
       drifters.forEach((a, i) => {
         a.pose.wave = a.way === 'bell' ? 0.6 : 1;
-        a.pose.glow.copy(a.cast.accent).multiplyScalar(stock[i][6] * ((a.group === touched ? 1 + 2.2 * woken : 1) + 0.9 * (supper?.joy(colonies.length + i) ?? 0)));
+        a.pose.glow.copy(a.cast.accent).multiplyScalar(stock[i][6] * ((a.group === touched ? 1 + 2.2 * woken : 1) + 0.9 * (supper?.joy(colonies.length + i) ?? 0) + (company ? 1.2 : 2.2) * called(a.group.position)));
       });
+      lawn?.update(tier, close);
       resolve(colonies, camera, tier);
       resolve(drifters, camera, tier);
       for (const m of dust) {

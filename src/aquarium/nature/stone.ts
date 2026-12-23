@@ -79,7 +79,8 @@ export function shard(surface: Surface, place: number[], bed: Bed, stone: Stone,
     const out = c * scale * (1.09 - .28 * axial);
     const px = x + across*face - out*side + lean * axial;
     const pz = z + across*side + out*face - axial * .081;
-    const y = foot + h * axial;
+    // Cut at the bottom pane, or it would show in front of the cabinet.
+    const y = max(-2.86, foot + h * axial);
     surface.position.push(px,y,pz);
     surface.traits.push(px + roll * y - lean * axial + pz * .39 + phase, y - roll * px - pz * .24, .52 + .57 * fracture + .18 * chip, 1);
     place.push(phase * .137, y - bed(px,pz));

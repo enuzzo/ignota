@@ -5,8 +5,9 @@ import { type BufferGeometry, Group, Mesh, NeutralToneMapping, Vector2, Vector3 
 import { camera, isWebGPU, renderer, scene } from '../render/stage';
 import { built, prepared, reveal } from '../ui/genesis';
 import { colony } from './grazers/colony';
+import { printFrom } from './sunprint';
 import { suspension } from './suspension';
-import { post, print, renderFrame, shapeAperture, warm } from '../render/pipeline';
+import { renderFrame, shapeAperture, warm } from '../render/pipeline';
 import { rehearse } from '../render/rehearse';
 import { Pacer, TIERS, type Tier } from '../render/pacer';
 import { pump } from './current';
@@ -31,8 +32,9 @@ import { makeSchool } from './school';
 import { skinsReady } from './specimen';
 import { makeShoal } from './shoal';
 import { glass, waterColumn } from './glass';
+import { darkroom } from './darkroom';
 import { medium } from './medium';
-import { room } from './room';
+import { dayOf, room } from './room';
 import { filtration, fittings } from './filtration';
 import { screenOf } from './screens';
 import { setScreen } from './backdrop';
@@ -97,7 +99,7 @@ export async function aquarium() {
   const shell = own ? 'sanzon' : layout;
   const rear = waterColumn(shell);
   const water = medium(shell);
-  scene.add(room());
+  scene.add(room(shell));
   const planting = !own && planted(layout) ? garden(layout) : null;
   const kit = own?.build();
   const life = realm ? await (await import('./ignota')).inhabit(realm, seed, kit) : undefined;
@@ -105,11 +107,14 @@ export async function aquarium() {
   const reef = nature || realm ? null : makeCoral();
   const open = realm === 'galene';
   if (nature) scene.add(nature.group);
-  else if (!open) scene.add(Object.assign(makeRocks(), { name: 'stone' }));
+  const stone = nature || open ? undefined : Object.assign(makeRocks(), { name: 'stone' });
+  if (stone) scene.add(stone);
   if (reef) scene.add(Object.assign(reef, { name: 'coral' }));
   if (life) scene.add(life.garden);
-  if (open) scene.add(floor());
+  const bed = open ? floor() : undefined;
+  if (bed) scene.add(bed);
   if (!open && !own) scene.add(filtration(fresh, !alien && (layout === 'iwagumi' || layout === 'ryuboku')));
+  const develop = printFrom([nature?.group, stone, reef, life?.garden, bed].filter((o) => !!o), fresh);
   built('habitat');
   const colonies: BufferGeometry[] = [...(life?.shade ?? [])];
   if (reef) for (const o of reef.children) {
@@ -176,10 +181,11 @@ export async function aquarium() {
   const backdrop = screenOf(query.get('bg'));
   setScreen(backdrop);
   const expose = causticProjector(renderer, slopeField);
-  const reflect = glass(large, distance, shell, rear);
+  const reflect = glass(shell, rear);
   if (backdrop === 'natural') query.delete('bg');
   lamp.value.copy(lighting[light][0]);
   sea.value.copy(lighting[light][1]);
+  dayOf(light, 1);
   for (const r of residents) scene.add(r.group);
   scene.add(shoal.group, school.group, food.mesh, bubbles.mesh);
   const study = (import.meta.env.DEV || import.meta.env.MODE === 'study') && fresh && query.has('hybrid');
@@ -285,7 +291,6 @@ export async function aquarium() {
   /** One more animal of the studio, without leaving the page. */
   function welcome(genome: Genome) {
     const r = inhabitant(genome, residents.length, nature?.terrain);
-    r.group.traverse((o) => o.layers.enable(3));
     residents.push(r);
     large.push(r);
     population.push(r);
@@ -357,14 +362,7 @@ export async function aquarium() {
   const selected = Number(query.get('follow')) - 1;
   if (!query.has('tour') && population[selected] && (selected < count || selected >= 300)) view.follow(population[selected]);
   pacer.grace(950);
-  post.grain.value = clear ? 0.006 : 0.009;
-  post.vignette.value = clear ? 0.071 : 0.16;
-  post.occlusion.value = 1.7;
-  post.occlusionReach.value = 0.18 / distance;
-  print.contrast.value = fresh ? 1.11 : 1.19;
-  if (fresh) print.saturation.value = alien ? 1.035 : 0.894;
-  print.black.value = fresh ? -0.009 : -0.017;
-  print.aberration.value = clear ? 0.00021 : 0.0003;
+  darkroom(fresh, strange, clear, distance);
   const particles = suspension(seed, !fresh, flow, nature?.floor ?? substrate.bed);
   window.addEventListener('resize', resize);
   document.addEventListener('visibilitychange', () => pacer.grace());
@@ -380,6 +378,7 @@ export async function aquarium() {
     const fade = 1 - Math.exp(-dt * 2.2);
     lamp.value.lerp(lighting[light][0], fade);
     sea.value.lerp(lighting[light][1], fade);
+    dayOf(light, fade);
     if (seconds.value >= next) {
       tour[shot]();
       shot = (shot + 1) % tour.length;
@@ -393,9 +392,11 @@ export async function aquarium() {
     grazers?.advance(dt);
     view.update(dt);
     grazers?.draw(camera);
-    nature?.focus(pilot.active ? 1 : view.zoom, pacer.state.tier);
+    // How many times the height of the tank is larger than the picture. The zoom says it only on a wide screen seen from the front.
+    const close = pilot.active ? 4.6 : 6.36 / view.span;
+    nature?.focus(pilot.active ? 1 : view.zoom, pacer.state.tier, undefined, pilot.active ? 1 : close);
     if (reef) coralDetail(pilot.active ? 25 / camera.projectionMatrix.elements[5] : view.span);
-    life?.update(dt, count, pacer.state.tier, camera, open ? undefined : habitat.gap, view.tracking?.group);
+    life?.update(dt, count, pacer.state.tier, camera, close, open ? undefined : habitat.gap, view.tracking?.group);
     food.update(dt);
     bubbles.update(dt);
     school.update(dt, count - shoal.fish.length, pacer.state.tier, pilot.active ? 3.6 : view.zoom, camera, large, pilot);
@@ -403,10 +404,11 @@ export async function aquarium() {
     particles.update(dt, seconds.value, pacer.state.tier);
     shadows(population);
     expose(pacer.state.tier);
+    develop(pacer.state.tier);
     water(pilot.active, pacer.state.tier);
     const samples = occlusion();
     reflect(pacer.state.tier === 'high', pilot.active, view.mode === 'orbit');
-    if (pilot.active) nature?.focus(4.6, pacer.state.tier, camera.position);
+    if (pilot.active) nature?.focus(4.6, pacer.state.tier, camera.position, close);
     const borrowed = pilot.target?.group;
     if (borrowed) borrowed.visible = false;
     renderFrame(dt, samples);

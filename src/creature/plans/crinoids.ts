@@ -71,9 +71,11 @@ class Crown {
     const root = points[0].clone(), i = this.count++;
     this.grips.set(arm, (u, out) => held(root, 1 + (i % 3), u, out));
     const from = o.from ?? 0.08;
-    for (let k = 0; k < o.pinnules; k++) {
-      const t = (k + 0.5) / o.pinnules, u = from + (0.99 - from) * t, f = arm.frame(u), z = k % 2 ? 1 : -1, l = o.long * Math.min(1, 0.45 + 2.2 * t) * (1 - 0.62 * ease(0.55, 1, t)), d = f.side.clone().multiplyScalar(z).addScaledVector(f.dorsal, o.lift ?? 0.3).addScaledVector(f.tangent, 0.45).normalize();
-      this.pins.push({ from: f.point, via: f.point.clone().addScaledVector(d, l * 0.55), to: f.point.clone().addScaledVector(d, l * 0.9).addScaledVector(f.tangent, l * 0.28), r: this.look.pinR, dorsal: f.dorsal });
+    // Set close as the barbs of a feather: the crown is a net.
+    const many = Math.round(o.pinnules * 1.6);
+    for (let k = 0; k < many; k++) {
+      const t = (k + 0.5) / many, u = from + (0.99 - from) * t, f = arm.frame(u), z = k % 2 ? 1 : -1, l = o.long * Math.min(1, 0.45 + 2.2 * t) * (1 - 0.62 * ease(0.55, 1, t)), d = f.side.clone().multiplyScalar(z).addScaledVector(f.dorsal, o.lift ?? 0.3).addScaledVector(f.tangent, 0.45).normalize();
+      this.pins.push({ from: f.point, via: f.point.clone().addScaledVector(d, l * 0.55), to: f.point.clone().addScaledVector(d, l * 0.9).addScaledVector(f.tangent, l * 0.28), r: this.look.pinR * 0.8, dorsal: f.dorsal });
       this.own.push({ u, phase: o.phase, move: o.move, band: ease(-0.1, 0.15, Math.sin(u * TAU * this.look.bands)), root, i, far: 0.5 / arm.length });
     }
     return arm;
@@ -82,7 +84,7 @@ class Crown {
     if (!this.pins.length) return;
     const own = this.own, q = [0, 0, 0, 0, 0], pins = (thicket(this.pins, {
       rows: this.look.pinRows ?? 3, sides: 4, r: (q) => 1.25 - 0.85 * q,
-      paint: (q, _a, k, p) => { const o = own[k], w = o.u * o.u + 0.12 * q * q; p.shell = 1; p.thin = 0.45; p.mark = 0.75 * o.band; p.tip = (1 - o.band) * (0.35 + 0.5 * q); p.pale = 0.3 * (1 - o.band) * (1 - q); p.fx = o.move.x * w; p.fy = o.move.y * w; p.fz = o.move.z * w; p.phase = o.phase - o.u * 1.6 - q * 0.6; },
+      paint: (q, _a, k, p) => { const o = own[k], w = o.u * o.u + 0.12 * q * q; p.thin = 0.8; p.mark = 0.7 * o.band * (1 - 0.6 * q); p.tip = (1 - o.band) * (0.35 + 0.5 * q); p.pale = 0.3 * (1 - o.band) * (1 - q); p.fx = o.move.x * w; p.fy = o.move.y * w; p.fz = o.move.z * w; p.phase = o.phase - o.u * 1.6 - q * 0.6; },
     }));
     this.parts.push(pins);
     this.grips.set(pins, (u, out) => { pins.hold!(u, q); const o = own[q[4]]; held(o.root, 1 + (o.i % 3), o.u + q[3] * o.far, out); });

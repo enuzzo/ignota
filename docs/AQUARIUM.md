@@ -149,6 +149,8 @@ Changing the backing re-exposes the surface reflection once. The moving exterior
 
 ### Light, water and room
 
+Every eighth frame `sunprint.ts` photographs the scenery from the lamp: one picture with the height and the colour of what the light meets first. The finished frame reads it once per pixel (`relight` in `pipeline.ts`): how much of the bar a point sees, so a shadow is sharp at the foot and soft further down; the colour of the leaf the light came through; the colour the neighbourhood throws back. `medium.ts` reads the same picture to cut the shafts in the haze. Its strengths are set per kind of water in `printFrom`. `darkroom.ts` then prints the frame. Rows of the page count from the top and the world counts from below: turn y before you compare the two.
+
 One lamp lights everything. `lamp.ts` describes a row of lights above the tank: brightest under the bars, weaker towards the foot and the ends. Scenery, fish, the rear pane, the glass edges and the haze all read the same field, together with the shade volume (`canopy`) and the caustics (`irradiance`).
 
 Water is resolved once per pixel, after the scene, in `medium.ts`. The line of sight is clipped to the water box, then the picture loses light by wavelength along that length and gains the light the water sends to the lens. The lit part samples lamp, shade and caustics along the ray, so shafts and shadows show in the haze. Overlapping grass costs nothing extra. Each tank has its own loss, glow and shaft contrast. Inside the water the older fog on the materials takes over.

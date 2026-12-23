@@ -16,8 +16,12 @@ import { Anthozoa, Facade, type Species } from './anthozoa';
 import { Blades } from './blades';
 import type { Settler, Swimmer } from '../ignota';
 import * as madrepore from './madrepore';
+import type { Moment } from './moment';
 import { Neuston } from './neuston';
 import { Rock, type Look } from './rock';
+import { coil, type Coil } from './shell';
+import { spores, type Spores } from './spores';
+import type { Strings } from './strings';
 import { sward, type Sward } from './sward';
 import type { Water } from './water';
 
@@ -96,18 +100,42 @@ export class Kit {
   }
   /** The living floor. Ask for it when the stone it grows round stands. */
   sward(spec: Sward) {
+    this.moment ??= spec.moment;
     const carpet = sward(spec, this.bed, this.relief);
     if (!carpet.mesh.count) return;
     this.group.add(carpet.mesh, carpet.lens);
     this.layers.push(carpet);
     this.carpets.push(carpet);
   }
+  /** The slow event of the tank. Its animals answer it as the ground does. */
+  moment?: Moment;
   private readonly carpets: { density(tier: Tier): void }[] = [];
+  /** One coiled shell that the tank is built round. */
+  shell(spec: Coil) {
+    const mesh = coil(spec, this.relief);
+    (this.vault ??= new Facade()).add(mesh.geometry);
+    return this.solid(mesh, 'stone');
+  }
+  /** Lights that something lets go into the water. */
+  spores(spec: Spores) { this.group.add(spores(spec)); }
+  /** Threads under tension and what hangs on them. */
+  strings(strung: Strings) {
+    const { lines, beads } = strung.meshes();
+    this.group.add(lines, beads.mesh, beads.lens);
+    this.layers.push(beads);
+  }
   /** Life that rides the surface, half in the air. */
   surface(grow: (neuston: Neuston) => void) {
     const neuston = new Neuston();
     grow(neuston);
     const mesh = neuston.mesh();
+    this.group.add(mesh);
+    this.leaves.push(mesh.geometry);
+  }
+  /** A soft body with a skin of its own, which stands where it was built. */
+  flesh(mesh: Mesh) {
+    mesh.name = 'flesh';
+    mesh.frustumCulled = false;
     this.group.add(mesh);
     this.leaves.push(mesh.geometry);
   }
@@ -184,9 +212,10 @@ export class Kit {
         plants?.quality(tier);
         for (const c of this.carpets) c.density(tier);
       },
-      focus: (zoom: number, tier: Tier, eye?: Vector3) => {
+      /** `close` is how many times the tank is taller than the picture, on any screen and from any side. */
+      focus: (zoom: number, tier: Tier, eye?: Vector3, close = zoom) => {
         plants?.focus(zoom, tier, eye);
-        for (const l of this.layers) l.focus(zoom, tier, eye);
+        for (const l of this.layers) l.focus(this.carpets.includes(l as { density(tier: Tier): void }) ? close : zoom, tier, eye);
       },
     };
   }

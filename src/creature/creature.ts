@@ -11,10 +11,10 @@ import { setMotion, sway } from '../motion/sway';
 import { creatureKey, dressBody } from './coat';
 import { ELEMENTS, elementGeometry, type ElementKind } from './elements';
 import type { Element } from './fit';
-import { frillGeometry } from './frill';
+import { farSheetsFirst, frillGeometry } from './frill';
 import { planLivery } from './livery';
 import { curlerPattern, dressCurler, lightCurler } from './curlerCoat';
-import { fishMaterial, bodyMaterial, clearFrost, coatMaterial, frillMaterial, setClear, setGlow, setLook } from './material';
+import { fishMaterial, bodyMaterial, clearFrost, coatMaterial, frillMaterial, setClear, setGlow, setLook, glassDepth, veilDepth } from './material';
 import { setDetail, setMicroPattern } from './micro';
 import { OcclusionField, type Capsule } from './occlusion';
 import { buildPalette, type Palette } from './palette';
@@ -72,7 +72,7 @@ export interface Creature {
 }
 
 /** One shared material per kind: creatures differ by uniforms and attributes only. */
-let materials: { fish?: Material; curler?: Material; umbra?: Material; tissue?: Material; clearTissue?: Material; body: Material; coat: Material; cilia?: Material; frill: Material; crest?: Material } | null = null;
+let materials: { fish?: Material; curler?: Material; umbra?: Material; tissue?: Material; clearTissue?: Material; body: Material; coat: Material; cilia?: Material; frill: Material; crest?: Material; glass?: Material; veilDepth?: Material; glassDepth?: Material } | null = null;
 
 // Three drops a shader when its last mesh is disposed. Keep at most one
 // detached mesh per shared surface material (four skins and the frill).
@@ -194,6 +194,7 @@ export function buildCreature(genome: Genome): Creature {
   const skin = plan.tissue ? (plan.tissue.clear ? (materials.clearTissue ??= tissueMaterial(true)) : (materials.tissue ??= tissueMaterial(false)))
     : fish ? (materials.fish ??= fishMaterial())
     : isUmbra ? (materials.umbra ??= umbraMaterial())
+    : plan.family === 'sea angel' ? (materials.glass ??= bodyMaterial('glass'))
     : plan.family === 'curler' ? (materials.curler ??= bodyMaterial('curler'))
     : materials.body;
   const geometry = plan.tissue ? tissueMesh(plan.body) : bodyMesh(plan.body);
@@ -203,6 +204,9 @@ export function buildCreature(genome: Genome): Creature {
   body.castShadow = true;
   body.receiveShadow = true;
   space.add(body);
+
+  const bodyDepth = plan.family === 'sea angel' ? surfaceMesh(geometry, (materials.glassDepth ??= glassDepth())) : null;
+  if (bodyDepth) { bodyDepth.frustumCulled = false; bodyDepth.renderOrder = 1; space.add(bodyDepth); }
 
   const coat = dressBody(plan, genome, key);
   const shapes = new Map<string, Element[]>();
@@ -214,13 +218,20 @@ export function buildCreature(genome: Genome): Creature {
   }
   const meshes: Mesh[] = [...shapes.values()].map((list) => coatMesh(list[0].kind, list[0].variant, list));
   for (const mesh of meshes) space.add(mesh);
-  let frill: SurfaceMesh | null = null;
+  let frill: SurfaceMesh | null = null, frillDepth: SurfaceMesh | null = null;
   if (plan.frills.length > 0) {
     frill = surfaceMesh(frillGeometry(plan.frills), curled ? (materials.crest ??= frillMaterial('curler')) : materials.frill);
     frill.frustumCulled = false;
     frill.castShadow = true;
     frill.receiveShadow = true;
+    // The wings of the glass angel always blend first, or the two would change places in the side view.
+    if (plan.family === 'sea angel') frill.renderOrder = -1;
+    frill.onBeforeRender = farSheetsFirst(frill) as typeof frill.onBeforeRender;
     space.add(frill);
+    frillDepth = surfaceMesh(frill.geometry, (materials.veilDepth ??= veilDepth()));
+    frillDepth.frustumCulled = false;
+    frillDepth.renderOrder = 1;
+    space.add(frillDepth);
   }
 
   // The real volume at rest: body, organ tips, frills with their swing. The creature turns
@@ -332,7 +343,9 @@ export function buildCreature(genome: Genome): Creature {
     },
     dispose() {
       releaseSurface(body);
+      if (bodyDepth) releaseSurface(bodyDepth);
       if (frill) releaseSurface(frill);
+      if (frillDepth) releaseSurface(frillDepth);
       for (const mesh of meshes) {
         const g = mesh.userData.geometries as { full: BufferGeometry; light: BufferGeometry };
         g.full.dispose();

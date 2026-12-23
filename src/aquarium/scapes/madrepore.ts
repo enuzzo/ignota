@@ -1,7 +1,7 @@
 import { Color, Vector3 } from 'three/webgpu';
 import { unitAt } from '../../genome/hash';
 import { foot, polyps, type Colony } from '../coral';
-import { PI, cos, exp, max, min, sin, sqrt } from '../nature/field';
+import { PI, abs, cos, exp, max, min, sin, sqrt } from '../nature/field';
 
 /**
  * Stony corals as a reef keeper sees them: many thin branches, each covered with cups. A branch has a size of its own,
@@ -68,11 +68,15 @@ export function bush(bed: Colony, x: number, z: number, span: number, crest: num
     }
   }
   if (flat) {
-    // The plate that carries them, and its foot.
-    bed.rings(8, 30, (row, w, u) => {
-      const t = row / 8, r = span * (0.13 + 0.78 * max(0, t - 0.2) ** 0.8) * (1 + 0.1 * sin(3 * w + seed) + 0.07 * sin(5 * w + seed * 2));
-      p.set(root.x + lean * t + r * cos(w), root.y + height * (0.5 * t ** 0.6 + 0.2 * t * t), root.z + 0.74 * r * sin(w));
-      bed.vertex(p, dark, 0.3 + 0.4 * t, u * 5, t * 3);
+    // The plate that carries them, and its foot. Seen from below it is a fan of branches grown together: they fork on the way out.
+    const spokes = Math.round(13 + 7 * span);
+    bed.rings(16, 132, (row, w, u) => {
+      const t = row / 16, r = span * (0.13 + 0.78 * max(0, t - 0.2) ** 0.8) * (1 + 0.1 * sin(3 * w + seed) + 0.07 * sin(5 * w + seed * 2));
+      const turn = w + 0.09 * sin(4 * w + 5 * t + seed) + 0.045 * sin(9 * w - 7 * t + 2 * seed), fork = min(1, max(0, (t - 0.42) / 0.3));
+      const back = (1 - fork) * abs(cos(turn * spokes * 0.5)) + fork * abs(cos(turn * spokes)), rib = back * min(1, t * 2.5) * (0.68 + 0.32 * sin(7 * w + 9 * t + seed * 3));
+      p.set(root.x + lean * t + r * cos(w), root.y + height * (0.5 * t ** 0.6 + 0.2 * t * t) - 0.055 * rib * (1 - 0.45 * t) * min(1, span * 1.4), root.z + 0.74 * r * sin(w));
+      tint.copy(dark).lerp(pale, 0.1 * rib + 0.35 * t ** 9);
+      bed.vertex(p, tint, (0.24 + 0.4 * t) * (0.5 + 0.62 * rib), u * 34 * span, t * 6 * span, 1.35);
     });
   } else {
     // What the living branches have grown over.

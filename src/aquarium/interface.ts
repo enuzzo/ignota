@@ -85,9 +85,15 @@ export function slopeField(q: N): N {
   return perturbed.add(inFlow.div(dist.max(0.16)).mul(sink)).add(outFlow.div(r.max(0.17)).mul(wake));
 }
 
+/** The smallest wavelets, a finger wide: too fine to bend a picture, enough to break a reflected lamp. */
+export function wavelets(q: N): N {
+  const a = ripples.sample(q.mul(0.71).add(t.mul(vec2(0.031, 0.023)))).gb.sub(0.5);
+  return a.add(ripples.sample(q.yx.mul(1.57).add(t.mul(vec2(-0.043, 0.037))).add(a.mul(0.21))).bg.sub(0.5));
+}
+
 // A pair of strip lights and a large vertical softbox. The polished
 // corners, water surface, glass plumbing and steel see the same room.
-export function studio(ray: N, point: N = positionWorld, roughness = 0.025): N {
+export function studio(ray: N, point: N = positionWorld, roughness = 0.025, broken: N = float(1)): N {
   const spread = ray.y.max(0.064);
   const at = point.xz.add(ray.xz.mul(float(4.38).sub(point.y).div(spread)));
   const cut = smoothstep(4.328 - roughness * 2, 4.414 + roughness * 2, at.x.abs()).oneMinus();
@@ -97,6 +103,7 @@ export function studio(ray: N, point: N = positionWorld, roughness = 0.025): N {
     .mul(1.96)
     .add(band.mul(3.57).pow2().negate().exp().mul(0.52))
     .mul(cut)
+    .mul(broken)
     .mul(smoothstep(0.08, 0.226, ray.y));
   const across = ray.x.add(point.x.mul(0.049)),
     forward = ray.z.add(point.z.mul(0.061));

@@ -24,7 +24,7 @@ export const scape: Scape = {
     // One fell across the edge of the clearing long ago.
     limbs.push(([[-3.0, 0.55, 0.34, 0.3], [-2.1, 0.75, 0.3, 0.25], [-1.2, 0.85, 0.27, 0.2], [-0.35, 1.05, 0.2, 0.14], [0.35, 1.3, 0.08, 0.05]] as Ring[]).map(([x, z, up, w]) => [x, kit.bed(x, z) + up, z, w] as Ring));
     const wood = kit.wood({ limbs, twigs: 0, bark: 1, key: 1431, tone: [0.75, 0.72, 0.68] });
-    kit.moss({ wood }, { moss: 0.75, top: -0.75, back: -1.9 });
+    kit.moss({ wood }, { moss: 0.85, top: -0.75, back: -1.9, thick: 4, length: 0.8 });
     clumps(kit, 'trident', 380, [[0.75, 0.85, 0.42, 14], [2.9, 1.1, 0.5, 16], [-3.95, 0.95, 0.46, 16], [4.4, 0.35, 0.5, 14], [2.0, 0.1, 0.4, 12], [-4.5, 0.2, 0.5, 14]]);
   },
 };
