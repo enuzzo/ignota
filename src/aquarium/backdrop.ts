@@ -29,9 +29,7 @@ import { screens, type Screen } from './screens';
 const weight = uniform(0);
 const zenith = uniform(new Color());
 const nadir = uniform(new Color());
-export let currentScreen: Screen = 'natural';
 export function setScreen(value: Screen) {
-  currentScreen = value;
   const [upper, lower] = screens[value];
   zenith.value.set(upper);
   nadir.value.set(lower);

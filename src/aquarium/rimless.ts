@@ -162,7 +162,7 @@ function clearGlass(sheet: Surface, inner: N) {
   return glass;
 }
 
-function plinth() {
+function plinth(inner: N) {
   const group = new Group();
   const side = (y: number, w: number, h: number, d: number, c: N, name: string) => {
     const material = new MeshBasicNodeMaterial();
@@ -177,7 +177,8 @@ function plinth() {
     .mul(0.205)
     .add(polish(depth.sub(0.908), 0.04).mul(0.092));
   const run = grain(vec2(p.x.add(p.z).mul(0.11), p.y.mul(0.7))).r.mul(1.5).add(0.12).mul(pool(p).mul(1.5));
-  const glass = vec3(0.066, 0.13, 0.112)
+  // The bottom pane carries the glow of the water to its edge, like the others.
+  const glass = colour.mul(vec3(1.25, 1, 0.98)).mul(inner.div((lamp as N).max(0.01)).mul(0.5).add(0.3))
     .mul(run)
     .mul(depth.mul(-0.39).add(0.56))
     .add(shine)
@@ -197,6 +198,6 @@ export function rimless(layout: Layout) {
   const group = new Group();
   group.name = 'Open low-iron tank';
   const { face, ends } = walls();
-  group.add(plinth(), endGlass(ends, inner), clearGlass(face, inner));
+  group.add(plinth(inner), endGlass(ends, inner), clearGlass(face, inner));
   return group;
 }

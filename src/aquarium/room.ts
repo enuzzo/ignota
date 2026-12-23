@@ -88,7 +88,7 @@ function shade(eye: N, ray: N, layout: Layout): N {
   const at = select(onTop, p.xz.mul(0.86), select(onFloor.and(box.not()), p.xz.mul(vec2(0.42, 0.38)), vec2(p.x.mul(0.62).add(p.y.mul(0.22)), p.y.mul(0.8).sub(p.x.mul(0.1))))).toVar();
   const ripple = vec3(fold(at.x, 6.1), select(onTop, -1.4, -2.2), fold(at.y, 2.7));
   // Two bars and a long way blur the pattern: sharp beside the pane, broad and faint on the wall.
-  const blur = select(onTop, 0.03, select(onFloor, 0.09, 0.2));
+  const blur = select(onTop, 0.03, select(onFloor, 0.17, 0.2));
   const tap = (x: number, z: number): N => irradiance(ripple.add(vec3(blur.mul(x), 0, blur.mul(z))));
   const caustic = tap(1, 0.35).add(tap(-0.35, 1)).add(tap(-1, -0.35)).add(tap(0.35, -1)).mul(0.25).sub(0.94).max(-0.6).toVar();
   const texture = grain(select(box, select(onTop, p.xz.mul(vec2(0.05, 0.4)), vec2(p.x.add(p.z).mul(0.42), p.y.mul(0.035))), select(onFloor, p.xz.mul(0.031), p.xy.mul(vec2(0.021, 0.016))))).toVar();
@@ -107,7 +107,7 @@ function shade(eye: N, ray: N, layout: Layout): N {
   const frame = smoothstep(3.1, 2.1, wx.abs()).mul(smoothstep(4.6, 3.3, wy.abs())).mul(smoothstep(0.02, 0.5, wx.abs()).mul(0.65).add(0.35)).mul(smoothstep(0.02, 0.5, wy.sub(0.9).abs()).mul(0.45).add(0.55));
   const sun = byHour([0.05, 0.058, 0.066], [0.15, 0.068, 0.022], [0.011, 0.021, 0.04]).mul(frame);
   const sky = byHour([0.03, 0.034, 0.038], [0.03, 0.018, 0.011], [0.0035, 0.006, 0.011]);
-  const wash = p.x.add(14).max(0).mul(-0.055).exp().mul(0.75).add(0.25).mul(smoothstep(ground - 4, 6, p.y).mul(0.6).add(0.4));
+  const wash = p.x.add(14).max(0).mul(-0.055).exp().mul(0.7).add(0.38).mul(smoothstep(ground - 4, 6, p.y).mul(0.6).add(0.4));
   const skirting = smoothstep(ground, ground + 2.4, p.y).mul(0.8).add(0.2);
   const plaster = vec3(0.86, 0.85, 0.82).mul(texture.r.sub(0.5).mul(0.16).add(1));
   const onPlaster = plaster.mul(
@@ -119,7 +119,7 @@ function shade(eye: N, ray: N, layout: Layout): N {
   const seen = away.pow2().div(away.pow2().add(7)).mul(away.mul(0.125).pow2().add(1).pow(-1.7));
   const contact = away.mul(0.8).negate().exp().mul(0.85).oneMinus();
   const cone = away.div(3.4);
-  const pattern = caustic.mul(cone.mul(cone.oneMinus().exp()).min(1)).mul(0.55).add(1).max(0.3);
+  const pattern = caustic.mul(cone.mul(cone.oneMinus().exp()).min(1)).mul(0.34).add(1).max(0.4);
   const bounce = reflect(d, vec3(0, 1, 0)).toVar();
   const mirror = (from: N): N => {
     const s = from.dot(bounce).negate().max(0);
@@ -129,7 +129,7 @@ function shade(eye: N, ray: N, layout: Layout): N {
   const graze = d.y.abs().oneMinus().pow(4);
   const oak = vec3(0.62, 0.57, 0.52).mul(texture.r.sub(0.5).mul(0.7).add(1));
   const onOak = oak.mul(
-    tank.mul(seen.mul(pattern).mul(0.3)).add((lamp as N).mul(seen.mul(pattern).mul(0.09))).add(sky.mul(p.x.add(12).max(0).mul(-0.05).exp()).mul(0.7))
+    tank.mul(seen.mul(pattern).mul(0.3)).add((lamp as N).mul(seen.mul(pattern).mul(0.09))).add(sky.mul(p.x.add(12).max(0).mul(-0.05).exp().mul(0.8).add(0.35)))
   ).add(tank.mul(mirror(p)).mul(graze.mul(0.2).add(0.012)).mul(texture.g.mul(0.8).add(0.6))).mul(contact).mul(outside(p.x, p.z, 8, 5).mul(-0.045).exp()).mul(smoothstep(ground, ground + 2.5, eye.y));
 
   // Cabinet: dark lacquer. Its top takes the light beside the panes, its doors a sheen of the floor.
@@ -151,11 +151,11 @@ function shade(eye: N, ray: N, layout: Layout): N {
   const furniture = select(onTop, onLid, doors);
 
   const found = select(box, furniture, select(onFloor, onOak, onPlaster));
-  const faded = found.mul(t.sub(30).max(0).mul(-0.02).exp());
   // The rest of the room, across from the tank: no more than a paler air at the height of the eyes.
-  const beyond = sky.mul(d.y.mul(3).pow2().negate().exp().mul(0.22).add(0.1)).mul(d.x.mul(-0.5).add(0.9));
+  const beyond = sky.mul(d.y.mul(3).pow2().negate().exp().mul(0.5).add(0.26)).mul(d.x.mul(-0.4).add(0.9));
   // The print cools the darks towards green. A room in the dark is not green.
-  return select(box.or(toFloor.min(toWall).lessThan(9e3)), faded, beyond).add(0.0034).mul(vec3(1.19, 0.97, 1));
+  const met = select(box.or(toFloor.min(toWall).lessThan(9e3)), t.sub(30).max(0).mul(-0.024).exp(), 0);
+  return mix(beyond, found, met).add(0.0034).mul(vec3(1.19, 0.97, 1));
 }
 
 function trace(layout: Layout) {
@@ -195,17 +195,18 @@ function screen(layout: Layout) {
 function pendant() {
   const parts: BufferGeometry[] = [];
   const add = (w: number, h: number, d: number, x: number, y: number, z: number) => parts.push(new BoxGeometry(w, h, d).translate(x, y, z));
-  for (const z of [-0.66, 0.66]) add(8.9, 0.085, 0.25, 0, 4.45, z);
   for (const x of [-3.1, 3.1]) {
     add(0.16, 0.04, 1.4, x, 4.51, 0);
     for (const z of [-0.6, 0.6]) add(0.012, 14, 0.012, x, 11.5, z);
   }
+  for (const z of [-0.66, 0.66]) add(8.9, 0.085, 0.25, 0, 4.45, z);
   const p: N = positionWorld, n: N = normalWorld, ray: N = p.sub(cameraPosition).normalize();
   const emit = smoothstep(-0.9, -0.99, n.y).mul(smoothstep(0.105, 0.085, p.z.abs().sub(0.66).abs())).mul(smoothstep(4.4, 4.34, p.x.abs())).mul(smoothstep(4.48, 4.46, p.y));
   const rim = n.dot(ray).abs().oneMinus().pow(4).mul(0.05).add(n.y.max(0).mul(0.012));
   // Light that the water sends back finds the lower edge of the bars.
   const under = smoothstep(4.5, 4.41, p.y).mul(0.11);
-  const material = new MeshBasicNodeMaterial({ transparent: true });
+  // Leaves no depth: faded out, it must not cut its shape into the water.
+  const material = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
   material.colorNode = (lamp as N).mul(emit.mul(5).add(rim).add(under)).add(0.006).mul(smoothstep(16, 6, p.y));
   material.opacityNode = smoothstep(5.6, 3.9, (cameraPosition as N).y);
   const mesh = new Mesh(mergeGeometries(parts), material);
