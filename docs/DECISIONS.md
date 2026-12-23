@@ -1051,3 +1051,5 @@ archive checksum. Any scan failure or finding stops the deployment.
   only in colour. Their light runs in rings from one point (`scapes/pulse.ts`) and rises as the lamp goes down.
 - 2026-12-23: Ignota tanks of the collection hand their settlers and swimmers to `ignota/index.ts`: feeding, touch and drift are
   those of Thalassa, never a second copy.
+- 2026-12-23: Thalassa runs on its own slower clock (0.6 of real time by day, 0.38 at night) instead of a slower number in each movement, so stroke, drift and closing stay in proportion. The owner found the feeding of anemone, nautilus and crinoid too brisk. Galene, which the owner liked, does not read any of it.
+- 2026-12-23: living light has one law, `nature/neon.ts`: a mask that is zero almost everywhere, a saturated hue, a breath, and the gain of `dusk` in `scapes/pulse.ts`, shared with the living floors: about 0.6 by day and 1.3 at night. The accents of Selene, Nemea and Vespera (`nature/lumina.ts`) use colours the rest of each tank does not have, few enough to count. A first halo that lit the water behind them washed the whole tank and was cut to a trace.
