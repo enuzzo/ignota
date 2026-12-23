@@ -20,11 +20,14 @@ Every creature comes from a deterministic genome and has a shareable link.
 - `src/creature/`: turns a genome into geometry, instances and materials.
 - `src/motion/`: wave field (one definition, compiled to TSL and CPU), gaits, behaviour.
 - `src/render/`: lens (physical camera), pipeline (passes), depth of field, grade, pacer.
+  On land: `terrain.ts` is the ground, `distance.ts` the far world, `canopy.ts` and `shelter.ts` the light that reaches the floor.
 - `src/aquarium/`: the live tanks. `swimVertex.ts`, `gaits.ts` and `nature/stream.ts` are how a fish moves, `fish.ts` how it looks.
   `feed.ts` is the food, `nature/appetite.ts` who goes for it (`docs/FEEDING.md`).
   `sunprint.ts` is the light: the scenery photographed from the lamp, read once per pixel. `darkroom.ts` is the print.
   Every fish has a plate in `specimens/`: `cast.ts` builds the body from it, `pelt.ts` lights it.
   `scapes/madrepore.ts` grows the stony corals of the masters' reefs; `coral.ts` those of the first reef.
+  `room.ts` is what stands round the glass (cabinet, wall, floor), traced in one plate. The Ignota tanks are planted by `scapes/habits.ts`
+  (what grows), `carpet.ts` (how near it is drawn), `strings.ts`, `shell.ts`, `spores.ts` and `moment.ts` (their one slow event).
 - `src/flora/`: the land. `garden.ts` holds the first families (lantern, tuft, maw); `terra/` the woven ones: `weave.ts` draws a specimen
   as one mesh, `living.ts` lights and moves it, `bones.ts` walks the animals, `places.ts` is where they live, `families/` one file each.
   `tools/land-look.mjs` photographs any seeds, near, far, touched or over time.
