@@ -6,6 +6,7 @@ import {
 import { smaa } from 'three/addons/tsl/display/SMAANode.js';
 import { lensUniforms } from './lens';
 import { camera, renderer, scene, studioDark } from './stage';
+import { settled } from './rehearse';
 import { buildMotes } from './motes';
 import { lamps } from './softShadow';
 import type { N } from '../tsl';
@@ -305,12 +306,14 @@ const denoised = new URLSearchParams(location.search).has('aquarium') ? colour :
 const occlusionX = denoiseAlong(occlusionMap, [1, 0], 6, 3.2);
 const occlusionSoft = denoiseAlong(occlusionX, [0, 1], 6, 3.2);
 
+const occlusionPasses = [occlusionMap, occlusionX, occlusionSoft];
+
 function setOcclusion(taps: number) {
   if (occlusionTaps.value === taps) return;
   occlusionTaps.value = taps;
   // The low tier has no crevice occlusion. Render a white texel once,
   // then skip the map and both bilateral passes until quality changes.
-  for (const pass of [occlusionMap, occlusionX, occlusionSoft]) {
+  for (const pass of occlusionPasses) {
     pass.autoUpdate = taps > 0;
     pass.width = pass.height = taps > 0 ? null : 1;
     if (!taps) pass.setSize(1, 1);
@@ -615,6 +618,9 @@ export function renderFrame(dt: number, aoSamples?: number) {
   focusState.value = write.texture;
 
   pipeline.render();
+  // At the low tier the crevice map is drawn once and kept. In a rehearsal that one drawing may have
+  // been left out, its shader still in the making: the map stayed black, and so did the picture.
+  if (!occlusionTaps.value && !settled()) for (const pass of occlusionPasses) pass.textureNeedsUpdate = true;
 }
 
 /**

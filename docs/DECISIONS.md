@@ -1056,3 +1056,7 @@ archive checksum. Any scan failure or finding stops the deployment.
 - 2026-12-23: when the pointer is over open water the lens focuses on the stone or wood nearest to it, not half way across the
   tank. Halfway was right for a hill of stone, wrong between trunks (Mori) or above a roof (Izumi), where it left all of a close
   picture soft. On an edge the focus rests a little way in: the grid of solids is only good to about a centimetre.
+- 2026-12-23: a pass that draws once and keeps its picture must not trust a rehearsal. The low tier draws the crevice map one time,
+  as a white texel; since the loader rehearses the first picture with shaders still in the making, that one drawing was left out
+  and the map stayed black: tanks at a tenth of their light, specimens at none. `renderFrame` asks for it again until
+  `settled()`. `node tools/tiers.mjs dist` compares the light of the tiers, and `--fall` lets the pacer go down and up by itself.
