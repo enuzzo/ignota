@@ -9,9 +9,13 @@ import type { N } from '../tsl';
  * needs before the first line. Rows from the top; 0 where there is nothing.
  */
 export async function survey(width: number, height: number, keep: (object: Object3D) => boolean = () => true) {
+  // The measure takes several passes, and the lens may move in between.
+  const lens = camera.clone();
   const target = new RenderTarget(width, height, { type: FloatType, minFilter: NearestFilter, magFilter: NearestFilter });
   const plain = new NodeMaterial();
   plain.blending = NoBlending;
+  // The haze of the land would write its colour over the measure.
+  plain.fog = false;
   plain.colorNode = vec4((positionView as N).z.negate(), 0, 0, 1);
   await rehearse(() => {
     const hidden: Object3D[] = [];
@@ -24,7 +28,7 @@ export async function survey(width: number, height: number, keep: (object: Objec
     scene.overrideMaterial = plain;
     renderer.setClearAlpha(0);
     renderer.setRenderTarget(target);
-    try { renderer.render(scene, camera); } finally {
+    try { renderer.render(scene, lens); } finally {
       renderer.setRenderTarget(before);
       renderer.setClearAlpha(alpha);
       scene.overrideMaterial = null;

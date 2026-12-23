@@ -156,17 +156,20 @@ for name in ids:
     body = Image.new('L', (W, H)); xs = sx - stations * unit
     ImageDraw.Draw(body).polygon([*zip(xs, upper), *zip(xs[::-1], lower[::-1])], fill=255)
     inside = np.asarray(body) > 0
+    # A steep forehead is cut by the straight line between two stations: that sliver is backdrop, never skin.
+    void = nd.binary_dilation(alpha < .1, iterations=3)
     alpha = np.where(inside, np.maximum(alpha, .999), alpha)
     colour = np.where(inside[..., None], np.where(alpha[..., None] > .97, colour, raw), colour)
     # Opaque flesh carries no backdrop: keep the hues that the key estimate removes.
     opaque = spec.get('opaque', spec['key'] == 'blue')
-    core = nd.binary_erosion(inside, iterations=5) & bool(opaque); colour[core] = raw[core]
+    core = nd.binary_erosion(inside, iterations=5) & ~void & bool(opaque); colour[core] = raw[core]
     k = {'red': 0, 'green': 1, 'blue': 2}[spec['key']]
     others = [i for i in range(3) if i != k]
     # White and silver skin may be a little bluer than grey. Only clip a real cast.
     level = np.maximum(colour[..., others[0]], colour[..., others[1]]) * (1.25 if k == 2 else 1.02)
     colour[..., k] = np.where(core & (k != 2), colour[..., k], np.minimum(colour[..., k], level))
     sure = nd.binary_erosion(alpha > .96) | (alpha > .3) & ~nd.binary_dilation(inside, iterations=2)
+    sure &= ~(void & inside)
     skin = bleed(colour, sure)
     if 'mute' in spec:
         # Generated yellows run hotter than xanthophores under water.

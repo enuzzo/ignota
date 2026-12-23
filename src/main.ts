@@ -1,13 +1,16 @@
-import { aquariumLink } from './aquarium/catalog';
-import { built, draw, prepared, reveal } from './ui/genesis';
+import { berth, saveTank, tankURL, visit, type Place } from './aquarium/catalog';
+import { built, draw, follow, prepared, reveal } from './ui/genesis';
 import { specimenLabel } from './genome/names';
 import { microscope } from './micro/scope';
 import { micro as surface, setDetail } from './creature/micro';
-import { initBiome } from './ui/biome';
+import { lots } from './ui/lot';
+import { save } from './ui/panel';
+import { oklch } from './creature/palette';
+import { travel } from './ui/travel';
 import { Quaternion, Vector2, Vector3 } from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { buildCreature, type Creature } from './creature/creature';
-import { crossing } from './genome/collection';
+import { category, crossing } from './genome/collection';
 import { fromHash, label, toHash, type Genome } from './genome/genome';
 import { Pupil } from './motion/pupil';
 import { Behaviour } from './motion/behaviour';
@@ -107,8 +110,24 @@ function applyTier(next: Tier) {
   renderer.setPixelRatio(baseRatio() * (pacer?.state.scale ?? 1));
 }
 
-const syncTank = query.has('aquarium') ? null : aquariumLink(() => current);
-window.addEventListener('pageshow', event => { if (event.persisted) syncTank?.(); });
+/** The waters a sea animal can be photographed in: the lit middle, the edge, and whether its night lamps are on. */
+const waters = {
+  pale: { backdrop: oklch(0.8, 0.05, 224), backdropEdge: oklch(0.56, 0.035, 234), night: false },
+  blue: { backdrop: oklch(0.62, 0.12, 252), backdropEdge: oklch(0.42, 0.11, 260), night: false },
+  green: { backdrop: oklch(0.4, 0.095, 200), backdropEdge: oklch(0.15, 0.05, 215), night: true },
+  deep: { backdrop: oklch(0.3, 0.12, 263), backdropEdge: oklch(0.09, 0.05, 268), night: true },
+  black: { backdrop: oklch(0.13, 0.012, 250), backdropEdge: oklch(0.05, 0.005, 250), night: true },
+};
+/** The one chosen in the panel. It stays while the creatures change. */
+let water: keyof typeof waters | '' = '';
+function light() {
+  if (!creature) return;
+  const sea = water && !onLand(creature.genome) ? { ...creature.palette, ...waters[water] } : creature.palette;
+  setStudio(sea);
+  moteField.tint(sea.backdrop);
+}
+/** The visitor's tank may have changed on another page. */
+window.addEventListener('pageshow', event => { if (event.persisted && specimen) setSpecimen({ ...specimen, tank: berth(current) }); });
 
 function show(genome: Genome, record = true) {
   if (creature) {
@@ -126,19 +145,15 @@ function show(genome: Genome, record = true) {
   const microscopic = genome.habitat.kind === 'micro';
   controls.enabled = !microscopic;
   document.body.classList.toggle('sem', microscopic);
-  document.body.classList.remove('sheet');
-  document.getElementById('sheet')!.inert = true;
-  document.getElementById('sheet')!.setAttribute('aria-hidden', 'true');
   if (microscopic) {
     micro = microscope(genome);
     specimen = { ...specimenLabel(genome, micro.plan), ...underScope(micro),
-      seeds: genome.seeds, night: true, habitat: 'micro' };
+      seeds: genome.seeds, habitat: 'micro', id: category(genome), tank: null };
   } else {
     showMacro(genome);
   }
   setSpecimen(specimen);
-  syncTank?.();
-  // The name and the tank button are up: frame the subject in the room they leave.
+  // The name is up: frame the subject in the room they leave.
   measureRoom();
   placeCamera();
   if (record) {
@@ -155,7 +170,7 @@ function showMacro(genome: Genome) {
   behaviour = new Behaviour(genome, creature.waves, creature);
   restPose.copy(behaviour.quaternion);
   scene.add(creature.group);
-  setStudio(creature.palette);
+  light();
   setFlesh(creature.palette.skin, creature.palette.inner, creature.reach);
   sway.flex.value = 0.35 + genome.move.vigor * 0.35;
   setCurrent(genome.seeds[0], creature.reach * 2, 0.6 + genome.habitat.current * 0.8, creature.meanLength);
@@ -172,7 +187,6 @@ function showMacro(genome: Genome) {
   motePrevious.copy(behaviour.position);
   moteField.uniforms.level.value = 0.55;
   moteField.uniforms.deep.value = creature.family === 'umbra' ? 1 : 0;
-  moteField.tint(creature.palette.backdrop);
   moteField.setCount(q.motes * (0.4 + genome.habitat.murk * 0.6));
   post.focusPoint.value.set(0.5, 0.5);
   crop.set(0, 0);
@@ -187,7 +201,7 @@ function showMacro(genome: Genome) {
   placeCamera();
   stageHabitat(genome);
   specimen = { ...specimenLabel(genome, creature.plan, creature.family), ...underLens(creature),
-    seeds: genome.seeds, night: creature.palette.night, habitat: genome.habitat.kind };
+    seeds: genome.seeds, habitat: genome.habitat.kind, id: category(genome), tank: berth(genome) };
 }
 
 /** Water or land for this creature: on land it stands upright on the ground, a little turned to the lens. */
@@ -197,6 +211,7 @@ function stageHabitat(genome: Genome) {
   if (!onLand(genome)) {
     if (land.active) {
       leaveLand(creature.palette, creature.reach, shadow);
+      light();
       controls.maxPolarAngle = Math.PI;
     }
     return;
@@ -342,12 +357,7 @@ function saveStill() {
   frame.height = renderer.domElement.height;
   frame.getContext('2d')?.drawImage(renderer.domElement, 0, 0);
   void composePlate(frame, specimen).then((blob) => {
-    if (!blob) return;
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `${name}.jpg`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    save(blob, `${name}.jpg`);
   });
 }
 
@@ -514,12 +524,17 @@ function resize() {
   if (creature) placeCamera();
 }
 
+/** Where the animal stood when the loader measured it. */
+let drawn: { x: number; y: number; reach: number } | null = null;
+
 /** The loader draws the animal that is coming, as it will stand in the first picture. */
 async function sketch() {
+  drawn = { x: stand.x, y: stand.y, reach: frameReach };
   const { aspect } = camera, h = Math.round(Math.sqrt(480000 / aspect) / 2) * 2, w = Math.round(h * aspect / 16) * 16;
-  const pixel = 2 * Math.tan(camera.fov * Math.PI / 360) * post.subjectDistance.value / h;
-  const depth = await survey(w, h);
-  draw(etch({ depth, w, h, pixel }));
+  // The plants around the scene are cut away by their own material, which the measure does not see.
+  const depth = await survey(w, h, (o) => o.name !== 'understory'), at = post.subjectDistance.value, reach = creature!.reach;
+  // On land the ground runs to the horizon, and would take all the lines from the animal.
+  draw(etch({ depth, w, h, span: land.active ? [at - reach, at + reach] : undefined }));
 }
 
 async function start() {
@@ -552,11 +567,29 @@ async function start() {
   window.addEventListener('resize', resize);
   document.addEventListener('visibilitychange', () => pacer.grace());
   // The name takes its real width when its typeface arrives.
-  document.fonts.addEventListener('loadingdone', () => { measureRoom(); placeCamera(); });
+  document.fonts.addEventListener('loadingdone', () => {
+    measureRoom();
+    placeCamera();
+    // The animal has made room for its name: its drawing goes with it.
+    if (drawn && creature) follow(drawn, stand, drawn.reach / frameReach);
+  });
 
-  const drawSpecimen = initBiome(show);
+  const lot = lots();
   initUi({
-    newSpecies: () => show(drawSpecimen()),
+    newSpecies: () => show(lot.next(specimen.id)),
+    go: ({ id, tank }) => {
+      if (tank) visit(tankURL(), tank.scape as Place, tank.alien);
+      else show(lot.of(id));
+    },
+    backdrop: (id) => {
+      water = id in waters ? id as keyof typeof waters : '';
+      light();
+    },
+    stock: () => {
+      const url = tankURL(current);
+      saveTank(url);
+      travel(url);
+    },
     cross: () => {
       // With the species seen before this one; a stranger if there is none.
       show(crossing(current.seeds[0], seen, micro ? 'micro' : 'both'));
@@ -571,14 +604,14 @@ async function start() {
       try { await navigator.clipboard.writeText(location.href); return true; } catch { return false; }
     },
     tap,
-  });
+  }, { own: '', ...Object.fromEntries(Object.entries(waters).map(([id, w]) => [id, '#' + w.backdrop.getHexString()])) });
   window.addEventListener('hashchange', () => {
     const genome = fromHash(location.hash);
     if (genome && toHash(genome) !== toHash(current)) show(genome);
   });
 
   built('habitat');
-  show(fromHash(location.hash) ?? drawSpecimen());
+  show(fromHash(location.hash) ?? lot.next());
   built('bodies');
   if (debug || fpsOnly) debugBox.hidden = false;
   if (debug) void import('./ui/debug').then((m) => m.initDebug());

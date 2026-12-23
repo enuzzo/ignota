@@ -48,12 +48,12 @@ function inspect() {
   const seen = r => r.right - r.left > 1 && r.bottom - r.top > 1;
   const over = (a, b) => Math.min(Math.min(a.right, b.right) - Math.max(a.left, b.left), Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
   const $ = s => document.querySelector(s);
-  const controls = { switch: box($('#tank-entry')), draw: box($('#new')), habitats: box($('#biome')), actions: box($('#acts')) };
-  const words = { number: text($('#readout > div')), reading: text($('#lensline')), name: text($('#name')), lens: box($('#lens')), scale: box($('#scale')), stamp: box($('.version')) };
+  const controls = { draw: box($('#new')), corner: box($('#corner')), strip: box($('#strip')) };
+  const words = { name: text($('#name')), kind: text($('#kind')) };
   const px = (a, b, n) => faults.push(`${a} under ${b} by ${Math.round(n)} px`);
   const body = window.__ignota.outline?.();
   if (body) {
-    for (const [k, r] of Object.entries({ ...controls, name: words.name, number: words.number })) if (seen(r) && over(body, r) > 1) px('specimen', k, over(body, r));
+    for (const [k, r] of Object.entries({ ...controls, name: words.name })) if (seen(r) && over(body, r) > 1) px('specimen', k, over(body, r));
     const cut = Math.max(-body.left, -body.top, body.right - innerWidth, body.bottom - innerHeight);
     if (cut > 1) faults.push(`specimen cut by ${Math.round(cut)} px`);
   }

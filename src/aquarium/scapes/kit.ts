@@ -52,7 +52,9 @@ export class Kit {
   /** The highest solid thing at a point of the floor. */
   height: Bed = (x, z) => max(this.scape.bed(x, z), this.relief.top(x, z));
 
-  private solid(mesh: Mesh) {
+  /** The name says what a tank is made of (tools/wall.mjs reads it). */
+  private solid(mesh: Mesh, name: string) {
+    mesh.name = name;
     this.group.add(mesh);
     this.hard.push(mesh.geometry);
     return mesh.geometry;
@@ -62,15 +64,16 @@ export class Kit {
     shape(rock);
     const mesh = rock.mesh({ sea: this.sea, ...look }, this.relief, overhead);
     if (overhead) (this.vault ??= new Facade()).add(mesh.geometry);
-    return this.solid(mesh);
+    return this.solid(mesh, 'stone');
   }
   wood(own: NonNullable<Parameters<typeof driftwood>[1]>) {
-    return this.solid(driftwood(this.relief, own));
+    return this.solid(driftwood(this.relief, own), 'wood');
   }
   herbs(plant: (flora: Herbarium) => void) {
     const flora = new Herbarium();
     plant(flora);
     const mesh = flora.mesh();
+    mesh.name = 'plants';
     this.group.add(mesh);
     this.leaves.push(mesh.geometry);
   }
@@ -130,6 +133,7 @@ export class Kit {
     grow(colony, this.facade);
     const flesh = colony.mesh();
     if (flesh) this.leaves.push(flesh);
+    colony.group.name = 'coral';
     this.group.add(colony.group);
     this.layers.push(colony);
   }
@@ -140,12 +144,16 @@ export class Kit {
     for (const [surface, colony] of Object.entries(this.reef ?? {})) {
       const mesh = colony.mesh(surface as 'calices');
       if (!mesh.geometry.index!.count) continue;
+      mesh.name = 'coral';
       group.add(mesh);
       this.leaves.push(mesh.geometry);
     }
     const gap = skylight([...this.hard, ...more], this.leaves);
     const plants = scape.lawn ? meadow('sanzon', scape.bed, relief, scape.lawn) : undefined;
-    if (plants) group.add(plants.group);
+    if (plants) {
+      plants.group.name = 'plants';
+      group.add(plants.group);
+    }
     const sediment = ground('sanzon', scape.bed, relief, scape.floor ?? {});
     group.add(sediment.mesh);
     const low = relief.front(), high = this.vault?.front(), edge = high ? (x: number, y: number) => max(low(x, y), high(x, y)) : low;

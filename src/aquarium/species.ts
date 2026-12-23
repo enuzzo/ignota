@@ -116,13 +116,37 @@ export const marine = [
   entry('fairy','Cirrhilabrus solorensis','Labride fatato','open',
     [3,67,109,99,79,103,91,52,70],[77,19,24,179],[189,716,94,441,88,149,-21,160]),
   entry('anthias','Pseudanthias squamipinnis','Anthias','open',
-    [2,99,144,129,96,121,96,46,76],[83,26,37,225],[198,682,109,491,102,164,112,200]),  // The Mediterranean cliff.
+    [2,99,144,129,96,121,96,46,76],[83,26,37,225],[198,682,109,491,102,164,112,200]),
+  // The Mediterranean cliff.
   entry('castagnola','Chromis chromis','Castagnola','open',
     [2,104,172,140,98,166,132,43,82],[112,28,38,230],[240,690,82,500,78,176,150,160]),
   entry('barbier','Anthias anthias','Castagnola rossa','open',
     [0,101,152,132,98,132,102,47,78],[88,27,38,228],[205,684,112,492,104,170,120,180]),
   entry('julis','Coris julis','Donzella','open',
     [2,52,74,68,50,74,66,37,48],[92,12,20,200],[215,752,46,470,38,80,8,120]),
+  // The masters' reefs: docs/library/reef-masters.md.
+  entry('gem','Zebrasoma gemmatum','Chirurgo gemma','open',
+    [-56,71,232,201,119,212,183,46,78],[173,69,31,248],[203,738,126,345,116,148,30,189]),
+  entry('conspic','Chaetodontoplus conspicillatus','Angelo cospicuo','hover',
+    [-20,100,205,205,130,190,185,66,92],[120,30,30,240],[230,790,90,520,85,140,-20,190]),
+  entry('daedalma','Chaetodon daedalma','Farfalla ferro battuto','hover',
+    [-10,95,245,235,130,215,200,55,66],[125,35,32,235],[250,780,90,560,85,130,-10,170]),
+  entry('powder','Acanthurus leucosternon','Chirurgo polvere blu','open',
+    [-60,110,225,200,140,200,175,42,76],[125,60,30,220],[215,770,75,400,70,170,60,190]),
+  entry('femina','Anampses femininus','Labride femminile','open',
+    [0,80,115,108,80,115,100,60,56],[95,16,18,210],[230,770,45,480,42,100,-5,130]),
+  entry('goldflake','Apolemichthys xanthopunctatus','Angelo fiocchi d’oro','hover',
+    [-20,110,215,205,140,200,180,62,90],[120,34,30,240],[240,780,95,520,95,140,-15,180]),
+  entry('leopard','Macropharyngodon ornatus','Labride leopardo','open',
+    [0,95,150,138,95,145,122,65,66],[110,25,24,230],[230,760,55,480,50,110,-10,140]),
+  entry('bartlett','Pseudanthias bartlettorum','Anthias di Bartlett','open',
+    [0,85,130,115,85,120,95,42,68],[85,20,33,220],[210,700,80,490,80,170,130,180]),
+  entry('threadfin','Zoramia leptacantha','Cardinale filamentoso','hover',
+    [-10,100,150,125,110,150,115,42,62],[115,25,52,240],[290,660,130,480,110,150,80,150]),
+  entry('redbar','Pseudanthias rubrizonatus','Anthias barra rossa','open',
+    [0,95,140,122,95,130,102,46,74],[85,25,34,225],[205,700,85,490,85,165,90,190]),
+  entry('snapper','Symphorichthys spilurus','Lutiano dai filamenti','open',
+    [-50,120,190,160,120,165,130,52,88],[130,40,30,250],[260,760,110,520,90,180,80,210]),
 ];
 
 // Lines fixed by breeders: one species, one shoal, another livery and another tail.
@@ -182,6 +206,8 @@ const company: Record<string, [portion: number, most: number]> = {
   chromis:[8,80],anthias:[8,60],damsel:[4,30],banggai:[3,20],clown:[2,10],fire:[2,10],gramma:[1,6],
   goby:[1,6],mandarin:[1,4],cleaner:[1,6],sixline:[1,4],fairy:[2,12],yellow:[1,8],regal:[1,6],purple:[1,3],
   flame:[1,3],copper:[1,3],castagnola:[8,80],barbier:[6,40],julis:[1,8],
+  gem:[1,3],conspic:[1,3],daedalma:[2,4],powder:[1,3],femina:[1,6],goldflake:[1,3],leopard:[1,5],
+  bartlett:[7,60],threadfin:[10,80],redbar:[6,40],snapper:[1,3],
 };
 export function groupOf(id: string) {
   const [portion, most] = company[id] ?? [6, 60];

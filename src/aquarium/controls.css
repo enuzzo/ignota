@@ -1,164 +1,40 @@
-.aquarium {
-  background: #05070a; --safe: max(16px, env(safe-area-inset-bottom)); --rail: 58px; --edge: max(20px, env(safe-area-inset-right));
-  --drawer: calc(100vw - var(--rail) - var(--edge) - 20px);
-}
-:is(#waterline, #whole, #dock) { color: #faf8ee; background: #080f18e6; border: 1px solid #cbecff42; }
-#animal, #extras { position: fixed; color: #faf8ee; background: #080f18eb; border: 1px solid #cbecff42; }
-:is(#places, #tank-name, #waterline, #dock, #animal) { transition: opacity .6s; }
-.immersed :is(#places, #tank-name, #waterline, #dock, #animal) { opacity: 0; pointer-events: none; }
-.immersed :is(#places, #waterline, #dock, #animal) * { pointer-events: none; }
-.submerged :is(#places, #tank-name, #waterline, #dock) { display: none; }
-:is(#waterline, #animal, #extras) svg {
-  width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.55; stroke-linecap: round; stroke-linejoin: round;
-}
+.aquarium { background: #05070a; }
+.submerged :is(#strip, #tank-name, #feed, #shelf) { display: none; }
+.stocking #strip { display: none; }
 
-/* Where you are: the place above, the name of the tank, the other tanks below. */
-#places { position: fixed; z-index: 2; }
-#tank-name {
-  position: fixed; margin: 0; right: 62px; top: 20px; font: italic 400 clamp(34px, 4vw, 52px)/1.1 var(--serif);
-  text-shadow: 0 1px 5px #000a; pointer-events: none;
-}
-#dock {
-  position: fixed; left: 50%; transform: translateX(-50%); bottom: var(--safe); z-index: 2;
-  display: flex; width: max-content; max-width: min(1240px, calc(100vw - 290px));
-}
-#dock .shores { flex: none; width: 92px; display: flex; flex-direction: column; border-right: 1px solid #ffffff38; }
-#dock .shores button { flex: 1; min-height: 42px; font: 13px var(--mono); }
-#dock .shores button + button { border-top: 1px solid #ffffff38; }
-#dock .shores [aria-current] { color: #ffa384; background: #ff784333; }
-#dock .row {
-  position: relative; display: flex; gap: 8px; padding: 8px; min-width: 0;
-  overflow: auto hidden; overscroll-behavior: contain; touch-action: pan-x; scrollbar-width: none;
-}
-#dock .row::-webkit-scrollbar { display: none; }
-#dock .tank { flex: none; width: 160px; }
-#dock .tank.first:not(:first-child) { box-sizing: content-box; border-left: 1px solid #ffffff38; padding-left: 8px; }
-#dock .tank img { display: block; width: 100%; height: 82px; object-fit: cover; }
-#dock .tank em { display: block; padding: 7px 0 2px; font: italic 20px/1 var(--serif); }
-#dock .tank[aria-current] { color: #ffa384; }
-#dock .tank[aria-current] img { outline: 2px solid #ff916b; outline-offset: -2px; }
-@media (hover: hover) {
-  #dock .shores button:hover { color: #ffa384; }
-  #dock .tank:hover img { filter: brightness(1.18); }
-}
-
-/* What you can do here: one rail, as beside a specimen. */
-#waterline {
-  position: fixed; z-index: 2; right: var(--edge); top: calc(50% - 190px); width: var(--rail);
-  display: flex; flex-direction: column;
-}
-#waterline button:not([hidden]) {
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 100%; min-height: 54px;
-}
-#waterline span { font: 11px/1 var(--mono); }
-#waterline #whole { position: absolute; left: -1px; top: calc(100% + 8px); width: var(--rail); }
-#waterline button[aria-expanded=true] { background: #ff784333; }
-#waterline button[aria-expanded=true], .aquarium :is(#optics, #extras, #animal) button[aria-pressed=true] { color: #ffa384; }
-@media (hover: hover) { :is(#waterline, #optics, #extras, #animal) button:not(:disabled):hover { color: #ffa384; } }
-#animal:not([hidden]) {
-  display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; gap: 8px;
-}
-#animal em { font: italic 22px var(--serif); }
+/* A followed animal, at the top. */
 #animal {
-  left: 50%; transform: translateX(-50%); z-index: 1; align-items: center; white-space: nowrap;
-  top: calc(max(var(--door), env(safe-area-inset-top)) + 54px);
+  left: 50%; top: max(var(--m), env(safe-area-inset-top)); transform: translateX(-50%); z-index: 5; display: flex; align-items: center;
+  height: 48px; padding: 0 8px; border-radius: 24px; white-space: nowrap; background: var(--glass);
 }
-.submerged #animal { top: max(14px, env(safe-area-inset-top)); }
+#animal button { display: flex; align-items: center; justify-content: center; gap: 10px; min-width: 48px; height: 48px; padding: 0 10px; }
+#animal button:not([hidden]) ~ button { border-left: 1px solid #ffffff2e; }
+#animal em { overflow: hidden; text-overflow: ellipsis; font: italic 23px var(--serif); }
+#animal button[aria-pressed=true] { color: var(--sig); }
+@media (hover: hover) { #animal button:hover { color: var(--sig); } }
+@media (max-width: 860px) { #animal { left: var(--m); transform: none; max-width: calc(100vw - 2 * var(--m) - 176px); } #animal em { max-width: 100%; } #animal button:first-child { min-width: 0; } }
+@media (max-width: 699px) { #animal { top: calc(max(var(--m), env(safe-area-inset-top)) + 60px); max-width: calc(100vw - 2 * var(--m)); } }
 
-/* Drawers open beside the rail. */
-:is(#optics, #extras) {
-  right: calc(var(--edge) + var(--rail) + 8px); top: 50%; transform: translateY(-50%); max-height: calc(100dvh - 24px);
-}
-#extras:not([hidden]) { display: flex; flex-direction: column; padding: 4px 0; z-index: 3; }
-#extras button { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 20px 0 16px; font: 13px var(--mono); }
-#quality { padding: 10px 16px 8px; border-top: 1px solid #fff3; }
-#quality > div { display: flex; justify-content: space-between; align-items: center; }
-#quality :is(span, output) { font: 11px var(--mono); }
-#quality output { color: #b1c9d1; }
-#quality #tiers { margin: 8px 0 0; border: 1px solid #ffffff30; }
-#extras #tiers button { flex: 1; justify-content: center; min-height: 44px; padding: 0 9px; font-size: 12px; }
-#extras #tiers button[aria-pressed=true] { background: #ff784328; }
-.aquarium #debug { top: 8px; bottom: auto; left: 8px; pointer-events: none; }
-#animal { padding: 0 6px; }
-#animal button:not([hidden]) { display:flex; align-items:center; justify-content:center; gap:10px; padding:0 10px; min-height:44px; min-width:44px; }
-#animal button+button { border-inline-start:1px solid #ffffff33; }
-#animal em { max-width:calc(100vw - 125px); white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
-#swim-pad { display:none; }
-#swim-pad.active { display:block; position:fixed; pointer-events:none; width:99px; height:99px; border-radius:50%; border:1px solid #fff9; background:#09161739; transform:translate(-50%,-50%); box-shadow:0 0 32px #0002; }
-#swim-pad i { position:absolute; inset:32px; border-radius:50%; background:#fff9; border:1px solid #fffe; }
+/* Eight papers in two full rows: wide enough to show how each one fades. */
+.aquarium .swatches { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0 8px; margin: -5px 0; }
+.aquarium .swatches button { width: auto; }
+.aquarium .swatches button:not(:has(svg))::before { width: 100%; height: 34px; border-radius: 6px; }
 
-#optics {
-  position: fixed; z-index: 3; color: #faf8ee; overflow: auto; overscroll-behavior: contain;
-  width: min(344px, var(--drawer)); background: #080f18eb; backdrop-filter: blur(20px);
-  border: 1px solid #cbecff42; border-radius: 5px; padding: 9px 12px;
-}
-#optics :is(div,label) { display:flex; justify-content:space-between; align-items:center; gap:4px; }
-#optics :is(span,output) { font: 11px var(--mono); }
-#optics output { color:#c4dbdf; }
-#optics > div:nth-child(2) { padding: 0 0 0 7px; }
-#optics > div:nth-child(2) output { margin-left: auto; }
-#optics #backdrops { width:44px; }
-#optics #backdrops svg { width:17px; }
-#optics button { display:flex; align-items:center; justify-content:center; min-height:44px; }
-#optics button:disabled { opacity:.4; cursor:default; }
-#optics svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.48; stroke-linecap:round; stroke-linejoin:round; }
-#optics .modes { border-bottom:1px solid #fff3; padding-bottom:8px; }
-#optics .modes button { flex:1; flex-direction:column; gap:5px; height:59px; border-radius:3px; }
-#optics .modes button[aria-pressed=true] { background:#ff78431a; }
-#optics .papers { gap:0; }
-#optics .papers button { position:relative; flex:1; }
-#optics .papers button::before {
-  content:''; position:absolute; inset:5px 4px; border:1px solid #ffffff52; border-radius:3px; background:var(--back);
-}
-#optics .papers button[aria-pressed=true]::before { outline:1px solid currentColor; outline-offset:2px; }
-#optics .papers svg { position:relative; opacity:0; color:white; filter:drop-shadow(0 1px 2px #000c); }
-#optics .papers button[aria-pressed=true] svg { opacity:1; }
-#optics label { padding:5px 7px; }
-#optics input { min-width:0; width:50%; height:38px; accent-color:#ff845f; touch-action:none; }
-#optics .lens-zoom { border-top:1px solid #fff3; }
-#optics .lens-zoom button { flex:1; }
-#optics .lens-zoom output { min-width:64px; text-align:center; }
-.submerged #optics { left:50%; right:auto; top:calc(max(14px,env(safe-area-inset-top)) + 54px); transform:translateX(-50%); }
+/* The folds of the panel. */
+.fold { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid #ffffff26; }
+.modes { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0 -8px; }
+.modes button { display: grid; place-items: center; align-content: center; gap: 7px; min-height: 60px; border-radius: 8px; font-size: 12px; color: var(--soft); }
+.modes button[aria-pressed=true] { color: var(--sig); }
+.modes button:disabled { opacity: .4; cursor: default; }
+#quality > div:first-child { display: flex; justify-content: space-between; font-size: 13px; color: var(--soft); }
+#tiers { display: flex; margin-top: 6px; }
+#tiers button { flex: 1; height: 44px; font-size: 13px; }
+#tiers button[aria-pressed=true] { color: var(--sig); }
+#arrangement { display: flex; align-items: center; gap: 12px; height: 44px; font-size: 13px; }
+@media (hover: hover) { :is(.modes, #tiers) button:not(:disabled):hover, #arrangement:hover { color: var(--sig); } }
+
+#swim-pad { display: none; }
+#swim-pad.active { display: block; position: fixed; pointer-events: none; width: 99px; height: 99px; border-radius: 50%; border: 1px solid #fff9; background: #09161739; transform: translate(-50%,-50%); box-shadow: 0 0 32px #0002; }
+#swim-pad i { position: absolute; inset: 32px; border-radius: 50%; background: #fff9; border: 1px solid #fffe; }
 .submerged #stage canvas { cursor: grab !important; }
-.submerged #stage canvas.looking { cursor:grabbing !important; }
-.submerged #animal em { max-width:calc(100vw - 222px); }
-#animal button[aria-expanded=true] { color:#ff916b; }
-@media (max-width: 1000px) {
-  #dock { max-width: calc(100vw - 40px); }
-  #tank-name { left: 24px; right: auto; top: 58px; font-size: 40px; }
-}
-@media (max-width: 720px) {
-  .aquarium { --edge: max(10px, env(safe-area-inset-right)); --rail: 54px; }
-  #dock { left: 10px; right: 10px; width: auto; max-width: none; transform: none; flex-direction: column; }
-  #dock .shores { flex-direction: row; width: auto; border-right: 0; border-bottom: 1px solid #ffffff38; }
-  #dock .shores button { min-height: 44px; }
-  #dock .shores button + button { border-top: 0; border-left: 1px solid #ffffff38; }
-  #dock .row { padding: 6px; }
-  #dock .tank { width: 112px; }
-  #dock .tank img { height: 58px; }
-  #dock .tank em { font-size: 18px; padding: 5px 0 1px; }
-  #waterline { top: calc(50% - 190px); }
-  #tank-name { left: 14px; top: calc(max(var(--door), env(safe-area-inset-top)) + 54px); font-size: 36px; }
-  /* A followed animal takes the place of the tank's name. */
-  body:has(#animal:not([hidden])) #tank-name { display: none; }
-}
-@media (max-width: 720px) and (max-height: 700px) {
-  /* A short phone: the whole rail stays above the row of tanks. */
-  #waterline { top: 64px; }
-  #waterline button:not([hidden]) { min-height: 44px; }
-}
-@media (max-height: 560px) {
-  #tank-name { display: none; }
-  /* Little height: the row itself says what comes next. */
-  #dock .shores { display: none; }
-  #dock .row { padding: 5px; }
-  #dock .tank { width: 96px; }
-  #dock .tank img { height: 48px; }
-  #dock .tank em { font-size: 16px; padding: 4px 0 0; }
-  #waterline { top: 8px; }
-  #waterline button:not([hidden]) { min-height: 44px; }
-  #waterline span { display: none; }
-}
-@media (max-width: 720px) and (max-height: 560px) {
-  #dock { right: 76px; }
-}
+.submerged #stage canvas.looking { cursor: grabbing !important; }

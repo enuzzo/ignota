@@ -999,3 +999,48 @@ archive checksum. Any scan failure or finding stops the deployment.
   on a slice of the tank, and the middle of Izumi is open water. Only the opening uses it: `Whole` still shows the whole tank.
   Moving the lens changes the perspective, so these tanks have a second loader drawing (`line-*-tall.bin`), not a shifted one.
 - 2026-12-23: an orchid bud decides whether it has a lip from the flower at rest, never from the pose being woven. The drawn-in pose closed each bud by a further 0.05, so a bud just under the threshold had a lip at rest and none when touched: 317 orchids in 5000 threw while building and left an empty meadow. Every orchid that already built is identical, proved by hash with `tools/builds.mjs`.
+
+### 2026-12-23 | The owner's choices of the day
+
+- Interface: the strip at first sight, the wall when everything opens (`INTERFACE-ROUND.md`).
+- Loader: contour lines, in place of the ink drawing.
+- Camera of the tanks: the new one, for all of them.
+- The eleven tanks of the collection are approved as they are.
+- Ignota tanks to build: Leuke, Amalthea, Urania, Antheia, Arachne, Euterpe, Hestia, Hyale, Themis, Gorgo. Keto is dropped.
+  The sketches were bare: each needs a living, bioluminescent floor with a path of fine sand, and a back with depth.
+  Antheia hangs from the rear or a side wall, never from nothing, and has half-emerged life at the surface.
+- Reef masters to reproduce (`library/reef-masters.md`): Saxby, Chingchai, Dashti, Ancolie, Yaiullo, Tryc. Weast and
+  Yagisawa are a maybe. Lakin is out (cluttered, little harmony) and so is Joshi (bare, like a shop).
+- Life in the Ignota tanks: soft, calm, floating, slower still at night. Thalassa slows down and gains strongly coloured
+  animals, yellow among them, at different heights. Galene stays. Selene, Nemea and Vespera get a few surprising neon
+  accents on animals and ground.
+- Last of all, once the interface is in place: the explainer page (`CREATURES-ROUND.md`).
+
+- 2026-12-23: the loader draws lines of equal distance from the lens instead of ink. The owner chose them out of three
+  played side by side at real speed (ink, engraving, soundings). Pale in front, deep blue behind, the outline first.
+  `etch.ts` finds them, 20 for an animal and 26 for a tank; the tank files grew to 40 to 170 kB, since a drawing with
+  every line is what was chosen.
+  On land the lines are spent on the depth of the animal alone, or the ground takes them all. The name's typeface
+  arrives after the drawing and moves the animal: `follow` in `genesis.ts` moves the drawing with it.
+
+### 2026-12-23 | Eleven fish for the masters' reefs
+
+- The owner chose six real tanks to rebuild. They ask for thirty species we lack; we make the eleven that make those tanks
+  recognisable: the schools (threadfin cardinalfish, Bartlett's and red-bar anthias) and the signature fish (gem and powder blue
+  tangs, conspicuous and goldflake angelfish, wrought iron butterflyfish, feminine and leopard wrasses, majestic snapper).
+  Single rare fish that nobody would tell apart at tank distance are left out. Tryc's tank needs none.
+- `specimen.py` no longer takes the sliver of backdrop that a steep forehead leaves between two stations for skin: on the
+  snapper it showed as a purple patch above the mouth.
+- They are on the shelf, not in any community: the tanks that need them name them.
+
+### 2026-12-23 | The strip and the wall
+
+- 2026-12-23: one interface for creatures and tanks: a strip of worlds and photographs, one big button, two corner buttons, and
+  behind them a panel; the wall shows all 70 places at once. `src/ui/worlds.ts` reads worlds, families and tanks from the
+  collection and from `scapes/list.ts`, so a new one appears by itself. It then needs its photograph and its filters:
+  `node tools/wall.mjs <id>` takes both, the filters from the built scene (`src/ui/facts.json`), never typed by hand.
+- 2026-12-23: a world in the strip only changes the photographs, it never travels: looking around must not cost the creature on
+  screen. Surprise draws a family first, each as likely as the others and never the present one: a
+  family must not be rare because its animals are rare among the seeds.
+- 2026-12-23: the wall chooses its columns so that nobody scrolls on a computer, and refuses a last row left half empty. A filter
+  that would leave nothing, or everything, is not offered.

@@ -105,8 +105,8 @@ export async function aquarium() {
   const reef = nature || realm ? null : makeCoral();
   const open = realm === 'galene';
   if (nature) scene.add(nature.group);
-  else if (!open) scene.add(makeRocks());
-  if (reef) scene.add(reef);
+  else if (!open) scene.add(Object.assign(makeRocks(), { name: 'stone' }));
+  if (reef) scene.add(Object.assign(reef, { name: 'coral' }));
   if (life) scene.add(life.garden);
   if (open) scene.add(floor());
   if (!open && !own) scene.add(filtration(fresh, !alien && (layout === 'iwagumi' || layout === 'ryuboku')));
@@ -460,6 +460,8 @@ export async function aquarium() {
       life,
       grazers,
       show,
+      /** The three lights of the lamp, for the photographer (tools/wall.mjs). */
+      illuminate: (i: number) => (light = i),
       flow,
       layout,
       scene: () => scene,

@@ -84,7 +84,7 @@ try {
     const load = async (extra = '') => {
       await page.goto(new URL('?aquarium&scape=' + layout + '&tier=high' + (alien ? '&alien' : '') + extra, url).href, { waitUntil: 'domcontentloaded' });
       await page.waitForFunction(() => window.__ignota?.view, null, { timeout: 60000 });
-      await page.addStyleTag({ content: '#places,#tank-name,#dock,#waterline,#animal,#debug,.version{display:none!important}' });
+      await page.addStyleTag({ content: '.chrome,#debug,.version{display:none!important}' });
       await wait(1180);
       // The photographs of the picker are taken once the first pipelines have settled.
       await page.waitForFunction(() => !document.getElementById('genesis'), null, { timeout: 30000 });

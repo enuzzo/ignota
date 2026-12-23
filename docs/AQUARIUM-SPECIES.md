@@ -58,6 +58,17 @@ The transverse and longitudinal sections in [The Zebrafish, figures 2.1A and 2.1
 | [Chromis chromis](https://fishes-fnam.linnaeus.naturalis.nl/linnaeus_ng/app/views/species/nsr_taxon.php?id=109625) | `castagnola` | Brown-black, a golden centre on every scale, fork with black outer lobes | Loose shoal in open water by the cliff |
 | [Anthias anthias](https://en.wikipedia.org/wiki/Anthias_anthias) | `barbier` | Rose, three yellow bands on the head, long third dorsal spine, lower tail lobe the longer | Cloud close to the sea fans |
 | [Coris julis](https://en.wikipedia.org/wiki/Mediterranean_rainbow_wrasse), terminal male | `julis` | Slender, toothed orange band, long blue-black patch below it | Rows along the rock, pecks |
+| Zebrasoma gemmatum | `gem` | Blue-black disc with rows of pale dots, yellow tail | Rows along the reef, grazes |
+| Chaetodontoplus conspicillatus | `conspic` | Smoky oblong, golden face with blue spectacles, white-edged black fins | Slow turns between branches |
+| Chaetodon daedalma | `daedalma` | Silver net on black, yellow hems | Keeps close company, sculls |
+| Acanthurus leucosternon | `powder` | Powder blue, black face, white throat, yellow back | Restless cruise, chases |
+| Anampses femininus, female | `femina` | Fine blue lines on gold, ultramarine tail | Rows in small groups, pecks |
+| Apolemichthys xanthopunctatus | `goldflake` | A gold fleck on every scale, black fins, blue lips | Short passes, pecks |
+| Macropharyngodon ornatus | `leopard` | Turquoise maze on an orange head, a pearl on every dark scale | Works along the rock, pecks |
+| Pseudanthias bartlettorum | `bartlett` | Lilac below, golden back, lyre tail | Cloud above the coral |
+| Zoramia leptacantha | `threadfin` | Glassy, electric blue eye, orange and violet lines, one dorsal thread | Hovers in a close cloud over branches |
+| Pseudanthias rubrizonatus, male | `redbar` | Rose, one blood red bar | Cloud, hovers |
+| Symphorichthys spilurus, subadult | `snapper` | Steep forehead, blue lines, free fin threads, black saddle on the tail base | Large and slow, threads trail |
 
 ## Specimen plates
 
@@ -78,6 +89,10 @@ uv run --with numpy --with scipy --with pillow python tools/specimen.py refs/pes
 `pectoral.tone` (r, g, b) multiplies the borrowed pectoral, so one pale fin also serves a dark fish.
 
 `hem` is how much of a pale fin hem stays visible: clear in life, it reads as an outline at tank distance when it is opaque. `vary` (1 by default) widens the spread of tone between animals, for plain species that live in shoals.
+
+A fin can also be written ray by ray, `[root, bend, tip]`: that is how the long threads of `snapper` and `threadfin` clear the fin below them.
+
+Black membranes are opaque in life: give them `"veil": 1` or bright coral shows through.
 
 A long filament that stands clear of its fin needs `"trim": false` on that fin, or the trimming takes it for a gap. Membranes shot on a green key keep a trace of it in their thin parts: `web` takes it back out.
 

@@ -1,14 +1,16 @@
-import { canFill, fill, filled, onFill } from './travel';
 import './ui.css';
 import type { Observation } from './observation';
 import type { specimenLabel } from '../genome/names';
 import { LENSES, STOPS, lens, lensState, workingStop } from '../render/lens';
+import { glyph } from './icons';
+import { corner, section, slider, tool } from './panel';
+import { strip } from './strip';
+import { italian, tr, type Item } from './worlds';
 
 /**
- * The controls. The screen is a viewfinder: corner marks, a readout, the name, four actions
- * and one engraved lens line. A tap on the lens line raises a paper sheet round the picture
- * with the settings; a tap on the picture, or Escape, lowers it again. Plain DOM: the app
- * passes in what each control does and is told nothing about how it looks.
+ * The controls over a creature: its name, one big button that draws another, the strip of everything there is, and the
+ * two round buttons of the corner. What is used less lives in the panel behind the first. Plain DOM: the app passes in
+ * what each control does and is told nothing about how it looks.
  */
 export interface Actions {
   newSpecies(): void;
@@ -16,6 +18,12 @@ export interface Actions {
   lensChanged(): void;
   still(): void;
   copyLink(): Promise<boolean>;
+  /** A photograph of the strip or of the wall. */
+  go(item: Item): void;
+  /** Another water behind a sea animal, or its own. */
+  backdrop(id: string): void;
+  /** Puts the animal in the visitor's tank. */
+  stock(): void;
   /** A tap on the picture at (x, y) in CSS pixels. */
   tap(x: number, y: number): void;
 }
@@ -23,8 +31,11 @@ export interface Actions {
 /** What the interface shows about the animal in view. */
 export interface Specimen extends ReturnType<typeof specimenLabel>, Observation {
   seeds: readonly number[];
-  night: boolean;
   habitat: import('../genome/genome').HabitatKind;
+  /** Its family, as the collection calls it. */
+  id: string;
+  /** Whether the visitor's tank can take it. */
+  tank: 'open' | 'full' | null;
 }
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -53,8 +64,6 @@ export function showLens() {
 }
 const kindOf = (seeds: readonly number[]) => (seeds.length === 1 ? `sp. ${seeds[0]}` : `hybr. ${seeds[0]} × ${seeds[1]}`);
 
-const italian = navigator.language.split('-')[0] === 'it';
-
 function openRecord(open: boolean) {
   $('record').hidden = !open;
   $('tag').setAttribute('aria-expanded', String(open));
@@ -79,23 +88,23 @@ function recordSpecimen(s: Specimen) {
   $('plate-id').textContent = s.seeds.join(' × ');
 }
 
+/** Set once the controls exist. */
+let reflect: (s: Specimen) => void = () => {};
+
 export function setSpecimen(s: Specimen) {
-  document.documentElement.classList.toggle('day', !s.night);
-  const number = plateNumber(s.seeds);
-  $('number').textContent = number;
-  $('plate').textContent = `TAB. ${s.seeds.join(' × ')}`;
-  $('plateno').textContent = `N° ${number}`;
   $('kind').textContent = s.seeds.length > 1 ? kindOf(s.seeds) : '';
-  $('caption').textContent = s.name;
-  $('captionsub').textContent = `${kindOf(s.seeds)} · hab. ${habitatWord(s.habitat)}`;
-  $('hab').textContent = habitatWord(s.habitat).toUpperCase();
-  $('filter').classList.toggle('same', $('filter').textContent === ' · ' + $('hab').textContent);
+  reflect(s);
   // The same epithet can describe different specimens, even in succession.
   recordSpecimen(s);
   const name = $('name');
   document.title = s.name + " · " + kindOf(s.seeds) + " · Vita Ignota";
   if (name.textContent === s.name) return;
-  name.textContent = s.name;
+  // On a phone the epithet has a line of its own, and letters small enough for the longest word to stay whole.
+  const [series, ...epithet] = s.name.split(' ');
+  const line = document.createElement('span');
+  line.textContent = epithet.join(' ');
+  name.replaceChildren(series + ' ', line);
+  name.style.setProperty('--letters', String(Math.max(...epithet.map((w) => w.length))));
   const label = $('label');
   label.classList.remove('fresh');
   void label.offsetWidth;
@@ -112,26 +121,43 @@ export function showReticle(x: number, y: number) {
   reticle.classList.add('show');
 }
 
-export function initUi(actions: Actions) {
+/** `waters` are the swatches for a sea animal: the name of each and its colour. */
+export function initUi(actions: Actions, waters: Record<string, string>) {
   const body = document.body;
-  const focals = $('focals'), stops = $('stops');
-  focals.innerHTML = LENSES.map((l) => `<button data-focal="${l.focal}">${l.focal}</button>`).join('');
-  stops.innerHTML = STOPS.map((s, i) => `<button data-stop="${i}">${s}</button>`).join('');
-  let stopIndex = Math.max(0, STOPS.indexOf(lens.stop as (typeof STOPS)[number]));
+  const chosen = strip(actions.go);
+  const { panel, open, fullscreen } = corner(undefined, () => openRecord(false));
+  const dice = $('new');
+  dice.innerHTML = glyph('dice') + '<span>' + tr('Surprise me', 'Sorprendimi') + '</span>';
+  dice.title = tr('Another creature (Space)', 'Un\u2019altra creatura (Spazio)');
 
+  // The waters.
+  const swatches = section(panel, 'swatches', tr('Background', 'Sfondo'));
+  for (const [id, colour] of Object.entries(waters)) {
+    const b = document.createElement('button');
+    b.dataset.water = id;
+    b.style.setProperty('--back', colour);
+    b.setAttribute('aria-label', id === 'own' ? tr('Its own', 'Il suo') : colour);
+    b.setAttribute('aria-pressed', String(id === 'own'));
+    b.onclick = () => {
+      actions.backdrop(id);
+      for (const other of swatches.children) other.setAttribute('aria-pressed', String(other === b));
+    };
+    swatches.append(b);
+  }
+
+  // The lens.
+  const glass = section(panel, 'glass', tr('Lens', 'Obiettivo'));
+  let stopIndex = Math.max(0, STOPS.indexOf(lens.stop as (typeof STOPS)[number]));
+  const focal = slider(glass, 'focal', tr('Focal length (F)', 'Focale (F)'), ['short', 'long'], [0, LENSES.length - 1, 1], (i) => setFocal(LENSES[i].focal));
+  const stop = slider(glass, 'stop', tr('Aperture ([ and ])', 'Diaframma ([ e ])'), ['open', 'shut'], [0, STOPS.length - 1, 1], (i) => setStop(i));
   const widestIndex = () => {
     const preset = LENSES.find((l) => l.focal === lens.focal) ?? LENSES[1];
     return STOPS.findIndex((s) => s >= preset.widest);
   };
   const show = () => {
-    $('focalnow').textContent = String(lens.focal);
-    $('stopnow').textContent = String(lens.stop);
-    $('lensline').textContent = lensLine();
-    focals.querySelectorAll('button').forEach((b) => b.classList.toggle('on', Number(b.dataset.focal) === lens.focal));
-    stops.querySelectorAll('button').forEach((b, i) => {
-      b.classList.toggle('on', i === stopIndex);
-      (b as HTMLButtonElement).disabled = i < widestIndex();
-    });
+    focal.show(LENSES.findIndex((l) => l.focal === lens.focal), lens.focal + ' mm');
+    stop.input.min = String(widestIndex());
+    stop.show(stopIndex, 'f/' + lens.stop);
   };
   const setStop = (index: number) => {
     const next = Math.min(STOPS.length - 1, Math.max(widestIndex(), index));
@@ -141,8 +167,8 @@ export function initUi(actions: Actions) {
     show();
     if (changed) actions.lensChanged();
   };
-  const setFocal = (focal: number) => {
-    const preset = LENSES.find((l) => l.focal === focal) ?? LENSES[1];
+  const setFocal = (mm: number) => {
+    const preset = LENSES.find((l) => l.focal === mm) ?? LENSES[1];
     lens.focal = preset.focal;
     lens.blades = preset.blades;
     setStop(stopIndex);
@@ -150,9 +176,36 @@ export function initUi(actions: Actions) {
     actions.lensChanged();
   };
   const nextFocal = () => setFocal(LENSES[(LENSES.findIndex((l) => l.focal === lens.focal) + 1) % LENSES.length].focal);
+  stop.line.addEventListener('wheel', (e) => { e.preventDefault(); setStop(stopIndex + Math.sign(e.deltaY || e.deltaX)); }, { passive: false });
+
+  // What the instrument reads: the magnification, and under the microscope the bar that gives the scale.
+  const reading = section(panel, 'reading');
+  reading.innerHTML = '<div id="scale"></div><div id="lensline"></div>';
+
+  const tools = section(panel, 'tools');
+  tool(tools, 'cross', 'cross', tr('Cross', 'Incrocia'), tr('Cross with another (X)', 'Incrocia con un altro (X)'), () => actions.cross());
+  const photo = tool(tools, 'still', 'camera', tr('Photo', 'Foto'), tr('Save a photo (S)', 'Salva una foto (S)'), () => still());
+  const link = tool(tools, 'link', 'link', 'Link', tr('Copy the link (L)', 'Copia il link (L)'), () => void copy());
+  const stock = tool(tools, 'stock-tank', 'tank', tr('To the tank', 'In vasca'), '', () => actions.stock());
+  tool(tools, 'hide', 'hide', tr('Hide', 'Nascondi'), tr('Only the picture (H)', 'Solo l\u2019immagine (H)'), () => hide());
+  reflect = (s) => {
+    chosen.place(s.id);
+    swatches.hidden = s.habitat !== 'aquatic';
+    glass.hidden = s.habitat === 'micro';
+    $('scale').hidden = s.habitat !== 'micro';
+    stock.hidden = !s.tank;
+    stock.disabled = s.tank === 'full';
+    stock.title = s.tank === 'full' ? tr('Aquarium full', 'Vasca piena') : tr('Add to aquarium', 'Aggiungi alla vasca');
+    stock.setAttribute('aria-label', stock.title);
+  };
+  const hide = () => {
+    openRecord(false);
+    open(false);
+    body.classList.toggle('bare');
+  };
 
   const tag = $('tag'), record = $('record'), label = $('label');
-  tag.title = italian ? 'Scheda dell’esemplare' : 'Specimen details';
+  tag.title = tr('Specimen details', 'Scheda dell’esemplare');
   if (italian) {
     label.lang = 'it';
     $('series-key').textContent = 'Serie';
@@ -198,58 +251,26 @@ export function initUi(actions: Actions) {
   };
   document.addEventListener('focusin', outside);
   document.addEventListener('pointerdown', outside);
-  const sheet = $('sheet');
-  const openSheet = (open: boolean) => {
-    if (open) openRecord(false);
-    sheet.inert = !open;
-    body.classList.toggle('sheet', open);
-    sheet.setAttribute('aria-hidden', String(!open));
-  };
-  $('lens').addEventListener('click', () => openSheet(true));
-  $('lens').addEventListener('wheel', (e) => { e.preventDefault(); setStop(stopIndex + Math.sign(e.deltaY || e.deltaX)); }, { passive: false });
-  sheet.addEventListener('click', (e) => {
-    const target = e.target as HTMLElement;
-    const f = target.closest<HTMLElement>('[data-focal]');
-    const s = target.closest<HTMLElement>('[data-stop]');
-    if (f) setFocal(Number(f.dataset.focal));
-    else if (s) setStop(Number(s.dataset.stop));
-    else if (target === sheet) openSheet(false);
+  const still = () => { actions.still(); photo.done(); };
+  const copy = async () => { if (await actions.copyLink()) link.done(); };
+  dice.addEventListener('click', () => {
+    if (!dice.matches(':focus-visible')) dice.blur();
+    actions.newSpecies();
   });
 
-  const flash = (button: HTMLElement) => {
-    button.classList.add('done');
-    setTimeout(() => button.classList.remove('done'), 900);
-  };
-  const still = () => { actions.still(); flash($('still')); };
-  $('new').addEventListener('click', () => actions.newSpecies());
-  $('cross').addEventListener('click', () => actions.cross());
-  $('still').addEventListener('click', still);
-  const copy = async () => { if (await actions.copyLink()) flash($('link')); };
-  $('link').addEventListener('click', copy);
-
-  // Real full screen, chrome included. Where the browser has none (iPhone) the button is not shown at all.
-  const fullscreen = () => void fill(!filled()).catch(() => undefined);
-  if (!canFill()) $('full').hidden = true;
-  $('full').addEventListener('click', fullscreen);
-  const markFull = () => body.classList.toggle('full', filled());
-  onFill(markFull);
-  markFull();
-
   window.addEventListener('keydown', (e) => {
-    if (e.target instanceof HTMLSelectElement || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (document.querySelector('dialog[open]') || e.metaKey || e.ctrlKey || e.altKey) return;
     const k = e.key.toLowerCase();
     if (body.classList.contains('sem') && ['f','[',']'].includes(k)) return;
     if (k === 'escape' && !record.hidden) { dismiss(); return; }
-    if (k === ' ' && (label.contains(e.target as Node) || $('tank-entry').contains(e.target as Node))) return;
+    // A button reached with the keyboard keeps its own Space.
+    if (k === ' ' && e.target instanceof HTMLButtonElement && e.target.matches(':focus-visible')) return;
     if (k === ' ') { e.preventDefault(); actions.newSpecies(); }
     else if (k === 'x') actions.cross();
     else if (k === 's') still();
     else if (k === 'l' || k === 'c') void copy();
-    else if (k === 'h') {
-      openRecord(false);
-      body.classList.toggle('bare');
-    }
-    else if (k === 'escape') openSheet(false);
+    else if (k === 'h') hide();
+    else if (k === 'escape') open(false);
     else if (k === '[') setStop(stopIndex - 1);
     else if (k === ']') setStop(stopIndex + 1);
     else if (k === 'f') nextFocal();

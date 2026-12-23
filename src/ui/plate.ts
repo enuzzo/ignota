@@ -14,7 +14,8 @@ export async function composePlate(picture: CanvasImageSource & { width: number;
   // Capture the calibration before awaiting fonts. The user may already be
   // looking at a different seed when the plate is ready.
   const bar = document.getElementById('scale')!;
-  const span = bar.getBoundingClientRect().width * w / innerWidth;
+  // Its length as written, not as laid out: the panel it lives in may be closed.
+  const span = parseFloat(bar.style.width) * w / innerWidth;
   const scale = bar.textContent ?? '';
   const side = Math.round(34 * unit), top = Math.round(70 * unit), foot = Math.round(150 * unit);
   const canvas = document.createElement('canvas');

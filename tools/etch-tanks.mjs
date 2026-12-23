@@ -42,7 +42,7 @@ try {
           const i = y * w + x, z = depth[i], u = slope * z;
           if (z > distance + 2.42 || Math.abs((x - w / 2) * u + look) > 5.95 || (h / 2 - y) * u < -2.69) depth[i] = 0;
         }
-        return [...new Uint8Array(etch({ depth, w, h, pixel: slope * distance }, vessel(w, h, distance, height, look), 1))];
+        return [...new Uint8Array(etch({ depth, w, h }, vessel(w, h, distance, height, look), 1))];
       }, x);
       writeFileSync(`public/aquarium/line-${name}${suffix}.bin`, Buffer.from(lines));
       console.log(name + suffix, (lines.length / 1024).toFixed(1) + ' kB');

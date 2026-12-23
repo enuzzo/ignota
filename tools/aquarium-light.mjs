@@ -77,7 +77,7 @@ try {
       await page.goto(new URL('?' + query, url).href, { waitUntil: 'domcontentloaded' });
       await page.waitForFunction(() => window.__ignota?.view, null, { timeout: 30000 });
       if (!flag('controls'))
-        await page.addStyleTag({ content: '#places,#tank-name,#dock,#waterline,#animal,#debug,#extras,.version{display:none!important}' });
+        await page.addStyleTag({ content: '.chrome,#debug,.version{display:none!important}' });
       if (view === 'close') await page.evaluate((at) => window.__ignota.view.examine(...at), tank.at);
       if (angles[view]) await page.evaluate((angle) => window.__ignota.view.examine(0, 0, 0, 11, { angle }), angles[view]);
       await page.waitForFunction(() => window.__steps < -20, null, { timeout: 40000 });
