@@ -12,7 +12,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Newsreader:ital,opsz,wght@1,6..72,400&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
   <style>
     html { background: #04070b; }
-    /* The loader is the lens itself: what it finally brings into focus is the page underneath. */
+    /* The loader draws what is coming. The picture then takes the place of the drawing, line for line. */
     #genesis {
       position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; box-sizing: border-box;
       margin: 0; padding: 0; border: 0; z-index: 1000; overflow: hidden; background: none; color: #eef0ea;
@@ -23,12 +23,9 @@
     #genesis p { position: relative; margin: 0; font: italic 28px/1.2 'Instrument Serif', Georgia, serif; }
     #genesis button { position: relative; min-height: 44px; padding: 0 26px; font: 14px system-ui, sans-serif; color: inherit; background: none; border: 1px solid #eef0ea66; cursor: pointer; }
     #genesis.failed canvas { opacity: .3; }
-    #genesis.ready { pointer-events: none; animation: sharpen .8s cubic-bezier(.2,.7,.2,1) both; }
-    #genesis.ready::before { opacity: 0; transition: opacity .6s ease; }
-    @keyframes sharpen {
-      from { -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); }
-      to { -webkit-backdrop-filter: blur(0); backdrop-filter: blur(0); }
-    }
+    #genesis.ready { pointer-events: none; animation: settle 1.2s both; }
+    #genesis.ready::before { opacity: 0; transition: opacity .7s .12s ease; }
+    @keyframes settle { 45% { opacity: 1; } to { opacity: 0; } }
     .version {
       position: fixed; z-index: 1001; right: max(6px, env(safe-area-inset-right)); bottom: max(4px, env(safe-area-inset-bottom));
       font: 10px/1 'Space Mono', ui-monospace, Menlo, monospace; letter-spacing: .04em; color: #f3f5f2; padding: 3px 5px;
@@ -52,64 +49,119 @@
       const bar = loader.firstElementChild;
       const reduce = matchMedia('(prefers-reduced-motion: reduce)');
       let canvas = loader.querySelector('canvas');
-      let progress = 6, worker, source, local, finished = false;
+      let progress = 6, drawing, plate, worker, source, local, finished = false;
+      // The tanks are drawn beforehand (tools/etch-tanks.mjs), an animal as soon as its shape is known.
+      const query = new URLSearchParams(location.search), tank = query.has('aquarium');
+      if (tank) {
+        const old = !query.has('scape') && (query.has('stock') || ['spawn', 'fish', 'light'].every(k => query.has(k)));
+        const asked = query.get('scape'), layout = /^[a-z]+$/.test(asked ?? '') ? asked : old ? 'reef' : 'iwagumi';
+        // Only the first tanks have another side.
+        const alien = layout === 'galene' || query.has('alien') && ['iwagumi', 'ryuboku', 'sanzon', 'reef'].includes(layout);
+        plate = new URL(`%BASE_URL%aquarium/line-${alien ? 'alien-' : ''}${layout}.bin`, location.href).href;
+      }
 
-      // An animal seen only by its own lights: eight combs that beat from the crown down.
-      // Each startup stage pulls the focus closer, and the last pull lands on the page itself.
+      // Ink. Construction lines first, then the subject itself, drawn as the work gets done.
+      // Only what is new is painted, so a rich drawing costs a frame no more than a poor one.
       function animate(canvas, state) {
-        const c = canvas.getContext('2d'), tau = 2 * Math.PI, { sin, cos, min, max, abs, exp } = Math;
-        // A point out of focus is the image of the aperture: flat, with a brighter rim.
-        const inks = ['#2f8fd0', '#58d0dc', '#ffdfae'].map(color => {
-          const disc = canvas.ownerDocument ? canvas.cloneNode() : new OffscreenCanvas(128, 128);
-          disc.width = disc.height = 128;
-          const d = disc.getContext('2d'), g = d.createRadialGradient(64, 64, 0, 64, 64, 64);
-          [[0, .5], [.72, .6], [.88, 1], [.94, .8], [1, 0]].forEach(([at, a]) => g.addColorStop(at, `rgba(0,0,0,${a})`));
-          d.fillStyle = g;
-          d.fillRect(0, 0, 128, 128);
-          d.globalCompositeOperation = 'source-in';
-          d.fillStyle = color;
-          d.fillRect(0, 0, 128, 128);
-          return disc;
-        });
+        const c = canvas.getContext('2d'), { sin, min, max, ceil, hypot, sqrt } = Math, inks = ['#eef1ea', '#8fd3e6'];
         const start = performance.now();
-        let now = start, value = 0, open = 0, frame;
-        function draw(t) {
-          const { w, h, reduce: still, ready } = state, dt = max(0, min(100, t - now));
-          now = t;
-          if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-          c.clearRect(0, 0, w, h);
-          c.globalCompositeOperation = 'lighter';
-          const age = still ? 4 : (t - start) / 1000, size = min(w * .36, h * .3), breath = sin(age * 1.25);
-          // Only follow completed stages. A stalled request leaves the focus where it is.
-          value = still ? state.progress : value + (state.progress - value) * (1 - exp(-dt / 420));
-          if (ready) open = min(1, open + dt / 760);
-          const blur = (1 - value / 100) * (1 - open) ** 2 * .8 + .004;
-          for (let i = 0; i < 152; i++) {
-            const row = i % 8, u = (i >> 3) / 18, lat = (u * .86 + .07) * tau / 2;
-            const turn = row / 8 * tau + age * .16 + .4 + sin(lat * 1.6 + age * .5) * .16;
-            const girth = sin(lat) ** .7 * (.6 + .05 * breath * sin(lat)) * (1 - .34 * cos(lat)) * (1 + .1 * sin(lat * 3 - age * 1.25));
-            const a = cos(turn) * girth, b = -cos(lat) * (1 - .04 * breath), d = sin(turn) * girth;
-            const e = a * .407 + b * .913, z = d * .94 + e * .32, near = 1 / (1 - z * .22);
-            const x = (a * .913 - b * .407 + .08 * sin(age * .31)) * near, y = (e * .94 - d * .34 + .06 * sin(age * .43)) * near;
-            const beat = max(0, sin(u * 6 - age * 2.2 + sin(row * 2.4) * .9)) ** 4;
-            const r = size * (abs(blur - z * .035) * .62 + .011 + z * .0044);
-            // The same light spread over a wider disc is fainter.
-            c.globalAlpha = min(1, (.2 + .9 * beat) * (z > 0 ? 1 : .6 + z * .3) * min(1, (size * .03 / r) ** .95 * 1.15)) * min(1, age / .9) * (1 - open ** 3);
-            c.drawImage(inks[beat > .7 ? 2 : +(beat > .12)], w / 2 + x * size - r, h / 2 + y * size - r, r * 2, r * 2);
+        let now = start, value = 0, done = 0, lead = 0, lines = [], guides = [], size = '', frame, source;
+        // Height of the front pane's plane that the screen shows (aquarium/view.ts).
+        const pane = (w, h) => w < h ? 6.8 : max(6.36, 12.78 * h / w);
+        // What is known before anything is loaded: the front pane of a tank, the axes of a plate.
+        function guide() {
+          const { w, h, tank } = state, long = tank ? 0 : min(w, h), x = w / 2, y = h / 2;
+          const line = (...p) => {
+            const x = [p[0]], y = [p[1]];
+            for (let i = 2; i < p.length; i += 2) for (let s = 1; s <= 40; s++) { x.push(p[i - 2] + (p[i] - p[i - 2]) * s / 40); y.push(p[i - 1] + (p[i + 1] - p[i - 1]) * s / 40); }
+            return { n: x.length, x, y, width: 1, alpha: tank ? .5 : .3, ink: 0, from: 0, to: 1, head: 0 };
+          };
+          if (tank) { const u = h / pane(w, h), a = 6 * u, b = 2.7 * u; return [line(x - a, y - b, x + a, y - b, x + a, y + b, x - a, y + b, x - a, y - b)]; }
+          const all = [line(x, y - long * .42, x, y + long * .42), line(x - long * .42, y, x + long * .42, y)];
+          for (let i = -8; i <= 8; i++) if (i) { const t = long * (i % 4 ? .006 : .014), o = i * long * .05; all.push(line(x + o, y - t, x + o, y + t), line(x - t, y + o, x + t, y + o)); }
+          return all;
+        }
+        function unpack(buffer) {
+          const d = new DataView(buffer), W = d.getInt16(0, true), H = d.getInt16(2, true), { w, h } = state;
+          // The tanks are framed by their front pane: the drawing was made at 1280x800.
+          const k = d.getInt16(4, true) ? h / pane(w, h) * 7.9875 / 800 : h / H;
+          const found = [];
+          let at = 6, total = 0;
+          while (at < d.byteLength) {
+            const n = d.getInt16(at, true) + 1;
+            let x = d.getInt16(at + 2, true), y = d.getInt16(at + 4, true);
+            const line = { n, x: new Float32Array(n), y: new Float32Array(n), width: max(.5, d.getUint8(at + 6) / 40 * k), alpha: d.getUint8(at + 7) / 255, ink: d.getUint8(at + 8), from: total, head: 0 };
+            at += 10;
+            for (let i = 0; i < n; i++) {
+              if (i) { x += d.getInt8(at++); y += d.getInt8(at++); }
+              line.x[i] = w / 2 + (x / 16 - W / 2) * k;
+              line.y[i] = h / 2 + (y / 16 - H / 2) * k;
+            }
+            total += sqrt(n);
+            found.push(line);
           }
+          // Many lines are under way at once, and a longer one takes longer.
+          for (const line of found) { line.from = line.from / total * .84; line.to = line.from + .16 * min(1, .25 + line.n / 300); }
+          return found;
+        }
+        function paint(all, t) {
+          for (const line of all) {
+            const last = line.n - 1;
+            if (t < line.from || line.head >= last) continue;
+            const reach = min(last, (t - line.from) / (line.to - line.from) * last), to = ceil(reach);
+            c.strokeStyle = inks[line.ink];
+            c.globalAlpha = line.alpha;
+            for (let i = line.head; i < to; i++) {
+              // The pen lands, presses and lifts.
+              c.lineWidth = line.width * (last < 8 ? 1 : min(1, min(i, last - i) / 2 + .35) * (1 + .2 * sin(i * .3 + last)));
+              c.beginPath();
+              c.moveTo(line.x[i], line.y[i]);
+              c.lineTo(line.x[i + 1], line.y[i + 1]);
+              c.stroke();
+            }
+            line.head = to;
+          }
+        }
+        function draw(t) {
+          const { w, h, reduce: still, ready, drawing } = state, dt = max(0, min(100, t - now));
+          now = t;
+          if (size !== w + 'x' + h || source !== drawing) {
+            if (source !== drawing) value = 0;
+            if (size !== w + 'x' + h) { canvas.width = w; canvas.height = h; guides = guide(); }
+            size = w + 'x' + h;
+            source = drawing;
+            c.lineCap = c.lineJoin = 'round';
+            c.clearRect(0, 0, w, h);
+            for (const line of guides) line.head = 0;
+            lines = drawing ? unpack(drawing) : [];
+          }
+          // Follows the work that is done. While one long piece of it is under way the pen goes on
+          // slowly, at most eight hundredths ahead: it never stands still, and never claims the end.
+          const known = state.progress / 100;
+          lead = known > done ? max(0, lead - known + done) : lead + (.08 - lead) * dt / 2600;
+          done = known;
+          value = still ? 1 : max(value, value + ((ready ? 1 : min(.985, known + lead)) - value) * (1 - Math.exp(-dt / (ready ? 90 : 300))));
+          paint(guides, still ? 1 : (t - start) / 700);
+          // The outlines come first and fast: what is coming can be told from the first steps.
+          paint(lines, ready && value > .97 ? 1 : value ** .75);
           frame = still ? 0 : requestAnimationFrame(draw);
         }
+        // Read here, not in the page, which is busy building the tank.
+        if (state.plate) fetch(state.plate).then(r => r.ok && !/html/.test(r.headers.get('content-type')) ? r.arrayBuffer() : undefined).then(lines => {
+          state.drawing = lines;
+          if (state.reduce && !state.stop) draw(performance.now());
+        }).catch(() => {});
         draw(start);
         return next => {
           cancelAnimationFrame(frame);
-          state = next;
+          state = { ...state, ...next };
           if (!state.stop) draw(performance.now());
         };
       }
 
       function view() {
-        const scale = Math.min(devicePixelRatio, 1.5);
-        return { progress, ready: finished, reduce: reduce.matches, w: Math.round(innerWidth * scale), h: Math.round(innerHeight * scale) };
+        const scale = Math.min(devicePixelRatio, 2);
+        return { progress, tank, plate, ready: finished, reduce: reduce.matches, w: Math.round(innerWidth * scale), h: Math.round(innerHeight * scale) };
       }
       function sync() {
         bar.setAttribute('aria-valuenow', String(progress));
@@ -131,9 +183,9 @@
         const fresh = canvas.cloneNode();
         canvas.replaceWith(fresh);
         canvas = fresh;
-        local = animate(canvas, view());
+        local = animate(canvas, { ...view(), drawing });
       }
-      // Keep painting while a shader compiles or the hardscape is triangulated.
+      // Keep painting while the page builds its scene.
       try {
         if (!canvas.transferControlToOffscreen) fallback();
         else {
@@ -162,6 +214,13 @@
         progress = Math.max(progress, Math.min(99, event.detail));
         sync();
       });
+      loader.addEventListener('drawing', event => {
+        if (finished) return;
+        drawing = event.detail;
+        // Once: a second copy would look like another drawing.
+        if (worker) worker.postMessage({ drawing });
+        else local?.({ drawing });
+      });
       loader.addEventListener('ready', () => {
         if (finished) return;
         finished = true;
@@ -173,10 +232,10 @@
           loader.popover = 'manual';
           loader.showPopover();
         }
-        // The first frames can stall the page: the lights wait for the picture, then both sharpen together.
+        // The last lines close, the picture comes up under them, and they leave it.
         loader.addEventListener('animationstart', () => {
           sync();
-          setTimeout(() => { stop(); loader.remove(); }, 820);
+          setTimeout(() => { stop(); loader.remove(); }, 1250);
         }, { once: true });
         loader.classList.add('ready');
       }, { once: true });

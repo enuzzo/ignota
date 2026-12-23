@@ -8,6 +8,9 @@ export const built = (stage: keyof typeof stages) => tell(stages[stage]);
 /** Shaders ready, out of those the first picture needs: most of a first visit is spent here. */
 export const prepared = (share: number) => tell(stages.camera + (99 - stages.camera) * share);
 
+/** Hands the loader the lines of what is coming (etch.ts). */
+export const draw = (lines: ArrayBuffer) => document.getElementById('genesis')?.dispatchEvent(new CustomEvent('drawing', { detail: lines }));
+
 /**
  * On a cold visit the first frames still compile pipelines and can freeze the GPU for a second,
  * which would swallow the handover. Wait for eight frames in a row on time, three seconds at most.

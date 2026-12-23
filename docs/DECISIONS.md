@@ -986,3 +986,10 @@ archive checksum. Any scan failure or finding stops the deployment.
 ### 2026-12-23 | Seeds that threw
 
 - 2026-12-23: a young net of a Corbis colony may be woven of fewer knots than its vents and feet expect (it threw, 20 seeds in 2476). The vents then stand closer together; every net that already grew keeps its shape, proved by hash with `tools/builds.mjs`.
+
+- 2026-12-23: the loader is a drawing of what is coming (the owner saw "a heap of blurred dots" in the last one). The
+  distance of every point from the lens is read back once (`src/render/survey.ts`), `src/ui/etch.ts` turns it into ink
+  outlines and hatching, and `index.html` draws them in a worker as the shaders get ready. Same camera, so the picture
+  arrives exactly under the lines. An animal is measured while its shaders wait; the tanks are drawn beforehand
+  (`public/aquarium/line-*.bin`, one small file each): run `node tools/etch-tanks.mjs` when a hardscape or the framing changes.
+  Nothing under the microscope has a depth, so there only the axes are drawn: it is ready in half a second.

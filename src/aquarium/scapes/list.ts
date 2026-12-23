@@ -24,7 +24,8 @@ const first = [
   { id: 'galene', name: 'Galene', kind: 'ignota', scape: 'galene', alien: true },
 ] as const satisfies readonly Entry[];
 
-/** The collection. `ready` is set in the commit that lets a visitor open the tank, never before. */
+/** The collection. `ready` is set in the commit that lets a visitor open the tank, never before. The loader draws the
+ *  tank from a file: `node tools/etch-tanks.mjs <scape>` makes it, and again when the scape changes. */
 export const collection = [
   { id: 'keikoku', name: 'Keikoku', kind: 'fresh', scape: 'keikoku', ready: true },
   { id: 'mori', name: 'Mori', kind: 'fresh', scape: 'mori', ready: true },

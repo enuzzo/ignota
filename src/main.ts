@@ -1,5 +1,5 @@
 import { aquariumLink } from './aquarium/catalog';
-import { built, prepared, reveal } from './ui/genesis';
+import { built, draw, prepared, reveal } from './ui/genesis';
 import { specimenLabel } from './genome/names';
 import { microscope } from './micro/scope';
 import { micro as surface, setDetail } from './creature/micro';
@@ -17,6 +17,8 @@ import { Pacer, TIERS, type Tier } from './render/pacer';
 import { FOCUS_RANGE, frameHeight, moteField, post, renderFrame, shapeAperture } from './render/pipeline';
 import { camera, fitShadow, initStage, isWebGPU, renderer, scene, setKeyTransmission, setStudio, stageLit } from './render/stage';
 import { rehearse } from './render/rehearse';
+import { survey } from './render/survey';
+import { etch } from './ui/etch';
 import { SURFACES } from './render/ground';
 import { enterLand, land, LAND_VIEW, layMoss, leaveLand, refreshLand, setMossShare, updateLand } from './render/landStage';
 import { colonyStage, gardenStage } from './flora/garden';
@@ -512,6 +514,14 @@ function resize() {
   if (creature) placeCamera();
 }
 
+/** The loader draws the animal that is coming, as it will stand in the first picture. */
+async function sketch() {
+  const { aspect } = camera, h = Math.round(Math.sqrt(480000 / aspect) / 2) * 2, w = Math.round(h * aspect / 16) * 16;
+  const pixel = 2 * Math.tan(camera.fov * Math.PI / 360) * post.subjectDistance.value / h;
+  const depth = await survey(w, h);
+  draw(etch({ depth, w, h, pixel }));
+}
+
 async function start() {
   await initStage(document.getElementById('stage')!);
   document.getElementById('stage')!.addEventListener('pointermove', (e) => notice(e.clientX, e.clientY));
@@ -573,7 +583,10 @@ async function start() {
   if (debug || fpsOnly) debugBox.hidden = false;
   if (debug) void import('./ui/debug').then((m) => m.initDebug());
   built('camera');
-  await Promise.all([stageLit(), rehearse(() => step(0), prepared)]);
+  const picture = rehearse(() => step(0), prepared);
+  // Nothing under the microscope has a depth to draw from, and it is ready in half a second.
+  if (creature) void sketch().catch(() => {});
+  await Promise.all([stageLit(), picture]);
   pacer.grace();
   frame(performance.now());
   document.getElementById('stage')!.classList.add('live');

@@ -23,8 +23,8 @@ export const settled = () => !missing;
 const AT_ONCE = Math.max(2, Math.min(6, (navigator.hardwareConcurrency || 4) / 2 | 0));
 let running = 0;
 const queue: (() => void)[] = [];
-async function turn(work: () => Promise<unknown>) {
-  if (running >= AT_ONCE) await new Promise<void>((go) => queue.push(go));
+async function turn(work: () => Promise<unknown>, urgent: boolean) {
+  if (running >= AT_ONCE) await new Promise<void>((go) => (urgent ? queue.unshift(go) : queue.push(go)));
   else running++;
   try { await work(); } finally {
     const next = queue.shift();
@@ -43,8 +43,8 @@ async function caught(gl: WebGL2RenderingContext) {
   gl.deleteSync(fence);
 }
 
-/** `step` hears of real work: a share between 0 and 1 that never runs ahead of what is left. */
-export async function rehearse(draw: () => void, step?: (share: number) => void) {
+/** `step` hears of real work: a share between 0 and 1. An urgent one goes before the shaders already waiting. */
+export async function rehearse(draw: () => void, step?: (share: number) => void, urgent = false) {
   const backend = renderer.backend as unknown as Backend;
   const gl = isWebGPU() ? undefined : backend.gl;
   const debuts: (() => void)[] = [];
@@ -69,7 +69,7 @@ export async function rehearse(draw: () => void, step?: (share: number) => void)
         const data = backend.get(pipeline), ready = data.pipeline;
         data.pipeline = undefined;
         debuts.push(() => { data.pipeline = ready; advance(); });
-      }));
+      }, urgent));
     };
     try {
       draw();
