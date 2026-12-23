@@ -11,6 +11,8 @@ Every creature comes from a deterministic genome and has a shareable link.
 - `npm run build`: typecheck, then production build to `dist/`.
 - `npm run bench`: headless frame-time measurement per quality tier (needs
   `npx playwright-core install chromium` once). Writes `bench-out/`.
+- `node tools/builds.mjs [aquatic|micro|terrestrial|all] [families]`: builds hundreds of seeds of each family without
+  a browser and lists those that fail. `--save` before a change and `--against` after it prove that no seed changed.
 
 ## Map
 
