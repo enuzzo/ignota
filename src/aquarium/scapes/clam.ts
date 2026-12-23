@@ -57,12 +57,17 @@ const rim = (s: number, side: number, out: Vector3) => {
 export function clam(kit: Kit, x: number, z: number, size: number, turn: number, middle: string, margin: string, key = 6100, lean = 0.62) {
   const y = kit.bed(x, z) + (0.1 * sin(lean) - 0.09) * size, c = cos(turn), d = sin(turn), e = cos(lean), f = sin(lean), p = new Vector3();
   const put = (v: Vector3) => { const up = v.y * e - v.z * f, out = v.z * e + v.y * f; return v.set(x + size * (v.x * c - out * d), y + size * up, z + size * (v.x * d + out * c)); };
-  kit.rock({ dark: [0.34, 0.31, 0.26], pale: [0.82, 0.78, 0.7], relief: 'scallop', scale: 0.5, bump: 1.6, sea: true, film: [[0.3, 0.2, 0.26], 0.3] }, (r) => {
-    for (const side of [-1, 1]) r.sheet(110, 26, (s, t, out) => {
+  // Dead white is for shells in a shop: a living one is cream and rose, grown over with crusts.
+  kit.rock({ dark: [0.36, 0.31, 0.26], pale: [0.66, 0.59, 0.5], relief: 'scallop', scale: 0.34, bump: 1.1, sea: true, film: [[0.36, 0.2, 0.27], 0.42] }, (r) => {
+    for (const side of [-1, 1]) r.sheet(size > 2 ? 200 : 110, size > 2 ? 96 : 44, (s, t, out) => {
       rim(s, side, out);
-      // From the hinge the shell swells outwards, then climbs. Its ribs grow with it, and the scutes with them.
-      const q = max(0, t) ** 0.85, bulge = sin(PI * (0.08 + 0.75 * t)) * 0.17 * max(0, sin(PI * s)) ** 0.8;
-      out.set(out.x * (0.42 + 0.58 * q), out.y * q, out.z * (0.25 + 0.75 * t) + side * (bulge + 0.02 * step(0.6, 1, abs(sin(t * 19))) * t));
+      // From the hinge the shell swells outwards, then climbs. Its five folds grow with it.
+      const q = max(0, t) ** 0.85, crest = fold(s), swell = max(0, sin(PI * s)) ** 0.8;
+      const bulge = sin(PI * (0.08 + 0.75 * t)) * 0.17 * swell * (1 + 0.3 * crest * t);
+      // Each season left a lip that stands off the shell: broad on the back of a fold, almost nothing in a furrow.
+      const row = t * 8 + 0.22 * crest + 0.12 * sin(s * 61) + 0.1 * sin(s * 23), lip = (row - Math.floor(row)) ** 2.4;
+      const scute = 0.034 * lip * step(-0.75, 0.8, crest) * swell * min(1, t * 2.4) * step(1, 0.93, t);
+      out.set(out.x * (0.42 + 0.58 * q), out.y * q + scute * 0.35, out.z * (0.25 + 0.75 * t) + side * (bulge + scute));
       put(out);
     }, 0.012, side > 0);
   }, false, key);

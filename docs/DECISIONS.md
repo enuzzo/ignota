@@ -1148,5 +1148,7 @@ archive checksum. Any scan failure or finding stops the deployment.
   It was one even pile in one green, which is what gave it away as a carpet. Same number of blades.
 - 2026-12-23: stone wears its relief twice, the second time at a third of the size, so it stays crisp when a whole tank is in the frame.
 - 2026-12-23: the mantle of the giant clam is drawn per pixel. Colours kept at the corners of the mesh broke into steps from near.
+  Its shell is cream and rose with five folds and a lip for every season: white with an even stripe looked like chrome.
+- 2026-12-23: the underside of a table coral is a fan of branches grown together, forking outwards. It was a smooth cone with a woven tile.
 - 2026-12-23: a script that waits for `/tmp/ignota-bench.lock` must also catch SIGALRM and SIGHUP. One that was killed by a time limit in the
   second it took the lock left it behind, and every other job stood still for ten minutes.
