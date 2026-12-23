@@ -122,7 +122,7 @@ export async function aquarium() {
   // Nobody has chosen: the company of this tank, or as many of it as an older link asks for.
   const usual = realm || alien || chosen || pelagic || layout === 'galene' ? undefined : communities[layout];
   const people = asked ?? (usual && fit(usual, Number(query.get('fish') ?? headcount(usual)) || 0));
-  const shoal = fresh || realm || chosen || people ? { group: new Group(), fish: [] as Animal[], update: () => {}, dismissed: true, dismiss: () => {} } : makeShoal(seed);
+  const shoal = fresh || realm || chosen || people ? { group: new Group(), fish: [] as Animal[], update: () => {}, dismissed: true, dismiss: (_?: unknown) => {} } : makeShoal(seed);
   const species = layout === 'iwagumi' ? 'cardinal' : layout === 'sanzon' ? 'ember' : 'rummy';
   // Food lies where the fish that look for it can stand.
   let ground = habitat.bed;
@@ -263,7 +263,7 @@ export async function aquarium() {
       location.replace(url);
       return;
     }
-    shoal.dismiss();
+    shoal.dismiss(bubbles.tuft);
     count = headcount(next);
     await school.stock(next, view.tracking);
   }

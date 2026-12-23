@@ -1,3 +1,4 @@
+import type { Froth } from './froth';
 import { Group, Vector3 } from 'three/webgpu';
 import { fishForm, type FishForm } from '../genome/collection';
 import { cross, PISCES_FIRST } from '../genome/genome';
@@ -149,24 +150,20 @@ function swimmer(niche: Niche, index: number, seed: number) {
     if (others) watch(others);
   }
 
-  let leaving = false;
-  function ascend(dt: number) {
-    const k = 1 - exp(-dt * 2.6);
-    velocity.x += (0.2 * length * cos(heading) - velocity.x) * k;
-    velocity.z += (0.2 * length * sin(heading) - velocity.z) * k;
-    velocity.y += (1.45 - velocity.y) * k;
-    pitch += (0.8 - pitch) * k;
-    bank -= bank * k;
-    attitude.set(bank, -heading, pitch);
+  // Called away: it is bubbles before it has come to rest.
+  let leaving = false, gone = 0;
+  function dissolve(dt: number) {
+    gone += dt;
+    velocity.multiplyScalar(exp(-dt * 5));
     current.addScaledVector(velocity, dt);
-    fish.group.scale.setScalar(max(0.001, length * (1 - ease((current.y - 2) / 0.6))));
-    fish.group.visible = current.y < 2.6;
-    fish.beat(dt, 0.8, 0, velocity.length() / length);
+    fish.group.scale.setScalar(max(0.001, length * (1 - ease((gone - 0.04) / 0.3))));
+    fish.group.visible = gone < 0.34;
+    fish.beat(dt, 0.3, 0, velocity.length() / length);
   }
 
   function step(dt: number, pilot?:Pilot) {
     if (leaving) {
-      if (fish.group.visible) ascend(dt);
+      if (fish.group.visible) dissolve(dt);
       return;
     }
     age += dt;
@@ -254,7 +251,7 @@ function swimmer(niche: Niche, index: number, seed: number) {
     fish.beat(dt, hold ? 0 : min(1, drive + 0.48 * turning), yawRate / maxYaw, velocity.length() / length);
   }
   step(0);
-  return { fish, step, observe, group: fish.group, velocity, dismiss: () => (leaving = true) };
+  return { fish, step, observe, group: fish.group, velocity, heading: () => -heading, dismiss: () => (leaving = true) };
 }
 
 export function makeShoal(seed: number) {
@@ -270,9 +267,13 @@ export function makeShoal(seed: number) {
       return dismissed;
     },
     /** Their owner stocks the tank now: they climb out like any other fish. */
-    dismiss() {
+    dismiss(tuft?: Froth['tuft']) {
+      if (dismissed) return;
       dismissed = true;
-      for (const s of swimmers) s.dismiss();
+      for (const s of swimmers) {
+        if (s.group.visible) tuft?.(s.group.position, s.group.scale.x, s.heading());
+        s.dismiss();
+      }
     },
     update(dt: number, others?: { group: Group }[],pilot?:Pilot) {
       for (const s of swimmers) s.observe(swimmers, others);
