@@ -1064,8 +1064,6 @@ archive checksum. Any scan failure or finding stops the deployment.
 - 2026-12-23: every Ignota tank of the collection carries two or three animals of a middle size (1.1 to 1.8 dm) between its small ones and
   its subject, and one strongly coloured animal low down. The owner approved Leuke but found it "all small ones". A plain spindle such as
   1003046 reads as a slug from near, so the middle ones are bells, shells, crinoids and umbrae.
-- 2026-12-23: `Colony.sparse` halves the cups and sides of an Acropora. A reef of forty small colonies costs what the first reef costs with
-  four large ones, and at the distance of the glass nobody can tell. The first reef does not use it and is unchanged.
 - 2026-12-23: the six reefs built after the masters (Nemus, Conca, Copia, Turres, Aurea, Tapete) follow the layout, the share of each kind of
   coral and the stocking noted in `docs/library/reef-masters.md`, with our own geometry and our own names. No photograph is in the repository.
 - 2026-12-23: a rock never stands on clean sand. `rock.scree` strews what fell off it round its foot, large pieces close and small ones
@@ -1117,3 +1115,17 @@ archive checksum. Any scan failure or finding stops the deployment.
 - 2026-12-23: the doors stay when the other controls leave a quiet tank: the owner asked for something always at the top.
 - 2026-12-23: the first touch in a tank holds one frame for about 150 ms. A profile shows that it is not the menu: it is `new AudioContext`,
   the browser opening the sound device (`aquarium/sound.ts`), once per visit and as before this round. Opened earlier, it would be refused.
+
+### 2026-12-23 | The six reefs, second pass
+
+- 2026-12-23: the owner on Nemus, Conca, Copia, Turres, Aurea and Tapete: "bellissima, come per tutto, falla figa e perfeziona e pubblica".
+  Layout, stocking and light stay as approved. Only what was weakest beside the masters' photographs changed.
+- 2026-12-23: these six have stony corals of their own, in `scapes/madrepore.ts`. The Acropora of the first reef makes a larger colony by
+  making its branches thicker, so from near a bush read as a few lumpy sticks. Here a branch has one size and a larger colony has more
+  of them. The first reef keeps its own forms and is unchanged. `Colony.sparse` is gone, since nothing used it any more.
+- 2026-12-23: `Colony.crisp` shows the cups of the skeleton instead of drifts of dirt, and gives a coral part of its own colour back
+  under blue light. The amount follows how much bluer than red the lamp is, so it is nothing by day and in the evening.
+- 2026-12-23: the yellow coral of Aurea was drawn again: 59 small sheets that curl towards the glass in six storeys, instead of a few
+  large bowls that looked torn. The anemone before it is orange, as in the master's tank.
+- 2026-12-23: `kit.recruits` plants young colonies on faces of rock a visitor would see bare, and `Look.mantle` lays three encrusting
+  corals over the stone itself. The masters show almost no bare rock.
