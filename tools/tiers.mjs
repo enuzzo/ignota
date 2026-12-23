@@ -3,7 +3,7 @@
 //   node tools/tiers.mjs dist                       low and high against medium, by day and by night, on both backends
 //   node tools/tiers.mjs dist --fall                the pacer goes down by itself on a slow screen, and comes back up
 //   node tools/tiers.mjs dist --fall --slow 150    and the loader itself on a much slower one
-//   --cases planted,reef --backends webgl2 --out folder
+//   --cases planted,reef,leuke --backends webgl2 --out folder     a case is one of `places` below, or any scape
 //
 // Exits 1 when a picture is more than a tenth darker or brighter than its reference.
 // Take /tmp/ignota-bench.lock before running it.
@@ -50,7 +50,7 @@ async function open(place, backend, more = '', slow = 0) {
     const ask = window.requestAnimationFrame.bind(window);
     window.requestAnimationFrame = (call) => ask((now) => { while (performance.now() - now < window.__slow); call(now); });
   }, slow);
-  const [query, hash] = places[place].split('#');
+  const [query, hash] = (places[place] ?? `?aquarium&scape=${place}&spawn=4821`).split('#');
   await page.goto(`http://127.0.0.1:${server.address().port}/${query}${backend === 'webgl2' ? '&webgl' : ''}${more}${hash ? '#' + hash : ''}`);
   await page.waitForFunction(() => window.__ignota?.pacer, null, { timeout: 120000 });
   return page;
