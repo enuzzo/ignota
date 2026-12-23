@@ -7,7 +7,7 @@ import type { LandFamily } from '../../genome/landFamilies';
 import { drawWaves, setWaves } from '../../motion/field';
 import { sway } from '../../motion/sway';
 import { LAND_RIGS } from '../../render/land';
-import { cushions } from '../../render/terrain';
+import { LAND_TURN, cushions } from '../../render/terrain';
 import { buildCarpet, type CarpetOptions, type Root } from '../carpet';
 import { flora } from '../materials';
 import { living, livingMaterial } from './living';
@@ -78,6 +78,7 @@ export function buildSpecimen(genome: Genome, family: LandFamily, builder: Build
   space.position.copy(middle).negate();
   cushions.x = middle.x;
   cushions.z = middle.z;
+  cushions.turn = LAND_TURN;
   bounds.translate(middle.clone().negate());
   for (const p of points) p.sub(middle);
   const extent = bounds.getSize(new Vector3());
@@ -127,8 +128,11 @@ export function buildSpecimen(genome: Genome, family: LandFamily, builder: Build
     },
     dispose() {
       geometry.dispose();
+      // The renderer lets go of a mesh only when told: its arrays are megabytes.
+      mesh.dispose();
       for (const part of carpet.parts) { part.mesh.geometry.dispose(); part.mesh.dispose(); }
       carpet.soil?.geometry.dispose();
+      carpet.soil?.dispose();
     },
   };
 }

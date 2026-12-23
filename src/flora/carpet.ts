@@ -176,7 +176,7 @@ export function buildCarpet(rand: Rand, o: CarpetOptions, roots: Root[]): { part
   const parts: CarpetPart[] = [];
   const m = new Matrix4(), q = new Quaternion(), s = new Vector3(), at = new Vector3(), tilt = new Vector3(), up = new Vector3(0, 1, 0);
   const k = rand(0, 200) * 20;
-  Object.assign(cushions, { on: !o.plates && o.shoots > 0, x: 0, z: 0, salt: k, reach: o.reach, height: o.height });
+  Object.assign(cushions, { on: !o.plates && o.shoots > 0, x: 0, z: 0, turn: 0, salt: k, reach: o.reach, height: o.height });
   // The hummock: moss heaped round the clump's feet, falling away into the flat carpet.
   // A cushion, lumpy as moss grows: a broad dome with a few softer bulges on it.
   // On the desert (a carpet with clods) everything lies on the floor's relief.

@@ -4,7 +4,7 @@ import type { N } from '../tsl';
 import { mossZone, soil, zoned } from './soil';
 import { shelter } from './shelter';
 import { floorColour, floorRelief, pile, type Floor } from './floor';
-import { crustRelief, cushion, cushionRise, cushions } from './terrain';
+import { crustRelief, cushion, cushionRise, cushions, onCarpet } from './terrain';
 import { flora } from '../flora/materials';
 
 /**
@@ -111,9 +111,9 @@ export function buildGround(surface: Surface, radius: number, key: number, relie
     const wu = Math.sign(u) * Math.pow(Math.abs(u), warp), wv = Math.sign(v) * Math.pow(Math.abs(v), warp);
     const x = wu * radius, z = wv * radius;
     // A subject that brings its own ground cover (flora's moss carpet) asks for a flatter bed.
-    let y = reliefAt(surface, x, z, key) * reliefScale;
+    const [cx, cz] = onCarpet(x, z);
+    let y = (surface === 'crust' ? reliefAt(surface, cx, cz, key) : reliefAt(surface, x, z, key)) * reliefScale;
     if (cushions.on && surface !== 'crust') {
-      const cx = x + cushions.x, cz = z + cushions.z;
       grown[i] = cushion(cx, cz);
       y = cushionRise(cx, cz);
     }

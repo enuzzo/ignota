@@ -8,6 +8,7 @@ import { setSoilLook, type SoilColours } from './soil';
 import { LAND_RIGS, aimLandBackdrop, exposeLandBackdrop, landBackdropNode, setLandBackdrop, type LandRig } from './land';
 import { fill, fitShadow, key, renderer, rim, scene, setHabitat, setStudio } from './stage';
 import { spreadCanopy } from './canopy';
+import { settled } from './rehearse';
 import { drawShelter, newShelter } from './shelter';
 import { softShadowFilter } from './softShadow';
 import type { N } from '../tsl';
@@ -125,7 +126,7 @@ export function leaveLand(palette: Palette, radius: number, shadowSize: number) 
 /** Each frame: the haze starts behind the animal and swallows the ground's far edge. */
 export function updateLand(cameraDistance: number, azimuth: number, polar: number) {
   aimLandBackdrop(azimuth, polar);
-  exposeLandBackdrop(renderer);
+  exposeLandBackdrop(renderer, settled);
   drawShelter(renderer, scene, (o) => o === ground?.mesh);
   fogRange.near.value = cameraDistance + reach * 1.5;
   fogRange.far.value = cameraDistance + reach * 7;

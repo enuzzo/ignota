@@ -74,7 +74,7 @@ const add = <T extends NodeMaterial>(m: T, over: boolean): T => {
   return m;
 };
 
-let quads: { ground: QuadMesh; melt: QuadMesh; air: QuadMesh; shape: NodeMaterial; disc: NodeMaterial } | null = null;
+let quads: { ground: QuadMesh; melt: QuadMesh; air: QuadMesh; shape: Mesh; disc: Mesh } | null = null;
 function make() {
   // The photograph, through its own disc, washed in the place's light.
   const ground = new NodeMaterial();
@@ -84,7 +84,10 @@ function make() {
     const sum = vec3(0).toVar();
     Loop({ start: int(0), end: int(56), type: 'int', condition: '<' }, ({ i }: { i: N }) => {
       const o = (vogelDiskSample as N)(i, int(56), 0.4).mul(0.035);
-      sum.addAssign(plate.sample(vec2(at.x.add(o.x), float(1).sub(at.y).add(o.y).clamp(0.02, 0.98))).level(2.5).rgb);
+      // A photograph has two ends: its last eighth is laid over the first, so it closes into a ring.
+      const x = at.x.add(o.x).fract().mul(0.875).toVar(), y = float(1).sub(at.y).add(o.y).clamp(0.02, 0.98);
+      const from = (u: N) => plate.sample(vec2(u, y)).level(2.5).rgb;
+      sum.addAssign(mix(from(x), from(x.add(0.875)), float(1).sub(x.mul(8)).clamp(0, 1)));
     });
     const image = sum.div(56);
     const light = image.g.mul(1.8).add(image.b.mul(0.8)).add(0.035);
@@ -104,7 +107,7 @@ function make() {
     const s = sum.div(80);
     return vec4(mix(s.rgb, (look.hazeTint as N).mul(s.a), look.haze), s.a);
   })();
-  // Sun in the air: a glow round where it stands, and shafts that fall away from it.
+  // Sun in the air: a glow round where it stands, and shafts that fall away from it, gone where the two sides meet.
   const air = add(new NodeMaterial(), false);
   air.fragmentNode = Fn(() => {
     const at = uv() as N;
@@ -112,7 +115,7 @@ function make() {
     const r = length(d.mul(vec2(1, 0.8)));
     const angle = d.x.div(d.y.abs().add(0.12));
     const rays = (mx_noise_float as N)(vec3(angle.mul(5.5), 3.7, r.mul(0.6))).mul(0.5).add((mx_noise_float as N)(vec3(angle.mul(13), 9.1, r.mul(0.5))).mul(0.25)).add(0.42).clamp(0, 1);
-    const glow = exp(r.mul(-4.6)).mul(0.55).add(exp(r.mul(-2.4)).mul(rays.mul(rays)).mul(0.75));
+    const glow = exp(r.mul(-4.6)).mul(0.55).add(exp(r.mul(-2.4)).mul(rays.mul(rays)).mul(0.75).mul(smoothstep(0.5, 0.36, d.x.abs())));
     return vec4((look.sun as N).mul(glow).mul(look.shaft), 0);
   })();
   const shape = new MeshBasicNodeMaterial();
@@ -130,7 +133,10 @@ function make() {
     const cut = smoothstep(-0.5, 0.15, (mx_noise_float as N)(vec3(q.mul(0.9), id.mul(61))).add(dot(q, vec2(0.12, -0.1))));
     return vec4((attribute('color', 'vec4') as N).rgb.mul(smoothstep(1, 0.93, r)).mul(r.pow(5).mul(0.4).add(0.78)).mul(cut.mul(0.3).add(0.7)), 0);
   })();
-  return { ground: new QuadMesh(ground), melt: new QuadMesh(melt), air: new QuadMesh(air), shape, disc };
+  // One mesh for all shapes and one for all discs, for good: a new one each time would order its shader again,
+  // so a rehearsal would never end, and the renderer would keep every one of them.
+  const hand = (m: NodeMaterial) => { const mesh = new Mesh(new BufferGeometry(), m); mesh.frustumCulled = false; return mesh; };
+  return { ground: new QuadMesh(ground), melt: new QuadMesh(melt), air: new QuadMesh(air), shape: hand(shape), disc: hand(disc) };
 }
 
 /** Shapes in the map's own square: x round the set, y up. */
@@ -167,20 +173,21 @@ class Sketch {
       this.index.push(k, k + 1, k + 2, k, k + 2, k + 3);
     }
   }
-  mesh(material: NodeMaterial): Mesh | null {
-    if (!this.index.length) return null;
+  /** Gives the shapes to the mesh that draws them; false when there are none. */
+  lend(mesh: Mesh): boolean {
+    if (!this.index.length) return false;
     const g = new BufferGeometry();
     g.setAttribute('position', new Float32BufferAttribute(this.position, 3));
     g.setAttribute('color', new Float32BufferAttribute(this.colour, this.four ? 4 : 3));
     if (this.uv.length) g.setAttribute('uv', new Float32BufferAttribute(this.uv, 2));
     g.setIndex(this.index);
-    const m = new Mesh(g, material);
-    m.frustumCulled = false;
-    return m;
+    mesh.geometry = g;
+    return true;
   }
 }
 
-/** Exposes the far world for one specimen. Outside a frame's own passes. */
+const scene = new Scene();
+/** Exposes the far world for one specimen, outside a frame's own passes. */
 export function expose(renderer: WebGPURenderer, photo: Texture | null, d: Distance, seed: number) {
   const q = (quads ??= make());
   const recipe = RECIPES[d.wood];
@@ -197,7 +204,6 @@ export function expose(renderer: WebGPURenderer, photo: Texture | null, d: Dista
 
   const saved = renderer.getRenderTarget(), clear = renderer.autoClear, tint = renderer.getClearColor(new Color() as never).clone(), alpha = renderer.getClearAlpha();
   renderer.setClearColor(0x000000, 0);
-  const scene = new Scene();
   const draw = (to: RenderTarget, fresh: boolean, mesh: Mesh | null) => {
     renderer.setRenderTarget(to);
     renderer.autoClear = fresh;
@@ -207,9 +213,8 @@ export function expose(renderer: WebGPURenderer, photo: Texture | null, d: Dista
   };
   const quad = (mesh: QuadMesh) => { renderer.setRenderTarget(target); renderer.autoClear = false; mesh.render(renderer); };
   const layOver = (sketch: Sketch, radius: number, haze: number, hazeTint: Color) => {
-    const mesh = sketch.mesh(q.shape);
-    if (!mesh) return;
-    draw(layer, true, mesh);
+    if (!sketch.lend(q.shape)) return;
+    draw(layer, true, q.shape);
     look.radius.value = radius;
     look.haze.value = haze;
     look.hazeTint.value.copy(hazeTint);
@@ -246,7 +251,7 @@ export function expose(renderer: WebGPURenderer, photo: Texture | null, d: Dista
       const hue = (rand(i, 26) < 0.55 ? lit : gold).clone().lerp(d.sun, 0.25 + 0.6 * rand(i, 27) * toSun(x));
       s.disc(x, y, radius * (0.88 + 0.24 * rand(group, 28)), hue, bright, rand(i, 29));
     }
-    draw(target, false, s.mesh(q.disc));
+    draw(target, false, s.lend(q.disc) ? q.disc : null);
   };
   lights(0, Math.round(recipe.discs * 0.7), recipe.size, recipe.power);
 

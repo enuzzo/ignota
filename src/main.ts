@@ -23,6 +23,7 @@ import { rehearse } from './render/rehearse';
 import { survey } from './render/survey';
 import { etch } from './ui/etch';
 import { SURFACES } from './render/ground';
+import { LAND_TURN } from './render/terrain';
 import { enterLand, land, LAND_VIEW, layMoss, leaveLand, refreshLand, setMossShare, updateLand } from './render/landStage';
 import { colonyStage, gardenStage } from './flora/garden';
 import { initUi, setSpecimen, showLens, showReticle, type Specimen } from './ui/ui';
@@ -216,7 +217,7 @@ function stageHabitat(genome: Genome) {
     }
     return;
   }
-  behaviour.quaternion.setFromAxisAngle(new Vector3(0, 1, 0), 0.5);
+  behaviour.quaternion.setFromAxisAngle(new Vector3(0, 1, 0), LAND_TURN);
   restPose.copy(behaviour.quaternion);
   let lowest = Infinity;
   for (const p of creature.outline) lowest = Math.min(lowest, p.y);
