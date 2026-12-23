@@ -98,7 +98,7 @@ class Kit {
    * how far the springtails have eaten it: from holes to nothing but the net of its veins.
    */
   leaf(at: Vector3, yaw: number, L: number, o: { colour: Color; shape?: 'beech' | 'oak' | 'birch'; curl?: number; bow?: number; lace?: number; wet?: number; salt: number; tread?: boolean; stand?: number }) {
-    if (!this.level(at, L * 0.52, 0.12)) return;
+    if (!this.level(at, L * 0.52, (o.curl ?? 0.05) > 0.02 ? 0.085 : 0.12)) return;
     const { w } = this, from = w.index.length, k = o.salt, curl = o.curl ?? 0.05, bow = o.bow ?? 0.05, shape = o.shape ?? 'beech', veins = shape === 'oak' ? 7 : shape === 'birch' ? 8 : 12;
     const dir = V(Math.cos(yaw), 0, Math.sin(yaw)), across = V(-dir.z, 0, dir.x), broad = shape === 'oak' ? 0.27 : shape === 'birch' ? 0.36 : 0.3, stand = o.stand ?? 0;
     const half = (v: number) => {
@@ -314,12 +314,12 @@ class Kit {
     let low = at.clone();
     for (let i = 0; i < 40; i++) { const a = i * 2.4, d = r * 0.6 * Math.sqrt(i / 40), x = at.x + Math.cos(a) * d, z = at.z + Math.sin(a) * d, y = groundAt(x, z); if (y < low.y) low = V(x, y, z); }
     const level = low.y + deep;
-    this.still({ colour: bed, layer: 'stone', repeat: 0.4, grain: 1, gloss: 1, thick: 0.2, glow: 12 });
+    this.still({ colour: bed, layer: 'stone', repeat: 0.22, grain: 1.3, gloss: 1, thick: 0.2, glow: 12 });
     // Its edge is held by its own skin: it rounds over and goes under the floor, nowhere a cut disc.
     this.w.grid(72, 18, [r * 6, r], (u, v, out) => {
       const a = u * TAU, d = r * v * (0.78 + 0.22 * wob(Math.cos(a) * 2.2, Math.sin(a) * 2.2, at.x * 3 + at.z));
       out.set(low.x + Math.cos(a) * d, 0, low.z + Math.sin(a) * d); out.y = level - 0.07 * ease(0.8, 1, v) ** 1.6;
-    }, true, (ink, _u, v, at) => { ink.colour.multiplyScalar(lerp(1, 0.3, ease(0, 0.03, level - groundAt(at.x, at.z))) * lerp(0.7, 1, v)); });
+    }, true, (ink, _u, v, at) => { ink.colour.multiplyScalar(lerp(1, 0.5, ease(0, 0.03, level - groundAt(at.x, at.z))) * lerp(0.7, 1, v)); });
     return level;
   }
 

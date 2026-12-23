@@ -1223,3 +1223,21 @@ archive checksum. Any scan failure or finding stops the deployment.
 - 2026-12-23: the far world of the land is baked again until `settled()`: a rehearsal leaves out what has no shader yet, and a specimen opened by link kept 4 or 9 of its 12 layers. Its shapes go through two lasting meshes, because a new mesh each time orders its shader again and the rehearsal would never end.
 - 2026-12-23: the land's photographs close into a ring in the bake (the last eighth over the first), so no seam stands behind the specimen when the visitor walks round it. The tiles stay as they are on disk.
 - 2026-12-23: the bed is shaped in the carpet's own frame (`onCarpet`), turned by `LAND_TURN` as the garden is. In the world's frame the hills lay beside the moss grown for them.
+
+### 2026-12-24 | V2, the ground under the animals
+
+- 2026-12-24: `footing.ts` is the only answer to "how high is the ground here": the bare floor plus whatever was laid on it, read from
+  the woven triangles into a lattice. Feet, moss, stones and leaves all ask it. What stands and cannot be walked on is in `obstacles`.
+- 2026-12-24: the places of the animals are furnished at true scale (`setting.ts`, about 4 cm to a unit): a fallen leaf is as long as the
+  animal, a twig is a log. The carpet alone, however fine, read as a lawn seen from the air. All draws are new names starting with `e.`.
+- 2026-12-24: a scene is composed from the opening frame: a clear stage, one large thing behind it on one side, low things in front, a few
+  out of focus near the lens. Things that stand are moved straight out until they are off the way the animal declares (`Species.way`).
+- 2026-12-24: a dry leaf is stiff. What lies under it lifts it in a gentle slope (a distance transform over its grid). Taking the higher of
+  leaf and ground at each vertex was tried first and folded the leaf like paper over every twig.
+- 2026-12-24: what an animal's place grows is the place's to say, not the family's: no moss on the desert pan.
+- 2026-12-24: the opening view of land animals is lower (0.62 of its height), so the far world, not the floor, stands behind the antennae.
+  Plants keep theirs.
+- 2026-12-24: `Place.beast` changes the light when the subject is an animal: more light from behind in the dark places, and more fill. Under an
+  animal the sky lost is held at 0.26 (`bounce` in `shelter.ts`): the dark patch under a long belly had gone black.
+- 2026-12-24: moss bends where an animal stands and a track stays for about half a minute. Both read the map from above (`shelter.ts`, now 256
+  px, and only for what has `userData.tread`), never the bones, so any animal that casts a shadow has them for free.

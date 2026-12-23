@@ -3,7 +3,7 @@ import * as TSL from 'three/tsl';
 import { FleshMaterial } from '../../creature/flesh';
 import { sway } from '../../motion/sway';
 import { farWorld } from '../../render/distance';
-import { treadShade } from '../../render/shelter';
+import { slime, treadShade, trodden } from '../../render/shelter';
 import type { N } from '../../tsl';
 import { tissueTexture } from './tissue';
 
@@ -168,7 +168,7 @@ function build(kind: Kind): FleshMaterial {
   // No living skin sends back all the light: pale and vivid tissue is held under the sun, so it keeps its relief.
   colour = colour.div(max(colour.r, max(colour.g, colour.b)).mul(0.65).add(1));
   const glazed: N = mix(colour, vec3(0.01), clear.mul(float(0.85).sub(lying.mul(0.6))));
-  m.colorNode = set ? mix(glazed, colour.mul(0.42), water) : glazed;
+  m.colorNode = set ? mix(glazed, colour.mul(0.7), water) : glazed;
   m.maskNode = lost.greaterThan(0).or(T.w.lessThan(0.02));
   m.roughnessNode = mix(float(0.86), float(0.16), gloss).add(h0.sub(0.5).mul(-0.35).mul(grain)).clamp(0.04, 1).mul(mix(float(1), float(0.3), clear));
   m.specularIntensityNode = mix(float(0.35), float(1), gloss);
@@ -181,6 +181,8 @@ function build(kind: Kind): FleshMaterial {
   if (set) {
     // Under a foot or a belly that passes over it, the sky goes missing.
     m.aoNode = treadShade(positionWorld);
+    // Where a slug went, the leaf shines.
+    m.roughnessNode = mix(m.roughnessNode as N, float(0.12), trodden(positionWorld).mul(slime).mul(0.8));
   }
   const lit: N = I.rgb.mul(max(glow, 0).mul(glow.lessThan(8.9).select(float(1), float(0))))
     .add(mix(seen0, (living.sky as N).mul(smoothstep(-0.7, 0.8, through.y).mul(0.34).add(0.12)), tiny.mul(0.75)).mul(0.8).mul(float(1).sub(rimAt.mul(rimAt).mul(rimAt).mul(0.8))).mul(float(1).sub(lying.mul(0.88))).add(crescent.mul(0.7)).mul(mix(I.rgb, body, solid)).mul(clear));
