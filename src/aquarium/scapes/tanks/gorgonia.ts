@@ -8,7 +8,7 @@ import { sand } from '../plant';
 export const scape: Scape = {
   id: 'gorgonia', name: 'Gorgonia', kind: 'sea', water: lit(seas.cliff, [-3.7, 1.9, 2.4, 1.8, [0.02, 0.2, 0.42]]),
   bed: land([], { rise: 0.4 }), floor: { ...sand, tint: [0.7, 0.75, 0.85] },
-  people: { anthias: 34 },
+  people: { barbier: 22, castagnola: 26, julis: 4 },
   build(kit) {
     // A cliff falls from the upper right corner to the lower left: one diagonal, red fans all along it.
     const edge = (t: number) => [4.4 - 8.6 * t, 1.9 - 4.3 * t ** 0.85] as const;
