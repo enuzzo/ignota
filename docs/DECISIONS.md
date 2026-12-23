@@ -1129,3 +1129,18 @@ archive checksum. Any scan failure or finding stops the deployment.
   large bowls that looked torn. The anemone before it is orange, as in the master's tank.
 - 2026-12-23: `kit.recruits` plants young colonies on faces of rock a visitor would see bare, and `Look.mantle` lays three encrusting
   corals over the stone itself. The masters show almost no bare rock.
+- 2026-12-23: behind a land specimen stands a far world drawn once per specimen into a 1024 map (`distance.ts`): trunks, blades,
+  shafts and points of light, each layer melted by its own circle of confusion. The depth of field never touches the backdrop, so
+  the discs have to be in the map. It costs one reading a pixel; the old row of blurred leaves was the same behind every seed.
+- 2026-12-23: the land floors are pictures of our own (`tools/floor.py`: litter, scree, silt, each with a relief), loaded with the
+  first land specimen. The noise they replace cost more per pixel and never read as soil.
+- 2026-12-23: a land place has one strong sun over the whole floor, and its `fill` is a share of that sun (0.10 to 0.18), given back
+  by the sky and by the ground in their own hues. Less left undersides black; more, tried first, washed the cast shadows out.
+- 2026-12-23: the sky a body hides from the ground is a 128 px map seen from above (`shelter.ts`), its mips read as contact, belly
+  and crown. Screen-space occlusion alone lost the touch of a foot under the blur.
+- 2026-12-23: `Weave.dress` gives every soft skin its down (one triangle a hair) and its dew (small lens drops), drawn from their
+  own salt. The land meshes therefore changed, seed for seed the same specimen with the same parts (`specimen-labels.mjs`).
+- 2026-12-23: poles of woven shapes took their normal from the opposite side of their neighbours: that was the dark navel on every
+  stone. The fan of triangles round the pole now gives it.
+- 2026-12-23: living colour is compressed by its brightest channel (`living.ts`). Under the stronger sun pale and vivid skins
+  clipped to one flat tone and lost their relief.
