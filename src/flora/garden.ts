@@ -22,7 +22,7 @@ import { papillaGeometry, stigma } from './stigma';
 import { corolla, rosetteGeometry, type Corolla, type Rosette } from './anemone';
 import { dress, lightOf, PLACES, type PlaceName } from './terra/places';
 import { buildCarpet, type CarpetOptions, type Root } from './carpet';
-import { cushions } from '../render/terrain';
+import { LAND_TURN, cushions } from '../render/terrain';
 import type { Sheet } from './clash';
 import { flora, floraMaterials } from './materials';
 import { channel, filament, seamNormals, sheetPoint, slab, smoothLathe, smoothTube, type SlabShape } from './shapes';
@@ -1139,6 +1139,7 @@ export function buildGarden(genome: Genome, family: FloraFamily): Creature {
   space.position.copy(middle).negate();
   cushions.x = middle.x;
   cushions.z = middle.z;
+  cushions.turn = LAND_TURN;
   bounds.translate(middle.clone().negate());
   const outline = built.outline.map((p) => p.clone().sub(middle));
   const extent = bounds.getSize(new Vector3());

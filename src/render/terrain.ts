@@ -95,7 +95,16 @@ export function crustRelief(x: number, z: number): number {
  * creases between them. Low under the subject, where feet and fallen leaves lie, and rounder
  * the further out. The carpet sets the numbers before the ground is built.
  */
-export const cushions = { on: false, x: 0, z: 0, salt: 0, reach: 1.9, height: 0.05 };
+export const cushions = { on: false, x: 0, z: 0, turn: 0, salt: 0, reach: 1.9, height: 0.05 };
+
+/** A specimen on land stands a little turned to the lens, and its garden with it (radians about the vertical). */
+export const LAND_TURN = 0.5;
+
+/** A place of the set, in the frame of the carpet that lies there. */
+export function onCarpet(x: number, z: number): [number, number] {
+  const c = Math.cos(cushions.turn), s = Math.sin(cushions.turn);
+  return [c * x - s * z + cushions.x, s * x + c * z + cushions.z];
+}
 
 /** Fullness of the moss at a place of the carpet: 0 bare to 1. */
 export function cushion(x: number, z: number): number {
