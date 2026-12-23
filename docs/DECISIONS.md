@@ -1076,3 +1076,6 @@ archive checksum. Any scan failure or finding stops the deployment.
 - 2026-12-23: the reefs after the masters are stocked as their own tanks were, with the eleven species drawn for them. Those lists mix
   oceans, which section 10 of `docs/AQUASCAPING.md` forbids: here the source is a real tank, not a real place, and the rule keeps
   holding for every other tank. The threadfin snapper keeps near the bottom, so Aurea leaves its sand open between the two hills.
+- 2026-12-23: the pacer does not judge a tank while its shaders are being built. Every frame is late then, and a capable phone with a
+  slow first visit opened at the low tier and 0.6 of the pixels, then took more than ten seconds to climb. It now opens at high; a
+  phone that is really too weak goes down to low in about three seconds. Loading takes as long as before.

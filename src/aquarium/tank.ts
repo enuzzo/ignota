@@ -373,6 +373,8 @@ export async function aquarium() {
   let live = false;
   const occlusion = () => (pacer.state.tier === 'high' ? 10 : pacer.state.tier === 'medium' ? 6 : 0);
   function frame(now: number) {
+    // While the shaders are being built every frame is late, and none of it says how fast the tank will run.
+    if (!live) pacer.grace();
     const dt = pacer.tick(now);
     seconds.value += dt;
     const fade = 1 - Math.exp(-dt * 2.2);
