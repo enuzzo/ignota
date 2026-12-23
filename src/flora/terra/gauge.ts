@@ -12,6 +12,8 @@ export interface GaugedLeg {
   standing: boolean;
   /** The claw, weave space. */
   tip: Vector3;
+  /** How far the leg falls short of its own foot, world units: anything over 0 is a leg pulled apart. */
+  gap?: number;
   /** What each joint allows, degrees: how far the next part may be bent down (-) and up (+) in the plane of the leg. */
   limits?: readonly (readonly [number, number])[];
 }

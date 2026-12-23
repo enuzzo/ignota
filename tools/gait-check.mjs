@@ -4,7 +4,7 @@
  * It runs the family's own `draw` and `animate`, poses the woven mesh as the vertex shader does (living.ts), and
  * looks at the real surfaces, both poses and the touch included.
  *
- *   node tools/gait-check.mjs <walker|crawler> [--count=200] [--seconds=60] [--fps=60] [--looks=5] [--jobs=6]
+ *   node tools/gait-check.mjs <walker|crawler> [--count=200] [--seconds=60] [--fps=60] [--looks=5] [--jobs=3]
  *                             [--seeds=1,2,3x4] [--save=now.json] [--against=before.json] [--worst=5] [--from=1000003] [--trace=<seed>]
  *
  * Legs are found by `w.tally++`, which every leg says before it is drawn; the bones of a leg follow each other. A species
@@ -17,12 +17,12 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 /** What may pass, per cent of the body's length (joint: degrees). */
-const LIMITS = { body: 1, leg: 1, ground: 1.5, belly: 1.5, slip: 1, hover: 1.5, joint: 1, snap: 1.5 };
-const NAMES = { body: 'leg in body', leg: 'leg in leg', ground: 'leg in ground', belly: 'body in ground', slip: 'slip of a standing foot', hover: 'standing foot above ground', joint: 'joint past its limit (deg)', snap: 'jump between frames', speed: 'fastest point of a leg (lengths/s)' };
+const LIMITS = { body: 1, leg: 1, ground: 1.5, belly: 1.5, slip: 1, hover: 1.5, joint: 1, gap: 0.3, snap: 1.5 };
+const NAMES = { body: 'leg in body', leg: 'leg in leg', ground: 'leg in ground', belly: 'body in ground', slip: 'slip of a standing foot', hover: 'standing foot above ground', joint: 'joint past its limit (deg)', gap: 'leg pulled apart', snap: 'jump between frames', speed: 'fastest point of a leg (lengths/s)' };
 
 const args = process.argv.slice(2), family = args.find((a) => !a.startsWith('--')) ?? 'walker';
 const flag = (name, or) => args.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? or;
-const count = Number(flag('count', 200)), jobs = Number(flag('jobs', 6)), seconds = Number(flag('seconds', 60)), fps = Number(flag('fps', 60)), looks = Number(flag('looks', 5));
+const count = Number(flag('count', 200)), jobs = Number(flag('jobs', 3)), seconds = Number(flag('seconds', 60)), fps = Number(flag('fps', 60)), looks = Number(flag('looks', 5));
 
 if (process.send) await work(Number(flag('job', 0)));
 else await lead();
@@ -145,6 +145,7 @@ function walk(genome, { TERRA, Seed, Weave, STRIDE, boneRows, sway, groundAt, bu
   };
   const worst = { body: 0, leg: 0, ground: 0, belly: 0, slip: 0, hover: 0, snap: 0, speed: 0 }, share = {}, moment = {}, which = {};
   if (species.gauge?.legs[0].limits) worst.joint = 0;
+  if (species.gauge?.legs[0].gap !== undefined) worst.gap = 0;
   let looked = 0, seen;
   const tell = (key, value, time, who) => { if (value > (LIMITS[key] ?? Infinity)) seen.add(key); if (value > worst[key]) { worst[key] = value; moment[key] = time; which[key] = who; } };
   const cells = new Map(), key = (i, j, k) => (i + 512) * 1048576 + (j + 512) * 1024 + (k + 512);
@@ -177,6 +178,7 @@ function walk(genome, { TERRA, Seed, Weave, STRIDE, boneRows, sway, groundAt, bu
       // The foot stands when the species says so; or when it hardly moves up or down close to the ground.
       const tip = leg.g ? [leg.g.tip.x, leg.g.tip.y, leg.g.tip.z] : lowAt.slice(), stands = leg.g ? leg.g.standing : Math.abs(low - leg.low) < 0.0004 * len && low - ground < 0.02 * len;
       leg.low = low;
+      if (leg.g?.gap !== undefined) tell('gap', 100 * leg.g.gap / len, time, `leg ${i}`);
       if (!stands) leg.stand = null;
       else if (!leg.stand) leg.stand = tip;
       else {
