@@ -581,7 +581,7 @@ export function frillMaterial(form: 'veil' | 'curler' = 'veil'): FleshMaterial {
   const veil = mix(float(2.2), float(0.42), smoothstep(0, 0.5, along.y)).mul(float(1).sub((look.clear as N).mul(0.55)))
     .add(ribs.mul(0.75)).add(pigment(masks).mul(0.7)).add(rays.mul(0.06)).add(lip.mul(0.35)) as N;
   // A rowing wing is one clear film that grows out of the flank: nothing at the root, a bright edge.
-  const wing = smoothstep(0.08, 0.6, along.y).mul(0.13).add(ribs.mul(0.1)).add(smoothstep(0.86, 1, along.y).mul(0.7)).mul(smoothstep(0.02, 0.3, along.y)) as N;
+  const wing = smoothstep(0.08, 0.6, along.y).mul(0.07).add(ribs.mul(0.09)).add(smoothstep(0.94, 1, along.y).mul(0.6)).mul(smoothstep(0.02, 0.3, along.y)) as N;
   const row = sway.rowing as N, depth = mix(veil, wing, row) as N;
   material.opacityNode = float(1).sub(exp(depth.div(facing.max(mix(float(0.16), float(0.42), row))).negate())).clamp(mix(float(0.12), float(0), row), 1);
   material.glassy = true;
