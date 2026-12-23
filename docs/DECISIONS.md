@@ -1144,3 +1144,6 @@ archive checksum. Any scan failure or finding stops the deployment.
   stone. The fan of triangles round the pole now gives it.
 - 2026-12-23: living colour is compressed by its brightest channel (`living.ts`). Under the stronger sun pale and vivid skins
   clipped to one flat tone and lost their relief.
+- 2026-12-23: the far world of the land is baked again until `settled()`: a rehearsal leaves out what has no shader yet, and a specimen opened by link kept 4 or 9 of its 12 layers. Its shapes go through two lasting meshes, because a new mesh each time orders its shader again and the rehearsal would never end.
+- 2026-12-23: the land's photographs close into a ring in the bake (the last eighth over the first), so no seam stands behind the specimen when the visitor walks round it. The tiles stay as they are on disk.
+- 2026-12-23: the bed is shaped in the carpet's own frame (`onCarpet`), turned by `LAND_TURN` as the garden is. In the world's frame the hills lay beside the moss grown for them.
