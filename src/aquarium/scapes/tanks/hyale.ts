@@ -2,6 +2,7 @@ import { mix, smoothstep, vec3 } from 'three/tsl';
 import { hill, max, noise, sin, step } from '../../nature/field';
 import type { Scape } from '../kit';
 import { land, path, world } from '../places';
+import { visit, type Moment } from '../moment';
 import { dusk, ring, type Pulse } from '../pulse';
 import { ink, ridge, sparks } from '../silhouettes';
 import type { Brush } from '../horizon';
@@ -25,6 +26,9 @@ function tower(c: Brush, x: number, base: number, h: number, w: number, solid: n
   for (let y = 0; y <= h; y += w * 0.42) { const q = half(y / h); c.beginPath(); c.ellipse(x, base + y, q, q * 0.13, 0, 0, 2 * Math.PI); c.stroke(); }
 }
 
+/** The frost comes into flower from the clearing outward, stays open, and closes again. */
+const moment: Moment = { from: [-1.2, 1.4], every: 96, first: 18, speed: 0.62, gain: 0.9, stay: 46, rest: 0.45 };
+
 export const scape: Scape = {
   id: 'hyale', name: 'Hyale', kind: 'ignota',
   water: world([0.04, 0.026, 0.02], [0.44, 0.62, 0.72], [0.3, 0.48, 0.6], [0.5, 0.7, 0.8], [1.05, 1.08, 1.12], [0.16, 0.26, 0.33], {
@@ -44,7 +48,7 @@ export const scape: Scape = {
   bed: ground,
   floor: {
     edge: way, tint: [2.5, 2.65, 2.8], soil: [[0.24, 0.32, 0.38], [0.6, 0.72, 0.8]],
-    light: (at, planted) => mix(vec3(0.02, 0.05, 0.07), vec3(0.01, 0.13, 0.22), smoothstep(0.1, 0.8, planted)).mul(ring(at, pulse)).mul(dusk(0.1)),
+    light: (at, planted) => mix(vec3(0.02, 0.05, 0.07), vec3(0.01, 0.13, 0.22), smoothstep(0.1, 0.8, planted)).mul(ring(at, pulse).add(visit(at, moment).mul(1.4))).mul(dusk(0.1)),
   },
   look: 1.0,
   build(kit) {
@@ -54,9 +58,12 @@ export const scape: Scape = {
     const planted = (x: number, z: number) => step(0.02, 0.26, way(x, z)), wide = (x: number, z: number) => 0.5 + 0.5 * noise(x * 0.75 + 61, z * 0.95);
     // Frost in flower. Among the white, a few that are not white at all.
     const rare = (x: number, z: number) => step(0.7, 0.76, wide(x * 2.1 + 5, z * 2));
-    kit.sward({ habit: 'star', count: 21000, climb: true, where: (x, z) => planted(x, z) * (0.35 + 0.65 * step(0.32, 0.6, wide(x * 1.4, z * 1.3))), height: (x, z) => 0.075 + 0.09 * wide(x * 1.4, z * 1.3), width: 0.72, low: [0.08, 0.16, 0.22], high: [0.72, 0.88, 0.96], other: [1.0, 0.7, 0.06], patch: rare, glow: [0.12, 0.95, 1.5], day: 0.06, pulse, soft: 0.25 });
-    kit.sward({ habit: 'plume', count: 3000, key: 9381, where: (x, z) => planted(x, z) * step(0.44, 0.64, wide(x * 1.2 + 9, z * 1.2)) * step(1.4, 0.2, z), height: (x, z) => 0.28 + 0.4 * wide(x * 1.5, z) + 0.2 * step(-0.6, -2, z), width: 0.34, low: [0.1, 0.22, 0.32], high: [0.62, 0.86, 0.98], glow: [0.15, 0.8, 1.5], day: 0.06, pulse, lean: 0.6, soft: 0.7 });
-    kit.sward({ habit: 'bead', count: 5200, key: 9382, where: (x, z) => planted(x, z) * step(0.5, 0.34, wide(x * 1.4, z * 1.3)), height: (x) => 0.08 + 0.05 * max(0, noise(x * 3, 1)), width: 0.42, low: [0.12, 0.24, 0.34], high: [0.35, 0.75, 0.95], glow: [0.1, 1.3, 1.5], day: 0.15, pulse, soft: 0.3 });
+    kit.sward({ habit: 'star', count: 21000, climb: true, where: (x, z) => planted(x, z) * (0.35 + 0.65 * step(0.32, 0.6, wide(x * 1.4, z * 1.3))), height: (x, z) => 0.075 + 0.09 * wide(x * 1.4, z * 1.3), width: 0.72, low: [0.08, 0.16, 0.22], high: [0.72, 0.88, 0.96], other: [1.0, 0.7, 0.06], patch: rare, glow: [0.12, 0.95, 1.5], day: 0.06, pulse, moment, soft: 0.25, opens: true });
+    kit.sward({ habit: 'plume', count: 3000, key: 9381, where: (x, z) => planted(x, z) * step(0.44, 0.64, wide(x * 1.2 + 9, z * 1.2)) * step(1.4, 0.2, z), height: (x, z) => 0.28 + 0.4 * wide(x * 1.5, z) + 0.2 * step(-0.6, -2, z), width: 0.34, low: [0.1, 0.22, 0.32], high: [0.62, 0.86, 0.98], glow: [0.15, 0.8, 1.5], day: 0.06, pulse, moment, lean: 0.6, soft: 0.7 });
+    kit.sward({ habit: 'bead', count: 5200, key: 9382, where: (x, z) => planted(x, z) * step(0.5, 0.34, wide(x * 1.4, z * 1.3)), height: (x) => 0.08 + 0.05 * max(0, noise(x * 3, 1)), width: 0.42, low: [0.12, 0.24, 0.34], high: [0.35, 0.75, 0.95], glow: [0.1, 1.3, 1.5], day: 0.15, pulse, moment, soft: 0.3 });
+    // Bubbles of glass that the towers blew, and thin grass along the sand.
+    kit.sward({ habit: 'globe', count: 190, key: 9383, where: (x, z) => planted(x, z) * step(0.54, 0.68, wide(x * 1.7 + 3, z * 1.6)), height: (x, z) => 0.2 + 0.2 * wide(x * 3, z * 2), width: 0.4, low: [0.12, 0.22, 0.3], high: [0.7, 0.86, 1.0], other: [0.8, 0.62, 0.95], patch: (x, z) => step(0.5, 0.6, wide(x * 3 + 5, z * 3)), glow: [0.2, 1.1, 1.7], day: 0.15, pulse, moment, soft: 0.6, lean: 0.35 });
+    kit.sward({ habit: 'lash', count: 2400, key: 9384, where: (x, z) => step(0.01, 0.07, way(x, z)) * step(0.4, 0.14, way(x, z)) * step(0.4, 0.58, wide(x * 2 + 4, z * 2.2)), height: (x) => 0.12 + 0.08 * wide(x * 4, 1), width: 0.1, low: [0.1, 0.2, 0.26], high: [0.6, 0.8, 0.86], glow: [0.1, 1.2, 1.5], day: 0.15, pulse, moment, lean: 0.6 });
     kit.swimmers.push([1000811, 'feather', 0.95, -1.35, 0.65, 0.1, 0.8], [1000101, 'oar', 0.42, -0.9, 1.55, 0.3, 0.9], [1000101, 'oar', 0.34, -2.0, -0.35, 0.4, 0.9], [1000101, 'oar', 0.3, -0.5, -0.4, -0.7, 0.9], [1000972, 'bell', 1.15, -1.9, 1.2, 0.7, 0.8], [1122998, 'feather', 0.5, -0.6, -0.95, 1.3, 1], [1030535, 'slug', 0.85, -1.0, 0, 1.75, 0.25, 0.9]);
   },
 };
