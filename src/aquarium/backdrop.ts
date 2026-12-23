@@ -91,7 +91,7 @@ export function panel(layout: Layout, p: N, fine = true): N {
   // A lamp behind the diffuser: a wide soft heart, a little above the middle, that dies towards the corners.
   const pale = own ? own.pale : layout !== 'reef' && layout !== 'sanzon' && !night;
   const heart = vec2(p.x.add(p.z.add(2.5).mul(p.x.sign())).div(5.2), p.y.sub(.55).div(2.9)).length().pow2().negate().exp();
-  const hot = heart.mul(pale ? .4 : .5).add(pale ? .73 : .74);
+  const hot = heart.mul(pale ? .24 : .46).add(pale ? .61 : .74);
   const graze = fall.mul(hot).mul((fine ? shade(p) : canopy(p.mul(vec3(.985,1,.96)))).mul(.56).add(.44));
   // The skimmer hangs a finger away from two panes and shades them.
   const off = vec3(p.x.sub(inlet[0]).abs().sub(.2).max(0), float(1.36).sub(p.y).max(0).mul(.62), p.z.sub(inlet[1]).abs().sub(.22).max(0)).length();
@@ -119,7 +119,7 @@ export function showcase(layout: Layout) {
       const m = rear.clone();
       const edge: N = positionGeometry;
       const q = front ? vec2(edge.x.mul(side), 2.5 * side) : vec2(6 * side, edge.x.mul(-side));
-      m.positionNode = edge.add(vec3(0, undulation(q).add(0.012).mul(edge.y.add(2.7).div(5.4)), 0));
+      m.positionNode = edge.add(vec3(0, undulation(q).add(0.02).mul(edge.y.add(2.7).div(5.4)), 0));
       const sheet = new Mesh(geo, m);
       if (front) {
         sheet.position.z = side * 2.5;
