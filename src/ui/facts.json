@@ -68,5 +68,21 @@
  "nemea": ["stone", "wood", "plants"],
  "vespera": ["stone", "plants"],
  "thalassa": ["stone"],
- "galene": []
+ "galene": [],
+ "leuke": ["stone"],
+ "antheia": ["stone"],
+ "amalthea": ["stone"],
+ "urania": [],
+ "arachne": ["stone"],
+ "euterpe": ["stone"],
+ "hestia": ["stone"],
+ "hyale": ["stone"],
+ "themis": ["stone"],
+ "gorgo": ["stone"],
+ "nemus": ["stone", "coral"],
+ "conca": ["stone", "coral"],
+ "copia": ["stone", "coral"],
+ "turres": ["stone", "coral"],
+ "aurea": ["stone", "coral"],
+ "tapete": ["stone", "coral"]
 }
