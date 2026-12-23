@@ -60,6 +60,9 @@ const bell = (x: N): N => x.mul(x).negate().exp();
 /** How far a point of a plane lies outside a rectangle. */
 const outside = (x: N, y: N, w: number, h: number): N => vec2(x.abs().sub(w).max(0), y.abs().sub(h).max(0)).length();
 
+/** Folds a line onto a stretch of it, so a pattern of light has no edge. */
+const fold = (x: N, reach: number): N => x.div(4 * reach).fract().mul(4 * reach).sub(2 * reach).abs().sub(reach);
+
 function shade(eye: N, ray: N, layout: Layout): N {
   const tank: N = glow(layout).mul(lamp).toVar();
   const d: N = ray.normalize().toVar();
@@ -82,9 +85,12 @@ function shade(eye: N, ray: N, layout: Layout): N {
 
   // One look at the focused light and one at the mineral grain, shared by every surface. Off the
   // water it climbs the wall, through the panes it lies on the floor and round the foot of the tank.
-  const ripple = select(onTop, vec3(p.x.mul(0.86), -1.4, p.z.mul(0.86)),
-    select(onFloor.and(box.not()), vec3(p.x.mul(0.42), -2.7, p.z.mul(0.3).sub(0.4)), vec3(p.x.mul(0.62).add(p.y.mul(0.1)), 0.1, p.y.sub(3).mul(0.44).sub(1.6))));
-  const caustic = irradiance(ripple).sub(0.94).max(-0.6).toVar();
+  const at = select(onTop, p.xz.mul(0.86), select(onFloor.and(box.not()), p.xz.mul(vec2(0.42, 0.38)), vec2(p.x.mul(0.62).add(p.y.mul(0.22)), p.y.mul(0.8).sub(p.x.mul(0.1))))).toVar();
+  const ripple = vec3(fold(at.x, 6.1), select(onTop, -1.4, -2.2), fold(at.y, 2.7));
+  // Two bars and a long way blur the pattern: sharp beside the pane, broad and faint on the wall.
+  const blur = select(onTop, 0.03, select(onFloor, 0.09, 0.2));
+  const tap = (x: number, z: number): N => irradiance(ripple.add(vec3(blur.mul(x), 0, blur.mul(z))));
+  const caustic = tap(1, 0.35).add(tap(-0.35, 1)).add(tap(-1, -0.35)).add(tap(0.35, -1)).mul(0.25).sub(0.94).max(-0.6).toVar();
   const texture = grain(select(box, select(onTop, p.xz.mul(vec2(0.05, 0.4)), vec2(p.x.add(p.z).mul(0.42), p.y.mul(0.035))), select(onFloor, p.xz.mul(0.031), p.xy.mul(vec2(0.021, 0.016))))).toVar();
 
   // Wall. The bars shine down, so it is lit below them and only the ripples reach above.
@@ -93,7 +99,7 @@ function shade(eye: N, ray: N, layout: Layout): N {
   const reach = p.x.abs().sub(3.2).max(0).mul(0.2).pow2().negate().exp();
   const spill = beam.mul(5.6).div(beam.pow2().add(32).pow(1.5)).mul(26).mul(reach);
   const halo = outside(p.x, p.y, 5.2, 1.9).mul(0.36).pow2().add(1).pow(-1.6);
-  const glints = caustic.max(0).mul(smoothstep(2.4, 4.4, p.y)).mul(p.y.sub(4.6).mul(0.22).pow2().negate().exp()).mul(bell(p.x.mul(0.14)));
+  const glints = caustic.add(0.12).max(0).mul(smoothstep(2.4, 4.4, p.y)).mul(p.y.sub(4.4).mul(0.24).pow2().negate().exp()).mul(bell(p.x.mul(0.14)));
   // A window at the left, out of focus on the plaster: two lights and a bar between them.
   const hour: N = byHour([1, 0, 0], [0, 1, 0], [0, 0, 1]);
   const wx = p.x.add(10.6).add(p.y.sub(3).mul(hour.x.mul(0.42).add(hour.y.mul(0.1)).sub(hour.z.mul(0.3)))),
@@ -105,7 +111,7 @@ function shade(eye: N, ray: N, layout: Layout): N {
   const skirting = smoothstep(ground, ground + 2.4, p.y).mul(0.8).add(0.2);
   const plaster = vec3(0.86, 0.85, 0.82).mul(texture.r.sub(0.5).mul(0.16).add(1));
   const onPlaster = plaster.mul(
-    (lamp as N).mul(spill.mul(0.075).add(glints.mul(0.055)).max(0)).add(tank.mul(halo.mul(0.115))).add(sun).add(sky.mul(wash))
+    (lamp as N).mul(spill.mul(0.075).add(glints.mul(0.05)).max(0)).add(tank.mul(halo.mul(0.115))).add(sun).add(sky.mul(wash))
   ).mul(skirting).mul(smoothstep(wall, wall + 5, eye.z));
 
   // Floor. The cabinet hides the panes from its own foot; further out they light it.
@@ -130,7 +136,7 @@ function shade(eye: N, ray: N, layout: Layout): N {
   const foot = outside(p.x, p.z, 6.16, 2.66);
   const press = foot.mul(16).negate().exp().mul(0.8).oneMinus();
   const beside = foot.mul(-1.5).exp().mul(0.16).add(foot.mul(-0.4).exp().mul(0.05));
-  const lacquer = vec3(1.15, 1.12, 1.08).mul(texture.r.sub(0.5).mul(0.36).add(1));
+  const lacquer = vec3(1.6, 1.42, 1.32).mul(texture.r.sub(0.5).mul(0.36).add(1));
   const onLid = lacquer.mul(tank.add((lamp as N).mul(0.16)).mul(beside).mul(caustic.mul(0.7).add(1).max(0.35)).mul(press).add(sky.mul(0.55)))
     .add(tank.mul(d.y.abs().oneMinus().pow(5)).mul(foot.mul(-0.9).exp()).mul(0.1).mul(press));
   const drop2 = p.y.negate().add(table);

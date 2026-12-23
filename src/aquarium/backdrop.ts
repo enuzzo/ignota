@@ -71,8 +71,16 @@ export function wall(layout: Layout) {
   return mix(wall.mul(lamp).add(light), plain, weight);
 }
 
-/** The light of the wall at a point of it, without what stands far behind. */
-export function panel(layout: Layout, p: N): N {
+/** What the scape takes from the light on the screen: each step into the tank throws a wider, softer shade. */
+function shade(p: N): N {
+  const near = canopy(p.mul(vec3(.985,1,.96)));
+  const middle = canopy(vec3(p.x.mul(.96).add(.12), p.y.add(.16), p.z.mul(.62)));
+  const far = canopy(vec3(p.x.mul(.93).add(.26), p.y.add(.38), p.z.mul(.22)));
+  return near.mul(.42).add(middle.mul(.34)).add(far.mul(.24));
+}
+
+/** The light of the wall at a point of it, without what stands far behind. A mirror needs no fine shade. */
+export function panel(layout: Layout, p: N, fine = true): N {
   if (realm && !own) return mix(pane(p), mix(nadir, zenith, smoothstep(-2.7, 2.7, p.y)).mul(pool(p).pow(1.7).add(.12)).mul(lamp), weight);
   const daylight = layout === 'reef' ? vec3(.012,.094,.214)
     : layout === 'sanzon' ? vec3(.006,.024,.034)
@@ -82,7 +90,11 @@ export function panel(layout: Layout, p: N): N {
   // The lamp grazes the pane: brightest under the bars, dying towards the
   // lower corners, dimmed where plants and stone stand in its way.
   const fall = own ? (own.pale ? pool(p).pow(1.35).mul(.86).add(.24) : pool(p).pow(1.7).mul(1.05).add(.12)) : layout === 'reef' || layout === 'sanzon' || night ? pool(p).pow(1.7).mul(1.05).add(.12) : pool(p).pow(1.35).mul(.86).add(.24);
-  const graze = fall.mul(canopy(p.mul(vec3(.985,1,.96))).mul(.5).add(.5));
+  // A lamp behind the diffuser: a wide soft heart, a little above the middle, that dies towards the corners.
+  const pale = own ? own.pale : layout !== 'reef' && layout !== 'sanzon' && !night;
+  const heart = vec2(p.x.add(p.z.add(2.5).mul(p.x.sign())).div(5.2), p.y.sub(.55).div(2.9)).length().pow2().negate().exp();
+  const hot = heart.mul(pale ? .4 : .5).add(pale ? .73 : .74);
+  const graze = fall.mul(hot).mul((fine ? shade(p) : canopy(p.mul(vec3(.985,1,.96)))).mul(.56).add(.44));
   // The skimmer hangs a finger away from two panes and shades them.
   const off = vec3(p.x.sub(inlet[0]).abs().sub(.2).max(0), float(1.36).sub(p.y).max(0).mul(.62), p.z.sub(inlet[1]).abs().sub(.22).max(0)).length();
   const berth = off.mul(3).pow2().negate().exp().mul(.42).oneMinus();

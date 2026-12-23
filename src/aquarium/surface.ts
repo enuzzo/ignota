@@ -57,9 +57,9 @@ export function ceiling(layout: Layout) {
   target.minFilter = target.magFilter = LinearFilter;
   const slope = slopeField(p.xz).mul(1.35);
   const shore = distanceToPane(p.xz);
-  // Water climbs the glass, so its last millimetres look down.
-  const climb = vec2(float(6).sub(p.x.abs()), float(2.5).sub(p.z.abs())).max(0).mul(-26).exp();
-  const bend = slope.add(p.xz.sign().mul(climb).mul(0.09));
+  // Water climbs the far panes, so its last millimetres there look down.
+  const climb = vec2(float(6).sub(p.x.abs()), p.z.add(2.5)).max(0).mul(-26).exp();
+  const bend = slope.add(p.xz.sign().mul(climb).mul(0.12));
   const n: N = normalize(vec3(bend.x.negate(), 1, bend.y.negate()));
   const ray: N = normalize(p.sub(cameraPosition));
   const back: N = reflect(ray, n).toVar();
@@ -71,17 +71,17 @@ export function ceiling(layout: Layout) {
     const hit: N = p.add(vec3(back.x, fall.mul(tilt), back.z).mul(reach));
     const uv = projected(hit);
     const inside = smoothstep(0, 0.03, uv.y.oneMinus()).mul(smoothstep(0, 0.03, uv.y));
-    return mix(panel(layout, hit), frame.sample(uv.clamp(0.002, 0.998)).rgb, inside);
+    return mix(panel(layout, hit, false), frame.sample(uv.clamp(0.002, 0.998)).rgb, inside);
   };
   const mirror = look(0.55).mul(0.22).add(look(0.85).mul(0.3)).add(look(1.15).mul(0.3)).add(look(1.6).mul(0.18));
   // Facets that turn to the bars, broken up by the smallest waves.
   const glint = slope.x.add(slope.y).abs().mul(3.1).pow(3).min(0.5).mul(pool(p));
-  const relief = slope.y.mul(1.9).add(1).clamp(0.55, 1.5);
+  const relief = slope.y.mul(3.6).add(slope.x.mul(1.5)).add(1.02).clamp(0.5, 1.6);
   // Drawn after everything it mirrors, but solid: nothing shows through.
   const material = new MeshBasicNodeMaterial({ transparent: true, side: DoubleSide });
   material.positionNode = q.add(vec3(0, 0, undulation(vec2(q.x, q.y.negate()))));
-  material.colorNode = mirror.mul(vec3(0.95, 0.985, 0.98)).mul(mix(float(1), relief, smoothstep(0, 0.5, shore)))
-    .add(glow(layout).mul(0.4).add(0.06).mul(lamp).mul(glint));
+  material.colorNode = mirror.mul(vec3(0.88, 0.94, 0.945)).mul(mix(float(1), relief, smoothstep(0, 0.5, shore)))
+    .add(glow(layout).mul(0.4).add(0.06).mul(lamp).mul(glint.add(climb.y.mul(0.16))));
   const sheet = new Mesh(new PlaneGeometry(12.01, 5.006, 96, 168), material);
   sheet.name = 'Wet mirror';
   sheet.rotation.x = -Math.PI / 2;
@@ -165,7 +165,7 @@ export function surface(colour: N, layout: Layout) {
   const boundary = smoothstep(0.014, 0.523, shore);
   const seen = mirror.sample(virtual.add(distort.mul(boundary)).clamp(0.002, 0.998));
   // A sight line that runs out of the mirrored tank still ends on the wall.
-  const echo = seen.rgb.add(panel(layout, vec3(p.x, 2.4, p.z)).mul(seen.a.oneMinus()));
+  const echo = seen.rgb.add(panel(layout, vec3(p.x, 2.4, p.z), false).mul(seen.a.oneMinus()));
   const inside = n.dot(ray).abs();
   const window = smoothstep(0.633, 0.711, inside);
   const outside = studio(refract(ray, n.negate(), 1.333), p, 0.121);
