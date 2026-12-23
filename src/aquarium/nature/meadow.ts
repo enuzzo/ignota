@@ -84,6 +84,39 @@ function carpet(name: Habit, records: number[], shadow = false) {
   return planting(name, records, mat, distant, full, ['root', 'gesture', 'green'], tall ? 1.23 : 0.39);
 }
 
+/**
+ * A lawn grows in cushions: every runner makes a tuft, the oldest stand in its middle, and between
+ * two tufts it is dark. How far a place is from the edge of its cushion, where the middle lies, and
+ * the cushion's own number from 0 to 1.
+ */
+const CUSHION = 0.4;
+function cushion(x: number, z: number) {
+  const i = Math.floor(x / CUSHION),
+    j = Math.floor(z / CUSHION);
+  let first = 9,
+    second = 9,
+    cx = x,
+    cz = z,
+    own = 0;
+  for (let a = i - 1; a <= i + 1; a++)
+    for (let b = j - 1; b <= j + 1; b++) {
+      const key = a * 137 + b;
+      const px = (a + 0.12 + 0.76 * unitAt(4021, key, 0)) * CUSHION,
+        pz = (b + 0.12 + 0.76 * unitAt(4021, key, 1)) * CUSHION;
+      const d = Math.hypot(x - px, z - pz) / (0.8 + 0.4 * unitAt(4021, key, 2));
+      if (d < first) {
+        second = first;
+        first = d;
+        cx = px;
+        cz = pz;
+        own = unitAt(4021, key, 3);
+      } else if (d < second) second = d;
+    }
+  const edge = step(0, 0.17, second - first),
+    away = Math.hypot(x - cx, z - cz) || 1;
+  return { dome: edge * (1 - 0.35 * min(1, first / CUSHION)), out: min(1, away / (0.5 * CUSHION)), ux: (x - cx) / away, uz: (z - cz) / away, own };
+}
+
 /** Where a tank wants its lawn: shares from 0 to 1 over the floor, and a height. */
 export interface Lawn {
   grass?: Bed;
@@ -107,14 +140,16 @@ export function meadow(layout: Fresh, bed: Bed, relief: Relief, own?: Lawn) {
     if (relief.top(x, z) > y + 0.055) continue;
     const bank = own ? own.grass?.(x, z) ?? 0 : layout !== 'ryuboku' ? 1 : step(-0.07, 0.28, channel(x, z));
     if (r(2) > bank) continue;
-    const sky = relief.access(x, y + 0.116, z);
+    const tuft = cushion(x, z);
+    const sky = relief.access(x, y + 0.116, z) * (0.5 + 0.58 * tuft.dome);
     const patch = noise(x * 1.21, z * 1.6);
     const tufts = noise(3.58 * x, 3.07 * z);
     const length =
       (0.16 + 0.075 * patch + 0.057 * tufts + r(6) * 0.122) *
       (0.54 + 0.56 * step(2.5, 1.79, z)) *
-      (own ? own.length ?? 1 : layout === 'sanzon' ? 1.32 + 0.49 * patch : 1);
-    const colour = 0.47 + patch * 0.27 + tufts * 0.16 + 0.39 * (r(9) - 0.5);
+      (own ? own.length ?? 1 : layout === 'sanzon' ? 1.32 + 0.49 * patch : 1) *
+      (0.6 + 0.62 * tuft.dome);
+    const colour = 0.3 + patch * 0.27 + tufts * 0.12 + 0.24 * tuft.own + 0.16 * tuft.dome + 0.3 * (r(9) - 0.5);
     const coin = own ? r(8) < (own.coin?.(x, z) ?? 0) : layout === 'ryuboku' || (layout === 'iwagumi' && 0.77 * patch + 0.52 * tufts + 0.22 * r(8) > 0.382);
     if (coin) {
       const a = 2 * PI * r(12);
@@ -137,16 +172,20 @@ export function meadow(layout: Fresh, bed: Bed, relief: Relief, own?: Lawn) {
       continue;
     }
     for (let j = 0; j < 7; j++) {
+      // Blades open away from the middle of their cushion.
       const a = 2.4 * j + r(4) * PI * 2 + r(10 + j) * 0.75,
-        u = cos(a),
-        v = sin(a);
+        c = cos(a) + 1.5 * tuft.out * tuft.ux,
+        d = sin(a) + 1.5 * tuft.out * tuft.uz,
+        l = Math.hypot(c, d) || 1,
+        u = c / l,
+        v = d / l;
       const t = r(20 + j),
         rb = r(30 + j);
       const h = length * (0.48 + 0.65 * t);
       const lx = x + 0.016 * u,
         lz = z + 0.016 * v;
       if (lz > 2.473 || abs(lx) > 5.96) continue;
-      const lean = h * (0.13 + 0.62 * rb);
+      const lean = h * (0.13 + 0.5 * rb + 0.3 * tuft.out);
       grass.push(lx, y - 0.026, lz, h, u, v, 0.004 + 0.003 * r(60 + j), lean, sky, colour + 0.12 * t, rb * 6.28, lean * 0.31);
     }
   }

@@ -212,9 +212,7 @@ const occlusionTaps = uniform(10, 'int');
 const viewPosition = (at: N, z: N): N =>
   vec3(at.mul(2).sub(1).mul(vec2(post.tanHalf.mul(post.aspect), post.tanHalf)).mul(z), z.negate());
 
-const openness = (at: N, raw: N): N => {
-  const z = distanceFromDepth(raw);
-  const p = viewPosition(at, z);
+const facingAt = (at: N, p: N): N => {
   // Normal from the neighbours on each axis, taking the side whose depth is closer: screen
   // derivatives come per 2x2 block of pixels and drew a square grid fixed to the screen.
   const side = (o: N): N => {
@@ -222,7 +220,13 @@ const openness = (at: N, raw: N): N => {
     const minus = p.sub(viewPosition(at.sub(o), distanceFromDepth(depth.sample(at.sub(o)).r)));
     return select(abs(plus.z).lessThan(abs(minus.z)), plus, minus);
   };
-  const n = (normalize as N)((cross as N)(side(vec2(post.texel.x, 0)), side(vec2(0, post.texel.y))));
+  return (normalize as N)((cross as N)(side(vec2(post.texel.x, 0)), side(vec2(0, post.texel.y))));
+};
+
+const openness = (at: N, raw: N): N => {
+  const z = distanceFromDepth(raw);
+  const p = viewPosition(at, z);
+  const n = facingAt(at, p);
   const reach = post.subjectDistance.mul(post.occlusionReach);
   // Reach on screen: world reach over the visible height at this distance.
   const reachUv = reach.div(z.mul(post.tanHalf).mul(2));
@@ -322,19 +326,64 @@ function setOcclusion(taps: number) {
 
 // A scene may stand in water. Its medium is resolved here, once per pixel, over the finished
 // surfaces and their occlusion. Set before the first frame; without one the graph is unchanged.
-type Medium = (colour: N, at: N, distance: N) => N;
+type Medium = (colour: N, at: N, distance: N, light: N) => N;
 let medium: Medium | undefined;
+/** The mean light along the line of sight: soft by nature, so gathered on a quarter of the pixels. */
+let gather: ((at: N, distance: N) => N) | undefined;
 /** Share of the frame scattered by the glass of the lens, only for a scene with a medium. */
 const veil = uniform(0.07);
-export function develop(through: Medium) {
+export function develop(through: Medium, along: (at: N, distance: N) => N) {
   medium = through;
+  gather = along;
 }
+
+// A scene may also be lit again here, once per pixel: `again` says how much more or less light, and
+// of what colour, falls on a point of the world whose surface faces `n`. Few taps, turned at every
+// pixel, then smoothed over a 3x3 block that stays on one surface.
+type Relight = (p: N, n: N) => N;
+let again: Relight | undefined;
+export function relight(by: Relight) {
+  again = by;
+}
+const eyeWorld = uniform(camera.matrixWorld) as N;
+const relit = intermediate(Fn(() => {
+  const at = uv();
+  const raw = depth.sample(at).r;
+  const z = distanceFromDepth(raw);
+  const p = viewPosition(at, z);
+  // The page counts rows from the top, the world from below: `viewPosition` is a mirror image.
+  const upright = vec3(1, -1, 1);
+  const world = eyeWorld.mul(vec4(p.mul(upright), 1)).xyz.toVar();
+  const n = eyeWorld.mul(vec4(facingAt(at, p).mul(upright), 0)).xyz.toVar();
+  return vec4(select(raw.lessThan(0.9999), again!(world, n), vec3(1)), z);
+})()) as N;
+const relitSoft = (at: N): N => {
+  const centre = relit.sample(at);
+  const sum = vec3(centre.rgb).toVar(), total = float(1).toVar();
+  const band = centre.a.mul(post.tanHalf).mul(2).mul(post.texel.y).mul(3);
+  for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) {
+    if (!x && !y) continue;
+    const tap = relit.sample(at.add(vec2(x, y).mul(post.texel)));
+    const w = float(1).sub(smoothstep(band, band.mul(3), abs(tap.a.sub(centre.a)))).mul(x && y ? 0.6 : 0.8);
+    sum.addAssign(tap.rgb.mul(w));
+    total.addAssign(w);
+  }
+  return sum.div(total);
+};
+
+const air = intermediate(Fn(() => vec4(gather!(uv(), distanceFromDepth(depth.sample(uv()).r)), 1))()).setResolutionScale(0.5) as N;
+const airSoft = (at: N): N => {
+  const sum = vec3(0).toVar();
+  for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) sum.addAssign(air.sample(at.add(vec2(x, y).mul(post.texel).mul(2.6))).rgb);
+  return sum.div(9);
+};
 
 const prepared = intermediate(Fn(() => {
   const at = uv();
   const d = distanceFromDepth(depth.sample(at).r);
-  const surface = denoised.sample(at).rgb.mul(occlusionSoft.sample(at).r);
-  return vec4(medium ? medium(surface, at, d) : surface, clamp(cocRadius(d), post.maxRadius.negate(), post.maxRadius));
+  const bare = denoised.sample(at).rgb.mul(occlusionSoft.sample(at).r);
+  const surface = again ? bare.mul(relitSoft(at)) : bare;
+  return vec4(medium ? medium(surface, at, d, airSoft(at)) : surface, clamp(cocRadius(d), post.maxRadius.negate(), post.maxRadius));
 })()) as N;
 
 // Tiles: the largest circle of confusion of the subject in each block of 8x8 pixels, then

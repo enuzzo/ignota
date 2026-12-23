@@ -133,6 +133,13 @@ export class Kit {
     this.group.add(mesh);
     this.leaves.push(mesh.geometry);
   }
+  /** A soft body with a skin of its own, which stands where it was built. */
+  flesh(mesh: Mesh) {
+    mesh.name = 'flesh';
+    mesh.frustumCulled = false;
+    this.group.add(mesh);
+    this.leaves.push(mesh.geometry);
+  }
   private reef?: Record<'calices' | 'skin' | 'ribs' | 'fan', Colony>;
   /** Corals of the first reef. `at` turns one out of a wall or a ceiling. */
   coral(grow: (beds: { hard: Colony; soft: Colony; maze: Colony; branches: Colony }, form: typeof every) => void, at?: { x: number; y: number; z: number; up: [number, number, number] }) {
