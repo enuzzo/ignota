@@ -82,6 +82,8 @@ export function photographer(
 ) {
   /** Point of the picture that matters, -1..1, y up. */
   const point = new Vector2();
+  /** Where in the picture the place in focus was found. */
+  const mark = new Vector2();
   const optics: Optics = { focal: 50, stop: 11, focus: 15, near: 0, far: 100, subject: 'place', x: 0, y: 0 };
   let subject: Subject | undefined;
   /** Seconds left in which the owner is still composing. */
@@ -122,8 +124,44 @@ export function photographer(
     return exp(-(dx * dx + dy * dy) / (2 * reach * reach));
   }
 
+  /**
+   * What stands beside the point when the point itself is open water: a trunk next to it, a roof below it.
+   * The first ring that meets stone may only brush it, so one more ring is read, and the nearest stone holds the eye.
+   */
+  function beside(camera: PerspectiveCamera, open: { place: Vector3; known: boolean }) {
+    let best = open, depth = Infinity;
+    for (let ring = 1, last = 6; ring <= last; ring++)
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * 2 * Math.PI, x = point.x + (0.3 * ring * Math.cos(a)) / max(1, camera.aspect), y = point.y + 0.3 * ring * Math.sin(a);
+        if (abs(x) > 0.94 || abs(y) > 0.94) continue;
+        const found = sight(camera, x, y);
+        if (!found.known) continue;
+        last = min(last, ring + 1);
+        const d = depthOf(camera, found.place);
+        if (d < depth) (best = found), (depth = d), mark.set(x, y);
+      }
+    return best;
+  }
+
+  /**
+   * On an edge the line of sight only brushes the far crest: the grid knows stone to about a centimetre,
+   * a fifth of a close picture. The eye rests a little way in, on what fills the frame.
+   */
+  function inward(camera: PerspectiveCamera, span: number, edge: { place: Vector3; known: boolean }) {
+    const out = max(0.1, 0.26 / span), w = 1 / max(1, camera.aspect);
+    for (const [dx, dy] of [[0, 1], [w, 0], [-w, 0], [0, -1]]) {
+      if (sight(camera, point.x + dx * out, point.y + dy * out).known) continue;
+      const x = point.x - dx * out * 1.5, y = point.y - dy * out * 1.5;
+      if (abs(x) > 0.94 || abs(y) > 0.94) continue;
+      const found = sight(camera, x, y);
+      if (found.known && depthOf(camera, found.place) < depthOf(camera, edge.place)) return mark.set(x, y), found;
+    }
+    return edge;
+  }
+
   function choose(camera: PerspectiveCamera, span: number): Subject {
     const place = sight(camera);
+    mark.copy(point);
     // Stone under the point asks for a fish right there. Open water takes the nearest animal.
     let best = place.known ? 0.45 : composing > 0 ? 0.004 : 0, hit: Animal | undefined;
     for (const a of population()) {
@@ -132,7 +170,7 @@ export function photographer(
       const w = claim(camera, a, 0.13 + 0.3 * size) * (subject && 'animal' in subject && subject.animal === a ? 1.25 : 1);
       if (w > best) (best = w), (hit = a);
     }
-    return hit ? { animal: hit } : place;
+    return hit ? { animal: hit } : place.known ? inward(camera, span, place) : beside(camera, place);
   }
 
   const same = (a?: Subject, b?: Subject) =>
@@ -156,6 +194,7 @@ export function photographer(
     /** A place chosen by name or by a tap. */
     aim(place: Vector3, known = true) {
       point.set(0, 0);
+      mark.set(0, 0);
       subject = { place, known };
       composing = 0;
     },
@@ -310,7 +349,7 @@ export function photographer(
       const known = 'place' in chosen && chosen.known;
       post.focusNear.value = known ? focus - 0.9 : 0;
       post.focusFar.value = known ? focus + 0.45 : 1e6;
-      post.focusPoint.value.set((point.x + 1) / 2, (1 - point.y) / 2);
+      post.focusPoint.value.set((mark.x + 1) / 2, (1 - mark.y) / 2);
       post.macro.value = clamp((WHOLE / span - 1) / 4, 0, 1);
       post.stack.value = 0;
       post.maxRadius.value = min(38, pixels * 0.034);
