@@ -34,7 +34,7 @@ import { makeShoal } from './shoal';
 import { glass, waterColumn } from './glass';
 import { darkroom } from './darkroom';
 import { medium } from './medium';
-import { room } from './room';
+import { dayOf, room } from './room';
 import { filtration, fittings } from './filtration';
 import { screenOf } from './screens';
 import { setScreen } from './backdrop';
@@ -99,7 +99,7 @@ export async function aquarium() {
   const shell = own ? 'sanzon' : layout;
   const rear = waterColumn(shell);
   const water = medium(shell);
-  scene.add(room());
+  scene.add(room(shell));
   const planting = !own && planted(layout) ? garden(layout) : null;
   const kit = own?.build();
   const life = realm ? await (await import('./ignota')).inhabit(realm, seed, kit) : undefined;
@@ -181,10 +181,11 @@ export async function aquarium() {
   const backdrop = screenOf(query.get('bg'));
   setScreen(backdrop);
   const expose = causticProjector(renderer, slopeField);
-  const reflect = glass(large, distance, shell, rear);
+  const reflect = glass(shell, rear);
   if (backdrop === 'natural') query.delete('bg');
   lamp.value.copy(lighting[light][0]);
   sea.value.copy(lighting[light][1]);
+  dayOf(light, 1);
   for (const r of residents) scene.add(r.group);
   scene.add(shoal.group, school.group, food.mesh, bubbles.mesh);
   const study = (import.meta.env.DEV || import.meta.env.MODE === 'study') && fresh && query.has('hybrid');
@@ -378,6 +379,7 @@ export async function aquarium() {
     const fade = 1 - Math.exp(-dt * 2.2);
     lamp.value.lerp(lighting[light][0], fade);
     sea.value.lerp(lighting[light][1], fade);
+    dayOf(light, fade);
     if (seconds.value >= next) {
       tour[shot]();
       shot = (shot + 1) % tour.length;

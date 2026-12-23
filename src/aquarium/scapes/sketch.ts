@@ -59,7 +59,7 @@ const illuminate = (hour: number) => {
 illuminate(Number(query.get('light') ?? 0));
 const expose = causticProjector(renderer, slopeField);
 expose('high');
-const large: Animal[] = [], reflect = glass(large, distance, layout, rear);
+const large: Animal[] = [], reflect = glass(layout, rear);
 scene.add(school.group);
 const population: Animal[] = [...school.fish, ...(life?.drifters ?? [])];
 const view = viewfinder(camera, renderer.domElement, () => population, () => {}, nature, distance, undefined, scape.look);

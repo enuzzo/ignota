@@ -1152,3 +1152,22 @@ archive checksum. Any scan failure or finding stops the deployment.
 - 2026-12-23: the underside of a table coral is a fan of branches grown together, forking outwards. It was a smooth cone with a woven tile.
 - 2026-12-23: a script that waits for `/tmp/ignota-bench.lock` must also catch SIGALRM and SIGHUP. One that was killed by a time limit in the
   second it took the lock left it behind, and every other job stood still for ten minutes.
+
+### 2026-12-23 | V2, the vessel: room, water surface, glass
+
+- 2026-12-23: a tank stands in a room now, not in the dark: a wall, a cabinet, a floor and a lamp on wires, lit only by the tank, its lamp
+  and a window out of the picture that changes with the hour. The room is not built but traced, one ray a pixel on the far plane, so it
+  fills any screen from a phone to a very wide one, and costs only where the tank leaves the picture free.
+- 2026-12-23: from the front the surface is what it is in a real tank, a mirror seen from below. It reads the frame already drawn, along the
+  sight line that each wave bends down, so the plants and the fish of this moment are in it. The baked and the live mirror pass that made
+  a grey strip are gone.
+- 2026-12-23: the lamp steps aside when the lens looks down into the water. It leaves no depth: while it faded it cut its own shape out of
+  the surface.
+- 2026-12-23: seen from above, the lamp on the water is broken by wavelets a finger wide into short glints with soft ends. One unbroken
+  line per bar read as a white crack.
+- 2026-12-23: the edges of the panes are paler, a low-iron aqua, and take their light from the water beside them. Dark jade edges with an
+  even white line round them read as a drawing.
+- 2026-12-23: a lit screen has a soft heart and dies towards the corners, and the scape throws a wide shade on it. The hues are the approved
+  ones. The heart is kept low on the pale screens, because the new print already takes them close to paper white.
+- 2026-12-23: from below the table top the cabinet is drawn first, just past the near plane. That depth is measured from the projection,
+  because WebGPU counts depth from 0 and WebGL from -1: with a fixed number the tank showed through the cabinet on WebGL.
