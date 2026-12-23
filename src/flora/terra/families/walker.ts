@@ -50,7 +50,7 @@ export const walker: Builder = (s) => {
 
   const trunk = (w: Weave, r: number, tone = leg) => { w.set({ colour: tone, layer: 'bark', repeat: 0.2, grain: 0.9, gloss: 0.3, thick: 0.04, worn: 0 }); w.tube([V(len * 0.5, 0, 0), V(len * 0.15, 0.012, 0), V(-len * 0.2, 0, 0), V(-len * 0.5, 0.01, 0)], (t) => r * (0.7 + 0.5 * Math.sin(Math.PI * clamp01(0.1 + 0.8 * t))) * (1 + 0.22 * Math.exp(-(((t - 0.09) * 30) ** 2)) - 0.2 * Math.exp(-(((t - 0.17) * 30) ** 2))), { rows: 60, radial: 14, lump: (u, t) => (kind === 'twig' ? 0.16 * wob(u * 7, t * 30, 3) + 0.25 * Math.exp(-((((t * 6) % 1) - 0.5) ** 2) * 60) : 0), dye: (ink, _u, _v, o) => { ink.bone = inBody(o); } }); };
 
-  const cuticle = leg.clone().lerp(leaf, 0.1);
+  const cuticle = leg.clone().lerp(leaf, 0.06);
 
   /** What it carries: a leaf, leaves, moss, petals or wings. Drawn in the frame of the body, held `up` over its back. */
   const disguise = (w: Weave, pose: number, up: number, bare = false) => {
@@ -97,9 +97,9 @@ export const walker: Builder = (s) => {
     }
     // Where it grows out of the insect: a neck of the insect's own skin that widens into it.
     if (kind === 'leaf' || kind === 'flower') {
-      const foot = belly + chest * 0.35, top = (kind === 'leaf' ? chest * 0.75 + 0.036 : bloom + 0.02) + up, [mid, l0, l1, z1] = { leaf: [0.04, 0.12, 0.17, wide * 0.2], flower: [-0.05, 0.13, 0.1, len * 0.085] }[kind];
+      const foot = belly + chest * 0.35, top = (kind === 'leaf' ? chest * 0.75 + 0.036 : bloom + 0.02) + up, [mid, l0, l1, z1] = { leaf: [0.03, 0.07, 0.19, wide * 0.24], flower: [-0.05, 0.13, 0.1, len * 0.085] }[kind];
       w.set({ bone: NECK, colour: cuticle, layer: 'skin', repeat: 0.1, grain: 1.1, gloss: 0.36, fuzz: 0.16, thick: 0.04, worn: 0, sway: 0, breath: 0, shy: 0 });
-      w.grid(28, 12, [0.6, top - foot], (u, v, out) => { const h = v ** 3, a = u * TAU; out.set(len * mid + Math.cos(a) * len * lerp(l0, l1, h), lerp(foot, top - (kind === 'leaf' ? 0.2 * up * Math.max(0, Math.cos(a)) - 0.012 * Math.abs(Math.sin(a)) : 0), v) + 0.004 * wob(u * 9, v * 4, 8) * (1 - v), Math.sin(a) * lerp(chest * 0.55, z1, h)); }, true, (ink, u, v, o) => { ink.bone = inBody(o); ink.colour.lerp(membrane, 0.4 * Math.max(0, Math.sin(v * 22)) * (1 - v)).lerp(leaf, 0.8 * ease(0.6, 1, v)).multiplyScalar(0.72 + 0.2 * Math.sin(u * TAU * 13) * v); });
+      w.grid(28, 12, [0.6, top - foot], (u, v, out) => { const h = v ** 2.4, a = u * TAU; out.set(len * mid + Math.cos(a) * len * lerp(l0, l1, h), lerp(foot, top - (kind === 'leaf' ? 0.2 * up * Math.max(0, Math.cos(a)) - 0.012 * Math.abs(Math.sin(a)) : 0), v) + 0.004 * wob(u * 9, v * 4, 8) * (1 - v), Math.sin(a) * lerp(chest * 0.55, z1, h)); }, true, (ink, u, v, o) => { ink.bone = inBody(o); ink.colour.lerp(membrane, 0.4 * Math.max(0, Math.sin(v * 22)) * (1 - v)).lerp(leaf, 0.8 * ease(0.6, 1, v)).multiplyScalar(0.72 + 0.2 * Math.sin(u * TAU * 13) * v); });
     }
   };
 
