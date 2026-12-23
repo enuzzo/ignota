@@ -254,6 +254,8 @@ interface Foot {
   /** Direction of the tarsus over the ground (x, z), and its slope. */
   hx: number; hz: number; fx: number; fz: number;
   tilt: number; tiltFrom: number;
+  /** How far the foot leans to the side, with the ground: now, and where it is going. */
+  cant: number; cantTo: number;
   /** Bends of the three parts of the tarsus over the ground. */
   roll: [number, number, number];
   /** 1: stands. Below it: how far the step has gone. */
@@ -297,7 +299,7 @@ export class Walk {
   constructor(readonly plans: LegPlan[], private first: number, private stand: number, private swing: number, private sole: number, private chance: (i: number) => number) {
     this.stride = Math.min(...plans.map((p) => Math.min(0.165 * p.out, Math.tan(p.sweep * 0.8) * p.out)));
     this.pivot = 0.7 * plans.reduce((s, p) => s + p.hip.x, 0) / plans.length;
-    this.feet = plans.map((plan) => ({ plan, claw: V(0, 0, 0), from: V(0, 0, 0), to: V(0, 0, 0), hx: 1, hz: 0, fx: 1, fz: 0, tilt: 0, tiltFrom: 0, roll: [0.4, 0.2, 0.06], step: 1, since: 9, high: 0, dx: 0, dz: 0, lx: 0, lz: 0, raise: 0, busy: 0, aim: 0 }));
+    this.feet = plans.map((plan) => ({ plan, claw: V(0, 0, 0), from: V(0, 0, 0), to: V(0, 0, 0), hx: 1, hz: 0, fx: 1, fz: 0, tilt: 0, tiltFrom: 0, cant: 0, cantTo: 0, roll: [0.4, 0.2, 0.06], step: 1, since: 9, high: 0, dx: 0, dz: 0, lx: 0, lz: 0, raise: 0, busy: 0, aim: 0 }));
     this.gauge = { legs: this.feet.map((f, i) => ({ first: first + i * LEG_BONES, joints: LEG_BONES, standing: true, tip: f.claw, limits: LIMITS, gap: 0 })) };
   }
 
@@ -312,7 +314,7 @@ export class Walk {
     this.feet.forEach((f, i) => {
       const hx = this.home(f.plan) + this.stride * 0.8 * (2 * this.chance(i) - 1), hz = this.homeZ(f.plan);
       f.claw.set(this.px + c * hx - s * hz, 0, this.pz + s * hx + c * hz);
-      this.head(f);
+      this.head(f); f.cant = f.cantTo;
       f.claw.y = this.tread(f, f.claw);
       f.fx = f.hx; f.fz = f.hz; f.tiltFrom = f.tilt;
       f.since = 1 + this.chance(i + 20);
@@ -328,14 +330,17 @@ export class Walk {
     const to = f.step < 1 ? f.to : f.claw, dx = to.x - hx, dz = to.z - hz, d = Math.hypot(dx, dz) || 1;
     f.hx = dx / d; f.hz = dz / d;
     const T = f.plan.tarsus;
+    const e = this.sole * 2;
+    f.cantTo = Math.max(-0.6, Math.min(0.6, Math.atan2(groundAt(to.x - f.hz * e, to.z + f.hx * e) - groundAt(to.x + f.hz * e, to.z - f.hx * e), 2 * e)));
     f.tilt = Math.max(-0.7, Math.min(0.7, Math.atan2(groundAt(to.x, to.z) - groundAt(to.x - f.hx * T, to.z - f.hz * T), T)));
   }
 
   /** Height of the claw at a place: its hooks reach a little ahead, and to both sides. */
   private tread(f: Foot, at: Vector3): number {
     const d = this.sole * 2.6, ax = at.x + f.hx * d, az = at.z + f.hz * d, sx = -f.hz * d * 0.8, sz = f.hx * d * 0.8;
-    const here = groundAt(at.x, at.z);
-    return here + 0.55 * Math.max(0, 0.5 * (groundAt(ax + sx, az + sz) + groundAt(ax - sx, az - sz)) - here) + this.sole;
+    const here = groundAt(at.x, at.z), T = f.plan.tarsus, hump = groundAt(at.x - f.hx * T * 0.45, at.z - f.hz * T * 0.45) - lerp(here, groundAt(at.x - f.hx * T, at.z - f.hz * T), 0.45);
+    // A hump under the sole lifts all of it.
+    return here + Math.min(0.02, Math.max(0, hump)) + 0.55 * Math.max(0, 0.5 * (groundAt(ax + sx, az + sz) + groundAt(ax - sx, az - sz)) - here) + this.sole;
   }
 
   /** Whether another leg may lift beside this one. */
@@ -420,7 +425,7 @@ export class Walk {
     let left = 0, right = 0, front = 0, back = 0, low = 0, held = 0;
     for (let i = 0; i < feet.length; i++) {
       const f = feet[i], p = f.plan;
-      f.raise = toward(f.raise, f.busy > 0 && will.busy === i ? RAISE : 0, h * still, 0.16);
+      f.raise = f.busy > 0 && will.busy === i ? toward(f.raise, RAISE, h * still, 0.1) : toward(f.raise, 0, h * still, 0.3);
       if (f.busy > 0) this.busy(f, i, will, h);
       else if (f.step < 1) this.fly(f, h * still, v, w, c, s, span);
       else {
@@ -507,7 +512,7 @@ export class Walk {
     this.head(f);
     const ax = f.hx, az = f.hz, tilt = f.tilt, k = ease(0.13, 0.8, q);
     f.hx = lerp(f.fx, ax, k); f.hz = lerp(f.fz, az, k); const u = Math.hypot(f.hx, f.hz) || 1; f.hx /= u; f.hz /= u;
-    f.tilt = lerp(f.tiltFrom, tilt, k);
+    f.tilt = lerp(f.tiltFrom, tilt, k); f.cant = toward(f.cant, f.cantTo, h, 0.09);
     // Heel first off the ground, claw first on it.
     for (let j = 0; j < 3; j++) f.roll[j] = toward(f.roll[j], lerp([0.42, 0.2, 0.06][j], [1.05, 0.85, 0.7][j], ease(j * 0.05, 0.24 + j * 0.05, q) * (1 - ease(0.66 + j * 0.03, 0.97, q))), h, 0.035);
     if (f.step >= 1) { f.since = 0; f.claw.copy(f.to); }
@@ -520,10 +525,12 @@ export class Walk {
     const c = Math.cos(this.yaw), s = Math.sin(this.yaw), q = f.busy, t = will.busyAt, m = ease(0.12, 1, q);
     a.set(this.px + c * t.x - s * t.z, this.y + t.y, this.pz + s * t.x + c * t.z);
     f.claw.lerpVectors(f.from, a, m);
-    f.claw.y += 0.05 * Math.sin(Math.PI * m);
+    // Up and out on the way, so that the leg never folds upon itself.
+    const bow = Math.sin(Math.PI * m), wide = 0.2 * f.plan.out * bow;
+    f.claw.x += f.fx * wide; f.claw.z += f.fz * wide; f.claw.y += 0.05 * bow;
     const hx = this.px + c * f.plan.hip.x - s * f.plan.hip.z, hz = this.pz + s * f.plan.hip.x + c * f.plan.hip.z, dx = f.claw.x - hx, dz = f.claw.z - hz, d = Math.hypot(dx, dz) || 1;
     f.hx = lerp(f.fx, dx / d, m); f.hz = lerp(f.fz, dz / d, m); const u = Math.hypot(f.hx, f.hz) || 1; f.hx /= u; f.hz /= u;
-    f.tilt = toward(f.tilt, 0, h, 0.2);
+    f.tilt = toward(f.tilt, 0, h, 0.2); f.cant = toward(f.cant, 0, h, 0.2);
     for (let j = 0; j < 3; j++) f.roll[j] = toward(f.roll[j], [0.75, 0.55, 0.5][j], h, 0.09);
     f.to.copy(f.claw);
   }
@@ -556,12 +563,13 @@ export class Walk {
       a.copy(b).addScaledVector(out, kx).addScaledVector(Y, ky);
       this.part(n + 2, a, low, p.coxa + A);
       // The tarsus lies in the world, not in the plane of the leg: it stays where it was put.
-      z.set(-f.hz, 0, f.hx);
       a.copy(ankle);
       let gone = p.coxa + A + B;
       for (let j = 0; j < 3; j++) {
         const q = f.roll[j] - f.tilt, cos = Math.cos(q), sin = Math.sin(q), l = PARTS[j] * p.tarsus;
-        x.set(f.hx * cos, -sin, f.hz * cos); y.set(f.hx * sin, cos, f.hz * sin);
+        x.set(f.hx * cos, -sin, f.hz * cos); y.set(f.hx * sin, cos, f.hz * sin); z.set(-f.hz, 0, f.hx);
+        const cc = Math.cos(f.cant), cs = Math.sin(f.cant);
+        out.copy(y); y.multiplyScalar(cc).addScaledVector(z, -cs); z.multiplyScalar(cc).addScaledVector(out, cs);
         bone(n + 3 + j, a, x, y, z, rest.set(gone, 0, 0));
         a.addScaledVector(x, l); gone += l;
       }

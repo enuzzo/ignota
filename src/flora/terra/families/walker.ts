@@ -44,9 +44,9 @@ export const walker: Builder = (s) => {
 
   // The thorax, where the legs are born: short, in front, as in every insect. The rest of the body hangs behind it.
   const chest = kind === 'seed' ? wide * 0.8 : kind === 'moss' ? wide * 0.62 : Math.max(kind === 'twig' ? wide * 1.2 : 0.036, thin * 2.5), belly = kind === 'moss' ? -0.055 : 0;
-  const [t0, t1] = { leaf: [0.075, 0.075 + 0.13 * (rows - 1)], twig: [0.06, 0.06 + 0.14 * (rows - 1)], moss: [0.07, 0.07 + 0.145 * (rows - 1)], flower: [0.085, 0.085 + 0.125 * (rows - 1)], seed: [0.24, 0.76] }[kind];
+  const [t0, t1] = { leaf: [0.075, 0.075 + 0.13 * (rows - 1)], twig: [0.06, 0.06 + 0.14 * (rows - 1)], moss: [0.07, 0.07 + 0.145 * (rows - 1)], flower: [0.085, 0.085 + 0.125 * (rows - 1)], seed: [0.24, 0.72] }[kind];
   const stand = H + belly, bloom = chest * 1.1;
-  const spread = rows === 3 ? [0.76, -0.02, kind === 'moss' ? -0.74 : -0.88] : [0.9, 0.32, -0.32, kind === 'moss' ? -0.86 : -1.02], sweep = rows === 3 ? 0.36 : 0.27;
+  const spread = rows === 3 ? [0.76, -0.02, -0.76] : [0.9, 0.31, -0.3, -0.87], sweep = rows === 3 ? 0.36 : 0.27;
 
   const trunk = (w: Weave, r: number, tone = leg) => { w.set({ colour: tone, layer: 'bark', repeat: 0.2, grain: 0.9, gloss: 0.3, thick: 0.04, worn: 0 }); w.tube([V(len * 0.5, 0, 0), V(len * 0.15, 0.012, 0), V(-len * 0.2, 0, 0), V(-len * 0.5, 0.01, 0)], (t) => r * (0.7 + 0.5 * Math.sin(Math.PI * clamp01(0.1 + 0.8 * t))) * (1 + 0.22 * Math.exp(-(((t - 0.09) * 30) ** 2)) - 0.2 * Math.exp(-(((t - 0.17) * 30) ** 2))), { rows: 60, radial: 14, lump: (u, t) => (kind === 'twig' ? 0.16 * wob(u * 7, t * 30, 3) + 0.25 * Math.exp(-((((t * 6) % 1) - 0.5) ** 2) * 60) : 0), dye: (ink, _u, _v, o) => { ink.bone = inBody(o); } }); };
 
