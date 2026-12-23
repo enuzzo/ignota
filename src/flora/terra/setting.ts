@@ -221,7 +221,7 @@ class Kit {
         (ink, _u, v) => { if (v < 0.6) ink.colour.multiplyScalar(0.62 + 0.25 * Math.sin(v * 25) + 0.5 * ease(0.45, 0.6, v)); });
     }
     // Moss along the top, in cushions: the carpet's own shoots, rooted in the bark.
-    const n = Math.round(620 * (o.moss ?? 0) * Math.min(1.4, L * r * 1.4));
+    const n = Math.round(460 * (o.moss ?? 0) * Math.min(1.4, L * r * 1.4));
     for (let i = 0; i < n; i++) {
       const t = s.u('e.mossT', i + k * 5000), a = 1.25 * s.s('e.mossA', i + k * 5000), full = 0.8 * wob(t * L * 3.2, a * 2.2, k + 1) + 0.62 - 0.4 * Math.abs(a);
       if (full < 0.12) continue;

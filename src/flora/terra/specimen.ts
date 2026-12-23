@@ -65,7 +65,7 @@ export function buildSpecimen(genome: Genome, family: LandFamily, builder: Build
   if (place.carpet.shoots !== undefined && species.carpet?.shoots === undefined) options.shoots = place.carpet.shoots * 2;
   // What grows under an animal is the place's to say, not the animal's: no moss on a dry pan.
   if (species.animate) {
-    options.shoots = place.carpet.shoots ?? 5000;
+    options.shoots = Math.min(5000, place.carpet.shoots ?? 5000);
     if (!options.shoots) options.setae = 0;
   }
   layGround(options, unitAt(seed.key, 0, 200) * 20);
