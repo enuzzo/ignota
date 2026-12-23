@@ -1,7 +1,8 @@
 import { CatmullRomCurve3, DoubleSide, Float32BufferAttribute, Mesh, MeshBasicNodeMaterial, Vector3 } from 'three/webgpu';
-import { attribute, mix, normalWorld, normalize, positionWorld, smoothstep, vec2, vec3 } from 'three/tsl';
+import { attribute, cameraPosition, mix, normalWorld, normalize, positionWorld, smoothstep, vec2, vec3 } from 'three/tsl';
 import { unitAt } from '../../genome/hash';
 import type { N } from '../../tsl';
+import { post } from '../../render/pipeline';
 import { illuminate, seconds } from '../light';
 import { crag } from '../nature/crag';
 import { daylight, grain } from '../nature/daylight';
@@ -26,6 +27,8 @@ export interface Look {
   /** Light of its own in the fractures. */
   seam?: RGB;
   sea?: boolean;
+  /** A lamp beside the lens, for rock no daylight reaches. It comes up only as the picture gets close. */
+  torch?: number;
 }
 
 /** x, y, z, radius */
@@ -170,7 +173,7 @@ export class Rock {
   }
 }
 
-function skin({ dark, pale, relief = 'crag', scale = 0.64, bump = 2.7, vein, film, crust, seam, sea }: Look, overhead: boolean) {
+function skin({ dark, pale, relief = 'crag', scale = 0.64, bump = 2.7, vein, film, crust, seam, sea, torch }: Look, overhead: boolean) {
   const mat = new MeshBasicNodeMaterial({ side: DoubleSide });
   const p: N = positionWorld, flat: N = normalWorld, a: N = attribute('traits', 'vec4'), site: N = attribute('site', 'vec2');
   const axes = flat.abs().pow(5), share = axes.div(axes.x.add(axes.y).add(axes.z));
@@ -184,9 +187,12 @@ function skin({ dark, pale, relief = 'crag', scale = 0.64, bump = 2.7, vein, fil
     above.a.sub(0.5).mul(share.y).add(flank.b.sub(0.5).mul(share.x))
   );
   const wide = grain(q.xy.add(q.zx.mul(0.6)).mul(0.31)), fine: N = grain(q.xy.mul(2.3)).mul(share.z).add(grain(q.zy.mul(2.3)).mul(share.x)).add(grain(q.xz.mul(2.3)).mul(share.y));
-  const n: N = normalize(flat.add(cut.mul(bump)).add(vec3(fine.b.sub(0.5), fine.a.sub(0.5), wide.b.sub(0.5)).mul(0.36)));
+  // The grain of the stone itself comes up as the picture gets close: over a whole stone its tile would show.
+  const close = (post.macro as N).pow(1.5);
+  const near = (uv: N): N => grain(uv.mul(11.7)), tiny: N = near(q.xy).mul(share.z).add(near(q.zy).mul(share.x)).add(near(q.xz).mul(share.y));
+  const n: N = normalize(flat.add(cut.mul(bump)).add(vec3(fine.b.sub(0.5), fine.a.sub(0.5), wide.b.sub(0.5)).mul(0.36)).add(vec3(tiny.b.sub(0.5), tiny.a.sub(0.5), tiny.b.sub(tiny.a)).mul(close.mul(1.15))));
   let colour: N = mix(vec3(...dark), vec3(...pale), smoothstep(0.28, 0.72, wide.g.mul(0.6).add(fine.r.mul(0.4))));
-  colour = colour.mul(smoothstep(0.02, 0.62, carved.r).mul(0.8).add(0.42)).mul(fine.r.mul(0.7).add(0.65)).mul(a.z.clamp(0.4, 1.3));
+  colour = colour.mul(smoothstep(0.02, 0.62, carved.r).mul(0.8).add(0.42)).mul(fine.r.mul(0.7).add(0.65)).mul(tiny.r.sub(0.5).mul(2.8).clamp(-0.6, 0.2).mul(close).add(1)).mul(a.z.clamp(0.4, 1.3));
   if (vein) colour = mix(colour, vec3(...vein), smoothstep(0.12, 0.5, carved.g).mul(0.85));
   if (crust) colour = mix(colour, mix(vec3(...crust[0]), vec3(...crust[0]).mul(vec3(0.95, 0.55, 1.5)), smoothstep(0.42, 0.6, wide.b)).mul(fine.g.mul(1.1).add(0.45)).mul(carved.r.mul(0.7).add(0.5)), smoothstep(0.62 - 0.4 * crust[1], 0.72 - 0.34 * crust[1], wide.r.mul(0.58).add(fine.g.mul(0.42))).mul(0.9));
   // Algae and young moss keep to the crannies first, then close over the faces that look up.
@@ -198,6 +204,10 @@ function skin({ dark, pale, relief = 'crag', scale = 0.64, bump = 2.7, vein, fil
   else {
     const incidence = n.dot(vec3(-0.48, 0.816, 0.322)).mul(0.93).add(0.07).max(0).pow(1.15);
     mat.colorNode = daylight(colour.mul(contact), shade, incidence);
+  }
+  if (torch) {
+    const facing = n.dot((cameraPosition as N).sub(p).normalize()).max(0);
+    mat.colorNode = (mat.colorNode as N).add(colour.mul(facing.mul(0.85).add(0.15)).mul((post.macro as N).mul(torch)));
   }
   if (seam) {
     const pulse = p.x.mul(1.3).add(p.y.mul(1.7)).sub((seconds as N).mul(0.5)).sin().mul(0.25).add(0.75);
