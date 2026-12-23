@@ -1,4 +1,4 @@
-import { Group, Mesh, Quaternion, Vector3, type Material, type PerspectiveCamera } from 'three/webgpu';
+import { Group, Matrix4, Mesh, Quaternion, Vector3, type Material, type PerspectiveCamera } from 'three/webgpu';
 import { unitAt } from '../../genome/hash';
 import type { Genome } from '../../genome/genome';
 import { Arms } from '../../motion/arms';
@@ -22,9 +22,11 @@ export interface Living {
   arms?: Arms;
 }
 
+/** Strokes that flow into one another: a longer push, no wait, and each arm behind its neighbour, tip behind root. */
+const trailing = { power: 0.44, back: 0.5, lag: 0.3, lead: 0.17 };
 const axis = new Vector3(), up = new Vector3(0, 1, 0);
 
-export function living(cast: Cast, size: number, key: number, material: Material, share = 1): Living {
+export function living(cast: Cast, size: number, key: number, material: Material, share = 1, soft = false): Living {
   const group = new Group(), mesh = new Mesh(cast.levels[1], material), pose = new Pose();
   const { plan, genome } = cast, { bell: bells, arms: oars, coil } = plan.motion ?? {};
   // The group is what the lens follows: its middle is the animal's, its scale the animal's length.
@@ -45,7 +47,7 @@ export function living(cast: Cast, size: number, key: number, material: Material
   // A beat of its own for each animal, or a cloud of siblings would pulse as one. The rate goes
   // with the width of the bell in this tank (a unit is a decimetre): the young beat faster.
   const cm = (20 * (bells?.radius ?? 0) * size) / cast.size;
-  const bell = bells && new Bell({ ...bells, cm, seed: key }), arms = oars && new Arms({ ...oars, seed: key });
+  const bell = bells && new Bell({ ...bells, cm, seed: key }), arms = oars && new Arms({ ...oars, ...(soft && trailing), seed: key });
   if (bell) {
     pose.bell = 1;
     pose.bellShape.copy(bell.shape);
@@ -79,7 +81,7 @@ export function resolve(animals: Living[], camera: PerspectiveCamera, tier: Tier
   }
 }
 
-export type Way = 'bell' | 'chain' | 'feather' | 'shell' | 'oar';
+export type Way = 'bell' | 'chain' | 'feather' | 'shell' | 'oar' | 'slug';
 export interface Drifter extends Living {
   way: Way;
   velocity: Vector3;
@@ -92,6 +94,8 @@ export interface Drifter extends Living {
   carried: boolean;
   /** How far it strays from its station. */
   roam: number;
+  /** How far it goes up and down there. */
+  rise: number;
   /** Its mean speed. Most of it is spent against its own weight, so it never climbs out of its station. */
   coast: number;
   /** Food it smells: where, and how much it wants it (0 to 1). */
@@ -107,14 +111,60 @@ export type Current = (x: number, y: number, z: number, out: Vector3) => Vector3
 const flow = new Vector3(), wish = new Vector3(), side = new Vector3(), post = new Vector3(), aim = new Quaternion(), roll = new Quaternion(), toward = { x: 0, z: 0 };
 const half = new Vector3(5.7, 2.35, 2.1);
 
-export function drifter(body: Living, way: Way, key: number, at: Vector3, carried = false, roam = 0.7): Drifter {
+export function drifter(body: Living, way: Way, key: number, at: Vector3, carried = false, roam = 0.7, rise = roam * 0.4): Drifter {
   const r = (i: number) => unitAt(key, i);
-  const heading = way === 'shell' || way === 'oar' ? new Vector3(r(2) < 0.5 ? -1 : 1, 0, 0.4 * (r(3) - 0.5)).normalize() : new Vector3(r(2) - 0.5, 1.5, 0.6 * (r(3) - 0.5)).normalize();
+  const heading = way === 'shell' || way === 'oar' || way === 'slug' ? new Vector3(r(2) < 0.5 ? -1 : 1, 0, 0.4 * (r(3) - 0.5)).normalize() : new Vector3(r(2) - 0.5, 1.5, 0.6 * (r(3) - 0.5)).normalize();
   body.group.position.copy(at);
-  return { ...body, way, velocity: new Vector3(), heading, turn: 2 * PI * r(4), clock: r(5), key, home: at.clone(), carried, roam, coast: 0, lure: at.clone(), appetite: 0 };
+  return { ...body, way, velocity: new Vector3(), heading, turn: 2 * PI * r(4), clock: r(5), key, home: at.clone(), carried, roam, rise, coast: 0, lure: at.clone(), appetite: 0 };
 }
 
-export function advance(swarm: Drifter[], dt: number, time: number, current: Current, gap?: (x: number, y: number, z: number, r: number) => number) {
+const local = new Matrix4(), world = new Matrix4(), ahead = new Vector3(), over = new Vector3(), across = new Vector3();
+{
+  // How the studio lays a sea slug down: head towards the lens by a little, back rolled to it (plans/swimmers.ts, `lie`).
+  const yaw = 0.31, tilt = 0.9;
+  ahead.set(cos(yaw), 0, sin(yaw));
+  over.set(-sin(yaw) * sin(tilt), cos(tilt), cos(yaw) * sin(tilt)).normalize();
+  local.makeBasis(ahead, over, across.crossVectors(ahead, over)).transpose();
+}
+/** Share of its time a sea slug spends off the ground, as an eased 0 to 1. */
+const aloft = (t: number) => {
+  const c = t - Math.floor(t), s = (x: number) => (x = max(0, min(1, x))) * x * (3 - 2 * x);
+  return s((c - 0.5) / 0.2) * s((1 - c) / 0.2);
+};
+
+/** A sea slug glides over sand and stone on its foot. Now and then it lets go and swims, all mantle, then comes down. */
+function creep(a: Drifter, step: number, time: number, ground: (x: number, z: number) => number) {
+  const { group, velocity: v, heading: h, key } = a, p = group.position, size = group.scale.x, phase = 6.28 * unitAt(key, 6), reach = 0.3 * size;
+  const flight = a.rise * aloft(time / 150 + unitAt(key, 8)) * (1 - 0.8 * a.appetite);
+  // Round and round a long loop of its own, unless it smells food.
+  post.set(a.home.x + a.roam * sin(time * 0.034 + phase), 0, a.home.z + 0.3 * sin(time * 0.068 + 2 * phase + 0.6)).lerp(a.lure, a.appetite);
+  side.set(post.x - p.x, 0, post.z - p.z);
+  const far = side.length(), pace = 0.13 * min(1, far / (0.4 * size));
+  side.normalize();
+  // It turns in a curve, never on the spot.
+  const wants = max(-0.35, min(0.35, Math.atan2(h.x * side.z - h.z * side.x, h.x * side.x + h.z * side.z))) * min(1, far / (0.3 * size));
+  a.turn += (wants - a.turn) * (1 - exp(-step / 1.5));
+  h.set(h.x * cos(a.turn * step) - h.z * sin(a.turn * step), 0, h.x * sin(a.turn * step) + h.z * cos(a.turn * step)).normalize();
+  const ease = 1 - exp(-step / 1.4);
+  v.x += (h.x * pace - v.x) * ease;
+  v.z += (h.z * pace - v.z) * ease;
+  p.x = max(-5.2, min(5.2, p.x + v.x * step));
+  p.z = max(-1.9, min(2.12 - 0.2 * size, p.z + v.z * step));
+  // The foot rests on what its whole length covers, not on each grain.
+  const head = ground(p.x + h.x * reach, p.z + h.z * reach), tail = ground(p.x - h.x * reach, p.z - h.z * reach), front = ground(p.x, p.z + reach), rear = ground(p.x, p.z - reach);
+  const floor = max((head + tail) / 2, (front + rear) / 2, ground(p.x, p.z)) + 0.13 * size + flight;
+  const before = p.y;
+  p.y = step ? p.y + (floor - p.y) * (1 - exp(-step / 0.9)) : floor;
+  const free = min(1, flight / 0.5), climb = step ? (p.y - before) / step : 0;
+  ahead.set(h.x, max(-0.6, min(0.6, ((head - tail) / (2 * reach)) * (1 - free) + climb * 2.5 * free)), h.z).normalize();
+  // Its back leans to the glass, whichever way it goes, and rolls slowly while it swims.
+  over.set(0.16 * free * sin(time * 0.5 + phase), 1, 0.55 + 0.45 * free + ((rear - front) / (2 * reach)) * 0.6 * (1 - free) + 0.2 * free * sin(time * 0.37));
+  over.addScaledVector(ahead, -over.dot(ahead)).normalize();
+  aim.setFromRotationMatrix(world.makeBasis(ahead, over, across.crossVectors(ahead, over)).multiply(local));
+  group.quaternion.slerp(aim, step ? 1 - exp(-step / 0.8) : 1);
+}
+
+export function advance(swarm: Drifter[], dt: number, time: number, current: Current, gap?: (x: number, y: number, z: number, r: number) => number, ground?: (x: number, z: number) => number) {
   const step = min(dt, 0.05);
   for (const a of swarm) {
     if (!a.group.visible) continue;
@@ -122,6 +172,10 @@ export function advance(swarm: Drifter[], dt: number, time: number, current: Cur
     const r = (i: number) => unitAt(key, i), phase = 6.28 * r(6);
     current(p.x, p.y, p.z, flow);
     pose.time += step;
+    if (a.way === 'slug') {
+      creep(a, step, time, ground!);
+      continue;
+    }
     let thrust = 0, travel = 0;
     if (a.way === 'chain') {
       const cadence = (0.2 + 0.28 * move.rate) * min(1.1, (4 / cast.size) ** 0.5) * (1 + 0.16 * sin(time * 0.41 + phase));
@@ -131,9 +185,10 @@ export function advance(swarm: Drifter[], dt: number, time: number, current: Cur
       pose.pulse.set(a.clock, 0.1, 0.55, 0.84);
       thrust = drive * 0.1 * (0.55 + 0.45 * move.vigor) * min(1, 0.45 + 0.4 * size);
     } else if (a.way === 'shell') {
-      a.clock += step * 0.42;
+      a.clock += step * 0.36;
       const c = a.clock % 1;
-      thrust = c < 0.3 ? 0.42 * sin((c / 0.3) * PI) : 0;
+      // A long breath out that swells and dies away, then a glide.
+      thrust = c < 0.62 ? 0.27 * sin((c / 0.62) * PI) ** 2 : 0;
     } else if (a.way === 'oar') {
       a.clock += step * (0.7 + 0.5 * move.rate);
       pose.stroke.set(a.clock * 2 * PI, cast.size * 0.022, 0.7, 4.4);
@@ -145,7 +200,7 @@ export function advance(swarm: Drifter[], dt: number, time: number, current: Cur
       // Round the drum once in about two and a half minutes, each on a track of its own.
       const rx = max(1.2, hypot(a.home.x - 0.4, a.home.y * 1.9)), angle = Math.atan2(a.home.y * 1.9, a.home.x - 0.4) - time * 0.042;
       post.set(0.4 + min(4.7, rx) * cos(angle), min(1.95, rx * 0.52) * sin(angle) - 0.2, a.home.z);
-    } else post.set(a.home.x + a.roam * sin(time * 0.031 + phase), a.home.y + a.roam * 0.4 * sin(time * 0.043 + phase * 1.7), a.home.z);
+    } else post.set(a.home.x + a.roam * sin(time * 0.031 + phase), a.home.y + a.rise * sin(time * 0.043 + phase * 1.7), a.home.z);
     // Food changes where it wants to be, never how it moves.
     const lured = a.appetite;
     post.lerp(a.lure, lured);

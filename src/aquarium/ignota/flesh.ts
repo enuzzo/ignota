@@ -1,5 +1,5 @@
 import { Color, DoubleSide, FrontSide, MeshBasicNodeMaterial, Vector3, Vector4, type Object3D } from 'three/webgpu';
-import { Fn, attribute, cameraPosition, float, max, mix, modelWorldMatrix, normalize, positionGeometry, positionWorld, sin, smoothstep, uniform, varying, vec2, vec4 } from 'three/tsl';
+import { Fn, attribute, step, cameraPosition, float, max, mix, modelWorldMatrix, normalize, positionGeometry, positionWorld, sin, smoothstep, uniform, varying, vec2, vec4 } from 'three/tsl';
 import { bodyPoint, sway } from '../../motion/sway';
 import type { N } from '../../tsl';
 import { lamp } from '../light';
@@ -17,6 +17,8 @@ export class Pose {
   /** How far it has drawn in, how much its tentacles can, and where it was touched (its own space). */
   retract = 0;
   fold = 0;
+  /** The same for the tentacles furthest from the touch: they follow the first ones, so a crown closes as a wave. */
+  late = 0;
   readonly tapPoint = new Vector3(0, 99, 0);
   rate = 0.9;
   clear = 0;
@@ -58,7 +60,7 @@ function personal<T>(slot: unknown, read: (pose: Pose) => T) {
     return pose && read(pose);
   });
 }
-const rate = uniform(0.9), clear = uniform(0), wave = uniform(0), glow = uniform(new Color()), prey = uniform(new Vector4(0, 99, 0, 0)), grasp = uniform(1), crown = uniform(1e6), neck = uniform(1);
+const rate = uniform(0.9), clear = uniform(0), wave = uniform(0), glow = uniform(new Color()), prey = uniform(new Vector4(0, 99, 0, 0)), grasp = uniform(1), crown = uniform(1e6), neck = uniform(1), late = uniform(0);
 let bound = false;
 function bind() {
   if (bound) return;
@@ -90,6 +92,7 @@ function bind() {
   personal(grasp, (p) => p.grasp);
   personal(crown, (p) => p.crown);
   personal(neck, (p) => p.neck);
+  personal(late, (p) => p.late);
 }
 
 /** Light that falls on a surface: (base colour, world normal, how much crosses it) to radiance. */
@@ -104,7 +107,10 @@ export function flesh(light: Lighting, see: boolean, swarm = false) {
   if (!swarm) m.positionNode = Fn(() => {
     const now = (sway.time as N).mul(rate).add(flex.w);
     const own = (flex.xyz as N).mul(sin(now).mul(0.85).add(sin(now.mul(0.53).add(1.7)).mul(0.25)));
-    const p = bodyPoint((positionGeometry as N).add(own), place.x, attribute('centre', 'vec3'), place.y).toVar() as N;
+    const root = attribute('centre', 'vec3') as N, p = bodyPoint((positionGeometry as N).add(own), place.x, root, place.y).toVar() as N;
+    // `bodyPoint` draws every tentacle in at once. Here those far from the touch come later.
+    const far = smoothstep(0.2, 2.4, root.sub(sway.tapPoint).length()) as N;
+    p.addAssign((positionGeometry as N).sub(root).mul((sway.fold as N).mul((sway.retract as N).sub(late)).mul(far).mul(far.mul(-0.35).add(1)).mul(step(place.x, 0))));
     // Soft parts close round a particle: the nearer, the more. Shells and feet stay where they are.
     const way = (prey as N).xyz.sub(p), near = way.dot(way).div((grasp as N).mul(grasp)).negate().exp();
     return p.add(way.mul(near).mul((prey as N).w).mul(max(place.y.clamp(0, 1), (positionGeometry as N).y.sub(crown).div(neck).clamp(0, 1)) as N).mul(float(1).sub(matter.y.mul(0.8))));

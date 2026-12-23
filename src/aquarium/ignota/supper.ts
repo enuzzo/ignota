@@ -19,13 +19,15 @@ function net(cast: Cast): Float32Array {
   const known = nets.get(cast);
   if (known) return known;
   const g = cast.levels[1], index = g.index!, place = g.getAttribute('place') as InterleavedBufferAttribute, position = g.getAttribute('position'), centre = g.getAttribute('centre');
-  const matter = g.getAttribute('matter') as BufferAttribute, rooted = cast.plan.mode === 'rooted', armed = !!cast.plan.motion?.arms || cast.plan.family?.startsWith('crinoid');
+  const matter = g.getAttribute('matter') as BufferAttribute, rooted = cast.plan.mode === 'rooted', slug = cast.plan.family === 'swimmer slug', armed = !!cast.plan.motion?.arms || cast.plan.family?.startsWith('crinoid');
   const bottom = g.boundingBox!.min.y, tall = cast.height, picked = new Set<number>(), good: number[] = [];
   for (let k = 0; k < index.count; k++) picked.add(index.getX(k));
   for (const i of picked) {
     const h = (position.getY(i) - bottom) / tall;
     // A colony eats with its crown, a crinoid with its arms. A swimmer never with its shell, a bell never with its back.
     if (rooted ? h < 0.45 : place.getY(i) < 0.25 || (!armed && matter.getY(i) > 0.35) || (cast.plan.motion?.bell && h > 0.78)) continue;
+    // A sea slug has a mouth, at the front.
+    if (slug && position.getX(i) - cast.pivot.x < 0.22 * cast.size) continue;
     good.push(i);
   }
   const n = min(MESH, good.length), out = new Float32Array(n * 6);
@@ -55,19 +57,31 @@ interface Guest {
   lean: number;
   /** 0 while it reaches, 1 once the crown closes over the catch. */
   grip: number;
+  /** How fast those two change, when they move as if through honey. */
+  leanBy: number;
+  gripBy: number;
   /** Seconds since the last catch. */
   since: number;
 }
 
-export function table(food: Food, colonies: Living[], drifters: Drifter[]) {
+/** `soft`: everything starts and ends slowly, as in a sea with all the time in the world (Thalassa). */
+export function table(food: Food, colonies: Living[], drifters: Drifter[], soft = false) {
   const guests: Guest[] = [...colonies, ...drifters].map((body, i) => {
     const size = body.group.scale.x, most = i < colonies.length ? ceil(3 + 7 * size) : ceil(2 + 3.5 * size);
-    return { body, swimmer: i >= colonies.length ? (body as Drifter) : undefined, key: 8101 + i, holds: [], room: most, most, aware: Infinity, look: 0, lean: 0, grip: 0, since: 99 };
+    return { body, swimmer: i >= colonies.length ? (body as Drifter) : undefined, key: 8101 + i, holds: [], room: most, most, aware: Infinity, look: 0, lean: 0, grip: 0, leanBy: 0, gripBy: 0, since: 99 };
   });
   // Worked out while the tank is built, never at the first pinch.
   for (const a of guests) net(a.body.cast);
   const held = new Set<Flake>(), p = new Vector3(), q = new Vector3();
   let time = 0, tick = 0, scent = -Infinity;
+
+  /** A step towards `want` in about `tau` seconds. Soft, it is a spring that never overshoots and never starts with a jerk. */
+  function settle(a: Guest, what: 'lean' | 'grip', want: number, tau: number, dt: number) {
+    if (!soft) return void (a[what] += (want - a[what]) * (1 - exp(-dt / tau)));
+    const w = 1.6 / tau, by = what === 'lean' ? 'leanBy' : 'gripBy', h = min(dt, 0.05);
+    a[by] += ((want - a[what]) * w * w - 2 * w * a[by]) * h;
+    a[what] = max(0, a[what] + a[by] * h);
+  }
 
   function near(a: Guest, f: Flake) {
     return hypot(f.position.x - a.body.group.position.x, f.position.y - a.body.group.position.y, f.position.z - a.body.group.position.z);
@@ -106,7 +120,7 @@ export function table(food: Food, colonies: Living[], drifters: Drifter[]) {
       for (const f of food.flakes) {
         if (f.state === SWALLOWED || f.state === FALLING || held.has(f)) continue;
         // The film is out of reach of a large body, and it does not graze the bed.
-        const y = f.position.y, cost = near(a, f) + 0.5 * unitAt(a.key, f.id) + (y < -2 ? 1.5 : 0) + (f === a.target ? -0.5 : 0)
+        const y = f.position.y, cost = near(a, f) + 0.5 * unitAt(a.key, f.id) + (s.way === 'slug' ? max(0, y + 1.4) * 3 : y < -2 ? 1.5 : 0) + (f === a.target ? -0.5 : 0)
           // It leaves to the others what they are already after.
           + (guests.some((b) => b !== a && b.target === f) ? 1.2 : 0);
         if (cost < best) (best = cost), (found = f);
@@ -119,7 +133,7 @@ export function table(food: Food, colonies: Living[], drifters: Drifter[]) {
     q.copy(a.target!.position);
     // A bell and a crinoid eat below themselves, the others with the head.
     if (s.way === 'bell') q.y += 0.3 * s.group.scale.x;
-    else if (s.way === 'shell' || s.way === 'oar') q.addScaledVector(s.heading, -0.4 * s.group.scale.x);
+    else if (s.way === 'shell' || s.way === 'oar' || s.way === 'slug') q.addScaledVector(s.heading, -0.4 * s.group.scale.x);
     if (s.appetite < 0.05) s.lure.copy(q);
     else s.lure.lerp(q, 1 - exp(-dt / 0.8));
   }
@@ -138,11 +152,11 @@ export function table(food: Food, colonies: Living[], drifters: Drifter[]) {
     }
     if (a.prey !== next && a.lean < 0.02) a.prey = next;
     const want = a.prey && a.prey === next && a.prey.state !== SWALLOWED ? (held.has(a.prey) ? 0.5 : 0.3) * (a.swimmer ? 1 : 1.4) : 0;
-    a.lean += (want - a.lean) * (1 - exp(-dt / (want > a.lean ? 0.9 : 0.8)));
+    settle(a, 'lean', want, want > a.lean ? 0.9 : 0.8, dt);
     if (a.prey && a.prey.state !== SWALLOWED && a.lean > 0.001) mesh.worldToLocal(p.copy(a.prey.position));
     else p.copy(pose.prey as unknown as Vector3);
     pose.prey.set(p.x, p.y, p.z, a.lean);
-    a.grip += ((a.prey && held.has(a.prey) ? 1 : 0) - a.grip) * (1 - exp(-dt / 1.1));
+    settle(a, 'grip', a.prey && held.has(a.prey) ? 1 : 0, 1.1, dt);
     // One held by its foot cannot go to its food: more of it bends over.
     pose.grasp = (a.swimmer ? min(0.34, 0.1 + 0.13 * group.scale.x) : min(0.6, 0.14 + 0.24 * group.scale.x) * (1 + 0.9 * a.grip)) / scale;
   }
@@ -181,7 +195,7 @@ export function table(food: Food, colonies: Living[], drifters: Drifter[]) {
         if (a.aware === Infinity && wet && food.open) {
           let d = Infinity;
           for (const f of food.flakes) if (f.state !== FALLING && f.state !== SWALLOWED) d = min(d, near(a, f));
-          if (d < Infinity) a.aware = max(time, scent) + 0.8 * d + 2.5 * unitAt(a.key, 1);
+          if (d < Infinity) a.aware = max(time, scent) + (0.8 * d + 2.5 * unitAt(a.key, 1)) * (soft ? 0.5 : 1);
         }
         if (a.swimmer) swim(a, dt);
         a.body.group.updateMatrixWorld(true);

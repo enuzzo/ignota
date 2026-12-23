@@ -67,7 +67,7 @@ Run `node tools/aquarium-plates.mjs http://localhost:4286/ --alien` against the 
 
 ## Thalassa and Galene
 
-The other two Ignota tanks hold the sea creatures of the studio, in `src/aquarium/ignota/`. Thalassa (`?aquarium&scape=reef&alien`) is the twin of the reef: colonies on dark basalt, crinoids adrift, ammonites and swimmers. Galene (`?aquarium&scape=galene&alien`) is a drum of open water without an aquascape, lit from the sides, where a slow wheel of current carries the small bells round a few large animals.
+The other two Ignota tanks hold the sea creatures of the studio, in `src/aquarium/ignota/`. Thalassa (`?aquarium&scape=reef&alien`) is the twin of the reef: colonies on dark basalt, crinoids adrift, ammonites and swimmers. Galene (`?aquarium&scape=galene&alien`) is a drum of open water without an aquascape, lit from the sides, where a slow wheel of current carries the small bells round a few large animals. The warm colours of Thalassa are two amber sea slugs on the ground and two golden crinoids that rise and sink between the bed and midwater.
 
 - `cast.ts` bakes a species once from its seed. Three levels of detail share one set of vertices.
 - `flesh.ts` lights and moves it. Each animal has a `Pose`, read through per-object uniforms, so one material serves all.

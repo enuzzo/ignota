@@ -3,6 +3,7 @@ import { unitAt } from '../../genome/hash';
 import type { Tier } from '../../render/pacer';
 import { rockHeight } from '../rocks';
 import { cast, type Cast } from './cast';
+import { lamp } from '../light';
 import { advance, drifter, living, resolve, type Current, type Drifter, type Living, type Way } from './drift';
 import { flesh, wear } from './flesh';
 import { ember, type Food } from '../feed';
@@ -15,7 +16,7 @@ type Colony = [seed: number, x: number, z: number, size: number, turn: number, s
 /** A rooted animal of a tank with ground of its own. Without `y` it stands on the highest rock at x, z. `up` turns it: hanging, or out of a wall. */
 export interface Settler { seed: number; x: number; z: number; size: number; y?: number; turn?: number; sink?: number; glow?: number; up?: [number, number, number] }
 /** seed, way, size, x, y, z, share of its own light */
-export type Swimmer = [seed: number, way: Way, size: number, x: number, y: number, z: number, glow: number];
+export type Swimmer = [seed: number, way: Way, size: number, x: number, y: number, z: number, glow: number, rise?: number];
 
 const reef: Colony[] = [
   // The left summit carries the eye: a hill of tubes in flower before a tower of glass.
@@ -44,6 +45,9 @@ const reefSwimmers: Swimmer[] = [
   [1001482, 'feather', 1.6, 0.75, 1.35, 0.5, 0.7], [1000088, 'shell', 1.05, -0.5, 0.75, 1.2, 0.1], [1004440, 'feather', 1.05, 4.4, 1.3, 0.3, 0.7],
   [1002043, 'shell', 0.85, 2.7, 0.9, 1.0, 0.2], [1002944, 'oar', 1.1, 1.9, 1.75, -0.2, 0.7], [1001482, 'feather', 0.62, -1.1, 1.75, -0.8, 0.7],
   [1004440, 'feather', 0.55, 2.2, 0.35, 0.7, 0.7], [1000496, 'oar', 0.9, -3.2, 1.95, 0.9, 0.3], [1002944, 'oar', 0.6, -4.9, 0.9, 0.8, 0.7],
+  // The warm ones, against all that blue: two sea slugs on the sand, two golden crinoids that go up and down.
+  [1030535, 'slug', 1.15, -1.9, 0, 1.62, 0.25, 1.5], [1016884, 'slug', 0.8, 2.3, 0, 1.68, 0.25, 0.9],
+  [1122998, 'feather', 1.15, 3.3, -0.35, 1.45, 0.5, 1.25], [1122998, 'feather', 0.6, -4.55, -0.6, 1.4, 0.5, 1.1],
 ];
 const drum: Swimmer[] = [
   // One animal as large as the water allows, one long chain far behind it, and a cloud of small bells.
@@ -105,8 +109,9 @@ export async function inhabit(realm: Realm, seed: number, company?: Company) {
     shade.push(g);
     return a;
   });
-  const drifters: Drifter[] = stock.map(([id, way, size, x, y, z, glow], i) => {
-    const c = library.get(id)!, a = drifter(living(c, size, seed + i * 31, skin(c), glow), way, seed + i * 31, new Vector3(x, y, z), realm === 'galene' && i > 3);
+  const calm = realm === 'thalassa';
+  const drifters: Drifter[] = stock.map(([id, way, size, x, y, z, glow, rise], i) => {
+    const c = library.get(id)!, a = drifter(living(c, size, seed + i * 31, skin(c), glow, calm), way, seed + i * 31, new Vector3(x, y, z), realm === 'galene' && i > 3, way === 'slug' ? 2.1 : undefined, rise);
     water.add(a.group);
     return a;
   });
@@ -132,15 +137,15 @@ export async function inhabit(realm: Realm, seed: number, company?: Company) {
     : (x, y, z, out) => out.set(0.05 * Math.sin(y * 1.1 + 0.4) + 0.02 * Math.sin(z * 2), 0.018 * Math.sin(x * 0.9), 0.03 * Math.cos(x * 0.8 + y));
 
   const matrix = new Matrix4(), at = new Vector3(), q = new Quaternion(), scale = new Vector3(), spin = new Vector3();
-  let time = 0, woken = 0;
-  const ray = new Raycaster(), finger = new Vector2(), felt = colonies.map(() => 99);
+  let time = 0, woken = 0, tempo = 0.6;
+  const ray = new Raycaster(), finger = new Vector2(), felt = colonies.map(() => 99), closing = colonies.map(() => 0);
   let last: Group | undefined, supper: ReturnType<typeof table> | undefined;
   return {
     garden, water, shade, colonies, drifters, current, birth, casts: library,
     /** What a flake comes to rest on. It passes among the branches, which may catch it. */
     ground: realm === 'galene' ? () => -2.69 : height,
     serve(food: Food) {
-      supper = table(food, colonies, drifters);
+      supper = table(food, colonies, drifters, calm);
       ember.value = realm === 'galene' ? 2.4 : 0.8;
     },
     feed: (x?: number, z?: number) => supper?.feed(x, z),
@@ -156,19 +161,29 @@ export async function inhabit(realm: Realm, seed: number, company?: Company) {
       colonies[i].mesh.worldToLocal(colonies[i].pose.tapPoint.copy(hit.point));
     },
     update(dt: number, count: number, tier: Tier, camera: PerspectiveCamera, gap?: (x: number, y: number, z: number, r: number) => number, touched?: Group) {
+      // Thalassa lives on a slower clock than the lamp and the food, and slower still when the light goes down.
+      const real = dt;
+      if (calm) {
+        const dark = Math.max(0, Math.min(1, (0.7 - lamp.value.y) / 0.49));
+        tempo += (0.6 - 0.22 * dark - tempo) * (1 - Math.exp(-dt));
+        dt *= tempo;
+      }
       time += dt;
       drifters.forEach((a, i) => (a.group.visible = i < count && !a.absent));
-      advance(drifters, dt, time, current, gap);
+      advance(drifters, dt, time, current, gap, height);
       supper?.update(dt);
       colonies.forEach((a, i) => {
         a.pose.time += dt;
         a.pose.wave = 1;
-        // In within a fifth of a second, out again over a few.
-        const shy = (felt[i] += dt) < 1.4;
-        // Round a mouthful it closes by half, at leisure.
+        const shy = (felt[i] += real) < 1.8;
+        // Round a mouthful it closes by half, at leisure. At a finger it closes whole, in about a second.
         const meal = shy ? undefined : supper?.closing(i), shut = !a.pose.fold ? 0 : shy ? 1 : meal ? 0.5 : 0;
         if (meal && a.pose.retract < 0.08) a.pose.tapPoint.copy(meal.from);
-        a.pose.retract += (shut - a.pose.retract) * (1 - Math.exp(-dt / (shy ? 0.18 : 1.6)));
+        // A spring that never overshoots: it leaves slowly and arrives slowly. The far tentacles follow the near ones.
+        const w = shy ? 4.5 : 0.75, h = Math.min(shy ? real : dt, 0.05);
+        closing[i] += ((shut - a.pose.retract) * w * w - 2 * w * closing[i]) * h;
+        a.pose.retract = Math.max(0, a.pose.retract + closing[i] * h);
+        a.pose.late += (a.pose.retract - a.pose.late) * (1 - Math.exp(-h / (shy ? 0.3 : 1.4)));
         a.pose.glow.copy(a.cast.accent).multiplyScalar((seats[i].glow ?? 0.6) * (1 + 2.2 * Math.min(1, felt[i] * 6) * Math.exp(-felt[i] * 0.7) + 0.9 * (supper?.joy(i) ?? 0)));
       });
       // An animal that is touched lights up, then forgets.

@@ -48,6 +48,8 @@ The same food, eaten another way (`src/aquarium/ignota/supper.ts`). Nobody strik
 4. The flake rests where it was caught, then travels to the root of the very tentacle that holds it, in 1.6 to 7.3 seconds. The specimen says where that is: every vertex carries the root of its organ.
 5. Tissue near a flake leans to it and closes round it, and the animal glows a little as it swallows. A colony cannot go to its food, so more of it bends: the crown closes over the catch, an anemone also draws in its tentacles by half, and both open again.
 
+Thalassa does all this in slow motion (owner, 2026-12-23: calmer, softer, floating). Its animals live on a clock of their own, at 0.6 of real time by day and 0.38 at night, while flakes and lamp keep real time. Leaning, closing and holding follow a spring that never overshoots, so they start and end slowly; the far tentacles of an anemone follow the near ones; the arms of a crinoid beat one behind the other, tip behind root. To still meet the food, they set out for it in half the time. The two sea slugs (`way: 'slug'`) glide over sand and stone, catch only with the front, and now and then swim. Galene keeps the first version.
+
 Food has a light of its own there, faint by day and clearer when the lamp goes down. With no food in the water nothing of this runs.
 
 ## Reuse
