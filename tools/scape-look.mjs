@@ -49,7 +49,7 @@ try {
           await wait(Number(value('settle', 5000)));
         } else {
           const close = spot.length ? spot.join(',') : value('close');
-          await page.goto(`${base}sketch.html?id=${name}&steps=${close ? 1e9 : value('steps', 260)}${flag('webgl') ? '&webgl' : ''}&light=${value('light', 0)}&distance=${value('distance', 42)}`);
+          await page.goto(`${base}sketch.html?id=${name}&steps=${close ? 1e9 : value('steps', 260)}${flag('webgl') ? '&webgl' : ''}&light=${value('light', 0)}&distance=${value('distance', 42)}${value('query', '')}`);
           await page.waitForFunction(() => window.__sketch, null, { timeout: 60000 });
           if (close) { await page.evaluate((c) => window.__sketch.view.examine(...c), close.split(',').map(Number)); await wait(5000); }
           else await page.waitForFunction(() => window.__sketch.steps < -4, null, { timeout: 40000 });

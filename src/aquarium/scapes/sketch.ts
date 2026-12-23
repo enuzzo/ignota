@@ -1,6 +1,6 @@
 import { NeutralToneMapping } from 'three/webgpu';
 import { camera, isWebGPU, renderer, scene } from '../../render/stage';
-import { post, print, renderFrame, shapeAperture, warm } from '../../render/pipeline';
+import { renderFrame, shapeAperture, warm } from '../../render/pipeline';
 import { pump } from '../current';
 import { feeder } from '../feed';
 import { glass, waterColumn } from '../glass';
@@ -9,12 +9,14 @@ import { enter } from '../ignota/realm';
 import { slopeField } from '../interface';
 import { causticProjector } from '../irradiance';
 import { lamp, sea, seconds } from '../light';
+import { darkroom } from '../darkroom';
 import { medium } from '../medium';
 import { nocturne } from '../nature/nocturne';
 import { stream } from '../nature/stream';
 import { shadows } from '../penumbra';
 import { room } from '../room';
 import { skinsReady } from '../specimen';
+import { printFrom, sunprint } from '../sunprint';
 import { suspension } from '../suspension';
 import { viewfinder, type Animal } from '../view';
 import { Kit } from './kit';
@@ -43,6 +45,8 @@ const life = kit.settlers.length || kit.swimmers.length ? await inhabit('thalass
 const nature = kit.finish(life?.shade);
 scene.add(nature.group);
 if (life) scene.add(life.garden, life.water);
+const develop = printFrom(life ? [nature.group, life.garden] : [nature.group]);
+for (const [name, value] of Object.entries(sunprint)) if (query.has(name)) value.value = Number(query.get(name));
 const flow = pump(nature, kit.sea);
 const food = feeder(seed, nature.terrain, flow.at);
 const school = stream(seed, 'rummy', nature.terrain, nature.front, undefined, [], scape.people ?? {}, warm, food);
@@ -62,14 +66,7 @@ const view = viewfinder(camera, renderer.domElement, () => population, () => {},
 const particles = suspension(seed, kit.sea, flow, nature.floor);
 const fresh = !kit.sea;
 shapeAperture(32, 9, 0.72);
-post.grain.value = 0.006;
-post.vignette.value = 0.071;
-post.occlusion.value = 1.7;
-post.occlusionReach.value = 0.18 / distance;
-print.contrast.value = fresh ? 1.11 : 1.19;
-print.saturation.value = fresh ? 0.92 : 1;
-print.black.value = fresh ? -0.009 : -0.017;
-print.aberration.value = fresh ? 0.00021 : 0.0003;
+darkroom(fresh, scape.kind === 'ignota', true, distance);
 const size = () => {
   renderer.setPixelRatio(devicePixelRatio);
   renderer.setSize(innerWidth, innerHeight);
@@ -78,7 +75,7 @@ size();
 addEventListener('resize', size);
 nature.quality('high');
 const count = school.fish.length;
-const state = { illuminate, steps: Number(query.get('steps') ?? 1e9), built: performance.now() - t0, backend: () => (isWebGPU() ? 'webgpu' : 'webgl2'), view, triangles: () => renderer.info.render.triangles, calls: () => renderer.info.render.drawCalls };
+const state = { illuminate, sunprint, steps: Number(query.get('steps') ?? 1e9), built: performance.now() - t0, backend: () => (isWebGPU() ? 'webgpu' : 'webgl2'), view, triangles: () => renderer.info.render.triangles, calls: () => renderer.info.render.drawCalls };
 let first = true, sick = false;
 function frame() {
   if (state.steps-- > 0) {
@@ -100,6 +97,7 @@ function frame() {
     particles.update(dt, seconds.value, 'high');
     shadows(population);
     expose('high');
+    develop('high');
     water(false, 'high');
     if (first) reflect(true, false, true, true);
     first = false;

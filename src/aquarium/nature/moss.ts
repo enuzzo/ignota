@@ -47,7 +47,7 @@ function javaMoss(macro: boolean) {
 }
 
 /** How much grows where: shares of the usual cover, the highest point it reaches and the farthest back. */
-export interface Growth { liverwort?: number; moss?: number; top?: number; back?: number; length?: number }
+export interface Growth { liverwort?: number; moss?: number; top?: number; back?: number; length?: number; /** Shoots to a tuft, 1 for a film: cushions want 3 or 4. */ thick?: number }
 export function bryophytes(rock: BufferGeometry, relief: Relief, wood?: BufferGeometry, own?: Growth) {
   const thalli = new Surface(),
     distant = new Surface();
@@ -110,7 +110,10 @@ export function bryophytes(rock: BufferGeometry, relief: Relief, wood?: BufferGe
       if (patch < 0.07 || r(38) > (moss ? 0.47 * (own?.moss ?? 1) : 0.084 * (own?.liverwort ?? 1)) * patch) continue;
       const length = (own?.length ?? 1) * (moss ? 0.201 : 0.147) * (0.36 + 0.68 * patch) * (0.56 + 0.68 * r(4));
       const dye = 0.36 + 0.661 * r(6);
-      for (let j = 0; j < 4; j++) {
+      const tufts = moss ? own?.thick ?? 1 : 1;
+      for (let j = 0; j < 4 * tufts; j++) {
+        // Shoots past the first four stand round them, along the bark: a cushion, not a star.
+        const far = j < 4 ? 0 : 0.085 * Math.sqrt(unitAt(2207, i, j)), about = 2 * PI * unitAt(2208, i, j);
         const a = 2 * PI * r(j + 8);
         const height = length * (0.59 + 0.54 * r(16 + j));
         local.copy(axis).multiplyScalar(moss ? 0.71 : 0.54);
@@ -119,8 +122,9 @@ export function bryophytes(rock: BufferGeometry, relief: Relief, wood?: BufferGe
         local.z += 0.76 * sin(a);
         local.normalize().multiplyScalar(height);
         const inset = Math.min(0.016, height * 0.193);
-        const ax = x - axis.x * inset,
-          ay = y - axis.y * inset,
+        const slide = far * cos(about) * (1 - Math.abs(axis.x)), rise = far * sin(about) * (1 - Math.abs(axis.y));
+        const ax = x - axis.x * inset + slide,
+          ay = y - axis.y * inset + rise,
           az = z - axis.z * inset;
         records.push(ax, ay, az, height, local.x, local.y, local.z, a, dye, patch, r(j + 41), r(j + 52));
         if (!moss && r(60 + j) < 0.24 * patch) {
