@@ -5,8 +5,10 @@
  *
  * With `shrimp` it walks the shrimps of the tanks (grazers/walk.ts) over uneven ground instead: a leg in
  * the shell, a foot that slides while it stands or leaves the ground, a leg stretched past its length.
+ * With `barnacle` it rolls the cirri of the goose barnacles: one that goes through the shell beside the slit,
+ * or into the shell of a neighbour, and one left outside when the animal is shut. Shares of the shell's height.
  *
- *   node tools/crust-check.mjs [isopod|radiodont|all|shrimp] [--count=30] [--seconds=60] [--every=8] [--jobs=3] [--root=path] [--worst=8]
+ *   node tools/crust-check.mjs [isopod|radiodont|all|shrimp|barnacle] [--count=30] [--seconds=60] [--every=8] [--jobs=3] [--root=path] [--worst=8]
  *
  * Depths are shares of the body length, in percent. A leg is left out only inside its socket. With --root the
  * same measure is taken on another checkout; one from before the joints is posed with the sine it had.
@@ -45,6 +47,7 @@ async function work(job) {
   globalThis.fetch = () => new Promise(() => {});
   const vite = await createServer({ root, configFile: false, server: { middlewareMode: true, hmr: false, ws: false }, optimizeDeps: { noDiscovery: true }, appType: 'custom', logLevel: 'error' });
   const load = (p) => vite.ssrLoadModule(p);
+  if (what === 'barnacle') { await barnacles(load, job); await vite.close(); process.exit(0); }
   if (what === 'shrimp') { for (let i = job; i < count; i += jobs) process.send(await shrimp(load, i)); await vite.close(); process.exit(0); }
   const [{ fromSeed }, { buildPlan }, { creatureKey }, { newPaint, newSample }, { Behaviour }, { sway }, { drawWaves }, creature, { category }] = await Promise.all(['/src/genome/genome.ts', '/src/creature/plans.ts', '/src/creature/coat.ts', '/src/creature/parts.ts', '/src/motion/behaviour.ts', '/src/motion/sway.ts', '/src/motion/field.ts', '/src/creature/creature.ts', '/src/genome/collection.ts'].map(load));
   const rigged = creature.animateJoints ? await load('/src/motion/rig.ts') : null;
@@ -264,4 +267,67 @@ async function shrimp(load, index) {
     for (let i = 0; i < 6; i++) for (let j = i + 1; j < all.length; j++) for (const [a, b] of [[all[i].root, all[i].joint], [all[i].joint, all[i].tip]]) for (const [c, d] of [[all[j].root, all[j].joint], [all[j].joint, all[j].tip]]) { const deep = 0.0085 - segments(a, b, c, d); if (deep > 0) note('leg in leg %', deep * 100, `${i}/${j} ${at}`); }
   }
   return { seed: index, family: 'shrimp', worst, where };
+}
+
+/** The cirri of whole colonies, bent as the shader bends them (curlPoint2 in rig.ts). */
+async function barnacles(load, job) {
+  const [{ fromSeed }, { buildPlan }, { creatureKey }, { category }, rigged] = await Promise.all(['/src/genome/genome.ts', '/src/creature/plans.ts', '/src/creature/coat.ts', '/src/genome/collection.ts', '/src/motion/rig.ts'].map(load));
+  const TAU = Math.PI * 2;
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a) => { const l = Math.hypot(...a) || 1; return a.map((v) => v / l); };
+  for (let i = 0, k = 0; i < 400000 && k < count; i++) {
+    const seed = 1000003 + 17 * i, genome = fromSeed(seed);
+    if (genome.habitat.kind !== 'aquatic' || category(genome) !== 'basket') continue;
+    let plan; try { plan = buildPlan(genome, creatureKey(genome)); } catch { continue; }
+    if (!/^basket barnacle/.test(plan.family ?? '') || k++ % jobs !== job) continue;
+    const parts = plan.body.parts, q = [0, 0, 0], at = (p, u, a) => { p.at(u, a, q); return [...q]; };
+    const shells = parts.filter((p) => p.tag?.[0] === 'shell').map((p) => {
+      const front = unit(sub(at(p, 0.5, 0), at(p, 0.5, Math.PI))), side0 = unit(sub(at(p, 0.5, Math.PI / 2), at(p, 0.5, 1.5 * Math.PI))), up = unit(cross(front, side0)), foot = at(p, 0, 0).map((v, j) => (v + at(p, 0, Math.PI)[j]) / 2);
+      const s = dot(sub(at(p, 0.98, 0), foot), up) < 0 ? -1 : 1, axis = up.map((v) => v * s), wall = [];
+      let high = 0; for (let a = 0; a <= 40; a++) for (let b = 0; b <= 48; b++) { const d = sub(at(p, a / 40, (b / 48) * TAU), foot); high = Math.max(high, dot(d, axis)); wall.push([dot(d, axis), Math.hypot(dot(d, front), dot(d, side0))]); }
+      /** Where a point is: how far round from the slit, how far inside the wall (negative: outside). */
+      const place = (v) => {
+        const d = sub(v, foot), y = dot(d, axis), x = dot(d, front), z = dot(d, side0), r = Math.hypot(x, z), a = Math.atan2(z, x), b = Math.round((((a + TAU) % TAU) / TAU) * 48);
+        let wide = 0; for (let n = 0; n < 40; n++) { const [y0, r0] = wall[n * 49 + b], [y1, r1] = wall[(n + 1) * 49 + b]; if (y >= y0 && y <= y1) { wide = r0 + ((r1 - r0) * (y - y0)) / (y1 - y0 || 1); break; } }
+        return { inside: wide - r, off: Math.max(Math.abs(a) - 0.2, 0) * r + Math.max(0.3 * high - y, 0) };
+      };
+      return { place, high, foot };
+    });
+    const runs = [], OUT = new Float32Array(plan.rig.rows * 4), row = (i) => ({ x: OUT[i * 4], y: OUT[i * 4 + 1], z: OUT[i * 4 + 2], w: OUT[i * 4 + 3] });
+    const stalks = parts.filter((p) => p.tag?.[0] === 'stalk').map((p) => Array.from({ length: 17 }, (_v, k) => { const ring = [0, 1, 2, 3].map((a) => at(p, k / 16, (a / 4) * TAU)), c = ring[0].map((_x, j) => ring.reduce((n, v) => n + v[j] / 4, 0)); return { c, r: Math.hypot(...sub(ring[0], c)) }; }));
+    // A cirrus is a run of rows with one line; along a hair the place on the cirrus does not change.
+    const stems = [], combs = [], o = Array(12).fill(0);
+    for (const p of parts) {
+      if (!p.furl) continue;
+      let run = null;
+      for (let i = 0; i <= p.rows; i++) {
+        p.furl(i / p.rows, 0, o); const key = [...o.slice(0, 3), ...o.slice(4, 8)].join(), s = run?.key === key ? run : (run = { key, qs: new Map(), root: o.slice(0, 3), line: o.slice(4, 7), row: Math.floor(o[7]), side: o.slice(9, 12), one: Math.floor(o[7] / 6) });
+        if (run.qs.size === 0) (run.part = p, runs.push(run)); s.qs.set(o[3], [...(s.qs.get(o[3]) ?? []), i]);
+      }
+    }
+    for (const s of runs) { const hairy = [...s.qs.values()].every((v) => v.length > 3); if (!hairy) stems.push(s); else for (const [u, v] of s.qs) for (let i = 3; i < v.length; i += 4) combs.push({ s, u, tip: at(s.part, v[i] / s.part.rows, 0) }); }
+    // The curl of the page itself; along a leg the place at rest is read from the mesh.
+    const bend = (s, u, rest) => { const w = row(s.row), i = s.qs.get(u) ?? s.qs.get(near(s, u)), m = i[i.length - 1] / s.part.rows, a = at(s.part, m, 0), b = at(s.part, m, Math.PI), f = Array(12).fill(0); s.part.furl(m, 0, f); return rigged.curlAt(rest ?? a.map((v, j) => (v + b[j]) / 2), f, w.x, w.y, w.z, w.w, [0, 0, 0]); };
+    const near = (s, u) => { let best = 0, far = 9; for (const q of s.qs.keys()) if (Math.abs(q - u) < far) { far = Math.abs(q - u); best = q; } return best; };
+    const worst = {}, where = {}, note = (key, v, w) => { if (!(key in worst)) { worst[key] = 0; where[key] = ''; } if (v > worst[key]) { worst[key] = v; where[key] = w; } };
+    for (const key of ['cirrus through the shell %', 'hair through the shell %', 'cirrus in a neighbour %', 'cirrus in a stalk %', 'left out when shut %', 'jump between frames %']) note(key, 0, '');
+    const old = stems.map(() => null), drive = { time: 0, dt: 1 / 60, effort: 1, turn: 0, touched: 99 };
+    for (let n = 0; n < seconds * 60; n++) {
+      drive.time = n / 60; drive.touched = n > 1200 ? (n - 1200) / 60 : 99; plan.rig.pose(drive, OUT);
+      const t = `t${drive.time.toFixed(1)}`;
+      stems.forEach((s, j) => { const v = bend(s, 1); if (old[j]) note('jump between frames %', (100 * Math.hypot(...sub(v, old[j]))) / shells[s.one].high, t); old[j] = v; });
+      if (n % (every * 2)) continue;
+      const through = (key, home, a, b, which) => { const A = home.place(a), B = home.place(b); if (A.inside > 0 !== B.inside > 0) { const m = home.place(a.map((v, j) => v + ((b[j] - v) * A.inside) / (A.inside - B.inside))); note(key, (100 * m.off) / home.high, `${t} ${which}`); } };
+      for (const s of stems) {
+        const home = shells[s.one], shut = row(s.row).x > 4.1; let prev = null;
+        for (let u = 0; u <= 1; u += 0.125) {
+          const v = bend(s, u); if (prev) through('cirrus through the shell %', home, prev, v, `p${s.row % 6} u${u} y${row(s.row).y.toFixed(2)}`); prev = v;
+          if (shut) note('left out when shut %', (100 * Math.max(-home.place(v).inside, 0)) / home.high, t);
+          for (const other of shells) if (other !== home && Math.hypot(...sub(v, other.foot)) < other.high * 1.3) note('cirrus in a neighbour %', (100 * Math.max(other.place(v).inside, 0)) / home.high, `${t} p${s.row % 6} u${u} ${s.one}/${shells.indexOf(other)} apart ${(Math.hypot(...sub(home.foot, other.foot)) / home.high).toFixed(2)}`);
+          stalks.forEach((line, k) => { if (k !== s.one) for (const c of line) note('cirrus in a stalk %', (100 * Math.max(c.r - Math.hypot(...sub(v, c.c)), 0)) / home.high, `${t} p${s.row % 6} u${u} ${s.one}/${k}`); });
+        }
+      }
+      for (const c of combs) through('hair through the shell %', shells[c.s.one], bend(c.s, c.u), bend(c.s, c.u, c.tip), `p${c.s.row % 6} u${c.u.toFixed(2)} y${row(c.s.row).y.toFixed(2)}`);
+    }
+    process.send({ seed, family: 'barnacle', worst, where });
+  }
 }

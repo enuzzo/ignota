@@ -26,7 +26,7 @@ export const recovery = (x: number, power: number) => { const f = wrap(x); retur
 /** A wandering value about 0, within 1: two slow waves that never line up. */
 const wander = (t: number, k: number) => 0.6 * sin(t + k * 2.4) + 0.4 * sin(t * 1.73 + k * 5.1);
 /** Drawn in at a touch: in a tenth of a second, held a moment, let go slowly. */
-const flinch = (age: number, hold: number, back: number) => ease(0, 0.14, age) * (1 - ease(hold, hold + back, age));
+const flinch = (age: number, hold: number, back: number, snap = 0.14) => ease(0, snap, age) * (1 - ease(hold, hold + back, age));
 /** A tap of a feeler: once in a while, quick out and slower back. */
 const flick = (t: number, k: number) => { const x = t * 0.23 + k * 0.37, i = floor(x), on = wrap(sin(i * 12.9898 + k * 78.233) * 43758.5453); return on < 0.45 ? 0 : sin(PI * ease(0, 0.16, (x - i - 0.2 * on) * 1.1) ** 0.7) * (1 - ease(0.1, 0.3, x - i)); };
 
@@ -204,7 +204,7 @@ export function radiodontRig(o: RadiodontSpec): Rigging {
 }
 
 /** One barnacle of a colony: `k` tells it from the others. Its rows, a pair of cirri each, follow those of the one before. */
-export interface Netter { k: number; row: number; long: boolean }
+export interface Netter { k: number; row: number; long: boolean; /** Of each pair, the share that stays drawn in for want of room (1: it never comes out). */ kept?: number[] }
 export const PAIRS = 6;
 
 /**
@@ -221,17 +221,17 @@ export function cirriRig(all: Netter[]): Rigging {
     pose({ time: t, touched }: Drive, out) {
       for (const a of all) {
         const span = a.long ? 7 + 3 * hash(1, a.k) : 3.2 + 1.4 * hash(1, a.k), x = t / span + hash(2, a.k) + 0.35, i = floor(x), s = (x - i) * span;
-        const hold = span * mix(0.66, 0.84, hash(i, a.k)), scared = flinch(touched, 0.8 + 1.8 * hash(3, a.k), 1.3);
+        const hold = span * mix(0.66, 0.84, hash(i, a.k)), scared = flinch(touched, 0.8 + 1.8 * hash(3, a.k), 1.3, 0.32);
         for (let j = 0; j < PAIRS; j++) {
           const far = j / (PAIRS - 1), wait = 0.45 * (1 - far);
-          const open = ease(0.05 + wait, 1.25 + wait, s) * (1 - ease(hold + 0.05 * far, hold + 0.3 + 0.05 * far, s)) * (1 - scared), shut = 1 - open, o = (a.row + j) * 4;
+          const open = ease(0.05 + wait, 1.25 + wait, s) * (1 - ease(hold + 0.05 * far, hold + 0.3 + 0.05 * far, s)) * (1 - scared) * ((a.kept?.[j] ?? 0) > 0.95 ? 0 : 1), shut = 1 - open, o = (a.row + j) * 4;
           // Wiped at the mouth in turn, the short pairs more often.
-          const wipe = open * max(0, sin(t * 0.8 + a.k * 3 + j * 2.1)) ** 12 * mix(0.9, 0.45, far);
+          const wipe = open * max(0, sin(t * 0.8 + a.k * 3 + j * 2.1)) ** 12 * mix(0.08, 0.45, far);
           const water = wander(t * 0.7 - 0.25 * j, a.k);
-          out[o] = mix(0.8 + 0.12 * water, 3.1, shut) + wipe;
-          out[o + 1] = ease(0.15, 1, shut);
+          out[o] = mix(0.8 + 0.12 * water, 4.2, ease(0.25, 1, shut)) + wipe;
+          out[o + 1] = mix(a.kept?.[j] ?? 0, 1, ease(0, 0.7, shut));
           out[o + 2] = open * 0.07 * wander(t * 0.55, a.k + 7);
-          out[o + 3] = open * (0.05 * water + 0.16 * sin(TAU * 0.16 * t - 0.35 * j + a.k)) - 0.1 * shut;
+          out[o + 3] = open * (0.04 * water + 0.1 * sin(TAU * 0.16 * t - 0.35 * j + a.k)) - 0.1 * shut;
         }
       }
     },

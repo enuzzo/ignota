@@ -1,5 +1,5 @@
 import { Vector3, Vector4 } from 'three/webgpu';
-import { cos, cross, dot, float, floor, int, max, mix, normalize, select, sin, uniform, uniformArray, vec3, vec4 } from 'three/tsl';
+import { cos, cross, dot, float, floor, int, max, min, mix, normalize, select, sin, uniform, uniformArray, vec3, vec4 } from 'three/tsl';
 import type { N } from '../tsl';
 
 /**
@@ -82,6 +82,9 @@ export const REST = 1.5;
 /** Steps in which the plane of a curl is stored beside the freedom of its root. */
 export const PLANES = 512;
 
+/** Drawn in all the way: how much smaller and flatter a cirrus is, how soon it goes flat, how far it moves in shares of its length. */
+export const SHUT = { shrink: 0.75, flat: 0.95, early: 3, draw: 0.08 };
+
 /** The two directions square to `d` that the plane of a curl is measured from. */
 export function curlFrame(d: Vector3): [Vector3, Vector3] {
   const e1 = Math.abs(d.y) < 0.9 ? new Vector3(-d.z, 0, d.x) : new Vector3(0, d.z, -d.y);
@@ -111,9 +114,25 @@ export function curlPoint2(p: N, n: N, root: N, line: N, q: N, plane: N): { poin
   const k0 = float(REST), k1 = state.x.mul(REST).toVar() as N;
   const by = k1.sub(k0).mul(q).toVar() as N, c = cos(by), s = sin(by);
   const spin = (v: N): N => v.mul(c).add(cross(axis, v).mul(s)).add(axis.mul(dot(axis, v).mul(float(1).sub(c))));
-  const shrink = float(1).sub(state.y.mul(0.35));
+  const shrink = float(1).sub(state.y.mul(SHUT.shrink));
   const bent = arc(k1).add(spin(p.sub(root).sub(arc(k0)))).mul(shrink).toVar() as N;
-  // The whole fan leans from its roots, more the further out.
-  const lean = axis.mul(state.z).add(side.mul(state.w)).mul(q.mul(L));
-  return { point: root.add(bent).add(lean).sub(d.mul(state.y.mul(L).mul(0.42))), normal: normalize(spin(n)) };
+  // To pass the slit the fan folds flat; open, it leans from its roots, more the further out.
+  bent.subAssign(axis.mul(dot(axis, bent).mul(min(state.y.mul(SHUT.early), 1)).mul(SHUT.flat)));
+  const lean = axis.mul(state.z.mul(q)).add(side.mul(state.w)).mul(q.mul(L));
+  return { point: root.add(bent).add(lean).sub(d.mul(state.y.mul(L).mul(SHUT.draw))), normal: normalize(spin(n)) };
+}
+
+/**
+ * The same on the CPU, for whoever has to know where a cirrus is: `p` at rest, `f` its numbers as
+ * Part.furl gives them (root, q, line, row, freedom, side), and the pose of its row.
+ */
+export function curlAt(p: ArrayLike<number>, f: ArrayLike<number>, roll: number, drawn: number, twist: number, over: number, out: number[]): number[] {
+  const q = f[3], L = Math.hypot(f[4], f[5], f[6]), k1 = roll * REST, w = (k: number) => Math.max(Math.abs(k), 1e-3) * (k < 0 ? -1 : 1);
+  const dx = f[4] / L, dy = f[5] / L, dz = f[6] / L, sx = f[9], sy = f[10], sz = f[11], ax = dy * sz - dz * sy, ay = dz * sx - dx * sz, az = dx * sy - dy * sx;
+  const a0 = (sine(REST * q) / REST) * L, b0 = ((1 - cosine(REST * q)) / REST) * L, a1 = (sine(k1 * q) / w(k1)) * L, b1 = ((1 - cosine(k1 * q)) / w(k1)) * L;
+  // The point off the line of the cirrus, in the terms of that line: along, to the side it curls to, across.
+  const ox = p[0] - f[0], oy = p[1] - f[1], oz = p[2] - f[2], u = ox * dx + oy * dy + oz * dz - a0, v = ox * sx + oy * sy + oz * sz - b0, by = (k1 - REST) * q, c = cosine(by), s = sine(by), small = 1 - drawn * SHUT.shrink;
+  const along = (a1 + u * c - v * s) * small - drawn * L * SHUT.draw, aside = (b1 + u * s + v * c) * small + over * q * L, across = (ox * ax + oy * ay + oz * az) * small * (1 - Math.min(drawn * SHUT.early, 1) * SHUT.flat) + twist * q * q * L;
+  for (let i = 0; i < 3; i++) out[i] = f[i] + along * (i ? (i === 1 ? dy : dz) : dx) + aside * f[9 + i] + across * (i ? (i === 1 ? ay : az) : ax);
+  return out;
 }

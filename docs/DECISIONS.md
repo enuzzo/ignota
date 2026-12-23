@@ -1237,6 +1237,9 @@ archive checksum. Any scan failure or finding stops the deployment.
 - 2026-12-24: the plates are rigid and slide. Only the soft body under them bends, and hardly at all backwards, where hind edges would meet.
 - 2026-12-24: the cirri of a goose barnacle are curls (way 2): each lies on a circle, one row of the array says how far it is rolled, and its
   hairs turn with the place they stand on. They uncurl slowly and snap shut (Crisp and Southward 1961); Lepas holds them open, Pollicipes beats.
+- 2026-12-24: a cirrus leaves its shell in the plane of the slit and splays only beyond it; to go in, the fan folds flat and small first and
+  rolls up after. Curled and drawn in at once, as tried first, it came out through the flanks by a third of the shell's height. `elbowRoom`
+  gives each pair a limit when the whole colony stands, because its clusters know nothing of each other: about 3% of the pairs stay in.
 - 2026-12-24: in the tanks these three keep the plain sway (`tissueMesh` without `rigged`): a tank draws many animals at once and one array of
   joints serves one animal. They stand far from the lens there.
 - 2026-12-24: the shrimps of the tanks plant their feet (`grazers/limbs.ts`). A foot stays where it is on the real stone or sand, lifts when it is
