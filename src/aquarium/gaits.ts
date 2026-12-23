@@ -153,7 +153,7 @@ const own: Record<string, [Mode, Partial<Manner>?]> = {
   bartlett: ['row', { heed: 0.32, hover: 0.28, nerves: 1, turn: 4.6, chase: 0.08 }],
   threadfin: ['disc', { heed: 0.3, roam: 0.36, hover: 0.66, peck: 0.08, turn: 3.2, spread: 0.72, beat: 1.25, nerves: 0.8 }],
   redbar: ['row', { heed: 0.28, hover: 0.34, nerves: 0.9, turn: 4.2, chase: 0.1 }],
-  snapper: ['tail', { heed: 0.2, roam: 0.8, travel: 1.5, turn: 2.4, hover: 0.3, peck: 0.12, chase: 0.02, beat: 1.05, nerves: 0.2 }],
+  snapper: ['tail', { heed: 0.1, roam: 0.6, travel: 1.4, turn: 2.2, hover: 0.18, peck: 0.42, chase: 0.02, beat: 1.05, nerves: 0.2 }],
   mandarin: ['crawl'],
   clown: ['waddle'],
   fire: ['perch'],

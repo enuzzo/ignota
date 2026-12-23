@@ -44,7 +44,7 @@ function member(seed: number, id: number, strain: Pick<ReturnType<typeof species
     fins:[0,0,.4,.5], twitch:3*r(19), organ:0,
     // Came at this time, called away at that one, and for how long it has been going.
     born:-Infinity, leaving:Infinity, gone:0,
-    ...appetite, hunger:.72+.28*r(21), roof:0,
+    ...appetite, hunger:.72+.28*r(21), roof:0, rove:0,
     clan:-1, company:0, under:.03+.43*r(20)**1.5,
     place:0, adopt:Infinity, mark:-1, fright:Infinity, calm:0, scare:0, wave:0, nod:0, back:0,
     // The engine: effort of the tail, and whether this bout is still pushing.
@@ -178,7 +178,7 @@ function swim(f: Member, bed:Bed, time:number) {
     const reach=L*(model?.zone==='graze'?.119:.2);
     // A cory now and then runs to the surface for a gulp of air.
     const gulp=model?.id==='cory' && f.act!==REST && time>f.keen && unitAt(f.id+77,f.count)<.045 ? 2.5 : 0;
-    const hop=(cling?.04:crawl?.09+.05*sin(time*1.1+f.phase):.05+.5*L*moving)+gulp;
+    const hop=(cling?.04:crawl?.09+.05*sin(time*1.1+f.phase):.05+(f.manner.mode==='hop'?.5*L:.2)*moving)+gulp;
     const target=min(2.1,floor+reach+(f.act===REST||f.act===FEED?.012:hop));
     wish.y=limit(3*(target-p.y)-.42*v.y,gulp?1.5:1.02);
     wish.z+=positive(1.05-p.z)*(f.act===REST||f.act===FEED?.1:.9);
@@ -607,6 +607,9 @@ export function stream(seed: number, kind:Tetra, bed:Bed, front:Bed, specimen?:S
       if(awake) attend(f,s,fish,age,seed,bed,front,busy);
       // Room under the film for a fish that feeds there, given back slowly.
       f.roof+=((f.act===FEED?.25:0)-f.roof)*(1-exp(-dt*(f.act===FEED?6:1.6)));
+      // Bottom fish go in among the stones for a crumb, over ground they have looked at (appetite.ts),
+      // and come out again at their ease.
+      f.rove=(f.zone==='bottom'||f.zone==='graze') && f.act===FEED ? min(1.1,f.rove+3*dt) : max(0,f.rove-.35*dt);
       const done=f.act===FEED ? hunt(f,food!,f.desire,age,dt) : pursue(f,fish,f.desire,age,dt,seed);
       if(done && age<f.leaving) { if(busy) again(f,s,food!,age,bed,front); else decide(f,s,fish,age,seed,bed,front); }
       if(f.first>=0) respond(f,fish[f.first],.8);
@@ -629,8 +632,8 @@ export function stream(seed: number, kind:Tetra, bed:Bed, front:Bed, specimen?:S
       // measured in front of the stone, along the depth axis.
       const reach=.48*f.length;
       const dx=reach*cos(f.yaw),dy=reach*sin(f.pitch),dz=-reach*sin(f.yaw);
-      const envelope=max(current,front(p.x+dx,p.y+dy)-dz,front(p.x-dx,p.y-dy)+dz);
-      const obstacle=max(envelope,middle,future-.088);
+      const envelope=max(current,front(p.x+dx,p.y+dy)-dz,front(p.x-dx,p.y-dy)+dz)-f.rove;
+      const obstacle=max(envelope,middle-f.rove,future-.088-f.rove);
       f.slip.z+=min(1.3,positive(envelope+.038-p.z)*5.3);
       const warning=step(.483,-.071,p.z+min(0,.48*v.z)-obstacle);
       if(warning>0) {
@@ -643,8 +646,17 @@ export function stream(seed: number, kind:Tetra, bed:Bed, front:Bed, specimen?:S
         const reach=f.length*(specimen.id==='angel'?.73:specimen.id==='discus'?.43:.28);
         // Check both ends and look ahead over uneven gravel. The head
         // starts to rise before the barbels reach the next ridge.
-        const height = max(bed(p.x,p.z),bed(p.x+dx,p.z+dz)-dy,bed(p.x-dx,p.z-dz)+dy);
-        const next = bed(p.x+dx+.28*v.x,p.z+dz+.28*v.z)-dy;
+        const ground=bed(p.x,p.z);
+        let nose=bed(p.x+dx,p.z+dz), tail=bed(p.x-dx,p.z-dz), next=bed(p.x+dx+.28*v.x,p.z+dz+.28*v.z);
+        if(f.rove>0) {
+          // In among the stones a steep one turns a fish aside. It does not lift it over.
+          const sill=ground+.12+.3*f.length;
+          const shove=min(1,positive(tail-sill)*6)-min(1,positive(max(nose,next)-sill)*6);
+          f.slip.x+=shove*cos(f.yaw); f.slip.z-=shove*sin(f.yaw);
+          nose=min(nose,sill); tail=min(tail,sill); next=min(next,sill);
+        }
+        const height = max(ground,nose-dy,tail+dy);
+        next-=dy;
         f.desire.y+=min(.8,positive(next+reach+.04-p.y)*3.1);
         f.desire.y+=positive(height+reach+.035-p.y)*4-positive(p.y+reach-2.44-f.roof)*5;
         f.slip.y+=positive(height+reach-p.y)*9-positive(p.y+reach-2.48-f.roof)*6;
