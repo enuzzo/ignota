@@ -1,5 +1,6 @@
 import './atlas.css';
 import { built, reveal } from '../ui/genesis';
+import { travel } from '../ui/travel';
 import {
   changeLayout, layoutOf, natural, photograph, planted, places, saveTank, specimenURL, tankName, tankURL, titles, type Layout,
 } from './catalog';
@@ -49,7 +50,7 @@ export function library(url: URL, start: Page, show?: (plate?: Plate) => void, a
   </div>`;
   // A modal dialog covers the page, so it carries its own copy of the stamp.
   panel.append(document.querySelector('.version')!.cloneNode(true));
-  const doors = places('aquarium', () => location.assign(specimenURL()));
+  const doors = places('aquarium', () => travel(specimenURL()));
   // The running tank keeps its own switch, with the same ids, under the dialog.
   for (const door of doors.children) door.removeAttribute('id');
   panel.querySelector('header')!.prepend(doors);
@@ -66,7 +67,7 @@ export function library(url: URL, start: Page, show?: (plate?: Plate) => void, a
       dest.searchParams.set('species',plate.species);
       dest.searchParams.set('fish','1');
       dest.searchParams.set('follow','1');
-      location.assign(dest);
+      travel(dest);
       return;
     }
     if (plate?.micro && planted(layout)) id=layout;
@@ -90,7 +91,7 @@ export function library(url: URL, start: Page, show?: (plate?: Plate) => void, a
         dest.searchParams.set('follow', '1');
       }
     } else saveTank(dest);
-    location.assign(dest);
+    travel(dest);
   }
   function card(id: Layout, i: number, plate?: Plate, screen?: Screen, evolved = false) {
     const b = document.createElement('button');
@@ -145,7 +146,7 @@ export function library(url: URL, start: Page, show?: (plate?: Plate) => void, a
             dest.searchParams.delete('screens');
             dest.searchParams.set('bg', id);
             saveTank(dest);
-            location.assign(dest);
+            travel(dest);
           };
           return b;
         })
@@ -186,7 +187,7 @@ export function library(url: URL, start: Page, show?: (plate?: Plate) => void, a
       dest.searchParams.delete('gallery');
       dest.searchParams.delete('atlas');
       dest.searchParams.delete('screens');
-      location.assign(dest);
+      travel(dest);
     }
   }
   leave.onclick = exit;

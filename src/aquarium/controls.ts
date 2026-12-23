@@ -1,3 +1,4 @@
+import { canFill, fill, filled, travel } from '../ui/travel';
 import './controls.css';
 import { label } from '../genome/genome';
 import type { Pacer, Tier } from '../render/pacer';
@@ -73,7 +74,7 @@ export function controls(
   const scape = layoutOf(q);
   const alien = q.has('alien');
   // Wayfinding: the two places above, the other tanks below.
-  const doors = places('aquarium', () => location.assign(specimenURL()));
+  const doors = places('aquarium', () => travel(specimenURL()));
   const top = document.createElement('nav');
   top.id = 'places';
   top.setAttribute('aria-label', 'Vita Ignota');
@@ -109,7 +110,7 @@ export function controls(
   const reload = (key: string, value: string) => {
     q.set(key, value);
     saveTank(url);
-    location.replace(url);
+    travel(url, true);
   };
   function action(key: keyof typeof icons, text: string, fn: () => void, parent: HTMLElement = bar) {
     const b = document.createElement('button');
@@ -212,9 +213,7 @@ export function controls(
   }, extras);
   const expand = action('full', tr('Full screen', 'Schermo intero'), async () => {
     try {
-      if (document.fullscreenElement) await document.exitFullscreen();
-      else if (document.fullscreenEnabled) await document.documentElement.requestFullscreen();
-      else document.body.classList.add('immersed');
+      await fill(!filled());
     } catch {
       document.body.classList.add('immersed');
     }
@@ -222,6 +221,8 @@ export function controls(
   word(play, 'explore');
   word(link, 'link');
   word(expand, 'full');
+  // Where the browser has none (iPhone) there is nothing to press.
+  if (!canFill()) expand.remove();
   const pinch = action('feed', tr('Feed', 'Dai da mangiare'), feed, document.body);
   pinch.id = 'feed';
   pinch.innerHTML += '<span>' + tr('Feed', 'Cibo') + '</span>';
@@ -234,7 +235,7 @@ export function controls(
       if (view.pilot.active) return view.surface();
       if (!view.tracking) return browse('atlas');
       if (typeof view.tracking?.kind === 'string') return enter();
-      location.assign(specimenURL(view.tracking?.genome));
+      travel(specimenURL(view.tracking?.genome));
     },
     tag
   );
@@ -443,7 +444,7 @@ export function controls(
     document.body.classList.remove('immersed');
     clearTimeout(timer);
     // The way around stays long enough to be read. A film, a dive or full screen clears it sooner.
-    const watching = playing || view.pilot.active || !!document.fullscreenElement;
+    const watching = playing || view.pilot.active || filled();
     timer = window.setTimeout(
       () => {
         if (panel.hidden && optics.hidden && extras.hidden && !chrome.some((el) => el.matches(':hover,:has(:focus-visible)')))

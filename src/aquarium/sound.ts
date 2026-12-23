@@ -453,6 +453,12 @@ export function pour(layout: Layout, alien: boolean) {
   });
 }
 
+/** The tank is left for good, on a page that stays. */
+export function drain() {
+  wanted = false;
+  ctx?.close().catch(() => {});
+}
+
 /** The camera is in the water: muffled and close. */
 export function inside(on: boolean) {
   if (on === submerged) return;

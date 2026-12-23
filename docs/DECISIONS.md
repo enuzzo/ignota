@@ -946,3 +946,17 @@ archive checksum. Any scan failure or finding stops the deployment.
 - Food moves the place an animal wants to be and leaves its stroke, its turning rate and its top speed alone. A faster approach was not tried: the brief was slow and harmonious, never frantic.
 - Flakes catch on a sample of the mesh at rest, so a tentacle bent by the current may take one a little beside it. Following the bend would mean running the vertex shader again on the CPU.
 - Food glows faintly in these two tanks, because in Galene a brown flake could not be seen against the dark.
+
+### 2026-12-23 | Full screen lasts until the person ends it
+
+- The owner lost full screen at every change of tank or between specimen and aquarium. Those changes load a page, and a
+  browser ends full screen with the page and gives it back only to a new gesture: asking again after the load cannot work.
+- `src/ui/travel.ts`: out of full screen a journey is the ordinary navigation it always was, so the first load, old links
+  and phones pay nothing. In full screen the page stays, stops, frees its graphics and keeps its last picture; the next
+  place loads in a same-origin frame behind it and is uncovered when its loader is done. One graphics context lives at a time.
+- The page around owns the address bar and the history, so links, back and forward are the same with and without a frame.
+  The first journey after full screen has ended is an ordinary navigation again.
+- Discarded: a page that is always a frame around the app (a second document on every first visit), and changing scene in
+  the same document (every module keeps state for one life per page, and all of them would have to give it back).
+- Whoever adds something that outlives its page (an audio context, a worker) releases it with `onLeave`.
+- `node tools/aquarium-fullscreen.mjs <url> [webgpu|webgl2] [journeys|memory]` clicks through it.

@@ -21,9 +21,10 @@ import { garden } from './nature/garden';
 import { stream } from './nature/stream';
 import { feeder } from './feed';
 import { froth } from './froth';
+import { onLeave, travel } from '../ui/travel';
 import { headcount, readPopulation, type Population } from './population';
 import { communityOf, stocking, tetras, type Resident } from './stocking';
-import { inside as underwater, nibble, plop, pour } from './sound';
+import { drain, inside as underwater, nibble, plop, pour } from './sound';
 import { toHash, type Genome } from '../genome/genome';
 import { makeSchool } from './school';
 import { skinsReady } from './specimen';
@@ -261,7 +262,7 @@ export async function aquarium() {
       // Its link is complete once the shelf has written the rest of the tank.
       await Promise.resolve();
       saveTank(url);
-      location.replace(url);
+      travel(url, true);
       return;
     }
     shoal.dismiss(bubbles.tuft);
@@ -404,6 +405,7 @@ export async function aquarium() {
     requestAnimationFrame(frame);
   }
   pour(layout, alien);
+  onLeave(drain);
   built('camera');
   frame(performance.now());
   if (board) view.dive();

@@ -8,6 +8,7 @@ import type { Palette } from '../creature/palette';
 import { lamps, softShadowFilter } from './softShadow';
 import { caustics, water } from './water';
 import type { N } from '../tsl';
+import { onLeave } from '../ui/travel';
 
 /**
  * The stage: renderer, scene, camera and the studio.
@@ -35,6 +36,16 @@ const query = new URLSearchParams(location.search);
 
 export const renderer = new WebGPURenderer({ antialias: false, forceWebGL: query.has('webgl'), powerPreference: 'high-performance' });
 export const scene = new Scene();
+// Another place takes over in the same page: one graphics context alive at a time.
+onLeave(() => {
+  const { device, gl } = renderer.backend as unknown as { device?: { destroy(): void }; gl?: WebGL2RenderingContext };
+  renderer.onDeviceLost = () => {};
+  const close = () => {
+    device?.destroy();
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+  };
+  renderer.dispose().then(close, close);
+});
 export const camera = new PerspectiveCamera(10, 1, 1, 400);
 
 /** Rig numbers, in the studio's frame (camera on +Z) and for a subject of radius 2.2. */

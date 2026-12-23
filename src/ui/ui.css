@@ -159,6 +159,7 @@ body:is(.bare,.sheet) #label { visibility: hidden; }
 
 #acts { right: var(--rail-right); top: calc(var(--draw-top) + 328px); display: flex; flex-direction: column; align-items: flex-end; }
 #acts button { height: 54px; display: flex; align-items: center; justify-content: flex-end; color: var(--soft); transition: color 0.2s; }
+#acts button[hidden] { display: none; }
 #acts button:hover { color: var(--ink); }
 :is(#acts, #new) kbd { position: absolute; right: 60px; white-space: nowrap; pointer-events: none; font: 10px var(--mono); letter-spacing: 0.1em; text-transform: uppercase; opacity: 0; transition: opacity 0.2s; }
 :is(#acts button, #new):is(:hover, :focus-visible) kbd { opacity: 0.85; }

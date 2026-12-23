@@ -1,4 +1,5 @@
 import { fromHash, toHash, type Genome } from '../genome/genome';
+import { travel } from '../ui/travel';
 
 export const slots = 6;
 const storageNamespace = 'ignota.aquarium.v1';
@@ -55,11 +56,11 @@ export const twinOf = (layout: Layout, alien: boolean): Layout => (alien || natu
 export function visit(from: URL, layout: Layout, alien: boolean) {
   const url = changeLayout(from, layout, alien);
   saveTank(url);
-  location.assign(url);
+  travel(url);
 }
 
 // The two places. The same switch sits in the same spot on every screen.
-export function places(here: 'specimen' | 'aquarium', travel: () => void) {
+export function places(here: 'specimen' | 'aquarium', go: () => void) {
   const italian = navigator.language.startsWith('it');
   const box = document.createElement('div');
   box.className = 'places';
@@ -72,7 +73,7 @@ export function places(here: 'specimen' | 'aquarium', travel: () => void) {
     b.id = id;
     b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + path + '"/></svg><span>' + name + '</span>';
     if (place === here) b.setAttribute('aria-current', 'page');
-    else b.onclick = travel;
+    else b.onclick = go;
     box.append(b);
   }
   return box;
@@ -135,12 +136,12 @@ export function aquariumLink(current: () => Genome) {
   const add = document.getElementById('stock-tank') as HTMLButtonElement;
   const italian = navigator.language.startsWith('it');
   // Straight to the glass: the last tank, or the first one on a first visit.
-  entry.prepend(places('specimen', () => location.assign(tankURL())));
+  entry.prepend(places('specimen', () => travel(tankURL())));
   entry.setAttribute('aria-label', 'Vita Ignota');
   add.onclick = () => {
     const url = tankURL(current());
     saveTank(url);
-    location.assign(url);
+    travel(url);
   };
   return () => {
     const g = current();
