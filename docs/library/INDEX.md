@@ -15,6 +15,7 @@ number from it lands in code.
 
 | File | Topic | Owner of the code it touches |
 |---|---|---|
+| [reef-masters.md](reef-masters.md) | Ten celebrated marine aquariums: layout, light, fish with numbers, corals, what we already have | aquarium tanks and species (reference) |
 | [procedural-motion.md](procedural-motion.md) | Planted feet, travelling gusts and free swimmers in a seekable 20 second test | tools/motion-lab |
 | [incidental-life.md](incidental-life.md) | Surface wear, attached grains, gusts and occasional visitors (proposal) | flora/materials.ts, creature/micro.ts, main.ts |
 | [micro-motion.md](micro-motion.md) | SEM valve and low Reynolds number motion for live preparations | micro/sem.ts, micro/valve.ts |

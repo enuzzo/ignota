@@ -932,3 +932,10 @@ archive checksum. Any scan failure or finding stops the deployment.
 
 - The owner found the climb through the surface surreal, bottom fish included, and asked for bubbles: a fish turns into a tuft where it is, and the bubbles climb and burst at the surface. New fish are born from a tuft at a random place in the water their kind swims in, no longer poured in from above. This replaces the climb and the pour of 2026-12-22.
 - The bubbles (`src/aquarium/froth.ts`) are one batch of at most 1500, lit like the oxygen pearls of the moss. With hundreds of fish leaving at once each gets fewer, so the cost has a ceiling.
+
+### 2026-12-23 | The next reef tanks start from real ones
+
+- `docs/library/reef-masters.md` catalogues ten celebrated marine
+  aquariums (fish counts from the sources, coral counts estimated by eye and marked so). The owner picks two or three to
+  reproduce, and our own language for further tanks comes from those. Other people's photographs and pages stay on the
+  local disk, for study only.
