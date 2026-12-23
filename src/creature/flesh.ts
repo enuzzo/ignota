@@ -69,6 +69,12 @@ class FleshLightingModel extends PhysicalLightingModel {
     (reflectedLight.directDiffuse as N).addAssign(
       lobe.mul(crossing).mul(scatter.through).mul(diffuseContribution as N).mul(lightColor).mul(scatter.transmit).mul(material.glowNode as N),
     );
+    // A petal or a leaflet is a diffuser: lit from behind, its whole face glows, whatever the angle
+    // it is seen from, in a deeper colour than the light it sends back.
+    if (material.sheetNode) {
+      const deep = pow(diffuseContribution as N, vec3(1.35));
+      (reflectedLight.directDiffuse as N).addAssign(saturate(x.negate()).mul(lightColor).mul(deep).mul(material.sheetNode).mul(1 / Math.PI));
+    }
   }
 }
 
@@ -78,6 +84,8 @@ export class FleshMaterial extends MeshPhysicalNodeMaterial {
   radiusNode: N = float(0.1);
   /** Extra weight of light crossing from behind (tips glow more than roots). */
   glowNode: N = float(1);
+  /** Share of light that crosses a thin sheet and leaves it diffused, 0 to 1 (land's petals and leaves). */
+  sheetNode: N | null = null;
 
   setupLightingModel() {
     const self = this as unknown as Record<string, boolean>;
