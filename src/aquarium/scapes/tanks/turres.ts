@@ -14,6 +14,7 @@ export const scape: Scape = {
   id: 'turres', name: 'Turres', kind: 'sea', water: lit(seas.reef, [0.4, 1.3, 4.2, 2.2, [0.03, 0.26, 0.42]]),
   bed: land([], { rise: 0.2 }), floor: { ...sand, tint: [2.3, 2.25, 2.05] },
   people: { anthias: 40, regal: 2, sixline: 3, cleaner: 2 },
+  look: -1.3,
   build(kit) {
     kit.coral(({ hard }) => { hard.sparse = true; });
     kit.rock(looks.overgrown, (r) => {

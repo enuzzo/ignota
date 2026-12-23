@@ -12,6 +12,7 @@ export const scape: Scape = {
   id: 'tapete', name: 'Tapete', kind: 'sea', water: lit(seas.reef, [0, 0.3, 4.6, 1.8, [0.03, 0.26, 0.5]]),
   bed: land([], { rise: 0.12 }), floor: { ...sand, tint: [2.5, 2.48, 2.35] },
   people: { anthias: 34, chromis: 30, clown: 2, purple: 2, flame: 2, yellow: 3, sixline: 2 },
+  look: -2.6,
   build(kit) {
     kit.coral(({ hard }) => { hard.sparse = true; });
     kit.rock(looks.overgrown, (r) => {

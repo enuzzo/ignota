@@ -13,6 +13,7 @@ export const scape: Scape = {
   id: 'nemus', name: 'Nemus', kind: 'sea', water: lit(seas.reef, [0.4, 0.4, 3.6, 2.2, [0.015, 0.2, 0.36]]),
   bed: land([], { rise: 0.22 }), floor: { ...sand, tint: [1.7, 1.72, 1.7] },
   people: { chromis: 110, sixline: 6 },
+  look: 1.7,
   build(kit) {
     kit.coral(({ hard }) => { hard.sparse = true; });
     kit.rock(looks.overgrown, (r) => {

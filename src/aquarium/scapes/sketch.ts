@@ -58,7 +58,7 @@ expose('high');
 const large: Animal[] = [], reflect = glass(large, distance, layout, rear);
 scene.add(school.group);
 const population: Animal[] = [...school.fish, ...(life?.drifters ?? [])];
-const view = viewfinder(camera, renderer.domElement, () => population, () => {}, nature, distance);
+const view = viewfinder(camera, renderer.domElement, () => population, () => {}, nature, distance, undefined, scape.look);
 const particles = suspension(seed, kit.sea, flow, nature.floor);
 const fresh = !kit.sea;
 shapeAperture(32, 9, 0.72);

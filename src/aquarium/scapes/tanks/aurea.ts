@@ -27,6 +27,7 @@ export const scape: Scape = {
   id: 'aurea', name: 'Aurea', kind: 'sea', water: lit(seas.reef, [0.4, 0.6, 2.2, 3.2, [0.02, 0.24, 0.46]]),
   bed: land([[-3.4, -0.8, 0.4, 2.4, 1.6], [3.6, -0.7, 0.3, 1.8, 1.5]], { rise: 0.25 }), floor: { ...sand, tint: [1.9, 1.95, 1.9] },
   people: { anthias: 74, regal: 7, purple: 6, clown: 4, yellow: 3 },
+  look: 2.7,
   build(kit) {
     kit.coral(({ hard }) => { hard.sparse = true; });
     const left = (x: number, z: number) => -2.5 + 3.35 * hill(x, z, -3.7, -0.9, 2.5, 1.9);

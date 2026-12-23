@@ -47,6 +47,7 @@ export const scape: Scape = {
     edge: way, tint: [2.0, 1.75, 2.15], soil: [[0.09, 0.055, 0.13], [0.26, 0.18, 0.34]],
     light: (at, planted) => mix(vec3(0.22, 0.1, 0.26), vec3(0.06, 0.02, 0.12), smoothstep(0, 0.6, planted)).mul(ring(at, pulse)).mul(dusk(0.18)),
   },
+  look: 1.1,
   build(kit) {
     // Standing stones round a court, seen from its open side. The tallest is behind, left of the axis.
     kit.rock({ dark: [0.05, 0.045, 0.07], pale: [0.22, 0.19, 0.27], scale: 0.5, bump: 2.8, film: [[0.2, 0.16, 0.3], 0.3] }, (r) => {

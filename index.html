@@ -58,7 +58,7 @@
         // Only the first tanks have another side.
         const alien = layout === 'galene' || query.has('alien') && ['iwagumi', 'ryuboku', 'sanzon', 'reef'].includes(layout);
         // A tall screen opens on the side of these tanks (`look` in aquarium/scapes/tanks).
-        look = innerWidth < innerHeight && { izumi: -2.2, spelunca: 1.4 }[layout] || 0;
+        look = innerWidth < innerHeight && { izumi: -2.2, spelunca: 1.4, leuke: -1.2, gorgo: 1.3, urania: 1.7, amalthea: 1.4, antheia: -1.2, hyale: 1.0, themis: 1.1, nemus: 1.7, turres: -1.3, aurea: 2.7, tapete: -2.6 }[layout] || 0;
         plate = new URL(`%BASE_URL%aquarium/line-${alien ? 'alien-' : ''}${layout}${look ? '-tall' : ''}.bin`, location.href).href;
       }
 

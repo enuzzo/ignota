@@ -58,6 +58,7 @@ export const scape: Scape = {
     edge: way, tint: [1.35, 1.2, 1.5], soil: [[0.035, 0.032, 0.055], [0.13, 0.12, 0.19]],
     light: (at, planted) => mix(vec3(0.05, 0.025, 0.008), mix(vec3(0.3, 0.1, 0.012), vec3(0.06, 0.05, 0.36), smoothstep(-4, 2.5, at.x)), smoothstep(0.1, 0.8, planted)).mul(ring(at, pulse)).mul(dusk(0.4)),
   },
+  look: 1.7,
   build(kit) {
     const planted = (x: number, z: number) => step(0.02, 0.22, way(x, z)), wide = (x: number, z: number) => 0.5 + 0.5 * noise(x * 0.8 + 21, z * 1.1), crown = (x: number, z: number) => step(0.02, 0.3, round(x, z));
     // The worlds wear a fur of glass, gold on the side of the sun and violet away from it.
