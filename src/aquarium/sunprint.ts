@@ -1,6 +1,6 @@
 import {
   HalfFloatType, LinearFilter, LinearMipmapLinearFilter, NearestFilter, OrthographicCamera, RenderTarget, DepthTexture, UnsignedIntType, WebGPUCoordinateSystem,
-  type Object3D,
+  Vector3, type Object3D,
 } from 'three/webgpu';
 import { Loop, cos, float, fract, int, max, mix, screenCoordinate, select, sin, smoothstep, texture, uniform, vec2, vec3 } from 'three/tsl';
 import type { N } from '../tsl';
@@ -10,6 +10,7 @@ import { settled } from '../render/rehearse';
 import { relight } from '../render/pipeline';
 import { irradiance } from './irradiance';
 import { canopy } from './nature/canopy';
+import { own } from './scapes/water';
 
 /**
  * The tank photographed from its own lamp. That one picture says three things about any point
@@ -63,6 +64,7 @@ const footprint = vec2(1 / WIDE, 1 / DEEP);
 /** How much of the bar a point of the water sees, from one look: for the haze. */
 export const beam = (p: N): N => smoothstep(-0.02, 0.05, p.y.sub(heightAt(onPlate(p))).add(0.05));
 
+const hue = uniform(new Vector3());
 /** Settings a study page can move. */
 export const sunprint = { shade: uniform(0.36), sun: uniform(1.7), bounce: uniform(0.6), leaf: uniform(0.62), caustic: uniform(0.7), roof: uniform(1.55), blue: uniform(0), on: uniform(1) };
 
@@ -113,7 +115,7 @@ function factor(p: N, n: N): N {
   // The bodies already dim under a roof of leaves: there the edge of a shadow has less left to take.
   const floor: N = mix((sunprint.shade as N).mul(sunprint.roof), sunprint.shade, smoothstep(0.1, 0.75, open))
     // In the sea a shadow is lit by the water around it: it turns blue, it does not turn black.
-    .mul(mix(vec3(1), vec3(0.62, 1.02, 1.6), sunprint.blue));
+    .mul(mix(vec3(1), hue, sunprint.blue));
   const net = irradiance(p).sub(1).mul(sunprint.caustic).mul(n.y.max(0).mul(0.8).add(0.2)).add(1).max(0.4);
   const direct = vec3(lit).add(through.mul(float(1).sub(lit)));
   return bounce.mul(floor).add(direct.mul(net.mul(sunprint.sun).sub(floor).max(0)));
@@ -126,7 +128,10 @@ export function printFrom(sitters: Object3D[], fresh: boolean) {
   sunprint.sun.value = fresh ? 1.4 : 1.6;
   sunprint.shade.value = fresh ? 0.3 : 0.5;
   sunprint.roof.value = fresh ? 1.55 : 2.6;
-  sunprint.blue.value = fresh ? 0 : 0.7;
+  // A world of its own keeps its own colour in the dark, and its lamp has given most of it already.
+  const cast = own?.cast, level = cast ? cast[0] * 0.3 + cast[1] * 0.55 + cast[2] * 0.15 : 1;
+  if (cast) hue.value.fromArray(cast).divideScalar(level).clampScalar(0.4, 1.7); else hue.value.set(0.62, 1.02, 1.6);
+  sunprint.blue.value = fresh ? 0 : cast ? 0.35 : 0.7;
   relight((p, n) => mix(vec3(1), factor(p, n), inside(p).mul(sunprint.on)));
   /** Takes the photograph again when it is due: the leaves lean with the current, slowly. */
   return (tier: Tier, due = false) => {
