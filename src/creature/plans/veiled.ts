@@ -52,7 +52,7 @@ export function seaAngel(genome: Genome, pk: number, oddity: Oddity): Plan {
       const c = V(at.cx, at.cy, at.cz);
       points.push(V(at.px, at.py, at.pz).lerp(c, 0.25));
       out.push(V((0.62 - 1.25 * t) * broad / lobesPer ** 0.5 + raked - 0.12 - 0.45 * w - 1.1 * fan, 0.3, side).normalize());
-      width.push(span * (0.05 + 0.95 * Math.sin(Math.PI * (0.06 + 0.88 * t ** 0.86)) ** 0.5));
+      width.push(span * (0.04 + 0.96 * Math.sin(Math.PI * (0.02 + 0.96 * t ** 0.86)) ** 0.7));
       gs.push(at.g); centres.push(c);
     }
     const turn = 0.16 * TAU, start = 0.9 * w + 0.35 * l;

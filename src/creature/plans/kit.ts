@@ -248,17 +248,6 @@ export function blooms(seats: Seat[], o: { lobes?: number; sides?: number; lift?
   });
 }
 
-/** The stone it stands on: lumpy, crusted, dark below. */
-export function perch(r: number, seed: number, flat = 0.55, tone: PaintFn = () => {}): Part {
-  const s = (seed % 97) * 0.7;
-  const lump = (x: number, y: number, z: number) => 0.11 * Math.sin(2.3 * x + s) * Math.sin(2.9 * z - s) + 0.07 * Math.sin(5.1 * y + 3.7 * x + s) + 0.045 * Math.sin(8.3 * z + 6.1 * x - s) + 0.025 * Math.sin(17 * x + 13 * y) * Math.sin(15 * z + s);
-  return turned({
-    base: new Vector3(0, 0, 0), axis: new Vector3(0, 1, 0), rows: 44, sides: 64, g: 1, thick: r, free: 0,
-    ring: (u, a, q) => { const th = u * Math.PI, y = -Math.cos(th), k = 1 + lump(Math.sin(th) * Math.cos(a), y, Math.sin(th) * Math.sin(a)) * Math.sin(th) ** 0.5; q[0] = r * Math.sin(th) ** 0.8 * k; q[1] = r * flat * y * (1 + 0.16 * Math.sin(2.1 * Math.cos(a) * Math.sin(th) + s) * Math.sin(th)); },
-paint: (u, a, at, p) => { const n = Math.sin(2.3 * Math.cos(a) + 5 * u + s) * Math.sin(3.1 * Math.sin(a) - 4 * u + s) + 0.3 * Math.sin(9 * a + 13 * u); p.grow = -1; p.mark = ease(0.15, 0.4, n) * ease(0.35, 0.55, u); p.pale = 0.7 * ease(0.45, 0.6, -n) * ease(0.4, 0.6, u); p.hollow = 0.6 * (1 - ease(0.25, 0.6, u)); tone(u, a, at, p); },
-  });
-}
-
 /** Freedom by height: everything at one height moves together, so nothing parts at a joint. */
 export function rooted(parts: Part[], from: number, height: number, most = 1): void {
   for (const part of parts) {
@@ -290,10 +279,12 @@ export function trails(stems: Stem[], o: { rows?: number; sides?: number; oval?:
 export function ruffle(o: { points: Vector3[]; width(u: number): number; folds: number; deep?: number; fold?: number; dorsal?: Vector3; phase?: number; rows?: number; sway?: number; paint(u: number, edge: number, p: Paint): void }): Sweep {
   const ph = o.phase ?? 0, deep = o.deep ?? 0.5, V = o.fold ?? 0.35;
   const band = sweep({
-    points: o.points, rows: o.rows ?? 96, sides: 14, dorsal: o.dorsal, spread: 'even', balls: 8, radius: (u) => o.width(u) * 0.4 + 1e-3,
+    points: o.points, rows: o.rows ?? 96, sides: 18, dorsal: o.dorsal, spread: 'even', balls: 8, radius: (u) => o.width(u) * 0.4 + 1e-3,
     section: (u, a, w) => {
       const W = o.width(u) * ease(0, 0.02, u) * ease(1, 0.97, u), x = Math.cos(a), e = Math.abs(x), k = deep * e ** 1.6 * W, f = o.folds * TAU * u + ph + (x > 0 ? 0 : 1.9);
-      w[1] = W * x * (1 + 0.14 * Math.sin(f * 1.7)); w[0] = W * (V * e + 0.1 * Math.sin(a) * (1 - 0.6 * e)) + k * Math.sin(f); w[2] = 0.6 * k * Math.cos(f * 0.9);
+      // Folds on folds, the finer ones only at the very edge, as cloth that grew too long for its hem.
+      const hem = e ** 5 * W * deep * 0.3 * Math.sin(f * 2.3 + 1.3 * Math.sin(f * 0.6));
+      w[1] = W * x * (1 + 0.14 * Math.sin(f * 1.7) + 0.04 * Math.sin(f * 2.9)); w[0] = W * (V * e + 0.1 * Math.sin(a) * (1 - 0.6 * e)) + k * Math.sin(f) + hem; w[2] = 0.6 * k * Math.cos(f * 0.9);
     },
     paint: (u, a, _s, p) => { const s = (o.sway ?? 0.06) * u; p.thin = 0.75; p.fx = s * Math.cos(ph); p.fz = s * Math.sin(ph); p.phase = ph - u * 6; o.paint(u, Math.abs(Math.cos(a)), p); },
   });

@@ -1,4 +1,4 @@
-import { Fn, Loop, int, dot, mix, float, interleavedGradientNoise, length, max, normalWorld, normalize, screenCoordinate, select, texture, uniform, vec2, vec3, vec4, vogelDiskSample } from 'three/tsl';
+import { Fn, Loop, int, dot, mix, float, interleavedGradientNoise, length, max, normalWorld, normalize, property, screenCoordinate, select, texture, uniform, vec2, vec3, vec4, vogelDiskSample } from 'three/tsl';
 import type { N } from '../tsl';
 
 /**
@@ -45,6 +45,17 @@ const lampUniforms = (): Lamp => ({
   searchTaps: uniform(8, 'int'), taps: uniform(32, 'int'),
 });
 
+/**
+ * Light through a shape (creature/flesh.ts). A point on the side turned from a lamp is always in
+ * the shape's own shadow, so the shadow alone would say that no light can cross it. The flesh
+ * writes how thick the shape is, the filter looks again from its far side and writes how much of
+ * the lamp reaches it there.
+ */
+export const fleshThick = property('float', 'fleshThick') as N;
+export const fleshFar = property('float', 'fleshFar') as N;
+/** Set by materials that read `fleshFar`. */
+export interface LetsLightThrough { deep?: boolean }
+
 export const lamps = { key: lampUniforms(), back: lampUniforms() };
 
 function makeFilter(lamp: Lamp, perspective: boolean, levels: number) {
@@ -53,7 +64,7 @@ function makeFilter(lamp: Lamp, perspective: boolean, levels: number) {
   const toDistance = (d: N): N => (perspective ? n.mul(f).div(f.sub(d.mul(f.sub(n)))) : n.add(d.mul(f.sub(n))));
   const toDepth = (z: N): N => (perspective ? f.mul(z.sub(n)).div(z.mul(f.sub(n))) : z.sub(n).div(f.sub(n)));
 
-  return Fn(({ depthTexture, shadowCoord, shadow }: N) => {
+  return Fn(({ depthTexture, shadowCoord, shadow }: N, builder: N) => {
     const lit = (at: N, z: N): N => texture(depthTexture, at).compare(toDepth(z));
     const uv0 = shadowCoord.xy;
     const z0 = toDistance(shadowCoord.z);
@@ -134,6 +145,13 @@ function makeFilter(lamp: Lamp, perspective: boolean, levels: number) {
       const o = (vogelDiskSample as N)(i, lamp.taps, phi.add(1.9)).mul(near);
       sum.addAssign(lit(uv0.add(o), planeAt(o)));
     });
+    if ((builder?.material as LetsLightThrough | undefined)?.deep) {
+      const beyond = z0.sub(fleshThick).sub(tol), far = float(0).toVar();
+      Loop({ start: int(0), end: int(4), type: 'int', condition: '<' }, ({ i }: { i: N }) => {
+        far.addAssign(lit(uv0.add((vogelDiskSample as N)(i, int(4), phi.add(0.7)).mul(least)), beyond));
+      });
+      fleshFar.assign(far.mul(0.25));
+    }
     return sum.div(float(lamp.taps));
   });
 }

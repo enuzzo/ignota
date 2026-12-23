@@ -1171,3 +1171,17 @@ archive checksum. Any scan failure or finding stops the deployment.
   ones. The heart is kept low on the pale screens, because the new print already takes them close to paper white.
 - 2026-12-23: from below the table top the cabinet is drawn first, just past the near plane. That depth is measured from the projection,
   because WebGPU counts depth from 0 and WebGL from -1: with a fixed number the tank showed through the cabinet on WebGL.
+
+### 2026-12-23 | V2, the sea studio: glass, veils, stone
+
+- 2026-12-23: sea flesh is lit from behind too. The shadow map is read a second time from the far side, which gives the thickness the light
+  crossed, and what comes through fades with it. Only materials marked `letThrough` pay for it: the land is untouched.
+- 2026-12-23: veils and frills blend and no longer write depth while they do. Whole sheets are drawn far to near, and a last pass writes only
+  their depth, for the lens. Hard steps of tone where two sheets crossed were the depth test cutting one of them.
+- 2026-12-23: the sea angel is glass, with its gut inside. Its depth is written after the wings, which root in the flank: with the usual order
+  the body cut them into a white plate. A wing is nothing at the root and brightest at the rim.
+- 2026-12-23: a jelly's bell casts no shadow of its own on its inside, so the canals and the gonads are lit through the glass.
+- 2026-12-23: the stone of the sessile families takes no wrap, no sheen and no frost: light crossing its rim drew a pale outline round it. Its
+  underside is lit by the water instead, so it ends in blue and not in a cut-out. It carries crusts and small settlers.
+- 2026-12-23: `tools/builds.mjs micro` builds sea bodies for microscope genomes, which the page never draws (`micro/scope.ts` does). A change
+  to a sea plan shows up there as changed seeds and means nothing for the microscope.

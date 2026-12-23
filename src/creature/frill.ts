@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Vector3 } from 'three/webgpu';
+import { BufferAttribute, BufferGeometry, Vector3, type Camera, type Mesh, type Scene } from 'three/webgpu';
 
 /**
  * Frills: ruffled sheets rooted along a line (a collar round a body, a skirt). The mesh is a
@@ -46,7 +46,9 @@ export function frillGeometry(specs: FrillSpec[]): BufferGeometry {
   const position: number[] = [], normal: number[] = [], ftan: number[] = [], fold: number[] = [];
   const along: number[] = [], centre: number[] = [], part: number[] = [], shade: number[] = [], index: number[] = [];
   const T = new Vector3(), O = new Vector3(), S = new Vector3();
+  const sheets: Sheet[] = [];
   for (const f of specs) {
+    const first = index.length, middle = new Vector3();
     const n = f.points.length, rows = f.closed ? n + 1 : n;
     const at = (i: number) => f.points[f.closed ? i % n : Math.min(i, n - 1)];
     const arc: number[] = [0];
@@ -78,8 +80,8 @@ export function frillGeometry(specs: FrillSpec[]): BufferGeometry {
       else O.addScaledVector(T, -O.dot(T)).normalize();
       S.crossVectors(T, O).normalize();
       const t = arc[i] / total;
-      const fade = f.closed ? 1 : smooth(0, 0.08, Math.min(t, 1 - t));
-      const w = f.width[j] * (0.35 + 0.65 * fade);
+      const fade = f.closed ? 1 : smooth(0, 0.13, Math.min(t, 1 - t));
+      const w = f.width[j] * (0.05 + 0.95 * Math.sqrt(fade));
       for (let a = 0; a <= ACROSS; a++) {
         const v = a / ACROSS, e = Math.max(v ** 1.5, 1e-4);
         const amp = f.swing * w * e * deep[i] * fade;
@@ -98,6 +100,8 @@ export function frillGeometry(specs: FrillSpec[]): BufferGeometry {
       const p = base + i * (ACROSS + 1) + a, q = p + ACROSS + 1;
       index.push(p, q, p + 1, p + 1, q, q + 1);
     }
+    f.points.forEach((p, i) => middle.addScaledVector(p, 1 / n).addScaledVector(f.out[i], (0.5 * f.width[i]) / n));
+    sheets.push({ first, count: index.length - first, middle, depth: 0 });
   }
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(new Float32Array(position), 3));
@@ -109,7 +113,32 @@ export function frillGeometry(specs: FrillSpec[]): BufferGeometry {
   geometry.setAttribute('part', new BufferAttribute(new Float32Array(part), 2));
   geometry.setAttribute('shade', new BufferAttribute(new Float32Array(shade), 1));
   geometry.setIndex(index);
+  geometry.userData.sheets = sheets;
   return geometry;
+}
+
+interface Sheet { first: number; count: number; middle: Vector3; depth: number }
+
+/**
+ * Sheets are see-through, so the far ones must be drawn first: whole sheets change places in the
+ * index when the camera goes round. Returned as the mesh's onBeforeRender.
+ */
+export function farSheetsFirst(mesh: Mesh) {
+  const sheets = mesh.geometry.userData.sheets as Sheet[], index = mesh.geometry.index!;
+  const source = index.array.slice(), at = new Vector3(), way = new Vector3();
+  let order = sheets.map((_, i) => i).join();
+  return (_renderer: unknown, scene: Scene, camera: Camera) => {
+    // A lamp's view needs no order.
+    if (scene.name.startsWith('Shadow')) return;
+    camera.getWorldDirection(way);
+    for (const s of sheets) s.depth = at.copy(s.middle).applyMatrix4(mesh.matrixWorld).dot(way);
+    const sorted = sheets.map((_, i) => i).sort((a, b) => sheets[b].depth - sheets[a].depth), now = sorted.join();
+    if (now === order) return;
+    order = now;
+    let o = 0;
+    for (const i of sorted) { const s = sheets[i]; index.array.set(source.subarray(s.first, s.first + s.count), o); o += s.count; }
+    index.needsUpdate = true;
+  };
 }
 
 const TAU = Math.PI * 2;

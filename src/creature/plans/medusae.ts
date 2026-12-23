@@ -82,7 +82,7 @@ function umbrella(o: {
   const part = turned({
     base: V(0, 0, 0), axis: V(0, o.up ? 1 : -1, 0), dorsal: V(1, 0, 0), rows: o.rows ?? 60, sides: o.sides, thick: o.R * 0.3,
     ring: (u, a, q) => { const [t, i] = place(u), th = t * tm, h = (o.H * (1 - Math.cos(th))) / cm; q[0] = ((o.R * Math.sin(th)) / sm) * (1 - wall * i) * (o.wide?.(t, a) ?? 1); q[1] = lerp(h, hollow * o.H + h * (1 - hollow), i) + (o.low?.(t, a, i > 0.5) ?? 0) + 0.012 * o.H * Math.sin(i * Math.PI); },
-    paint: (u, a, _s, p) => { const [t, i] = place(u); p.thin = 0.95; o.paint(t, a, i > 0.5, p); },
+    paint: (u, a, _s, p) => { const [t, i] = place(u); p.thin = 0.95; p.grow = Math.max(u < 0.58 ? t : 2 - t, 2e-4); o.paint(t, a, i > 0.5, p); },
   });
   // A clear shell, not a solid: it casts no shade on what hangs inside it.
   part.sd = () => 1e3;
@@ -165,9 +165,9 @@ function crystal({ P, U, parts, H }: Make): Made {
   parts.push(trails(stems, { rows: 30, waves: 1.8, swing: 0.04, r: bulb, paint: dye }), trails(curls, { rows: 9, sides: 4, waves: 0.8, swing: 0.1, r: bulb, paint: dye }));
   parts.push(umbrella({
     R, H, sides: n * 5, rows: 56, full: 0.98, hollow: 0.5, wide: (t, a) => 1 + 0.004 * Math.cos(n * a) * ease(0.4, 0.8, t),
-    paint: (t, a, i, p) => { const l = line(n, a, 0.42) * ease(0.36, 0.42, t) * (1 - ease(0.96, 1, t)); p.pale = 1 * l; p.mark = i ? 0.1 : 0.2 * bump(t - 0.39, 0.03); p.tip = 0.6 * ease(0.965, 1, t); p.glow = 0.4 * ease(0.97, 1, t) * line(m, a, 1.2); p.thin = 1; },
+    paint: (t, a, i, p) => { const l = line(n, a, 0.42) * ease(0.36, 0.42, t) * (1 - ease(0.96, 1, t)); p.pale = 0.25 * l; p.mark = i ? 0.1 : 0.2 * bump(t - 0.39, 0.03); p.tip = 0.6 * ease(0.965, 1, t); p.glow = 0.4 * ease(0.97, 1, t) * line(m, a, 1.2); p.thin = 1; },
   }));
-  return { R, tissue: { soft: 'jelly', scale: 0.8, print: 0, stain: 0.04, clear: 1.6, relief: 0.2, rate: 1 } };
+  return { R, tissue: { soft: 'jelly', scale: 0.8, print: 0, stain: 0.04, clear: 1.6, relief: 0.2, rate: 1, turns: 5, canals: [n, 2, 2, 0.0036] } };
 }
 
 function moon({ P, U, parts, H }: Make): Made {
@@ -177,17 +177,23 @@ function moon({ P, U, parts, H }: Make): Made {
   for (let k = 0; k < g; k++) {
     const a = (k / g) * TAU + 0.4, o = out(a), s = V(-o.z, 0, o.x), c = o.clone().multiplyScalar(R * 0.34), w = R * (0.8 / g + 0.02), pts: Vector3[] = [];
     for (let i = 0; i <= 24; i++) { const b = lerp(-2.35, 2.35, i / 24); pts.push(c.clone().addScaledVector(o, w * Math.cos(b)).addScaledVector(s, w * Math.sin(b)).setY(-H * (0.36 + 0.05 * Math.cos(b)))); }
-    parts.push(limb({ points: pts, dorsal: V(0, 1, 0), rows: 64, sides: 12, oval: [0.8, 1], r: () => R * 0.05, form: (u, q) => 1 + 0.25 * Math.sin(u * 60 + 2 * Math.sin(q)), paint: (u, _a, _s, p) => { p.tip = 0.95; p.pale = 0.35 * Math.max(0, Math.sin(u * 60)); } }));
+    parts.push(limb({ points: pts, dorsal: V(0, 1, 0), rows: 64, sides: 12, oval: [0.8, 1], r: () => R * 0.05, form: (u, q) => 1 + 0.25 * Math.sin(u * 60 + 2 * Math.sin(q)), paint: (u, _a, _s, p) => { p.tip = 0.95; p.pale = 0.35 * Math.max(0, Math.sin(u * 60)); p.glow = 0.05; p.thin = 0.3; } }));
     const b = a + Math.PI / g, d = out(b), L = R * (0.35 + 1.1 * P.reach);
-    parts.push(ruffle({ points: curve([V(0, -H * 0.62, 0), d.clone().multiplyScalar(L * 0.05).setY(-H * 0.85), d.clone().multiplyScalar(L * (0.08 + 0.2 * U(3))).setY(-H * 0.95 - L * 0.4), d.clone().multiplyScalar(L * (0.05 + 0.4 * U(3))).setY(-H - L * (0.7 + 0.5 * U(4)))], 30), width: (u) => R * 0.17 * (1.1 - 0.8 * u), folds: 13, deep: 0.55, phase: k * 2, rows: 90, sway: R * 0.05, paint: (_u, e, p) => { p.pale = 0.85; p.tip = 0.3 * ease(0.7, 1, e); } }));
+    parts.push(ruffle({ points: curve([V(0, -H * 0.62, 0), d.clone().multiplyScalar(L * 0.05).setY(-H * 0.85), d.clone().multiplyScalar(L * (0.08 + 0.2 * U(3))).setY(-H * 0.95 - L * 0.4), d.clone().multiplyScalar(L * (0.05 + 0.4 * U(3))).setY(-H - L * (0.7 + 0.5 * U(4)))], 30), width: (u) => R * (0.05 + 0.15 * Math.sin(Math.PI * clamp01(0.12 + 0.86 * u)) * (1 - 0.35 * u)), folds: 23, deep: 0.4, phase: k * 2, rows: 320, sway: R * 0.05, paint: (_u, e, p) => { p.pale = 0.1 + 0.5 * bump(e, 0.12) + 0.5 * ease(0.86, 1, e); p.tip = 0.35 * ease(0.8, 1, e) + 0.25 * bump(e, 0.1); p.thin = 0.955 - 0.1 * bump(e, 0.2); } }));
   }
-  const n = 150; for (let k = 0; k < n; k++) { const a = (k / n) * TAU, o = out(a), L = R * (0.06 + 0.42 * P.fringe ** 1.5) * (0.75 + 0.5 * U(20, k)), b = o.clone().multiplyScalar(R * 0.985).setY(-H * 0.99); fringe.push({ from: b, via: b.clone().addScaledVector(o, L * 0.25).add(V(0, -L * 0.5, 0)), to: b.clone().addScaledVector(o, L * 0.1).add(V(0, -L, 0)), r: R * 0.007, phase: a * 5 }); }
-  parts.push(trails(fringe, { rows: 7, sides: 4, waves: 0.5, swing: 0.13, paint: (_q, _a, _k, p) => { p.pale = 0.85; p.thin = 0.5; } }));
+  // A fringe of hairs, no two alike: they come in tufts, most short, a few that trail.
+  const n = 320, full = R * (0.09 + 0.46 * P.fringe ** 1.3);
+  for (let k = 0; k < n; k++) {
+    const a = ((k + 0.7 * (U(22, k) - 0.5)) / n) * TAU, o = out(a), s = V(-o.z, 0, o.x), tuft = 0.65 + 0.35 * Math.sin(9 * a + 2 * Math.sin(4 * a)), L = full * tuft * (0.35 + 1.25 * U(20, k) ** 2.2), lean = (U(21, k) - 0.5) * 0.5 * L;
+    const b = o.clone().multiplyScalar(R * 0.985).setY(-H * 0.99);
+    fringe.push({ from: b, via: b.clone().addScaledVector(o, L * (0.1 + 0.3 * U(23, k))).addScaledVector(s, -lean).add(V(0, -L * 0.5, 0)), to: b.clone().addScaledVector(o, L * 0.12).addScaledVector(s, lean).add(V(0, -L, 0)), r: R * (0.0026 + 0.0022 * U(24, k)), phase: a * 5 + U(25, k) });
+  }
+  parts.push(trails(fringe, { rows: 10, sides: 3, waves: 0.8, swing: 0.1, r: (q) => 1.5 - 1.1 * q, paint: (q, _a, _k, p) => { p.pale = 0.75; p.tip = 0.3 * (1 - q); p.thin = 0.6; } }));
   parts.push(umbrella({
-    R, H, sides: 192, full: 0.98, hollow: 0.42, wide: (t, a) => 1 - 0.035 * ease(0.8, 1, t) * line(8, a + 0.2, 0.12), low: (t, a) => H * 0.03 * Math.cos(8 * a) * ease(0.85, 1, t),
-    paint: (t, a, _i, p) => { const b = a + 0.2, straight = line(16, b, 0.05), fork = Math.max(ease(0.965, 1, Math.cos(16 * (b + 0.1 * (t - 0.62)))), ease(0.965, 1, Math.cos(16 * (b - 0.1 * (t - 0.62))))) * ease(0.6, 0.64, t); p.pale = 0.75 * Math.max(straight * ease(0.42, 0.5, t), fork) * (1 - ease(0.96, 1, t)); p.mark = 0.22 * ease(0.8, 1, t); p.thin = 1; const s = Math.sin(47 * a + 5 * t) * Math.sin(53 * t + 3 * Math.sin(9 * a)); p.pale = Math.max(p.pale, 0.55 * ease(0.86, 0.97, s)); },
+    R, H, sides: 160, full: 0.98, hollow: 0.42, wide: (t, a) => 1 - 0.035 * ease(0.8, 1, t) * line(8, a + 0.2, 0.12), low: (t, a) => H * 0.03 * Math.cos(8 * a) * ease(0.85, 1, t),
+    paint: (t, _a, _i, p) => { p.mark = 0.12 * ease(0.86, 1, t); p.thin = 1; },
   }));
-  return { R, tissue: { soft: 'jelly', scale: 0.7, print: 0, stain: 0.06, clear: 1.6, relief: 0.35, rate: 1 } };
+  return { R, tissue: { soft: 'jelly', scale: 0.7, print: 0, stain: 0.06, clear: 1.6, relief: 0.35, rate: 1, turns: 5, canals: [16, 0.5, 0.74, 0.0032] } };
 }
 
 function egg({ P, U, parts, H }: Make): Made {
@@ -226,7 +232,7 @@ function plate({ P, U, parts, H }: Make): Made {
     low: (t, a) => H * 0.14 * (0.5 - 0.5 * Math.cos(n * a)) * ease(0.75, 1, t),
     paint: (t, a, _i, p) => { p.pale = 0.6 * line(n, a, 0.12) * ease(t0, t0 + 0.1, t) + 0.5 * ease(0.96, 1, t); p.mark = 0.12; p.thin = 1; },
   }));
-  return { R, tissue: { soft: 'jelly', scale: 0.8, print: 0, stain: 0.04, clear: 1.6, relief: 0.25, rate: 1 } };
+  return { R, tissue: { soft: 'jelly', scale: 0.8, print: 0, stain: 0.04, clear: 1.6, relief: 0.25, rate: 1, turns: 5, canals: [n, 2, 2, 0.005] } };
 }
 
 function hat({ P, U, parts, H }: Make): Made {

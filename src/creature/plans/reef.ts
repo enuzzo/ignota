@@ -2,7 +2,7 @@ import { Quaternion, Vector3 } from 'three/webgpu';
 import type { Genome } from '../../genome/genome';
 import { skinPart } from '../anatomy';
 import { basis, type Paint, type Part } from '../parts';
-import { bump, clamp01, coarse, ease, lerp, placed, thicket, type Stem } from './kit';
+import { blooms, bump, clamp01, coarse, ease, lerp, placed, thicket, type Seat, type Stem } from './kit';
 import { TAU, V } from './shared';
 
 /**
@@ -110,15 +110,7 @@ export function reef(U: Grow['U'], S: number, only: Habit[] = HABITS): Reef {
     const big = i === 0, at = (u: number, a: number, out: number[]) => { const th = u * Math.PI, r = Math.sin(th); e.set(-Math.cos(th), -r * Math.sin(a), r * Math.cos(a)); const l = reach(s, true); e.multiplyScalar(l).applyQuaternion(s.q).add(s.c); out[0] = e.x; out[1] = e.y; out[2] = e.z; };
     const part = skinPart({
       rows: big ? 96 : 50, sides: big ? 132 : 68, g: 1, free: 0, balls: [s.c.x, s.c.y, s.c.z, Math.max(s.r.x, s.r.y, s.r.z) * 1.15], thick: () => s.r.y, at, core: (_u, _a, out) => { out[0] = s.c.x; out[1] = s.c.y; out[2] = s.c.z; },
-      paint: (_u, _a, m, p) => {
-        // Crusts grow in plates with an edge, turf in what they leave bare, lime where nothing holds.
-        const { px: x, py: y, pz: z } = m, n = (f: number, k: number) => noise(x * f, y * f, z * f, seed + k), up = m.ny * 0.5 + 0.5;
-        const wide = n(1.5, 7), mid = n(4.5, 8), small = n(12, 9), tiny = n(26, 10), v = 0.42 * wide + 0.3 * mid + 0.18 * small + 0.1 * tiny, w = 0.3 * n(2.4, 11) + 0.3 * n(7, 12) + 0.25 * small + 0.15 * tiny;
-        p.grow = -1 - 0.9 * dark; p.mark = ease(0, 0.07, v - lerp(0.62, 0.47, pink)) * (0.6 + 0.4 * mid);
-        p.tip = (1 - p.mark) * 0.85 * ease(0, 0.1, w - lerp(0.62, 0.52, turf)); p.deep = 0.7 * (1 - p.mark) * ease(0, 0.12, 0.6 * noise(x * 1.6, y * 5, z * 1.6, seed + 13) + 0.4 * small - lerp(0.68, 0.56, rust));
-        p.pale = (1 - p.mark) * (1 - p.tip) * ease(0.52, 0.66, 0.5 * n(3.6, 14) + 0.3 * n(10, 15) + 0.2 * tiny) * 0.9;
-        p.hollow = clamp01(0.75 * ease(0.46, 0.24, noise((x - s.c.x) * 7.3, (y - s.c.y) * 7.3, (z - s.c.z) * 7.3 + 2, s.id)) * 0.5 + (habit === 'roof' ? 0.1 : 0.55 * ease(0.45, 0.05, up)) + 0.3 * ease(0.2, -0.5, m.nz));
-      },
+      paint: crusts(seed, [pink, turf, rust, dark], (x, y, z) => noise((x - s.c.x) * 7.3, (y - s.c.y) * 7.3, (z - s.c.z) * 7.3 + 2, s.id), habit === 'roof'),
     });
     part.sd = (x, y, z) => one(i, x, y, z, false);
     return part;
@@ -126,6 +118,71 @@ export function reef(U: Grow['U'], S: number, only: Habit[] = HABITS): Reef {
   const normal = (p: Vector3) => { const h = 0.07, q = p.clone(), f = (x: number, y: number, z: number) => { q.set(p.x + x, p.y + y, p.z + z); return sd(q); }; return V(f(h, 0, 0) - f(-h, 0, 0), f(0, h, 0) - f(0, -h, 0), f(0, 0, h) - f(0, 0, -h)).normalize(); };
   const out: Reef = { habit, parts, sd, normal, face, skin, stones: stones.length };
   parts.push(...lodgers(out, U, turf));
+  parts.push(...settlers((i, j = 0) => lattice(i, j, 11, seed), 58, 0.5 * S, (i) => { const p = skin(i % stones.length, dirOf(lattice(20, i, 11, seed), lattice(21, i, 11, seed))); return sd(p) < -0.02 ? null : { p, n: normal(p) }; }));
+  return out;
+}
+
+type Draw = (i: number, j?: number) => number;
+/** Crusts grow in plates with an edge, turf in what they leave bare, lime where nothing holds. */
+function crusts(seed: number, [pink, turf, rust, dark]: number[], pore: (x: number, y: number, z: number) => number, roof = false, fine = 1) {
+  return (_u: number, _a: number, m: { px: number; py: number; pz: number; ny: number; nz: number }, p: Paint) => {
+    const x = m.px * fine, y = m.py * fine, z = m.pz * fine, n = (f: number, k: number) => noise(x * f, y * f, z * f, seed + k), up = m.ny * 0.5 + 0.5;
+    const wide = n(1.5, 7), mid = n(4.5, 8), small = n(12, 9), tiny = n(26, 10), v = 0.42 * wide + 0.3 * mid + 0.18 * small + 0.1 * tiny, w = 0.3 * n(2.4, 11) + 0.3 * n(7, 12) + 0.25 * small + 0.15 * tiny;
+    p.grow = -1 - 0.9 * dark; p.mark = ease(0, 0.07, v - lerp(0.62, 0.47, pink)) * (0.6 + 0.4 * mid);
+    p.tip = (1 - p.mark) * 0.85 * ease(0, 0.1, w - lerp(0.62, 0.52, turf)); p.deep = 0.7 * (1 - p.mark) * ease(0, 0.12, 0.6 * noise(x * 1.6, y * 5, z * 1.6, seed + 13) + 0.4 * small - lerp(0.68, 0.56, rust));
+    p.pale = (1 - p.mark) * (1 - p.tip) * ease(0.52, 0.66, 0.5 * n(3.6, 14) + 0.3 * n(10, 15) + 0.2 * tiny) * 0.9;
+    p.hollow = clamp01(0.75 * ease(0.46, 0.24, pore(m.px, m.py, m.pz)) * 0.5 + (roof ? 0.1 : 0.4 * ease(0.4, 0.05, up)) + 0.2 * ease(0.2, -0.5, m.nz));
+  };
+}
+
+/** The small stone a single animal stands on, foot at the origin, with what lives on it. */
+export function perch(r: number, seed: number, flat = 0.55): Part[] {
+  const id = 7919 + seed * 131, U: Draw = (i, j = 0) => lattice(i, j, 5, id), e = new Vector3(), b = new Vector3();
+  const rock: Rock = { bed: V((U(1) - 0.5) * 0.6, 1, (U(2) - 0.5) * 0.6).normalize(), layers: 1.6 + 1.6 * U(3), step: 0.05 + 0.06 * U(4), pits: 0.06 + 0.12 * U(5), seed: id };
+  const wide = 0.95 + 0.25 * U(6), deep = 0.85 + 0.2 * U(7);
+  const reach = (fine: boolean) => {
+    const k = ((Math.abs(e.x) / wide) ** 2.5 + (Math.abs(e.y) / flat) ** 2.5 + (Math.abs(e.z) / deep) ** 2.5) ** (-1 / 2.5);
+    b.copy(e).multiplyScalar(k);
+    // The foot of the animal sits on the crown: the relief stays low there.
+    return k + relief(b.x + 3, b.y, b.z, rock, id, fine) * 0.8 * (1 - 0.8 * ease(0.8, 0.98, e.y));
+  };
+  const stone = skinPart({
+    rows: 64, sides: 88, g: 1, free: 0, balls: [0, 0, 0, r * 1.15], thick: () => r * flat, core: (_u, _a, out) => { out[0] = out[1] = out[2] = 0; },
+    at: (u, a, out) => { const th = u * Math.PI, w = Math.sin(th); e.set(-Math.cos(th), -w * Math.sin(a), w * Math.cos(a)); const l = reach(true) * r; out[0] = e.x * l; out[1] = e.y * l; out[2] = e.z * l; },
+    paint: crusts(id, [U(8), U(9), U(10), U(11) * 0.7], (x, y, z) => noise((x / r) * 7.3, (y / r) * 7.3, (z / r) * 7.3 + 2, id), false, 0.8 / r),
+  });
+  stone.sd = (x, y, z) => { const l = Math.hypot(x, y, z) || 1e-6; e.set(x / l, y / l, z / l); return (l - reach(false) * r) * 0.8; };
+  const at = (d: Vector3) => { e.copy(d); return d.clone().multiplyScalar(reach(true) * r); };
+  const normal = (p: Vector3) => { const h = 0.05 * r, g = (x: number, y: number, z: number) => stone.sd(p.x + x, p.y + y, p.z + z); return V(g(h, 0, 0) - g(-h, 0, 0), g(0, h, 0) - g(0, -h, 0), g(0, 0, h) - g(0, 0, -h)).normalize(); };
+  const life = settlers(U, 26, r * 0.62, (i) => { const d = dirOf(U(20, i), U(21, i)); if (d.y > 0.72) return null; const p = at(d); return { p, n: normal(p) }; });
+  return [stone, ...life];
+}
+
+/**
+ * Small life on bare stone: cup corals in clusters, white worm tubes that creep and lift their
+ * mouths, blades of weed on what faces up. `s` is the size of the stone, `seat` a place on it.
+ */
+function settlers(U: Draw, many: number, s: number, seat: (i: number) => { p: Vector3; n: Vector3 } | null): Part[] {
+  const cups: Seat[] = [], tubes: Stem[] = [], blades: Stem[] = [], x = new Vector3(), y = new Vector3();
+  for (let i = 0; i < many; i++) {
+    const at = seat(i); if (!at || at.n.z < -0.35) continue;
+    const { p, n } = at, pick = U(30, i), size = s * (0.6 + 0.8 * U(31, i)); [x, y].forEach((v, k) => v.copy(basis(n)[k]));
+    const aside = (a: number, l: number) => p.clone().addScaledVector(x, Math.cos(a) * l).addScaledVector(y, Math.sin(a) * l);
+    if (pick < 0.36) {
+      const m = 2 + Math.floor(5 * U(32, i));
+      for (let k = 0; k < m; k++) { const a = k * 2.4 + pick * 40, l = k ? size * 0.2 * Math.sqrt(k) : 0; cups.push({ p: aside(a, l).addScaledVector(n, -0.012 * s), n: n.clone().addScaledVector(x, 0.35 * Math.cos(a) * (k ? 1 : 0)).addScaledVector(y, 0.35 * Math.sin(a) * (k ? 1 : 0)).normalize(), r: size * 0.12 * (0.65 + 0.6 * U(33, i * 8 + k)), phase: i + k }); }
+    } else if (pick < 0.62) {
+      const m = 1 + Math.floor(3 * U(34, i));
+      for (let k = 0; k < m; k++) { const a = U(35, i * 4 + k) * TAU, l = size * (0.22 + 0.24 * U(36, i * 4 + k)); tubes.push({ from: aside(a, -l).addScaledVector(n, -0.01 * s), via: aside(a + 0.7, l * 0.45).addScaledVector(n, 0.004 * s), to: aside(a, l * 0.5).addScaledVector(n, l * 0.55), r: size * 0.032 }); }
+    } else if (n.y > 0) {
+      for (let k = 0; k < 6; k++) { const a = k * 2.4, l = size * (0.2 + 0.26 * U(37, i * 8 + k)), t = n.clone().multiplyScalar(0.8).add(V(0, 0.5, 0)).addScaledVector(x, 0.6 * Math.cos(a)).addScaledVector(y, 0.6 * Math.sin(a)).normalize(); blades.push({ from: aside(a, 0.012 * s).addScaledVector(t, -0.02 * s), via: aside(a, 0.02 * s).addScaledVector(t, l * 0.6), to: aside(a, 0.02 * s).addScaledVector(t, l).add(V(0, -0.2 * l, 0)), r: size * 0.045 }); }
+    }
+  }
+  const out: Part[] = [];
+  if (cups.length) out.push(blooms(cups, { lobes: 7, sides: 12, cut: 0.4, lift: 1.5, deep: 0.3, paint: (row, a, _k, p) => { p.thin = row > 2 ? 0.5 : 0.1; p.tip = row >= 3 && row < 6 ? 0.85 : 0.15; p.pale = row < 2 ? 0.5 : row === 3 ? 0.35 * (0.5 + 0.5 * Math.cos(7 * a)) : 0; p.hollow = row === 6 ? 1 : row < 1 ? 0.5 : 0; } }));
+  if (tubes.length) out.push(thicket(tubes, { rows: 8, sides: 7, r: (q) => (q > 0.97 ? 0.7 : 0.75 + 0.35 * q), form: (q) => 1 + 0.08 * Math.sin(q * 60), paint: (q, _a, _k, p) => { p.grow = -1; p.pale = 1; p.hollow = q > 0.97 ? 1 : 0.25 * (1 - q); } }));
+  if (blades.length) out.push(thicket(blades, { rows: 5, sides: 6, oval: [1, 0.16], r: (q) => 0.35 + 1.1 * Math.sin(Math.PI * Math.min(0.12 + 0.86 * q, 1)) ** 0.8, paint: (q, _a, k, p) => { p.grow = -1; p.tip = k % 5 ? 0.9 : 0; p.mark = k % 5 ? 0 : 0.9; p.pale = 0.12 * q; p.fx = 0.015 * s * q * q; p.phase = k; } }));
+  for (const p of out) { const site = p.site!; p.site = (u, a, q) => { site(u, a, q); q.f = 0; }; }
   return out;
 }
 

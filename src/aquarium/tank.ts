@@ -291,7 +291,6 @@ export async function aquarium() {
   /** One more animal of the studio, without leaving the page. */
   function welcome(genome: Genome) {
     const r = inhabitant(genome, residents.length, nature?.terrain);
-    r.group.traverse((o) => o.layers.enable(3));
     residents.push(r);
     large.push(r);
     population.push(r);

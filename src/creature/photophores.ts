@@ -1,5 +1,5 @@
 import { Color } from 'three/webgpu';
-import { dot, float, floor, fract, length, max, min, smoothstep, step, uniform, vec3 } from 'three/tsl';
+import { dot, exp, floor, fract, length, max, min, smoothstep, step, uniform, vec3 } from 'three/tsl';
 import { oklch } from './palette';
 import type { N } from '../tsl';
 
@@ -43,10 +43,10 @@ function apply() {
  */
 export function setPhotophores(stars: number, night: boolean, tip: Color) {
   share = stars < NONE ? 0 : 0.4 + 0.5 * ((stars - NONE) / (1 - NONE));
-  photo.power.value = night ? 3.2 + stars * 2 : 1.1;
-  // Pale gold-white, as in lanternfish and the references, leaning a fifth of the way to the accent.
+  photo.power.value = night ? 2.8 + stars * 1.6 : 1;
+  // Pale gold-white, as in lanternfish and the references, leaning two fifths of the way to the accent.
   const white = oklch(0.96, 0.045, 88);
-  photo.tint.value.copy(white).lerp(tip, 0.2);
+  photo.tint.value.copy(white).lerp(tip, 0.42);
   apply();
 }
 
@@ -68,18 +68,21 @@ export const photophores = (p: N, px: N): N => {
   const q = (p as N).div(cell);
   const i = floor(q);
   const f = fract(q);
-  const lit = step(hash(i.add(vec3(7.1, 3.3, 1.9))), photo.amount as N);
+  // In drifts, not evenly: crowded here, none there.
+  const drift = q.x.mul(0.31).sin().mul(q.y.mul(0.27).add(1.3).sin()).add(q.z.mul(0.29).add(q.x.mul(0.11)).sin()).mul(0.5);
+  const lit = step(hash(i.add(vec3(7.1, 3.3, 1.9))), (photo.amount as N).mul(smoothstep(-0.75, 0.6, drift)));
   const centre = vec3(hash(i), hash(i.add(vec3(17.3, 5.1, 9.7))), hash(i.add(vec3(3.7, 29.1, 13.3)))).mul(0.5).add(0.25);
   const size = hash(i.add(vec3(41.9, 11.3, 23.7)));
   const d = length(f.sub(centre)).mul(cell);
-  // Radius 7 to 17 percent of a cell; never under a pixel, and dimmer by the area it grew.
-  const r0 = cell.mul(size.mul(0.1).add(0.07));
-  const r = max(r0, (px as N).mul(0.9));
+  // Most are pinpoints, a few are large: 5 to 17 percent of a cell. Never under a pixel, and dimmer
+  // by the area they grew.
+  const r0 = cell.mul(size.pow(3).mul(0.12).add(0.05));
+  const r = max(r0, (px as N).mul(1.1));
   const keep = min(r0.div(r), 1).pow(2);
-  const core = float(1).sub(smoothstep(r.mul(0.35), r, d));
-  // Each point a little brighter or dimmer than its neighbours.
+  // An organ sits in the flesh, not on it: a small heart, and the tissue round it lit by it.
+  const core = exp(d.div(r).pow(2).mul(-3.2)), halo = exp(d.div(r0.mul(2.6).max(px.mul(1.5))).pow(2).negate()).mul(0.07);
   const strength = size.mul(0.6).add(0.55);
-  return core.mul(keep).mul(lit).mul(strength).mul(photo.power);
+  return core.mul(keep).add(halo).mul(lit).mul(strength).mul(photo.power);
 };
 
 /** Their light as a colour, to add to a material's emissive. */
