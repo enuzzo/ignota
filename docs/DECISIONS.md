@@ -1044,3 +1044,10 @@ archive checksum. Any scan failure or finding stops the deployment.
   family must not be rare because its animals are rare among the seeds.
 - 2026-12-23: the wall chooses its columns so that nobody scrolls on a computer, and refuses a last row left half empty. A filter
   that would leave nothing, or everything, is not offered.
+- 2026-12-23: what stands behind an Ignota tank is painted once, in three planes at 1.6, 5 and 12 dm behind the rear pane, and read
+  along the line of sight (`scapes/horizon.ts`): true parallax for one texture, no geometry. The last plane never repeats past
+  its edge, or a tank seen from a corner shows two moons.
+- 2026-12-23: living floors are instanced carpets with a habit each (`scapes/sward.ts`), so that ten floors differ in form and not
+  only in colour. Their light runs in rings from one point (`scapes/pulse.ts`) and rises as the lamp goes down.
+- 2026-12-23: Ignota tanks of the collection hand their settlers and swimmers to `ignota/index.ts`: feeding, touch and drift are
+  those of Thalassa, never a second copy.

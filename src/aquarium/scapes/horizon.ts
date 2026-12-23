@@ -89,7 +89,9 @@ export function horizon(far: Far, wall: N): { wall: N; light: N } {
   };
   const cover = far.cover ?? [0.85, 0.62, 0.42];
   let seen = wall;
-  const near = map.sample(at(depth[0], far.sway)), middle = map.sample(at(depth[1], (far.sway ?? 0) * 0.5)), last = map.sample(at(depth[2]));
+  const near = map.sample(at(depth[0], far.sway)), middle = map.sample(at(depth[1], (far.sway ?? 0) * 0.5)), deep = at(depth[2]);
+  // Hills may repeat past the edge of the picture, seen from a corner. What hangs in the last plane is one of a kind.
+  const last = map.sample(deep).mul(smoothstep(0, 0.03, deep.x).mul(smoothstep(0.97, 1, deep.x).oneMinus()));
   seen = mix(seen, vec3(...far.tone[2]), last.b.mul(cover[2]).mul(level));
   seen = mix(seen, vec3(...far.tone[1]), middle.g.mul(cover[1]).mul(level));
   seen = mix(seen, vec3(...far.tone[0]), near.r.mul(cover[0]).mul(level));
