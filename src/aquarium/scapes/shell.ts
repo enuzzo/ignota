@@ -107,7 +107,7 @@ function matter({ dark, pale, band, glow, last, moment, at: seat }: Coil) {
   const rest = (wave(g.x.mul(0.8).sub((seconds as N).mul(0.35))) as N).mul(0.5).add(0.5).pow(4).mul(0.1);
   // The light is under the skin: it shows through the furrows, the seams and the bare pearl, not through the ribs.
   const through = low.oneMinus().mul(0.55).add(bare.mul(0.3)).add(seam.mul(1.2)).add(0.1).mul(crease.mul(0.5).add(0.5)).mul(mid.r.mul(0.8).add(0.5));
-  const mouth = smoothstep(last - 1, last + 1.5, head).mul(smoothstep(last + 1, last + 9, head).oneMinus()).mul(1.5).add(0.16);
-  mat.colorNode = (mat.colorNode as N).add(vec3(...glow).mul(outer.mul(through).mul(front.add(rest)).add(inner.mul(smoothstep(0.02, 0.5, g.w)).mul(mouth))).mul(dusk(0.45)));
+  const mouth = smoothstep(last - 1, last + 1.5, head).mul(smoothstep(last + 1, last + 9, head).oneMinus()).mul(2.2).add(0.1);
+  mat.colorNode = (mat.colorNode as N).add(vec3(...glow).mul(outer.mul(through).mul(front.add(rest)).add(inner.mul(smoothstep(0.06, 0.95, g.w).pow(1.4)).mul(mid.r.mul(0.7).add(0.5)).mul(mouth))).mul(dusk(0.45)));
   return mat;
 }
