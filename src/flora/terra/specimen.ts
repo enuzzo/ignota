@@ -10,6 +10,7 @@ import { LAND_RIGS } from '../../render/land';
 import { LAND_TURN, cushions } from '../../render/terrain';
 import { buildCarpet, type CarpetOptions, type Root } from '../carpet';
 import { flora } from '../materials';
+import { layGround, treadOn } from './footing';
 import { living, livingMaterial } from './living';
 import { dress, lightOf, PLACES, type PlaceName } from './places';
 import { scatterLitter } from './props';
@@ -31,7 +32,12 @@ export interface Species {
   focus?: Vector3;
   /** The camera's offset direction. */
   view?: Vector3;
-  /** Animals: writes the bones for time t. */
+  /**
+   * Animals: where the body and the feet pass, a line of places in weave space (or one place), and
+   * how far to each side they need. What stands there can be stepped on; the rest is kept out of it.
+   */
+  way?: { points: Vector3[]; wide: number };
+  /** Animals: writes the bones for time t. The ground they stand on is `groundAt` (footing.ts). */
   animate?(t: number, dt: number): void;
 }
 export type Builder = (seed: Seed) => Species;
@@ -47,10 +53,14 @@ export function buildSpecimen(genome: Genome, family: LandFamily, builder: Build
     backdrop: place.backdrop, light: lightOf(place, LAND_RIGS[place.rig].keyFrom, seed.range('sun', -0.55, 0.55)), soil: place.soil, foliage: place.foliage,
   });
 
+  const options: CarpetOptions = { shoots: 12000, reach: 1.9, height: 0.06, stones: 26, grit: 400, setae: 14, ...place.carpet, ...species.carpet };
+  if (place.carpet.shoots !== undefined && species.carpet?.shoots === undefined) options.shoots = place.carpet.shoots * 2;
+  layGround(options, unitAt(seed.key, 0, 200) * 20);
   const rest = new Weave(), closed = new Weave();
   for (const [w, pose] of [[rest, 0], [closed, 1]] as const) {
     species.draw(w, pose);
     w.framed = false;
+    if (species.animate && w === rest) treadOn(w, 0);
     if (place.litter) scatterLitter(w, seed, place.litter.share, place.litter.colours, species.roots ?? []);
   }
   // Sized against the specimen itself: a small sundew and a tall crozier carry the same fine down.
@@ -64,8 +74,6 @@ export function buildSpecimen(genome: Genome, family: LandFamily, builder: Build
   const space = new Group();
   space.add(mesh);
   flora.groundReach.value = 7;
-  const options: CarpetOptions = { shoots: 12000, reach: 1.9, height: 0.06, stones: 26, grit: 400, setae: 14, ...place.carpet, ...species.carpet };
-  if (place.carpet.shoots !== undefined && species.carpet?.shoots === undefined) options.shoots = place.carpet.shoots * 2;
   const carpet = buildCarpet((i, slot = 0) => unitAt(seed.key, i, slot), options, species.roots ?? []);
   for (const part of carpet.parts) space.add(part.mesh);
   if (carpet.soil) space.add(carpet.soil);
