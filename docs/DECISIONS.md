@@ -1223,3 +1223,20 @@ archive checksum. Any scan failure or finding stops the deployment.
 - 2026-12-23: the far world of the land is baked again until `settled()`: a rehearsal leaves out what has no shader yet, and a specimen opened by link kept 4 or 9 of its 12 layers. Its shapes go through two lasting meshes, because a new mesh each time orders its shader again and the rehearsal would never end.
 - 2026-12-23: the land's photographs close into a ring in the bake (the last eighth over the first), so no seam stands behind the specimen when the visitor walks round it. The tiles stay as they are on disk.
 - 2026-12-23: the bed is shaped in the carpet's own frame (`onCarpet`), turned by `LAND_TURN` as the garden is. In the world's frame the hills lay beside the moss grown for them.
+
+### 2026-12-24 | V2, the leaf walker
+
+- 2026-12-24: a leg is six bones (coxa, femur, tibia, three of the tarsus) woven by `terra/legs.ts`, and it is cut to its own body
+  before the first step: `Roof` samples the underside of the disguise in both poses, `fitLeg` keeps the lengths whose whole leg stays
+  under it, or beyond its rim, over all the ground the foot may use. Correcting a leg on the way, frame by frame, always
+  found a pose that jumped; a leg that cannot reach the leaf needs no correction.
+- 2026-12-24: when no leg fits, the disguise is lifted by steps of 0.03 on a neck of the insect's own skin, no more than needed. The bloom
+  now opens upwards with its gap over the head: facing ahead, its lower petals hung exactly where the hind legs walk. The clod sits on a broad
+  body. Colours, petals, leaves, cups and every earlier draw are the same, seed for seed.
+- 2026-12-24: legs step by rules, not by a clock (`Walk`): a foot lifts when it is far from home, never beside a neighbour in the air, sooner
+  when the one behind has landed. A swing always lasts about the same, so slow walks come out as a wave and quick ones as
+  alternating halves. The feet in reach hold the body back, never the other way: that is why nothing slips.
+- 2026-12-24: the winged seed is a harvestman, so its second pair of legs feels the ground instead of carrying weight. It still counts among the
+  legs of the label.
+- 2026-12-24: `tools/gait-check.mjs` is the judge of a walking animal: 1% of the body's length for a leg in a body, the socket apart, 1.5% in
+  the ground. It reads both poses, three touches and every joint. Feet ask `groundAt` at every step and keep no height.
