@@ -137,7 +137,7 @@ export const marine = [
     [0,80,115,108,80,115,100,60,56],[95,16,18,210],[230,770,45,480,42,100,-5,130]),
   entry('goldflake','Apolemichthys xanthopunctatus','Angelo fiocchi d’oro','hover',
     [-20,110,215,205,140,200,180,62,90],[120,34,30,240],[240,780,95,520,95,140,-15,180]),
-  entry('leopard','Macropharyngodon ornatus','Labride leopardo','open',
+  entry('leopard','Macropharyngodon ornatus','Labride leopardo','bottom',
     [0,95,150,138,95,145,122,65,66],[110,25,24,230],[230,760,55,480,50,110,-10,140]),
   entry('bartlett','Pseudanthias bartlettorum','Anthias di Bartlett','open',
     [0,85,130,115,85,120,95,42,68],[85,20,33,220],[210,700,80,490,80,170,130,180]),
@@ -145,7 +145,7 @@ export const marine = [
     [-10,100,150,125,110,150,115,42,62],[115,25,52,240],[290,660,130,480,110,150,80,150]),
   entry('redbar','Pseudanthias rubrizonatus','Anthias barra rossa','open',
     [0,95,140,122,95,130,102,46,74],[85,25,34,225],[205,700,85,490,85,165,90,190]),
-  entry('snapper','Symphorichthys spilurus','Lutiano dai filamenti','open',
+  entry('snapper','Symphorichthys spilurus','Lutiano dai filamenti','bottom',
     [-50,120,190,160,120,165,130,52,88],[130,40,30,250],[260,760,110,520,90,180,80,210]),
 ];
 

@@ -13,6 +13,9 @@ export interface Plate {
   eye: [u: number, y: number, radius: number];
   gill: number;
   matte?: number; // share of the skin that is pigment without mirrors, 0 to 1
+  neon?: number; // extra light from its blue marks
+  clear?: number; // the flesh is partly see-through, as its relief says
+  dense?: number; // black fins that no light crosses
   vary?: number; // spread of tone between animals of a plain species, 1 by default
   at: number[];
   upper: number[];
