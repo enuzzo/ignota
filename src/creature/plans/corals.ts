@@ -4,7 +4,8 @@ import { unitAt } from '../../genome/hash';
 import { sweep } from '../anatomy';
 import { Body, type Part } from '../parts';
 import type { TissueSpec } from '../tissue';
-import { BARE, bare, blooms, bump, clamp01, curve, dyed, ease, lerp, limb, perch, rooted, spot, thicket, type Dye, type Seat, type Stem } from './kit';
+import { BARE, bare, blooms, bump, clamp01, curve, dyed, ease, lerp, limb, rooted, spot, thicket, type Dye, type Seat, type Stem } from './kit';
+import { perch } from './reef';
 import { TAU, V } from './shared';
 import type { Plan } from './types';
 
@@ -58,7 +59,7 @@ type Made = Omit<TissueSpec, 'dye'>;
 
 function pen({ P, U, parts }: Make): Made {
   const L = 2.5 + 0.7 * P.tall, lean = (U(1) - 0.5) * 0.7, n = 17 + Math.round(12 * P.count), W = 0.55 + 0.45 * P.flare, r = 0.085 + 0.035 * P.size, yaw = (U(2) - 0.5) * 1.1;
-  parts.push(perch(0.44, Math.floor(U(3) * 97), 0.36));
+  parts.push(...perch(0.44, Math.floor(U(3) * 97), 0.36));
   const front = V(Math.sin(yaw), 0, Math.cos(yaw));
   const line = curve([V(0, 0, 0), V(0.05 * lean, L * 0.3, 0.05), V(lean * 0.4, L * 0.66, 0), V(lean, L, 0.18 + 0.2 * U(4))], 50);
   const stem = limb({
@@ -87,7 +88,7 @@ function pen({ P, U, parts }: Make): Made {
 
 function soft({ P, U, parts }: Make): Made {
   const L = 1.5 + 0.7 * P.tall, r = 0.17 + 0.07 * P.size, n = 12 + Math.round(6 * P.count), bush = 0.62 + 0.4 * P.flare, bend = (U(1) - 0.5) * 0.6;
-  parts.push(perch(0.5, Math.floor(U(2) * 97), 0.5));
+  parts.push(...perch(0.5, Math.floor(U(2) * 97), 0.5));
   const swell = (u: number, a: number) => 1 + 0.05 * Math.cos(9 * a + 2 * Math.sin(u * 5)) + 0.05 * Math.sin(u * 13 + a);
   const flesh = (deep: number) => (_u: number, a: number, _s: unknown, p: import('../parts').Paint) => { p.thin = 0.85; p.mark = deep * ease(0.5, 1, Math.cos(9 * a)); p.pale = 0.15; };
   const trunk = limb({ points: curve([V(0, 0.1, 0), V(bend * 0.3, L * 0.45, 0.04), V(bend, L, 0)], 24), rows: 60, sides: 32, r: (u) => r * (1.15 - 0.55 * u) * (1 + 0.25 * bump(u - 0.32, 0.15)), form: swell, paint: flesh(0.35) });
@@ -116,7 +117,7 @@ function soft({ P, U, parts }: Make): Made {
 function fan({ P, U, parts }: Make): Made {
   // Grown, not drawn: food is scattered over the outline of the fan, and every tip bends to the nearest.
   const W = 1 + 0.5 * P.flare, H = 1.9 + 0.6 * P.tall, yaw = (U(1) - 0.5) * 0.9, cup = 0.25 + 0.5 * U(2), dense = U(3), step = 0.075, whip = U(5) < 0.35, bushy = U(6) < 0.35, meal = Math.round(lerp(90, 520, dense)), fat = lerp(1.7, 0.7, dense);
-  parts.push(perch(0.42, Math.floor(U(4) * 97), 0.5));
+  parts.push(...perch(0.42, Math.floor(U(4) * 97), 0.5));
   const food: number[] = [];
   for (let i = 0; i < meal; i++) { const y = 0.1 + 0.9 * U(20, i), x = (U(21, i) * 2 - 1) * Math.sqrt(Math.max(0, 1 - ((y - 0.56) / 0.47) ** 2)) * (1 - 0.12 * Math.sin(y * 9 + i % 3)); food.push(x * W, 0.35 + y * H); }
   const nx: number[] = [0], ny: number[] = [0.1], from: number[] = [-1];
@@ -160,7 +161,7 @@ function fan({ P, U, parts }: Make): Made {
 }
 
 function plume({ P, U, parts }: Make): Made {
-  parts.push(perch(0.5, Math.floor(U(1) * 97), 0.42));
+  parts.push(...perch(0.5, Math.floor(U(1) * 97), 0.42));
   const n = 5 + Math.round(4 * P.count), H = 1.6 + 0.8 * P.tall, wide = 0.3 + 0.24 * P.flare, tint = U(2) < 0.5, pods: Seat[] = [];
   for (let i = 0; i < n; i++) {
     const a = i * 2.399 + U(3) * TAU, rad = 0.3 * Math.sqrt((i + 0.4) / n), l = H * (0.6 + 0.5 * U(10, i)), out = V(Math.cos(a), 0, Math.sin(a)), tilt = 0.12 + 0.5 * (rad / 0.3) * (0.4 + 0.6 * P.lean), b = out.clone().multiplyScalar(rad).setY(0.1);
@@ -181,7 +182,7 @@ function plume({ P, U, parts }: Make): Made {
 }
 
 function wire({ P, U, parts }: Make): Made {
-  parts.push(perch(0.42, Math.floor(U(1) * 97), 0.5));
+  parts.push(...perch(0.42, Math.floor(U(1) * 97), 0.5));
   const n = 1 + Math.floor(U(2) * 2.6), seats: Seat[] = [], open = 0.045 + 0.02 * P.size;
   for (let i = 0; i < n; i++) {
     const turns = (1.6 + 3 * P.whorl) * (i ? 0.7 : 1), H = (2.3 + 0.7 * P.tall) * (i ? 0.72 : 1), R = (0.16 + 0.36 * P.flare) * (0.8 + 0.4 * U(4, i)), hand = i % 2 ? -1 : 1, a0 = U(5, i) * TAU, dx = i ? (i % 2 ? 1 : -1) * 0.55 : 0, pts: Vector3[] = [];
@@ -198,7 +199,7 @@ function wire({ P, U, parts }: Make): Made {
 
 function harp({ P, U, parts }: Make): Made {
   // Vanes: stolons that arch out from the foot, a row of upright strings on each, a ball on every tip.
-  parts.push(perch(0.4, Math.floor(U(1) * 97), 0.45));
+  parts.push(...perch(0.4, Math.floor(U(1) * 97), 0.45));
   const vanes = 2 + Math.floor(P.count * 3.999), W = 1 + 0.55 * P.flare, H = 1 + 0.7 * P.tall, n = 13 + Math.round(6 * U(2)), arch = 0.1 + 0.3 * U(3), strings: Stem[] = [], balls: Stem[] = [], foot = V(0, 0.45, 0), a0 = U(4) * 0.8;
   parts.push(limb({ points: curve([V(0, 0.05, 0), V(0.03, 0.25, 0), foot]), rows: 24, sides: 16, r: (u) => 0.1 - 0.035 * Math.sin(Math.PI * u), form: (u, a) => 1 + 0.1 * Math.cos(7 * a + u * 5), paint: (u, _a, _s, p) => { p.mark = 0.6 * (1 - u); p.thin = 0.3; } }));
   for (let v = 0; v < vanes; v++) {
