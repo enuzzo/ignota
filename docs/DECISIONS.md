@@ -1223,3 +1223,10 @@ archive checksum. Any scan failure or finding stops the deployment.
 - 2026-12-23: the far world of the land is baked again until `settled()`: a rehearsal leaves out what has no shader yet, and a specimen opened by link kept 4 or 9 of its 12 layers. Its shapes go through two lasting meshes, because a new mesh each time orders its shader again and the rehearsal would never end.
 - 2026-12-23: the land's photographs close into a ring in the bake (the last eighth over the first), so no seam stands behind the specimen when the visitor walks round it. The tiles stay as they are on disk.
 - 2026-12-23: the bed is shaped in the carpet's own frame (`onCarpet`), turned by `LAND_TURN` as the garden is. In the world's frame the hills lay beside the moss grown for them.
+- 2026-12-23: how near a lawn or a bead is drawn follows the height of the picture (`6.36 / view.span`), not the zoom: a phone held
+  upright shows the tank small at zoom 1 and was drawing it as a close-up.
+- 2026-12-23: the lens of the orbit stays above the floor of the room, and the wall dissolves when the lens passes behind it.
+- 2026-12-23: veils are sorted in strips of eight rows, and only after the view has turned: whole veils sorted as one crossed wrongly.
+- 2026-12-23: animals that settle on a plant (`lodger`) are taken off before the plant is planted in a tank: they pulled its foot off the ground.
+- 2026-12-24: the glass as seen from inside and from the side is built and warmed right after a tank opens. Built at the first dive,
+  it could stop the picture for half a second on a busy machine.
