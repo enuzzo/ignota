@@ -133,13 +133,17 @@ export function setLandBackdrop(rig: LandRig, dry: boolean, night: boolean, view
   };
 }
 
-/** Exposes the far world once its photograph has arrived (at once without it, then again). */
-export function exposeLandBackdrop(renderer: WebGPURenderer) {
+/**
+ * Exposes the far world once its photograph has arrived (at once without it, then again). It is drawn
+ * once and kept: while a rehearsal may leave parts of it out (not `settled`) it is drawn again.
+ */
+export function exposeLandBackdrop(renderer: WebGPURenderer, settled: () => boolean) {
   if (!waiting) return;
   const image = waiting.plate.image as HTMLImageElement | undefined;
   const ready = !!image?.width;
   if (!ready && bare === waiting.seed) return;
   expose(renderer, ready ? waiting.plate : null, waiting.distance, waiting.seed);
+  if (!settled()) return;
   bare = waiting.seed;
   if (ready) { waiting = null; bare = -1; }
 }

@@ -180,8 +180,19 @@ class Sketch {
   }
 }
 
-/** Exposes the far world for one specimen. Outside a frame's own passes. */
+const scene = new Scene();
+/** The shapes of the exposure in hand. A rehearsal repeats it: thrown away each time, their shaders would never be ready. */
+let held: { of: Distance; meshes: (Mesh | null)[] } | null = null;
+
+/** Exposes the far world for one specimen, outside a frame's own passes. */
 export function expose(renderer: WebGPURenderer, photo: Texture | null, d: Distance, seed: number) {
+  if (held?.of !== d) {
+    for (const m of held?.meshes ?? []) m?.geometry.dispose();
+    held = { of: d, meshes: [] };
+  }
+  const { meshes } = held;
+  let turn = 0;
+  const keep = (sketch: Sketch, material: NodeMaterial) => (meshes.length > turn ? meshes[turn++] : (meshes[turn++] = sketch.mesh(material)));
   const q = (quads ??= make());
   const recipe = RECIPES[d.wood];
   const key = seed ^ 0x51c7e3;
@@ -197,17 +208,16 @@ export function expose(renderer: WebGPURenderer, photo: Texture | null, d: Dista
 
   const saved = renderer.getRenderTarget(), clear = renderer.autoClear, tint = renderer.getClearColor(new Color() as never).clone(), alpha = renderer.getClearAlpha();
   renderer.setClearColor(0x000000, 0);
-  const scene = new Scene();
   const draw = (to: RenderTarget, fresh: boolean, mesh: Mesh | null) => {
     renderer.setRenderTarget(to);
     renderer.autoClear = fresh;
     if (mesh) scene.add(mesh);
     renderer.render(scene, flat);
-    if (mesh) { scene.remove(mesh); mesh.geometry.dispose(); }
+    if (mesh) scene.remove(mesh);
   };
   const quad = (mesh: QuadMesh) => { renderer.setRenderTarget(target); renderer.autoClear = false; mesh.render(renderer); };
   const layOver = (sketch: Sketch, radius: number, haze: number, hazeTint: Color) => {
-    const mesh = sketch.mesh(q.shape);
+    const mesh = keep(sketch, q.shape);
     if (!mesh) return;
     draw(layer, true, mesh);
     look.radius.value = radius;
@@ -246,7 +256,7 @@ export function expose(renderer: WebGPURenderer, photo: Texture | null, d: Dista
       const hue = (rand(i, 26) < 0.55 ? lit : gold).clone().lerp(d.sun, 0.25 + 0.6 * rand(i, 27) * toSun(x));
       s.disc(x, y, radius * (0.88 + 0.24 * rand(group, 28)), hue, bright, rand(i, 29));
     }
-    draw(target, false, s.mesh(q.disc));
+    draw(target, false, keep(s, q.disc));
   };
   lights(0, Math.round(recipe.discs * 0.7), recipe.size, recipe.power);
 
