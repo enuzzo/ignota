@@ -108,7 +108,7 @@ class Kit {
     this.still({ colour: o.colour, layer: 'vein', repeat: L * 0.42, grain: 1.1, gloss: 0.18 + 0.5 * (o.wet ?? 0), thick: 0.004, worn: o.lace ?? 0, phase: k });
     // The veins run forward to the margin; the blade sinks between them, as it does when it dries.
     const vein = (u: number, v: number) => { const x = Math.abs(u); return { rib: Math.exp(-((x * 24) ** 2)), side: Math.exp(-((((((v - x * 0.2) * veins) % 1 + 1) % 1 - 0.5) * 7) ** 2)) }; };
-    const C = 30, D = 58, W = C + 1, lift = new Float32Array(W * (D + 1));
+    const C = 22, D = 44, W = C + 1, lift = new Float32Array(W * (D + 1));
     const shape0 = (a: number, v: number, out: Vector3) => {
       const u = a * 2 - 1, h = half(v), x = Math.abs(u), n = vein(u, v);
       const roll = curl * (0.65 + 0.5 * wob(v * 3 + k, u, k)) * L * x ** 2.2;
@@ -191,7 +191,7 @@ class Kit {
     const furrow = (u: number, t: number) => ease(0.42, 0.02, Math.abs(Math.sin(u * TAU * 5.5 + 1.7 * Math.sin(t * L * 2.3 + k) + 1.1 * wob(u * 5, t * L * 2.4, k)))) + 0.5 * ease(0.2, 0, Math.abs(Math.sin(t * L * 5 + 2.4 * wob(u * 9, t * L, k + 3))));
     const skin = logSkin(r, k), torn = (t: number) => { const e = Math.min(t, 1 - t) * L; return Math.sqrt(clamp01(e / (r * 0.3) + 0.0004)); };
     w.tube(spine, (t) => r * (1.06 - 0.2 * t) * torn(t), {
-      rows: 130, radial: 52, up: UP, lump: (u, t) => o.birch ? 0.03 * wob(u * 5, t * 12, k) : skin(u, t) / r - 1 + 0.07 * wob(u * TAU * 3, t * L * 5, k + 4) - 0.15 * furrow(u, t),
+      rows: 110, radial: 46, up: UP, lump: (u, t) => o.birch ? 0.03 * wob(u * 5, t * 12, k) : skin(u, t) / r - 1 + 0.07 * wob(u * TAU * 3, t * L * 5, k + 4) - 0.15 * furrow(u, t),
       dye: (ink, u, t) => {
         if (o.birch) {
           // Pores: short dark dashes round the stem; and black scars where the bark split.
