@@ -999,3 +999,19 @@ archive checksum. Any scan failure or finding stops the deployment.
   on a slice of the tank, and the middle of Izumi is open water. Only the opening uses it: `Whole` still shows the whole tank.
   Moving the lens changes the perspective, so these tanks have a second loader drawing (`line-*-tall.bin`), not a shifted one.
 - 2026-12-23: an orchid bud decides whether it has a lip from the flower at rest, never from the pose being woven. The drawn-in pose closed each bud by a further 0.05, so a bud just under the threshold had a lip at rest and none when touched: 317 orchids in 5000 threw while building and left an empty meadow. Every orchid that already built is identical, proved by hash with `tools/builds.mjs`.
+
+### 2026-12-23 | The owner's choices of the day
+
+- Interface: the strip at first sight, the wall when everything opens (`INTERFACE-ROUND.md`).
+- Loader: contour lines, in place of the ink drawing.
+- Camera of the tanks: the new one, for all of them.
+- The eleven tanks of the collection are approved as they are.
+- Ignota tanks to build: Leuke, Amalthea, Urania, Antheia, Arachne, Euterpe, Hestia, Hyale, Themis, Gorgo. Keto is dropped.
+  The sketches were bare: each needs a living, bioluminescent floor with a path of fine sand, and a back with depth.
+  Antheia hangs from the rear or a side wall, never from nothing, and has half-emerged life at the surface.
+- Reef masters to reproduce (`library/reef-masters.md`): Saxby, Chingchai, Dashti, Ancolie, Yaiullo, Tryc. Weast and
+  Yagisawa are a maybe. Lakin is out (cluttered, little harmony) and so is Joshi (bare, like a shop).
+- Life in the Ignota tanks: soft, calm, floating, slower still at night. Thalassa slows down and gains strongly coloured
+  animals, yellow among them, at different heights. Galene stays. Selene, Nemea and Vespera get a few surprising neon
+  accents on animals and ground.
+- Last of all, once the interface is in place: the explainer page (`CREATURES-ROUND.md`).
