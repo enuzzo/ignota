@@ -26,6 +26,8 @@ const past = new RenderTarget(SIZE, SIZE, { depthBuffer: false, minFilter: Linea
 const track = texture(past.texture) as N;
 /** 1 where the walker leaves a film of slime on its track. */
 export const slime = uniform(0);
+/** Light that comes in under an animal from the lit floor round it: shade one can see into. Plants stand closer and keep their dark foot. */
+const bounce = uniform(0);
 
 let press: MeshBasicNodeMaterial | null = null;
 function pressMaterial() {
@@ -72,7 +74,7 @@ export const treadShade = (p: N): N => {
 /** Share of the sky that reaches a point of the floor (world position), 0 to 1. */
 export const shelter = (p: N): N => {
   const at = over(p), touch = map.sample(at).level(1.6).r, belly = map.sample(at).level(3.6).r, crown = map.sample(at).level(5.2).r;
-  return touch.mul(touch).mul(0.72).oneMinus().mul(belly.mul(0.62).oneMinus()).mul(crown.mul(0.5).oneMinus());
+  return max(touch.mul(touch).mul(0.72).oneMinus().mul(belly.mul(0.62).oneMinus()).mul(crown.mul(0.5).oneMinus()), 0).mul(bounce.oneMinus()).add(bounce) as N;
 };
 
 const black = new Color(0), kept = new Color();
@@ -88,6 +90,7 @@ export function newShelter(reach: number, lowest: number) {
   eye.lookAt(0, 0, 0);
   eye.updateProjectionMatrix();
   casters = [];
+  bounce.value = 0;
   turn = 0;
   fresh = true;
 }
@@ -96,7 +99,7 @@ export function newShelter(reach: number, lowest: number) {
 export function drawShelter(renderer: WebGPURenderer, scene: Scene, skip: (o: Mesh) => boolean) {
   if (!casters.length) scene.traverse((o) => {
     const mesh = o as Mesh;
-    if (mesh.isMesh && mesh.castShadow && !skip(mesh)) { mesh.layers.enable(LAYER); mesh.userData.tread ??= 0; casters.push(mesh); }
+    if (mesh.isMesh && mesh.castShadow && !skip(mesh)) { mesh.layers.enable(LAYER); mesh.userData.tread ??= 0; if (mesh.userData.tread) bounce.value = 0.26; casters.push(mesh); }
   });
   if (turn++ % 2) return;
   const saved = renderer.getRenderTarget(), alpha = renderer.getClearAlpha(), auto = renderer.autoClear;

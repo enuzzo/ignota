@@ -117,7 +117,9 @@ function build(kind: Kind): FleshMaterial {
   const px = dFdx(positionView), py = dFdy(positionView);
   const r1 = cross(py, viewN), r2 = cross(viewN, px);
   const det = dot(px, r1);
-  const lift = grain.mul(living.reach).mul(0.045);
+  // Standing water (glow 12, only in a set): flat, whatever its bed is like.
+  const water: N = set ? smoothstep(11.2, 11.8, glow) : float(0);
+  const lift: N = set ? grain.mul(living.reach).mul(0.045).mul(float(1).sub(water)) : grain.mul(living.reach).mul(0.045);
   const bent = normalize(abs(det).mul(viewN).sub(r1.mul(hx).add(r2.mul(hy)).mul(det.sign()).mul(lift)));
   m.normalNode = bent;
 
@@ -165,7 +167,8 @@ function build(kind: Kind): FleshMaterial {
   colour = mix(colour, vec3(0.13, 0.065, 0.025), scorched.mul(0.9));
   // No living skin sends back all the light: pale and vivid tissue is held under the sun, so it keeps its relief.
   colour = colour.div(max(colour.r, max(colour.g, colour.b)).mul(0.65).add(1));
-  m.colorNode = mix(colour, vec3(0.01), clear.mul(float(0.85).sub(lying.mul(0.6))));
+  const glazed: N = mix(colour, vec3(0.01), clear.mul(float(0.85).sub(lying.mul(0.6))));
+  m.colorNode = set ? mix(glazed, colour.mul(0.42), water) : glazed;
   m.maskNode = lost.greaterThan(0).or(T.w.lessThan(0.02));
   m.roughnessNode = mix(float(0.86), float(0.16), gloss).add(h0.sub(0.5).mul(-0.35).mul(grain)).clamp(0.04, 1).mul(mix(float(1), float(0.3), clear));
   m.specularIntensityNode = mix(float(0.35), float(1), gloss);
@@ -182,10 +185,10 @@ function build(kind: Kind): FleshMaterial {
   const lit: N = I.rgb.mul(max(glow, 0).mul(glow.lessThan(8.9).select(float(1), float(0))))
     .add(mix(seen0, (living.sky as N).mul(smoothstep(-0.7, 0.8, through.y).mul(0.34).add(0.12)), tiny.mul(0.75)).mul(0.8).mul(float(1).sub(rimAt.mul(rimAt).mul(rimAt).mul(0.8))).mul(float(1).sub(lying.mul(0.88))).add(crescent.mul(0.7)).mul(mix(I.rgb, body, solid)).mul(clear));
   if (set) {
-    // Standing water (glow 12): the far world mirrored, more the flatter one looks along it, over a dark bed.
-    const water = smoothstep(11.2, 11.8, glow), back = worldV.negate().add(vec3(0, worldV.y.mul(2), 0)), steep = float(1).sub(saturate(worldV.y));
-    const mirrored = farWorld(atan(back.x, back.z).div(Math.PI).add(0.5), back.y.mul(0.3).add(0.6).clamp(0.55, 0.96), 1.5) as N;
-    m.emissiveNode = mix(lit, mirrored.mul(steep.mul(steep).mul(steep).mul(0.95).add(0.05)), water);
+    // Over the wet bed the far world is mirrored, more the flatter one looks along it (Schlick).
+    const tilt = normalize(vec3(veil.a.sub(0.5).mul(0.22), 1, flaw.sub(0.5).mul(0.22))), back = worldV.negate().add(tilt.mul(dot(worldV, tilt).mul(2))), steep = float(1).sub(saturate(worldV.y));
+    const mirrored = farWorld(atan(back.x, back.z).div(Math.PI).add(0.5), back.y.mul(0.3).add(0.6).clamp(0.55, 0.96), 1.5).mul(smoothstep(0.02, 0.42, back.y).mul(0.85).add(0.15)) as N;
+    m.emissiveNode = mix(lit, mirrored.mul(steep.pow(5).mul(0.98).add(0.02)), water);
   } else m.emissiveNode = lit;
   return m;
 }

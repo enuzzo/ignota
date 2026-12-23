@@ -98,7 +98,7 @@ class Kit {
    * how far the springtails have eaten it: from holes to nothing but the net of its veins.
    */
   leaf(at: Vector3, yaw: number, L: number, o: { colour: Color; shape?: 'beech' | 'oak' | 'birch'; curl?: number; bow?: number; lace?: number; wet?: number; salt: number; tread?: boolean; stand?: number }) {
-    if (!this.level(at, L * 0.42, 0.13)) return;
+    if (!this.level(at, L * 0.52, 0.12)) return;
     const { w } = this, from = w.index.length, k = o.salt, curl = o.curl ?? 0.05, bow = o.bow ?? 0.05, shape = o.shape ?? 'beech', veins = shape === 'oak' ? 7 : shape === 'birch' ? 8 : 12;
     const dir = V(Math.cos(yaw), 0, Math.sin(yaw)), across = V(-dir.z, 0, dir.x), broad = shape === 'oak' ? 0.27 : shape === 'birch' ? 0.36 : 0.3, stand = o.stand ?? 0;
     const half = (v: number) => {
@@ -108,16 +108,31 @@ class Kit {
     this.still({ colour: o.colour, layer: 'vein', repeat: L * 0.42, grain: 1.1, gloss: 0.18 + 0.5 * (o.wet ?? 0), thick: 0.004, worn: o.lace ?? 0, phase: k });
     // The veins run forward to the margin; the blade sinks between them, as it does when it dries.
     const vein = (u: number, v: number) => { const x = Math.abs(u); return { rib: Math.exp(-((x * 24) ** 2)), side: Math.exp(-((((((v - x * 0.2) * veins) % 1 + 1) % 1 - 0.5) * 7) ** 2)) }; };
-    w.grid(30, 58, [L * broad * 2, L], (a, v, out) => {
+    const C = 30, D = 58, W = C + 1, lift = new Float32Array(W * (D + 1));
+    const shape0 = (a: number, v: number, out: Vector3) => {
       const u = a * 2 - 1, h = half(v), x = Math.abs(u), n = vein(u, v);
       const roll = curl * (0.65 + 0.5 * wob(v * 3 + k, u, k)) * L * x ** 2.2;
       const y = roll + bow * L * (2 * v - 1) ** 2 + 0.014 * L * (n.side - 0.5) * x * (1 - x ** 6) + 0.012 * L * n.rib + 0.05 * L * curl * wob(u * 4, v * 9, k);
       // A margin that curls up also draws in.
       const reach = u * h * (1 - 0.7 * clamp01(roll / Math.max(h, 0.01)));
       out.copy(at).addScaledVector(dir, (v - 0.5) * L * (1 - 0.35 * stand)).addScaledVector(across, reach);
+      out.y = at.y + 0.008 + y + stand * L * v;
+    };
+    // A dry leaf is stiff. Where something under it holds it up, the blade rises round that place in
+    // a gentle slope (two sweeps of a distance transform), never as a step.
+    const p = V(0, 0, 0), dx = L * broad * 2 / C * 0.42, dz = L / D * 0.42, need = new Float32Array(lift.length);
+    for (let j = 0; j <= D; j++) for (let i = 0; i <= C; i++) {
+      shape0(i / C, j / D, p);
       // Over the crown of a twig, not only over the places where the leaf has a vertex.
-      const g = 0.014, under = Math.max(groundAt(out.x, out.z), groundAt(out.x + g, out.z), groundAt(out.x - g, out.z), groundAt(out.x, out.z + g), groundAt(out.x, out.z - g));
-      out.y = Math.max(under + 0.009, at.y + 0.008 + y + stand * L * v);
+      const g = 0.014, under = Math.max(groundAt(p.x, p.z), groundAt(p.x + g, p.z), groundAt(p.x - g, p.z), groundAt(p.x, p.z + g), groundAt(p.x, p.z - g));
+      need[j * W + i] = lift[j * W + i] = under + 0.009 - p.y;
+    }
+    for (let j = 0; j <= D; j++) for (let i = 0; i <= C; i++) { const q = j * W + i; if (i) lift[q] = Math.max(lift[q], lift[q - 1] - dx); if (j) lift[q] = Math.max(lift[q], lift[q - W] - dz); }
+    for (let j = D; j >= 0; j--) for (let i = C; i >= 0; i--) { const q = j * W + i; if (i < C) lift[q] = Math.max(lift[q], lift[q + 1] - dx); if (j < D) lift[q] = Math.max(lift[q], lift[q + W] - dz); }
+    for (let turn = 0; turn < 3; turn++) for (let j = 1; j < D; j++) for (let i = 1; i < C; i++) { const q = j * W + i; lift[q] = Math.max(need[q], (lift[q - 1] + lift[q + 1] + lift[q - W] + lift[q + W]) / 4); }
+    w.grid(C, D, [L * broad * 2, L], (a, v, out) => {
+      shape0(a, v, out);
+      out.y += Math.max(0, lift[Math.round(v * D) * W + Math.round(a * C)]);
     }, false, (ink, a, v) => {
       const u = a * 2 - 1, x = Math.abs(u), n = vein(u, v), mould = ease(0.25, 0.6, wob(u * 5 + k, v * 9, k + 3));
       ink.colour.multiplyScalar(1 + 0.45 * Math.max(n.rib, n.side * 0.45) - 0.22 * ease(0.75, 1, x) - 0.4 * mould * (1 - n.rib));
@@ -248,6 +263,8 @@ class Kit {
 
   /** Bonnets from one place, of every age. */
   troop(at: Vector3, n: number, h: number, colour: Color, salt: number, glow = 0) {
+    // On top of a branch only small ones stand, or the frame would cut their caps off.
+    if (at.y > 0.15) h *= 0.62;
     for (let i = 0; i < n; i++) {
       const a = i * 2.4 + salt, d = 0.035 + 0.075 * Math.sqrt(i) * (h / 0.5), p = V(at.x + Math.cos(a) * d, 0, at.z + Math.sin(a) * d), age = lerp(0.45, 1, this.s.u('e.age', i + Math.round(salt * 10)));
       p.y = groundAt(p.x, p.z);
@@ -293,12 +310,16 @@ class Kit {
   }
 
   /** A film of water in the lowest place near `at`: the ground itself draws its shore. */
-  pool(at: Vector3, r: number, deep: number) {
+  pool(at: Vector3, r: number, deep: number, bed: Color) {
     let low = at.clone();
     for (let i = 0; i < 40; i++) { const a = i * 2.4, d = r * 0.6 * Math.sqrt(i / 40), x = at.x + Math.cos(a) * d, z = at.z + Math.sin(a) * d, y = groundAt(x, z); if (y < low.y) low = V(x, y, z); }
     const level = low.y + deep;
-    this.still({ colour: oklch(0.1, 0.01, 120), layer: 'wax', grain: 0, gloss: 1, thick: 0.2, glow: 12 });
-    this.w.grid(44, 14, [r * 6, r], (u, v, out) => { const a = u * TAU, d = r * v; out.set(low.x + Math.cos(a) * d, 0, low.z + Math.sin(a) * d); out.y = level + 0.004 * Math.sin(v * 30) * v * (1 - v); }, true);
+    this.still({ colour: bed, layer: 'stone', repeat: 0.4, grain: 1, gloss: 1, thick: 0.2, glow: 12 });
+    // Its edge is held by its own skin: it rounds over and goes under the floor, nowhere a cut disc.
+    this.w.grid(72, 18, [r * 6, r], (u, v, out) => {
+      const a = u * TAU, d = r * v * (0.78 + 0.22 * wob(Math.cos(a) * 2.2, Math.sin(a) * 2.2, at.x * 3 + at.z));
+      out.set(low.x + Math.cos(a) * d, 0, low.z + Math.sin(a) * d); out.y = level - 0.07 * ease(0.8, 1, v) ** 1.6;
+    }, true, (ink, _u, v, at) => { ink.colour.multiplyScalar(lerp(1, 0.3, ease(0, 0.03, level - groundAt(at.x, at.z))) * lerp(0.7, 1, v)); });
     return level;
   }
 
@@ -459,7 +480,7 @@ const SCENES: Record<PlaceName, (k: Kit) => void> = {
     k.root(k.spot(-side * 0.3, 1.2), s.u('e.rootY') * 0.8 + 0.2, 3.4, 0.045, oklch(0.3, 0.04, 45), 2.2);
     k.root(k.spot(side * 0.5, -1.3), s.u('e.rootZ') * 0.8 + 2.4, 3, 0.03, oklch(0.32, 0.045, 48), 5.2);
     fallen(k, 8, [[0.34, 0.06, 55], [0.42, 0.08, 60], [0.45, 0.1, 118], [0.28, 0.05, 40]], ['beech', 'beech', 'oak'], { wet: 1, lace: 0.5, size: 1.1 });
-    k.pool(k.aside(k.spot(-side * 1.25, -0.55), 0.35), 0.62, 0.03);
+    k.pool(k.aside(k.spot(-side * 1.25, -0.55), 0.35), 0.62, 0.03, oklch(0.3, 0.04, 80));
     k.leaf(k.spot(side * 0.95, -2.3), s.u('e.nearY') * TAU, 1.3, { colour: oklch(0.42, 0.09, 122), shape: 'beech', curl: 0.1, bow: 0.12, wet: 1, salt: 5.5, tread: false });
     k.troop(k.aside(k.spot(-side * 1, 1), 0.2), s.int('e.troop', 3, 6), s.range('e.troopH', 0.35, 0.6), s.pick('e.troopC', [oklch(0.78, 0.06, 95), oklch(0.7, 0.13, 45), oklch(0.72, 0.06, 230)]), 1.3);
     stones(k, 7, [[0.36, 0.015, 200], [0.42, 0.02, 90]], { wet: 0.9 });
@@ -469,7 +490,7 @@ const SCENES: Record<PlaceName, (k: Kit) => void> = {
     const { s, side } = k, amber = [[0.46, 0.05, 62], [0.55, 0.055, 72], [0.34, 0.02, 230], [0.6, 0.03, 80]] as const;
     k.rock(k.aside(k.spot(side * 0.75, 1.75), 0.75), s.range('e.bigR', 0.5, 0.7), tone(amber[0]), 3.1, { flat: 0.62, wet: 0.5, tread: false });
     k.rock(k.aside(k.spot(-side * 1.35, 2.1), 0.5), s.range('e.bigS', 0.3, 0.45), tone(amber[2]), 8.3, { flat: 0.8, wet: 0.6, tread: false });
-    k.pool(k.aside(k.spot(-side * 0.9, -0.95), 0.4), 0.95, 0.02);
+    k.pool(k.aside(k.spot(-side * 0.9, -0.95), 0.4), 0.95, 0.02, oklch(0.4, 0.045, 65));
     k.rock(k.spot(side * 1.05, -2.3), 0.3, tone(amber[1]), 11.3, { flat: 0.55, wet: 0.8, tread: false });
     stones(k, 26, amber, { wet: 0.75, big: 0.24, flat: 0.5 });
     k.root(k.spot(side * 0.2, 1.1), s.u('e.rootY') * 0.9, 3.6, 0.026, oklch(0.42, 0.06, 50), 1.2);
