@@ -7,7 +7,7 @@ import { sand } from '../plant';
 import type { Ring } from '../rock';
 
 /** Towers that share nothing but the sand: foot, height, half width, lean. The tallest at two fifths, the lowest by the glass. */
-const towers: [number, number, number, number, number][] = [[-1.55, -0.6, 4.05, 0.68, 0.25], [-4.3, -0.9, 2.6, 0.6, -0.2], [2.1, -1.15, 3.1, 0.58, 0.2], [4.55, -0.2, 1.75, 0.6, -0.15], [0.55, 0.65, 0.95, 0.45, 0.1], [-3.2, 0.85, 0.8, 0.42, 0.1]];
+const towers: [number, number, number, number, number][] = [[-1.75, -0.6, 4.05, 0.68, 0.25], [-3.95, -0.95, 2.6, 0.6, -0.2], [2.1, -1.15, 3.1, 0.58, 0.2], [4.55, -0.2, 1.75, 0.6, -0.15], [0.55, 0.65, 0.95, 0.45, 0.1], [-3.2, 0.85, 0.8, 0.42, 0.1]];
 const colours: [string, string][] = [['#3f63b8', '#d2e4ff'], ['#9a52a8', '#f6d8ff'], ['#c86a34', '#ffe6bc'], ['#3a8f6a', '#cfffe0'], ['#c64a6a', '#ffdbe2'], ['#b99a3a', '#fff6c8']];
 
 export const scape: Scape = {
@@ -17,6 +17,7 @@ export const scape: Scape = {
   build(kit) {
     kit.coral(({ hard }) => { hard.sparse = true; });
     kit.rock(looks.overgrown, (r) => {
+      r.scree([[-1.7, -0.5, 1.15, 14], [-3.9, -0.8, 0.95, 10], [2.1, -1.0, 1.0, 11], [4.55, -0.1, 0.85, 8]]);
       for (const [x, z, h, w, lean] of towers) { const y = kit.bed(x, z) - 0.2; r.sweep(Array.from({ length: 8 }, (_, i) => { const t = i / 7; return [x + lean * t * t + 0.1 * noise(i * 0.9, x), y + (h - 0.35) * t, z + 0.06 * noise(x, i), w * (1.0 - 0.5 * t + 0.2 * noise(i * 1.3, z * 5))] as Ring; }), { rough: 1.3, lumps: 2.0 }); }
     });
     // Coral climbs each tower in a spiral, so that no side of it is bare, and staghorn stands on its head.

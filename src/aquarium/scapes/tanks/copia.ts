@@ -27,7 +27,7 @@ export const scape: Scape = {
       for (let row = 0; row < 6; row++) for (let i = 0; i < 9 + (row % 2); i++) {
         const k = row * 12 + i, q = (j: number) => unitAt(6060 + k, j), z = 1.2 - row * 0.56 + 0.2 * (q(0) - 0.5), x = -5.35 + i * 1.32 - (row % 2) * 0.45 + 0.4 * (q(1) - 0.5);
         if (Math.abs(x - 0.9 - 0.25 * z) < 0.5 || Math.abs(x) > 5.15) continue;
-        const patch = Math.floor((noise(x * 0.55 + 3, z * 0.9 + 8) * 0.5 + 0.5) * 7.99), [dark, pale] = colours[(patch + (k % 4 === 0 ? 3 : 0)) % 8], top = kit.height(x, z), size = 0.5 + 0.09 * row + 0.16 * q(2);
+        const patch = Math.floor((noise(x * 0.55 + 3, z * 0.9 + 8) * 0.5 + 0.5) * 7.99), [dark, pale] = colours[(patch + (row < 2 ? Math.floor(q(7) * 8) : k % 4 === 0 ? 3 : 0)) % 8], top = kit.height(x, z), size = 0.5 + 0.09 * row + 0.16 * q(2);
         if (row === 0 && q(3) < 0.3) brain(maze, x, z, 0.34 + 0.12 * q(4), '#a08a4a', '#f0ffb0');
         else if (row === 0 && q(3) < 0.62) tuft(soft, x, z, 0.42, '#234c52', '#66d2b2', k);
         else if (q(3) > 0.86) plates(hard, Math.max(-4.7, Math.min(4.7, x)), z, size * 1.1, dark, pale);

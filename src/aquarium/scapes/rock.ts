@@ -137,6 +137,14 @@ export class Rock {
     return this;
   }
 
+  /** What fell off a rock and lies round its foot: x, z, how far it rolled, how many. Large pieces stay close. */
+  scree(spots: [x: number, z: number, reach: number, count: number][], key = 7000) {
+    return this.blobs(spots.flatMap(([x, z, reach, count], s) => Array.from({ length: count }, (_, i) => {
+      const q = (k: number) => unitAt(key + s * 97 + i, k), t = q(0) ** 0.7, a = 2 * PI * q(1), size = 0.3 * (1.15 - 0.85 * t) * (0.6 + 0.8 * q(2)), u = x + reach * (0.35 + 0.65 * t) * cos(a), v = Math.max(-2.1, Math.min(1.9, z + 0.75 * reach * (0.35 + 0.65 * t) * sin(a)));
+      return [u, this.bed(u, v) + 0.1 * size, v, size * (1 + 0.5 * q(3)), size * 0.6, size] as [number, number, number, number, number, number];
+    })), 0.7);
+  }
+
   /** Basalt: x, z, height above the bed, radius. Six flat sides and a flat top. */
   columns(list: [number, number, number, number][]) {
     for (const [x, z, h, r] of list) {

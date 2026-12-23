@@ -21,9 +21,9 @@ export const scape: Scape = {
       hard.vivid = 1.25;
       // The two that close the picture. Everything between them stays under their shoulders.
       acropora(hard, -4.35, -0.35, 1.35, 1.25, ...green, 6540, 46, 'brush');
-      acropora(hard, 4.3, -0.45, 1.25, 1.0, ...green, 6541, 44, 'brush');
+      acropora(hard, 4.5, -0.45, 1.0, 0.45, ...green, 6541, 36, 'brush');
       // Behind, a hedge of blue staghorn.
-      for (let i = 0; i < 8; i++) { const q = (k: number) => unitAt(6550 + i, k), x = -2.65 + i * 0.76 + 0.2 * (q(0) - 0.5); acropora(hard, x, -1.55 + 0.2 * q(1), 0.52, 0.0 + 0.55 * q(2) + 0.12 * Math.abs(x), ...(i % 4 === 2 ? violet : blue), 6550 + i, 16, 'horn'); }
+      for (let i = 0; i < 8; i++) { const q = (k: number) => unitAt(6550 + i, k), x = -2.75 + i * 0.68 + (i > 4 ? 1.15 : 0) + 0.25 * (q(0) - 0.5); acropora(hard, x, -1.55 + 0.2 * q(1), 0.52, 0.75 * q(2) + 0.1 * Math.max(0, -x) - 0.1, ...(i % 4 === 2 ? violet : blue), 6550 + i, 16, 'horn'); }
       // In front of it cushions of pink and peach, each colour in a run of its own, as in a border of flowers.
       for (let i = 0; i < 22; i++) { const q = (k: number) => unitAt(6570 + i, k), row = i % 2, x = -3.0 + (i / 21) * 6.0 + 0.15 * (q(0) - 0.5), z = row ? 0.55 : -0.45, tone = [pink, pink, peach, cream, peach, pink, violet][Math.max(0, Math.min(6, Math.floor(((x + 3) / 6) * 7)))]; if (i % 7 === 5) plates(hard, x, z, 0.5, ...tone); else acropora(hard, x, z, 0.36 + 0.12 * q(1), kit.height(x, z) + 0.36 + 0.22 * q(2) + (row ? 0 : 0.2), ...tone, 6570 + i, 15, q(3) < 0.3 ? 'table' : 'brush'); }
       // The two shoulders are planted as well, violet and cream under the green, thinner towards the sides.
