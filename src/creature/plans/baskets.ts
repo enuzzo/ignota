@@ -1,6 +1,8 @@
 import { Vector3 } from 'three/webgpu';
 import type { Genome } from '../../genome/genome';
 import { unitAt } from '../../genome/hash';
+import { cirriRig, PAIRS, type Netter } from '../../motion/crust';
+import { REST } from '../../motion/rig';
 import { sweep } from '../anatomy';
 import { Body, type Part } from '../parts';
 import type { TissueSpec } from '../tissue';
@@ -110,10 +112,16 @@ function glass({ P, U, parts, D }: Make): Made {
   return { soft: 'jelly', hard: 'nacre', scale: 0.4, hardScale: 0.2, print: 0, stain: 0.1, nacre: 0.35, relief: 0.5, rate: 0.6 };
 }
 
+/** A leg of the hand, or a hair of it: where it is rooted, its line and the side it curls to, how far along the leg it stands (-1: the leg itself). */
+interface Cirrus extends Stem { root: Vector3; line: Vector3; side: Vector3; at: number; one: Netter; pair: number }
+
+/** The animals whose legs a part holds: their rows are given out when the colony is complete. */
+const FLOCKS = new WeakMap<Part, Netter[]>();
+
 function barnacle({ P, U, parts, D, ground }: Make): Made {
   // Lepas and Pollicipes: a leathery stalk, five porcelain plates with a bright seam, and a hand
   // of feathered legs that opens and grasps.
-  const n = Math.max(Math.round((6 + 5 * P.count) * D), 1), pol = U(2) < 0.4, big = 0.36 + 0.14 * P.size, legs: Stem[] = [], hairs: Stem[] = [], legPhase: number[] = [], hairOf: [number, number][] = [];
+  const n = Math.max(Math.round((6 + 5 * P.count) * D), 1), pol = U(2) < 0.4, big = 0.36 + 0.14 * P.size, legs: Cirrus[] = [], hairs: Cirrus[] = [], flock: Netter[] = [], free = (y: number) => 0.6 * clamp01((y - 0.15) / 1.6) ** 0.8;
   for (let i = 0; i < n; i++) {
     const a = i * 2.399 + U(3) * TAU, k = Math.sqrt((i + 0.2) / n), out = V(Math.cos(a), 0, Math.sin(a) * 0.8), s = big * (i ? 0.62 + 0.42 * U(10, i) : 1.08), l = (0.55 + 0.95 * P.tall) * (pol ? 0.55 : 1) * (0.7 + 0.5 * U(11, i)), b = V(out.x * 0.3 * k, ground(out.x * 0.3 * k, out.z * 0.3 * k) - 0.05, out.z * 0.3 * k), dir = out.clone().multiplyScalar(0.75 * k).add(V(0, 1, 0)).normalize();
     const mid = b.clone().addScaledVector(dir, l * 0.55).add(V(0.08 * Math.sin(i * 3), 0, 0.08 * Math.cos(i * 2))), head = b.clone().addScaledVector(dir, l).addScaledVector(out, 0.1 * k);
@@ -124,21 +132,38 @@ function barnacle({ P, U, parts, D, ground }: Make): Made {
     const seam = (x: number, y: number) => Math.min(Math.abs(y - 0.52 - 0.34 * x) + (x < -0.72 ? 1 : 0), Math.abs(x + 0.62 - 0.22 * (y - 0.4) ** 2 * 3), pol ? Math.abs(y - 0.24 - 0.1 * x) : 9);
     parts.push(turned({
       base: head.clone().addScaledVector(up, -0.04), axis: up, dorsal: front, rows: 52, sides: 56, thick: s * 0.35,
-      ring: (u, q, w) => { const x = Math.cos(q), y = Math.sin(q), pr = Math.sin(Math.PI * clamp01(0.1 + 0.9 * u) ** 0.85) ** 0.72, cut = bump(seam(x, u), 0.03); const rx = s * 0.56 * pr * (1 + 0.1 * x), ry = s * 0.24 * pr; w[0] = (rx * ry) / Math.hypot(ry * x, rx * y || 1e-6) * (1 - 0.06 * cut) + 0.004 * Math.sin(u * 70 + 3 * x) * pr; w[1] = h * u + s * 0.12 * x * u; },
+      ring: (u, q, w) => { const x = Math.cos(q), y = Math.sin(q), pr = Math.sin(Math.PI * clamp01(0.1 + 0.9 * u) ** 0.85) ** 0.72, cut = bump(seam(x, u), 0.03); const rx = s * 0.56 * pr * (1 + 0.1 * x), ry = s * 0.24 * pr; w[0] = (rx * ry) / Math.hypot(ry * x, rx * y || 1e-6) * (1 - 0.06 * cut - 0.13 * bump(q > Math.PI ? turnTo(q, TAU) : q, 0.1) * ease(0.3, 0.45, u)) + 0.004 * Math.sin(u * 70 + 3 * x) * pr; w[1] = h * u + s * 0.12 * x * u; },
       paint: (u, q, _s, p) => { const x = Math.cos(q), d = seam(x, u), gap = bump(q > Math.PI ? turnTo(q, TAU) : q, 0.13) * ease(0.3, 0.45, u); p.shell = 1; p.tip = 0.95 * bump(d, 0.045); p.pale = 0.92 * (1 - p.tip) * (1 - gap); p.deep = 0.8 * gap; p.tip = Math.max(p.tip, 0.9 * bump(Math.abs(q > Math.PI ? turnTo(q, TAU) : q) - 0.2, 0.06) * ease(0.3, 0.45, u)); p.hollow = 0.25 * (0.5 + 0.5 * Math.sin(u * 70 + 3 * x)); },
     }));
-    const root = head.clone().addScaledVector(up, h * 0.62).addScaledVector(front, s * 0.36), ll = s * (1 + 0.9 * P.reach) * (0.55 + 0.45 * U(12, i));
-    for (let j = 0; j < 6; j++) for (const z of [-1, 1]) {
-      const an = lerp(0.95, -0.35, j / 5), L = ll * (0.55 + 0.55 * Math.sin(Math.PI * (0.25 + 0.6 * (j / 5)))), d = front.clone().multiplyScalar(Math.cos(an)).addScaledVector(up, Math.sin(an) + 0.25).addScaledVector(side, z * 0.2).normalize(), curl = up.clone().multiplyScalar(-0.35).addScaledVector(front, 0.35), g = root.clone().addScaledVector(side, z * 0.02);
-      const stem: Stem = { from: g, via: g.clone().addScaledVector(d, L * 0.62), to: g.clone().addScaledVector(d, L * 0.8).addScaledVector(curl, L * 0.62), r: s * 0.034, phase: i * 1.7 + j * 0.25 }, at = legs.length;
-      legs.push(stem); legPhase.push(stem.phase!);
-      for (let m = 0; m < 7; m++) for (const e of [-1, 1]) { const t = 0.28 + 0.7 * (m / 7), w = 1 - t, p = stem.from.clone().multiplyScalar(w * w).addScaledVector(stem.via!, 2 * w * t).addScaledVector(stem.to, t * t), tt = stem.via!.clone().sub(stem.from).multiplyScalar(w).addScaledVector(stem.to.clone().sub(stem.via!), t).normalize(), n = new Vector3().crossVectors(tt, side).normalize(); hairs.push({ from: p, to: p.clone().addScaledVector(n, -0.24 * L * (1 - 0.5 * t)).addScaledVector(side, e * 0.1 * L).addScaledVector(tt, 0.1 * L), r: s * 0.0085, phase: stem.phase }); hairOf.push([at, t]); }
+    const root = head.clone().addScaledVector(up, h * 0.6).addScaledVector(front, s * 0.3), ll = s * (1 + 0.9 * P.reach) * (0.55 + 0.45 * U(12, i)), one: Netter = { k: i + 11 * U(40), row: 0, long: !pol };
+    flock.push(one);
+    // Six pairs, each leg split in two: a fan of combs, every one bent inwards along a circle (motion/rig.ts rolls it up).
+    const stations = Math.round(lerp(5, 7, clamp01((s - 0.2) / 0.3)));
+    for (let j = 0; j < PAIRS; j++) for (const z of [-1, 1]) for (const e of [0, 1]) {
+      const far = j / (PAIRS - 1), an = lerp(-0.1, 1.42, far) + 0.07 * (e - 0.5), L = ll * lerp(0.62, 1.22, far ** 0.8) * (e ? 1 : 0.9);
+      const d = front.clone().multiplyScalar(Math.cos(an)).addScaledVector(up, Math.sin(an)).addScaledVector(side, z * (0.1 + 0.22 * e)).normalize(), c = front.clone().multiplyScalar(Math.sin(an)).addScaledVector(up, -Math.cos(an));
+      c.addScaledVector(d, -c.dot(d)).normalize();
+      const g = root.clone().addScaledVector(side, z * s * 0.035).addScaledVector(up, s * 0.16 * far), flank = new Vector3().crossVectors(d, c);
+      const path = (q: number, p: Vector3, t: Vector3) => { const w = REST * q; p.copy(g).addScaledVector(d, (Math.sin(w) / REST) * L).addScaledVector(c, ((1 - Math.cos(w)) / REST) * L); t.copy(d).multiplyScalar(Math.cos(w)).addScaledVector(c, Math.sin(w)); };
+      const leg: Cirrus = { from: g, to: new Vector3(), r: s * 0.03 * (e ? 1 : 0.86), dorsal: c.clone().negate(), path, at: -1, line: d.clone().multiplyScalar(L), side: c, one, pair: j, root: g, phase: i * 1.7 + j * 0.25 };
+      path(1, leg.to, new Vector3()); legs.push(leg);
+      const b = new Vector3(), t = new Vector3(), n = new Vector3();
+      for (let m = 0; m < stations; m++) {
+        const q = 0.2 + 0.77 * ((m + 0.5) / stations), len = L * 0.27 * (1 - 0.45 * q) * (0.7 + 0.6 * Math.min(q * 3, 1)) ; path(q, b, t); n.crossVectors(flank, t);
+        for (const f of [-1, 1]) { const from = b.clone().addScaledVector(n, s * 0.012), way = n.clone().addScaledVector(flank, f * 0.42).addScaledVector(t, 0.42).normalize(); hairs.push({ ...leg, root: g, path: undefined, dorsal: undefined, from, via: from.clone().addScaledVector(way, len * 0.55), to: from.clone().addScaledVector(way, len).addScaledVector(t, len * 0.22), r: s * 0.0085, at: q }); }
+      }
     }
   }
-  const grasp = legs.map((s) => s.from.clone().sub(s.to).multiplyScalar(0.16));
-  const move = (k: number, t: number, p: import('../parts').Paint) => { const g = grasp[k], q = t * t; p.fx = g.x * q; p.fy = g.y * q; p.fz = g.z * q; p.phase = legPhase[k]; };
-  parts.push(thicket(legs, { rows: 20, sides: 5, r: (q) => (1.15 - 0.8 * q) * (0.85 + 0.3 * Math.abs(Math.sin(q * 14 * Math.PI))), paint: (q, _a, k, p) => { p.shell = 1; p.mark = 0.75; p.deep = 0.25 * (1 - q); p.pale = 0.35 * Math.abs(Math.sin(q * 14 * Math.PI)) * q; move(k, q, p); } }));
-  parts.push(thicket(hairs, { rows: 2, sides: 4, r: (q) => 1.2 - 0.8 * q, paint: (q, _a, k, p) => { p.shell = 1; p.mark = 0.5; p.pale = 0.4 * q; p.thin = 0.4; move(hairOf[k][0], hairOf[k][1], p); } }));
+  /** What rolls a cirrus up, and the plain sway of it where there are no joints (the tanks). */
+  const cirri = (stems: Cirrus[], part: Part) => {
+    const hold = part.hold!, o = [0, 0, 0, 0, 0], rows = part.rows, one = rows + 1, each = one / stems.length;
+    part.furl = (u, _a, out) => { hold(u, o); const k = o[4], s = stems[k], i = Math.round(u * rows) - k * each; s.root.toArray(out, 0); out[3] = s.at < 0 ? clamp01((i - 1) / (each - 3)) : s.at; s.line.toArray(out, 4); out[7] = s.one.row + s.pair; out[8] = free(s.root.y); s.side.toArray(out, 9); };
+    return part;
+  };
+  const move = (s: Cirrus, t: number, p: import('../parts').Paint) => { const q = 0.16 * t * t, l = s.line; p.fx = s.side.x * q * l.length(); p.fy = s.side.y * q * l.length(); p.fz = s.side.z * q * l.length(); p.phase = s.phase ?? 0; };
+  parts.push(cirri(legs, thicket(legs, { rows: 14, sides: 5, r: (q) => (1.15 - 0.85 * q) * (0.82 + 0.3 * Math.abs(Math.sin(q * 12 * Math.PI))), paint: (q, _a, k, p) => { p.shell = 1; p.mark = 0.7; p.deep = 0.3 * (1 - q); p.pale = 0.4 * Math.abs(Math.sin(q * 12 * Math.PI)) * q; move(legs[k], q, p); } })));
+  FLOCKS.set(parts[parts.length - 1], flock);
+  parts.push(cirri(hairs, thicket(hairs, { rows: 1, sides: 3, r: (q) => 1.2 - 0.9 * q, paint: (q, _a, k, p) => { p.shell = 1; p.mark = 0.5; p.pale = 0.45 * q; p.thin = 0.4; move(hairs[k], hairs[k].at, p); } })));
   rooted(parts, 0.15, 1.6, 0.6);
   return { soft: 'leather', hard: 'carapace', scale: 0.25, hardScale: 0.4, print: 0.1, stain: 0.4, relief: 1.1, rate: 1.4, nacre: 0.25 };
 }
@@ -197,8 +222,9 @@ export const BASKETS = MAKE;
 export function basket(genome: Genome, pk: number): Plan {
   const U = (i: number, j = 0) => unitAt(pk, 900 + i, j), form = FORMS[Math.floor(U(0) * FORMS.length)], parts: Part[] = [];
   const { made } = colony(genome.plan, (i, j) => U(10 + i, j), parts, LIFE[form], MAKE[form]);
+  const flock = parts.flatMap((p) => FLOCKS.get(p) ?? []); flock.forEach((a, i) => { a.row = i * PAIRS; });
   return {
-    kind: 'frond', mode: 'rooted', body: new Body(parts, { origin: V(0, 2.4, 0), dir: V(0, -1, 0), length: 2.6 }), zones: BARE, zoneAt: bare, rings: [], frills: [], budget: 200, room: false,
+    kind: 'frond', mode: 'rooted', body: new Body(parts, { origin: V(0, 2.4, 0), dir: V(0, -1, 0), length: 2.6 }), zones: BARE, zoneAt: bare, rings: [], frills: [], budget: 200, room: false, rig: flock.length ? cirriRig(flock) : undefined,
     family: `basket ${form}`, oddity: form, tissue: { ...made, dye: dyed(DYES[form], U(1), [U(2), U(3)], 0.2) },
   };
 }
