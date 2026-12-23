@@ -174,7 +174,15 @@ export const slug: Builder = (s) => {
       w.set({ colour: s.pick('rc', [oklch(0.5, 0.02, 250), oklch(0.55, 0.03, 70), oklch(0.42, 0.04, 140)], i), layer: 'stone', repeat: 0.3, grain: 0.9, gloss: 0.3, thick: 0.2 });
       stone(w, V(Math.cos(a) * r * 1.2, 0, Math.sin(a) * r), V(z, z * 0.55, z * 0.85), i * 2.7, 14);
     }
-    if (s.chance('leafMeal', 0.6)) for (let i = 0; i < 2; i++) { const a = pA + i * 2.6, l = 0.36; w.set({ colour: oklch(0.42, 0.09, 118), layer: 'vein', repeat: 0.3, grain: 0.9, gloss: 0.4, thick: 0.01, worn: 0.6 }); const o = V(turnR * 0.25 * Math.cos(a), 0.02, turnR * 0.2 * Math.sin(a)); blade(w, [o, o.clone().add(V(l * 0.5, 0.02, 0.05)), o.clone().add(V(l, 0, 0.1))], UP, (t) => l * 0.24 * Math.sin(Math.PI * clamp01(0.05 + 0.92 * t)), { columns: 10, rows: 18, cup: () => 0.25 }); }
+    // Its meal: gnawed leaves beside the track, curled as they dry, never under the foot.
+    if (s.chance('leafMeal', 0.6)) for (let i = 0; i < 2; i++) {
+      const a = pA + i * 2.6, l = 0.5 - 0.12 * i, r = turnR * 1.1 + R * 1.5, o = V(Math.cos(a) * r * 1.2, 0.035, Math.sin(a) * r), t = V(-Math.sin(a), 0, Math.cos(a)), out = V(Math.cos(a), 0, Math.sin(a));
+      const green = oklch(0.47, 0.1, 118), dry = oklch(0.4, 0.075, 62);
+      w.set({ colour: green, layer: 'vein', repeat: 0.3, grain: 1, gloss: 0.5, fuzz: 0.1, thick: 0.007, worn: 0.5 });
+      blade(w, [o, o.clone().addScaledVector(t, l * 0.35).add(V(0, 0.045, 0)), o.clone().addScaledVector(t, l * 0.75).addScaledVector(out, 0.04).add(V(0, 0.03, 0)), o.clone().addScaledVector(t, l).addScaledVector(out, 0.1).add(V(0, 0.1, 0))], UP,
+        (v) => l * 0.3 * Math.sin(Math.PI * clamp01(0.03 + 0.95 * v)) ** 0.8, { columns: 18, rows: 34, cup: (v) => 0.28 + 0.2 * v, ruffle: 0.3, waves: 7, salt: i * 5 + pA,
+          dye: (ink, u, v) => { const x = Math.abs(u * 2 - 1); ink.colour.lerp(dry, ease(0.5, 1, x * 0.75 + 0.5 * v + 0.35 * wob(u * 6, v * 9, i))).lerp(vein, 0.35 * ease(0.08, 0.02, x)); ink.thick = lerp(0.016, 0.006, ease(0, 0.12, x)); } });
+    }
     w.outline.push(...rail.outline(R * (kind === 'shell' ? 3.2 : 2), R));
   };
 
