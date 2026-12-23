@@ -78,7 +78,7 @@ export const PLACES: Record<PlaceName, Place> = {
     light: { keyFrom: new Vector3(-3, 7, -1.5), keyLight: 10.8, keySize: 1.8, leaves: 0.5, keyColour: '#e4fbf0', backFrom: new Vector3(3, 4, -5), backLight: 2.2, sky: '#a8d6c6', bounce: '#2c4a28', fill: 0.18, environment: 0.26, low: '#0d2a18', high: '#5fa088' },
     backdrop: { plate: rain, plateLift: 0.04, low: '#0f2c1a', high: '#6cab94' },
     soil: { moss: '#3c6a36', tip: '#86b56a', peat: '#262317', wet: 0.9 }, foliage: ['#06170c', '#14401f', '#2f7a3a', '#7fc09a'],
-    moss: [oklch(0.64, 0.15, 140), oklch(0.6, 0.13, 124), oklch(0.4, 0.1, 30), oklch(0.36, 0.02, 160), oklch(0.18, 0.025, 80)],
+    moss: [oklch(0.62, 0.11, 137), oklch(0.6, 0.1, 122), oklch(0.4, 0.1, 30), oklch(0.36, 0.02, 160), oklch(0.18, 0.025, 80)],
     carpet: { shoots: 7000 }, sky: '#b9e6d6', floor: '#0c2413', dew: 1, dark: false, wind: 0.35,
   },
   // The mouth of a cave: one cold shaft, amber rock in the dark.
