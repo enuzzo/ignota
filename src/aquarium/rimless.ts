@@ -13,9 +13,10 @@ import {
   vec3,
 } from 'three/tsl';
 import type { N } from '../tsl';
-import { lamp, sea } from './light';
+import type { Layout } from './catalog';
+import { lamp } from './light';
 import { pool } from './lamp';
-import { waterTint } from './backdrop';
+import { glow } from './backdrop';
 import { grain } from './nature/daylight';
 import { Surface } from './nature/field';
 import { base, gauge, level, reflectedRoom, rim, undulation } from './interface';
@@ -26,8 +27,9 @@ const view: N = normalize((cameraPosition as N).sub(p));
 const cosine = n.dot(view).abs().min(1);
 const glancing = cosine.oneMinus().pow(5);
 const bright = vec3(0.889, 1, 1.027);
-const jade = vec3(0.022, 0.126, 0.113);
-const colour = vec3(0.069, 0.28, 0.248);
+// Low-iron glass seen along its length: a pale aqua, deeper the longer the way.
+const jade = vec3(0.062, 0.168, 0.166);
+const colour = vec3(0.21, 0.43, 0.42);
 const polish = (d: N, r: number) => {
   const aa = (fwidth(d) as N).mul(0.59).max(0.00038);
   return smoothstep(float(r).sub(aa), aa.add(r), d.abs()).oneMinus().mul(float(r).div(aa).min(1));
@@ -69,23 +71,26 @@ function walls() {
   return { face, ends };
 }
 
-function endGlass(sheet: Surface) {
+function endGlass(sheet: Surface, inner: N) {
   const material = new MeshBasicNodeMaterial({ side: DoubleSide });
   const attr: N = attribute('traits', 'vec4');
   const at = attr.x;
   const distance = at.min(at.oneMinus());
   const through = cosine.mul(0.38).add(0.45);
   const bevel = attr.y.mul(0.28).add(polish(distance.sub(0.101), 0.035));
-  const glass = mix(jade, colour, through.mul(0.9)).mul(lamp);
-  const backing = mix(glass, vec3(0.014, 0.046, 0.039).mul(lamp), smoothstep(0.077, 0.369, distance).mul(0.596));
+  // The edge is lit from within: the pane carries the light of the water up to it.
+  const glass = mix(jade, colour, through.mul(0.9)).mul(inner.mul(0.9).add((lamp as N).mul(0.42)));
+  const backing = mix(glass, glass.mul(0.42), smoothstep(0.077, 0.369, distance).mul(0.596));
   const image = reflectedRoom(n);
   const width = mix(float(6).sub(p.x.abs()), float(2.5).sub(p.z.abs()), attr.z.oneMinus());
   const joint = polish(width, 0.0049);
+  // A polished corner shows the bars where they stand, not all along.
+  const gleam = pool(p.sub(vec3(0, 1.6, 0))).mul(0.55).clamp(0.12, 1.1).mul(grain(vec2(p.x.add(p.z).mul(0.21), 0.37)).r.mul(1.1).add(0.45));
   const stripe = polish(at.sub(0.84), 0.047)
     .mul(0.36)
     .add(polish(at.sub(0.249), 0.03).mul(0.14));
   material.colorNode = backing
-    .add(bright.mul(stripe.add(bevel.mul(0.496)).mul(lamp)))
+    .add(bright.mul(stripe.mul(0.7).add(bevel.mul(gleam).mul(0.6)).mul(lamp)))
     .add(image.mul(glancing.mul(0.5).add(0.24)))
     .mul(joint.mul(-0.69).add(1));
   const cut = new Mesh(sheet.geometry(), material);
@@ -93,7 +98,7 @@ function endGlass(sheet: Surface) {
   return cut;
 }
 
-function clearGlass(sheet: Surface) {
+function clearGlass(sheet: Surface, inner: N) {
   const material = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide });
   material.forceSinglePass = true;
   const attr: N = attribute('traits', 'vec4');
@@ -110,32 +115,47 @@ function clearGlass(sheet: Surface) {
     .add(polish(pane.add(gauge - 0.008), 0.0059))
     .mul(outside);
   const backing = polish(pane.add(0.045), 0.024).mul(0.131);
-  const glint = polish(y, 0.0069);
-  const dark = polish(y.add(0.018), 0.0105);
-  const meniscus = glint.add(dark).mul(end.oneMinus());
+  // Water climbs the pane by two or three millimetres. The curl gathers the lamp into a fine line at its
+  // top, bends the dark of the room into its foot, and hands on to the water without an edge.
+  const thick = grain(vec2(p.x.add(p.z).mul(0.083), 0.61)).r;
+  const lit = pool(p).pow(1.4).mul(thick.mul(1.5).add(0.18));
+  const glint = polish(y.sub(0.004), 0.0042).mul(lit.min(1));
+  const dark = y.add(0.016).div(0.0125).pow2().negate().exp();
+  const second = y.add(0.034).div(0.007).pow2().negate().exp().mul(lit).mul(0.34);
+  const wet = end.oneMinus();
   const fade = smoothstep(0.087, 0.307, y);
   const room = reflectedRoom(n);
-  const far = mix(vec3(0.027, 0.102, 0.103), vec3(0.158, 0.23, 0.252), fade).mul(lamp);
-  const fresnel = glancing.mul(0.43).add(0.027).add(dry.mul(0.057));
+  const far = mix(vec3(0.03, 0.082, 0.086), vec3(0.13, 0.17, 0.18), fade).mul(lamp);
+  const fresnel = glancing.mul(0.43).add(0.02).add(dry.mul(0.03));
   const face = room.mul(0.85).add(far.mul(dry.mul(0.41)));
-  // The thickness of a pane carries the lamp down its length and mixes in the
-  // water beside it: bright at the rim, broken by streaks, nearly dark at the foot.
-  const piped = pool(p).pow(1.6).mul(0.85).add(0.08);
-  const across = p.x.abs().sub(6).add(p.z.abs().sub(2.5)).mul(5.2);
-  const streak = grain(vec2(across, p.y.mul(0.045))).r.sub(0.36).max(0).mul(2.6);
-  const water = waterTint(sea).mul(vec3(0.3, 0.34, 0.34)).mul(across.mul(2.4).clamp(0, 1).oneMinus());
-  const bond = mix(jade, colour, cosine).mul(streak.mul(1.35).add(0.34)).add(water).add(bright.mul(backing)).mul(piped).mul(lamp);
-  const join = mix(face, bond, end.mul(0.86));
-  const line = glint.mul(0.789).add(seam.mul(piped.mul(0.62).add(0.05))).add(bottom.mul(0.3)).add(top.mul(0.91));
-  material.colorNode = join.mul(dark.mul(-0.85).add(1)).add(bright.mul(line).mul(lamp));
+  // The thickness of a pane carries the lamp down its length and takes the glow of the water
+  // beside it: bright at the rim and next to the water, broken by faint streaks.
+  const piped = pool(p).pow(1.3).mul(0.8).add(0.12);
+  const u = p.x.abs().sub(6).max(p.z.abs().sub(2.5)).div(gauge).clamp(0, 1);
+  const streak = grain(vec2(u.mul(0.62), p.y.mul(0.03))).r;
+  const body = mix(colour, jade, u.sub(0.1).mul(1.1).clamp(0, 1)).mul(streak.mul(1.3).add(0.35));
+  // Light trapped by the outer face comes out at the ground corner.
+  const corner = smoothstep(0.86, 0.95, u).mul(smoothstep(1.03, 0.98, u));
+  const bond = body.mul(inner.mul(u.mul(-0.9).exp().mul(1.5)).add((lamp as N).mul(piped).mul(0.62)))
+    .add(bright.mul(backing).mul(piped).mul(lamp).mul(0.6))
+    .add(bright.mul(corner).mul(piped).mul(streak.mul(1.2).add(0.2)).mul(lamp).mul(0.42));
+  // Under the ground edge the pane is brightest.
+  const brim = float(rim).sub(p.y).mul(-26).exp().mul(outside);
+  const join = mix(face, bond, end.mul(0.9));
+  const gleam = pool(p.sub(vec3(0, 1.6, 0))).mul(0.55).clamp(0.12, 1.1).mul(thick.mul(1.2).add(0.4));
+  const silicone = polish(pane, 0.0048).mul(outside);
+  const line = glint.mul(wet).mul(0.95).add(second.mul(wet)).add(seam.mul(piped.mul(0.3).add(0.03))).add(bottom.mul(0.13)).add(top.mul(gleam).mul(0.8));
+  material.colorNode = join.mul(dark.mul(wet).mul(-0.75).add(1)).mul(silicone.mul(-0.4).add(1))
+    .add(bright.mul(line).mul(lamp)).add(colour.mul(brim).mul(inner.mul(0.6).add((lamp as N).mul(0.25))));
   material.opacityNode = fresnel
-    .add(dry.mul(0.073))
-    .add(end.mul(0.632))
-    .add(seam.mul(0.84))
-    .add(top.mul(0.872))
-    .add(bottom.mul(0.673))
-    .add(meniscus.mul(0.738))
-    .clamp(0.009, 0.986);
+    .add(dry.mul(0.04))
+    .add(end.mul(0.72))
+    .add(seam.mul(0.5))
+    .add(top.mul(0.8))
+    .add(brim.mul(0.4))
+    .add(bottom.mul(0.45))
+    .add(glint.mul(0.9).add(dark.mul(0.3)).add(second.mul(0.4)).mul(wet))
+    .clamp(0.006, 0.986);
   const glass = new Mesh(sheet.geometry(), material);
   glass.renderOrder = 27;
   glass.name = 'Low-iron glass and clear silicone';
@@ -172,10 +192,11 @@ function plinth() {
   return group;
 }
 
-export function rimless() {
+export function rimless(layout: Layout) {
+  const inner = glow(layout).mul(lamp);
   const group = new Group();
   group.name = 'Open low-iron tank';
   const { face, ends } = walls();
-  group.add(plinth(), endGlass(ends), clearGlass(face));
+  group.add(plinth(), endGlass(ends, inner), clearGlass(face, inner));
   return group;
 }

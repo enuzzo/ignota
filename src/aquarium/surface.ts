@@ -1,6 +1,7 @@
 import {
   BackSide,
   Color,
+  DoubleSide,
   FramebufferTexture,
   Frustum,
   Matrix4,
@@ -33,9 +34,63 @@ import { distanceToPane, level, slopeField, studio, undulation } from './interfa
 import { camera, renderer, scene } from '../render/stage';
 import { reflection } from './mirrors';
 import { lamp } from './light';
+import { pool } from './lamp';
+import { glow, panel } from './backdrop';
+import type { Layout } from './catalog';
 import type { N } from '../tsl';
 
-export function surface(colour: N) {
+const projected = (p: N): N => {
+  const clip: N = (cameraProjectionMatrix as N).mul(cameraViewMatrix).mul(vec4(p, 1));
+  return clip.xy.div(clip.w).mul(vec2(0.5, -0.5)).add(0.5);
+};
+
+/**
+ * The surface as the front view sees it: from just below, far past the critical angle, a mirror
+ * that lets nothing through. Every wave bends the sight line down to another height of the tank,
+ * and the picture already drawn answers for what stands there: plants, stone, fish of this moment.
+ */
+export function ceiling(layout: Layout) {
+  const p: N = positionWorld,
+    q: N = positionGeometry;
+  const target = new FramebufferTexture(1, 1);
+  target.type = HalfFloatType;
+  target.minFilter = target.magFilter = LinearFilter;
+  const slope = slopeField(p.xz).mul(1.35);
+  const shore = distanceToPane(p.xz);
+  // Water climbs the glass, so its last millimetres look down.
+  const climb = vec2(float(6).sub(p.x.abs()), float(2.5).sub(p.z.abs())).max(0).mul(-26).exp();
+  const bend = slope.add(p.xz.sign().mul(climb).mul(0.09));
+  const n: N = normalize(vec3(bend.x.negate(), 1, bend.y.negate()));
+  const ray: N = normalize(p.sub(cameraPosition));
+  const back: N = reflect(ray, n).toVar();
+  const fall = back.y.abs().negate();
+  const reach = p.z.add(2.5).div(back.z.negate().max(0.25)).min(float(6).sub(p.x.mul(back.x.sign())).div(back.x.abs().max(1e-3))).min(6);
+  // A wave holds many tilts within a pixel, and they fan out up and down, not sideways.
+  const frame: N = viewportTexture(screenUV, null, target);
+  const look = (tilt: number): N => {
+    const hit: N = p.add(vec3(back.x, fall.mul(tilt), back.z).mul(reach));
+    const uv = projected(hit);
+    const inside = smoothstep(0, 0.03, uv.y.oneMinus()).mul(smoothstep(0, 0.03, uv.y));
+    return mix(panel(layout, hit), frame.sample(uv.clamp(0.002, 0.998)).rgb, inside);
+  };
+  const mirror = look(0.55).mul(0.22).add(look(0.85).mul(0.3)).add(look(1.15).mul(0.3)).add(look(1.6).mul(0.18));
+  // Facets that turn to the bars, broken up by the smallest waves.
+  const glint = slope.x.add(slope.y).abs().mul(3.1).pow(3).min(0.5).mul(pool(p));
+  const relief = slope.y.mul(1.9).add(1).clamp(0.55, 1.5);
+  // Drawn after everything it mirrors, but solid: nothing shows through.
+  const material = new MeshBasicNodeMaterial({ transparent: true, side: DoubleSide });
+  material.positionNode = q.add(vec3(0, 0, undulation(vec2(q.x, q.y.negate()))));
+  material.colorNode = mirror.mul(vec3(0.95, 0.985, 0.98)).mul(mix(float(1), relief, smoothstep(0, 0.5, shore)))
+    .add(glow(layout).mul(0.4).add(0.06).mul(lamp).mul(glint));
+  const sheet = new Mesh(new PlaneGeometry(12.01, 5.006, 96, 168), material);
+  sheet.name = 'Wet mirror';
+  sheet.rotation.x = -Math.PI / 2;
+  sheet.position.y = level;
+  sheet.renderOrder = 18;
+  return sheet;
+}
+
+export function surface(colour: N, layout: Layout) {
   const q: N = positionGeometry,
     p: N = positionWorld;
   const group = new Group(),
@@ -109,7 +164,8 @@ export function surface(colour: N) {
   const distort = vec2(along.x.mul(0.158), along.z.mul(0.684).sub(along.y.mul(0.24)));
   const boundary = smoothstep(0.014, 0.523, shore);
   const seen = mirror.sample(virtual.add(distort.mul(boundary)).clamp(0.002, 0.998));
-  const echo = seen.rgb.add(colour.mul(lamp).mul(seen.a.oneMinus()).mul(0.71));
+  // A sight line that runs out of the mirrored tank still ends on the wall.
+  const echo = seen.rgb.add(panel(layout, vec3(p.x, 2.4, p.z)).mul(seen.a.oneMinus()));
   const inside = n.dot(ray).abs();
   const window = smoothstep(0.633, 0.711, inside);
   const outside = studio(refract(ray, n.negate(), 1.333), p, 0.121);
