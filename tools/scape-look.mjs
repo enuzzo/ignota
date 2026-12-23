@@ -24,8 +24,8 @@ const lock = '/tmp/ignota-bench.lock';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let held = false;
 const release = () => { if (held) { held = false; try { rmdirSync(lock); } catch {} } };
-for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => { release(); process.exit(1); });
-for (let i = 0; i < 24000 && !held; i++) { try { mkdirSync(lock); held = true; } catch { await wait(150); } }
+for (const s of ['SIGINT', 'SIGTERM', 'SIGALRM', 'SIGHUP']) process.on(s, () => { release(); process.exit(1); });
+for (let i = 0; i < 90000 && !held; i++) { try { mkdirSync(lock); held = true; } catch { await wait(20); } }
 if (!held) { console.log('busy'); await server?.close(); process.exit(9); }
 const start = Date.now();
 const own = chromium.executablePath(), cache = join(homedir(), 'Library/Caches/ms-playwright');
@@ -49,7 +49,7 @@ try {
           await wait(Number(value('settle', 5000)));
         } else {
           const close = spot.length ? spot.join(',') : value('close');
-          await page.goto(`${base}sketch.html?id=${name}&steps=${close ? 1e9 : value('steps', 260)}${flag('webgl') ? '&webgl' : ''}&light=${value('light', 0)}&distance=${value('distance', 42)}`);
+          await page.goto(`${base}sketch.html?id=${name}&steps=${close ? 1e9 : value('steps', 260)}${flag('webgl') ? '&webgl' : ''}&light=${value('light', 0)}&distance=${value('distance', 42)}${value('query', '')}`);
           await page.waitForFunction(() => window.__sketch, null, { timeout: 60000 });
           if (close) { await page.evaluate((c) => window.__sketch.view.examine(...c), close.split(',').map(Number)); await wait(5000); }
           else await page.waitForFunction(() => window.__sketch.steps < -4, null, { timeout: 40000 });
