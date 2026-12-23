@@ -3,13 +3,14 @@ import * as TSL from 'three/tsl';
 import { FleshMaterial } from '../../creature/flesh';
 import { sway } from '../../motion/sway';
 import { farWorld } from '../../render/distance';
+import { treadShade } from '../../render/shelter';
 import type { N } from '../../tsl';
 import { tissueTexture } from './tissue';
 
 // The whole graph is untyped (see tsl.ts): one cast here instead of one per node.
 const {
   Fn, abs, atan, attribute, cameraViewMatrix, cos, cross, dFdx, dFdy, dot, exp, float, floor, fract, frontFacing, int, max, mix, modelWorldMatrix, mx_noise_float,
-  normalize, positionView, positionViewDirection, saturate, select, sin, smoothstep, sqrt, texture, transformNormalToView, uniform, uniformArray, varying, vec3, vec4,
+  normalize, positionView, positionViewDirection, positionWorld, saturate, select, sin, smoothstep, sqrt, texture, transformNormalToView, uniform, uniformArray, varying, vec3, vec4,
 } = TSL as N;
 
 /**
@@ -36,7 +37,11 @@ export const living = {
 /** Rows of the bones' 3 x 4 matrices (animals). */
 export const boneRows: Vector4[] = Array.from({ length: MAX_BONES * 3 }, (_, i) => new Vector4(i % 3 === 0 ? 1 : 0, i % 3 === 1 ? 1 : 0, i % 3 === 2 ? 1 : 0, 0));
 
-function build(boned: boolean): FleshMaterial {
+/** What a woven mesh is: a plant, an animal on its bones, or the things laid round an animal. */
+export type Kind = 'plant' | 'animal' | 'set';
+
+function build(kind: Kind): FleshMaterial {
+  const boned = kind === 'animal', set = kind === 'set';
   const m = new FleshMaterial();
   m.side = DoubleSide;
   const g = attribute('position', 'vec3'), closed = attribute('closed', 'vec3');
@@ -152,7 +157,10 @@ function build(boned: boolean): FleshMaterial {
   colour = mix(colour, colour.mul(0.55).add(0.42), rimAt.mul(rimAt).mul(fuzz));
   // Eaten and rotting tissue: holes with a brown edge.
   const bite = mx_noise_float(rest.mul(float(5.5).div(living.reach))).mul(0.6).add(mx_noise_float(rest.mul(float(17).div(living.reach))).mul(0.25)).add(0.5);
-  const lost = bite.sub(T.w.mul(0.62));
+  // Above 1 the leaf is lace: the blade is gone between the veins, the more the nearer to 2.
+  const net: N = set ? saturate(T.w.sub(1)) : float(0);
+  const whole = bite.sub(saturate(T.w).mul(0.62));
+  const lost = set ? select(net.greaterThan(0.01), max(bite.sub(net.mul(0.75)), max(float(0.47).sub(h0), thick.sub(0.009).mul(8))), whole) : whole;
   const scorched = smoothstep(0.075, 0.005, lost).mul(smoothstep(0.02, 0.08, T.w)).mul(smoothstep(0.95, 0.85, gloss));
   colour = mix(colour, vec3(0.13, 0.065, 0.025), scorched.mul(0.9));
   // No living skin sends back all the light: pale and vivid tissue is held under the sun, so it keeps its relief.
@@ -167,10 +175,20 @@ function build(boned: boolean): FleshMaterial {
   m.glowNode = float(1).sub(scorched);
   // Light crosses a petal by its real thickness, less along the veins, and not at all where it rots.
   m.sheetNode = exp(thick.mul(-85)).mul(float(1.25).sub(h0.mul(grain).mul(0.8)).clamp(0.3, 1.2)).mul(float(1).sub(scorched)).mul(float(1).sub(clear));
-  m.emissiveNode = I.rgb.mul(max(glow, 0).mul(glow.lessThan(8.9).select(float(1), float(0))))
+  if (set) {
+    // Under a foot or a belly that passes over it, the sky goes missing.
+    m.aoNode = treadShade(positionWorld);
+  }
+  const lit: N = I.rgb.mul(max(glow, 0).mul(glow.lessThan(8.9).select(float(1), float(0))))
     .add(mix(seen0, (living.sky as N).mul(smoothstep(-0.7, 0.8, through.y).mul(0.34).add(0.12)), tiny.mul(0.75)).mul(0.8).mul(float(1).sub(rimAt.mul(rimAt).mul(rimAt).mul(0.8))).mul(float(1).sub(lying.mul(0.88))).add(crescent.mul(0.7)).mul(mix(I.rgb, body, solid)).mul(clear));
+  if (set) {
+    // Standing water (glow 12): the far world mirrored, more the flatter one looks along it, over a dark bed.
+    const water = smoothstep(11.2, 11.8, glow), back = worldV.negate().add(vec3(0, worldV.y.mul(2), 0)), steep = float(1).sub(saturate(worldV.y));
+    const mirrored = farWorld(atan(back.x, back.z).div(Math.PI).add(0.5), back.y.mul(0.3).add(0.6).clamp(0.55, 0.96), 1.5) as N;
+    m.emissiveNode = mix(lit, mirrored.mul(steep.mul(steep).mul(steep).mul(0.95).add(0.05)), water);
+  } else m.emissiveNode = lit;
   return m;
 }
 
-let plant: FleshMaterial | null = null, animal: FleshMaterial | null = null;
-export const livingMaterial = (boned = false): FleshMaterial => boned ? (animal ??= build(true)) : (plant ??= build(false));
+const made: Partial<Record<Kind, FleshMaterial>> = {};
+export const livingMaterial = (kind: Kind = 'plant'): FleshMaterial => (made[kind] ??= build(kind));

@@ -1,7 +1,8 @@
 import { Vector3 } from 'three/webgpu';
 import { oklch } from '../../../creature/palette';
 import { bone, Rail, tempo } from '../bones';
-import { blade, clamp01, ease, lerp, stone, TAU, V, wob } from '../props';
+import { blade, clamp01, ease, lerp, TAU, V, wob } from '../props';
+import { groundAt } from '../footing';
 import type { Builder } from '../specimen';
 import { UP, type Weave } from '../weave';
 
@@ -169,14 +170,9 @@ export const slug: Builder = (s) => {
       w.ball(V(l, 0, 0), h.r * (h.eye ? 1.05 : 0.95), { detail: 9 });
     } });
     w.set({ bone: -1, breath: 0, shy: 0, phase: 0, glow: 0, worn: 0 });
-    for (let i = 0; i < 8; i++) {
-      const a = i * 2.4 + pA, r = turnR * s.range('rr', 1.8, 2.6, i), z = s.range('rz', 0.06, 0.18, i);
-      w.set({ colour: s.pick('rc', [oklch(0.5, 0.02, 250), oklch(0.55, 0.03, 70), oklch(0.42, 0.04, 140)], i), layer: 'stone', repeat: 0.3, grain: 0.9, gloss: 0.3, thick: 0.2 });
-      stone(w, V(Math.cos(a) * r * 1.2, 0, Math.sin(a) * r), V(z, z * 0.55, z * 0.85), i * 2.7, 14);
-    }
     // Its meal: gnawed leaves beside the track, curled as they dry, never under the foot.
     if (s.chance('leafMeal', 0.6)) for (let i = 0; i < 2; i++) {
-      const a = pA + i * 2.6, l = 0.5 - 0.12 * i, r = turnR * 1.1 + R * 1.5, o = V(Math.cos(a) * r * 1.2, 0.035, Math.sin(a) * r), t = V(-Math.sin(a), 0, Math.cos(a)), out = V(Math.cos(a), 0, Math.sin(a));
+      const a = pA + i * 2.6, l = 0.5 - 0.12 * i, r = turnR * 1.1 + R * 1.5, o = V(Math.cos(a) * r * 1.2, 0.035 + groundAt(Math.cos(a) * r * 1.2, Math.sin(a) * r), Math.sin(a) * r), t = V(-Math.sin(a), 0, Math.cos(a)), out = V(Math.cos(a), 0, Math.sin(a));
       const green = oklch(0.47, 0.1, 118), dry = oklch(0.4, 0.075, 62);
       w.set({ colour: green, layer: 'vein', repeat: 0.3, grain: 1, gloss: 0.5, fuzz: 0.1, thick: 0.007, worn: 0.5 });
       blade(w, [o, o.clone().addScaledVector(t, l * 0.35).add(V(0, 0.045, 0)), o.clone().addScaledVector(t, l * 0.75).addScaledVector(out, 0.04).add(V(0, 0.03, 0)), o.clone().addScaledVector(t, l).addScaledVector(out, 0.1).add(V(0, 0.1, 0))], UP,
@@ -189,8 +185,12 @@ export const slug: Builder = (s) => {
   const focus = V(0, R, 0), salt = s.u('salt') * 20, lazy = s.range('lazy', 0.12, 0.4), quick = s.range('quick', 0.035, 0.06);
   let gone = s.u('start') * rail.length, going = 1;
   const p = V(0, 0, 0), t = V(0, 0, 0), y = V(0, 0, 0), z = V(0, 0, 0), r = V(0, 0, 0), x = V(0, 0, 0), f = V(0, 0, 0);
+  /** Height of the ground under the width of the foot. */
+  const lie = (at: Vector3, across: Vector3) => 0.4 * groundAt(at.x, at.z) + 0.3 * groundAt(at.x + across.x * R * 0.6, at.z + across.z * R * 0.6) + 0.3 * groundAt(at.x - across.x * R * 0.6, at.z - across.z * R * 0.6);
   return {
     draw,
+    slime: true,
+    way: { points: rail.places(), wide: R * 1.6 },
     animate(time, dt) {
       going += (tempo(time * 0.8, salt, lazy) - going) * Math.min(1, dt * 1.6);
       gone += quick * going * dt;
@@ -199,15 +199,16 @@ export const slug: Builder = (s) => {
         const v = i / RINGS;
         // It stretches and gathers as the waves pass.
         rail.at(gone - v * len * (1 + 0.035 * Math.sin(time * 0.6)) + 0.012 * len * Math.sin(time * 1.1 - v * 9) * going, p, t);
-        z.crossVectors(t, UP); p.y = rise(v); p.addScaledVector(z, look(v));
-        const pitch = search * ease(0.25, 0.02, v) * 0.3;
+        z.crossVectors(t, UP); p.addScaledVector(z, look(v)); p.y = rise(v) + lie(p, z);
+        // A soft foot takes the shape of what it lies on.
+        const pitch = search * ease(0.25, 0.02, v) * 0.3 + Math.atan((lie(f.copy(p).addScaledVector(t, 0.07), z) - lie(f.copy(p).addScaledVector(t, -0.07), z)) / 0.14);
         x.copy(t).multiplyScalar(Math.cos(pitch)).addScaledVector(UP, Math.sin(pitch)); y.crossVectors(z, x);
         bone(i, p, x, y, z, r.set(xAt(v), 0, 0));
       }
       horns.forEach((h, j) => { for (const e of [0, 1]) {
         const side = e ? 1 : -1, base = hornBase + (j * 2 + e) * (HORN + 1), v = h.x, b = body(v) * R, q = time * 0.55 + e * 2.3 + j * 1.3 + salt;
         rail.at(gone - v * len, p, t); z.crossVectors(t, UP);
-        f.copy(p).addScaledVector(z, look(v) + side * h.z * b).setY(rise(v) + h.y * b * high * 0.86);
+        f.copy(p).addScaledVector(z, look(v) + side * h.z * b).setY(rise(v) + lie(p, z) + h.y * b * high * 0.86);
         let yaw = side * (h.eye ? 0.3 : 0.5) + 0.3 * Math.sin(q), pitch = (h.eye ? 0.95 : -0.35) + 0.26 * Math.sin(q * 1.4 + 1);
         const T = t.clone(), Z = z.clone();
         for (let k = 0; k <= HORN; k++) {
@@ -218,7 +219,7 @@ export const slug: Builder = (s) => {
           yaw += 0.09 * side + 0.13 * Math.sin(q * 1.5 - k * 0.7); pitch += (h.eye ? -0.06 : 0.07) + 0.09 * Math.sin(q * 1.2 - k * 0.6);
         }
       } });
-      rail.at(gone - 0.08 * len, focus, t); focus.y = R * 1.1;
+      rail.at(gone - 0.08 * len, focus, t); focus.y = R * 1.1 + groundAt(focus.x, focus.z);
     },
     skin: mantle, inner: foot, focus,
     place: s.pick('place', ['rain', 'birch', 'alp', 'overcast', 'cave', 'dawn', 'night', 'desert'] as const),

@@ -1,7 +1,7 @@
 import {
-  Color, CustomBlending, DoubleSide, LinearFilter, LinearMipmapLinearFilter, MaxEquation, Mesh, MeshBasicNodeMaterial, OneFactor, OrthographicCamera, RenderTarget, type Scene, type WebGPURenderer,
+  AddEquation, Color, CustomBlending, DoubleSide, LinearFilter, LinearMipmapLinearFilter, MaxEquation, Mesh, MeshBasicNodeMaterial, OneFactor, OrthographicCamera, QuadMesh, RenderTarget, ReverseSubtractEquation, type Scene, type WebGPURenderer,
 } from 'three/webgpu';
-import { exp, max, positionWorld, texture, uniform, vec2, vec4 } from 'three/tsl';
+import { exp, max, positionWorld, smoothstep, texture, uniform, userData, uv, vec2, vec4 } from 'three/tsl';
 import type { N } from '../tsl';
 
 /**
@@ -10,8 +10,11 @@ import type { N } from '../tsl';
  * black. The subject is drawn from above into a small map that holds how near the ground each
  * part of it stands; blurred copies of that map (its mips) then stand for the sky lost to a
  * touch, to a low belly and to a wide crown.
+ *
+ * The green of the map holds only what walks (`mesh.userData.tread`). From it a second map keeps
+ * the track: where a foot or a belly pressed the floor, fading over about half a minute.
  */
-const SIZE = 128;
+const SIZE = 256;
 const LAYER = 5;
 const spread = uniform(1), floor = uniform(0);
 const target = new RenderTarget(SIZE, SIZE, { depthBuffer: false, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter });
@@ -19,6 +22,10 @@ const eye = new OrthographicCamera(-1, 1, 1, -1, 0, 100);
 eye.up.set(0, 0, -1);
 eye.layers.set(LAYER);
 const map = texture(target.texture) as N;
+const past = new RenderTarget(SIZE, SIZE, { depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter });
+const track = texture(past.texture) as N;
+/** 1 where the walker leaves a film of slime on its track. */
+export const slime = uniform(0);
 
 let press: MeshBasicNodeMaterial | null = null;
 function pressMaterial() {
@@ -30,19 +37,46 @@ function pressMaterial() {
   m.blending = CustomBlending;
   m.blendEquation = MaxEquation;
   m.blendSrc = m.blendDst = OneFactor;
-  m.colorNode = vec4(exp(max((positionWorld as N).y.sub(floor), 0).div(spread).mul(-4.5)), 0, 0, 1);
+  const near = exp(max((positionWorld as N).y.sub(floor), 0).div(spread).mul(-4.5));
+  m.colorNode = (vec4 as N)(near, near.mul(userData('tread', 'float') as N), 0, 1);
   return m;
 }
 
+/** The track's two strokes: everything a little fainter, then what is pressed now. */
+let fade: QuadMesh | null = null, stamp: QuadMesh | null = null;
+function stroke(colour: N, equation: typeof MaxEquation | typeof ReverseSubtractEquation) {
+  const m = new MeshBasicNodeMaterial();
+  m.transparent = true;
+  m.depthTest = m.depthWrite = false;
+  m.fog = false;
+  m.blending = CustomBlending;
+  m.blendEquation = equation;
+  m.blendEquationAlpha = AddEquation;
+  m.blendSrc = m.blendDst = OneFactor;
+  m.colorNode = colour;
+  return new QuadMesh(m);
+}
+
+const over = (p: N): N => vec2(p.x.div(spread).mul(0.25).add(0.5), p.z.div(spread).mul(0.25).add(0.5));
+
+/** How firmly the floor there is pressed by something that walks: now, and lately. 0 to 1. */
+export const pressed = (p: N): N => smoothstep(0.55, 0.8, max(map.sample(over(p)).level(1).g, track.sample(over(p)).level(0).g)) as N;
+/** Where something walked, 0 to 1: the mark it leaves on bare ground. */
+export const trodden = (p: N): N => smoothstep(0.3, 0.8, track.sample(over(p)).level(0).g) as N;
+/** Share of the sky left on a thing that lies on the floor, under what walks over it. */
+export const treadShade = (p: N): N => {
+  const touch = map.sample(over(p)).level(1.5).g, belly = map.sample(over(p)).level(3.6).g;
+  return touch.mul(touch).mul(0.6).oneMinus().mul(belly.mul(0.6).oneMinus());
+};
+
 /** Share of the sky that reaches a point of the floor (world position), 0 to 1. */
 export const shelter = (p: N): N => {
-  const at = vec2(p.x.div(spread).mul(0.25).add(0.5), p.z.div(spread).mul(0.25).add(0.5));
-  const touch = map.sample(at).level(1).r, belly = map.sample(at).level(2.6).r, crown = map.sample(at).level(4.2).r;
+  const at = over(p), touch = map.sample(at).level(1.6).r, belly = map.sample(at).level(3.6).r, crown = map.sample(at).level(5.2).r;
   return touch.mul(touch).mul(0.72).oneMinus().mul(belly.mul(0.62).oneMinus()).mul(crown.mul(0.5).oneMinus());
 };
 
 const black = new Color(0), kept = new Color();
-let casters: Mesh[] = [], turn = 0;
+let casters: Mesh[] = [], turn = 0, fresh = true;
 
 /** Forgets the last subject. The next one is found by what it casts. */
 export function newShelter(reach: number, lowest: number) {
@@ -55,13 +89,14 @@ export function newShelter(reach: number, lowest: number) {
   eye.updateProjectionMatrix();
   casters = [];
   turn = 0;
+  fresh = true;
 }
 
 /** Draws the map again, every other frame: outside the frame's own passes. */
 export function drawShelter(renderer: WebGPURenderer, scene: Scene, skip: (o: Mesh) => boolean) {
   if (!casters.length) scene.traverse((o) => {
     const mesh = o as Mesh;
-    if (mesh.isMesh && mesh.castShadow && !skip(mesh)) { mesh.layers.enable(LAYER); casters.push(mesh); }
+    if (mesh.isMesh && mesh.castShadow && !skip(mesh)) { mesh.layers.enable(LAYER); mesh.userData.tread ??= 0; casters.push(mesh); }
   });
   if (turn++ % 2) return;
   const saved = renderer.getRenderTarget(), alpha = renderer.getClearAlpha(), auto = renderer.autoClear;
@@ -74,6 +109,16 @@ export function drawShelter(renderer: WebGPURenderer, scene: Scene, skip: (o: Me
   renderer.setRenderTarget(target);
   renderer.render(scene, eye);
   Object.assign(scene, { overrideMaterial, background, environment, fogNode, backgroundNode });
+  if (fresh || casters.some((m) => m.userData.tread)) {
+    renderer.setRenderTarget(past);
+    if (fresh) { renderer.clear(); fresh = false; }
+    renderer.autoClear = false;
+    fade ??= stroke(vec4(0, 1 / 255, 0, 0), ReverseSubtractEquation);
+    stamp ??= stroke(vec4(0, map.sample(uv()).level(1).g, 0, 0), MaxEquation);
+    // One step of 255 at a time, or an eight bit map would never let go.
+    if (turn % 8 === 1) fade.render(renderer);
+    stamp.render(renderer);
+  }
   renderer.setRenderTarget(saved);
   renderer.setClearColor(kept, alpha);
   renderer.autoClear = auto;

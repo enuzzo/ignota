@@ -36,6 +36,11 @@ export interface Root {
   bed?: number;
 }
 
+/** A moss shoot that grows on something laid on the floor: its foot, the way it points, its height. */
+export interface Tuft { at: Vector3; up: Vector3; h: number }
+/** What a setting has laid on the floor: moss of its own, and the places where nothing of the carpet's can lie. */
+export interface Laid { tufts: Tuft[]; covered(x: number, z: number): boolean }
+
 export interface CarpetOptions {
   /** Moss shoots over the patch and how far it reaches; 0 shoots for bare ground (sand). */
   shoots: number;
@@ -170,7 +175,7 @@ function hash2(x: number, y: number, k: number): number {
  * The carpet round a garden and the collars round each stem's foot. Returns instanced parts
  * (thin) and a still mesh of disturbed soil.
  */
-export function buildCarpet(rand: Rand, o: CarpetOptions, roots: Root[]): { parts: CarpetPart[]; soil: Mesh | null } {
+export function buildCarpet(rand: Rand, o: CarpetOptions, roots: Root[], laid?: Laid): { parts: CarpetPart[]; soil: Mesh | null } {
   const mats = soilMaterials();
   const fm = floraMaterials();
   const parts: CarpetPart[] = [];
@@ -183,6 +188,9 @@ export function buildCarpet(rand: Rand, o: CarpetOptions, roots: Root[]): { part
   const floor = o.plates ? crustRelief : o.shoots > 0 ? cushionRise : () => 0;
   const rise = (x: number, z: number) => floor(x, z) + (o.hummock ?? 0) * Math.exp(-(x * x + z * z) / 0.06)
     * (1 + 0.22 * Math.sin(x * 23 + k) * Math.sin(z * 19 - k) + 0.12 * Math.sin(x * 47 - z * 41 + k * 2));
+
+  // Stones and litter under something laid are out of sight: they go down, so every other keeps its number.
+  const lie = laid ? (x: number, z: number) => rise(x, z) - (laid.covered(x, z) ? 1 : 0) : rise;
 
   // Moss: shoots in cushions, packed round each stem's foot and leaning on it.
   // Moss pressed under lying leaves: a mat of about a sixth of the height inside each bed,
@@ -203,11 +211,13 @@ export function buildCarpet(rand: Rand, o: CarpetOptions, roots: Root[]): { part
     const c = cushion(x, z);
     // Bare humus between the cushions, with a few stray shoots in it.
     if (c < 0.28 && rand(i, 203) > 0.12) continue;
+    if (laid?.covered(x, z)) continue;
       const rim = pressed(x, z);
     shots.push({ at: new Vector3(x, rise(x, z) - 0.004, z), h: o.height * rim * (0.64 + 0.76 * Math.max(c, o.hummock ? rise(x, z) / o.hummock : 0)) * (0.8 + 0.4 * rand(i, 204)), lean: new Vector3(rand(i, 205) - 0.5, 0, rand(i, 206) - 0.5).multiplyScalar(0.5), yaw: rand(i, 207) * TAU });
   }
-  if (o.shoots > 0) {
-    roots.forEach((root, j) => {
+  for (const t of laid?.tufts ?? []) shots.push({ at: t.at, h: t.h, lean: t.up.clone().sub(up), yaw: rand(shots.length, 207) * TAU });
+  if (shots.length > 0) {
+    if (o.shoots > 0) roots.forEach((root, j) => {
       // Under a bed of leaves the foot shows only the pressed mat.
       if (root.bed) return;
       // Many round the foot, thinning out to where a rosette's leaves lie: the moss rises between them.
@@ -246,7 +256,7 @@ export function buildCarpet(rand: Rand, o: CarpetOptions, roots: Root[]): { part
       mesh.userData.fullCount = Math.ceil((shots.length-bin%3)/3);
       parts.push({mesh, thin:true});
     });
-    parts.push(...outerMoss(rand, o, mats.shoot));
+    if (o.shoots > 0) parts.push(...outerMoss(rand, o, mats.shoot, laid));
   }
 
   // Stones and grit. Stones half sunk, of every size (many small, few large), more of them round
@@ -276,7 +286,7 @@ export function buildCarpet(rand: Rand, o: CarpetOptions, roots: Root[]): { part
     const flat = desert ? 0.25 + 0.35 * rand(i, 230) : 1, long = desert ? 1 + 1.4 * rand(i, 231) ** 2 : 1;
     const shape = new Vector3(Math.sqrt(long), flat, 1 / Math.sqrt(long));
     const sink = desert ? 0.25 + 0.3 * rand(i, 228) : 0.1 + 0.25 * rand(i, 228);
-    stones.push({ at: new Vector3(x, rise(x, z) - size * flat * sink, z), size, yaw: rand(i, 223) * TAU, tilt: (rand(i, 229) - 0.5) * (desert ? 0.25 : 0.5), shape });
+    stones.push({ at: new Vector3(x, lie(x, z) - size * flat * sink, z), size, yaw: rand(i, 223) * TAU, tilt: (rand(i, 229) - 0.5) * (desert ? 0.25 : 0.5), shape });
   }
   const leading = stones.length;
   // On the desert, broken fragments lie round each larger stone, and grit gathers in patches
@@ -291,7 +301,7 @@ export function buildCarpet(rand: Rand, o: CarpetOptions, roots: Root[]): { part
         const x = st.at.x + Math.cos(a) * r, z = st.at.z + Math.sin(a) * r;
         const size = st.size * (0.08 + 0.22 * rand(i * 31 + j, 234) ** 1.5);
         const flat = 0.6 + 0.5 * rand(i * 31 + j, 235);
-        stones.push({ at: new Vector3(x, rise(x, z) - size * flat * 0.3, z), size, yaw: rand(i * 31 + j, 236) * TAU, tilt: (rand(i * 31 + j, 237) - 0.5) * 0.3, shape: new Vector3(1, flat, 1) });
+        stones.push({ at: new Vector3(x, lie(x, z) - size * flat * 0.3, z), size, yaw: rand(i * 31 + j, 236) * TAU, tilt: (rand(i * 31 + j, 237) - 0.5) * 0.3, shape: new Vector3(1, flat, 1) });
       }
     }
   }
@@ -303,7 +313,7 @@ export function buildCarpet(rand: Rand, o: CarpetOptions, roots: Root[]): { part
       const pc = patches[i % 6], a = rand(i, 241) * TAU, r = pc.w * Math.sqrt(rand(i, 242));
       const x = Math.cos(pc.a) * pc.r + Math.cos(a) * r, z = Math.sin(pc.a) * pc.r + Math.sin(a) * r;
       const size = 0.0015 + 0.007 * rand(i, 243) ** 2.2;
-      stones.push({ at: new Vector3(x, rise(x, z) - size * 0.15, z), size, yaw: rand(i, 244) * TAU, tilt: (rand(i, 245) - 0.5) * 0.8, shape: new Vector3(1, 0.5 + 0.5 * rand(i, 246), 1) });
+      stones.push({ at: new Vector3(x, lie(x, z) - size * 0.15, z), size, yaw: rand(i, 244) * TAU, tilt: (rand(i, 245) - 0.5) * 0.8, shape: new Vector3(1, 0.5 + 0.5 * rand(i, 246), 1) });
       continue;
     }
     const near = roots.length > 0 && i % 2 === 0;
@@ -313,7 +323,7 @@ export function buildCarpet(rand: Rand, o: CarpetOptions, roots: Root[]): { part
     const c = near ? root.at : at.set(0, 0, 0);
     const size = 0.0018 + 0.005 * rand(i, 226) ** 2;
     const x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r;
-    stones.push({ at: new Vector3(x, rise(x, z) + size * 0.1, z), size, yaw: rand(i, 227) * TAU, tilt: 0 });
+    stones.push({ at: new Vector3(x, lie(x, z) + size * 0.1, z), size, yaw: rand(i, 227) * TAU, tilt: 0 });
   }
   // The leading stones on the fine meshes, fragments and grit on the light ones.
   const chips = stones.length - leading;
@@ -339,7 +349,7 @@ export function buildCarpet(rand: Rand, o: CarpetOptions, roots: Root[]): { part
   for (let i = 0; i < big; i++) {
     const st = stones[i];
     q.setFromAxisAngle(up, st.yaw);
-    shades.setMatrixAt(i, m.compose(at.set(st.at.x, desert ? rise(st.at.x, st.at.z) + .0004 : st.at.y + st.size * .05, st.at.z), q, desert ? s.set(st.size * 2.1 * (st.shape?.x ?? 1), 1, st.size * 1.9 * (st.shape?.z ?? 1)) : s.set(st.size * 3.2, 1, st.size * 2.8)));
+    shades.setMatrixAt(i, m.compose(at.set(st.at.x, desert ? lie(st.at.x, st.at.z) + .0004 : st.at.y + st.size * .05, st.at.z), q, desert ? s.set(st.size * 2.1 * (st.shape?.x ?? 1), 1, st.size * 1.9 * (st.shape?.z ?? 1)) : s.set(st.size * 3.2, 1, st.size * 2.8)));
   }
   parts.push({ mesh: shades, thin: true });
 
@@ -357,10 +367,10 @@ export function buildCarpet(rand: Rand, o: CarpetOptions, roots: Root[]): { part
       const size = (0.03 + 0.05 * rand(i, 272)) * (desert ? 0.6 : 1);
       q.setFromEuler(e.set((rand(i, 273) - 0.5) * 0.5, rand(i, 274) * TAU, (rand(i, 275) - 0.5) * 0.5, 'YXZ'));
       // Lying in the moss, not on top of it: a little under the shoots' tips.
-      leaves[i % 2].setMatrixAt(Math.floor(i / 2), m.compose(at.set(x, rise(x, z) + o.height * 0.35, z), q, s.setScalar(size)));
+      leaves[i % 2].setMatrixAt(Math.floor(i / 2), m.compose(at.set(x, lie(x, z) + o.height * 0.35, z), q, s.setScalar(size)));
       if (i % 3 === 0) {
         q.setFromEuler(e.set(Math.PI / 2 + (rand(i, 276) - 0.5) * 0.2, rand(i, 277) * TAU, 0, 'YXZ'));
-        twigs.setMatrixAt(t++, m.compose(at.set(x + 0.05, rise(x, z) + o.height * 0.25, z - 0.03), q, s.setScalar(size * 2.2)));
+        twigs.setMatrixAt(t++, m.compose(at.set(x + 0.05, lie(x, z) + o.height * 0.25, z - 0.03), q, s.setScalar(size * 2.2)));
       }
     }
     twigs.count = t;
@@ -374,6 +384,7 @@ export function buildCarpet(rand: Rand, o: CarpetOptions, roots: Root[]): { part
     for (let i = 0; i < o.setae; i++) {
       const a = rand(i, 230) * TAU, r = o.reach * (0.1 + 0.6 * Math.sqrt(rand(i, 231)));
       at.set(Math.cos(a) * r, 0, Math.sin(a) * r);
+      if (laid) at.y = lie(at.x, at.z) - 0.004;
       const h = o.height * (2.2 + 1.6 * rand(i, 232));
       tilt.set(rand(i, 233) - 0.5, 4, rand(i, 234) - 0.5).normalize();
       q.setFromUnitVectors(up, tilt).multiply(new Quaternion().setFromAxisAngle(up, rand(i, 235) * TAU));
@@ -426,7 +437,7 @@ export function buildCarpet(rand: Rand, o: CarpetOptions, roots: Root[]): { part
       q.setFromEuler(e);
       const flat = 0.55 + 0.35 * rand(i, 267);
       // Sunk by a third: clods sit in the floor they broke from.
-      meshes[i % 3].setMatrixAt(Math.floor(i / 3), m.compose(new Vector3(x, rise(x, z) - size * flat * 0.3, z), q, s.set(size * (0.9 + 0.3 * rand(i, 268)), size * flat, size)));
+      meshes[i % 3].setMatrixAt(Math.floor(i / 3), m.compose(new Vector3(x, lie(x, z) - size * flat * 0.3, z), q, s.set(size * (0.9 + 0.3 * rand(i, 268)), size * flat, size)));
     }
     for (const mesh of meshes) parts.push({ mesh, thin: true });
   }
@@ -468,7 +479,7 @@ export function buildCarpet(rand: Rand, o: CarpetOptions, roots: Root[]): { part
  * The moss beyond the patch in focus: whole clumps of a few broad shoots, larger as they go out
  * of focus, so the floor runs on to the haze and under the lens instead of ending in a rim.
  */
-function outerMoss(rand: Rand, o: CarpetOptions, material: InstancedMesh['material']): CarpetPart[] {
+function outerMoss(rand: Rand, o: CarpetOptions, material: InstancedMesh['material'], laid?: Laid): CarpetPart[] {
   // A sparse carpet (an animal's ground) is turfed all over with low clumps, and only on its fuller cushions.
   const sparse = o.shoots < 9000, turf = sparse ? Math.round(1700 * Math.min(1, o.shoots / 5000)) : 0;
   const count = turf + Math.round(3400 * Math.min(1, o.shoots / 11000));
@@ -478,6 +489,7 @@ function outerMoss(rand: Rand, o: CarpetOptions, material: InstancedMesh['materi
     const a = rand(i, 310) * TAU, r = o.reach * (i < turf ? 0.92 * Math.sqrt(rand(i, 311)) : 0.86 + 1.9 * rand(i, 311) ** 0.8);
     const x = Math.cos(a) * r, z = Math.sin(a) * r, c = cushion(x, z);
     if (c < (sparse ? 0.4 : 0.24) && rand(i, 312) > 0.1) continue;
+    if (laid?.covered(x, z)) continue;
     const size = o.height * (0.95 + 0.8 * Math.max(0, r / o.reach - 0.86)) * (0.75 + 0.5 * rand(i, 313)) * (0.7 + 0.45 * c);
     bins[Math.floor((a / TAU) * 8) % 8].push({ i, at: new Vector3(x, cushionRise(x, z) - size * 0.12, z), size });
   }
