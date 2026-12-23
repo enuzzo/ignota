@@ -91,6 +91,25 @@ New in both: `All` at the end of the strip, or pulling the strip up, opens the w
 - Interface animation costs no frame: blur over the live canvas is measured with `npm run bench` before it is kept.
 - The loader belongs to `ignota-loading`.
 
+## The doors and the drawer (2026-12-23, evening)
+
+Owner: people do not understand how to pass from the single creature to the tanks. They need something always at the top
+that shows where one can go, a graphic menu that lets them see it beforehand, and the species below in a drawer that closes.
+Chosen on `review/navigazione/`: **four doors** for the menu, the drawer **open** on arrival.
+
+- At the top left of every screen, **Creatures** and **Tanks** (`src/ui/doors.ts`). The present side has an orange ring.
+  Each opens a menu of four cards: Surprise me, and its three kinds with their count. A card goes somewhere at once, to
+  one nobody on this screen has met yet while there is one. Escape, a touch outside or the door itself close the menu.
+- A kind is drawn as a group of outlines, with the lines of the loader (owner: "a bit of a tease, without revealing at
+  once, and one understands that they are groups and not single things"). `tools/etch-kinds.mjs` makes them:
+  `public/wall/kind-*.bin`, a tall and a wide one per kind, fetched when the menu opens, never at the first load.
+- The strip is now the drawer (`src/ui/strip.ts`, `src/ui/drawer.ts`): the photographs of the present kind only, under a line
+  with its name, its count, `All` and an arrow. The line or a pull downwards folds it: the tops of the photographs stay in
+  sight, the name and the big button come down, and the creature takes the room. Folded stays folded on the next screens
+  (`localStorage` `ignota.drawer`) until it is opened by hand or a kind is chosen above.
+- What moved: the six worlds of the strip are the six cards of the menu (and still the words of the wall). `All` and the pull
+  upwards still open the wall. The bar with a followed animal stands under the doors, and on a phone so does `#whole`.
+
 ## Tracks
 
 | Track | Session | Owns |

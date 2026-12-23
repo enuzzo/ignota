@@ -1102,3 +1102,15 @@ archive checksum. Any scan failure or finding stops the deployment.
   `dense` (black fins that no light crosses: at 98.5 % a white coral still showed behind them).
 - 2026-12-23: `snapper` and `leopard` live on the bottom now, as the owner asked for the first and as both do in life. They eat only
   what has settled, so not at every meal: in three simulated feedings of 104 fish they took 5 crumbs of 273.
+
+### 2026-12-23 | Doors, drawer, and the sixteen tanks approved
+
+- 2026-12-23: two doors at the top of every screen, Creatures and Tanks, each with a menu of four cards, and the strip turned into
+  a drawer that folds. People told the owner that they did not see how to go from a creature to a tank: six words of equal weight
+  at the bottom did not say that there are two sides (`docs/INTERFACE-ROUND.md`, "The doors and the drawer").
+- 2026-12-23: the kinds in the menu are groups of outlines, not photographs, on the owner's idea: a photograph shows one animal and
+  reads as a choice of that animal. The microscope has no depth to draw from, so there the distance from the colour of the field
+  stands for it; land specimens are cut at the height of their moss.
+- 2026-12-23: the owner approved all sixteen new tanks on the review page.
+- 2026-12-23: the framing measures a creature once per lens, in the pose it is first seen in. It measured the pose of the moment, so
+  the same animal came out at another size when its typeface arrived or a control moved, by up to a quarter for a snail that had turned.

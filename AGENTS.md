@@ -27,7 +27,8 @@ Every creature comes from a deterministic genome and has a shareable link.
   as one mesh, `living.ts` lights and moves it, `bones.ts` walks the animals, `places.ts` is where they live, `families/` one file each.
   `tools/land-look.mjs` photographs any seeds, near, far, touched or over time.
 - The loader is inline in `index.html`; `src/render/rehearse.ts` keeps the screen moving, `src/ui/etch.ts` makes its lines.
-- `src/ui/`: hand-written HTML and CSS controls. lil-gui only behind `?debug`.
+- `src/ui/`: hand-written HTML and CSS controls. lil-gui only behind `?debug`. `doors.ts` is the menu at the top (its drawings:
+  `tools/etch-kinds.mjs`), `strip.ts` the drawer of photographs, `wall.ts` everything at once.
 - `tools/`: bench and other scripts. `docs/`: REFERENCE-NOTES.md, DECISIONS.md.
 
 ## Constraints (not negotiable)
