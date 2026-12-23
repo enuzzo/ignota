@@ -69,26 +69,6 @@ export function visit(from: URL, layout: Place, alien: boolean) {
   travel(url);
 }
 
-// The two places. The same switch sits in the same spot on every screen.
-export function places(here: 'specimen' | 'aquarium', go: () => void) {
-  const italian = navigator.language.startsWith('it');
-  const box = document.createElement('div');
-  box.className = 'places';
-  const doors = [
-    ['specimen', 'to-specimen', italian ? 'Esemplare' : 'Specimen', 'M3 13c4-7 12-7 16 0-4 6-12 6-16 0ZM19 13l3-3v6zM8 11.5h.1M10 8.5l3-3 2 4'],
-    ['aquarium', 'enter-tank', italian ? 'Acquari' : 'Aquariums', 'M3 4v16h18V4M3 8.5c3-2.2 6 2.2 9 0s6 2.2 9 0M8 14.5c2-2.5 5-2.5 7 0-2 2.5-5 2.5-7 0Zm7 0 2-1.5v3z'],
-  ] as const;
-  for (const [place, id, name, path] of doors) {
-    const b = document.createElement('button');
-    b.id = id;
-    b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + path + '"/></svg><span>' + name + '</span>';
-    if (place === here) b.setAttribute('aria-current', 'page');
-    else b.onclick = go;
-    box.append(b);
-  }
-  return box;
-}
-
 // Aquarium links carry the whole population. A link opened for viewing
 // only becomes this browser's tank when the owner makes an edit.
 export function tankURL(add?: Genome) {
@@ -136,35 +116,14 @@ export function saveTank(url: URL) {
 export function specimenURL(genome?: Genome) {
   const url = new URL(location.href);
   url.searchParams.delete('aquarium');
-  for (const field of lensFields) url.searchParams.delete(field);
+  for (const field of [...lensFields, 'biome', 'family']) url.searchParams.delete(field);
   if (genome) url.hash = toHash(genome);
   return url;
 }
 
-export function aquariumLink(current: () => Genome) {
-  const entry = document.getElementById('tank-entry')!;
-  const add = document.getElementById('stock-tank') as HTMLButtonElement;
-  const italian = navigator.language.startsWith('it');
-  // Straight to the glass: the last tank, or the first one on a first visit.
-  entry.prepend(places('specimen', () => travel(tankURL())));
-  entry.setAttribute('aria-label', 'Vita Ignota');
-  add.onclick = () => {
-    const url = tankURL(current());
-    saveTank(url);
-    travel(url);
-  };
-  return () => {
-    const g = current();
-    const animals = readStock(tankURL().searchParams);
-    add.hidden = g.habitat.kind !== 'aquatic' || animals.some((a) => toHash(g) === toHash(a));
-    add.disabled = animals.length >= slots;
-    add.title = add.disabled
-      ? italian
-        ? 'Vasca piena'
-        : 'Aquarium full'
-      : italian
-        ? 'Aggiungi alla vasca'
-        : 'Add to aquarium';
-    add.setAttribute('aria-label', add.title);
-  };
+/** Whether the visitor's tank can take this animal: no when it lives elsewhere or is there already. */
+export function berth(g: Genome) {
+  const animals = g.habitat.kind === 'aquatic' ? readStock(tankURL().searchParams) : [g];
+  if (animals.some((a) => toHash(g) === toHash(a))) return null;
+  return animals.length < slots ? 'open' : 'full';
 }

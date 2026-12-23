@@ -77,7 +77,7 @@ Written before anything was removed. "Panel" is the tuning panel. Ids kept are n
 | Tour, another arrangement, quality with its reading | Panel, under More |
 | Copy link, full screen | Panel, corner button |
 | Whole tank, `#whole` | Appears beside the corner buttons when the camera has moved |
-| Followed animal: name, fish view, school, reset (`#animal`) | Unchanged, at the top |
+| Followed animal: name, fish view, school (`#animal`) | Unchanged, at the top. Its reset and view buttons are gone: the corner stays on screen underwater |
 | Gallery page, `?gallery` | The wall. `?atlas` and `?screens` open the pages they always did |
 | Controls that leave after a while | Unchanged |
 

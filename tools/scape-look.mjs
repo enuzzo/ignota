@@ -44,7 +44,7 @@ try {
           const [scape, alien] = id.split(':');
           await page.goto(`${base}?aquarium&scape=${scape}${alien ? '&alien' : ''}&tier=high${flag('webgl') ? '&webgl' : ''}`);
           await page.waitForFunction(() => window.__ignota?.view, null, { timeout: 60000 });
-          await page.addStyleTag({ content: '#places,#tank-name,#dock,#waterline,#animal,#debug,#extras,.version,.places,#feed,#shelf{display:none!important}' });
+          await page.addStyleTag({ content: '.chrome,#debug,.version{display:none!important}' });
           await wait(Number(value('settle', 5000)));
         } else {
           const close = spot.length ? spot.join(',') : value('close');

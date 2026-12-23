@@ -1032,3 +1032,15 @@ archive checksum. Any scan failure or finding stops the deployment.
 - `specimen.py` no longer takes the sliver of backdrop that a steep forehead leaves between two stations for skin: on the
   snapper it showed as a purple patch above the mouth.
 - They are on the shelf, not in any community: the tanks that need them name them.
+
+### 2026-12-23 | The strip and the wall
+
+- 2026-12-23: one interface for creatures and tanks: a strip of worlds and photographs, one big button, two corner buttons, and
+  behind them a panel; the wall shows all 70 places at once. `src/ui/worlds.ts` reads worlds, families and tanks from the
+  collection and from `scapes/list.ts`, so a new one appears by itself. It then needs its photograph and its filters:
+  `node tools/wall.mjs <id>` takes both, the filters from the built scene (`src/ui/facts.json`), never typed by hand.
+- 2026-12-23: a world in the strip only changes the photographs, it never travels: looking around must not cost the creature on
+  screen. Surprise draws a family first, each as likely as the others and never the present one: a
+  family must not be rare because its animals are rare among the seeds.
+- 2026-12-23: the wall chooses its columns so that nobody scrolls on a computer, and refuses a last row left half empty. A filter
+  that would leave nothing, or everything, is not offered.

@@ -1,4 +1,5 @@
-import { strip } from './strip';
+import { drag } from '../ui/drag';
+import { glyph as svg } from '../ui/icons';
 import './shelf.css';
 import type { Population } from './population';
 
@@ -46,10 +47,12 @@ export function shelf(options: {
   stranger: () => Card | undefined;
   /** Swimming places left for a card, whatever its own limit. */
   room: (card: Card) => number;
+  close: () => void;
 }) {
   const { read, write, own, room } = options;
   const root = document.createElement('section');
   root.id = 'shelf';
+  root.className = 'chrome';
   root.hidden = true;
   root.setAttribute('aria-label', tr('Animals', 'Animali'));
   const cap = document.createElement('div');
@@ -103,6 +106,12 @@ export function shelf(options: {
   };
   const clear = wholesale('empty-tank', 'empty', tr('Empty', 'Svuota'), tr('Empty the tank', 'Svuota la vasca'), () => ({}));
   const home = wholesale('own-community', 'own', tr('Original', 'Originale'), tr("The tank's own animals", 'Gli animali di questa vasca'), own);
+
+  // The shelf stands where the strip was: its cross brings the strip back.
+  const leave = button('minus', tr('Close', 'Chiudi'), options.close);
+  leave.id = 'leave-shelf';
+  leave.innerHTML = svg('close');
+  cap.append(leave);
 
   function change(card: Card, by: number) {
     const now = { ...read() }, n = now[card.id] ?? 0;
@@ -187,7 +196,7 @@ export function shelf(options: {
     home.show([...ids].some((id) => (mine[id] ?? 0) !== (now[id] ?? 0)));
   }
 
-  strip(row);
+  drag(row);
 
   return {
     root,

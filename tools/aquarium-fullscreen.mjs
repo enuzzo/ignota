@@ -62,9 +62,14 @@ try {
     if (check) assert.ok(await f.evaluate(check), what);
     console.log(backend, what, '·', decodeURIComponent(page.url()).split('/').pop().slice(0, 70));
   };
-  const tank = (id) => () => click(`#dock [data-tank="${id}"]`);
+  const worlds = { reef: 'sea', iwagumi: 'fresh', ryuboku: 'fresh', sanzon: 'fresh' };
+  const tank = (id) => async () => {
+    await click(`[data-world="${worlds[id]}"]`);
+    await click(`#strip [data-id="${id}"]`);
+  };
+  const tuning = async (selector) => { await click('#tune'); await click(selector); };
   const inTank = () => !!window.__ignota?.school;
-  const inStudio = () => !!document.querySelector('#to-specimen[aria-current]') && !!window.__ignota && !window.__ignota.school;
+  const inStudio = () => !!document.querySelector('#new') && !!window.__ignota && !window.__ignota.school;
 
   if (part === 'journeys') {
     // A browser without full screen, like the one of an iPhone, shows no button for it.
@@ -72,11 +77,11 @@ try {
     await phone.addInitScript(() => {
       for (const name of ['fullscreenEnabled', 'webkitFullscreenEnabled']) Object.defineProperty(Document.prototype, name, { get: () => false });
     });
-    for (const [query, selector] of [['', '#full'], ['aquarium&', '#extras button[aria-label="Schermo intero"]']]) {
+    for (const query of ['', 'aquarium&']) {
       await phone.goto(`${base}?${flag}${query}`);
       await phone.waitForFunction(() => window.__ignota && !document.getElementById('genesis'));
-      if (query) await phone.locator('#more').tap();
-      assert.equal(await phone.locator(selector).isVisible(), false, selector + ': a button that cannot work');
+      assert.equal(await phone.locator('#tune').isVisible(), true);
+      assert.equal(await phone.locator('#full').count(), 0, 'a button that cannot work');
     }
     await phone.close();
   }
@@ -106,7 +111,7 @@ try {
       const at = await page.evaluate((id) => {
         const w = document.querySelector('#place').contentWindow;
         w.leaving = true;
-        const b = w.document.querySelector(`#dock [data-tank="${id}"]`);
+        const b = w.document.querySelector(`#strip [data-id="${id}"]`);
         b.scrollIntoView({ inline: 'center', behavior: 'instant' });
         const r = b.getBoundingClientRect();
         return [r.x + r.width / 2, r.y + r.height / 2];
@@ -115,7 +120,7 @@ try {
       await page.mouse.click(...at);
     };
     const row = ['iwagumi', 'ryuboku'], log = [];
-    await click('#enter-tank');
+    await tank('iwagumi')();
     await settled();
     for (let i = 0; i < 20; i++) {
       await press(row[(i + 1) % 2]);
@@ -140,27 +145,27 @@ try {
     const note = () => steps.push(page.url());
     note();
     await go('specimen to tank', async () => {
-      await click('#enter-tank');
+      await tank('iwagumi')();
       if (pictures) for (const t of [250, 900, 900, 900, 900]) { await page.waitForTimeout(t); await page.screenshot({ path: join(pictures, `wait-${backend}-${steps.length}-${Math.round(performance.now())}.jpg`), type: 'jpeg' }); }
     }, inTank); note();
     await go('tank to tank', tank('ryuboku'), inTank); note();
     await go('to the sea', tank('reef'), inTank); note();
     // Fish by fish: nothing travels, the tank changes where it is.
-    await click('#fish-control');
+    await tuning('#fish-control');
     await click('#shelf li .portrait');
     assert.equal(await full(), true, 'a fish more');
     assert.ok(page.url().includes('pop='), 'the address bar follows the shelf');
-    await click('#fish-control');
+    await click('#leave-shelf');
     steps[steps.length - 1] = page.url();
-    await go('an animal of the index', async () => { await click('#index-control'); await click('#aquatic-atlas .print[data-id="cardinal"]'); }, inTank); note();
-    await go('back to the specimen', () => click('#to-specimen'), inStudio); note();
+    await go('an animal of the index', async () => { await tuning('#index-control'); await click('#aquatic-atlas .print[data-id="cardinal"]'); }, inTank); note();
+    await go('a creature of the wall', async () => { await click('#all'); await click('#wall [data-id="ammonite"]'); }, inStudio); note();
     const before = page.url();
     await click('#new');
     await page.waitForFunction((u) => location.href !== u, before);
     assert.equal(await full(), true, 'a random creature');
     assert.equal(place().url(), page.url());
     steps[steps.length - 1] = page.url();
-    await click('#link');
+    await tuning('#link');
     assert.equal(await place().evaluate(() => navigator.clipboard.readText()), page.url(), 'the copied link');
 
     // The browser's own buttons.
@@ -181,18 +186,16 @@ try {
     await page.waitForFunction(() => !document.fullscreenElement);
     await page.waitForTimeout(300);
     await mark();
-    await click('#dock [data-tank="sanzon"]');
+    await tank('sanzon')();
     await page.waitForFunction(() => !window.leaving && !document.querySelector('#place'));
     await arrived();
     assert.equal(await full(), false);
     assert.ok(page.url().includes('scape=sanzon'));
     // The button of the tank turns it on again, and off.
-    await click('#more');
-    await click('#extras button[aria-label="Schermo intero"]');
+    await click('#full');
     await page.waitForFunction(() => !!document.fullscreenElement);
     await go('from a tank', tank('iwagumi'), inTank);
-    await click('#more');
-    await click('#extras button[aria-label="Schermo intero"]');
+    await click('#full');
     await page.waitForFunction(() => !document.fullscreenElement);
     // A page opened again from its address is an ordinary page.
     await page.reload();
