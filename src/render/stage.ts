@@ -5,6 +5,7 @@ import {
 import { Fn, clamp, float, max, mix, positionWorld, screenUV, smoothstep, sqrt, uniform, vec2, vec3 } from 'three/tsl';
 import { sRGBTransferEOTF, sRGBTransferOETF } from 'three/tsl';
 import type { Palette } from '../creature/palette';
+import { rehearse } from './rehearse';
 import { lamps, softShadowFilter } from './softShadow';
 import { caustics, water } from './water';
 import type { N } from '../tsl';
@@ -141,9 +142,10 @@ export async function initStage(container: HTMLElement) {
   // One target, re-rendered when the studio turns between cyclorama and water: the texture the
   // materials sample never changes, so the switch compiles nothing.
   pmrem = new PMREMGenerator(renderer);
-  envTarget = pmrem.fromScene(studioRoom, 0.02);
   envKind = 'studio';
-  scene.environment = envTarget.texture;
+  // It has a target at once. The light arrives in it while the first subject is built.
+  lighting = rehearse(light).finally(() => (lighting = undefined));
+  scene.environment = envTarget!.texture;
   // The sun's light through a moving surface (a gain of 1 out of pale water).
   (key as unknown as { colorNode: N }).colorNode = Fn(() => caustics());
 
@@ -244,7 +246,15 @@ let waterRoom: Scene | undefined;
 function setEnvironment(kind: 'studio' | 'water') {
   if (!pmrem || !envTarget || kind === envKind) return;
   envKind = kind;
-  pmrem.fromScene(kind === 'water' ? (waterRoom ??= waterScene()) : studioRoom, 0.02, 0.1, 100, { renderTarget: envTarget });
+  if (!lighting) light();
+}
+
+let lighting: Promise<void> | undefined;
+/** Once the first environment is in place. */
+export const stageLit = () => lighting;
+
+function light() {
+  envTarget = pmrem!.fromScene(envKind === 'water' ? (waterRoom ??= waterScene()) : studioRoom, 0.02, 0.1, 100, { renderTarget: envTarget });
 }
 
 /** True when the renderer runs on WebGPU, false on the WebGL2 fallback. */

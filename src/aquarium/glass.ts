@@ -10,6 +10,7 @@ import {
 } from 'three/webgpu';
 import { float, mix, positionGeometry, positionWorld, smoothstep, texture, uniform, vec2, vec3 } from 'three/tsl';
 import { camera, renderer, scene } from '../render/stage';
+import { settled } from '../render/rehearse';
 import type { N } from '../tsl';
 import { lamp, ripples, sea, seconds } from './light';
 import type { Animal } from './view';
@@ -65,7 +66,6 @@ function reflection(x: number, y: number, w: number, h: number, distance = 15) {
     renderer.setRenderTarget(old);
     eye.layers.set(3);
   }
-  bake();
   const plate = texture(target.texture) as N;
   const live = new RenderTarget(Math.ceil(w * 94), Math.ceil(h * 94), { type: HalfFloatType });
   const animal = texture(live.texture) as N;
@@ -90,7 +90,7 @@ export function glass(animals: Animal[], distance: number, layout: Layout, rear:
   for (const a of animals) a.group.traverse((o) => o.layers.enable(3));
   const height = (2.7 * 5) / (distance + 2.5);
   const top = reflection(0, 2.7, 12, height, distance);
-  let baked = currentScreen;
+  let baked: typeof currentScreen | undefined;
   const daylight = lamp.value.clone(),
     water = sea.value.clone();
   const start = scene.children.length;
@@ -201,7 +201,8 @@ export function glass(animals: Animal[], distance: number, layout: Layout, rear:
       return;
     }
     if (baked !== currentScreen) {
-      // Refresh the water surface when the wall changes. Exclude moving
+      // The water surface keeps one picture of the aquascape: taken at the
+      // start, and again when the wall changes. Exclude moving
       // specimens, the frame and the other mirrors from this exposure.
       const hidden = scene.children.slice(start).filter((o) => o.visible);
       const l = lamp.value.clone(),
@@ -211,7 +212,7 @@ export function glass(animals: Animal[], distance: number, layout: Layout, rear:
       sea.value.copy(water);
       try {
         top.bake();
-        baked = currentScreen;
+        if (settled()) baked = currentScreen;
       } finally {
         for (const o of hidden) o.visible = true;
         lamp.value.copy(l);

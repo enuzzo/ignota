@@ -960,3 +960,15 @@ archive checksum. Any scan failure or finding stops the deployment.
   the same document (every module keeps state for one life per page, and all of them would have to give it back).
 - Whoever adds something that outlives its page (an audio context, a worker) releases it with `onLeave`.
 - `node tools/aquarium-fullscreen.mjs <url> [webgpu|webgl2] [journeys|memory]` clicks through it.
+
+- 2026-12-23: the first picture is rehearsed (`src/render/rehearse.ts`). Drawing something for the first time built its
+  shaders one after the other in the graphics process, which also puts every animation on the screen: on a cold cache the
+  loader stood still for 9.7 s on the reef and 4.9 s on a specimen, whatever thread it ran on. Now the shaders are only
+  ordered while the same frame is drawn, are built side by side, and the frame is drawn again until none is missing. Each
+  one that finishes is a step of the loader. WebGL can only finish a shader at its first use, so there they make their
+  debut a few at a time. Longest stop, cold: 33 ms on WebGPU, 170 to 480 ms on WebGL, where one skin shader is one piece.
+- 2026-12-23: measure loading with `tools/loading.mjs`, which counts the pictures that reach the screen, not animation
+  frames. A new browser profile is not a cold cache: macOS keeps the shaders of an application, so the tool shifts a
+  constant in every shader of every run.
+- 2026-12-23: the autofocus reads its 294 depths in real loops. Written out they made one shader of 300,000 characters,
+  0.8 s in one piece on WebGL. Same frame time (6.9 ms against 6.8), same picture.

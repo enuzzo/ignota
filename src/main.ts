@@ -1,5 +1,5 @@
 import { aquariumLink } from './aquarium/catalog';
-import { built, reveal } from './ui/genesis';
+import { built, prepared, reveal } from './ui/genesis';
 import { specimenLabel } from './genome/names';
 import { microscope } from './micro/scope';
 import { micro as surface, setDetail } from './creature/micro';
@@ -15,7 +15,8 @@ import { setCurrent, sway } from './motion/sway';
 import { applyLens, depthOfField, framingDistance, lens, lensUniforms } from './render/lens';
 import { Pacer, TIERS, type Tier } from './render/pacer';
 import { FOCUS_RANGE, frameHeight, moteField, post, renderFrame, shapeAperture } from './render/pipeline';
-import { camera, fitShadow, initStage, isWebGPU, renderer, scene, setKeyTransmission, setStudio } from './render/stage';
+import { camera, fitShadow, initStage, isWebGPU, renderer, scene, setKeyTransmission, setStudio, stageLit } from './render/stage';
+import { rehearse } from './render/rehearse';
 import { SURFACES } from './render/ground';
 import { enterLand, land, LAND_VIEW, layMoss, leaveLand, refreshLand, setMossShare, updateLand } from './render/landStage';
 import { colonyStage, gardenStage } from './flora/garden';
@@ -571,12 +572,12 @@ async function start() {
   built('bodies');
   if (debug || fpsOnly) debugBox.hidden = false;
   if (debug) void import('./ui/debug').then((m) => m.initDebug());
-  requestAnimationFrame(now => {
-    built('camera');
-    frame(now);
-    document.getElementById('stage')!.classList.add('live');
-    reveal();
-  });
+  built('camera');
+  await Promise.all([stageLit(), rehearse(() => step(0), prepared)]);
+  pacer.grace();
+  frame(performance.now());
+  document.getElementById('stage')!.classList.add('live');
+  reveal();
 
   // What `npm run bench` reads.
   (window as unknown as { __ignota: unknown }).__ignota = {

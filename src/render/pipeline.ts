@@ -91,43 +91,42 @@ focusMaterial.fragmentNode = Fn(() => {
   // nearest surface sets a band, and the focus sits on the mean of the samples inside that
   // band. The front of the animal is always sharp, the far side may fall soft; averaging a
   // band rather than taking the single nearest sample keeps one waving tip from pulling it.
-  const at = (x: number, y: number): N => (post.focusPoint as N).add(vec2(x, y).mul(vec2(post.focusStep).div(vec2(post.aspect, 1))));
   // The point counts from the top of the picture, as every pass here reads its textures.
-  const depthAt = (x: number, y: number): N => sceneDepthRaw.sample(at(x, y)).r;
+  // Real loops: written out, these 294 readings made one shader of 300,000 characters that
+  // stopped the whole screen for most of a second while WebGL built it.
+  const patch = (look: (raw: N) => void) => Loop(49, ({ i }: { i: N }) => {
+    const at = vec2(float(i.mod(7)).sub(3), float(i.div(7)).sub(3));
+    look(sceneDepthRaw.sample((post.focusPoint as N).add(at.mul(vec2(post.focusStep).div(vec2(post.aspect, 1))))).r.toVar());
+  });
   const seenAt = (raw: N): N => {
     const d = distanceFromDepth(raw);
     return raw.lessThan(0.9999).and(d.greaterThan(post.focusNear)).and(d.lessThan(post.focusFar));
   };
   const nearest = float(1e6).toVar(), farthest = float(0).toVar(), hits = float(0).toVar();
-  for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) {
-    const raw = depthAt(x, y);
+  patch((raw) => {
     const d = distanceFromDepth(raw);
     const hit = seenAt(raw);
     nearest.assign(select(hit, min(nearest, d), nearest));
     farthest.assign(select(hit, max(farthest, d), farthest));
     hits.addAssign(select(hit, 1, 0));
-  }
+  });
   // The front of the mass, not of a lone tip: the shallowest depth band that holds a fifth
   // of what the patch sees (a tail pointing at the lens is too thin to count).
   const minBand = max(post.focusBand.mul(FOCUS_RANGE * 4), 0.003);
   const limit = nearest.add(max(farthest.sub(nearest), minBand)).toVar();
   for (let i = 4; i >= 1; i--) {
-    const t = nearest.add(max(farthest.sub(nearest).mul(i / 5), minBand));
+    const t = nearest.add(max(farthest.sub(nearest).mul(i / 5), minBand)).toVar();
     const inside = float(0).toVar();
-    for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) {
-      const raw = depthAt(x, y);
-      inside.addAssign(select(seenAt(raw).and(distanceFromDepth(raw).lessThan(t)), 1, 0));
-    }
+    patch((raw) => inside.addAssign(select(seenAt(raw).and(distanceFromDepth(raw).lessThan(t)), 1, 0)));
     limit.assign(select(inside.greaterThanEqual(hits.mul(0.2)), t, limit));
   }
   const sum = float(0).toVar(), count = float(0).toVar();
-  for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) {
-    const raw = depthAt(x, y);
+  patch((raw) => {
     const d = distanceFromDepth(raw);
     const front = seenAt(raw).and(d.lessThan(limit));
     sum.addAssign(select(front, d, 0));
     count.addAssign(select(front, 1, 0));
-  }
+  });
   const found = count.greaterThan(0.5);
   const seen = sum.div(max(count, 1));
   // Nothing but backdrop under the point: hold the focus where it is.

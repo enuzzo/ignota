@@ -3,10 +3,11 @@ import { Relief } from './nature/field';
 import { nocturne } from './nature/nocturne';
 import { type BufferGeometry, Group, Mesh, NeutralToneMapping, Vector2, Vector3 } from 'three/webgpu';
 import { camera, isWebGPU, renderer, scene } from '../render/stage';
-import { built, reveal } from '../ui/genesis';
+import { built, prepared, reveal } from '../ui/genesis';
 import { colony } from './grazers/colony';
 import { suspension } from './suspension';
 import { post, print, renderFrame, shapeAperture, warm } from '../render/pipeline';
+import { rehearse } from '../render/rehearse';
 import { Pacer, TIERS, type Tier } from '../render/pacer';
 import { pump } from './current';
 import { causticProjector } from './irradiance';
@@ -163,7 +164,6 @@ export async function aquarium() {
   const backdrop = screenOf(query.get('bg'));
   setScreen(backdrop);
   const expose = causticProjector(renderer, slopeField);
-  expose('high');
   const reflect = glass(large, distance, layout, rear);
   if (backdrop === 'natural') query.delete('bg');
   lamp.value.copy(lighting[light][0]);
@@ -356,7 +356,8 @@ export async function aquarium() {
   document.addEventListener('visibilitychange', () => pacer.grace());
   const debug = document.getElementById('debug')!;
   debug.hidden = !(query.has('fps') || query.has('debug'));
-  let firstExposure = true;
+  let live = false;
+  const occlusion = () => (pacer.state.tier === 'high' ? 10 : pacer.state.tier === 'medium' ? 6 : 0);
   function frame(now: number) {
     const dt = pacer.tick(now);
     seconds.value += dt;
@@ -387,14 +388,7 @@ export async function aquarium() {
     shadows(population);
     expose(pacer.state.tier);
     water(pilot.active, pacer.state.tier);
-    const samples = pacer.state.tier === 'high' ? 10 : pacer.state.tier === 'medium' ? 6 : 0;
-    // Compile both faces of the moving surface and allocate the mirror while
-    // the splash still covers the stage. A first drag must never do this work.
-    if (firstExposure) {
-      firstExposure = false;
-      reflect(pacer.state.tier === 'high', false, true, true);
-      renderFrame(0, samples);
-    }
+    const samples = occlusion();
     reflect(pacer.state.tier === 'high', pilot.active, view.mode === 'orbit');
     if (pilot.active) nature?.focus(4.6, pacer.state.tier, camera.position);
     const borrowed = pilot.target?.group;
@@ -402,17 +396,30 @@ export async function aquarium() {
     renderFrame(dt, samples);
     if (borrowed) borrowed.visible = true;
     if (!debug.hidden) debug.textContent = pacer.state.fps.toFixed(1) + ' fps ' + pacer.state.tier;
-    requestAnimationFrame(frame);
+    if (live) requestAnimationFrame(frame);
   }
   pour(layout, alien);
   onLeave(drain);
   built('camera');
-  frame(performance.now());
+  // Everything the first pictures need, while the splash still covers the stage. Both faces of the
+  // moving surface and its mirror too: a first drag must never do this work.
+  await rehearse(() => {
+    const high = pacer.state.tier === 'high';
+    frame(performance.now());
+    reflect(high, false, true, true);
+    renderFrame(0, occlusion());
+    reflect(high);
+  }, prepared);
+  // A link to a view from inside, or round the tank, opens on it.
   if (board) view.dive();
   else if (!query.has('tour')) {
     if (perspective === 'orbit') view.rotate();
     if (perspective === 'free') view.explore();
   }
+  if (view.mode !== 'front') await rehearse(() => frame(performance.now()), prepared);
+  live = true;
+  pacer.grace(950);
+  frame(performance.now());
   if (life) {
     // A tap, not the end of a drag. The view answers to it on its own.
     let from = [0, 0];

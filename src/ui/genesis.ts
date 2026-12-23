@@ -1,9 +1,12 @@
 // Startup milestones, not elapsed seconds or an estimate of bytes on the wire.
-const stages = { modules: 24, renderer: 42, habitat: 62, bodies: 78, camera: 90 };
+const stages = { modules: 8, renderer: 12, habitat: 22, bodies: 30, camera: 35 };
 
-export function built(stage: keyof typeof stages) {
-  document.getElementById('genesis')?.dispatchEvent(new CustomEvent('progress', { detail: stages[stage] }));
-}
+let told = 0;
+/** Never goes back: a second round of shaders may find that there was more to do. */
+const tell = (share: number) => document.getElementById('genesis')?.dispatchEvent(new CustomEvent('progress', { detail: (told = Math.max(told, share)) }));
+export const built = (stage: keyof typeof stages) => tell(stages[stage]);
+/** Shaders ready, out of those the first picture needs: most of a first visit is spent here. */
+export const prepared = (share: number) => tell(stages.camera + (99 - stages.camera) * share);
 
 /**
  * On a cold visit the first frames still compile pipelines and can freeze the GPU for a second,
