@@ -1060,3 +1060,6 @@ archive checksum. Any scan failure or finding stops the deployment.
   as a white texel; since the loader rehearses the first picture with shaders still in the making, that one drawing was left out
   and the map stayed black: tanks at a tenth of their light, specimens at none. `renderFrame` asks for it again until
   `settled()`. `node tools/tiers.mjs dist` compares the light of the tiers, and `--fall` lets the pacer go down and up by itself.
+- 2026-12-23: the pacer does not judge a tank while its shaders are being built. Every frame is late then, and a capable phone with a
+  slow first visit opened at the low tier and 0.6 of the pixels, then took more than ten seconds to climb. It now opens at high; a
+  phone that is really too weak goes down to low in about three seconds. Loading takes as long as before.
