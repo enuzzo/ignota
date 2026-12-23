@@ -38,7 +38,7 @@ export const scape: Scape = {
         for (let i = 0; i < 34; i++) { const x = -11.5 + 23 * unitAt(7910 + plane, i), h = (0.5 + 0.9 * unitAt(7910 + plane, i, 1)) * (1 - 0.18 * plane); for (let k = 0; k < 12; k++) { const t = k / 12, u = (k + 1) / 12, at = (s: number): [number, number] => [x + 0.22 * h * s * sin(s * 6 + i), base + h * s]; c.lineWidth = 0.1 * (1 - 0.8 * t) * (0.6 + 0.4 * h); c.beginPath(); c.moveTo(...at(t)); c.lineTo(...at(u)); c.stroke(); } }
       },
       lights: (c, r) => sparks(c, 130, r, (i) => [-11 + 22 * r(i), -1.8 + 4 * r(i, 1) ** 1.4], 0.015),
-      tone: [[0.42, 0.13, 0.32], [0.42, 0.15, 0.31], [0.46, 0.18, 0.34]], cover: [0.6, 0.55, 0.5], glow: [1.3, 0.5, 0.75], sway: 0.05,
+      tone: [[0.2, 0.045, 0.17], [0.27, 0.07, 0.22], [0.34, 0.11, 0.27]], cover: [0.85, 0.8, 0.75], glow: [1.3, 0.5, 0.75], sway: 0.05,
     },
   }),
   bed: land([[-4, -0.8, 0.45, 2, 1.5], [4.6, -0.8, 0.35, 1.5, 1.4]], { rise: 0.75, edge: way, dip: 0.18 }),
@@ -48,7 +48,7 @@ export const scape: Scape = {
   },
   build(kit) {
     // One animal is the sky. Everything else lives under it.
-    kit.swimmers.push([1000717, 'bell', 4.4, 1.35, -0.1, -0.4, 0.8]);
+    kit.swimmers.push([1000717, 'bell', 4.2, 1.35, -0.7, -0.4, 0.8]);
     kit.rock({ dark: [0.045, 0.02, 0.04], pale: [0.24, 0.12, 0.18], relief: 'scallop', scale: 0.6, bump: 3, crust: [[0.3, 0.06, 0.14], 0.4] }, (r) => r.blobs([[-4.3, -1.9, -0.3, 0.95, 0.55, 0.7], [-5.2, -2.0, 0.4, 0.6, 0.35, 0.5], [-3.3, -2.2, 0.4, 0.5, 0.28, 0.4], [4.6, -2.05, 0.1, 0.65, 0.38, 0.5]]));
     ([[1000258, -4.35, -0.3, 1.5], [1000406, -5.1, 0.3, 0.95], [1000343, -3.35, 0.45, 0.5], [1000258, 4.6, 0.1, 0.9], [1000190, -4.0, 0.35, 0.6]] as number[][]).forEach(([seed, x, z, size], i) => kit.settlers.push({ seed, x, z, size, turn: 0.4 * i, glow: 0.8 }));
     const planted = (x: number, z: number) => step(0.02, 0.26, way(x, z)), wide = (x: number, z: number) => 0.5 + 0.5 * noise(x * 0.8 + 81, z * 1.1);

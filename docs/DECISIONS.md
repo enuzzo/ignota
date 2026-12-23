@@ -1056,3 +1056,10 @@ archive checksum. Any scan failure or finding stops the deployment.
 - 2026-12-23: when the pointer is over open water the lens focuses on the stone or wood nearest to it, not half way across the
   tank. Halfway was right for a hill of stone, wrong between trunks (Mori) or above a roof (Izumi), where it left all of a close
   picture soft. On an edge the focus rests a little way in: the grid of solids is only good to about a centimetre.
+- 2026-12-23: every Ignota tank of the collection carries two or three animals of a middle size (1.1 to 1.8 dm) between its small ones and
+  its subject, and one strongly coloured animal low down. The owner approved Leuke but found it "all small ones". A plain spindle such as
+  1003046 reads as a slug from near, so the middle ones are bells, shells, crinoids and umbrae.
+- 2026-12-23: `Colony.sparse` halves the cups and sides of an Acropora. A reef of forty small colonies costs what the first reef costs with
+  four large ones, and at the distance of the glass nobody can tell. The first reef does not use it and is unchanged.
+- 2026-12-23: the six reefs built after the masters (Nemus, Conca, Copia, Turres, Aurea, Tapete) follow the layout, the share of each kind of
+  coral and the stocking noted in `docs/library/reef-masters.md`, with our own geometry and our own names. No photograph is in the repository.

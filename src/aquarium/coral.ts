@@ -127,6 +127,8 @@ export class Colony {
   private columns: number[] = [];
   // Chroma of the colony being built. Healthy ones keep theirs through age and algae.
   vivid = 0.86;
+  /** Fewer and simpler cups, for a tank with many small colonies: half the triangles. */
+  sparse = false;
 
   vertex(p: Vector3, c: Color, light: number, u: number, v: number, flex = 0, attachment?: Vector3, seed = 0) {
     if (frame) {
@@ -327,7 +329,7 @@ function acropora(
   const height = Math.max(0.57, crest - root.y);
   const flat = habit === 'table',
     horn = habit === 'horn';
-  const buds = flat ? 14 : horn ? 16 : 34;
+  const buds = bed.sparse ? (flat ? 11 : horn ? 13 : 19) : flat ? 14 : horn ? 16 : 34, sides = bed.sparse ? 6 : 8;
   const open = polyps(count * (buds + 1), pale);
   const p = new Vector3();
   for (let i = 0; i < count; i++) {
@@ -350,7 +352,7 @@ function acropora(
       );
     };
     const tilt = point(0.43 * cos(phi), 1, 0.48 + 0.31 * sin(phi));
-    bed.rings(14, 12, (row, a, u) => {
+    bed.rings(14, bed.sparse ? 9 : 12, (row, a, u) => {
       const t = Math.min(1, row / 10);
       const rad =
         width *
@@ -378,7 +380,7 @@ function acropora(
       tint.copy(hue).lerp(pale, 0.047 + 0.57 * t ** 6);
       const distance = width * (0.91 - 0.51 * t);
       const lip = bud * (shoot > 1 ? 1.82 : 0.85);
-      bed.rings(5, 8, (row, a, u) => {
+      bed.rings(5, sides, (row, a, u) => {
         const h = [0, 0.51, 0.88, 1, 0.96, 0.72][row],
           w = [0.31, 0.51, 0.475, 0.39, 0.26, 0.035][row];
         const reach = distance + h * lip;

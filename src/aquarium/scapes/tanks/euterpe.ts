@@ -58,6 +58,6 @@ export const scape: Scape = {
     // Small pipes on the lines of the figure, and a low sward between them.
     kit.sward({ habit: 'flute', count: 5200, where: (x, z) => planted(x, z) * step(0.55, 0.74, figure(x, z)), height: (x, z) => 0.14 + 0.24 * figure(x, z) ** 2 + 0.2 * step(-0.6, -2, z), width: 0.36, low: [0.05, 0.05, 0.06], high: [0.95, 0.42, 0.2], other: [0.2, 0.62, 0.72], patch: (x, z) => step(0.5, 0.72, wide(x * 1.3, z * 1.2)), glow: [2.0, 0.6, 0.14], day: 0.35, pulse, soft: 0.12, lean: 0.12 });
     kit.sward({ habit: 'star', count: 15000, key: 9361, climb: true, where: (x, z) => planted(x, z) * step(0.62, 0.42, figure(x, z)), height: (x, z) => 0.07 + 0.05 * wide(x * 2, z * 2), width: 0.85, low: [0.01, 0.06, 0.06], high: [0.2, 0.62, 0.52], other: [0.62, 0.82, 0.4], patch: (x, z) => step(0.6, 0.8, wide(x * 1.7 + 8, z * 1.5)), glow: [0.1, 1.2, 0.95], day: 0.2, pulse, soft: 0.3 });
-    kit.swimmers.push([1004440, 'feather', 1.35, 2.3, 0.95, -0.2, 0.9], [1000496, 'oar', 0.7, 0.6, 1.6, 0.2, 0.7], [1000496, 'oar', 0.5, 4.3, 0.1, 0.3, 0.7], [1122998, 'feather', 0.75, 4.4, 1.75, -0.4, 0.9], [1122998, 'feather', 0.45, 1.5, -0.75, 1.1, 0.9], [1003046, 'feather', 1.0, 4.5, -0.75, -0.8, 0.8]);
+    kit.swimmers.push([1004440, 'feather', 1.35, 2.3, 0.95, -0.2, 0.9], [1000496, 'oar', 0.7, 0.6, 1.6, 0.2, 0.7], [1000496, 'oar', 0.5, 4.3, 0.1, 0.3, 0.7], [1122998, 'feather', 0.75, 4.4, 1.75, -0.4, 0.9], [1122998, 'feather', 0.45, 1.5, -0.75, 1.1, 0.9], [1002043, 'shell', 0.8, 3.7, -0.5, -0.4, 0.5]);
   },
 };

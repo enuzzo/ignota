@@ -11,13 +11,14 @@ const base: [string, string][] = [['#7d5a86', '#f0dcff'], ['#3f7f86', '#c6fff2']
 
 export const scape: Scape = {
   id: 'nemus', name: 'Nemus', kind: 'sea', water: lit(seas.reef, [0.4, 0.4, 3.6, 2.2, [0.015, 0.2, 0.36]]),
-  bed: land([], { rise: 0.22 }), floor: { ...sand, tint: [0.95, 1.0, 1.05] },
+  bed: land([], { rise: 0.22 }), floor: { ...sand, tint: [1.7, 1.72, 1.7] },
   people: { chromis: 110, sixline: 6 },
   build(kit) {
-    kit.rock(looks.reef, (r) => {
+    kit.coral(({ hard }) => { hard.sparse = true; });
+    kit.rock(looks.overgrown, (r) => {
       for (const [x, z, top, w, lean] of trees) {
         const y = kit.bed(x, z) - 0.15, h = top - 0.22 - y;
-        r.sweep(Array.from({ length: 7 }, (_, i) => { const t = i / 6; return [x + lean * t * t, y + h * t, z, w * (0.34 - 0.12 * sin(PI * t) + 0.2 * t ** 3) + 0.04 * noise(i, x)] as Ring; }), { rough: 1.1, lumps: 1.8 });
+        r.sweep(Array.from({ length: 7 }, (_, i) => { const t = i / 6; return [x + lean * t * t, y + h * t, z, w * (0.4 - 0.14 * sin(PI * t) + 0.3 * t ** 3) + 0.04 * noise(i, x)] as Ring; }), { rough: 1.1, lumps: 1.8 });
         // The crown is a few shelves, not a lid: light falls between them.
         r.blobs(Array.from({ length: 5 }, (_, i) => { const a = i * 2.4 + x, d = i ? w * 0.52 : 0; return [x + lean + d * cos(a), top - 0.2 - 0.09 * i, z + 0.62 * d * sin(a), w * (i ? 0.44 : 0.52), 0.17, w * (i ? 0.36 : 0.42)] as [number, number, number, number, number, number]; }), 1.2);
       }
@@ -26,12 +27,16 @@ export const scape: Scape = {
     kit.coral(({ hard }, { acropora, plates }) => {
       let k = 0;
       for (const [x, z, top, w, lean] of trees) {
-        const n = w > 1.2 ? 9 : w > 0.8 ? 6 : 4;
+        const n = w > 1.2 ? 14 : w > 0.8 ? 9 : 6, on = (u: number, v: number) => kit.height(u, v) > top - 0.75;
         for (let i = 0; i < n; i++) {
-          const q = (j: number) => unitAt(5800 + k, j), a = i * 2.4 + x * 1.7, d = w * 0.86 * Math.sqrt((i + 0.2) / n), u = x + lean + d * cos(a), v = z + 0.6 * d * sin(a), table = i % 3 === 0, [dark, pale] = base[(k * 3 + (k >> 2)) % base.length];
+          const q = (j: number) => unitAt(5800 + k, j), a = i * 2.4 + x * 1.7, reach = w * 0.98 * Math.sqrt((i + 0.2) / n), at = (s: number) => [x + lean + s * cos(a), z + 0.6 * s * sin(a)] as const;
+          // Whoever would stand on nothing moves in until there is rock under its foot.
+          let d = reach;
+          while (d > 0.05 && !on(...at(d))) d -= 0.06;
+          const [u, v] = at(d), table = i % 3 === 0, [dark, pale] = base[(k * 3 + (k >> 2)) % base.length];
           hard.vivid = 1.12;
-          if (i === n - 1 && w > 0.8) plates(hard, u, v, w * 0.42, dark, pale);
-          else acropora(hard, u, v, w * (table ? 0.46 : 0.32) * (0.85 + 0.4 * q(0)), top + (table ? 0.22 : 0.42) * (0.8 + 0.5 * q(1)) + 0.25 * (1 - d / w), dark, pale, 5800 + k, table ? 24 : 18, table ? 'table' : q(2) < 0.35 ? 'horn' : 'brush');
+          if (i % 6 === 5) plates(hard, Math.max(-5.1, Math.min(5.1, u)), v, w * 0.42, dark, pale);
+          else acropora(hard, u, v, w * (table ? 0.5 : 0.36) * (0.85 + 0.4 * q(0)), top + (table ? 0.22 : 0.42) * (0.8 + 0.5 * q(1)) + 0.25 * (1 - d / w), dark, pale, 5800 + k, table ? 20 : 14, table ? 'table' : q(2) < 0.35 ? 'horn' : 'brush');
           k++;
         }
       }

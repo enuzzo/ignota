@@ -50,22 +50,22 @@ export const scape: Scape = {
         sparks(c, 230, r, (i) => [-11.5 + 23 * r(i), -1.3 + 4.6 * r(i, 1)], 0.012);
         sparks(c, 150, r, (i) => { const x = -11.5 + 23 * r(i, 2), t = (x + 12) / 24; return [x, 2.6 - 3.1 * t + 0.8 * (r(i, 3) - 0.5) * (r(i, 4) + 0.3)]; }, 0.016);
       },
-      tone: [[0.03, 0.028, 0.055], [0.045, 0.045, 0.095], [0.1, 0.1, 0.2]], cover: [0.95, 0.85, 0.7], glow: [1.0, 0.86, 0.72],
+      tone: [[0.03, 0.028, 0.055], [0.075, 0.07, 0.155], [0.13, 0.12, 0.27]], cover: [0.95, 0.85, 0.7], glow: [1.0, 0.86, 0.72],
     },
   }),
   bed: (x, z) => ground(x, z) + round(x, z) * step(2.5, 2.1, z),
   floor: {
     edge: way, tint: [1.35, 1.2, 1.5], soil: [[0.035, 0.032, 0.055], [0.13, 0.12, 0.19]],
-    light: (at, planted) => mix(vec3(0.05, 0.025, 0.008), mix(vec3(0.16, 0.06, 0.01), vec3(0.02, 0.03, 0.15), smoothstep(-4, 2.5, at.x)), smoothstep(0.1, 0.8, planted)).mul(ring(at, pulse)).mul(dusk(0.4)),
+    light: (at, planted) => mix(vec3(0.05, 0.025, 0.008), mix(vec3(0.3, 0.1, 0.012), vec3(0.06, 0.05, 0.36), smoothstep(-4, 2.5, at.x)), smoothstep(0.1, 0.8, planted)).mul(ring(at, pulse)).mul(dusk(0.4)),
   },
   build(kit) {
     const planted = (x: number, z: number) => step(0.02, 0.22, way(x, z)), wide = (x: number, z: number) => 0.5 + 0.5 * noise(x * 0.8 + 21, z * 1.1), crown = (x: number, z: number) => step(0.02, 0.3, round(x, z));
     // The worlds wear a fur of glass, gold on the side of the sun and violet away from it.
     const cool = (x: number) => step(-3.4, 1.6, x);
-    kit.sward({ habit: 'needles', count: 17000, where: (x, z) => planted(x, z) * (0.12 + 0.88 * crown(x, z)), height: (x, z) => 0.075 + 0.08 * crown(x, z), width: 0.9, low: [0.05, 0.035, 0.05], high: [0.95, 0.62, 0.32], other: [0.5, 0.46, 0.95], patch: cool, glow: [1.15, 0.5, 0.12], day: 0.55, pulse, soft: 0.1, lean: 0.3 });
-    kit.sward({ habit: 'bead', count: 9000, key: 9341, where: (x, z) => planted(x, z) * step(0.12, 0.02, round(x, z)) * step(0.42, 0.7, wide(x * 1.6, z * 1.5)), height: () => 0.075, width: 0.42, low: [0.05, 0.04, 0.08], high: [0.8, 0.5, 0.3], other: [0.3, 0.36, 0.95], patch: cool, glow: [1.5, 0.6, 0.12], day: 0.5, pulse, soft: 0.2 });
+    kit.sward({ habit: 'needles', count: 17000, where: (x, z) => planted(x, z) * (0.12 + 0.88 * crown(x, z)), height: (x, z) => 0.075 + 0.08 * crown(x, z), width: 0.9, low: [0.05, 0.035, 0.05], high: [0.95, 0.62, 0.32], other: [0.5, 0.46, 0.95], patch: cool, glow: [1.6, 0.75, 1.3], day: 0.55, pulse, soft: 0.1, lean: 0.3 });
+    kit.sward({ habit: 'bead', count: 9000, key: 9341, where: (x, z) => planted(x, z) * step(0.12, 0.02, round(x, z)) * step(0.42, 0.7, wide(x * 1.6, z * 1.5)), height: () => 0.075, width: 0.42, low: [0.05, 0.04, 0.08], high: [0.8, 0.5, 0.3], other: [0.3, 0.36, 0.95], patch: cool, glow: [2.0, 0.85, 1.45], day: 0.5, pulse, soft: 0.2 });
     // The young of the great ones stand on threads until they let go.
-    kit.sward({ habit: 'globe', count: 420, key: 9342, where: (x, z) => planted(x, z) * step(0.5, 0.68, wide(x * 1.1 + 5, z * 1.3)) * step(1.5, 0.6, z), height: (x, z) => 0.2 + 0.26 * wide(x * 2, z) + 0.14 * step(-0.6, -2, z), width: 0.26, low: [0.08, 0.055, 0.07], high: [0.62, 0.4, 0.24], other: [0.34, 0.4, 0.78], patch: cool, glow: [1.7, 0.75, 0.2], day: 0.4, pulse, soft: 0.8, lean: 0.35 });
+    kit.sward({ habit: 'globe', count: 420, key: 9342, where: (x, z) => planted(x, z) * step(0.5, 0.68, wide(x * 1.1 + 5, z * 1.3)) * step(1.5, 0.6, z), height: (x, z) => 0.2 + 0.26 * wide(x * 2, z) + 0.14 * step(-0.6, -2, z), width: 0.26, low: [0.08, 0.055, 0.07], high: [0.62, 0.4, 0.24], other: [0.34, 0.4, 0.78], patch: cool, glow: [2.1, 1.0, 1.5], day: 0.4, pulse, soft: 0.8, lean: 0.35 });
     ([[1000343, 2.35, 1.15, 0.42], [1000185, -3.85, 1.15, 0.4], [1000343, 4.25, -0.35, 0.4]] as number[][]).forEach(([seed, x, z, size], i) => kit.settlers.push({ seed, x, z, size, turn: i, glow: 1 }));
     // Spheres of glass thread at rest in the dark, each lit on the side of one sun.
     kit.swimmers.push(

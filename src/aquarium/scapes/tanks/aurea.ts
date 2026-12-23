@@ -25,11 +25,12 @@ const colours: [string, string][] = [['#3a57b0', '#bcd6ff'], ['#4a6fc8', '#dcebf
 
 export const scape: Scape = {
   id: 'aurea', name: 'Aurea', kind: 'sea', water: lit(seas.reef, [0.4, 0.6, 2.2, 3.2, [0.02, 0.24, 0.46]]),
-  bed: land([[-3.4, -0.8, 0.4, 2.4, 1.6], [3.6, -0.7, 0.3, 1.8, 1.5]], { rise: 0.25 }), floor: { ...sand, tint: [1.05, 1.1, 1.12] },
-  people: { yellow: 34, anthias: 60, purple: 3, clown: 4, regal: 2 },
+  bed: land([[-3.4, -0.8, 0.4, 2.4, 1.6], [3.6, -0.7, 0.3, 1.8, 1.5]], { rise: 0.25 }), floor: { ...sand, tint: [1.9, 1.95, 1.9] },
+  people: { anthias: 74, regal: 7, purple: 6, clown: 4, yellow: 3 },
   build(kit) {
+    kit.coral(({ hard }) => { hard.sparse = true; });
     const left = (x: number, z: number) => -2.5 + 3.35 * hill(x, z, -3.7, -0.9, 2.5, 1.9);
-    kit.rock(looks.reef, (r) => {
+    kit.rock(looks.overgrown, (r) => {
       r.blobs(Array.from({ length: 14 }, (_, i) => { const q = (k: number) => unitAt(6400 + i, k), a = i * 2.4, d = Math.sqrt(i / 14), x = -3.7 + 1.9 * d * cos(a), z = -0.8 + 1.35 * d * sin(a), h = Math.max(0.3, (left(x, z) + 2.75) / 2); return [x, left(x, z) - h, z, 0.75 + 0.2 * q(0), h, 0.62] as [number, number, number, number, number, number]; }), 1.1);
       // The pyramid under the scrolls, in three steps.
       r.blobs([[3.6, -1.95, -0.7, 1.75, 0.65, 1.1], [3.65, -1.25, -0.9, 1.15, 0.65, 0.8], [3.7, -0.45, -1.05, 0.6, 0.6, 0.5], [0.7, -2.35, 0.5, 0.6, 0.3, 0.45]], 0.9);
@@ -40,8 +41,10 @@ export const scape: Scape = {
     kit.coral(({ hard, soft, maze }, { acropora, tuft, brain }) => {
       hard.vivid = 1.15;
       for (let i = 0; i < 34; i++) { const q = (k: number) => unitAt(6430 + i, k), a = i * 2.4 + 0.6, d = Math.sqrt((i + 0.4) / 34), x = -3.7 + 2.05 * d * cos(a), z = Math.max(-2, -0.7 + 1.55 * d * sin(a)); if (x < -5.7) continue; const [dark, pale] = colours[d > 0.8 && q(0) < 0.65 ? 2 + (i % 3) : i % 2], top = kit.height(x, z); acropora(hard, x, z, 0.42 + 0.16 * q(1), Math.min(2.1, top + 0.55 + 0.35 * q(2)), dark, pale, 6430 + i, 15, d > 0.8 && q(3) < 0.4 ? 'brush' : 'horn'); }
+      // Its face towards the glass is a mixed bed, small and low, down to the sand.
+      for (let i = 0; i < 20; i++) { const q = (k: number) => unitAt(6470 + i, k), row = i % 3, x = -5.3 + (i / 19) * 3.9 + 0.3 * (q(0) - 0.5), z = 0.2 + 0.36 * row + 0.12 * q(1), [dark, pale] = [['#a8506a', '#ffd9dc'], ['#7d4aa0', '#ecd2ff'], ['#2f7f78', '#c2ffe8'], ['#b8732c', '#ffeab8']][(i * 3 + row) % 4] as [string, string]; acropora(hard, x, z, 0.42 + 0.14 * q(2), kit.height(x, z) + 0.36 + 0.2 * q(3), dark, pale, 6470 + i, 12, q(4) < 0.45 ? 'table' : 'brush'); }
       tuft(soft, 0.7, 0.5, 0.8, '#5a4a3a', '#f0dcb0', 21, true);
-      for (const [x, z, r] of [[-1.5, 1.05, 0.36], [1.75, 1.25, 0.3], [-5.0, 1.35, 0.34]]) brain(maze, x, z, r, '#436140', '#b2da5b');
+      for (const [x, z, r] of [[-1.5, 1.05, 0.36], [1.75, 1.25, 0.3], [-5.0, 1.35, 0.34]]) brain(maze, x, z, r, '#a08a4a', '#f0ffb0');
       hard.vivid = 0.86;
     });
   },

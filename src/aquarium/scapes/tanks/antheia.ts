@@ -63,6 +63,8 @@ export const scape: Scape = {
     // What falls from the garden takes root below: open cups that wait for it, and feathers.
     kit.sward({ habit: 'cup', count: 11000, where: (x, z) => planted(x, z) * (0.25 + 0.75 * step(0.3, 0.6, wide(x, z))), height: (x, z) => 0.1 + 0.15 * wide(x, z) ** 1.5, width: 0.42, low: [0.008, 0.05, 0.045], high: [0.3, 0.68, 0.5], other: [0.78, 0.42, 0.62], patch: (x, z) => step(0.55, 0.8, wide(x * 1.3 + 6, z * 1.4)), glow: [0.4, 1.15, 0.72], day: 0.45, pulse, lean: 0.35, soft: 0.5 });
     kit.sward({ habit: 'plume', count: 2600, key: 9321, where: (x, z) => planted(x, z) * step(0.3, -1.3, z) * step(0.4, 0.62, wide(x * 1.2, z + 3)), height: (x, z) => 0.35 + 0.5 * max(0, noise(x, 6)) + 0.18 * step(-0.6, -2, z), width: 0.34, low: [0.02, 0.11, 0.1], high: [0.2, 0.6, 0.5], glow: [0.35, 1.1, 0.75], day: 0.3, pulse, lean: 0.6 });
+    // Embers of magenta among the green cups.
+    kit.sward({ habit: 'star', count: 240, key: 9322, where: (x, z) => 0.8 * planted(x, z) * step(0.5, 0.62, wide(x * 1.6 + 3, z * 1.5)), height: () => 0.2, width: 0.6, low: [0.12, 0.01, 0.06], high: [0.95, 0.22, 0.5], glow: [1.7, 0.1, 0.75], day: 0.5, soft: 0.4 });
     kit.surface((s) => {
       const violet: [number, number, number] = [0.3, 0.2, 0.62], rose: [number, number, number] = [0.92, 0.45, 0.6], blue: [number, number, number] = [0.1, 0.4, 0.75], pale: [number, number, number] = [0.75, 0.9, 0.86];
       s.float({ x: 2.35, z: 0.4, radius: 0.62, hang: 1.15, threads: 54, sail: 0.36, disc: blue, rim: pale, thread: [0.05, 0.24, 0.62] });
@@ -72,6 +74,6 @@ export const scape: Scape = {
       s.foam(4.35, 0.9, 0.62, 30, 0.12, [0.2, 0.42, 0.45], [0.75, 0.92, 0.9]);
       s.float({ x: 4.35, z: 0.9, radius: 0.3, hang: 0.95, threads: 26, disc: rose, rim: pale, thread: [0.6, 0.2, 0.36] });
     });
-    kit.swimmers.push([1000198, 'feather', 1.15, 1.7, -0.7, 0.2, 0.7], [1000224, 'bell', 0.5, 3.2, -1.2, 0.4, 0.7], [1000224, 'bell', 0.36, 0.5, -1.5, -0.3, 0.7], [1000224, 'bell', 0.3, -1.5, -1.5, 0.6, 0.7]);
+    kit.swimmers.push([1000198, 'feather', 1.15, 1.7, -0.7, 0.2, 0.7], [1000224, 'bell', 0.5, 3.2, -1.2, 0.4, 0.7], [1000224, 'bell', 0.36, 0.5, -1.5, -0.3, 0.7], [1000224, 'bell', 0.3, -1.5, -1.5, 0.6, 0.7], [1030535, 'slug', 0.85, 2.6, 0, 0.9, 0.25]);
   },
 };
