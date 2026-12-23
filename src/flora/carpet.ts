@@ -215,9 +215,17 @@ export function buildCarpet(rand: Rand, o: CarpetOptions, roots: Root[], laid?: 
       const rim = pressed(x, z);
     shots.push({ at: new Vector3(x, rise(x, z) - 0.004, z), h: o.height * rim * (0.64 + 0.76 * Math.max(c, o.hummock ? rise(x, z) / o.hummock : 0)) * (0.8 + 0.4 * rand(i, 204)), lean: new Vector3(rand(i, 205) - 0.5, 0, rand(i, 206) - 0.5).multiplyScalar(0.5), yaw: rand(i, 207) * TAU });
   }
-  for (const t of laid?.tufts ?? []) shots.push({ at: t.at, h: t.h, lean: t.up.clone().sub(up), yaw: rand(shots.length, 207) * TAU });
-  if (shots.length > 0) {
-    if (o.shoots > 0) roots.forEach((root, j) => {
+  if (laid?.tufts.length) {
+    const tufts = laid.tufts, geometry = clumpGeometry();
+    geometry.setAttribute('shootRank', new InstancedBufferAttribute(Float32Array.from(tufts, (_, i) => i), 1));
+    const mesh = instanced3(geometry, mats.shoot, tufts.length);
+    tufts.forEach((t, i) => mesh.setMatrixAt(i, m.compose(t.at, q.setFromUnitVectors(up, t.up).multiply(new Quaternion().setFromAxisAngle(up, i * 2.4)), s.setScalar(t.h))));
+    mesh.computeBoundingSphere();
+    mesh.userData.fullCount = tufts.length;
+    parts.push({ mesh, thin: true });
+  }
+  if (o.shoots > 0) {
+    roots.forEach((root, j) => {
       // Under a bed of leaves the foot shows only the pressed mat.
       if (root.bed) return;
       // Many round the foot, thinning out to where a rosette's leaves lie: the moss rises between them.
@@ -256,7 +264,7 @@ export function buildCarpet(rand: Rand, o: CarpetOptions, roots: Root[], laid?: 
       mesh.userData.fullCount = Math.ceil((shots.length-bin%3)/3);
       parts.push({mesh, thin:true});
     });
-    if (o.shoots > 0) parts.push(...outerMoss(rand, o, mats.shoot, laid));
+    parts.push(...outerMoss(rand, o, mats.shoot, laid));
   }
 
   // Stones and grit. Stones half sunk, of every size (many small, few large), more of them round

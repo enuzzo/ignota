@@ -52,9 +52,11 @@ export function buildSpecimen(genome: Genome, family: LandFamily, builder: Build
   const species = builder(seed);
   const place = PLACES[species.place];
   dress(place);
+  // An animal is met at the height of its own eyes: the far world, not the floor, stands behind it.
+  const view = species.animate ? (species.view ?? new Vector3(0.3, 0.2, 1)).clone().multiply(new Vector3(1, 0.62, 1)) : species.view;
   Object.assign(stage, {
-    rig: place.rig, surface: place.surface, relief: place.relief, detail: place.detail, sink: place.surface === 'crust' ? 0.004 : 0.01, view: species.view,
-    backdrop: place.backdrop, light: lightOf(place, LAND_RIGS[place.rig].keyFrom, seed.range('sun', -0.55, 0.55)), soil: place.soil, foliage: place.foliage,
+    rig: place.rig, surface: place.surface, relief: place.relief, detail: place.detail, sink: place.surface === 'crust' ? 0.004 : 0.01, view,
+    backdrop: place.backdrop, light: { ...lightOf(place, LAND_RIGS[place.rig].keyFrom, seed.range('sun', -0.55, 0.55)), ...(species.animate && place.beast) }, soil: place.soil, foliage: place.foliage,
   });
 
   const options: CarpetOptions = { shoots: 12000, reach: 1.9, height: 0.06, stones: 26, grit: 400, setae: 14, ...place.carpet, ...species.carpet };
@@ -87,7 +89,7 @@ export function buildSpecimen(genome: Genome, family: LandFamily, builder: Build
   // The things round an animal: a mesh of their own, that never moves.
   let set: Mesh | null = null, laid: Laid | undefined;
   if (species.animate) {
-    const w = new Weave(), tufts = furnish(w, seed, species.place, rest.outline, species.way, species.view ?? new Vector3(0.3, 0.2, 1));
+    const w = new Weave(), tufts = furnish(w, seed, species.place, rest.outline, species.way, view!);
     set = new Mesh(w.dress(seed.u('e.dew'), (place.dew ?? 0) * 0.8, span / 1.2).geometry(), livingMaterial('set'));
     set.castShadow = set.receiveShadow = true;
     space.add(set);

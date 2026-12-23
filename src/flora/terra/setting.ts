@@ -25,7 +25,7 @@ import { UP, type Weave } from './weave';
 export interface Way { points: Vector3[]; wide: number }
 
 const BROWNS = [[0.42, 0.07, 58], [0.5, 0.085, 62], [0.35, 0.06, 45], [0.58, 0.08, 75], [0.4, 0.09, 40]] as const;
-const RUSTS = [[0.55, 0.14, 48], [0.66, 0.14, 72], [0.44, 0.12, 38], [0.38, 0.08, 40], [0.72, 0.12, 85]] as const;
+const RUSTS = [[0.5, 0.105, 52], [0.64, 0.115, 76], [0.42, 0.09, 42], [0.36, 0.06, 45], [0.7, 0.1, 86], [0.55, 0.075, 65]] as const;
 const tone = (k: readonly number[]) => oklch(k[0], k[1], k[2]);
 
 /** The tools of a scene: places by the frame, and the things that can be put there. */
@@ -56,6 +56,12 @@ class Kit {
   heading(angle: number): Vector3 {
     const o = this.spot(0, 0), p = this.spot(Math.cos(angle), Math.sin(angle));
     return p.sub(o).setY(0).normalize();
+  }
+
+  /** True between the lens and the animal: what lies there stays low. */
+  ahead(at: Vector3): boolean {
+    const a = this.heading(0), b = this.heading(Math.PI / 2);
+    return (at.x * b.x + at.z * b.z) / this.E < 0.1 && Math.abs(at.x * a.x + at.z * a.z) / this.E < 1.05;
   }
 
   /** How far a place is from where the animal passes: negative on its way. */
@@ -97,7 +103,7 @@ class Kit {
     const dir = V(Math.cos(yaw), 0, Math.sin(yaw)), across = V(-dir.z, 0, dir.x), broad = shape === 'oak' ? 0.27 : shape === 'birch' ? 0.36 : 0.3, stand = o.stand ?? 0;
     const half = (v: number) => {
       const body = Math.sin(Math.PI * clamp01(0.02 + 0.97 * v ** (shape === 'birch' ? 0.72 : 0.9))) ** 0.8;
-      return L * broad * (body * (shape === 'oak' ? 0.72 + 0.3 * Math.cos(v * TAU * 4.5 + 2.6) : 1) * (1 + (shape === 'birch' ? 0.05 : 0.02) * Math.abs(((v * veins * 2) % 1) * 2 - 1)) + 0.003);
+      return L * broad * (body * (shape === 'oak' ? 0.72 + 0.3 * Math.cos(v * TAU * 4.5 + 2.6) : 1) * (1 + (shape === 'birch' ? 0.035 : 0.02) * Math.abs(((v * veins * 2) % 1) * 2 - 1)) + 0.003);
     };
     this.still({ colour: o.colour, layer: 'vein', repeat: L * 0.42, grain: 1.1, gloss: 0.18 + 0.5 * (o.wet ?? 0), thick: 0.004, worn: o.lace ?? 0, phase: k });
     // The veins run forward to the margin; the blade sinks between them, as it does when it dries.
@@ -109,7 +115,9 @@ class Kit {
       // A margin that curls up also draws in.
       const reach = u * h * (1 - 0.7 * clamp01(roll / Math.max(h, 0.01)));
       out.copy(at).addScaledVector(dir, (v - 0.5) * L * (1 - 0.35 * stand)).addScaledVector(across, reach);
-      out.y = Math.max(groundAt(out.x, out.z) + 0.007, at.y + 0.008 + y + stand * L * v);
+      // Over the crown of a twig, not only over the places where the leaf has a vertex.
+      const g = 0.014, under = Math.max(groundAt(out.x, out.z), groundAt(out.x + g, out.z), groundAt(out.x - g, out.z), groundAt(out.x, out.z + g), groundAt(out.x, out.z - g));
+      out.y = Math.max(under + 0.009, at.y + 0.008 + y + stand * L * v);
     }, false, (ink, a, v) => {
       const u = a * 2 - 1, x = Math.abs(u), n = vein(u, v), mould = ease(0.25, 0.6, wob(u * 5 + k, v * 9, k + 3));
       ink.colour.multiplyScalar(1 + 0.45 * Math.max(n.rib, n.side * 0.45) - 0.22 * ease(0.75, 1, x) - 0.4 * mould * (1 - n.rib));
@@ -162,15 +170,17 @@ class Kit {
     const { w, s } = this, from = w.index.length, k = o.salt, dir = V(Math.cos(yaw), 0, Math.sin(yaw)), side = V(-dir.z, 0, dir.x);
     const spine = Array.from({ length: 6 }, (_, i) => { const t = i / 5 - 0.5, p = at.clone().addScaledVector(dir, t * L).addScaledVector(side, L * 0.035 * Math.sin(i * 1.9 + k)); p.y = at.y + r * 0.66 + (o.rise ?? 0) * t * L; return p; });
     this.still({ colour: o.colour, layer: o.birch ? 'paper' : 'bark', repeat: o.birch ? 0.5 : 0.62, grain: o.birch ? 0.8 : 1.35, gloss: 0.18, thick: 0.2 });
+    // Old bark: long ridges that part and meet, with dark furrows between them.
+    const furrow = (u: number, t: number) => ease(0.42, 0.02, Math.abs(Math.sin(u * TAU * 5.5 + 1.7 * Math.sin(t * L * 2.3 + k) + 1.1 * wob(u * 5, t * L * 2.4, k)))) + 0.5 * ease(0.2, 0, Math.abs(Math.sin(t * L * 5 + 2.4 * wob(u * 9, t * L, k + 3))));
     const skin = logSkin(r, k), torn = (t: number) => { const e = Math.min(t, 1 - t) * L; return Math.sqrt(clamp01(e / (r * 0.3) + 0.0004)); };
     w.tube(spine, (t) => r * (1.06 - 0.2 * t) * torn(t), {
-      rows: 130, radial: 52, up: UP, lump: (u, t) => o.birch ? 0.03 * wob(u * 5, t * 12, k) : skin(u, t) / r - 1 + 0.09 * wob(u * TAU * 3, t * L * 5, k + 4),
+      rows: 130, radial: 52, up: UP, lump: (u, t) => o.birch ? 0.03 * wob(u * 5, t * 12, k) : skin(u, t) / r - 1 + 0.07 * wob(u * TAU * 3, t * L * 5, k + 4) - 0.15 * furrow(u, t),
       dye: (ink, u, t) => {
         if (o.birch) {
           // Pores: short dark dashes round the stem; and black scars where the bark split.
           const row = Math.floor(t * L * 16), f = (t * L * 16) % 1, dash = Math.sin(row * 12.9 + Math.floor(u * 9 + row * 0.37) * 78.2) > 0.35 ? 1 : 0;
           ink.colour.multiplyScalar(1 - 0.72 * dash * ease(0.32, 0.12, Math.abs(f - 0.5)) * ease(0.5, 0.36, Math.abs(((u * 9 + row * 0.37) % 1) - 0.5))).multiplyScalar(1 - 0.8 * ease(0.42, 0.62, wob(u * 5, t * L * 3, k + 7)));
-        } else ink.colour.multiplyScalar(1 + 0.4 * wob(u * 9, t * L * 8, k));
+        } else ink.colour.multiplyScalar((1.15 + 0.4 * wob(u * 9, t * L * 8, k)) * (1 - 0.62 * clamp01(furrow(u, t))));
       },
     });
     // A broken stub, and the heartwood where it tore.
@@ -183,22 +193,23 @@ class Kit {
       this.still({ colour: o.colour, layer: o.birch ? 'paper' : 'bark', repeat: 0.5, grain: 1.2, gloss: 0.18, thick: 0.2 });
     }
     // Small shelves in rows along the flank that faces the light.
-    if (o.shelf) for (let i = 0; i < 11; i++) {
+    if (o.shelf) for (let i = 0; i < 9; i++) {
       const t = 0.22 + 0.56 * s.u('e.shelfT', i + k), a = (i % 2 ? 1 : -1) * lerp(0.7, 1.35, s.u('e.shelfA', i + k)), z = r * lerp(0.3, 0.72, s.u('e.shelfR', i + k)), c = V(0, 0, 0);
       const j = Math.min(4, Math.floor(t * 5)); c.copy(spine[j]).lerp(spine[j + 1], t * 5 - j);
-      const out = UP.clone().multiplyScalar(Math.cos(a)).addScaledVector(side, Math.sin(a)); c.addScaledVector(out, r * 0.94);
+      const out = UP.clone().multiplyScalar(Math.cos(a)).addScaledVector(side, Math.sin(a)); c.addScaledVector(out, r * 0.8);
       const flat = V(out.x, 0, out.z).normalize(), along = V(-flat.z, 0, flat.x);
       this.still({ colour: o.shelf, layer: 'velvet', repeat: z, grain: 0.6, gloss: 0.2, fuzz: 0.4, thick: 0.014 });
-      w.grid(22, 9, [z * 2.6, z], (u, v, p) => { const b = (u - 0.5) * Math.PI * 1.02, e = z * v * (1 + 0.07 * Math.sin(b * 7 + i)); p.copy(c).addScaledVector(along, Math.sin(b) * e).addScaledVector(flat, Math.cos(b) * e).addScaledVector(UP, z * (0.16 * (1 - v * v) - 0.09 * v + 0.02 * Math.sin(b * 9))); }, false,
-        (ink, _u, v) => { ink.colour.multiplyScalar(0.62 + 0.3 * Math.sin(v * 15) + 0.5 * ease(0.75, 1, v)); });
+      // Out to the margin over the top, and back under it: a bracket has a body.
+      w.grid(22, 16, [z * 2.6, z * 2], (u, v, p) => { const b = (u - 0.5) * Math.PI * 1.02, top = v < 0.6, f = top ? v / 0.6 : 1 - (v - 0.6) / 0.4, e = z * f * (1 + 0.07 * Math.sin(b * 7 + i)); p.copy(c).addScaledVector(along, Math.sin(b) * e).addScaledVector(flat, Math.cos(b) * e).addScaledVector(UP, z * (top ? 0.2 * (1 - f * f) - 0.06 * f + 0.02 * Math.sin(b * 9) * f : -0.06 - 0.3 * (1 - f) ** 0.8)); }, false,
+        (ink, _u, v) => { if (v < 0.6) ink.colour.multiplyScalar(0.62 + 0.25 * Math.sin(v * 25) + 0.5 * ease(0.45, 0.6, v)); });
     }
     // Moss along the top, in cushions: the carpet's own shoots, rooted in the bark.
-    const n = Math.round(1500 * (o.moss ?? 0) * Math.min(1.4, L * r * 2.2));
+    const n = Math.round(620 * (o.moss ?? 0) * Math.min(1.4, L * r * 1.4));
     for (let i = 0; i < n; i++) {
-      const t = s.u('e.mossT', i + k * 5000), a = 1.25 * s.s('e.mossA', i + k * 5000), full = wob(t * L * 5, a * 2.2, k + 1) + 0.55 - 0.45 * Math.abs(a);
+      const t = s.u('e.mossT', i + k * 5000), a = 1.25 * s.s('e.mossA', i + k * 5000), full = 0.8 * wob(t * L * 3.2, a * 2.2, k + 1) + 0.62 - 0.4 * Math.abs(a);
       if (full < 0.12) continue;
       const j = Math.min(4, Math.floor(t * 5)), c = spine[j].clone().lerp(spine[j + 1], t * 5 - j), out = UP.clone().multiplyScalar(Math.cos(a)).addScaledVector(side, Math.sin(a));
-      this.tufts.push({ at: c.addScaledVector(out, r * (1.06 - 0.2 * t) * 0.985), up: out.clone().multiplyScalar(0.7).add(UP.clone().multiplyScalar(0.3)).normalize(), h: cushions.height * lerp(0.7, 1.5, clamp01(full)) * lerp(0.75, 1.25, s.u('e.mossH', i + k * 5000)) });
+      this.tufts.push({ at: c.addScaledVector(out, r * (1.06 - 0.2 * t) * 0.95), up: out.clone().multiplyScalar(0.7).add(UP.clone().multiplyScalar(0.3)).normalize(), h: cushions.height * lerp(1, 2, clamp01(full)) * lerp(0.75, 1.25, s.u('e.mossH', i + k * 5000)) });
     }
     treadOn(w, from);
     for (let i = 0; i <= 12; i++) { const t = i / 12, j = Math.min(4, Math.floor(t * 5)), c = spine[j].clone().lerp(spine[j + 1], t * 5 - j); this.block(c, r * 1.1, c.y + r); }
@@ -230,7 +241,7 @@ class Kit {
     // From the crown over the margin and up inside, where the gills are.
     w.turn(top, axis, [[0.001, r * bell * 0.78], [r * 0.34, r * bell * 0.74], [r * 0.66, r * bell * 0.46], [r * 0.9, r * bell * 0.08], [r, -r * bell * 0.24], [r * 0.95, -r * bell * 0.22], [r * 0.72, r * bell * 0.12], [r * 0.4, r * bell * 0.42], [r * 0.1, r * bell * 0.5]], {
       rows: 40, radial: 60, lump: (u, v) => v < 0.55 ? 0.022 * Math.sin(u * TAU * 20) * ease(0.12, 0.4, v) : 0.06 * Math.sin(u * TAU * 20) * ease(0.6, 0.75, v),
-      dye: (ink, u, v) => { ink.colour.multiplyScalar(v < 0.55 ? lerp(0.62, 1.15, ease(0, 0.42, v)) * (1 + 0.24 * Math.sin(u * TAU * 20) * ease(0.1, 0.35, v)) : 0.95).lerp(pale, v > 0.5 ? 0.5 : 0.35 * ease(0.38, 0.5, v)); ink.thick = v < 0.2 ? 0.012 : 0.004; },
+      dye: (ink, u, v) => { ink.colour.multiplyScalar(v < 0.55 ? lerp(0.62, 1.15, ease(0, 0.42, v)) * (1 + 0.24 * Math.sin(u * TAU * 20) * ease(0.1, 0.35, v)) : 0.95).lerp(pale, v > 0.5 ? 0.5 : 0.35 * ease(0.38, 0.5, v)); ink.thick = v < 0.2 ? 0.012 : 0.004; if (glow) ink.glow = glow * (v < 0.55 ? lerp(0.35, 1, ease(0.1, 0.5, v)) : 1.5); },
     });
     this.block(at, Math.max(0.03, r * 0.2), top.y + r);
   }
@@ -247,13 +258,13 @@ class Kit {
   /** Blades of grass from one tuft, arching over. */
   grass(at: Vector3, n: number, h: number, colour: Color, tip: Color, salt: number, spread = 0.35) {
     for (let i = 0; i < n; i++) {
-      const k = i + Math.round(salt * 100), a = this.s.u('e.grassA', k) * TAU, l = h * lerp(0.55, 1.1, this.s.u('e.grassL', k)), d = V(Math.cos(a), 0, Math.sin(a)), p = at.clone().addScaledVector(d, 0.05 * this.s.u('e.grassR', k)), out = l * spread * lerp(0.5, 1.6, this.s.u('e.grassO', k));
+      const k = i + Math.round(salt * 100), a = this.s.u('e.grassA', k) * TAU, l = h * lerp(0.55, 1.1, this.s.u('e.grassL', k)), b = this.s.u('e.grassB', k) * TAU, d = V(Math.cos(a), 0, Math.sin(a)), p = at.clone().add(V(Math.cos(b), 0, Math.sin(b)).multiplyScalar(h * 0.3 * Math.sqrt(this.s.u('e.grassR', k)))), out = l * spread * lerp(0.5, 1.6, this.s.u('e.grassO', k));
       p.y = groundAt(p.x, p.z) - 0.01;
       this.still({ colour, layer: 'vein', repeat: 0.2, grain: 0.7, gloss: 0.5, thick: 0.006, sway: 0.03 * l, phase: k, fuzz: 0.15 });
-      blade(this.w, [p, p.clone().addScaledVector(d, out * 0.18).addScaledVector(UP, l * 0.45), p.clone().addScaledVector(d, out * 0.55).addScaledVector(UP, l * 0.8), p.clone().addScaledVector(d, out * 1.25).addScaledVector(UP, l * 0.86)], d.clone().multiplyScalar(-1).add(UP), (t) => l * 0.022 * (1 - t ** 2.4) + 0.0008, {
+      blade(this.w, [p, p.clone().addScaledVector(d, out * 0.18).addScaledVector(UP, l * 0.45), p.clone().addScaledVector(d, out * 0.55).addScaledVector(UP, l * 0.8), p.clone().addScaledVector(d, out * 1.25).addScaledVector(UP, l * 0.86)], d.clone().multiplyScalar(-1).add(UP), (t) => l * 0.019 * (0.45 + 0.55 * ease(0, 0.25, t)) * (1 - t ** 2.4) + 0.0008, {
         columns: 4, rows: 22, cup: () => 0.45, dye: (ink, _u, t) => { ink.colour.multiplyScalar(lerp(0.55, 1.05, t)).lerp(tip, ease(0.72, 1, t)); ink.sway = 0.03 * l * t * t; } });
     }
-    this.block(at, 0.06, at.y + h);
+    this.block(at, h * 0.3, at.y + h);
   }
 
   /** Pine needles, in pairs, fallen anyhow. */
@@ -325,12 +336,12 @@ class Kit {
    */
   mud(at: Vector3, across: number, size: number, colour: Color, salt: number, curl: number) {
     const { w, s } = this, n = Math.ceil(across / size), seeds: [number, number][] = [], from = w.index.length;
-    const cell = (i: number, j: number) => { const k = (i + 20) * 47 + j + 20 + Math.round(salt * 100); return [(i + 0.5 * (j & 1) + 0.32 * s.s('e.mudX', k)) * size, (j * 0.87 + 0.3 * s.s('e.mudZ', k)) * size] as [number, number]; };
+    const cell = (i: number, j: number) => { const k = (i + 20) * 47 + j + 20 + Math.round(salt * 100); return [(i + 0.5 * (j & 1) + 0.62 * s.s('e.mudX', k)) * size, (j * 0.87 + 0.58 * s.s('e.mudZ', k)) * size] as [number, number]; };
     for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) { const c = cell(i, j); if (Math.hypot(c[0], c[1]) < across * (0.75 + 0.25 * Math.sin(Math.atan2(c[1], c[0]) * 3 + salt))) seeds.push(c); }
     seeds.forEach(([cx, cz], q) => {
       const near: [number, number, number][] = [];
       for (let j = -n - 1; j <= n + 1; j++) for (let i = -n - 1; i <= n + 1; i++) { const [x, z] = cell(i, j), d = Math.hypot(x - cx, z - cz); if (d > 1e-4 && d < size * 2.6) near.push([(x - cx) / d, (z - cz) / d, d / 2]); }
-      const edge = (a: number) => { const c = Math.cos(a), e = Math.sin(a); let soft = 0; for (const [x, z, d] of near) { const k = c * x + e * z; if (k > 0.05) soft += (k / d) ** 14; } return Math.min(size, soft ** (-1 / 14)) * 0.95 * (1 + 0.02 * wob(a * 6, q, salt)); };
+      const edge = (a: number) => { const c = Math.cos(a), e = Math.sin(a); let soft = 0; for (const [x, z, d] of near) { const k = c * x + e * z; if (k > 0.05) soft += (k / d) ** 22; } return Math.min(size, soft ** (-1 / 22)) * 0.955 * (1 + 0.02 * wob(a * 6, q, salt)); };
       const lift = curl * lerp(0.4, 1.3, s.u('e.mudUp', q)), px = at.x + cx, pz = at.z + cz, thick = size * 0.075, tilt = 0.06 * s.s('e.mudT', q), base = groundAt(px, pz);
       this.still({ colour: colour.clone().multiplyScalar(lerp(0.88, 1.12, s.u('e.mudC', q))), layer: 'stone', repeat: 0.35, grain: 0.7, gloss: 0.12, thick: 0.1 });
       w.grid(40, 11, [size * 3, size * 0.7], (u, v, out) => {
@@ -359,8 +370,8 @@ function fallen(k: Kit, n: number, colours: readonly (readonly number[])[], shap
     const a = i * 2.39996 + s.u('e.leafA') * TAU, on = i < (o.flat ?? 2), d = on ? lerp(0.25, 0.75, s.u('e.leafD', i)) : lerp(1.05, 2.3, s.u('e.leafD', i)), at = k.spot(Math.cos(a) * d, Math.sin(a) * d * (on ? 0.8 : 1));
     const L = lerp(0.5, 1.05, s.u('e.leafL', i)) * (o.size ?? 1) * (on ? 0.85 : 1);
     if (!on) k.aside(at, L * 0.45);
-    const eaten = s.u('e.leafE', i) < (o.lace ?? 0.3);
-    k.leaf(at, s.u('e.leafY', i) * TAU, L, { colour: tone(colours[Math.floor(s.u('e.leafC', i) * colours.length)]), shape: s.pick('e.leafS', shapes, i), salt: s.u('e.leafK', i) * 20, wet: o.wet, curl: on ? 0.012 : s.range('e.curl', 0.06, 0.3, i), bow: on ? 0.008 : s.range('e.bow', 0.02, 0.22, i), lace: eaten ? (on ? 0.5 : s.pick('e.lace', [0.5, 1.5, 1.8], i)) : 0 });
+    const low = k.ahead(at), eaten = s.u('e.leafE', i) < (o.lace ?? 0.3);
+    k.leaf(at, s.u('e.leafY', i) * TAU, L, { colour: tone(colours[Math.floor(s.u('e.leafC', i) * colours.length)]), shape: s.pick('e.leafS', shapes, i), salt: s.u('e.leafK', i) * 20, wet: o.wet, curl: on ? 0.012 : low ? 0.03 : s.range('e.curl', 0.03, 0.17, i), bow: on ? 0.008 : low ? 0.015 : s.range('e.bow', 0.01, 0.12, i), lace: eaten ? (on ? 0.5 : s.pick('e.lace', [0.5, 1.5, 1.8], i)) : 0 });
   }
 }
 /** Stones round the stage, and pebbles small enough to step on upon it. */
@@ -395,10 +406,11 @@ const SCENES: Record<PlaceName, (k: Kit) => void> = {
   overcast(k) {
     const { s, side } = k;
     fallenBranch(k, s.range('e.logR', 0.2, 0.32), { colour: oklch(0.36, 0.035, 60), moss: 0.9, shelf: s.chance('e.shelf', 0.6) ? oklch(0.66, 0.06, 70) : undefined });
-    fallen(k, 9, BROWNS, ['beech', 'beech', 'oak'], { lace: 0.45 });
     for (let i = 0; i < 4; i++) k.twig(k.spot(s.s('e.twX', i) * 1.5, s.s('e.twZ', i) * 1.2), s.u('e.twY', i) * TAU, s.range('e.twL', 0.5, 1.3, i), s.range('e.twR', 0.01, 0.022, i), oklch(0.34, 0.035, 55), i * 3.3 + side);
+    fallen(k, 9, BROWNS, ['beech', 'beech', 'oak'], { lace: 0.45 });
     k.troop(k.aside(k.spot(-side * 1.05, 0.95), 0.2), s.int('e.troop', 2, 5), s.range('e.troopH', 0.32, 0.55), s.pick('e.troopC', [oklch(0.72, 0.09, 65), oklch(0.7, 0.05, 40), oklch(0.8, 0.05, 90)]), 1.7);
-    k.grass(k.aside(k.spot(side * 1.25, -1.35), 0.2), 7, 0.55, oklch(0.5, 0.11, 128), oklch(0.7, 0.1, 110), 4.1);
+    k.grass(k.spot(side * 1.1, -2.2), 9, 0.7, oklch(0.5, 0.11, 128), oklch(0.7, 0.1, 110), 4.1);
+    k.leaf(k.spot(-side * 0.95, -2.3), s.u('e.nearY') * TAU, 1.1, { colour: tone(s.pick('e.nearC', BROWNS)), shape: 'oak', curl: 0.12, bow: 0.08, salt: 5.5, tread: false });
     stones(k, 7, GREY);
   },
   // A gap in the pines at evening: needles on the moss, bark plates, a cone's worth of light.
@@ -411,28 +423,30 @@ const SCENES: Record<PlaceName, (k: Kit) => void> = {
     fallenBranch(k, s.range('e.logR', 0.14, 0.2), { colour: oklch(0.38, 0.05, 45), moss: 0.35 }, 2.5);
     for (let i = 0; i < 3; i++) k.twig(k.spot(s.s('e.twX', i) * 1.3, s.s('e.twZ', i) * 1.1), s.u('e.twY', i) * TAU, s.range('e.twL', 0.5, 1.1, i), s.range('e.twR', 0.01, 0.02, i), oklch(0.36, 0.05, 48), i * 2.9);
     k.troop(k.aside(k.spot(-side * 0.95, 1.15), 0.2), s.int('e.troop', 1, 3), s.range('e.troopH', 0.35, 0.6), s.pick('e.troopC', [oklch(0.66, 0.15, 50), oklch(0.78, 0.11, 80)]), 2.6);
-    k.grass(k.aside(k.spot(-side * 1.3, -1.3), 0.2), 6, 0.6, oklch(0.52, 0.11, 118), oklch(0.72, 0.12, 95), 6.6, 0.5);
+    k.grass(k.spot(-side * 1.1, -2.2), 9, 0.75, oklch(0.52, 0.11, 118), oklch(0.72, 0.12, 95), 6.6, 0.5);
+    k.bark(k.spot(side * 1, -2.35), 0.4 * side, 0.9, 0.2, oklch(0.42, 0.075, 40), 9.1, false);
     fallen(k, 4, BROWNS, ['beech', 'oak'], { flat: 1 });
   },
   // Birches in autumn fog: the white branch, a floor of large leaves, seeds everywhere.
   birch(k) {
     const { s, side } = k;
-    fallenBranch(k, s.range('e.logR', 0.16, 0.24), { colour: oklch(0.82, 0.018, 75), birch: true, moss: 0.12, shelf: s.chance('e.shelf', 0.5) ? oklch(0.6, 0.06, 60) : undefined });
-    fallen(k, 22, RUSTS, ['birch', 'birch', 'beech'], { lace: 0.28, size: 0.9, flat: 5, wet: 0.3 });
-    const near = k.aside(k.spot(side * 1.15, -1.25), 0.3);
-    k.aside(near, 0.5);
-    k.leaf(near, s.u('e.nearY') * TAU, 0.95, { colour: tone(s.pick('e.nearC', RUSTS)), shape: 'birch', curl: 0.35, bow: 0.3, salt: 5.5, stand: 0.3, tread: false });
+    fallenBranch(k, s.range('e.logR', 0.16, 0.24), { colour: oklch(0.82, 0.018, 75), birch: true, shelf: s.chance('e.shelf', 0.5) ? oklch(0.6, 0.06, 60) : undefined });
     for (let i = 0; i < 4; i++) k.twig(k.spot(s.s('e.twX', i) * 1.4, s.s('e.twZ', i) * 1.2), s.u('e.twY', i) * TAU, s.range('e.twL', 0.6, 1.3, i), s.range('e.twR', 0.009, 0.017, i), oklch(0.27, 0.035, 35), i * 3.1);
+    fallen(k, 22, RUSTS, ['birch', 'birch', 'beech'], { lace: 0.28, size: 0.9, flat: 5, wet: 0.3 });
+    k.leaf(k.spot(side * 1, -2.3), s.u('e.nearY') * TAU, 1.05, { colour: tone(s.pick('e.nearC', RUSTS)), shape: 'birch', curl: 0.14, bow: 0.1, salt: 5.5, tread: false });
+    k.leaf(k.spot(-side * 0.8, -2.6), s.u('e.nearZ') * TAU, 0.9, { colour: tone(s.pick('e.nearD', RUSTS)), shape: 'beech', curl: 0.1, bow: 0.1, salt: 8.5, tread: false });
     k.birchSeed(90);
     if (s.chance('e.troopIs', 0.7)) k.troop(k.aside(k.spot(-side * 1.05, 1.05), 0.2), s.int('e.troop', 2, 4), s.range('e.troopH', 0.3, 0.5), oklch(0.62, 0.12, 48), 3.2);
   },
   // A meadow before the sun is on it: grass bent with dew, last year's straw, clover height.
   dawn(k) {
     const { s, side } = k, green = oklch(0.5, 0.1, 132), straw = oklch(0.72, 0.08, 85);
-    k.grass(k.aside(k.spot(side * 0.85, 1.35), 0.2), 16, 1.25, green, straw, 1.1, 0.5);
-    k.grass(k.aside(k.spot(-side * 1.2, 1.9), 0.2), 14, 1.5, green, straw, 2.2, 0.35);
-    k.grass(k.aside(k.spot(side * 1.7, 0.5), 0.2), 8, 0.8, green, straw, 3.3, 0.6);
-    k.grass(k.aside(k.spot(-side * 1.25, -1.2), 0.2), 7, 0.62, green, straw, 4.4, 0.7);
+    k.grass(k.aside(k.spot(side * 0.85, 1.45), 0.4), 20, 1.25, green, straw, 1.1, 0.5);
+    k.grass(k.aside(k.spot(-side * 1.2, 2), 0.45), 20, 1.5, green, straw, 2.2, 0.35);
+    k.grass(k.aside(k.spot(side * 1.7, 0.5), 0.25), 12, 0.8, green, straw, 3.3, 0.6);
+    k.grass(k.spot(-side * 1.1, -2.2), 12, 0.75, green, straw, 4.4, 0.7);
+    k.grass(k.spot(side * 1.25, -1.8), 7, 0.55, green, straw, 7.7, 0.7);
+    k.grass(k.spot(side * 0.1, 3.2), 26, 1.7, green, straw, 9.1, 0.3);
     for (let i = 0; i < 7; i++) k.twig(k.spot(s.s('e.twX', i) * 1.4, s.s('e.twZ', i) * 1.2), s.u('e.twY', i) * TAU, s.range('e.twL', 0.7, 1.5, i), s.range('e.twR', 0.008, 0.013, i), straw, i * 0.63 + 3.9);
     fallen(k, 4, BROWNS, ['beech', 'birch'], { wet: 0.6, flat: 1, lace: 0.5 });
     k.troop(k.aside(k.spot(-side * 0.95, 0.9), 0.2), s.int('e.troop', 1, 3), s.range('e.troopH', 0.4, 0.7), oklch(0.8, 0.06, 70), 2.1);
@@ -441,11 +455,12 @@ const SCENES: Record<PlaceName, (k: Kit) => void> = {
   // Rainforest floor: black wood, roots, standing water, everything shining.
   rain(k) {
     const { s, side } = k;
-    fallenBranch(k, s.range('e.logR', 0.24, 0.36), { colour: oklch(0.24, 0.025, 60), moss: 1, shelf: s.chance('e.shelf', 0.7) ? s.pick('e.shelfC', [oklch(0.72, 0.13, 65), oklch(0.68, 0.05, 80), oklch(0.6, 0.12, 40)]) : undefined }, 1.8);
+    fallenBranch(k, s.range('e.logR', 0.24, 0.36), { colour: oklch(0.36, 0.035, 62), moss: 1, shelf: s.chance('e.shelf', 0.7) ? s.pick('e.shelfC', [oklch(0.72, 0.13, 65), oklch(0.68, 0.05, 80), oklch(0.6, 0.12, 40)]) : undefined }, 1.8);
     k.root(k.spot(-side * 0.3, 1.2), s.u('e.rootY') * 0.8 + 0.2, 3.4, 0.045, oklch(0.3, 0.04, 45), 2.2);
     k.root(k.spot(side * 0.5, -1.3), s.u('e.rootZ') * 0.8 + 2.4, 3, 0.03, oklch(0.32, 0.045, 48), 5.2);
     fallen(k, 8, [[0.34, 0.06, 55], [0.42, 0.08, 60], [0.45, 0.1, 118], [0.28, 0.05, 40]], ['beech', 'beech', 'oak'], { wet: 1, lace: 0.5, size: 1.1 });
     k.pool(k.aside(k.spot(-side * 1.25, -0.55), 0.35), 0.62, 0.03);
+    k.leaf(k.spot(side * 0.95, -2.3), s.u('e.nearY') * TAU, 1.3, { colour: oklch(0.42, 0.09, 122), shape: 'beech', curl: 0.1, bow: 0.12, wet: 1, salt: 5.5, tread: false });
     k.troop(k.aside(k.spot(-side * 1, 1), 0.2), s.int('e.troop', 3, 6), s.range('e.troopH', 0.35, 0.6), s.pick('e.troopC', [oklch(0.78, 0.06, 95), oklch(0.7, 0.13, 45), oklch(0.72, 0.06, 230)]), 1.3);
     stones(k, 7, [[0.36, 0.015, 200], [0.42, 0.02, 90]], { wet: 0.9 });
   },
@@ -455,6 +470,7 @@ const SCENES: Record<PlaceName, (k: Kit) => void> = {
     k.rock(k.aside(k.spot(side * 0.75, 1.75), 0.75), s.range('e.bigR', 0.5, 0.7), tone(amber[0]), 3.1, { flat: 0.62, wet: 0.5, tread: false });
     k.rock(k.aside(k.spot(-side * 1.35, 2.1), 0.5), s.range('e.bigS', 0.3, 0.45), tone(amber[2]), 8.3, { flat: 0.8, wet: 0.6, tread: false });
     k.pool(k.aside(k.spot(-side * 0.9, -0.95), 0.4), 0.95, 0.02);
+    k.rock(k.spot(side * 1.05, -2.3), 0.3, tone(amber[1]), 11.3, { flat: 0.55, wet: 0.8, tread: false });
     stones(k, 26, amber, { wet: 0.75, big: 0.24, flat: 0.5 });
     k.root(k.spot(side * 0.2, 1.1), s.u('e.rootY') * 0.9, 3.6, 0.026, oklch(0.42, 0.06, 50), 1.2);
     k.root(k.spot(-side * 0.4, 0.6), s.u('e.rootZ') * 0.9 + 1.2, 2.6, 0.017, oklch(0.46, 0.06, 55), 4.4);
@@ -468,7 +484,7 @@ const SCENES: Record<PlaceName, (k: Kit) => void> = {
     k.dome(k.aside(k.spot(side * 0.7, 1.4), R * 1.05), R, oklch(0.5, 0.1, 128), bloom, 2.2);
     if (s.chance('e.dome2', 0.6)) k.dome(k.aside(k.spot(-side * 1.35, 0.7), 0.3), 0.26, oklch(0.52, 0.09, 122), bloom, 6.1);
     k.rock(k.aside(k.spot(-side * 0.9, 2.1), 0.7), s.range('e.bigR', 0.42, 0.62), tone(rock[0]), 5.7, { flat: 0.75, tread: false });
-    k.rock(k.aside(k.spot(side * 1.3, -1.35), 0.3), 0.2, tone(rock[2]), 9.9, { flat: 0.6, tread: false });
+    k.rock(k.aside(k.spot(side * 1.05, -2.3), 0.3), 0.32, tone(rock[2]), 9.9, { flat: 0.6, tread: false });
     stones(k, 24, rock, { big: 0.26, flat: 0.5 });
     k.grass(k.aside(k.spot(-side * 1.15, 1.15), 0.2), 9, 0.5, oklch(0.55, 0.08, 118), oklch(0.75, 0.08, 85), 3.4, 0.4);
     for (let i = 0; i < 2; i++) k.twig(k.spot(s.s('e.twX', i) * 1.2, s.s('e.twZ', i)), s.u('e.twY', i) * TAU, s.range('e.twL', 0.4, 0.8, i), 0.012, oklch(0.55, 0.02, 80), i * 3.7);
@@ -476,10 +492,10 @@ const SCENES: Record<PlaceName, (k: Kit) => void> = {
   // A dry pan at the end of the day: mud that cracked and curled, wind-cut stones, dead grass.
   desert(k) {
     const { s, side } = k, sand = oklch(0.68, 0.065, 58), rock = [[0.5, 0.06, 45], [0.62, 0.045, 65], [0.36, 0.02, 40], [0.7, 0.04, 75]] as const;
-    k.mud(k.aside(k.spot(side * 0.55, 1.55), 0.75), 1.05, s.range('e.mudS', 0.26, 0.36), sand, 1 + s.u('e.mudK') * 9, 0.32);
+    k.mud(k.aside(k.spot(side * 0.55, 1.55), 0.75), 1.05, s.range('e.mudS', 0.26, 0.36), sand, 1 + s.u('e.mudK') * 9, 0.15);
     k.mud(k.spot(-side * 0.45, -0.3), 0.55, s.range('e.mudS2', 0.2, 0.28), sand, 12 + s.u('e.mudK') * 9, 0.05);
     k.rock(k.aside(k.spot(-side * 1.05, 1.7), 0.55), s.range('e.bigR', 0.34, 0.5), tone(rock[0]), 4.4, { flat: 0.72, tread: false });
-    k.rock(k.aside(k.spot(-side * 1.3, -1.2), 0.25), 0.16, tone(rock[1]), 7.4, { flat: 0.55, tread: false });
+    k.rock(k.aside(k.spot(-side * 1.05, -2.3), 0.25), 0.3, tone(rock[1]), 7.4, { flat: 0.55, tread: false });
     stones(k, 14, rock, { big: 0.17 });
     k.grass(k.aside(k.spot(side * 1.2, 0.85), 0.2), 15, 0.75, oklch(0.62, 0.075, 75), oklch(0.76, 0.07, 82), 5.4, 0.55);
     for (let i = 0; i < 3; i++) k.twig(k.spot(s.s('e.twX', i) * 1.2, s.s('e.twZ', i)), s.u('e.twY', i) * TAU, s.range('e.twL', 0.6, 1.2, i), s.range('e.twR', 0.01, 0.02, i), oklch(0.6, 0.03, 70), i * 4.1 + 1);
@@ -487,12 +503,13 @@ const SCENES: Record<PlaceName, (k: Kit) => void> = {
   // Night in the wood: the bonnets have their own light, and the branch only an edge.
   night(k) {
     const { s, side } = k, glow = s.pick('e.glowC', [oklch(0.82, 0.12, 165), oklch(0.78, 0.11, 200), oklch(0.85, 0.13, 135)]);
-    fallenBranch(k, s.range('e.logR', 0.2, 0.3), { colour: oklch(0.34, 0.03, 70), moss: 0.9 });
-    k.troop(k.aside(k.spot(side * 0.9, 1.15), 0.25), s.int('e.troop', 4, 7), s.range('e.troopH', 0.4, 0.7), glow, 1.9, 0.5);
-    k.troop(k.aside(k.spot(-side * 1.35, 1.6), 0.2), 3, 0.35, glow, 5.3, 0.4);
-    fallen(k, 7, [[0.36, 0.05, 60], [0.42, 0.06, 75]], ['beech', 'oak'], { wet: 0.5, lace: 0.5 });
-    k.grass(k.aside(k.spot(-side * 1.2, -1.25), 0.2), 7, 0.6, oklch(0.42, 0.08, 150), oklch(0.6, 0.07, 140), 4.8);
+    fallenBranch(k, s.range('e.logR', 0.2, 0.3), { colour: oklch(0.4, 0.03, 80), moss: 0.9 });
+    k.troop(k.aside(k.spot(side * 0.9, 1.15), 0.25), s.int('e.troop', 4, 7), s.range('e.troopH', 0.4, 0.7), glow, 1.9, 0.34);
+    k.troop(k.aside(k.spot(-side * 1.35, 1.6), 0.2), 3, 0.35, glow, 5.3, 0.3);
+    k.troop(k.spot(-side * 1.05, -2.1), 3, 0.42, glow, 8.3, 0.3);
     for (let i = 0; i < 3; i++) k.twig(k.spot(s.s('e.twX', i) * 1.4, s.s('e.twZ', i) * 1.1), s.u('e.twY', i) * TAU, s.range('e.twL', 0.5, 1.2, i), s.range('e.twR', 0.01, 0.02, i), oklch(0.34, 0.03, 60), i * 3.3);
+    fallen(k, 7, [[0.36, 0.05, 60], [0.42, 0.06, 75]], ['beech', 'oak'], { wet: 0.5, lace: 0.5 });
+    k.grass(k.spot(side * 1.15, -2.1), 9, 0.65, oklch(0.42, 0.08, 150), oklch(0.6, 0.07, 140), 4.8);
     stones(k, 6, GREY);
   },
 };
