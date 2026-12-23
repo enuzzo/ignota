@@ -4,9 +4,9 @@
  * with a record of an earlier version it also proves that the seeds which already grew grow the same.
  *
  *   node tools/builds.mjs [aquatic|micro|terrestrial|all] [family,family...] [--count=200] [--jobs=6]
- *                         [--save=before.json] [--against=before.json] [--seeds=1,2,3]
+ *                         [--crosses] [--save=before.json] [--against=before.json] [--seeds=1,2,3x4]
  *
- * Families are the keys of src/genome/collection.ts. Exit code 1 when a seed fails or has changed.
+ * With --crosses every specimen is the child of two seeds, written 1x2. Families are the keys of src/genome/collection.ts. Exit code 1 when a seed fails or has changed.
  */
 import { fork } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -19,6 +19,9 @@ const HABITATS = ['aquatic', 'micro', 'terrestrial', 'all'];
 const habitat = HABITATS.includes(plain[0]) ? plain.shift() : 'aquatic', want = plain[0]?.split(',');
 const count = Number(flag('count', 200)), jobs = Number(flag('jobs', 6));
 
+/** First seed and stride of every range the page draws from (newSeed in genome.ts): common, umbra, pisces, microscope. */
+const RANGES = [[1000003, 17], [2000000011, 977], [2020000011, 977], [1000004821, 977], [2100004821, 977], [2120004821, 977], [2130004821, 977]];
+
 if (process.send) await work(Number(flag('job', 0)));
 else await lead();
 
@@ -29,7 +32,7 @@ async function lead() {
     child.on('message', (row) => rows.push(row));
     child.on('exit', done);
   })));
-  rows.sort((a, b) => a.seed - b.seed);
+  rows.sort((a, b) => parseInt(a.seed) - parseInt(b.seed) || (a.seed < b.seed ? -1 : 1));
   const old = flag('against') ? JSON.parse(readFileSync(flag('against'), 'utf8')) : null;
   const families = {}, record = {};
   let bad = 0, same = 0, changed = 0, mended = 0;
@@ -43,7 +46,7 @@ async function lead() {
       else { changed++; console.log(`CHANGED ${r.family} ${r.seed}`); }
     }
   }
-  for (const [name, f] of Object.entries(families).sort()) console.log(`${name}: ${f.bad} of ${f.n} fail, slowest ${Math.round(f.ms)} ms`);
+  for (const [name, f] of Object.entries(families).sort()) console.log(`${name}: ${f.bad} of ${f.n} fail, slowest ${Math.round(f.ms)} ms${flag('seeds') || f.n >= count ? '' : ` (no more than ${f.n} found, ${count} asked)`}`);
   console.log(`${rows.length} specimens, ${bad} fail${old ? `; against ${flag('against')}: ${same} identical, ${mended} mended, ${changed} changed` : ''}`);
   if (flag('save')) writeFileSync(flag('save'), JSON.stringify(record));
   process.exit(bad || changed || !rows.length || codes.some((c) => c !== 0) ? 1 : 0);
@@ -56,30 +59,49 @@ async function work(job) {
   globalThis.fetch = () => new Promise(() => {});
   const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, optimizeDeps: { noDiscovery: true }, appType: 'custom', logLevel: 'error' });
   try {
-    const [{ buildCreature }, { fromSeed }, { category, microForm }] = await Promise.all(
+    const [{ buildCreature }, { fromSeed, cross }, { category, microForm }] = await Promise.all(
       ['/src/creature/creature.ts', '/src/genome/genome.ts', '/src/genome/collection.ts'].map((p) => vite.ssrLoadModule(p)));
     const tally = {};
-    for (const [seed, genome, family] of flag('seeds') ? listed() : walk()) {
+    for (const [seed, genome, family] of flag('seeds') ? listed() : args.includes('--crosses') ? pairs() : walk()) {
       const at = performance.now();
       let hash, error;
       try { ({ hash, error } = digest(buildCreature(genome))); }
       catch (e) { error = String(e.stack).split('\n').slice(0, 3).map((l) => l.trim().replace(/\(?\/.*\/src\//, '(src/')).join(' '); }
       process.send({ seed, family, hash, error, ms: performance.now() - at });
     }
-    function* listed() { for (const [i, s] of flag('seeds').split(',').entries()) if (i % jobs === job) { const g = fromSeed(Number(s)); yield [Number(s), g, name(g)]; } }
+    function* listed() { for (const [i, s] of flag('seeds').split(',').entries()) if (i % jobs === job) { const [a, b] = s.split('x').map(Number), g = b === undefined ? fromSeed(a) : cross(a, b); yield [s, g, name(g)]; } }
     function name(g) { return g.habitat.kind === 'micro' ? microForm(g) : category(g); }
     /** Every process walks the same seeds and builds its own share of each family. */
     function* walk() {
-      // The three ranges tools/micro-seeds.mjs and the page draw from, so that no habitat is missed.
-      for (const first of [1000003, 1000004821, 2100004821, 2120004821, 2130004821]) for (let i = 0; i < 120000; i++) {
-        const seed = first + i * 17, g = fromSeed(seed);
-        if (habitat !== 'all' && g.habitat.kind !== habitat) { if (i > 400 && !Object.keys(tally).length) break; continue; }
-        const family = name(g);
-        if (want && !want.includes(family)) continue;
-        const n = (tally[family] = (tally[family] ?? 0) + 1);
-        if (n <= count && n % jobs === job) yield [seed, g, family];
+      for (const [first, step] of RANGES) for (let i = 0, hits = 0; i < 400000; i++) {
+        if (i > 400 && !hits) break;
+        // Enough of every family met here, and room for the rare ones to show up.
+        if (i > 20000 && Object.values(tally).every((n) => n >= count)) break;
+        const seed = first + i * step, g = fromSeed(seed);
+        if (habitat !== 'all' && g.habitat.kind !== habitat) continue;
+        hits++;
+        if (mine(name(g))) yield [String(seed), g, name(g)];
         if (want && want.every((f) => tally[f] >= count)) return;
       }
+    }
+    /** Children of two seeds of the habitat, near and far kin alike. */
+    function* pairs() {
+      const pool = [];
+      for (const [first, step] of RANGES) for (let i = 0, n = 0; i < 40000 && n < (first === RANGES[0][0] ? 6000 : 400); i++) {
+        const seed = first + i * step;
+        if (habitat === 'all' || fromSeed(seed).habitat.kind === habitat) { pool.push(seed); n++; }
+      }
+      for (let k = 0; k < 120000; k++) {
+        const a = pool[(k * 7919) % pool.length], b = pool[(k * 104729 + Math.floor(k / pool.length) + 1) % pool.length], g = cross(a, b);
+        if (a !== b && mine(name(g))) yield [`${a}x${b}`, g, name(g)];
+        if (want && want.every((f) => tally[f] >= count)) return;
+      }
+    }
+    /** Counts a specimen of a family; true when it is wanted and falls to this process. */
+    function mine(family) {
+      if (want && !want.includes(family)) return false;
+      const n = (tally[family] = (tally[family] ?? 0) + 1);
+      return n <= count && n % jobs === job;
     }
   } finally { await vite.close(); }
   process.disconnect();
