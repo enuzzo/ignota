@@ -38,7 +38,7 @@ export interface Walking {
   flight: number;
 }
 
-const FLIGHT = 0.42, STEP = 0.17, STRETCH = 0.046;
+const FLIGHT = 0.42, STEP = 0.17, STRETCH = 0.046, CLEAR = 0.107;
 /** Height over the ground, 0 to 1, and bend of the tail through a flick. */
 export const hop = (t: number) => (t < 0 || t > FLIGHT ? 0 : sin(PI * (t / FLIGHT) ** 0.72));
 export const flying = (t: number) => t >= 0 && t < FLIGHT;
@@ -114,6 +114,9 @@ export class Limbs {
         this.place(g.x, 0, g.z, planted[k]);
         if (p < 1) planted[k].lerp(this.from[k], 1 - ease(0, 1, p)).addScaledVector(o.up, l * (0.034 - 0.004 * i) * sin(PI * p ** 0.85) ** 1.3);
         this.inside(planted[k], foot);
+        // Lifted over a bump close to its hip, a foot goes round it: folded tighter, the knee would meet the belly.
+        const h = hip(i, side), near = hypot(foot.x - h[0], foot.y - h[1]), wide = h[2] * side + Math.sqrt(max(CLEAR * CLEAR - near * near, 0));
+        foot.z += side * max(wide - foot.z * side, 0) * sin(PI * p);
       }
       rows[r] = foot.x; rows[r + 1] = clamp(foot.y, -0.05, 0.075); rows[r + 2] = foot.z;
     }
