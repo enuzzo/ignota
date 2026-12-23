@@ -14,7 +14,7 @@ import type { Element } from './fit';
 import { farSheetsFirst, frillGeometry } from './frill';
 import { planLivery } from './livery';
 import { curlerPattern, dressCurler, lightCurler } from './curlerCoat';
-import { fishMaterial, bodyMaterial, clearFrost, coatMaterial, frillMaterial, setClear, setGlow, setLook, veilDepth } from './material';
+import { fishMaterial, bodyMaterial, clearFrost, coatMaterial, frillMaterial, setClear, setGlow, setLook, glassDepth, veilDepth } from './material';
 import { setDetail, setMicroPattern } from './micro';
 import { OcclusionField, type Capsule } from './occlusion';
 import { buildPalette, type Palette } from './palette';
@@ -72,7 +72,7 @@ export interface Creature {
 }
 
 /** One shared material per kind: creatures differ by uniforms and attributes only. */
-let materials: { fish?: Material; curler?: Material; umbra?: Material; tissue?: Material; clearTissue?: Material; body: Material; coat: Material; cilia?: Material; frill: Material; crest?: Material; glass?: Material; veilDepth?: Material } | null = null;
+let materials: { fish?: Material; curler?: Material; umbra?: Material; tissue?: Material; clearTissue?: Material; body: Material; coat: Material; cilia?: Material; frill: Material; crest?: Material; glass?: Material; veilDepth?: Material; glassDepth?: Material } | null = null;
 
 // Three drops a shader when its last mesh is disposed. Keep at most one
 // detached mesh per shared surface material (four skins and the frill).
@@ -204,6 +204,9 @@ export function buildCreature(genome: Genome): Creature {
   body.castShadow = true;
   body.receiveShadow = true;
   space.add(body);
+
+  const bodyDepth = plan.family === 'sea angel' ? surfaceMesh(geometry, (materials.glassDepth ??= glassDepth())) : null;
+  if (bodyDepth) { bodyDepth.frustumCulled = false; bodyDepth.renderOrder = 1; space.add(bodyDepth); }
 
   const coat = dressBody(plan, genome, key);
   const shapes = new Map<string, Element[]>();
@@ -338,6 +341,7 @@ export function buildCreature(genome: Genome): Creature {
     },
     dispose() {
       releaseSurface(body);
+      if (bodyDepth) releaseSurface(bodyDepth);
       if (frill) releaseSurface(frill);
       if (frillDepth) releaseSurface(frillDepth);
       for (const mesh of meshes) {

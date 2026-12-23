@@ -270,7 +270,7 @@ export function tissueMaterial(clear: boolean): FleshMaterial {
     // Silt pales the tops of its grain, the pits stay dark, and turf swallows light at the outline.
     bed.assign(mix(bed, bed.mul(1.25).add(vec3(0.03, 0.028, 0.022)), crest(fine.x).mul(0.7)));
     bed.mulAssign(float(1).sub(hollow(fine.x).mul(0.45)));
-    bed.mulAssign(smoothstep(0, 0.4, facing).mul(0.6).add(0.4));
+    bed.mulAssign(smoothstep(0, 0.55, facing).mul(0.75).add(0.25));
     bed.mulAssign(float(1).sub(groove.mul(0.5)));
     l.assign(select(stone, bed, l));
     return l.mul(open.mul(0.2).add(0.8));
@@ -284,13 +284,13 @@ export function tissueMaterial(clear: boolean): FleshMaterial {
   m.aoNode = open.mul(0.92).add(0.08).mul(float(1).sub(groove.mul(0.6))).mul(float(1).sub(h.negate().max(0).mul(0.3)));
   // Wet: a film that fills the pits, broken by the relief, never a coat of varnish.
   const wet = mix(film.mul(0.3).add(0.14), film.mul(0.25).add(0.3), shell).add((look.wet as N).mul(0.12));
-  m.clearcoatNode = wet.mul(open.mul(0.7).add(0.3)).mul(underwater(float(0.5))).mul(select(stone, float(0.06), float(1)));
+  m.clearcoatNode = wet.mul(open.mul(0.7).add(0.3)).mul(underwater(float(0.5))).mul(select(stone, float(0), float(1)));
   m.clearcoatRoughnessNode = mix(float(0.3), float(0.2), film).add(h.negate().max(0).mul(0.2));
   if (clear) m.clearcoatRoughnessNode = mix(m.clearcoatRoughnessNode as N, float(0.13), bell);
   if (clear) m.roughnessNode = mix(m.roughnessNode as N, float(0.34), bell);
-  m.sheenNode = vec3(0.08).mul(underwater(water.sheen));
+  m.sheenNode = vec3(0.08).mul(select(stone, float(0), float(1))).mul(underwater(water.sheen));
   m.sheenRoughness = 0.7;
-  m.specularIntensityNode = underwater(float(0.35)).mul(select(stone, float(0.4), float(1)));
+  m.specularIntensityNode = underwater(float(0.35)).mul(select(stone, float(0.12), float(1)));
 
   // Clear tissue shows what was drawn before it: the organs come first in the mesh.
   if (clear) {
@@ -308,9 +308,9 @@ export function tissueMaterial(clear: boolean): FleshMaterial {
   }
 
   const lit = mix(look.tip as N, look.lit as N, smoothstep(0, 0.02, dot(look.lit as N, vec3(1, 1, 1)))) as N;
-  m.emissiveNode = lit.mul(tissue.w).add(photophoreLight(p, px).mul(soft).mul(select(stone, float(0), float(1)))).add(frosted(worn, thin).mul(0.8)).add(cell.yzw.mul(open.mul(0.14)))
-    // The blue that comes back from below onto the stone's underside.
-    .add(select(stone, (colour as N).mul(vec3(0.07, 0.17, 0.26)).mul(float(0.65).sub(normal.y.mul(0.35))).mul(open), vec3(0)));
+  m.emissiveNode = lit.mul(tissue.w).add(photophoreLight(p, px).mul(soft).mul(select(stone, float(0), float(1)))).add(frosted(worn, thin).mul(select(stone, float(0), float(0.8)))).add(cell.yzw.mul(open.mul(0.14)))
+    // The water's light from below and behind, broad and soft: the stone's lower edge ends in it.
+    .add(select(stone, (colour as N).mul(vec3(0.7, 1.5, 2.3)).add(vec3(0.004, 0.016, 0.034)).mul(float(0.5).sub(normal.y.mul(0.5)).pow(1.5)).mul(float(1.3).sub(facing.mul(0.6))).mul(open), vec3(0)));
   return m;
 }
 

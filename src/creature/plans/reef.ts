@@ -170,12 +170,12 @@ function settlers(U: Draw, many: number, s: number, seat: (i: number) => { p: Ve
     const aside = (a: number, l: number) => p.clone().addScaledVector(x, Math.cos(a) * l).addScaledVector(y, Math.sin(a) * l);
     if (pick < 0.36) {
       const m = 2 + Math.floor(5 * U(32, i));
-      for (let k = 0; k < m; k++) { const a = k * 2.4 + pick * 40, l = k ? size * 0.105 * Math.sqrt(k) : 0; cups.push({ p: aside(a, l).addScaledVector(n, -0.012 * s), n: n.clone().addScaledVector(x, 0.35 * Math.cos(a) * (k ? 1 : 0)).addScaledVector(y, 0.35 * Math.sin(a) * (k ? 1 : 0)).normalize(), r: size * 0.055 * (0.65 + 0.6 * U(33, i * 8 + k)), phase: i + k }); }
+      for (let k = 0; k < m; k++) { const a = k * 2.4 + pick * 40, l = k ? size * 0.2 * Math.sqrt(k) : 0; cups.push({ p: aside(a, l).addScaledVector(n, -0.012 * s), n: n.clone().addScaledVector(x, 0.35 * Math.cos(a) * (k ? 1 : 0)).addScaledVector(y, 0.35 * Math.sin(a) * (k ? 1 : 0)).normalize(), r: size * 0.12 * (0.65 + 0.6 * U(33, i * 8 + k)), phase: i + k }); }
     } else if (pick < 0.62) {
       const m = 1 + Math.floor(3 * U(34, i));
-      for (let k = 0; k < m; k++) { const a = U(35, i * 4 + k) * TAU, l = size * (0.16 + 0.16 * U(36, i * 4 + k)); tubes.push({ from: aside(a, -l).addScaledVector(n, -0.01 * s), via: aside(a + 0.7, l * 0.45).addScaledVector(n, 0.004 * s), to: aside(a, l * 0.5).addScaledVector(n, l * 0.55), r: size * 0.017 }); }
+      for (let k = 0; k < m; k++) { const a = U(35, i * 4 + k) * TAU, l = size * (0.22 + 0.24 * U(36, i * 4 + k)); tubes.push({ from: aside(a, -l).addScaledVector(n, -0.01 * s), via: aside(a + 0.7, l * 0.45).addScaledVector(n, 0.004 * s), to: aside(a, l * 0.5).addScaledVector(n, l * 0.55), r: size * 0.032 }); }
     } else if (n.y > 0) {
-      for (let k = 0; k < 6; k++) { const a = k * 2.4, l = size * (0.12 + 0.16 * U(37, i * 8 + k)), t = n.clone().multiplyScalar(0.8).add(V(0, 0.5, 0)).addScaledVector(x, 0.6 * Math.cos(a)).addScaledVector(y, 0.6 * Math.sin(a)).normalize(); blades.push({ from: aside(a, 0.012 * s).addScaledVector(t, -0.02 * s), via: aside(a, 0.02 * s).addScaledVector(t, l * 0.6), to: aside(a, 0.02 * s).addScaledVector(t, l).add(V(0, -0.2 * l, 0)), r: size * 0.022 }); }
+      for (let k = 0; k < 6; k++) { const a = k * 2.4, l = size * (0.2 + 0.26 * U(37, i * 8 + k)), t = n.clone().multiplyScalar(0.8).add(V(0, 0.5, 0)).addScaledVector(x, 0.6 * Math.cos(a)).addScaledVector(y, 0.6 * Math.sin(a)).normalize(); blades.push({ from: aside(a, 0.012 * s).addScaledVector(t, -0.02 * s), via: aside(a, 0.02 * s).addScaledVector(t, l * 0.6), to: aside(a, 0.02 * s).addScaledVector(t, l).add(V(0, -0.2 * l, 0)), r: size * 0.045 }); }
     }
   }
   const out: Part[] = [];

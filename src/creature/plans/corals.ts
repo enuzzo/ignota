@@ -145,7 +145,7 @@ function fan({ P, U, parts }: Make): Made {
     for (;;) {
       pts.push(at(j)); r.push(thickAt(j));
       const d = pts[pts.length - 1].clone().sub(pts[pts.length - 2]).normalize(), side = new Vector3().crossVectors(d, flat).normalize();
-      for (const z of [-1, 1]) if (load[j] < 160 && (!whip || j % 2)) seats.push({ p: pts[pts.length - 1].clone().addScaledVector(side, z * r[r.length - 1] * 0.8).addScaledVector(d, z * step * 0.25), n: side.clone().multiplyScalar(z).addScaledVector(flat, 0.35).normalize(), r: whip ? 0.032 : 0.019, phase: j });
+      for (const z of [-1, 1]) if (load[j] < 160 && (!whip || j % 2)) seats.push({ p: pts[pts.length - 1].clone().addScaledVector(side, z * r[r.length - 1] * 0.8).addScaledVector(d, z * step * 0.25), n: side.clone().multiplyScalar(z).addScaledVector(flat, 0.35).normalize(), r: (whip ? 0.05 : 0.04) * (0.8 + 0.4 * U(23, seats.length)), phase: j });
       const next = kids[j]; if (!next.length) break;
       let main = next[0]; for (const k of next) if (load[k] > load[main]) main = k;
       for (const k of next) if (k !== main) chain(j, k);
@@ -154,8 +154,8 @@ function fan({ P, U, parts }: Make): Made {
     parts.push(limb({ points: curve(pts, Math.max(4, pts.length * 2)), rows: Math.max(5, Math.round(pts.length * 1.6)), sides: r[0] > 0.04 ? 14 : 7, close: 'end', balls: Math.min(pts.length, 12), r: (u) => { const x = u * (r.length - 1), i = Math.min(Math.floor(x), r.length - 2); return lerp(r[i], r[i + 1], x - i); }, form: (u, a) => 1 + 0.08 * Math.sin(u * pts.length * 5) * Math.sin(3 * a), paint: (u, a, _s, p) => { p.mark = 0.5 * ease(0.2, 0.9, Math.abs(Math.cos(a))) * (1 - 0.6 * u); p.pale = 0.12; p.shell = 1; } }));
   };
   chain(0, 1);
-  const kept = seats.length > 900 ? seats.filter((_x, i) => (i * 900) % seats.length < 900) : seats;
-  parts.push(blooms(kept, { lobes: 8, sides: 6, cut: 0, lift: whip ? 2.6 : 1.6, paint: (row, _a, _k, p) => { p.tip = row >= 3 ? 0.9 : 0; p.pale = row === 2 ? 0.8 : 0.3; p.thin = 0.5; }, move: (k, p) => { p.fx = 0.006 * flat.x; p.fz = 0.006 * flat.z; p.phase = kept[k].phase!; } }));
+  const kept = seats.length > 440 ? seats.filter((_x, i) => (i * 440) % seats.length < 440) : seats;
+  parts.push(blooms(kept, { lobes: 8, sides: 16, cut: 0.62, curl: -0.08, lift: whip ? 2 : 1.7, paint: (row, a, _k, p) => { p.tip = row === 3 || row === 4 ? 0.35 : row === 6 ? 0.8 : 0; p.pale = row >= 2 ? 0.6 + 0.3 * Math.cos(8 * a) : 0.35; p.thin = row >= 2 ? 0.92 : 0.6; }, move: (k, p) => { p.fx = 0.006 * flat.x; p.fz = 0.006 * flat.z; p.phase = kept[k].phase!; } }));
   rooted(parts, 0.25, H, 0.55);
   return { soft: 'jelly', hard: 'leather', scale: 0.4, hardScale: 0.22, print: 0, stain: 0.4, relief: 1.1, rate: 1.1 };
 }
