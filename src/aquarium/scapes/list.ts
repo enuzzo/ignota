@@ -48,12 +48,12 @@ export const collection = [
   { id: 'hyale', name: 'Hyale', kind: 'ignota', scape: 'hyale', ready: true },
   { id: 'themis', name: 'Themis', kind: 'ignota', scape: 'themis', ready: true },
   { id: 'gorgo', name: 'Gorgo', kind: 'ignota', scape: 'gorgo', ready: true },
-  { id: 'nemus', name: 'Nemus', kind: 'sea', scape: 'nemus', ready: false },
-  { id: 'conca', name: 'Conca', kind: 'sea', scape: 'conca', ready: false },
-  { id: 'copia', name: 'Copia', kind: 'sea', scape: 'copia', ready: false },
-  { id: 'turres', name: 'Turres', kind: 'sea', scape: 'turres', ready: false },
-  { id: 'aurea', name: 'Aurea', kind: 'sea', scape: 'aurea', ready: false },
-  { id: 'tapete', name: 'Tapete', kind: 'sea', scape: 'tapete', ready: false },
+  { id: 'nemus', name: 'Nemus', kind: 'sea', scape: 'nemus', ready: true },
+  { id: 'conca', name: 'Conca', kind: 'sea', scape: 'conca', ready: true },
+  { id: 'copia', name: 'Copia', kind: 'sea', scape: 'copia', ready: true },
+  { id: 'turres', name: 'Turres', kind: 'sea', scape: 'turres', ready: true },
+  { id: 'aurea', name: 'Aurea', kind: 'sea', scape: 'aurea', ready: true },
+  { id: 'tapete', name: 'Tapete', kind: 'sea', scape: 'tapete', ready: true },
 ] as const satisfies readonly (Entry & { ready: boolean })[];
 export type TankId = (typeof collection)[number]['id'];
 
