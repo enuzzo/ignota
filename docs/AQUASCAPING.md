@@ -120,7 +120,7 @@ A marine tank starts from a real place, and its structure must name that place i
 | Mangrove | arching roots that come through the surface and stop short of the floor [8, 9, 10] | banggai, copper, mandarin |
 | Kelp forest | holdfast, stipe, floats, a golden roof [12, 13, 14] | none: it needs its own species |
 | Cave | a dark frame round a bright door, orange cup corals in the shade [15, 16] | anthias, cleaner, fire at the mouth |
-| Mediterranean cliff | red gorgonians on a steep dim face [18] | none: it needs its own species |
+| Mediterranean cliff | red gorgonians on a steep dim face [18] | barbier, castagnola, julis (drawn for Gorgonia) |
 | Garden eel slope | a bare plane, thin curves all bending into the current [21] | goby, fairy, regal, cleaner, and the eels |
 
 - 40 to 50 percent of the sand stays bare [hobby: 22]. Half the water or more stays open [hobby: 23, 24].
@@ -139,7 +139,7 @@ An Ignota tank obeys every rule above, more strictly, because nothing in it is f
 - No animal that is plainly a real one.
 - Its light has a reason and a place it comes from.
 
-## The nine tanks of today, judged
+## The first nine tanks, judged
 
 Seen on the live site on 22 December 2026, front view, 1280 x 640, noon light, each with its own community.
 

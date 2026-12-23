@@ -71,6 +71,9 @@ Owner, 2026-12-22: once the round above is done, look for other freshwater aquar
 understand their rules of composition and recreate them. About ten freshwater tanks, four or five marine ones, and as
 many Ignota tanks as we like, now that the invented species can live there. Today there are three, one and five.
 
+State, 2026-12-23: eleven chosen tanks are live, eight freshwater and three marine, so there are eleven, four and five.
+The eleven Ignota sketches wait for the owner's answer. How a tank is made: [AQUARIUM.md](AQUARIUM.md), "The collection".
+
 Order: the round above, then this one, then the explainer page.
 
 1. **Rules before tanks.** Study aquascaping from its sources and from many photographs, and write
