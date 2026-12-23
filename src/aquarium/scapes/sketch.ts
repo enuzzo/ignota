@@ -45,7 +45,7 @@ const life = kit.settlers.length || kit.swimmers.length ? await inhabit('thalass
 const nature = kit.finish(life?.shade);
 scene.add(nature.group);
 if (life) scene.add(life.garden, life.water);
-const develop = printFrom(life ? [nature.group, life.garden] : [nature.group]);
+const develop = printFrom(life ? [nature.group, life.garden] : [nature.group], !kit.sea);
 for (const [name, value] of Object.entries(sunprint)) if (query.has(name)) value.value = Number(query.get(name));
 const flow = pump(nature, kit.sea);
 const food = feeder(seed, nature.terrain, flow.at);

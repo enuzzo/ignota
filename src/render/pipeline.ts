@@ -351,8 +351,10 @@ const relit = intermediate(Fn(() => {
   const raw = depth.sample(at).r;
   const z = distanceFromDepth(raw);
   const p = viewPosition(at, z);
-  const world = eyeWorld.mul(vec4(p, 1)).xyz.toVar();
-  const n = eyeWorld.mul(vec4(facingAt(at, p), 0)).xyz.toVar();
+  // The page counts rows from the top, the world from below: `viewPosition` is a mirror image.
+  const upright = vec3(1, -1, 1);
+  const world = eyeWorld.mul(vec4(p.mul(upright), 1)).xyz.toVar();
+  const n = eyeWorld.mul(vec4(facingAt(at, p).mul(upright), 0)).xyz.toVar();
   return vec4(select(raw.lessThan(0.9999), again!(world, n), vec3(1)), z);
 })()) as N;
 const relitSoft = (at: N): N => {

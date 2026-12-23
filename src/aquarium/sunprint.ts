@@ -64,7 +64,7 @@ const footprint = vec2(1 / WIDE, 1 / DEEP);
 export const beam = (p: N): N => smoothstep(-0.02, 0.05, p.y.sub(heightAt(onPlate(p))).add(0.05));
 
 /** Settings a study page can move. */
-export const sunprint = { shade: uniform(0.36), sun: uniform(1.7), bounce: uniform(0.6), leaf: uniform(0.62), caustic: uniform(0.7), on: uniform(1) };
+export const sunprint = { shade: uniform(0.36), sun: uniform(1.7), bounce: uniform(0.6), leaf: uniform(0.62), caustic: uniform(0.7), roof: uniform(1.55), blue: uniform(0), on: uniform(1) };
 
 function factor(p: N, n: N): N {
   const pixel = (screenCoordinate as N).xy;
@@ -111,7 +111,9 @@ function factor(p: N, n: N): N {
   const bounce = mix(vec3(1), near.div(strength.max(0.04)).min(2.2), (sunprint.bounce as N).mul(smoothstep(0.02, 0.3, strength)).mul(above.mul(-1.3).exp()));
   const open = canopy(p).toVar();
   // The bodies already dim under a roof of leaves: there the edge of a shadow has less left to take.
-  const floor = mix((sunprint.shade as N).mul(1.55), sunprint.shade, smoothstep(0.1, 0.75, open));
+  const floor: N = mix((sunprint.shade as N).mul(sunprint.roof), sunprint.shade, smoothstep(0.1, 0.75, open))
+    // In the sea a shadow is lit by the water around it: it turns blue, it does not turn black.
+    .mul(mix(vec3(1), vec3(0.62, 1.02, 1.6), sunprint.blue));
   const net = irradiance(p).sub(1).mul(sunprint.caustic).mul(n.y.max(0).mul(0.8).add(0.2)).add(1).max(0.4);
   const direct = vec3(lit).add(through.mul(float(1).sub(lit)));
   return bounce.mul(floor).add(direct.mul(net.mul(sunprint.sun).sub(floor).max(0)));
@@ -119,7 +121,12 @@ function factor(p: N, n: N): N {
 
 let taken = 0, last: Tier | undefined;
 /** Hands the picture to the darkroom. Call before the first frame. */
-export function printFrom(sitters: Object3D[]) {
+export function printFrom(sitters: Object3D[], fresh: boolean) {
+  // Plants stand in the open. A reef lives under its own roofs, and needs more light from below them.
+  sunprint.sun.value = fresh ? 1.4 : 1.6;
+  sunprint.shade.value = fresh ? 0.3 : 0.5;
+  sunprint.roof.value = fresh ? 1.55 : 2.6;
+  sunprint.blue.value = fresh ? 0 : 0.7;
   relight((p, n) => mix(vec3(1), factor(p, n), inside(p).mul(sunprint.on)));
   /** Takes the photograph again when it is due: the leaves lean with the current, slowly. */
   return (tier: Tier, due = false) => {

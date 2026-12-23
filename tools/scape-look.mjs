@@ -24,8 +24,8 @@ const lock = '/tmp/ignota-bench.lock';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let held = false;
 const release = () => { if (held) { held = false; try { rmdirSync(lock); } catch {} } };
-for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => { release(); process.exit(1); });
-for (let i = 0; i < 24000 && !held; i++) { try { mkdirSync(lock); held = true; } catch { await wait(150); } }
+for (const s of ['SIGINT', 'SIGTERM', 'SIGALRM', 'SIGHUP']) process.on(s, () => { release(); process.exit(1); });
+for (let i = 0; i < 90000 && !held; i++) { try { mkdirSync(lock); held = true; } catch { await wait(20); } }
 if (!held) { console.log('busy'); await server?.close(); process.exit(9); }
 const start = Date.now();
 const own = chromium.executablePath(), cache = join(homedir(), 'Library/Caches/ms-playwright');

@@ -114,7 +114,7 @@ export async function aquarium() {
   const bed = open ? floor() : undefined;
   if (bed) scene.add(bed);
   if (!open && !own) scene.add(filtration(fresh, !alien && (layout === 'iwagumi' || layout === 'ryuboku')));
-  const develop = printFrom([nature?.group, stone, reef, life?.garden, bed].filter((o) => !!o));
+  const develop = printFrom([nature?.group, stone, reef, life?.garden, bed].filter((o) => !!o), fresh);
   built('habitat');
   const colonies: BufferGeometry[] = [...(life?.shade ?? [])];
   if (reef) for (const o of reef.children) {
