@@ -249,7 +249,7 @@ export function decide(f: Mind, s: Pod, all: Mind[], time: number, seed: number,
   const reach = roomOf(f, s);
   const settled = m.mode === 'hop' || m.mode === 'cling' ? REST : HOVER;
   // Those who live on the bed measure on the bed.
-  const ground = settled === REST, pause = m.pause ?? 1;
+  const ground = f.zone === 'bottom' || f.zone === 'graze', pause = m.pause ?? 1;
   const away = ground ? Math.hypot(p.x - home.x, p.z - home.z) : p.distanceTo(home);
   f.nod = f.back = 0;
   f.mark = -1;

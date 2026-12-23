@@ -37,6 +37,25 @@ export function mouthOf(f: { position: Vector3; length: number; yaw: number; pit
   return out.set(f.position.x + r * c * cos(f.yaw), f.position.y + r * sin(f.pitch), f.position.z - r * c * sin(f.yaw));
 }
 
+// Over the ground from here to there: gentle slopes only, and room for the body where the crumb lies.
+function reachable(f: Eater, q: Vector3, bed: Bed) {
+  const p = f.position, L = f.length, x = q.x - p.x, z = q.z - p.z;
+  const way = sqrt(x * x + z * z), steps = max(2, Math.ceil(way / 0.16)), stride = way / steps;
+  let floor = bed(p.x, p.z);
+  for (let i = 1; i <= steps; i++) {
+    const X = p.x + (x * i) / steps, Z = p.z + (z * i) / steps, next = bed(X, Z);
+    if (next - floor > 0.06 + 0.8 * stride) return false;
+    // A stone on either hand would catch the flank.
+    const sx = (0.3 * L * z) / (way + 0.001), sz = (0.3 * L * x) / (way + 0.001);
+    if (max(bed(X + sx, Z - sz), bed(X - sx, Z + sz)) > next + 0.2 * L + 0.08) return false;
+    floor = next;
+  }
+  // Room for the head where the crumb lies.
+  const r = 0.3 * L + 0.08, top = q.y + 0.2 * L + 0.05 + 0.4 * r;
+  for (let i = 0; i < 8; i++) if (bed(q.x + r * cos((i * PI) / 4), q.z + r * sin((i * PI) / 4)) > top) return false;
+  return true;
+}
+
 // May this fish want this flake, seen from where it can go?
 function within(f: Eater, m: Flake, bed: Bed, front: Bed, home?: Vector3) {
   if (m.state === SWALLOWED || m.state === FALLING) return false;
@@ -48,7 +67,8 @@ function within(f: Eater, m: Flake, bed: Bed, front: Bed, home?: Vector3) {
   // What has almost reached the bed is left to those who live there.
   else if (tether(f) === Infinity && q.y < bed(q.x, q.z) + 0.8) return false;
   if (home && q.distanceTo(home) > tether(f)) return false;
-  return q.z > front(q.x, q.y) + 0.1;
+  // Seen from the glass, most crumbs lie behind some ridge of sand. Bottom fish ask the ground instead.
+  return low(f) ? reachable(f, q, bed) : q.z > front(q.x, q.y) + 0.1;
 }
 
 /** A fish sees another one feed. */
@@ -170,7 +190,7 @@ export function hunt(f: Eater, food: Food, wish: Vector3, time: number, dt: numb
     wish.set(0, -0.1 * L, 0);
     return f.back <= 0;
   }
-  if (!m || m.state === SWALLOWED || time - f.tried > (f.manner.mode === 'disc' ? 6.5 : 4.2) || (low(f) && m.state !== SETTLED) || (f.zone === 'surface' && m.position.y < 1.9)) {
+  if (!m || m.state === SWALLOWED || time - f.tried > (low(f) ? 7 : f.manner.mode === 'disc' ? 6.5 : 4.2) || (low(f) && m.state !== SETTLED) || (f.zone === 'surface' && m.position.y < 1.9)) {
     drop(f);
     f.nod *= 0.5;
     return true;

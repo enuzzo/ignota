@@ -1063,3 +1063,7 @@ archive checksum. Any scan failure or finding stops the deployment.
 - 2026-12-23: the pacer does not judge a tank while its shaders are being built. Every frame is late then, and a capable phone with a
   slow first visit opened at the low tier and 0.6 of the pixels, then took more than ten seconds to climb. It now opens at high; a
   phone that is really too weak goes down to low in about three seconds. Loading takes as long as before.
+- 2026-12-23: bottom fish go in among the stones for a crumb. The wall that keeps fish out of the rock stands at z 1.4 to 2 near
+  the bed, while food settles at z 0.4 to 1.7, so nearly every crumb lay where they could not go. For food they follow the height
+  of the ground instead, if the way has no steep step, and a steep stone turns them aside. Whoever lives on the bed also measures
+  the distance home along the bed, or a fish that does not hop never pecks.

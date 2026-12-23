@@ -31,7 +31,7 @@ No measurement of sinking flakes was found (salmon pellets settle at 5.6 to 13.9
 | surface (hatchetfish, killifish) | the film and just below it |
 | open water, hovering | what floats or falls, but not the last 8 cm above the bed |
 | clownfish, fire goby, gramma | the same, within 32 to 35 cm of home |
-| bottom (cory, loaches, dwarf cichlid, yellow goby) | only what has settled, nose down |
+| bottom (cory, loaches, dwarf cichlid, yellow goby, ornate wrasse, threadfin snapper) | only what has settled, nose down. For it they go in among the stones, over gentle slopes with room for the body, and come out again slowly |
 | grazers, mandarin | three in ten bother |
 
 At most 140 flakes exist. A new pinch replaces the oldest leftovers, and settled flakes fade after 16 to 21 seconds. The simulated clock of the food stops when there is none, and a tank nobody feeds moves exactly as before.
