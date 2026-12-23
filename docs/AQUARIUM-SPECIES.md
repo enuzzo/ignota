@@ -68,7 +68,7 @@ The transverse and longitudinal sections in [The Zebrafish, figures 2.1A and 2.1
 | Pseudanthias bartlettorum | `bartlett` | Lilac below, golden back, lyre tail | Cloud above the coral |
 | Zoramia leptacantha | `threadfin` | Glassy, electric blue eye, orange and violet lines, one dorsal thread | Hovers in a close cloud over branches |
 | Pseudanthias rubrizonatus, male | `redbar` | Rose, one blood red bar | Cloud, hovers |
-| Symphorichthys spilurus, subadult | `snapper` | White with light blue lines, steep forehead, narrow fins far back with free threads, black saddle on the tail base | Large and slow, threads trail |
+| Symphorichthys spilurus, subadult | `snapper` | White with light blue lines, steep forehead, narrow fins far back with free threads, black saddle on the tail base | Large and slow, just over the sand, threads trail |
 
 ## Specimen plates
 

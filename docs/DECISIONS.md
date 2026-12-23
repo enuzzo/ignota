@@ -1095,3 +1095,5 @@ archive checksum. Any scan failure or finding stops the deployment.
 - 2026-12-23: three marks of a plate, all off by default, so no fish already approved changes: `neon` (blue marks return more light
   than pigment: `femina`, `threadfin`), `clear` (flesh that lets the tank show through, painted into the coverage of the relief) and
   `dense` (black fins that no light crosses: at 98.5 % a white coral still showed behind them).
+- 2026-12-23: `snapper` and `leopard` live on the bottom now, as the owner asked for the first and as both do in life. They eat only
+  what has settled, so not at every meal: in three simulated feedings of 104 fish they took 5 crumbs of 273.
