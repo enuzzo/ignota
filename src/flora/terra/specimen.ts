@@ -38,6 +38,8 @@ export interface Species {
    * how far to each side they need. What stands there can be stepped on; the rest is kept out of it.
    */
   way?: { points: Vector3[]; wide: number };
+  /** Share of the place's dew it carries, 1 if not given: whoever walks shakes it off. */
+  dew?: number;
   /** Animals: writes the bones for time t. The ground they stand on is `groundAt` (footing.ts). */
   animate?(t: number, dt: number): void;
   /** Animals: the live state of the legs, for tools/gait-check.mjs. */
@@ -68,7 +70,7 @@ export function buildSpecimen(genome: Genome, family: LandFamily, builder: Build
   }
   // Sized against the specimen itself: a small sundew and a tall crozier carry the same fine down.
   const span = new Box3().setFromPoints(rest.outline).getSize(new Vector3()).length() / 2;
-  const geometry = rest.join(closed).dress(seed.u('dew'), place.dew ?? 0, span / 1.2).geometry();
+  const geometry = rest.join(closed).dress(seed.u('dew'), (place.dew ?? 0) * (species.dew ?? 1), span / 1.2).geometry();
   const mesh = new Mesh(geometry, livingMaterial(!!species.animate));
   mesh.frustumCulled = false;
   mesh.castShadow = true;
