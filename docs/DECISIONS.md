@@ -1022,3 +1022,13 @@ archive checksum. Any scan failure or finding stops the deployment.
   every line is what was chosen.
   On land the lines are spent on the depth of the animal alone, or the ground takes them all. The name's typeface
   arrives after the drawing and moves the animal: `follow` in `genesis.ts` moves the drawing with it.
+
+### 2026-12-23 | Eleven fish for the masters' reefs
+
+- The owner chose six real tanks to rebuild. They ask for thirty species we lack; we make the eleven that make those tanks
+  recognisable: the schools (threadfin cardinalfish, Bartlett's and red-bar anthias) and the signature fish (gem and powder blue
+  tangs, conspicuous and goldflake angelfish, wrought iron butterflyfish, feminine and leopard wrasses, majestic snapper).
+  Single rare fish that nobody would tell apart at tank distance are left out. Tryc's tank needs none.
+- `specimen.py` no longer takes the sliver of backdrop that a steep forehead leaves between two stations for skin: on the
+  snapper it showed as a purple patch above the mouth.
+- They are on the shelf, not in any community: the tanks that need them name them.
