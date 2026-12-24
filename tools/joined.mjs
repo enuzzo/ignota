@@ -173,10 +173,12 @@ function look(creature, genome, plan, move, { Behaviour, Vector3 }) {
   const joints = new Joints(index, shellOf, size), tests = { shells: all.length, organs: 0 };
   const loose = new Map(), thin = new Map();
   const kinds = plan ? (plan.tissue ? 'tissue' : plan.family === 'pisces' ? 'fish' : plan.family === 'curler' ? 'curler' : 'body') : undefined;
-  const report = (key, part, share, gap, of, when, n = 1) => {
+  const report = (key, part, share, gap, of, when, n = 1, ring) => {
     let l = loose.get(key); if (!l) loose.set(key, (l = { part, n: 0, of, px: 0, share: 0, at: new Set(), now: 0, look: -1 }));
     l.at.add(when); if (l.look !== looks) { l.look = looks; l.now = 0; } l.now += n; l.n = Math.min(Math.max(l.n, l.now), of);
-    if (gap * px > l.px) { l.px = gap * px; l.share = share; }
+    if (gap * px > l.px) { l.px = gap * px; l.share = share; if (ring) l.where = [0, 1, 2].map((k) => +rest[ring.from * 3 + k].toFixed(3)); }
+    // Which stems of a thicket, or hairs of a fringe: their numbers, in the order the plan asked for them.
+    if (ring && of > 1 && (l.stems ??= []).length < 12) { const k = Math.floor(ring.row / (parts[ring.part]?.run ?? 1)); if (!l.stems.includes(k)) l.stems.push(k); }
   };
   const label = (k) => { const p = parts[k]; return p ? `part ${k} (${p.run ? `stems of ${p.run}` : p.rows} x ${p.sides}${p.sliver ? ' slivers' : ''})` : 'skin'; };
 
@@ -192,9 +194,11 @@ function look(creature, genome, plan, move, { Behaviour, Vector3 }) {
       seek(s);
     }
     function seek(s) {
-      for (const r of ends(s)) { const seat = joints.seated(now, r, s.id); if (!seat) continue; s.seat = r; for (const o of seat.on) tie(s.id, o); if (when === 'at rest') s.neck = seat.wide; return; }
+      for (const r of ends(s)) { const seat = joints.seated(now, r, s.id); if (!seat) continue; s.seat = r; for (const o of seat.on) tie(s.id, o); if (when === 'at rest') s.neck = neck(s, r, seat.wide); return; }
       const sides = joints.seam(now, s, s.side); if (sides) { s.side = sides.side; for (const o of sides.on) tie(s.id, o); }
     }
+    /** How thick the join is: the widest ring of that end that sits in the other skin. The first one is the tip of a round foot. */
+    function neck(s, r, wide) { for (const o of ends(s)) if (o !== r && Math.abs(o.row - r.row) < 9) wide = Math.max(wide, joints.seated(now, o, s.id)?.wide ?? 0); return wide; }
     const weight = new Map(); for (const s of all) weight.set(top(s.id), (weight.get(top(s.id)) ?? 0) + s.area);
     let main = [...weight].sort((a, c) => c[1] - a[1])[0][0];
     // A large part may hang from a small one: a bell that sits on the end of its stalk. Ask the other way round.
@@ -220,7 +224,7 @@ function look(creature, genome, plan, move, { Behaviour, Vector3 }) {
       for (const [, r] of close.slice(0, 3)) { const q = joints.stand(now, r, stands); if (q.gap < best.gap) best = q; }
       const t = top(s.id), old = pieces.get(t); if (!old || best.gap < old.best.gap) pieces.set(t, { s, best });
     }
-    for (const { s, best } of pieces.values()) report(`${s.part}`, label(s.part), best.gap / Math.max(best.wide, 1e-9), best.gap, all.filter((o) => o.part === s.part).length, when, Math.ceil(many.get(s.part) / 40));
+    for (const { s, best } of pieces.values()) report(`${s.part}`, label(s.part), best.gap / Math.max(best.wide, 1e-9), best.gap, all.filter((o) => o.part === s.part).length, when, Math.ceil(many.get(s.part) / 40), s.rings[0]);
     return stands;
   };
   const organs = (coat, roots, stands, when) => {
@@ -426,7 +430,8 @@ class Joints {
     for (let R = Math.max(from, this.h * 0.5); ; R *= 2.5) {
       let best = Infinity;
       for (const { d, side } of this.around(x, y, z, R, -1, -1, stands).values()) if (d < Math.abs(best)) best = side < 0 ? -d : d;
-      if (best < Infinity) return best;
+      // Outside the nearest skin it may still lie inside another one: an eye in its cup, with the edge of a scale beside it.
+      if (best < Infinity) return best > 0 && this.within(x, y, z, -1).some((s) => !stands || stands[s]) ? -best : best;
       if (R > this.size * 2) return this.size;
     }
   }

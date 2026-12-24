@@ -83,7 +83,7 @@ export function turned(o: Omit<SkinSpec, 'at' | 'core' | 'thick' | 'balls'> & {
 }
 
 /** An eye set on a bulb of its own. The ring that draws it (a bead of tone 4) goes in `rings`. */
-export function eye(rings: Ring[], index: number, at: Vector3, out: Vector3, r: number, o: { g?: number; lid?: number; stalk?: number; paint?: PaintFn } = {}): Part {
+export function eye(rings: Ring[], index: number, at: Vector3, out: Vector3, r: number, o: { g?: number; lid?: number; stalk?: number; /** The body it sits on: it draws in with that. */ on?: Part; paint?: PaintFn } = {}): Part {
   const n = out.clone().normalize(), stalk = o.stalk ?? 1;
   const part = turned({
     base: at.clone().addScaledVector(n, -r * 0.5), axis: n, rows: 14, sides: 16, g: o.g, thick: r,
@@ -105,6 +105,7 @@ export function eye(rings: Ring[], index: number, at: Vector3, out: Vector3, r: 
     if (u === 1) { s.px = seat.x; s.py = seat.y; s.pz = seat.z; s.nx = n.x; s.ny = n.y; s.nz = n.z; }
     return s;
   };
+  if (o.on) { const s = newSample(), at0 = nearest(o.on, at); o.on.site!(at0.u, at0.a, s); drawn(part, new Vector3(s.cx, s.cy, s.cz)); }
   return part;
 }
 
@@ -238,7 +239,7 @@ function socket({ host, u, a }: Place) {
   const low = host.run ? (k0 * host.run + 1) / R0 : 0, high = host.run ? ((k0 + 1) * host.run - 2) / R0 : 1;
   site(u, a, here);
   return {
-    o, n, thick: s.r,
+    o, n, thick: s.r, placed: !!host.ownG,
     /**
      * From the root to the middle of the host. A skin draws towards the middle of its body when the animal is touched or
      * beats: what stands on it is carried along whole, or it would be left standing in the water while its root goes.
@@ -461,6 +462,13 @@ export function thicket(stems: Stem[], o: {
       }
     },
   });
+  // Strokes run along a body by the place `g` of each point: the foot lies at that of the skin under it.
+  const own = part.site!;
+  if (B && part.ownG) part.site = (u, a, s) => {
+    own(u, a, s);
+    const i = row(u), k = Math.floor(i / m), j = i % m;
+    if (j > 0 && j <= B && sockets[k]?.placed) s.g = lerp(foot(k, a).core.g, s.g, (j - 1) / B);
+  };
   RUNS.add(part);
   part.run = m; part.born = B > 0;
   part.along = (k, q) => { let j = 1; while (j <= o.rows && place(j) < q) j++; return (k * m + B + j) / R; };
@@ -523,7 +531,7 @@ export function grafted(part: Part, on: Place, o: { rings?: number; flare?: numb
     site!(own(u), a, s);
     s.cx += root.haul[0]; s.cy += root.haul[1]; s.cz += root.haul[2];
     const k = share(u); if (k < 0.002) return;
-    if (u < c) { const there = foot(0, a).core, w = 1 - u / c; s.cx = lerp(s.cx, there.cx, w); s.cy = lerp(s.cy, there.cy, w); s.cz = lerp(s.cz, there.cz, w); }
+    if (u < c) { const there = foot(0, a).core, w = 1 - u / c; s.cx = lerp(s.cx, there.cx, w); s.cy = lerp(s.cy, there.cy, w); s.cz = lerp(s.cz, there.cz, w); if (part.ownG && root.placed) s.g = lerp(s.g, there.g, w); }
     s.r = lerp(s.r, root.thick, k);
   };
   part.sample = (u, a, s) => { sample(own(u), a, s); part.at!(u, a, L); s.px = L[0]; s.py = L[1]; s.pz = L[2]; return s; };

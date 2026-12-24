@@ -64,12 +64,14 @@ function gorgon({ P, U, parts, D, ground }: Make): Made {
   }));
   const spines: Stem[] = [];
   const arm = (from: Vector3, dir: Vector3, L: number, r: number, depth: number, id: number, ph: number) => {
-    const end = depth >= gens, out = V(from.x, 0, from.z).normalize(), pts = [from.clone()], d = dir.clone(), p = from.clone(), steps = end ? 46 : 8, len = end ? L * (1.7 + 0.5 * P.lean) : L, turns = 1.5 + 1.2 * U(2);
+    const end = depth >= gens, out = V(from.x, 0, from.z).normalize(), d = dir.clone(), p = from.clone(), pts = [from.clone().addScaledVector(d, -0.75 * r), from.clone()], steps = end ? 46 : 8, len = end ? L * (1.7 + 0.5 * P.lean) : L, turns = 1.5 + 1.2 * U(2);
     const axis = new Vector3().crossVectors(d, V(0, 1, 0)).normalize().addScaledVector(out, 0.25 * (id % 2 ? 1 : -1)).normalize();
     for (let i = 1; i <= steps; i++) { const t = i / steps; if (end) d.applyAxisAngle(axis, (-turns * TAU * 3 * t * t) / steps); else d.addScaledVector(V(0, 1, 0), 0.03 * rise).normalize(); p.addScaledVector(d, (len / steps) * (end ? 1.25 * (1 - 0.62 * t) : 1)); pts.push(p.clone()); }
     const joints = Math.round(len / (r * 1.7 + 0.012));
+    // A fork is a round knot: the arm ends in one, a little past the place where both branches begin inside it.
+    if (!end) pts.push(p.clone().addScaledVector(d, r * 0.55));
     const part = limb({
-      points: pts, dorsal: V(0, 1, 0), rows: end ? 58 : Math.min(joints * 3, 34), sides: depth < 2 ? 12 : 7, close: end ? 'end' : 'none', balls: end ? 10 : 6, r: (u) => r * (end ? 1 - 0.8 * u : 1 - 0.2 * u) * (end ? 1 : 1 + 0.35 * bump(1 - u, 0.12)),
+      points: pts, dorsal: V(0, 1, 0), rows: end ? 58 : Math.min(joints * 3, 34), sides: depth < 2 ? 12 : 7, close: 'both', balls: end ? 10 : 6, r: (u) => r * (end ? 1 - 0.8 * u : 1 - 0.2 * u) * (end ? 1 : 1 + 0.35 * bump(1 - u, 0.12)),
       form: (u) => 0.9 + 0.22 * Math.abs(Math.sin(u * joints * Math.PI)), paint: (u, a, _s, q) => { const j = Math.abs(Math.sin(u * joints * Math.PI)); q.shell = 1; q.pale = 0.6 * ease(0.7, 1, j) * ease(-0.3, 0.6, Math.cos(a)); q.mark = 0.6 * (1 - ease(0.1, 0.5, j)); q.hollow = 0.45 * (1 - ease(0, 0.4, j)); q.tip = end ? 0.7 * u : 0; if (end) { const m = 0.05 * u; q.fy = m; q.fx = m * out.x; q.fz = m * out.z; q.phase = ph; } },
     });
     parts.push(part);
@@ -85,6 +87,9 @@ function gorgon({ P, U, parts, D, ground }: Make): Made {
   rooted(parts, 0.25, 1.6, 0.7);
   return { soft: 'mantle', hard: 'stereom', scale: 0.4, hardScale: 0.22, print: 0.08, stain: 0.5, relief: 1, rate: 0.6 };
 }
+
+/** Where the stone falls away under a member of the bunch it stands further in. */
+const standing = (ground: Make['ground']) => (x: number, z: number) => { for (let i = 0; i < 12 && ground(x, z) < -0.25; i++) { x *= 0.8; z *= 0.8; } return V(x, ground(x, z), z); };
 
 function glass({ P, U, parts, D }: Make): Made {
   // Euplectella: strands along, strands round, strands both ways across, a sieve over the mouth
@@ -106,7 +111,7 @@ function glass({ P, U, parts, D }: Make): Made {
   for (let i = 0; i < 9; i++) strand((s) => top(Math.abs(1 - 2 * s), (i / 9) * Math.PI + (s > 0.5 ? Math.PI : 0)), 16, t, (_u, p) => { p.pale = 0.9; });
   for (const r of [0.28, 0.52, 0.76]) strand((s) => top(r, s * TAU), 28, t, (_u, p) => { p.pale = 0.9; });
   // The beard that holds it in the mud.
-  const beard: Stem[] = []; for (let i = 0; i < 70; i++) { const a = U(20, i) * TAU, b = at(0.03 + 0.06 * U(21, i), a), o = V(Math.cos(a), 0, Math.sin(a)); beard.push({ from: b, via: b.clone().addScaledVector(o, 0.1).add(V(0, -0.02, 0)), to: b.clone().addScaledVector(o, 0.14 + 0.16 * U(22, i)).add(V(0, -0.24, 0)), r: 0.006 }); }
+  const beard: Stem[] = []; for (let i = 0; i < 70; i++) { const a = (Math.round(U(20, i) * long) / long) * TAU, b = at(0.03 + 0.06 * U(21, i), a), o = V(Math.cos(a), 0, Math.sin(a)); beard.push({ from: b, via: b.clone().addScaledVector(o, 0.1).add(V(0, -0.02, 0)), to: b.clone().addScaledVector(o, 0.14 + 0.16 * U(22, i)).add(V(0, -0.24, 0)), r: 0.006 }); }
   parts.push(thicket(beard, { rows: 4, sides: 4, r: () => 1, paint: (_q, _a, _k, p) => { p.shell = 1; p.pale = 0.9; } }));
   rooted(parts, 0.2, H, 0.35);
   return { soft: 'jelly', hard: 'nacre', scale: 0.4, hardScale: 0.2, print: 0, stain: 0.1, nacre: 0.35, relief: 0.5, rate: 0.6 };
@@ -121,9 +126,9 @@ const FLOCKS = new WeakMap<Part, Netter[]>();
 function barnacle({ P, U, parts, D, ground }: Make): Made {
   // Lepas and Pollicipes: a leathery stalk, five porcelain plates with a bright seam, and a hand
   // of feathered legs that opens and grasps.
-  const n = Math.max(Math.round((6 + 5 * P.count) * D), 1), pol = U(2) < 0.4, big = 0.36 + 0.14 * P.size, legs: Cirrus[] = [], hairs: Cirrus[] = [], flock: Netter[] = [], hands: { head: Vector3; up: Vector3; side: Vector3; front: Vector3; s: number; h: number; i: number }[] = [], free = (y: number) => 0.6 * clamp01((y - 0.15) / 1.6) ** 0.8;
+  const n = Math.max(Math.round((6 + 5 * P.count) * D), 1), foot = standing(ground), pol = U(2) < 0.4, big = 0.36 + 0.14 * P.size, legs: Cirrus[] = [], hairs: Cirrus[] = [], flock: Netter[] = [], hands: { head: Vector3; up: Vector3; side: Vector3; front: Vector3; s: number; h: number; i: number }[] = [], free = (y: number) => 0.6 * clamp01((y - 0.15) / 1.6) ** 0.8;
   for (let i = 0; i < n; i++) {
-    const a = i * 2.399 + U(3) * TAU, k = Math.sqrt((i + 0.2) / n), out = V(Math.cos(a), 0, Math.sin(a) * 0.8), s = big * (i ? 0.62 + 0.42 * U(10, i) : 1.08), l = (0.55 + 0.95 * P.tall) * (pol ? 0.55 : 1) * (0.7 + 0.5 * U(11, i)), b = V(out.x * 0.3 * k, ground(out.x * 0.3 * k, out.z * 0.3 * k) - 0.05, out.z * 0.3 * k), dir = out.clone().multiplyScalar(0.75 * k).add(V(0, 1, 0)).normalize();
+    const a = i * 2.399 + U(3) * TAU, k = Math.sqrt((i + 0.2) / n), out = V(Math.cos(a), 0, Math.sin(a) * 0.8), s = big * (i ? 0.62 + 0.42 * U(10, i) : 1.08), l = (0.55 + 0.95 * P.tall) * (pol ? 0.55 : 1) * (0.7 + 0.5 * U(11, i)), b = foot(out.x * 0.3 * k, out.z * 0.3 * k).add(V(0, -0.05, 0)), dir = out.clone().multiplyScalar(0.75 * k).add(V(0, 1, 0)).normalize();
     const mid = b.clone().addScaledVector(dir, l * 0.55).add(V(0.08 * Math.sin(i * 3), 0, 0.08 * Math.cos(i * 2))), head = b.clone().addScaledVector(dir, l).addScaledVector(out, 0.1 * k);
     parts.push(limb({ points: curve([b, mid, head]), rows: 48, sides: 14, close: 'none', r: (u) => s * lerp(0.22, 0.3, u) * (1 + 0.12 * Math.sin(u * 5 + i)), form: (u, q) => 1 + 0.05 * Math.sin(u * 95) * (0.6 + 0.4 * Math.sin(q * 3 + u * 20)), paint: (u, q, _s, p) => { p.mark = 0.5 + 0.35 * Math.sin(u * 95 + Math.sin(q * 5)); p.hollow = 0.25; p.tip = 0.55 * ease(0.9, 1, u); } }));
     parts[parts.length - 1].tag = ['stalk', i, 0];
@@ -195,22 +200,22 @@ function net({ P, U, parts, D, ground }: Make): Made {
 function squirt({ P, U, parts, D, ground }: Make): Made {
   // Clavelina: clear bottles in a bunch, each with its two spouts, a pharynx like a woven basket,
   // white rings round the throat, and the gut and heart below.
-  const n = Math.max(Math.round((9 + 9 * P.count) * D), 2), H = 0.85 + 0.55 * P.tall, wide = 0.15 + 0.07 * P.flare, inner: Part[] = [], outer: Part[] = [], rings = 2 + Math.floor(3 * U(2));
+  const n = Math.max(Math.round((9 + 9 * P.count) * D), 2), foot = standing(ground), H = 0.85 + 0.55 * P.tall, wide = 0.15 + 0.07 * P.flare, inner: Part[] = [], outer: Part[] = [], rings = 2 + Math.floor(3 * U(2));
   for (let i = 0; i < n; i++) {
-    const a = i * 2.399 + U(3), k = Math.sqrt((i + 0.3) / n), o = V(Math.cos(a), 0, Math.sin(a) * 0.85), h = H * (1.15 - 0.45 * k) * (0.8 + 0.35 * U(10, i)), r = wide * (0.8 + 0.4 * U(11, i)), b = V(o.x * 0.4 * k, ground(o.x * 0.4 * k, o.z * 0.4 * k) - 0.03, o.z * 0.4 * k), d = o.clone().multiplyScalar(0.62 * k).add(V(0, 1, 0)).normalize(), nod = i * 1.3;
+    const a = i * 2.399 + U(3), k = Math.sqrt((i + 0.3) / n), o = V(Math.cos(a), 0, Math.sin(a) * 0.85), h = H * (1.15 - 0.45 * k) * (0.8 + 0.35 * U(10, i)), r = wide * (0.8 + 0.4 * U(11, i)), b = foot(o.x * 0.4 * k, o.z * 0.4 * k).add(V(0, -0.03 - 0.3 * r, 0)), d = o.clone().multiplyScalar(0.62 * k).add(V(0, 1, 0)).normalize(), nod = i * 1.3;
     const face = V(Math.sin(nod), 0, Math.cos(nod)), prof = (u: number) => 0.42 + 0.62 * ease(0.08, 0.5, u) - 0.14 * ease(0.75, 1, u), move = (h2: number, p: import('../parts').Paint) => { p.fx = 0.02 * h2; p.fz = 0.015 * h2; p.phase = nod; };
     inner.push(turned({ base: b.clone().addScaledVector(d, h * 0.4), axis: d, dorsal: face, rows: 30, sides: 24, ring: (u, q, w) => { w[0] = r * 0.72 * Math.sin(Math.PI * clamp01(0.06 + 0.88 * u)) ** 0.5 * (1 + 0.05 * Math.cos(12 * q)); w[1] = h * 0.53 * u; }, paint: (u, q, _s, p) => { const weave = Math.max(ease(0.5, 0.9, Math.cos(12 * q)), ease(0.5, 0.9, Math.cos(u * TAU * 7))); p.mark = 0.95 * weave; p.thin = 0.75; p.tip = 0.35 * (1 - weave); p.pale = 0.6 * bump(q > Math.PI ? turnTo(q, TAU) : q, 0.14) ; p.tip = Math.max(p.tip, 0.6 * bump(u - 1, 0.1)); move(0.4 + 0.5 * u, p); } }));
     inner.push(limb({ points: curve([V(0, 0.42, 0.25), V(0.3, 0.3, -0.2), V(-0.2, 0.2, 0), V(0.15, 0.12, 0.2), V(0, 0.34, -0.3)].map((v) => b.clone().addScaledVector(d, v.y * h).add(V(v.x * r, 0, v.z * r)))), rows: 34, sides: 9, selfRoom: true, r: (u) => r * (0.19 + 0.1 * bump(u - 0.45, 0.2)), paint: (u, _a, _s, p) => { p.deep = 0.5; p.mark = 0.2; p.tip = 0.9 * bump(u - 0.5, 0.22); move(0.25, p); } }));
     outer.push(turned({
       base: b, axis: d, dorsal: face, rows: 46, sides: 26,
-      ring: (u, q, w) => { const t = Math.min(u / 0.82, 1), in1 = clamp01((u - 0.82) / 0.18), neck = ease(0.86, 1, t); w[0] = r * prof(t) * (1 - 0.42 * neck + 0.14 * bump(t - 1, 0.03)) * (1 - 0.3 * in1); w[1] = h * (0.94 * t + 0.1 * neck - 0.1 * in1) + 0.02 * h * Math.cos(q) * neck; },
+      ring: (u, q, w) => { const t = Math.min(u / 0.82, 1), in1 = clamp01((u - 0.82) / 0.18), neck = ease(0.86, 1, t); w[0] = r * (prof(t) + 0.3 * (1 - ease(0, 0.12, t))) * (1 - 0.42 * neck + 0.14 * bump(t - 1, 0.03)) * (1 - 0.3 * in1); w[1] = h * (0.94 * t + 0.1 * neck - 0.1 * in1) + 0.02 * h * Math.cos(q) * neck; },
       paint: (u, q, _s, p) => { let ring = 0; for (let j = 0; j < rings; j++) ring = Math.max(ring, bump(u - 0.68 - 0.055 * j, 0.012)); p.thin = 0.95; p.pale = 0.9 * Math.max(ring, bump(u - 0.82, 0.02), 0.6 * bump(q > Math.PI ? turnTo(q, TAU) : q, 0.07) * ease(0.3, 0.45, u) * (1 - ease(0.6, 0.66, u))); p.mark = 0.35 * (1 - ease(0, 0.2, u)); p.glow = 0.05 * ring; move(u, p); },
     }));
     const sf = b.clone().addScaledVector(d, h * 0.8).addScaledVector(face, r * 0.62), sd = face.clone().addScaledVector(d, 1.1).normalize();
     outer.push(turned({ base: sf, axis: sd, rows: 16, sides: 16, ring: (u, _q, w) => { const t = Math.min(u / 0.7, 1), k2 = clamp01((u - 0.7) / 0.3); w[0] = r * (0.42 - 0.12 * t) * (1 - 0.3 * k2); w[1] = r * 0.75 * t - r * 0.4 * k2; }, paint: (u, _q, _s, p) => { p.thin = 0.9; p.pale = 0.9 * bump(u - 0.7, 0.07); move(0.85, p); } }));
+    rooted([...inner.slice(-2), ...outer.slice(-2)], b.y + 0.3 * r + 0.06, 1.5, 0.7);
   }
   parts.push(...inner, ...outer);
-  rooted(parts, 0.15, 1.5, 0.7);
   return { soft: 'jelly', scale: 0.4, print: 0, stain: 0.1, clear: 1.12, relief: 0.4, rate: 0.7 };
 }
 

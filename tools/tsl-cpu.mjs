@@ -90,7 +90,7 @@ export const uniformArray = (array) => ({ array, element: (i) => {
   return new Node(typeof at === 'number' ? parts(array[at]) : ['x', 'y', 'z', 'w'].map((k) => Float64Array.from(at, (row) => array[Math.min(Math.max(Math.trunc(row), 0), array.length - 1)][k])));
 } });
 const make = (n) => (...v) => { const c = v.flatMap(list); return new Node(c.length === 1 ? Array(n).fill(c[0]) : c.length ? c.slice(0, n) : Array(n).fill(0)); };
-export const float = make(1), int = make(1), vec2 = make(2), vec3 = make(3), vec4 = make(4);
+export const float = make(1), int = (v) => each(float(v), Math.trunc), vec2 = make(2), vec3 = make(3), vec4 = make(4);
 export const add = (a, ...b) => float(0).add(a).add(...b), sub = (a, b) => both(a, b, (x, y) => x - y), mul = (a, ...b) => b.reduce((p, q) => both(p, q, (x, y) => x * y), a);
 export const max = (a, ...b) => b.reduce((p, q) => both(p, q, (x, y) => (x > y ? x : y)), a);
 export const min = (a, ...b) => b.reduce((p, q) => both(p, q, (x, y) => (x < y ? x : y)), a);

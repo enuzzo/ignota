@@ -216,7 +216,7 @@ function settlers(U: Draw, many: number, s: number, seat: (i: number) => { p: Ve
  * Sets a foot of radius `r` down on the stones along `n`, and into them until its whole ring is below the skin. Nothing
  * where it does not come to rest: a cluster is wider than the flat it was given, and past an edge there is only water.
  */
-function bed(p: Vector3, n: Vector3, r: number, sd: (p: Vector3) => number): Vector3 | null {
+export function bed(p: Vector3, n: Vector3, r: number, sd: (p: Vector3) => number): Vector3 | null {
   for (let i = 0; i < 6; i++) { const d = sd(p); if (Math.abs(d) < 0.004) break; p.addScaledVector(n, -0.8 * d); }
   if (Math.abs(sd(p)) > 0.012) return null;
   const [x, y] = basis(n), q = new Vector3();

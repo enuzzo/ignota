@@ -3,7 +3,7 @@ import type { Genome } from '../../genome/genome';
 import { unitAt } from '../../genome/hash';
 import { skinPart, sweep } from '../anatomy';
 import { Body, type Part } from '../parts';
-import { BARE, bare, bump, clamp01, curve, dyed, ease, eye, laid, lerp, limb, nearest, sprung, thicket, turned, turnTo, type Dye, type LimbSpec, type Stem } from './kit';
+import { BARE, bare, bump, clamp01, curve, dyed, ease, eye, grafted, laid, lerp, limb, nearest, spot, sprung, thicket, turned, turnTo, type Dye, type LimbSpec, type Place, type Stem } from './kit';
 import { isopod, radiodont } from './crust';
 import { TAU, V } from './shared';
 import { lie, spineOf, trunk, type Made, type Make } from './spine';
@@ -129,7 +129,7 @@ function dancer({ parts, P, U }: Make): Made {
   // Horns, two flaps by the mouth, and six gills like small trees round the vent.
   for (const z of [-1, 1]) {
     horn(parts, mantle, top(-0.74, z * 0.17), Q.put(0.32, 1, z * 0.3).normalize(), Q.back, 0.3 + 0.12 * U(9), 0.044, 9 + Math.round(6 * U(10)), 0.4);
-    const b = skin(0.8, Math.PI - z * 0.2, -1); parts.push(sprung(limb({ points: curve([b, b.clone().add(Q.put(0.12, -0.05, z * 0.04)), b.clone().add(Q.put(0.26, -0.02, z * 0.1)), b.clone().add(Q.put(0.36, 0.05, z * 0.19))], 10), dorsal: Q.up, oval: [0.4, 1], rows: 18, sides: 16, g: 0.4, r: (u) => 0.05 + 0.035 * u, form: (u, a) => 1 + 0.12 * u * Math.cos(9 * a), paint: (u, a, _s, p) => { p.tip = 0.8 * ease(0.8, 1, u); p.thin = 0.4; sweepBack(p, 0.95, Math.PI); void a; } }), mantle));
+    const under: Place = { host: mantle, u: turn + (1 - turn) * (1 - (0.8 / rim) ** (1 / 0.85)), a: Math.PI - z * 0.2 }, b = spot(mantle, under.u, under.a).p; parts.push(grafted(limb({ points: curve([b, b.clone().add(Q.put(0.1, -0.06, z * 0.04)), b.clone().add(Q.put(0.26, -0.03, z * 0.1)), b.clone().add(Q.put(0.36, 0.05, z * 0.19))], 10), dorsal: Q.up, oval: [0.4, 1], rows: 18, sides: 16, g: 0.4, r: (u) => 0.05 + 0.035 * u, form: (u, a) => 1 + 0.12 * u * Math.cos(9 * a), paint: (u, a, _s, p) => { p.tip = 0.8 * ease(0.8, 1, u); p.thin = 0.4; sweepBack(p, lerp(0.8, 0.95, u), Math.PI); void a; } }), under, { flare: 0.6, from: 0.14 }));
   }
   const vent = top(0.52, 0), gl = 0.3 + 0.14 * P.reach;
   for (let j = 0; j < 6; j++) {
@@ -232,7 +232,7 @@ function scaleworm({ parts, rings, P, U }: Make): Made {
   const wh = w(0.02);
   for (const [z, up, len, r] of [[-1, 0, 0.55, 0.05], [1, 0, 0.55, 0.05], [0, 0.6, 0.6, 0.026], [-0.6, 0.5, 0.42, 0.022], [0.6, 0.5, 0.42, 0.022]]) parts.push(sprung(limb({
     points: curve([s.off(0.03, z * 0.45, up), s.off(0.02, z * 0.8, up + 0.2, -len * 0.5), s.off(0.01, z * 1.5, up * 1.4 + 0.1, -len)], 12), rows: 26, sides: 10, g: 0.02, r: (u) => r * (1 - 0.65 * u) * (0.9 + 0.35 * bump(u - 0.75, 0.1)), paint: (u, _a, _s, p) => { p.mark = 0.7 * bump(u - 0.5, 0.15); p.pale = 0.4; p.fy = 0.05 * u * u; p.phase = z * 2; } }), body, { blend: 0.15 }));
-  for (const [q, z] of [[0.045, 0.52], [0.075, 0.62]]) for (const e of [-1, 1]) parts.push(eye(rings, parts.length, s.off(q, e * z, 0.75), s.dir(q, e * 0.7, 0.8, -0.35), wh * 0.16, { g: q, stalk: 0.5 }));
+  for (const [q, z] of [[0.045, 0.52], [0.075, 0.62]]) for (const e of [-1, 1]) parts.push(eye(rings, parts.length, s.off(q, e * z, 0.75), s.dir(q, e * 0.7, 0.8, -0.35), wh * 0.16, { g: q, stalk: 0.5, on: body }));
   return { mode: 'swim', tissue: { soft: 'mantle', hard: U(4) < 0.5 ? 'carapace' : 'nacre', scale: 0.4, hardScale: 0.5, print: 0.2, stain: 0.5, rate: 3.4, nacre: 0.45 + 0.5 * U(5), relief: 0.9 } };
 }
 
@@ -247,7 +247,7 @@ function glassworm({ parts, rings, P, U }: Make): Made {
   parts.push(body);
   const reach = 0.55 + 0.5 * P.reach;
   for (let j = 0; j < n; j++) for (const z of [-1, 1]) {
-    const u = 0.12 + (0.86 * j) / n, f = s.at(u), t = j / n, len = reach * (0.55 + 0.6 * Math.sin(Math.PI * clamp01(0.2 + t * 0.7))) * (1 - 0.75 * ease(0.6, 1, t)), ph = -j * 0.55, r = 0.055 * (1 - 0.6 * t);
+    const u = 0.12 + (0.86 * j) / n, f = s.at(u), t = j / n, len = reach * (0.55 + 0.6 * Math.sin(Math.PI * clamp01(0.2 + t * 0.7))) * (1 - 0.75 * ease(0.6, 1, t)), ph = -j * 0.55, r = Math.min(0.055 * (1 - 0.6 * t), 0.5 * w(u));
     const b = s.off(u, z * 0.7, -0.1), out = f.side.clone().multiplyScalar(z).addScaledVector(f.up, -0.06).addScaledVector(f.t, 0.3).normalize(), m = b.clone().addScaledVector(out, len * 0.58);
     const beat = (k: number, p: import('../parts').Paint) => { const q = len * 0.26 * k * k; p.fx = f.t.x * q; p.fy = f.t.y * q; p.fz = f.t.z * q; p.phase = ph; };
     const foot = sprung(limb({ points: [b, b.clone().lerp(m, 0.5), m], rows: 12, sides: 12, g: u, r: (q) => r * (1.35 - 0.45 * q), oval: [1, 0.75], dorsal: f.up, paint: (q, _a, _s, p) => { p.thin = 0.75; p.mark = 0.35 * bump(q, 0.3); beat(0.6 * q, p); } }), body, { flare: 0.8, blend: 0.4 });
@@ -262,7 +262,7 @@ function glassworm({ parts, rings, P, U }: Make): Made {
   for (const z of [-1, 1]) {
     parts.push(sprung(limb({ points: curve([s.off(0.04, z * 0.4, 0.2), s.off(0.02, z * 2.6, 0.6, -0.1), s.off(0.1, z * 4.6, 1.2, cl * 0.3), s.off(0.2, z * 5.2, 0.2, cl * 0.75)]), rows: 50, sides: 9, g: 0.05, r: (u) => 0.034 * (1 - 0.72 * u) + 0.02 * bump(u, 0.12), paint: (u, _a, _s, p) => { p.thin = 0.5; p.pale = 0.5; p.mark = 0.6 * Math.max(0, Math.sin(u * 60)); p.fy = 0.14 * u * u; p.phase = z * 0.7 - u * 2; } }), body, { blend: 0.1 }));
     parts.push(sprung(limb({ points: curve([s.off(0.02, z * 0.3, 0.5), s.off(0.0, z * 0.9, 1, -0.1), s.off(0, z * 1.9, 1.3, -0.12)]), rows: 20, sides: 10, g: 0.02, r: (u) => 0.05 * (1 - 0.6 * u), paint: (u, _a, _s, p) => { p.thin = 0.5; p.tip = 0.6 * u; } }), body));
-    parts.push(eye(rings, parts.length, s.off(0.055, z * 0.72, 0.5), s.dir(0.05, z, 0.45, -0.3), w(0.05) * 0.24, { g: 0.05, stalk: 0.55, paint: (_u, _a, _s, p) => { p.tip = 0.5; } }));
+    parts.push(eye(rings, parts.length, s.off(0.055, z * 0.72, 0.5), s.dir(0.05, z, 0.45, -0.3), w(0.05) * 0.24, { g: 0.05, stalk: 0.55, on: body, paint: (_u, _a, _s, p) => { p.tip = 0.5; } }));
   }
   return { mode: 'swim', tissue: { soft: 'jelly', scale: 0.7, print: 0.1, stain: 0.35, clear: 1.05, rate: 3.6, relief: 0.6 } };
 }

@@ -55,7 +55,7 @@ function slings(m: Make, knots: Vector3[], n: number, r: number, at = V(0, 0, 0)
 }
 /** Fine living threads that leave the shell on all sides. */
 function rays(m: Make, at: (d: Vector3) => Vector3, n: number, long: number, r = 0.006): void {
-  const s: Stem[] = []; for (let i = 0; i < n; i++) { const d = sphereDir((i + 0.5) / n, (i * 0.618034) % 1), b = at(d), l = long * (0.5 + 0.8 * m.U(90, i)); s.push({ from: b, to: b.clone().addScaledVector(d, l), r }); }
+  const s: Stem[] = []; for (let i = 0; i < n; i++) { const d = sphereDir((i + 0.5) / n, (i * 0.618034) % 1), b = at(d), l = long * (0.5 + 0.8 * m.U(90, i)); s.push({ from: b, to: b.clone().addScaledVector(d, l), r, haul: V(-b.x, 0, -b.z) }); }
   m.parts.push(trails(s, { rows: 6, sides: 4, waves: 0.5, swing: 0.05, paint: (q, _a, _k, p) => { p.pale = 0.8; p.tip = 0.3 * q; p.thin = 0.6; } }));
 }
 
@@ -79,7 +79,7 @@ function tower(m: Make): Made {
   parts.push(lattice(bars, 0.8), lattice(frame, 0.3));
   // The solid cap and its horn.
   parts.push(turned({ base: V(0, H * 0.5 - 0.03, 0), axis: V(0, 1, 0), rows: 26, sides: 24, ring: (u, a, q) => { const h = u < 0.35 ? u / 0.35 : 1, k = clamp01((u - 0.35) / 0.65); q[0] = u < 0.35 ? 0.135 * Math.cos(h * 1.15) + 0.01 * Math.sin(8 * a) * (1 - h) : 0.055 * (1 - k) * (1 + 0.25 * Math.cos(3 * a)); q[1] = 0.17 * Math.sin(h * 1.4) + k * (0.35 + 0.6 * P.reach); }, paint: (u, _a, _s, p) => { glass(p, 0.4 + 0.4 * u); p.mark = 0.35 * (1 - u); } }));
-  const f = [3, 6, 9, 12][Math.floor(U(3) * 4)]; for (let k = 0; k < f; k++) { const a = (k / f) * TAU + 0.3, o = V(Math.cos(a), 0, Math.sin(a)), b = o.clone().multiplyScalar(r(1)).setY(-H / 2), l = (0.35 + 0.8 * P.reach) * (f > 6 ? 0.6 : 1); feet.push({ from: b.clone().add(V(0, 0.08, 0)), via: b.clone().addScaledVector(o, l * 0.55).add(V(0, -l * 0.3, 0)), to: b.clone().addScaledVector(o, l * (close ? 0.2 : 0.65)).add(V(0, -l, 0)), r: f > 6 ? 0.03 : 0.05 }); }
+  const f = [3, 6, 9, 12][Math.floor(U(3) * 4)]; for (let k = 0; k < f; k++) { const b = at(rows, Math.round(((k / f) + 0.3 / TAU) * across)), o = b.clone().setY(0).normalize(), l = (0.35 + 0.8 * P.reach) * (f > 6 ? 0.6 : 1); feet.push({ from: b.clone().add(V(0, 0.08, 0)), via: b.clone().addScaledVector(o, l * 0.55).add(V(0, -l * 0.3, 0)), to: b.clone().addScaledVector(o, l * (close ? 0.2 : 0.65)).add(V(0, -l, 0)), r: f > 6 ? 0.03 : 0.05 }); }
   parts.push(needles(feet, 12, 0.45)); cell(parts, r(0.45) * 0.62, V(0, H * 0.08, 0), 1.5);
   slings(m, [0.3, 0.45, 0.6].flatMap((t) => { const i = Math.round(t * rows); return Array.from({ length: 4 }, (_v, k) => at(i, Math.floor((k + i / 5) * across / 4) % across)); }), 12, r(0.45) * 0.62, V(0, H * 0.08, 0));
   return { soft: 'jelly', hard: 'nacre', scale: 0.4, hardScale: 0.3, print: 0, stain: 0.1, relief: 0.5, nacre: 0.35, rate: 0.8 };
@@ -154,7 +154,7 @@ function shrub(m: Make): Made {
   };
   for (let k = 0; k < trunks; k++) { const d = sphereDir((k + 0.5) / trunks, (k * 0.618034 + U(1)) % 1); stems.push(d); grow(d.clone().multiplyScalar(0.24), d, long, 0.05, 1, k * 32 + 1); }
   parts.push(thicket(wood, { rows: 4, sides: 6, r: (q) => 1.1 - 0.3 * q, paint: (q, _a, k, p) => { glass(p, 0.3 + 0.13 * level[k]); p.mark = 0.45 * (1 - (level[k] - 1 + q) / gens); } }), thicket(hooks, { rows: 3, sides: 4, r: (q) => 1.2 - 0.8 * q, paint: (_q, _a, _k, p) => { glass(p, 0.3); p.tip = 0.8; } }));
-  const c = cage(1), half = c.nodes.map((d) => d.clone().multiplyScalar(0.4)); parts.push(lattice([...c.bars.filter(([a, b]) => Math.abs(c.nodes[a].y + c.nodes[b].y) > 0.12).map(([a, b]) => ({ from: half[a], to: half[b], r: 0.025 })), ...webs(stems.map((d) => d.clone().multiplyScalar(0.4)), half, 0.02)])); cell(parts, 0.3); rays(m, (d) => d.clone().multiplyScalar(0.26), 80, 1.05, 0.005);
+  const c = cage(1), half = c.nodes.map((d) => d.clone().multiplyScalar(0.4)); parts.push(lattice([...c.bars.filter(([a, b]) => Math.abs(c.nodes[a].y + c.nodes[b].y) > 0.12).map(([a, b]) => ({ from: half[a], to: half[b], r: 0.025 })), ...webs(stems.map((d) => d.clone().multiplyScalar(0.4)), half, 0.02)])); cell(parts, 0.3); slings(m, [1, -1].flatMap((z) => half.filter((h) => h.y * z > 0.06)), 14, 0.3); rays(m, (d) => d.clone().multiplyScalar(0.26), 80, 1.05, 0.005);
   return { soft: 'jelly', hard: 'nacre', scale: 0.4, hardScale: 0.3, print: 0, stain: 0.08, relief: 0.4, nacre: 0.4, rate: 0.8 };
 }
 
