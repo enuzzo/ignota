@@ -16,6 +16,7 @@ import { Anthozoa, Facade, type Species } from './anthozoa';
 import { Blades } from './blades';
 import type { Settler, Swimmer } from '../ignota';
 import * as madrepore from './madrepore';
+import { seam } from './joints';
 import type { Moment } from './moment';
 import { Neuston } from './neuston';
 import { Rock, type Look } from './rock';
@@ -59,6 +60,10 @@ export class Kit {
   get bed() { return this.scape.bed; }
   /** The highest solid thing at a point of the floor. */
   height: Bed = (x, z) => max(this.scape.bed(x, z), this.relief.top(x, z));
+  /** How near the foot of anything solid that stands so far: 1 where it meets the ground, 0 from `reach` on, 0 under it. */
+  seam(reach = 0.35) { return seam(this.bed, this.relief, reach); }
+  /** A lawn that needs to know where the stones came to stand. */
+  lawn?: Lawn;
 
   /** The name says what a tank is made of (tools/wall.mjs reads it). */
   private solid(mesh: Mesh, name: string) {
@@ -198,7 +203,7 @@ export class Kit {
       this.leaves.push(mesh.geometry);
     }
     const gap = skylight([...this.hard, ...more], this.leaves);
-    const plants = scape.lawn ? meadow('sanzon', scape.bed, relief, scape.lawn) : undefined;
+    const lawn = this.lawn ?? scape.lawn, plants = lawn ? meadow('sanzon', scape.bed, relief, lawn) : undefined;
     if (plants) {
       plants.group.name = 'plants';
       group.add(plants.group);
