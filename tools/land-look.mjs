@@ -32,7 +32,7 @@ const vite = own ? null : built ? await preview({ build: { outDir: resolve(built
 if (vite && !built) await vite.listen();
 const base = own || `http://127.0.0.1:${vite.httpServer.address().port}${vite.config.base}`;
 const LOCK = '/tmp/ignota-bench.lock';
-for (;;) { try { mkdirSync(LOCK); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
+for (;;) { try { mkdirSync(LOCK); break; } catch { await new Promise((r) => setTimeout(r, 30)); } }
 let held = true;
 const release = () => { if (held) rmdirSync(LOCK); held = false; };
 process.on('exit', release);
