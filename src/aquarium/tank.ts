@@ -17,7 +17,6 @@ import { shadows } from './penumbra';
 import { skylight } from './nature/canopy';
 import { rockHeight, makeRocks } from './rocks';
 import { makeCoral, coralDetail } from './coral';
-import { inhabitant } from './residents';
 import { layoutOf, natural, placeOf, planted, readStock, saveTank, tankOf, tankURL } from './catalog';
 import { garden } from './nature/garden';
 import { stream } from './nature/stream';
@@ -173,7 +172,9 @@ export async function aquarium() {
     });
     count = life.drifters.length;
   }
-  const residents: (Resident & ReturnType<typeof inhabitant>)[] = residentGenes.map((g, i) => inhabitant(g, i, nature?.terrain));
+  // The anatomy of the studio is a third of the page: a tank asks for it only when somebody from there moves in.
+  let guests = residentGenes.length ? await import('./residents') : undefined;
+  const residents: (Resident & ReturnType<typeof import('./residents').inhabitant>)[] = residentGenes.map((g, i) => guests!.inhabitant(g, i, nature?.terrain));
   const large: Animal[] = [...shoal.fish, ...residents];
   built('bodies');
   lamp.value.copy(lighting[0][0]);
@@ -290,7 +291,7 @@ export async function aquarium() {
   }
   /** One more animal of the studio, without leaving the page. */
   function welcome(genome: Genome) {
-    const r = inhabitant(genome, residents.length, nature?.terrain);
+    const r = guests!.inhabitant(genome, residents.length, nature?.terrain);
     residents.push(r);
     large.push(r);
     population.push(r);
@@ -307,6 +308,7 @@ export async function aquarium() {
     usual: scape?.people,
     restock: (next) => void restock(next),
     welcome,
+    ready: () => !!guests,
     puff: (r) => bubbles.tuft(r.group.position, r.group.scale.x),
   });
   const ui = controls(
@@ -478,6 +480,8 @@ export async function aquarium() {
   // One after the other: the renderer compiles one list at a time.
   void (async () => {
     for (const mesh of [food.mesh, bubbles.mesh, ...reflect.unseen()]) await warm(mesh);
+    // Then the guests one may still invite.
+    guests ??= await import('./residents');
   })();
   stage.classList.add('live');
   reveal();

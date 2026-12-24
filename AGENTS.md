@@ -36,6 +36,7 @@ Every creature comes from a deterministic genome and has a shareable link.
   Legs: `legs.ts` (joints and limits), `footing.ts` (what a foot can stand on), `families/crawlerGait.ts` (the wave of many legs),
   `gauge.ts` (what an animal tells the checks). `setting.ts` furnishes the place of each animal.
   `tools/land-look.mjs` photographs any seeds, near, far, touched or over time.
+- `src/entry.ts` opens one of three doors (creatures `main.ts`, tanks `aquarium/tank.ts`, gallery). A static import from one world into another puts it on everybody's first load: use `import()`.
 - The loader is inline in `index.html`; `src/render/rehearse.ts` keeps the screen moving, `src/ui/etch.ts` makes its lines.
 - `src/ui/`: hand-written HTML and CSS controls. lil-gui only behind `?debug`. `doors.ts` is the menu at the top (its drawings:
   `tools/etch-kinds.mjs`), `strip.ts` the drawer of photographs, `wall.ts` everything at once.

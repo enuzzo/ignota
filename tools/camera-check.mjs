@@ -52,8 +52,9 @@ const plugin = {
     }
     if (file.endsWith('/src/main.ts')) {
       const text = ref ? execFileSync('git', ['show', `${ref}:src/main.ts`], { encoding: 'utf8', maxBuffer: 1e7 }) : readFileSync(file, 'utf8');
+      // Older versions opened the page from here.
       const at = text.lastIndexOf('\nbegin()');
-      return text.slice(0, at) + `
+      return (at < 0 ? text : text.slice(0, at)) + `
         export { show, tap, step, camera, post, sway, stand, placeCamera, measureRoom };
         export const make = (element) => { controls = new OrbitControls(camera, element as never); controls.enableDamping = true; controls.dampingFactor = .07; controls.autoRotate = true;
           pacer = { grace() {}, state: { scale: 1 } } as never; return controls; };

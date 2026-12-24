@@ -60,6 +60,8 @@ export function stocking(options: {
   restock: (fish: Population) => void;
   /** Brings a new animal of the studio into the tank. */
   welcome: (g: Genome) => Resident;
+  /** Whether the anatomy of the studio has arrived. */
+  ready: () => boolean;
   /** Shows that one of them comes or goes. */
   puff: (r: Resident) => void;
 }) {
@@ -157,6 +159,6 @@ export function stocking(options: {
       : swims(card.id) && !drifters ? capacity - headcount(only(now, swims)) : card.most,
     fish: () => headcount(only(now, swims)) > 0 || residents.some((r) => !r.absent && r.genome.plan.pisces),
     /** A new animal of the studio, drawn at random among those that live in water. */
-    stranger: () => (Object.keys(only(now, (id) => !!genomeOf(id))).length < slots ? resident(welcome(draw('aquatic', ''))) : undefined),
+    stranger: () => (options.ready() && Object.keys(only(now, (id) => !!genomeOf(id))).length < slots ? resident(welcome(draw('aquatic', ''))) : undefined),
   };
 }

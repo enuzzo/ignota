@@ -1,7 +1,7 @@
 // Real-time clips and film strips of single specimens, on a clock the tool drives.
 //
 //   node tools/creature-film.mjs <out dir> <seed[,seed...]> [--seconds 14] [--fps 30] [--tap 9]
-//        [--webgl] [--size 960x600] [--strip 8] [--root <checkout>] [--stills]
+//        [--webgl] [--size 960x600] [--strip 8] [--root <checkout>] [--server <url>] [--stills]
 //        [--jobs 3]   pages filmed at once, from one dev server (vite allows one per checkout)
 //
 // Every frame advances the page by exactly 1/fps and Math.random is seeded, so two builds filmed
@@ -40,14 +40,16 @@ const run = (command, argv) => new Promise((ok, no) => {
   child.on('exit', (code) => (code === 0 ? ok() : no(Error(`${command}: ${log.slice(-600)}`))));
 });
 
-const server = spawn('node', [join(root, 'node_modules/vite/bin/vite.js'), '--port', String(port), '--strictPort'], { cwd: root, stdio: 'ignore' });
+/** A build that is already being served, for versions that cannot start here. */
+const given = value('server', '');
+const server = given ? undefined : spawn('node', [join(root, 'node_modules/vite/bin/vite.js'), '--port', String(port), '--strictPort'], { cwd: root, stdio: 'ignore' });
 const browsers = [];
 try {
-  let base;
+  let base = given;
   for (let i = 0; i < 80 && !base; i++) {
     for (const url of [`http://localhost:${port}/ignota/`, `http://localhost:${port}/`]) {
       const text = await fetch(url).then((r) => (r.ok ? r.text() : ''), () => '');
-      if (text.includes('main.ts')) { base = url; break; }
+      if (/(main|entry)\.ts/.test(text)) { base = url; break; }
     }
     if (!base) await new Promise((r) => setTimeout(r, 200));
   }
@@ -127,5 +129,5 @@ try {
   }));
 } finally {
   await Promise.all(browsers.map((b) => b.close()));
-  server.kill();
+  server?.kill();
 }

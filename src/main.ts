@@ -668,7 +668,7 @@ async function sketch() {
   draw(etch({ depth, w, h, span: land.active ? [at - reach, at + reach] : undefined }));
 }
 
-async function start() {
+export async function start() {
   await initStage(document.getElementById('stage')!);
   document.getElementById('stage')!.addEventListener('pointermove', (e) => notice(e.clientX, e.clientY));
   built('renderer');
@@ -802,16 +802,3 @@ async function start() {
     camera: () => micro?.camera ?? camera,
   };
 }
-
-function begin() {
-  built('modules');
-  if (!query.has('aquarium')) return start();
-  if (query.has('gallery') || query.has('atlas') || query.has('screens')) return import('./aquarium/atlas').then(m => m.openIndex());
-  return import('./aquarium/tank').then(m => m.aquarium());
-}
-
-begin().catch((error) => {
-  window.dispatchEvent(new ErrorEvent('error', { error }));
-  console.error(error);
-  document.body.dataset.error = String(error);
-});
