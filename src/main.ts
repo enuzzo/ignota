@@ -7,7 +7,7 @@ import { lots } from './ui/lot';
 import { save } from './ui/panel';
 import { oklch } from './creature/palette';
 import { travel } from './ui/travel';
-import { Quaternion, Vector2, Vector3 } from 'three/webgpu';
+import { MathUtils, Quaternion, Vector2, Vector3 } from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { buildCreature, type Creature, type Subject } from './creature/creature';
 import { category, crossing } from './genome/collection';
@@ -541,6 +541,12 @@ function step(frameDt: number) {
         // Close up the surface is what counts, and the autofocus reads it under the same point.
         if (facing.lengthSq() > 0) post.trackedDepth.value = -feature.z + post.focusPull.value;
         post.trackedMix.value = Math.min(1, Math.max(0, (zoom - .35) / .35));
+        // From behind, the eye is hidden by the head: the autofocus reads the surface that is seen instead. The
+        // other flank (about -.3) still shows an eye. The whole body of one that walks is held in any case.
+        if (!live && facing.lengthSq() > 0) {
+          const toward = corner.copy(facing).applyQuaternion(creature.group.quaternion).dot(toCentre.subVectors(camera.position, creature.group.position).normalize());
+          post.trackedMix.value *= MathUtils.smoothstep(toward, -.75, -.45);
+        }
         if (live) {
           // One that walks turns under the lens, and an eye in focus leaves its tail or its near legs soft. The
           // plane lies through the middle of the body and the whole body is held, less and less towards the eye.
