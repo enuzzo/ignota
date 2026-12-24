@@ -22,11 +22,16 @@ import { UP, type Weave } from './weave';
  * it; what stands is listed in `obstacles`. All draws are new names, starting with `e.`.
  */
 
-export interface Way { points: Vector3[]; wide: number }
+export interface Way { points: Vector3[]; wide: number; feel?: number }
 
 const BROWNS = [[0.42, 0.07, 58], [0.5, 0.085, 62], [0.35, 0.06, 45], [0.58, 0.08, 75], [0.4, 0.09, 40]] as const;
 const RUSTS = [[0.5, 0.105, 52], [0.64, 0.115, 76], [0.42, 0.09, 42], [0.36, 0.06, 45], [0.7, 0.1, 86], [0.55, 0.075, 65]] as const;
 const tone = (k: readonly number[]) => oklch(k[0], k[1], k[2]);
+
+/** Bark does not meet itself where a tube closes: the seam of a log lies underneath, not along the skyline. */
+const SEAM = V(0, -1, 0);
+/** How far a fallen branch winds to either side, of its length. */
+const BEND = 0.035;
 
 /** The tools of a scene: places by the frame, and the things that can be put there. */
 class Kit {
@@ -72,12 +77,36 @@ class Kit {
     return d - this.way.wide;
   }
 
+  /** How far beyond the way the feelers reach. */
+  private get feel(): number { return Math.max(0, (this.way?.feel ?? 0) - (this.way?.wide ?? 0)); }
+
   /** Moves a standing thing of radius `r` straight out from the middle until it is off the way. */
   aside(at: Vector3, r: number): Vector3 {
     const l = Math.max(0.01, Math.hypot(at.x, at.z)), x = at.x / l, z = at.z / l;
     let out = l;
     while (this.clear(x * out, z * out) < r && out < 6) out += 0.03;
     return at.set(x * out, groundAt(x * out, z * out), z * out);
+  }
+
+  /**
+   * The place nearest to `at` where a thing with a stem can stand: `r` clear of the way, and clear of
+   * the feelers too, which have no ground to tell them that a stem is there. On even ground, not up a
+   * branch. Without such a place near, it is only kept off the way.
+   */
+  stand(at: Vector3, r: number): Vector3 {
+    this.aside(at, r);
+    const feel = this.feel, p = V(0, 0, 0), best = at.clone();
+    let near = Infinity;
+    for (let i = 0; i < 420; i++) {
+      const a = i * 2.39996, d = 0.075 * Math.sqrt(i) * this.E;
+      if (d >= near) break;
+      p.set(at.x + Math.cos(a) * d, 0, at.z + Math.sin(a) * d);
+      if (this.clear(p.x, p.z) < r + feel) continue;
+      p.y = groundAt(p.x, p.z);
+      if (p.y > 0.15 || !this.level(p, 0.08, 0.09)) continue;
+      near = d; best.copy(p);
+    }
+    return at.copy(best);
   }
 
   /** True where the ground is even enough, within `r`, for a flat thing to lie: not half over a stone or up a branch. */
@@ -98,7 +127,8 @@ class Kit {
    * how far the springtails have eaten it: from holes to nothing but the net of its veins.
    */
   leaf(at: Vector3, yaw: number, L: number, o: { colour: Color; shape?: 'beech' | 'oak' | 'birch'; curl?: number; bow?: number; lace?: number; wet?: number; salt: number; tread?: boolean; stand?: number }) {
-    if (!this.level(at, L * 0.52, (o.curl ?? 0.05) > 0.02 ? 0.085 : 0.12)) return;
+    // On a branch it is only ever seen from its edge: a bright broken line along the bark.
+    if (at.y > 0.17 || !this.level(at, L * 0.52, (o.curl ?? 0.05) > 0.02 ? 0.085 : 0.12)) return;
     const { w } = this, from = w.index.length, k = o.salt, curl = o.curl ?? 0.05, bow = o.bow ?? 0.05, shape = o.shape ?? 'beech', veins = shape === 'oak' ? 7 : shape === 'birch' ? 8 : 12;
     const dir = V(Math.cos(yaw), 0, Math.sin(yaw)), across = V(-dir.z, 0, dir.x), broad = shape === 'oak' ? 0.27 : shape === 'birch' ? 0.36 : 0.3, stand = o.stand ?? 0;
     const half = (v: number) => {
@@ -186,13 +216,13 @@ class Kit {
   /** A fallen branch, its bark, what grows on it: `moss` 0 to 1, `birch` for pale bark with dark pores. */
   branch(at: Vector3, yaw: number, L: number, r: number, o: { colour: Color; moss?: number; birch?: boolean; shelf?: Color; salt: number; rise?: number }) {
     const { w, s } = this, from = w.index.length, k = o.salt, dir = V(Math.cos(yaw), 0, Math.sin(yaw)), side = V(-dir.z, 0, dir.x);
-    const spine = Array.from({ length: 6 }, (_, i) => { const t = i / 5 - 0.5, p = at.clone().addScaledVector(dir, t * L).addScaledVector(side, L * 0.035 * Math.sin(i * 1.9 + k)); p.y = at.y + r * 0.66 + (o.rise ?? 0) * t * L; return p; });
+    const spine = Array.from({ length: 6 }, (_, i) => { const t = i / 5 - 0.5, p = at.clone().addScaledVector(dir, t * L).addScaledVector(side, L * BEND * Math.sin(i * 1.9 + k)); p.y = at.y + r * 0.66 + (o.rise ?? 0) * t * L; return p; });
     this.still({ colour: o.colour, layer: o.birch ? 'paper' : 'bark', repeat: o.birch ? 0.5 : 0.62, grain: o.birch ? 0.8 : 1.35, gloss: 0.18, thick: 0.2 });
     // Old bark: long ridges that part and meet, with dark furrows between them.
     const furrow = (u: number, t: number) => ease(0.42, 0.02, Math.abs(Math.sin(u * TAU * 5.5 + 1.7 * Math.sin(t * L * 2.3 + k) + 1.1 * wob(u * 5, t * L * 2.4, k)))) + 0.5 * ease(0.2, 0, Math.abs(Math.sin(t * L * 5 + 2.4 * wob(u * 9, t * L, k + 3))));
     const skin = logSkin(r, k), torn = (t: number) => { const e = Math.min(t, 1 - t) * L; return Math.sqrt(clamp01(e / (r * 0.3) + 0.0004)); };
     w.tube(spine, (t) => r * (1.06 - 0.2 * t) * torn(t), {
-      rows: 110, radial: 46, up: UP, lump: (u, t) => o.birch ? 0.03 * wob(u * 5, t * 12, k) : skin(u, t) / r - 1 + 0.07 * wob(u * TAU * 3, t * L * 5, k + 4) - 0.15 * furrow(u, t),
+      rows: 110, radial: 46, up: SEAM, lump: (u, t) => o.birch ? 0.03 * wob(u * 5, t * 12, k) : skin(u, t) / r - 1 + 0.07 * wob(u * TAU * 3, t * L * 5, k + 4) - 0.15 * furrow(u, t),
       dye: (ink, u, t) => {
         if (o.birch) {
           // Pores: short dark dashes round the stem; and black scars where the bark split.
@@ -203,7 +233,14 @@ class Kit {
     });
     // A broken stub, and the heartwood where it tore.
     for (let i = 0; i < 2; i++) {
-      const t = 0.28 + 0.4 * s.u('e.stub', i + k), p = spine[Math.floor(t * 5)].clone(), a = lerp(-0.2, 1.1, s.u('e.stubA', i + k)), d = UP.clone().multiplyScalar(Math.cos(a)).addScaledVector(side, (i ? -1 : 1) * Math.sin(a)).addScaledVector(dir, 0.5).normalize(), l = r * lerp(1.5, 2.3, s.u('e.stubL', i + k));
+      const t = 0.28 + 0.4 * s.u('e.stub', i + k), p = spine[Math.floor(t * 5)].clone(), a = lerp(-0.2, 1.1, s.u('e.stubA', i + k)), d = V(0, 0, 0), l = r * lerp(1.5, 2.3, s.u('e.stubL', i + k));
+      // It leans over the way of the animal? Then to the other side; or it stands up.
+      const free = [1, -1, 0.5, -0.5, 0].some((turn) => {
+        const b = (i ? -1 : 1) * a * turn;
+        d.copy(UP).multiplyScalar(Math.cos(b)).addScaledVector(side, Math.sin(b)).addScaledVector(dir, 0.5).normalize();
+        return [0.4, 0.7, 1].every((v) => this.clear(p.x + d.x * l * v, p.z + d.z * l * v) > r * 0.45);
+      });
+      if (!free) continue;
       const tip = p.clone().addScaledVector(d, l), t0 = Math.floor(t * 5) / 5;
       // The bark of the trunk runs up into the stub: the foot lies on the trunk's own skin and turns away from it.
       const lean = Math.atan2(d.dot(side), d.y), x = dir.clone().addScaledVector(d, -dir.dot(d)).normalize(), z = V(0, 0, 0).crossVectors(x, d), on = V(0, 0, 0), bend = V(0, 0, 0);
@@ -228,6 +265,7 @@ class Kit {
       const t = 0.22 + 0.56 * s.u('e.shelfT', i + k), a = (i % 2 ? 1 : -1) * lerp(0.7, 1.35, s.u('e.shelfA', i + k)), z = r * lerp(0.3, 0.72, s.u('e.shelfR', i + k)), c = V(0, 0, 0);
       const j = Math.min(4, Math.floor(t * 5)); c.copy(spine[j]).lerp(spine[j + 1], t * 5 - j);
       const out = UP.clone().multiplyScalar(Math.cos(a)).addScaledVector(side, Math.sin(a)); c.addScaledVector(out, r * 0.8);
+      if (this.clear(c.x, c.z) < z * 1.15) continue;
       const flat = V(out.x, 0, out.z).normalize(), along = V(-flat.z, 0, flat.x);
       this.still({ colour: o.shelf, layer: 'velvet', repeat: z, grain: 0.6, gloss: 0.2, fuzz: 0.1, thick: 0.014 });
       // Out to the margin over the top, and back under it: a bracket has a body.
@@ -285,7 +323,7 @@ class Kit {
       const a = i * 2.4 + salt, d = 0.035 + 0.075 * Math.sqrt(i) * (h / 0.5), p = V(at.x + Math.cos(a) * d, 0, at.z + Math.sin(a) * d), age = lerp(0.45, 1, this.s.u('e.age', i + Math.round(salt * 10)));
       p.y = groundAt(p.x, p.z);
       // Not on a cut stub or on the steep flank of a stone.
-      if (Math.abs(p.y - at.y) > 0.09) continue;
+      if (Math.abs(p.y - at.y) > 0.09 || this.clear(p.x, p.z) < h * 0.2) continue;
       this.bonnet(p, h * age, h * lerp(0.15, 0.24, this.s.u('e.cap', i + Math.round(salt * 10))) * (0.6 + 0.4 * age), V(Math.cos(a) * 0.16, 0, Math.sin(a) * 0.16), colour, i + salt, glow);
     }
   }
@@ -295,6 +333,9 @@ class Kit {
     for (let i = 0; i < n; i++) {
       const k = i + Math.round(salt * 100), a = this.s.u('e.grassA', k) * TAU, l = h * lerp(0.55, 1.1, this.s.u('e.grassL', k)), b = this.s.u('e.grassB', k) * TAU, d = V(Math.cos(a), 0, Math.sin(a)), p = at.clone().add(V(Math.cos(b), 0, Math.sin(b)).multiplyScalar(h * 0.3 * Math.sqrt(this.s.u('e.grassR', k)))), out = l * spread * lerp(0.5, 1.6, this.s.u('e.grassO', k));
       p.y = groundAt(p.x, p.z) - 0.01;
+      // A blade that would hang into the reach of the feelers arches the other way; or is not there.
+      const hangs = () => [0.55, 1.25].some((v) => this.clear(p.x + d.x * out * v, p.z + d.z * out * v) < Math.min(this.feel, this.clear(at.x, at.z)));
+      if (hangs()) { d.negate(); if (hangs()) continue; }
       this.still({ colour, layer: 'vein', repeat: 0.2, grain: 0.7, gloss: 0.5, thick: 0.006, sway: 0.03 * l, phase: k, fuzz: 0.15 });
       blade(this.w, [p, p.clone().addScaledVector(d, out * 0.18).addScaledVector(UP, l * 0.45), p.clone().addScaledVector(d, out * 0.55).addScaledVector(UP, l * 0.8), p.clone().addScaledVector(d, out * 1.25).addScaledVector(UP, l * 0.86)], d.clone().multiplyScalar(-1).add(UP), (t) => l * 0.019 * (0.45 + 0.55 * ease(0, 0.25, t)) * (1 - t ** 2.4) + 0.0008, {
         columns: 4, rows: 22, cup: () => 0.45, dye: (ink, _u, t) => { ink.colour.multiplyScalar(lerp(0.55, 1.05, t)).lerp(tip, ease(0.72, 1, t)); ink.sway = 0.03 * l * t * t; } });
@@ -319,7 +360,7 @@ class Kit {
   birchSeed(n: number) {
     for (let i = 0; i < n; i++) {
       const a = this.s.u('e.seedA', i) * TAU, r = this.E * 1.6 * Math.sqrt(this.s.u('e.seedR', i)), yaw = this.s.u('e.seedY', i) * TAU, z = lerp(0.03, 0.045, this.s.u('e.seedZ', i)), p = V(Math.cos(a) * r, 0, Math.sin(a) * r), d = V(Math.cos(yaw), 0, Math.sin(yaw)), c = V(-d.z, 0, d.x), scale = i % 3 === 0;
-      if (!this.level(p, z, 0.03)) continue;
+      if (groundAt(p.x, p.z) > 0.17 || !this.level(p, z, 0.03)) continue;
       this.still({ colour: scale ? oklch(0.5, 0.08, 58) : oklch(0.74, 0.07, 72), layer: 'paper', repeat: 0.05, grain: 0.5, gloss: 0.35, thick: scale ? 0.012 : 0.002 });
       this.w.grid(14, 4, [z * 3, z], (u, v, out) => {
         const b = u * TAU, e = z * v * (scale ? 0.55 + 0.5 * Math.max(0, Math.cos(b * 1.5)) ** 3 : 0.5 + 0.55 * Math.abs(Math.cos(b)));
@@ -432,13 +473,14 @@ function fallenBranch(k: Kit, r: number, o: Omit<Parameters<Kit['branch']>[4], '
   const { s, side } = k, yaw = k.heading(side * s.range('e.logY', 0.1, 0.42)), L = s.range('e.logL', 3.4, 4.6), x = side * s.range('e.logX', 0.15, 0.6);
   // The whole of it stands back from the way, not only its middle.
   let at = k.spot(x, d);
-  for (let i = 1; i < 60; i++) {
+  const salt = 1 + s.u('e.logK') * 9;
+  for (let i = 1; i < 90; i++) {
     let room = Infinity;
-    for (let t = -0.5; t <= 0.5; t += 0.05) room = Math.min(room, k.clear(at.x + yaw.x * t * L, at.z + yaw.z * t * L));
-    if (room > r * 1.35) break;
+    for (let t = 0; t <= 1; t += 0.05) { const j = Math.min(4, Math.floor(t * 5)), f = t * 5 - j, b = L * BEND * lerp(Math.sin(j * 1.9 + salt), Math.sin((j + 1) * 1.9 + salt), f); room = Math.min(room, k.clear(at.x + yaw.x * (t - 0.5) * L - yaw.z * b, at.z + yaw.z * (t - 0.5) * L + yaw.x * b)); }
+    if (room > r * 1.25) break;
     at = k.spot(x, d + i * 0.05);
   }
-  k.branch(at, Math.atan2(yaw.z, yaw.x), L, r, { ...o, salt: 1 + s.u('e.logK') * 9 });
+  k.branch(at, Math.atan2(yaw.z, yaw.x), L, r, { ...o, salt });
 }
 
 const SCENES: Record<PlaceName, (k: Kit) => void> = {
@@ -448,8 +490,8 @@ const SCENES: Record<PlaceName, (k: Kit) => void> = {
     fallenBranch(k, s.range('e.logR', 0.2, 0.32), { colour: oklch(0.36, 0.035, 60), moss: 0.9, shelf: s.chance('e.shelf', 0.6) ? oklch(0.66, 0.06, 70) : undefined });
     for (let i = 0; i < 4; i++) k.twig(k.spot(s.s('e.twX', i) * 1.5, s.s('e.twZ', i) * 1.2), s.u('e.twY', i) * TAU, s.range('e.twL', 0.5, 1.3, i), s.range('e.twR', 0.01, 0.022, i), oklch(0.34, 0.035, 55), i * 3.3 + side);
     fallen(k, 9, BROWNS, ['beech', 'beech', 'oak'], { lace: 0.45 });
-    k.troop(k.aside(k.spot(-side * 1.05, 0.95), 0.2), s.int('e.troop', 2, 5), s.range('e.troopH', 0.32, 0.55), s.pick('e.troopC', [oklch(0.72, 0.09, 65), oklch(0.7, 0.05, 40), oklch(0.8, 0.05, 90)]), 1.7);
-    k.grass(k.spot(side * 1.1, -2.2), 9, 0.7, oklch(0.5, 0.11, 128), oklch(0.7, 0.1, 110), 4.1);
+    k.troop(k.stand(k.spot(-side * 1.05, 0.95), 0.2), s.int('e.troop', 2, 5), s.range('e.troopH', 0.32, 0.55), s.pick('e.troopC', [oklch(0.72, 0.09, 65), oklch(0.7, 0.05, 40), oklch(0.8, 0.05, 90)]), 1.7);
+    k.grass(k.stand(k.spot(side * 1.1, -2.2), 0.15), 9, 0.7, oklch(0.5, 0.11, 128), oklch(0.7, 0.1, 110), 4.1);
     k.leaf(k.spot(-side * 0.95, -2.3), s.u('e.nearY') * TAU, 1.1, { colour: tone(s.pick('e.nearC', BROWNS)), shape: 'oak', curl: 0.12, bow: 0.08, salt: 5.5, tread: false });
     stones(k, 7, GREY);
   },
@@ -462,8 +504,8 @@ const SCENES: Record<PlaceName, (k: Kit) => void> = {
     k.bark(k.spot(-side * 1.5, 0.5), s.u('e.barkZ') * TAU, 0.55, 0.14, oklch(0.42, 0.075, 40), 7.1);
     fallenBranch(k, s.range('e.logR', 0.14, 0.2), { colour: oklch(0.38, 0.05, 45), moss: 0.35 }, 2.5);
     for (let i = 0; i < 3; i++) k.twig(k.spot(s.s('e.twX', i) * 1.3, s.s('e.twZ', i) * 1.1), s.u('e.twY', i) * TAU, s.range('e.twL', 0.5, 1.1, i), s.range('e.twR', 0.01, 0.02, i), oklch(0.36, 0.05, 48), i * 2.9);
-    k.troop(k.aside(k.spot(-side * 0.95, 1.15), 0.2), s.int('e.troop', 1, 3), s.range('e.troopH', 0.35, 0.6), s.pick('e.troopC', [oklch(0.66, 0.15, 50), oklch(0.78, 0.11, 80)]), 2.6);
-    k.grass(k.spot(-side * 1.1, -2.2), 9, 0.75, oklch(0.52, 0.11, 118), oklch(0.72, 0.12, 95), 6.6, 0.5);
+    k.troop(k.stand(k.spot(-side * 0.95, 1.15), 0.2), s.int('e.troop', 1, 3), s.range('e.troopH', 0.35, 0.6), s.pick('e.troopC', [oklch(0.66, 0.15, 50), oklch(0.78, 0.11, 80)]), 2.6);
+    k.grass(k.stand(k.spot(-side * 1.1, -2.2), 0.15), 9, 0.75, oklch(0.52, 0.11, 118), oklch(0.72, 0.12, 95), 6.6, 0.5);
     k.bark(k.spot(side * 1, -2.35), 0.4 * side, 0.9, 0.2, oklch(0.42, 0.075, 40), 9.1, false);
     fallen(k, 4, BROWNS, ['beech', 'oak'], { flat: 1 });
   },
@@ -476,20 +518,20 @@ const SCENES: Record<PlaceName, (k: Kit) => void> = {
     k.leaf(k.spot(side * 1, -2.3), s.u('e.nearY') * TAU, 1.05, { colour: tone(s.pick('e.nearC', RUSTS)), shape: 'birch', curl: 0.14, bow: 0.1, salt: 5.5, tread: false });
     k.leaf(k.spot(-side * 0.8, -2.6), s.u('e.nearZ') * TAU, 0.9, { colour: tone(s.pick('e.nearD', RUSTS)), shape: 'beech', curl: 0.1, bow: 0.1, salt: 8.5, tread: false });
     k.birchSeed(90);
-    if (s.chance('e.troopIs', 0.7)) k.troop(k.aside(k.spot(-side * 1.05, 1.05), 0.2), s.int('e.troop', 2, 4), s.range('e.troopH', 0.3, 0.5), oklch(0.62, 0.12, 48), 3.2);
+    if (s.chance('e.troopIs', 0.7)) k.troop(k.stand(k.spot(-side * 1.05, 1.05), 0.2), s.int('e.troop', 2, 4), s.range('e.troopH', 0.3, 0.5), oklch(0.62, 0.12, 48), 3.2);
   },
   // A meadow before the sun is on it: grass bent with dew, last year's straw, clover height.
   dawn(k) {
     const { s, side } = k, green = oklch(0.5, 0.1, 132), straw = oklch(0.72, 0.08, 85);
-    k.grass(k.aside(k.spot(side * 0.85, 1.45), 0.4), 20, 1.25, green, straw, 1.1, 0.5);
-    k.grass(k.aside(k.spot(-side * 1.2, 2), 0.45), 20, 1.5, green, straw, 2.2, 0.35);
-    k.grass(k.aside(k.spot(side * 1.7, 0.5), 0.25), 12, 0.8, green, straw, 3.3, 0.6);
-    k.grass(k.spot(-side * 1.45, -2.1), 12, 0.7, green, straw, 4.4, 0.7);
-    k.grass(k.spot(side * 1.25, -1.8), 7, 0.55, green, straw, 7.7, 0.7);
-    k.grass(k.spot(side * 0.1, 3.2), 26, 1.7, green, straw, 9.1, 0.3);
+    k.grass(k.stand(k.spot(side * 0.85, 1.45), 0.4), 20, 1.25, green, straw, 1.1, 0.5);
+    k.grass(k.stand(k.spot(-side * 1.2, 2), 0.45), 20, 1.5, green, straw, 2.2, 0.35);
+    k.grass(k.stand(k.spot(side * 1.7, 0.5), 0.25), 12, 0.8, green, straw, 3.3, 0.6);
+    k.grass(k.stand(k.spot(-side * 1.45, -2.1), 0.15), 12, 0.7, green, straw, 4.4, 0.7);
+    k.grass(k.stand(k.spot(side * 1.25, -1.8), 0.15), 7, 0.55, green, straw, 7.7, 0.7);
+    k.grass(k.stand(k.spot(side * 0.1, 3.2), 0.15), 26, 1.7, green, straw, 9.1, 0.3);
     for (let i = 0; i < 7; i++) k.twig(k.spot(s.s('e.twX', i) * 1.4, s.s('e.twZ', i) * 1.2), s.u('e.twY', i) * TAU, s.range('e.twL', 0.7, 1.5, i), s.range('e.twR', 0.008, 0.013, i), straw, i * 0.63 + 3.9);
     fallen(k, 4, BROWNS, ['beech', 'birch'], { wet: 0.6, flat: 1, lace: 0.5 });
-    k.troop(k.aside(k.spot(-side * 0.95, 0.9), 0.2), s.int('e.troop', 1, 3), s.range('e.troopH', 0.4, 0.7), oklch(0.8, 0.06, 70), 2.1);
+    k.troop(k.stand(k.spot(-side * 0.95, 0.9), 0.2), s.int('e.troop', 1, 3), s.range('e.troopH', 0.4, 0.7), oklch(0.8, 0.06, 70), 2.1);
     stones(k, 5, GREY, { big: 0.14 });
   },
   // Rainforest floor: black wood, roots, standing water, everything shining.
@@ -501,7 +543,7 @@ const SCENES: Record<PlaceName, (k: Kit) => void> = {
     fallen(k, 8, [[0.34, 0.06, 55], [0.42, 0.08, 60], [0.45, 0.1, 118], [0.28, 0.05, 40]], ['beech', 'beech', 'oak'], { wet: 1, lace: 0.5, size: 1.1 });
     k.pool(k.aside(k.spot(-side * 1.25, -0.55), 0.35), 0.62, 0.03, oklch(0.3, 0.04, 80));
     k.leaf(k.spot(side * 0.95, -2.3), s.u('e.nearY') * TAU, 1.3, { colour: oklch(0.42, 0.09, 122), shape: 'beech', curl: 0.1, bow: 0.12, wet: 1, salt: 5.5, tread: false });
-    k.troop(k.aside(k.spot(-side * 1, 1), 0.2), s.int('e.troop', 3, 6), s.range('e.troopH', 0.35, 0.6), s.pick('e.troopC', [oklch(0.78, 0.06, 95), oklch(0.7, 0.13, 45), oklch(0.72, 0.06, 230)]), 1.3);
+    k.troop(k.stand(k.spot(-side * 1, 1), 0.2), s.int('e.troop', 3, 6), s.range('e.troopH', 0.35, 0.6), s.pick('e.troopC', [oklch(0.78, 0.06, 95), oklch(0.7, 0.13, 45), oklch(0.72, 0.06, 230)]), 1.3);
     stones(k, 7, [[0.36, 0.015, 200], [0.42, 0.02, 90]], { wet: 0.9 });
   },
   // The mouth of a cave: water-worn stones, a film of water, threads of root come through the roof.
@@ -514,7 +556,7 @@ const SCENES: Record<PlaceName, (k: Kit) => void> = {
     stones(k, 26, amber, { wet: 0.75, big: 0.24, flat: 0.5 });
     k.root(k.spot(side * 0.2, 1.1), s.u('e.rootY') * 0.9, 3.6, 0.026, oklch(0.42, 0.06, 50), 1.2);
     k.root(k.spot(-side * 0.4, 0.6), s.u('e.rootZ') * 0.9 + 1.2, 2.6, 0.017, oklch(0.46, 0.06, 55), 4.4);
-    k.troop(k.aside(k.spot(-side * 0.95, 1.1), 0.2), s.int('e.troop', 2, 4), s.range('e.troopH', 0.25, 0.45), oklch(0.86, 0.02, 90), 2.9);
+    k.troop(k.stand(k.spot(-side * 0.95, 1.1), 0.2), s.int('e.troop', 2, 4), s.range('e.troopH', 0.25, 0.45), oklch(0.86, 0.02, 90), 2.9);
     fallen(k, 3, [[0.3, 0.04, 50], [0.36, 0.05, 55]], ['oak', 'beech'], { wet: 0.9, lace: 0.8, flat: 1 });
   },
   // Scree above the trees: a cushion plant in flower, frost-split stones with lichen on them.
@@ -526,7 +568,7 @@ const SCENES: Record<PlaceName, (k: Kit) => void> = {
     k.rock(k.aside(k.spot(-side * 0.9, 2.1), 0.7), s.range('e.bigR', 0.42, 0.62), tone(rock[0]), 5.7, { flat: 0.75, tread: false });
     k.rock(k.aside(k.spot(side * 1.05, -2.3), 0.3), 0.32, tone(rock[2]), 9.9, { flat: 0.6, tread: false });
     stones(k, 24, rock, { big: 0.26, flat: 0.5 });
-    k.grass(k.aside(k.spot(-side * 1.15, 1.15), 0.2), 9, 0.5, oklch(0.55, 0.08, 118), oklch(0.75, 0.08, 85), 3.4, 0.4);
+    k.grass(k.stand(k.spot(-side * 1.15, 1.15), 0.2), 9, 0.5, oklch(0.55, 0.08, 118), oklch(0.75, 0.08, 85), 3.4, 0.4);
     for (let i = 0; i < 2; i++) k.twig(k.spot(s.s('e.twX', i) * 1.2, s.s('e.twZ', i)), s.u('e.twY', i) * TAU, s.range('e.twL', 0.4, 0.8, i), 0.012, oklch(0.55, 0.02, 80), i * 3.7);
   },
   // A dry pan at the end of the day: mud that cracked and curled, wind-cut stones, dead grass.
@@ -537,19 +579,19 @@ const SCENES: Record<PlaceName, (k: Kit) => void> = {
     k.rock(k.aside(k.spot(-side * 1.05, 1.7), 0.55), s.range('e.bigR', 0.34, 0.5), tone(rock[0]), 4.4, { flat: 0.72, tread: false });
     k.rock(k.aside(k.spot(-side * 1.05, -2.3), 0.25), 0.3, tone(rock[1]), 7.4, { flat: 0.55, tread: false });
     stones(k, 14, rock, { big: 0.17 });
-    k.grass(k.aside(k.spot(side * 1.2, 0.85), 0.2), 15, 0.75, oklch(0.62, 0.075, 75), oklch(0.76, 0.07, 82), 5.4, 0.55);
+    k.grass(k.stand(k.spot(side * 1.2, 0.85), 0.2), 15, 0.75, oklch(0.62, 0.075, 75), oklch(0.76, 0.07, 82), 5.4, 0.55);
     for (let i = 0; i < 3; i++) k.twig(k.spot(s.s('e.twX', i) * 1.2, s.s('e.twZ', i)), s.u('e.twY', i) * TAU, s.range('e.twL', 0.6, 1.2, i), s.range('e.twR', 0.01, 0.02, i), oklch(0.6, 0.03, 70), i * 4.1 + 1);
   },
   // Night in the wood: the bonnets have their own light, and the branch only an edge.
   night(k) {
     const { s, side } = k, glow = s.pick('e.glowC', [oklch(0.82, 0.12, 165), oklch(0.78, 0.11, 200), oklch(0.85, 0.13, 135)]);
     fallenBranch(k, s.range('e.logR', 0.2, 0.3), { colour: oklch(0.4, 0.03, 80), moss: 0.9 });
-    k.troop(k.aside(k.spot(side * 0.9, 1.15), 0.25), s.int('e.troop', 4, 7), s.range('e.troopH', 0.4, 0.7), glow, 1.9, 0.34);
-    k.troop(k.aside(k.spot(-side * 1.35, 1.6), 0.2), 3, 0.35, glow, 5.3, 0.3);
-    k.troop(k.spot(-side * 1.05, -2.1), 3, 0.42, glow, 8.3, 0.3);
+    k.troop(k.stand(k.spot(side * 0.9, 1.15), 0.25), s.int('e.troop', 4, 7), s.range('e.troopH', 0.4, 0.7), glow, 1.9, 0.34);
+    k.troop(k.stand(k.spot(-side * 1.35, 1.6), 0.2), 3, 0.35, glow, 5.3, 0.3);
+    k.troop(k.stand(k.spot(-side * 1.05, -2.1), 0.15), 3, 0.42, glow, 8.3, 0.3);
     for (let i = 0; i < 3; i++) k.twig(k.spot(s.s('e.twX', i) * 1.4, s.s('e.twZ', i) * 1.1), s.u('e.twY', i) * TAU, s.range('e.twL', 0.5, 1.2, i), s.range('e.twR', 0.01, 0.02, i), oklch(0.34, 0.03, 60), i * 3.3);
     fallen(k, 7, [[0.36, 0.05, 60], [0.42, 0.06, 75]], ['beech', 'oak'], { wet: 0.5, lace: 0.5 });
-    k.grass(k.spot(side * 1.15, -2.1), 9, 0.65, oklch(0.42, 0.08, 150), oklch(0.6, 0.07, 140), 4.8);
+    k.grass(k.stand(k.spot(side * 1.15, -2.1), 0.15), 9, 0.65, oklch(0.42, 0.08, 150), oklch(0.6, 0.07, 140), 4.8);
     stones(k, 6, GREY);
   },
 };

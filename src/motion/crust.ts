@@ -27,6 +27,8 @@ export const recovery = (x: number, power: number) => { const f = wrap(x); retur
 const wander = (t: number, k: number) => 0.6 * sin(t + k * 2.4) + 0.4 * sin(t * 1.73 + k * 5.1);
 /** Drawn in at a touch: in a tenth of a second, held a moment, let go slowly. */
 const flinch = (age: number, hold: number, back: number, snap = 0.14) => ease(0, snap, age) * (1 - ease(hold, hold + back, age));
+/** The same after one touch more: while the new one is still closing, the animal never opens below what it had drawn in. */
+const drawn = (was: number, age: number, now: number, snap = 0.14) => (age < snap ? max(was, now) : now);
 /** A tap of a feeler: once in a while, quick out and slower back. */
 const flick = (t: number, k: number) => { const x = t * 0.23 + k * 0.37, i = floor(x), on = wrap(sin(i * 12.9898 + k * 78.233) * 43758.5453); return on < 0.45 ? 0 : sin(PI * ease(0, 0.16, (x - i - 0.2 * on) * 1.1) ** 0.7) * (1 - ease(0.1, 0.3, x - i)); };
 
@@ -87,7 +89,7 @@ export interface CrustSpec {
 
 export function crust(o: CrustSpec): Rigging {
   const joints = o.trunk.hinges.length, late = new Trail(joints, 0.13), veered = new Trail(joints, 0.1);
-  let stride = o.seed * 7, row = o.seed * 3, eager = 0.4;
+  let stride = o.seed * 7, row = o.seed * 3, eager = 0.4, kept = 0;
   let b: Bones | null = null;
   const aside = new Vector3(), middle = o.walkers.reduce((n, w) => Math.max(n, w.row), 0) / 2;
   return {
@@ -95,7 +97,7 @@ export function crust(o: CrustSpec): Rigging {
     pose({ time: t, dt, effort, turn, touched }: Drive, out) {
       if (b?.m !== out) b = new Bones(out);
       eager += (effort - eager) * (1 - exp(-dt / 0.35));
-      const go = min(eager, 1.5), balled = flinch(touched, o.tri ? 0.75 : 0.35, o.tri ? 1.5 : 1), open = 1 - balled;
+      const go = min(eager, 1.5), balled = (kept = drawn(kept, touched, flinch(touched, o.tri ? 0.75 : 0.35, o.tri ? 1.5 : 1))), open = 1 - balled;
       stride += dt * (o.tri ? 0.34 + 0.5 * go : 0.3 + 0.12 * go) * mix(1, 0.4, balled);
       // Pleopods also breathe: at rest they beat slowly and never stop.
       row += dt * (0.42 + 0.75 * go);
@@ -162,7 +164,7 @@ export const LOBE_LAG = 0.4;
 
 export function radiodontRig(o: RadiodontSpec): Rigging {
   const joints = o.trunk.hinges.length, late = new Trail(joints, 0.07), last = o.trunk.bones[o.trunk.bones.length - 1];
-  let phase = o.seed * 20, eager = 0.4, b: Bones | null = null;
+  let phase = o.seed * 20, eager = 0.4, kept = 0, b: Bones | null = null;
   /** Down fast, up slower. */
   const swell = (x: number) => sin(x - 0.2 * sin(x));
   return {
@@ -170,7 +172,7 @@ export function radiodontRig(o: RadiodontSpec): Rigging {
     pose({ time: t, dt, effort, turn, touched }: Drive, out) {
       if (b?.m !== out) b = new Bones(out);
       eager += (effort - eager) * (1 - exp(-dt / 0.4));
-      const go = min(eager, 1.5), shock = flinch(touched, 0.25, 0.9);
+      const go = min(eager, 1.5), shock = (kept = drawn(kept, touched, flinch(touched, 0.25, 0.9)));
       phase += dt * TAU * (0.24 + 0.34 * go);
       late.step(turn, dt);
       const lag = LOBE_LAG, amp = 0.25 + 0.15 * min(go, 1.2);
@@ -218,13 +220,13 @@ export const PAIRS = 6;
  * the animals open again one after the other.
  */
 export function cirriRig(all: Netter[]): Rigging {
-  const hash = (i: number, k: number) => wrap(sin(i * 12.9898 + k * 78.233) * 43758.5453);
+  const hash = (i: number, k: number) => wrap(sin(i * 12.9898 + k * 78.233) * 43758.5453), shy = all.map(() => 0);
   return {
     way: 2, rows: all.length * PAIRS,
     pose({ time: t, touched }: Drive, out) {
-      for (const a of all) {
+      for (const [n, a] of all.entries()) {
         const span = a.long ? 7 + 3 * hash(1, a.k) : 3.2 + 1.4 * hash(1, a.k), x = t / span + hash(2, a.k) + 0.35, i = floor(x), s = (x - i) * span;
-        const hold = span * mix(0.66, 0.84, hash(i, a.k)), scared = flinch(touched, 0.8 + 1.8 * hash(3, a.k), 1.3, 0.32);
+        const hold = span * mix(0.66, 0.84, hash(i, a.k)), scared = (shy[n] = drawn(shy[n], touched, flinch(touched, 0.8 + 1.8 * hash(3, a.k), 1.3, 0.32), 0.32));
         for (let j = 0; j < PAIRS; j++) {
           const far = j / (PAIRS - 1), wait = 0.45 * (1 - far);
           const open = ease(0.05 + wait, 1.25 + wait, s) * (1 - ease(hold + 0.05 * far, hold + 0.3 + 0.05 * far, s)) * (1 - scared) * ((a.kept?.[j] ?? 0) > 0.8 ? 0 : 1), shut = 1 - open, o = (a.row + j) * 4;

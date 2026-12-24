@@ -63,7 +63,7 @@ export function contacts(capacity: number) {
       const along = o.length * (o.shrimp ? 0.751 : 0.883);
       for (let j = 0; j <= h; j++)
         for (let i = 0; i <= w; i++) {
-          at.copy(o.point)
+          at.copy(o.foot)
             .addScaledVector(o.forward, ((i / w) * 2 - 1) * along)
             .addScaledVector(o.right, ((j / h) * 2 - 1) * across);
           if (o.site.kind === 'rock') {

@@ -211,7 +211,9 @@ export const walker: Builder = (s) => {
   const top = s.range('pace', 0.085, 0.15) * (night ? 0.72 : 1);
   walk.yaw = yaw0;
   const will: Will = { ahead: 0, turn: 0, hold: 0, crouch: 0, busy: -1, busyAt: V(0, 0, 0) };
-  let mood: 'go' | 'stay' | 'groom' | 'fright' | 'flee' = 'go', left = 6, turns = 0, gx = Math.cos(yaw0) * roam * 1.6, gz = Math.sin(yaw0) * roam * 1.6, age = 99, sweepT = 0, calm = 0, pausing = 0, lookYaw = 0, lookPitch = 0, groomed = 0, bendL = 0, bendU = 0;
+  let mood: 'go' | 'stay' | 'groom' | 'fright' | 'flee' = 'go', left = 6, turns = 0, gx = Math.cos(yaw0) * roam * 1.6, gz = Math.sin(yaw0) * roam * 1.6, age = 99, sweepT = 0, calm = 0, pausing = 0, lookYaw = 0, lookPitch = 0, groomed = 0, wiper = -1, stirred = 0, feeling = 0, tasting = 0, bendL = 0, bendU = 0;
+  // The ground each link of a feeler is about to meet, followed quickly up and slowly down.
+  const felt = new Float32Array(2 * (FEELER + 1)).fill(NaN);
   const focus = V(0, H, 0), O = V(0, 0, 0), a = V(0, 0, 0), k = V(0, 0, 0), x = V(0, 0, 0), y = V(0, 0, 0), z = V(0, 0, 0), r = V(0, 0, 0), hx = V(1, 0, 0), hy = V(0, 1, 0), hz = V(0, 0, 1), hc = V(0, 0, 0);
   // Where a foreleg can meet its feeler without touching what it carries: a direction from the feeler's foot, and how far along.
   const wipe = { yaw: 0, pitch: 0, ends: [0.3, 0.8], on: false };
@@ -247,7 +249,7 @@ export const walker: Builder = (s) => {
     draw, subject,
     gauge: walk.gauge,
     // Every place it may make for (`next`), and the reach of its feet, or of its tail, around it.
-    way: { points: Array.from({ length: 9 }, (_, i) => { const w = i * TAU / 8, e = +(i < 8), u = e * Math.cos(w) * roam * 1.75, v = e * Math.sin(w) * roam * 0.8; return V(Math.cos(yaw0) * u - Math.sin(yaw0) * v, 0, Math.sin(yaw0) * u + Math.cos(yaw0) * v); }), wide: Math.max(walk.reach(), len * 0.52 + walk.pivot) },
+    way: { points: Array.from({ length: 9 }, (_, i) => { const w = i * TAU / 8, e = +(i < 8), u = e * Math.cos(w) * roam * 1.75, v = e * Math.sin(w) * roam * 0.8; return V(Math.cos(yaw0) * u - Math.sin(yaw0) * v, 0, Math.sin(yaw0) * u + Math.cos(yaw0) * v); }), wide: Math.max(walk.reach(), len * 0.52 + walk.pivot), feel: headAt.x - walk.pivot + feel * 0.95 },
     animate(time, dt) {
       const t0 = sway.tap.value.x;
       if (t0 < age - 0.05 && t0 < 0.5) { mood = 'fright'; left = lerp(1.5, 3, s.u('fright', turns)); turns++; }
@@ -270,6 +272,9 @@ export const walker: Builder = (s) => {
       if (mood !== 'groom') will.busy = -1;
       const hand = will.busy;
       groomed = soft(groomed, hand >= 0 ? 1 : 0, dt, 0.3);
+      if (hand >= 0) wiper = hand;
+      // The feelers quicken on the way: their phase is gathered, so a change of mind never makes them skip.
+      stirred = soft(stirred, +moving, dt, 0.2); feeling += dt * lerp(1.05, 1.5, stirred); tasting += dt * (3.1 + 1.6 * calm);
       if (hand >= 0) {
         // Out along the feeler, slowly, and quickly back to its foot.
         sweepT += dt / 1.6;
@@ -302,22 +307,30 @@ export const walker: Builder = (s) => {
       for (const e of [0, 1]) {
         const side = e ? 1 : -1;
         // Palps: they taste, a little faster when it stands.
-        const q = Math.sin(time * (3.1 + 1.6 * calm) + e * 1.9 + salt) * 0.5 + Math.sin(time * 1.3 + e) * 0.5, stir = 1 - fright;
+        const q = Math.sin(tasting + e * 1.9 + salt) * 0.5 + Math.sin(time * 1.3 + e) * 0.5, stir = 1 - fright;
         x.copy(hx).multiplyScalar(0.6).addScaledVector(hy, -0.74 + 0.2 * q * stir).addScaledVector(hz, side * (0.1 + 0.06 * q * stir)).normalize();
         z.crossVectors(x, hy).normalize(); y.crossVectors(z, x);
         bone(palpBase + e, onHead(k.set(headAt.x + hd * 0.56, headAt.y - hd * 0.82, hd * 0.34), side, a), x, y, z, O);
         // Feelers: each explores in its own time, down to the ground and along it, and folds back when frightened.
-        const base = feelBase + e * (FEELER + 1), w = time * (moving ? 1.5 : 1.05) + e * 2.4 + salt, wiped = hand === e ? groomed : 0;
+        const base = feelBase + e * (FEELER + 1), w = feeling + e * 2.4 + salt, wiped = wiper === e ? groomed : 0, link = feel / FEELER;
         const room = Math.PI / 2 - walk.bearing(e) - 0.2;
-        let yaw = side * Math.min(Math.max(0.12, room), 0.42 + 0.24 * Math.sin(w * 0.7)), pitch = 0.3 + 0.38 * Math.sin(w) - 0.1 * +moving, curl = -0.17;
+        let yaw = side * Math.min(Math.max(0.12, room), 0.42 + 0.24 * Math.sin(w * 0.7)), pitch = 0.3 + 0.38 * Math.sin(w) - 0.1 * stirred, curl = -0.17;
         yaw = lerp(yaw, side * 0.2, will.crouch); pitch = lerp(pitch, 0.12, will.crouch);
         yaw = lerp(yaw, side * wipe.yaw - lookYaw, wiped); pitch = lerp(pitch, wipe.pitch, wiped); curl *= 1 - wiped;
         onHead(stalk, side, a);
         for (let j = 0; j <= FEELER; j++) {
           x.copy(hx).multiplyScalar(Math.cos(yaw) * Math.cos(pitch)).addScaledVector(hz, Math.sin(yaw) * Math.cos(pitch)).addScaledVector(hy, Math.sin(pitch)).normalize();
+          // Where the next joint would go into the ground, a log or a stone, it climbs along it instead.
+          const o = e * (FEELER + 1) + j, there = Math.max(groundAt(a.x + x.x * link, a.z + x.z * link), groundAt(a.x + x.x * link * 1.5, a.z + x.z * link * 1.5));
+          felt[o] = Number.isNaN(felt[o]) ? there : soft(felt[o], there, dt, there > felt[o] ? 0.035 : 0.12);
+          const floor = felt[o] + thin - a.y;
+          if (x.y * link < floor) {
+            const up = Math.max(-0.95, Math.min(0.95, floor / link)), flat = Math.sqrt(1 - up * up) / Math.max(1e-4, Math.hypot(x.x, x.z));
+            x.set(x.x * flat, up, x.z * flat); pitch = Math.max(pitch, Math.asin(up));
+          }
           z.crossVectors(x, UP).normalize(); y.crossVectors(z, x);
-          bone(base + j, a, x, y, z, r.set(feel * j / FEELER, 0, 0));
-          a.addScaledVector(x, feel / FEELER);
+          bone(base + j, a, x, y, z, r.set(link * j, 0, 0));
+          a.addScaledVector(x, link);
           yaw += (1 - wiped) * side * (0.05 + 0.07 * Math.sin(w * 1.3 - j)); pitch += curl + (1 - wiped) * 0.1 * Math.sin(w * 1.6 - j * 0.8);
           // Where it meets the ground it bends along it.
           const over = a.y - groundAt(a.x, a.z), touch = ease(0.09, 0.012, over);

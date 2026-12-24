@@ -53,7 +53,8 @@ lengths (keepers give 20 to 30 cm for a female Apistogramma).
 
 ## Apply next
 
-1. Soft corals and long leaves are not in the map the fish swim by (`front` in `scapes/kit.ts`): reef fish spend 1 to 2 seconds a
-   minute with their middle inside one. Hand the solver the distance field of the leaves (`kit.gap`) and let it push along its slope.
+1. Corals are not in the map the fish swim by (`front` in `scapes/kit.ts`), stony ones included: up to 11 seconds a minute with
+   their middle inside one. A map of their own with a margin of 0.12 brings it to nothing; the margin of the rock, 0.36, would
+   press twice as many fish against the pane.
 2. Night colours: tetras fade when they sleep. That is skin (`pelt.ts`), from the same `hush`.
 3. Sleeping places: wrasses bury themselves, tangs wedge into a crack. It needs named shelters per tank.

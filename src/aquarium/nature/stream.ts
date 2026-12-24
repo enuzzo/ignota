@@ -19,7 +19,7 @@ import type { Bed } from './stone';
 import { again, appetite, drop, hunt, mouthOf, sense, tell } from './appetite';
 import type { Food } from '../feed';
 import type { Froth } from '../froth';
-import { attend, begin, scatter, decide, homeOf, joinClan, makePod, openPods, podStep, pursue, roomOf, witness, FEED, FLEE, PECK, HOVER, REST, TRAVEL, CHASE, STRAY, POSE, SHOW, GULP, type Act, type Pod } from './manners';
+import { attend, begin, scatter, decide, homeOf, joinClan, makePod, openPods, podStep, pursue, roomOf, witness, FEED, FLEE, PECK, ROAM, HOVER, REST, TRAVEL, CHASE, STRAY, POSE, SHOW, GULP, type Act, type Pod } from './manners';
 import { part, relay, rites, trespass } from './rites';
 import { abs, cos, exp, floor, min, max, sin, sqrt, PI, step } from './field';
 
@@ -50,7 +50,7 @@ function member(seed: number, id: number, strain: Pick<ReturnType<typeof species
   return {
     group, position:group.position, genome:strain.genome, specimen, kind, length, rank, swarm, id,
     build:shapeOf(strain.genome,kind,specimen), steered:false,
-    manner, border:(manner.guard ?? 0)*length, berth:.008+.05*unitAt(seed+5519,id), zone:specimen?.zone ?? 'open',
+    manner, border:(manner.guard ?? 0)*length, berth:.008+.05*unitAt(seed+5519,id), temperament:unitAt(seed+5521,id), zone:specimen?.zone ?? 'open',
     velocity:new Vector3(), desire:new Vector3(), pressure:new Vector3(), slip:new Vector3(),
     // The mind: see manners.ts.
     act:HOVER as Act, count:0, since:0, until:2.4*r(17), goal:new Vector3(), urge:0, heed:0, gaze:0, glance:3*r(18),
@@ -147,7 +147,8 @@ function touch(f:Member, other:Member, time:number) {
   if (other.act===FEED) tell(other,f,d,time);
   // Personal space is small and uneven. A chaser ignores its quarry's.
   if (engaged) return;
-  const reach = f.room+other.room;
+  // Some two get on and some do not: the room between them is a matter of the pair.
+  const reach = (f.room+other.room)*(.8+.6*abs(f.temperament-other.temperament));
   if (d > reach+.42) return;
   // Closest approach over the next fraction of a kick. A narrow lateral
   // turning radius allows adjacent fish to swim shoulder to shoulder.
@@ -157,7 +158,9 @@ function touch(f:Member, other:Member, time:number) {
   x += vx*predicted; y += vy*predicted; z += vz*predicted;
   const axial = abs(x*f.hx+z*f.hz) / (d+.0001);
   const gap = sqrt(x*x + y*y*1.33 + z*z);
-  const radius = reach*(.886+.314*min(1,axial));
+  // A school under way opens along its course and closes up across it.
+  const order = .5*(f.order+other.order);
+  const radius = reach*(.886-.1*order+(.314+.26*order)*min(1,axial));
   if (gap >= radius) return;
   const force = (4.1 + 6.8*step(.837,.36,gap/radius))*(radius-gap)/(.007+gap);
   f.pressure.x += x*force; f.pressure.y += y*force; f.pressure.z += z*force;
@@ -172,7 +175,7 @@ function respond(f: Member, n: Member, weight: number) {
   delta.subVectors(n.position,f.position);
   const gap = delta.length() + .001;
   const ahead = (delta.x*f.hx+delta.z*f.hz) / gap;
-  const align = weight * f.heed * (.55+.45*ahead);
+  const align = weight * (f.heed+.5*f.order) * (.55+.45*ahead);
   const near = f.length+n.length;
   const pull = weight * (.12+.5*f.heed) * .3 * f.length * tanh(max(0,gap-1.35*near)*2.4) * (f.act===TRAVEL ? .5 : 1);
   f.desire.addScaledVector(delta,pull/gap).addScaledVector(n.velocity,align).addScaledVector(f.velocity,-align);
@@ -187,6 +190,8 @@ const fading = .34;
 function dissolve(f: Member, dt:number, time:number) {
   const calm=1-exp(-dt*5);
   f.gone+=dt;
+  // Whoever had business with it is free: a pair may still have formed since it was called.
+  f.mark=-1;
   f.velocity.multiplyScalar(1-calm);
   f.slip.y=0;
   f.position.addScaledVector(f.velocity,dt);
@@ -659,6 +664,8 @@ export function stream(seed: number, kind:Tetra, bed:Bed, front:Bed, specimen?:S
       // Each drops off in its own time. Waking is quicker.
       const hush=sleepy(f);
       f.hush+=(hush-f.hush)*(1-exp(-dt/(hush>f.hush ? 4+26*f.latency : 3+6*f.latency)));
+      const order=f.act===TRAVEL ? 1 : age<f.turned+2.4 && f.act===ROAM ? .9 : f.act===FLEE ? .7 : 0;
+      f.order+=(order-f.order)*(1-exp(-dt*(order>f.order ? 3 : f.act===FEED||f.act===REST ? 2.5 : .24)));
       f.slip.setScalar(0); f.pressure.setScalar(0); f.first=f.second=f.intruder=-1; f.score=f.runnerUp=0;
       const cell = floor(p.x+8);
       for (let k=cell-2;k<=cell+2;k++) for(let j=head[k];j>=0;j=next[j]) touch(f,fish[j],age);
