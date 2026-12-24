@@ -1,7 +1,9 @@
 import { Color, DoubleSide, FrontSide, MeshBasicNodeMaterial, Vector3, Vector4, type Object3D } from 'three/webgpu';
-import { Fn, attribute, step, cameraPosition, float, max, mix, modelWorldMatrix, normalize, positionGeometry, positionWorld, sin, smoothstep, uniform, varying, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, If, attribute, cameraPosition, float, max, mix, modelWorldMatrix, normalize, positionGeometry, positionWorld, select, sin, smoothstep, uniform, varying, vec2, vec3, vec4 } from 'three/tsl';
+import { DEN } from '../../motion/den';
 import { organ } from '../../motion/organ';
-import { bodyPoint, sway } from '../../motion/sway';
+import { TANK_TUBE, WAYS, bodyPoint, sway } from '../../motion/sway';
+import { WING, wingPoint } from '../../motion/wings';
 import type { N } from '../../tsl';
 import { lamp } from '../light';
 import { grain } from '../nature/daylight';
@@ -15,7 +17,7 @@ import { grain } from '../nature/daylight';
 export class Pose {
   time = 0;
   fieldAmp = 0;
-  /** How far it has drawn in, how much its tentacles can, and where it was touched (its own space). */
+  /** How far it has drawn in, how it does that (motion/sway.ts, `fold`), and where it was touched (its own space). */
   retract = 0;
   fold = 0;
   /** The same for the tentacles furthest from the touch: they follow the first ones, so a crown closes as a wave. */
@@ -52,7 +54,11 @@ export class Pose {
 }
 
 const poses = new WeakMap<Object3D, Pose>();
-export const wear = (object: Object3D, pose: Pose) => void poses.set(object, pose);
+export function wear(object: Object3D, pose: Pose) {
+  // A crown that goes into its tube, a wing that rows: the same laws as in the studio.
+  if (pose.fold < 0) pose.armsAxis.w = pose.fold > -1.5 ? TANK_TUBE : WAYS.wing;
+  poses.set(object, pose);
+}
 
 type Slot = { onObjectUpdate(read: (frame: { object: Object3D }) => unknown): unknown };
 function personal<T>(slot: unknown, read: (pose: Pose) => T) {
@@ -61,7 +67,9 @@ function personal<T>(slot: unknown, read: (pose: Pose) => T) {
     return pose && read(pose);
   });
 }
-const rate = uniform(0.9), clear = uniform(0), wave = uniform(0), glow = uniform(new Color()), prey = uniform(new Vector4(0, 99, 0, 0)), grasp = uniform(1), crown = uniform(1e6), neck = uniform(1), late = uniform(0);
+const rate = uniform(0.9), clear = uniform(0), wave = uniform(0), glow = uniform(new Color()), prey = uniform(new Vector4(0, 99, 0, 0)), grasp = uniform(1), crown = uniform(1e6), neck = uniform(1);
+/** Nobody taps in a tank: a colony is not startled into beating all at once. */
+const still = new Vector4(99, 0, 99, 0);
 let bound = false;
 function bind() {
   if (bound) return;
@@ -93,12 +101,10 @@ function bind() {
   personal(grasp, (p) => p.grasp);
   personal(crown, (p) => p.crown);
   personal(neck, (p) => p.neck);
-  personal(late, (p) => p.late);
+  personal(sway.late, (p) => p.late);
   personal(sway.tap, () => still);
+  personal(sway.finRatio, () => 1);
 }
-
-/** Nobody taps in a tank: a colony is not startled into beating all at once. */
-const still = new Vector4(99, 0, 99, 0);
 
 /** Light that falls on a surface: (base colour, world normal, how much crosses it) to radiance. */
 export type Lighting = (base: N, normal: N, thin: N) => N;
@@ -112,15 +118,21 @@ export function flesh(light: Lighting, see: boolean, swarm = false) {
   if (!swarm) m.positionNode = Fn(() => {
     const own = (flex.xyz as N).mul(organ(flex.w, (sway.time as N).mul(rate)));
     const root = attribute('centre', 'vec3') as N, p = bodyPoint((positionGeometry as N).add(own), place.x, root, place.y).toVar() as N;
-    // `bodyPoint` draws every tentacle in at once. Here those far from the touch come later.
-    const far = smoothstep(0.2, 2.4, root.sub(sway.tapPoint).length()) as N;
-    p.addAssign((positionGeometry as N).sub(root).mul((sway.fold as N).mul((sway.retract as N).sub(late)).mul(far).mul(far.mul(-0.35).add(1)).mul(step(place.x, 0))));
     // Soft parts close round a particle: the nearer, the more. Shells and feet stay where they are.
     const way = (prey as N).xyz.sub(p), near = way.dot(way).div((grasp as N).mul(grasp)).negate().exp();
     return p.add(way.mul(near).mul((prey as N).w).mul(max(place.y.clamp(0, 1), (positionGeometry as N).y.sub(crown).div(neck).clamp(0, 1)) as N).mul(float(1).sub(matter.y.mul(0.8))));
   })();
   const rest = positionGeometry as N;
-  const facing = normalize(varying((modelWorldMatrix as N).mul(vec4((attribute('facet', 'vec4') as N).xyz, 0)).xyz) as N) as N;
+  // A wing turns its skin with every stroke. The rest of an animal bends too little for the light to tell.
+  const winged = Fn(() => {
+    const own = (attribute('facet', 'vec4') as N).xyz.toVar() as N;
+    If((sway.armsAxis as N).w.lessThan(-2.5), () => {
+      const turned = wingPoint(rest, own, place.x, attribute('centre', 'vec3') as N, place.y, (sway.stroke as N).x).normal;
+      own.assign(select(place.x.greaterThan(WING - 0.5), turned, own));
+    });
+    return (modelWorldMatrix as N).mul(vec4(own, 0)).xyz;
+  });
+  const facing = normalize(varying(swarm ? (modelWorldMatrix as N).mul(vec4((attribute('facet', 'vec4') as N).xyz, 0)).xyz : winged()) as N) as N;
   const view: N = normalize((cameraPosition as N).sub(positionWorld));
   const turned = facing.dot(view), normal: N = see ? facing.mul(turned.sign()) : facing;
   const open = turned.abs().clamp(0, 1).toVar() as N;
@@ -137,7 +149,9 @@ export function flesh(light: Lighting, see: boolean, swarm = false) {
   const wet = bump.dot(normalize(view.add(vec3(-0.27, 0.87, 0.41)))).max(0).pow(70).mul(matter.x.mul(0.35).add(0.3));
   const lit = light(base, bump, matter.x).add(vec3(0.85, 0.95, 1).mul(wet).mul(lamp)).mul(pigment.a.mul(0.86).add(0.14));
   // Its own light runs along the body and dims behind the front, like the flash of a comb jelly.
-  const run = sin((sway.time as N).mul(0.9).sub(place.x.mul(5.2))).mul(0.5).add(0.5);
+  // What lives in a tube, or closes, has no place along a body: there it runs up from the mouth.
+  const along = select(place.x.greaterThan(WING - 0.5), select(place.x.greaterThan(DEN), rest.sub(attribute('centre', 'vec3') as N).length(), place.y), place.x) as N;
+  const run = sin((sway.time as N).mul(0.9).sub(along.mul(5.2))).mul(0.5).add(0.5);
   // Their own light shows when the lamp goes down. Folds and edges stay darker, so a bright body keeps its volume.
   const relief = pigment.a.pow(1.6).mul(open.mul(0.72).add(0.28)).mul(speck.r.mul(0.6).add(0.7));
   const own = glow.mul(matter.z).mul(mix(float(1), run.pow(3).mul(1.8).add(0.16), wave)).mul(mix(float(2.7), 1, smoothstep(0.1, 0.55, lamp.g))).mul(relief) as N;

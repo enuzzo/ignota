@@ -235,8 +235,8 @@ const LIFE: Record<Form, Settle> = {
   lace: { n: [2, 4], room: 0.72, foot: 0.42, size: 0.8, budget: 1.3, rise: 0.35, crust: lime },
 };
 const MAKE: Record<Form, (m: Make) => Made> = { tree, fan, twist, stopper, snail, lace };
-/** One worm, without a stone (see `alone` in reef.ts). */
-export const SERPULIDS = MAKE;
+/** One worm, without a stone (see `alone` in reef.ts). It takes its tube with it. */
+export const SERPULIDS = Object.fromEntries(FORMS.map((form) => [form, (m: Make) => { const made = MAKE[form](m); housed(m.parts); return made; }])) as typeof MAKE;
 
 /** The living coral the Christmas trees are sunk in: small polyps over the settled side. */
 function coral(parts: Part[], reef: Reef) {
@@ -252,6 +252,6 @@ export function serpulid(genome: Genome, pk: number): Plan {
   housed(parts);
   return {
     kind: 'spiral', mode: 'rooted', body: new Body(parts, { origin: V(0, 2.4, 0), dir: V(0, -1, 0), length: 2.6 }), zones: BARE, zoneAt: bare, rings: [], frills: [], budget: 200, room: false,
-    motion: { den: 'tube' }, family: `serpulid ${form}`, oddity: form, tissue: { ...made, dye: dyed(DYES[form], U(1), [U(2), U(3)], 0.2) },
+    motion: { den: 'tube', fold: -1 }, family: `serpulid ${form}`, oddity: form, tissue: { ...made, dye: dyed(DYES[form], U(1), [U(2), U(3)], 0.2) },
   };
 }

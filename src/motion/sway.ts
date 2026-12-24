@@ -1,11 +1,12 @@
 import { Vector3, Vector4 } from 'three/webgpu';
-import { Fn, If, abs, atan, attribute, pow, cos, cross, dot, exp, float, fract, max, min, normalize, select, sin, smoothstep, sqrt, step, uniform, uniformArray, vec3 } from 'three/tsl';
+import { Fn, If, abs, atan, attribute, pow, cos, cross, dot, exp, float, fract, max, min, mix, normalize, select, sin, smoothstep, sqrt, step, uniform, uniformArray, vec3 } from 'three/tsl';
 import { fieldNode } from './field';
 import type { N } from '../tsl';
 import { armPoint, type ArmsSpec } from './arms';
 import { bellPoint, type BellSpec } from './bell';
 import { DEN, denPoint, polypPoint } from './den';
 import { fanMotion } from './veil';
+import { WING, heave, wingPoint } from './wings';
 
 /**
  * Deformation shared by every material of a creature: how the body moves (ambient field,
@@ -21,8 +22,6 @@ export const sway = {
   /** Amplitude of the ambient field, world units. */
   fieldAmp: uniform(0.1),
   finRatio: uniform(2.5),
-  /** 1 when the sheets are wings that row (sea angel) rather than veils that ripple. */
-  rowing: uniform(0),
   /** A fish holds its head steady and drives the tail across local Z. */
   lateral: uniform(0),
   /** Stroke: (phase in radians, amplitude in world units, waves along the body, rad/s). */
@@ -51,6 +50,8 @@ export const sway = {
   /** How far a sessile animal has drawn in (0 open, 1 withdrawn): the flesh contracts and the
    * organs shorten. */
   retract: uniform(0),
+  /** In a tank: the same for what is far from the touch, which follows. */
+  late: uniform(0),
   /** Polyps: share of its length a tentacle loses when the animal is touched. Their mesh has `u` below zero and `centre` at the root. */
   fold: uniform(0),
   /** Plan motions (setMotion), all from published models (docs/MOTION-MATH.md). */
@@ -102,10 +103,10 @@ export interface MotionSpec {
   surge?: { angle: number; amp: number; period: number; feed: number; depth: number };
   /** The bell of a medusa. */
   bell?: BellSpec;
-  /** Tentacles that draw in at a touch: share of their length. */
+  /** Tentacles that draw in at a touch: share of their length. Below 0 the animal closes in a way of its own (`den`): -1 into a tube, -2 it rows with wings. */
   fold?: number;
-  /** What draws in at a touch, each animal of a colony at its own time (den.ts): crowns into tubes, or whole polyps into themselves. */
-  den?: 'tube' | 'polyp';
+  /** What draws in at a touch, each animal of a colony at its own time (den.ts): crowns into tubes, or whole polyps into themselves. Or wings (wings.ts). */
+  den?: 'tube' | 'polyp' | 'wing';
   /** Arms that row in turns, of an animal that drifts. */
   arms?: ArmsSpec;
   /** Coil breathing: axis, a point on it, amplitude rad at the far end, period s. */
@@ -114,8 +115,8 @@ export interface MotionSpec {
   curl?: { amp: number; period: number; around: number; out: number };
 }
 
-/** What `armsAxis.w` says of a den (den.ts). */
-export const WAYS = { tube: -1, polyp: -2 };
+/** What `armsAxis.w` says below 0. In a tank a tube is TANK_TUBE (den.ts, `denPoint`). */
+export const WAYS = { tube: -1, polyp: -2, wing: -3 }, TANK_TUBE = -1.25;
 
 /** Sets the plan motions of the creature on stage (all off when `spec` is absent). */
 export function setMotion(spec: MotionSpec = {}) {
@@ -213,7 +214,8 @@ export const bodyPoint = Fn(([p0, u0, centre, free]: N[]) => {
   const moved = vec3(0).toVar(), rest = vec3(p0).toVar() as N, u = float(u0).toVar() as N;
   // Polyps, on the stage (where the touch closes them) or in a tank (where each has a `retract` of its own).
   If(sway.fold.greaterThan(0), () => {
-    const closes = u0.greaterThan(DEN), drawn = select(sway.armsAxis.w.lessThan(-1.5), -1, sway.retract);
+    const closes = u0.greaterThan(DEN),
+      drawn = select(sway.armsAxis.w.lessThan(-1.5), -1, mix(sway.retract, sway.late, smoothstep(0.2, 2.4, p0.sub(sway.tapPoint).length())));
     rest.assign(select(closes, polypPoint(p0, u0, centre, sway.tap, sway.tapPoint, drawn), p0)); u.assign(select(closes, 0.5, u0));
   });
   // One path per build, so that no animal pays for the motion of another. The mesh of a medusa,
@@ -224,10 +226,17 @@ export const bodyPoint = Fn(([p0, u0, centre, free]: N[]) => {
   }).ElseIf(sway.armsAxis.w.greaterThan(0.5), () => {
     moved.assign(armPoint(rest, centre, u, { axis: sway.armsAxis, heart: sway.armsHeart, beat: sway.armsBeat, rest: sway.armsRest })
       .add(fieldNode(rest, sway.time).mul(sway.fieldAmp).mul(free)));
-  }).ElseIf(sway.armsAxis.w.equal(-1), () => {
+  }).ElseIf(sway.armsAxis.w.lessThan(-2.5), () => {
+    // Everything at one place along the body goes together, so what lies in it stays in it.
+    const wing = u0.greaterThan(WING - 0.5), clock = sway.stroke.x.mul(sway.finRatio);
+    const shift = fieldNode(centre, sway.time).mul(sway.fieldAmp).add(heave(clock));
+    const flesh = rest.sub(rest.sub(centre).mul(sway.retract.mul(0.12)));
+    moved.assign(select(wing, wingPoint(p0, vec3(0, 1, 0), u0, centre, free, clock).point, flesh).add(shift));
+  }).ElseIf(sway.armsAxis.w.lessThan(-0.5).and(sway.armsAxis.w.greaterThan(-1.5)), () => {
     const drift = fieldNode(rest, sway.time).mul(sway.fieldAmp).mul(free);
     // The drift goes in with the crown: folded, it has no room to sway.
-    moved.assign(select(u0.greaterThan(DEN), denPoint(rest.add(drift), u0, centre, sway.tap, sway.tapPoint), rest.add(drift)));
+    moved.assign(select(u0.greaterThan(DEN), denPoint(rest.add(drift), u0, centre, sway.tap, sway.tapPoint,
+      select(sway.armsAxis.w.lessThan(-1.1), 1, 0), sway.time, sway.retract), rest.add(drift)));
   }).Else(() => {
     // Coil breathing: the coil winds and unwinds about its axis, more towards its far end, like
     // a spring that tightens (a logarithmic spiral whose turn grows with arc length).
@@ -245,7 +254,7 @@ export const bodyPoint = Fn(([p0, u0, centre, free]: N[]) => {
     const squeeze = select(sway.fold.greaterThan(0), 0, beat.add(sway.retract.mul(0.16)));
     // Touched, the tentacles under the finger draw in most, those further off a little less.
     const near = float(1).sub(smoothstep(0.4, 2.2, centre.sub(sway.tapPoint).length()).mul(0.35));
-    const drawn = p.sub(centre).mul(sway.fold.mul(sway.retract).mul(near).mul(step(u, 0)).negate());
+    const drawn = p.sub(centre).mul(sway.fold.max(0).mul(sway.retract).mul(near).mul(step(u, 0)).negate());
     const contract = p.sub(centre).mul(squeeze.negate()).toVar();
     If(sway.veil.w.greaterThan(.5), () => {
       // The rostrum stays rigid. At each root the mantle, both halves of the

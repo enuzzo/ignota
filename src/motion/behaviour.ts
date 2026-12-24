@@ -170,16 +170,14 @@ export class Behaviour {
     const effort = 1 + 0.14 * Math.sin(this.born * 0.61 + phase) + 0.07 * Math.sin(this.born * 1.37 + phase * 2);
     // Long fins carry a slow travelling wave. Limit the effort of an escape too,
     // so it can accelerate smoothly without a sudden flutter of the membranes.
-    const finned = this.fish || this.body.ribbonFins, curler = this.body.family === 'curler';
+    const finned = this.fish || this.body.ribbonFins, curler = this.body.family === 'curler', angel = this.body.family === 'sea angel';
     // About one lateral wave on the body. A cruise beat takes 2.3 to
     // 3.2 seconds before modulation by effort and glides.
     const waves = this.fish ? .5 + .3 * move.waves : move.waves;
     const cadence = this.fish ? .31 + .45 * move.rate
-      : bell ? 1 : finned ? Math.min(.43, move.rate * .65) : move.rate;
-    const urgency = finned ? Math.min(1.42, mood.rate) : mood.rate;
+      : bell ? 1 : angel ? .5 + .4 * move.rate : finned ? Math.min(.43, move.rate * .65) : move.rate;
+    const urgency = angel ? Math.min(1.9, mood.rate) : finned ? Math.min(1.42, mood.rate) : mood.rate;
     sway.lateral.value = this.fish ? 1 : 0;
-    const angel = this.body.family === 'sea angel';
-    sway.rowing.value = angel ? 1 : 0;
     // Sheets are heavy in water: the larger the animal, the slower they roll. Veils
     // trailing free are slower still than a fin that drives the body.
     const heavy = Math.min(1.15, Math.max(.7, (4 / Math.max(size, 1)) ** .6));

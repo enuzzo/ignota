@@ -4,7 +4,8 @@ import { siphonophore } from './colonies';
 import { radiolarian } from './radiolaria';
 import { type Oddity, readTable } from './shared';
 import type { Plan } from './types';
-import { seaAngel, veiled } from './veiled';
+import { seaAngel } from './angels';
+import { veiled } from './veiled';
 
 // ---------------------------------------------------------------------------------------
 // Drifters (2026-12-11, in the sea slugs' slices): animals of open water. Radiolaria

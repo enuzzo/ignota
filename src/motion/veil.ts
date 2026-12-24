@@ -1,4 +1,4 @@
-import { cos, cross, exp, float, max, mix, normalize, sin, smoothstep, sqrt, vec3 } from 'three/tsl';
+import { cos, cross, exp, float, normalize, sin, smoothstep, vec3 } from 'three/tsl';
 import type { N } from '../tsl';
 import { sway } from './sway';
 
@@ -17,16 +17,11 @@ export function veilFold(fold: N, v: N, S: N, T: N): { offset: N; normal: N } {
   const clock = (sway.stroke.x as N).mul(sway.finRatio), late = v.mul(LAG);
   const pleat = fold.y.sub(clock).add(late).add(sin(sway.time.mul(0.31).add(fold.y.mul(0.37))).mul(0.12));
   const swell = fold.y.mul(LONG).sub(clock.mul(0.5)).add(late.mul(0.8));
-  // A wing has no billow: the whole sheet is less than one pleat, so the same wave rows it.
-  const row = sway.rowing as N, rest = mix(float(REST), float(1), row), billow = float(BILLOW).mul(float(1).sub(row));
-  const lift = sin(pleat).mul(rest).add(sin(swell).mul(billow)), offset = fold.x.mul(lift);
-  const alongSlope = fold.z.mul(cos(pleat).mul(rest).add(cos(swell).mul(billow).mul(LONG)));
+  const lift = sin(pleat).mul(REST).add(sin(swell).mul(BILLOW)), offset = fold.x.mul(lift);
+  const alongSlope = fold.z.mul(cos(pleat).mul(REST).add(cos(swell).mul(BILLOW * LONG)));
   // Amplitude grows as v^1.5 over the width: A / width = slope * v / 1.5.
-  const edgeSlope = fold.w.mul(lift).add(fold.w.mul(v).mul(LAG / 1.5).mul(cos(pleat).mul(rest).add(cos(swell).mul(billow).mul(0.8))));
-  // A rowing wing turns about its root instead of stretching: what it gains across it gives up in reach.
-  const reach = fold.x.mul(1.5).div(max(fold.w, 1e-4)), tilt = offset.div(max(reach, 1e-4));
-  const pull = reach.mul(float(1).div(sqrt(tilt.mul(tilt).add(1))).sub(1)).mul(row);
-  return { offset: S.mul(offset).add(cross(S, T).mul(pull)), normal: normalize(S.sub(T.mul(alongSlope)).sub(cross(S, T).mul(edgeSlope))) };
+  const edgeSlope = fold.w.mul(lift).add(fold.w.mul(v).mul(LAG / 1.5).mul(cos(pleat).mul(REST).add(cos(swell).mul(BILLOW * 0.8))));
+  return { offset: S.mul(offset), normal: normalize(S.sub(T.mul(alongSlope)).sub(cross(S, T).mul(edgeSlope))) };
 }
 
 /**

@@ -65,10 +65,19 @@ function nest(u: N, mouth: N, finger: N): Nest {
   return { d, lid, bore, deep, own, late, stay: own.mul(own).mul(SPREAD).add(STAY) as N };
 }
 
-/** Where a point of a crown is. `tap`: seconds since the last touch, and since the one before it at that moment (in z). */
-export function denPoint(p: N, u: N, mouth: N, tap: N, finger: N): N {
-  const { d, lid, bore, deep, late, stay } = nest(u, mouth, finger), now = shut(tap.x.sub(late), stay), before = shut(tap.x.add(tap.z).sub(late), stay);
-  const slid = max(now.slid, before.slid).toVar() as N, closed = max(now.closed, before.closed).toVar() as N;
+/** How often a worm in a tank goes in by itself, seconds: each tube has its own, from here to twice as long. */
+const WHIM = 80;
+/**
+ * Where a point of a crown is. `tap`: seconds since the last touch, and since the one before it at that moment (in z).
+ * In a tank (`alone` above 0) nobody taps: now and then each worm goes in for a reason of its own, by the tank's `clock`,
+ * and the spring of the tank says how far it is `drawn` in: the crown folds over a mouthful (up to 0.5), and goes in at a finger.
+ */
+export function denPoint(p: N, u: N, mouth: N, tap: N, finger: N, alone: N, clock: N, drawn: N): N {
+  const { d, lid, bore, deep, own, late, stay } = nest(u, mouth, finger), every = own.add(1).mul(WHIM) as N;
+  const since = select(alone.greaterThan(0), fract(clock.div(every).add(own.mul(17.3))).mul(every), tap.x).sub(late) as N;
+  const now = shut(since, stay), before = shut(tap.x.add(tap.z).sub(late), stay), held = alone.mul(drawn) as N;
+  const slid = max(max(now.slid, before.slid.mul(float(1).sub(alone))), smoothstep(own.mul(0.12).add(0.58), own.mul(0.12).add(0.86), held)).toVar() as N;
+  const closed = max(max(now.closed, before.closed.mul(float(1).sub(alone))), max(smoothstep(0.1, 1.1, held), smoothstep(0.5, 0.68, held))).toVar() as N;
   const v = p.sub(mouth).toVar() as N, h = dot(v, d).toVar() as N, out = v.sub(d.mul(h)).toVar() as N, wide = max(out.length(), 1e-5).toVar() as N;
   // Closed, the radioles lie side by side in the bore; a lid fits the door.
   const tight = select(lid.greaterThan(0.5), min(wide, bore.mul(0.96)), bore.mul(0.62).mul(wide).div(wide.add(bore.mul(0.7)))) as N;

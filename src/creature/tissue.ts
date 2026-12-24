@@ -1,6 +1,7 @@
 import { DataArrayTexture, Vector3, Vector4, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RGBAFormat, RepeatWrapping, type Texture, UnsignedByteType } from 'three/webgpu';
 import { Fn, If, abs, attribute, cos, cross, dFdx, dFdy, dot, exp, float, fwidth, length, max, mix, normalLocal, normalView, positionGeometry, positionView, positionViewDirection, pow, select, sin, smoothstep, texture, uniform, vec2, vec3 } from 'three/tsl';
 import { organ } from '../motion/organ';
+import { WING, wingPoint } from '../motion/wings';
 import { bonePoint, curlPoint2, rig } from '../motion/rig';
 import { bodyPoint, sway } from '../motion/sway';
 import { underwater, water } from '../render/water';
@@ -167,6 +168,11 @@ export function tissueMaterial(clear: boolean): FleshMaterial {
     // A thread is never drawn thinner than a pixel: it pales instead (opacity below).
     const pad = clear ? (sway.pixel as N).mul(0.7).sub(part.y).max(0) : float(0);
     moved.assign(bodyPoint((positionGeometry as N).add(own3).add((normal as N).mul(pad)), along.x, centre, part.x));
+    // A wing turns its skin with every stroke (motion/wings.ts).
+    If((sway.armsAxis as N).w.lessThan(-2.5), () => {
+      const turned = wingPoint(positionGeometry as N, normal, along.x, centre, part.x, (sway.stroke as N).x.mul(sway.finRatio)).normal;
+      normalLocal.assign(select(along.x.greaterThan(WING - 0.5), turned, normal));
+    });
     });
     return moved
       // A glass bell throws no shade on what hangs in it: it is folded away in the lamps' view.
@@ -300,8 +306,13 @@ export function tissueMaterial(clear: boolean): FleshMaterial {
   const wet = mix(film.mul(0.3).add(0.14), film.mul(0.25).add(0.3), shell).add((look.wet as N).mul(0.12));
   m.clearcoatNode = wet.mul(open.mul(0.7).add(0.3)).mul(underwater(float(0.5))).mul(select(stone, float(0), float(1)));
   m.clearcoatRoughnessNode = mix(float(0.3), float(0.2), film).add(h.negate().max(0).mul(0.2));
-  if (clear) m.clearcoatRoughnessNode = mix(m.clearcoatRoughnessNode as N, float(0.13), bell);
-  if (clear) m.roughnessNode = mix(m.roughnessNode as N, float(0.34), bell);
+  if (clear) {
+    // A bell gleams. A wing carries canals as a bell does, but it is a membrane, and a gleam as broad as the blade reads as plastic.
+    const wing = select((sway.armsAxis as N).w.lessThan(-2.5), float(1), float(0)) as N, gleam = bell.mul(float(1).sub(wing));
+    m.clearcoatRoughnessNode = mix(m.clearcoatRoughnessNode as N, float(0.13), gleam).add(wing.mul(0.15));
+    m.roughnessNode = mix(m.roughnessNode as N, float(0.34), gleam);
+    m.clearcoatNode = (m.clearcoatNode as N).mul(float(1).sub(wing.mul(0.55)));
+  }
   m.sheenNode = vec3(0.08).mul(select(stone, float(0), float(1))).mul(underwater(water.sheen));
   m.sheenRoughness = 0.7;
   m.specularIntensityNode = underwater(float(0.35)).mul(select(stone, float(0.12), float(1)));

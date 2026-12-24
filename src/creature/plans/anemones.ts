@@ -241,10 +241,10 @@ const LIFE: Record<Exclude<Form, 'pompom'>, Settle> = {
   jewel: { n: [12, 19], room: 0.47, foot: 0.32, size: 0.62, young: 0.5, budget: 7, rise: 0.12 },
 };
 const MAKE: Record<Form, (m: Make) => Made> = { plumose, bubble, felt, dahlia, carpet, flytrap, jewel, pompom };
-/** One of each kind, without a stone (see `alone` in reef.ts). */
-export const ANEMONES = MAKE;
 
 const closing = (make: (m: Make) => Made) => (m: Make): Made => { const made = make(m), { from, home } = CLOSING.get(m.parts)!; denned(m.parts.slice(from), home); return made; };
+/** One of each kind, without a stone (see `alone` in reef.ts). It closes as it does on one. */
+export const ANEMONES = Object.fromEntries(FORMS.map((form) => [form, (m: Make) => { if (form === 'pompom') return MAKE.pompom(m); const made = closing(MAKE[form])(m); housed(m.parts); return made; }])) as typeof MAKE;
 
 export function anemone(genome: Genome, pk: number): Plan {
   const U = (i: number, j = 0) => unitAt(pk, 2200 + i, j), form = FORMS[Math.floor(U(0) * FORMS.length)], parts: Part[] = [];

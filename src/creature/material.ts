@@ -220,7 +220,7 @@ const eyeDepth = (): N => {
 };
 
 /** Material of the body. Geometry attributes: `centre`, `along`, `part` (freedom, thickness). */
-export function bodyMaterial(form: 'body' | 'curler' | 'glass' = 'body'): FleshMaterial {
+export function bodyMaterial(form: 'body' | 'curler' = 'body'): FleshMaterial {
   const curler = form === 'curler';
   const material = flesh();
   const along = attribute('along', 'vec2') as N;
@@ -277,24 +277,7 @@ export function bodyMaterial(form: 'body' | 'curler' | 'glass' = 'body'): FleshM
   const flat = float(1).sub(pigment(masks).mul(0.45)).mul(float(1).sub((look.clear as N).mul(1.1)).max(0.15));
   skin(material, relief(positionGeometry, length(fwidth(positionGeometry)), float(1)).mul(vec4(flat, flat, flat, flat)), (g) => g, filmAt(slow));
   // A gut or a lantern seen through the flesh: unclamped, so out of focus it opens into a disc.
-  // In a glass body the gut is a spindle of its own along the axis: the sight line meets it only
-  // where it passes near enough to the middle, and it is thickest there.
-  const facing = abs(dot(normalView, positionViewDirection)) as N;
-  const organ = form === 'glass' ? Fn(() => {
-    // Folded as a gut is: lobes round it, darker in the furrows.
-    const lobes = mx_noise_float(vec3(along.x.mul(15), sin(along.y).mul(1.3), cos(along.y).mul(1.3)).add(slow)) as N;
-    const across = float(1).sub(facing.mul(facing)), wide = aux.x.mul(lobes.mul(0.16).add(0.34));
-    return max(wide.sub(across), 0).sqrt().mul(1.5).mul(lobes.mul(0.45).add(0.8)).mul(smoothstep(0, 0.06, wide.sub(across)));
-  })() as N : aux.x;
-  if (form === 'glass') {
-    material.transparent = true;
-    material.glassy = true;
-    // Its depth comes after the wings (glassDepth): they root inside it and must show through.
-    material.depthWrite = false;
-    const depth = float(0.34).add(pigment(masks).mul(0.9)).add(organ.mul(1.6)).add(cell.x.mul(1.2)) as N;
-    material.opacityNode = float(1).sub(exp(depth.div(facing.max(0.14)).negate())).clamp(0.1, 1);
-  }
-  material.emissiveNode = (look.lit as N).mul(curler ? 0 : organ).add(photophoreLight(positionGeometry, length(fwidth(positionGeometry))))
+  material.emissiveNode = (look.lit as N).mul(curler ? 0 : aux.x).add(photophoreLight(positionGeometry, length(fwidth(positionGeometry))))
     .add(frosted(worn, edge)).add((look.inner as N).mul(belly.mul(0.18))).add(cell.yzw.mul(open.mul(0.16)));
   return material;
 }
@@ -494,14 +477,6 @@ const pleated = () => Fn(() => {
   return bodyPoint((positionGeometry as N).add(offset), along.x, attribute('centre', 'vec3'), (attribute('part', 'vec2') as N).x);
 })();
 
-/** The depth of a glass body, drawn last of all. */
-export function glassDepth(): MeshBasicNodeMaterial {
-  const material = new MeshBasicNodeMaterial({ transparent: true, colorWrite: false });
-  const centre = attribute('centre', 'vec3') as N;
-  material.positionNode = bodyPoint(curlPoint(positionGeometry, centre, attribute('aux', 'vec4')), (attribute('along', 'vec2') as N).x, centre, (attribute('part', 'vec2') as N).x);
-  return material;
-}
-
 /** Only the depth of the sheets, drawn once their colours have all blended: the lens focuses by it. */
 export function veilDepth(): MeshBasicNodeMaterial {
   const material = new MeshBasicNodeMaterial({ side: DoubleSide, transparent: true, colorWrite: false });
@@ -580,10 +555,7 @@ export function frillMaterial(form: 'veil' | 'curler' = 'veil'): FleshMaterial {
   const facing = abs(dot(normalView, positionViewDirection)) as N;
   const veil = mix(float(2.2), float(0.42), smoothstep(0, 0.5, along.y)).mul(float(1).sub((look.clear as N).mul(0.55)))
     .add(ribs.mul(0.75)).add(pigment(masks).mul(0.7)).add(rays.mul(0.06)).add(lip.mul(0.35)) as N;
-  // A rowing wing is one clear film that grows out of the flank: nothing at the root, a bright edge.
-  const wing = smoothstep(0.08, 0.6, along.y).mul(0.07).add(ribs.mul(0.09)).add(smoothstep(0.94, 1, along.y).mul(0.6)).mul(smoothstep(0.02, 0.3, along.y)) as N;
-  const row = sway.rowing as N, depth = mix(veil, wing, row) as N;
-  material.opacityNode = float(1).sub(exp(depth.div(facing.max(mix(float(0.16), float(0.42), row))).negate())).clamp(mix(float(0.12), float(0), row), 1);
+  material.opacityNode = float(1).sub(exp(veil.div(facing.max(0.16)).negate())).clamp(0.12, 1);
   material.glassy = true;
   material.forceSinglePass = true;
   return material;

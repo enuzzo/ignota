@@ -1,98 +1,12 @@
 import { Vector3 } from 'three/webgpu';
-import { type Genome, abyssal } from '../../genome/genome';
+import { type Genome } from '../../genome/genome';
 import { unitAt } from '../../genome/hash';
-import { ORGAN_MOTION } from '../../motion/sway';
 import { curlerFins } from '../curlerFins';
 import type { FrillSpec } from '../frill';
 import { Body, type SurfaceSample, newSample, smooth, tubePart } from '../parts';
-import { type Oddity, TAU, V, aroundToward, light, ringLength, unitVec } from './shared';
+import { type Oddity, TAU, V, aroundToward, ringLength, unitVec } from './shared';
 import type { Plan, Ring, Zone } from './types';
 
-/**
- * Sea angel (Clione limacina): a clear spindle of a body, head and neck in front, two wings at
- * the neck rowing in a figure of eight, small horns on the head and an orange gut glowing in the
- * trunk. Lies along x, head at +x. Altered: two pairs of wings, the six orange buccal cones
- * everted (Clione does this to seize its prey), feathered wings, a tail rolled into a spiral.
- */
-export function seaAngel(genome: Genome, pk: number, oddity: Oddity): Plan {
-  const P = genome.plan;
-  const L = 2.8 + 0.9 * P.size, Rmax = L * (0.12 + 0.04 * P.flare);
-  const pts: Vector3[] = [];
-  const N = 72, sway = unitAt(pk, 87, 0) * TAU;
-  for (let i = 0; i <= N; i++) {
-    const t = i / N;
-    let x = L * (0.5 - t), y = 0.06 * L * Math.sin(Math.PI * t + sway) * t;
-    if (oddity === 'coiled' && t > 0.6) {
-      // The tail rolls up under the body.
-      const s = (t - 0.6) / 0.4, R0 = 0.4 * L * 0.4, th = s * 1.6 * Math.PI;
-      const x0 = L * (0.5 - 0.6);
-      x = x0 - R0 * Math.sin(th) * (1 - 0.35 * s);
-      y = -R0 * (1 - Math.cos(th)) * (1 - 0.35 * s);
-    }
-    pts.push(V(x, y, 0));
-  }
-  const env = (u: number) => Math.sqrt(smooth(0, 0.07, u)) * (0.74 * Math.exp(-(((u - 0.1) / 0.085) ** 2)) + Math.exp(-(((u - 0.45) / 0.2) ** 2))) * (1 - u) ** 0.35;
-  const bodyPart = tubePart({ role: 'body', points: pts, rows: 120, sides: 56, radius: (u) => Math.max(Rmax * env(u), 0.008), free: () => 1 });
-  // The gut, orange-red through the clear trunk; altered animals glow in another colour.
-  bodyPart.aux = (u, _a, out) => { out[0] = Math.exp(-(((u - 0.47) / 0.075) ** 2)) + 0.12 * Math.exp(-(((u - 0.1) / 0.04) ** 2)); out[1] = 0; out[2] = 0; out[3] = 0; };
-  const body = new Body([bodyPart], { origin: pts[0].clone(), dir: V(-1, 0, 0), length: L });
-  const rings: Ring[] = [];
-  const pairs = oddity === 'doubled' ? 2 : 1, frills: FrillSpec[] = [], at = newSample();
-  // Branching: each wing split into two lobes fanned apart, like a forked fin.
-  const lobesPer = oddity === 'branching' ? 2 : 1, broad = 0.8 + 0.4 * unitAt(pk, 88, 0), raked = 0.5 * (unitAt(pk, 88, 1) - 0.5);
-  for (let w = 0; w < pairs; w++) for (const side of [-1, 1]) for (let l = 0; l < lobesPer; l++) {
-    // A thin membrane on a short root just behind the neck, opening like a fan into a rounded
-    // blade. Both wings are listed so that their sheets rise and fall together.
-    const fan = lobesPer > 1 ? l - 0.5 : 0, n = 40, from = 0.27 + 0.15 * w + 0.07 * fan, chord = 0.1 / lobesPer ** 0.5;
-    const span = Rmax * (2.3 + 0.9 * P.reach) * (1 - 0.3 * w) * (lobesPer > 1 ? 0.86 : 1);
-    const points: Vector3[] = [], out: Vector3[] = [], width: number[] = [], gs: number[] = [], centres: Vector3[] = [];
-    for (let i = 0; i < n; i++) {
-      const t = side > 0 ? i / (n - 1) : 1 - i / (n - 1), u = from + chord * t;
-      body.sample(0, u, aroundToward(bodyPart, u, V(0, 0.3, side).normalize()), at);
-      const c = V(at.cx, at.cy, at.cz);
-      points.push(V(at.px, at.py, at.pz).lerp(c, 0.25));
-      out.push(V((0.62 - 1.25 * t) * broad / lobesPer ** 0.5 + raked - 0.12 - 0.45 * w - 1.1 * fan, 0.3, side).normalize());
-      width.push(span * (0.04 + 0.96 * Math.sin(Math.PI * (0.02 + 0.96 * t ** 0.86)) ** 0.7));
-      gs.push(at.g); centres.push(c);
-    }
-    const turn = 0.16 * TAU, start = 0.9 * w + 0.35 * l;
-    frills.push({ points, out, width, closed: false, folds: side * 0.16, swing: 0.72, phase: side > 0 ? start : start + turn, free: 1,
-      centre: V(0, 0, 0), g: 0.3, thick: 0.05 * Rmax, gs, centres, ruling: 'fan' });
-  }
-  // Two small horns on the head (cephalic tentacles), leaning forwards.
-  const hw = Rmax * 0.22;
-  for (const side of [-1, 1]) {
-    rings.push({
-      part: 0, u: 0.05, count: 1, phase: aroundToward(bodyPart, 0.05, V(0.4, 1, side * 0.8).normalize()), kind: 'finger', slot: 2, tone: 2, width: hw,
-      length: ringLength('finger', hw, Rmax * 0.8), ragged: 0,
-      axis: (_at, o3) => { o3[0] = 0.6; o3[1] = 0.8; o3[2] = side * 0.45; unitVec(o3); },
-    });
-  }
-  if (oddity === 'mixed') {
-    // Six buccal cones everted from the mouth, orange and alight.
-    const wc = Rmax * 0.14;
-    for (let k = 0; k < 6; k++) {
-      const psi = (k / 6) * TAU;
-      rings.push({
-        part: 0, u: 0.03, count: 1, phase: aroundToward(bodyPart, 0.03, V(0.3, Math.cos(psi), Math.sin(psi)).normalize()), kind: 'finger', slot: 2, tone: 3, width: wc,
-        length: ringLength('finger', wc, Rmax * 1.5), ragged: 0.1, motion: ORGAN_MOTION.flick,
-        axis: (_at, o3) => { o3[0] = 1; o3[1] = 0.55 * Math.cos(psi); o3[2] = 0.55 * Math.sin(psi); unitVec(o3); },
-      });
-    }
-  }
-  const zones: Zone[] = [{ kind: null, slot: 0, carpet: false }];
-  const zoneAt = (_s: SurfaceSample, _u: number, _a: number, out: number[]) => { out[0] = 1; };
-  const gutHue = oddity === 'true' ? 32 + 14 * unitAt(pk, 87, 1) : unitAt(pk, 87, 2) * 360;
-  const spotted = abyssal(genome);
-  return {
-    kind: 'drifter', mode: 'drift', body, zones, zoneAt, rings, frills, budget: 200, room: false,
-    // Abyssal angels wear reference 36's spots on clear cobalt flesh; the rest stay glass.
-    livery: spotted ? 'leopard' : 'glass', clear: 0.45,
-    motion: { axis: [0, 1, 0], beat: { rate: 0.36 + 0.2 * P.lean, around: 0, along: 0, amp: 1.05, power: 0.5 } }, family: 'sea angel', oddity,
-    // A spotted angel's gut shows faint and cool through the cobalt, as in reference 36.
-    glow: { lit: spotted ? light(0.8, 0.05, 250, 0.25) : light(0.62, 0.2, gutHue, 1.1) },
-  };
-}
 /**
  * Veiled drifter (owner's deep-sea reference 36, 2026-12-11): an invented cephalopod-like
  * animal of clear cobalt flesh. A slender mantle ending forward in a long beak that curves
