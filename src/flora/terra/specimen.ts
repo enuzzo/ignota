@@ -8,7 +8,7 @@ import { drawWaves, setWaves } from '../../motion/field';
 import { sway } from '../../motion/sway';
 import { LAND_RIGS } from '../../render/land';
 import { LAND_TURN, cushions } from '../../render/terrain';
-import { layCarpet, type CarpetOptions, type Laid, type Root } from '../carpet';
+import { layCarpet, type CarpetOptions, type Laid, type Root, type Tuft } from '../carpet';
 import { cutout } from '../../render/cutout';
 import { retire } from '../../render/keep';
 import { slime } from '../../render/shelter';
@@ -28,14 +28,16 @@ import type { gardenStage as Stage } from '../garden';
 
 /** What a family builder hands back. */
 export interface Species {
-  /** Draws the specimen at rest (0) or drawn in (1): the same calls in the same order. */
-  draw(w: Weave, pose: number): void;
+  /** Draws the specimen at rest (0) or drawn in (1): the same calls in the same order. One that is long in the weaving does it in slices (Weave.due). */
+  draw(w: Weave, pose: number): void | Slices<void>;
   /** Flesh colour and what lies under it: they set how light travels through the tissue. */
   skin: Color;
   inner: Color;
   place: PlaceName;
   roots?: Root[];
   carpet?: Partial<CarpetOptions>;
+  /** Moss on what it grows on (bough.ts), asked once the floor is laid. */
+  tufts?(): Tuft[];
   /** Where the lens looks (weave space). Animals move it. */
   focus?: Vector3;
   /** Animals: the body the lens goes along with (creature.ts), in weave space. */
@@ -96,7 +98,8 @@ export function* raiseSpecimen(genome: Genome, family: LandFamily, builder: Buil
   layGround(options, unitAt(seed.key, 0, 200) * 20);
   const rest = new Weave(), closed = new Weave();
   for (const [w, pose] of [[rest, 0], [closed, 1]] as const) {
-    species.draw(w, pose);
+    const work = species.draw(w, pose);
+    if (work) yield* watch.over(work);
     w.framed = false;
     if (species.animate && w === rest) treadOn(w, 0);
     // An animal's place is furnished at its own scale (setting.ts).
@@ -123,15 +126,18 @@ export function* raiseSpecimen(genome: Genome, family: LandFamily, builder: Buil
   if (species.animate) {
     const w = new Weave();
     w.room(48000);
-    const grown = furnish(w, seed, species.place, rest.outline, species.way, view!, species.meal);
+    const grown = yield* watch.over(furnish(w, seed, species.place, rest.outline, species.way, view!, species.meal));
+    yield* watch.pause();
     ridden = grown.ridden;
-    set = new Mesh(w.dress(seed.u('e.dew'), (place.dew ?? 0) * 0.8, span / 1.2).geometry(true), livingMaterial('set'));
+    w.dress(seed.u('e.dew'), (place.dew ?? 0) * 0.8, span / 1.2);
+    yield* watch.pause();
+    set = new Mesh(w.geometry(true), livingMaterial('set'));
     castSolid(set);
     set.receiveShadow = true;
     space.add(set);
     laid = { tufts: grown.tufts, covered };
     yield* watch.pause();
-  }
+  } else if (species.tufts) laid = { tufts: species.tufts(), covered: () => false };
   flora.groundReach.value = 7;
   const carpet = yield* watch.over(layCarpet((i, slot = 0) => unitAt(seed.key, i, slot), options, species.roots ?? [], laid));
   yield* watch.pause();

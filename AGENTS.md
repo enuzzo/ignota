@@ -34,7 +34,7 @@ Every creature comes from a deterministic genome and has a shareable link.
   (what grows), `carpet.ts` (how near it is drawn), `strings.ts`, `shell.ts`, `spores.ts` and `moment.ts` (their one slow event).
   `scapes/joints.ts` hides the seams of a layout: litter, pebbles and moss where stone, wood and ground meet.
 - `src/flora/`: the land. `garden.ts` holds the first families (lantern, tuft, maw); `terra/` the woven ones: `weave.ts` draws a specimen
-  as one mesh, `living.ts` lights and moves it, `bones.ts` walks the animals, `places.ts` is where they live, `families/` one file each.
+  as one mesh, `born.ts` grows one part out of another, `bough.ts` is the fallen wood that lichens and orchids live on, `living.ts` lights and moves it, `bones.ts` walks the animals, `places.ts` is where they live, `families/` one file each.
   Legs: `legs.ts` (joints and limits), `footing.ts` (what a foot can stand on), `families/crawlerGait.ts` (the wave of many legs),
   `gauge.ts` (what an animal tells the checks). `setting.ts` furnishes the place of each animal.
   `tools/land-look.mjs` photographs any seeds, near, far, touched or over time.

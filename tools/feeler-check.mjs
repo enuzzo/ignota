@@ -9,13 +9,13 @@ const [family, which, secs] = process.argv.slice(2), seconds = Number(secs ?? 60
 const { createServer } = await import(root + '/node_modules/vite/dist/node/index.js');
 globalThis.location ??= { search: '' }; globalThis.fetch = () => new Promise(() => {});
 const vite = await createServer({ root, server: { middlewareMode: true, hmr: false, ws: false }, optimizeDeps: { noDiscovery: true }, appType: 'custom', logLevel: 'error' });
-const [{ buildCreature }, { fromSeed }, { category }, { TERRA }, { Seed }, { Weave, STRIDE }, { boneRows }, { sway }, { groundAt }] = await Promise.all(['/src/creature/creature.ts', '/src/genome/genome.ts', '/src/genome/collection.ts', '/src/flora/terra/index.ts', '/src/flora/terra/seed.ts', '/src/flora/terra/weave.ts', '/src/flora/terra/living.ts', '/src/motion/sway.ts', '/src/flora/terra/footing.ts'].map((p) => vite.ssrLoadModule(p)));
+const [{ buildCreature }, { fromSeed }, { category }, { TERRA }, { Seed }, { Weave, STRIDE }, { boneRows }, { sway }, { groundAt }, { whole }] = await Promise.all(['/src/creature/creature.ts', '/src/genome/genome.ts', '/src/genome/collection.ts', '/src/flora/terra/index.ts', '/src/flora/terra/seed.ts', '/src/flora/terra/weave.ts', '/src/flora/terra/living.ts', '/src/motion/sway.ts', '/src/flora/terra/footing.ts', '/src/slices.ts'].map((p) => vite.ssrLoadModule(p)));
 let seeds = which.split(',').map(Number);
 if (seeds.length === 1 && seeds[0] < 5000) { const n = seeds[0]; seeds = []; for (let s = 1000003; seeds.length < n; s += 17) { const g = fromSeed(s); if (g.habitat.kind === 'terrestrial' && category(g) === family) seeds.push(s); } }
 const lines = [];
 for (const seed of seeds) {
   const g = fromSeed(seed); sway.tap.value.set(99, 0, 99, 0); buildCreature(g).dispose();
-  const sp = TERRA[family](new Seed(g)), w = new Weave(); sp.draw(w, 0);
+  const sp = TERRA[family](new Seed(g)), w = new Weave(); whole(sp.draw(w, 0));
   const legs = sp.gauge.legs, hi = Math.max(...legs.map((l) => l.first + l.joints)), A = w.data, pick = [];
   for (let i = 0; i < w.count; i += 7) { const b = A[i * STRIDE + 26]; if (b >= hi && b < hi + 14) pick.push(i); }
   const pos = (i, P) => { const o = i * STRIDE, b = A[o + 26], r = Math.floor(b), t = b - r; for (let k = 0; k < 3; k++) { const m = boneRows[r * 3 + k], q = boneRows[(r + 1) * 3 + k] ?? m, v = (e) => e.x * A[o] + e.y * A[o + 1] + e.z * A[o + 2] + e.w; P[k] = v(m) * (1 - t) + v(q) * t; } return P; };

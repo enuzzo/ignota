@@ -3,8 +3,10 @@ import { Vector3 } from 'three/webgpu';
 import { oklch } from '../../../creature/palette';
 import { along } from '../../shapes';
 import { blade, clamp01, ease, lerp, TAU, V } from '../props';
+import { born, woven, type Body } from '../born';
 import type { Builder } from '../specimen';
-import { UP, type Weave } from '../weave';
+import { type Ink, UP, type Weave } from '../weave';
+import type { Slices } from '../../../slices';
 
 /**
  * Rorifera: sundews. A leaf is a spine with a width; glands stand on it on red stalks, long at the
@@ -46,7 +48,7 @@ export const sundew: Builder = (s) => {
     leaves.push({
       spine: run(0), fold: run(1), face: UP.clone().multiplyScalar(Math.cos(up)).addScaledVector(d, -Math.sin(up)), i, old: s.chance('old', 0.14, i), prey: s.chance('prey', 0.25, i),
       from: kind === 'round' ? 0.62 : kind === 'wedge' ? 0.5 : 0.2, petiole: len * 0.018 + 0.006,
-      width: (t) => kind === 'round' ? wd * Math.sqrt(Math.max(0, 1 - ((t - 0.82) / 0.2) ** 2)) : kind === 'wedge' ? wd * ease(0.45, 0.95, t) * Math.sqrt(clamp01((1.004 - t) * 14)) : wd * ease(0.12, 0.3, t) * (1 - 0.62 * ease(0.3, 1, t)),
+      width: (t) => kind === 'round' ? wd * (t > 0.82 ? Math.sqrt(Math.max(0, 1 - ((t - 0.82) / 0.18) ** 2)) : (0.5 + 0.5 * Math.cos(Math.PI * Math.min(1, (0.82 - t) / 0.3))) ** 0.8) : kind === 'wedge' ? wd * ease(0.45, 0.95, t) * Math.sqrt(clamp01((1.0002 - t) * 14)) : wd * ease(0.12, 0.3, t) * (1 - 0.62 * ease(0.3, 1, t)),
     });
   };
   if (habit === 'paddles') { for (let i = 0; i < n; i++) add(i, V(0.04 * s.s('x', i), 0, 0.04 * s.s('z', i)), (i / n) * TAU + s.u('a', i), tall * s.range('l', 0.6, 1.05, i), s.range('up', 0.45, 1.35, i), 'round', 0.08 * s.s('coil', i)); }
@@ -81,15 +83,20 @@ export const sundew: Builder = (s) => {
     }
   };
 
-  const drawLeaf = (w: Weave, l: Leaf, pose: number) => {
+  /** `from`: the stem or the forked stalk it grows from, if it does not come out of the ground. */
+  function* drawLeaf(w: Weave, l: Leaf, pose: number, from?: Body): Slices<void> {
     const spine = l.spine.map((p, k) => p.clone().lerp(l.fold[k], pose * 0.9 + (l.prey ? 0.35 * (1 - pose) : 0)));
     const old = l.old, tone = old ? oklch(0.36, 0.06, 45) : leaf;
+    // An arm withers from its tip: where it leaves a green stalk it is still green.
+    const green = (ink: Ink, v: number) => { if (old && from) ink.colour.lerp(leaf, ease(0.6, 0.05, v)); };
     w.set({ colour: tone, layer: 'vein', repeat: 0.16, grain: 0.6, gloss: 0.6, fuzz: 0.1, thick: 0.016, worn: old ? 0.45 : 0, glow: 0, swell: 0, phase: l.i * 1.1, sway: 0.01, breath: 0.22, shy: 1, pace: 0.9, bone: -1 });
-    w.tube(spine, (t) => l.petiole * (1.2 - 0.45 * t) * (t > l.from ? lerp(1, 0.6, ease(l.from, l.from + 0.2, t)) : 1), { rows: 26, radial: 8, dye: (ink, _u, v) => { ink.colour.lerp(stalk, 0.5 * (1 - v)); } });
+    w.tube(spine, (t) => l.petiole * (1.2 - 0.45 * t) * (t > l.from ? lerp(1, 0.6, ease(l.from, l.from + 0.2, t)) : 1) * (l.from > 1 ? 1 : Math.sqrt(clamp01((1 - t) * 5))), { rows: 26, radial: 8, dye: (ink, _u, v) => { green(ink, v); ink.colour.lerp(stalk, 0.5 * (1 - v)); } });
+    if (from) born(w, from, habit === 'spire' ? { wide: 1.7, reach: l.petiole * 3.2 } : { ring: true, reach: l.petiole * 3, blush: 1.6 });
     if (l.from > 1) return;
     w.tally++;
     const face = l.face;
-    blade(w, spine, face, (t) => l.width(t), { columns: 12, rows: 34, cup: () => 0.28 + 0.75 * pose, dye: (ink, u, v) => { const e = Math.abs(u * 2 - 1); ink.colour.lerp(stalk, 0.55 * ease(0.5, 1, e)); ink.thick = 0.014 - 0.006 * e; void v; } });
+    blade(w, spine, face, (t) => l.width(t), { columns: 12, rows: 34, cup: () => 0.28 + 0.75 * pose, dye: (ink, u, v) => { const e = Math.abs(u * 2 - 1); green(ink, v); ink.colour.lerp(stalk, 0.55 * ease(0.5, 1, e) * ease(l.from - 0.08, l.from + 0.22, v)); ink.thick = 0.014 - 0.006 * e; void v; } });
+    const pad = woven(w);
     // The glands.
     const T = new Vector3(), at = new Vector3(), N = new Vector3(), S = new Vector3();
     const frame = (t: number) => { along(spine, Math.min(1, t + 0.02), T).sub(along(spine, Math.max(0, t - 0.02), at)).normalize(); along(spine, t, at); N.copy(face).addScaledVector(T, -face.dot(T)).normalize(); S.crossVectors(T, N); };
@@ -97,6 +104,7 @@ export const sundew: Builder = (s) => {
     for (let k = 0; k <= 20; k++) area += l.width(lerp(l.from, 1, k / 20)) / 21;
     const n = Math.round(clamp01(area * 9 + 0.35) * 105 * plenty * (leaves.length > 9 ? 0.62 : leaves.length > 6 ? 0.8 : 1));
     for (let i = 0; i < n; i++) {
+      if (w.due()) yield;
       const id = l.i * 400 + i;
       const rim = s.u('rim', id) < 0.42;
       let t = lerp(l.from, 1, s.u('gt', id));
@@ -112,6 +120,7 @@ export const sundew: Builder = (s) => {
       const bend = inward.multiplyScalar(len * (0.12 + pose * 0.95));
       w.set({ colour: old ? tone : stalk, layer: 'wax', grain: 0, gloss: 0.45, fuzz: 0, thick: 0.005, worn: 0, glow: 0, phase: l.i * 1.1 + 0.8 * s.u('gp', id), breath: 0.14, shy: 1.2 });
       w.hair(root, dir, len, 0.0042, bend, 4);
+      born(w, pad, { wide: 2.4, reach: Math.min(0.016, len * 0.4), blush: 2.2 });
       const tip = root.clone().addScaledVector(dir, len).add(bend), r = (rim ? s.range('gr', 0.0115, 0.0185, id) : s.range('gr', 0.007, 0.012, id)) * (old ? 0.42 : 1.35);
       if (old) { w.set({ colour: gland.clone().multiplyScalar(0.3), gloss: 0.6 }); w.ball(tip, r, { detail: 5 }); continue; }
       // The drop: a red gland seen through clear glue.
@@ -119,29 +128,36 @@ export const sundew: Builder = (s) => {
       w.ball(tip, r, { detail: 5, axis: dir, long: 1.12, dye: (ink, _u, v) => { ink.colour.lerp(gland, 0.6 * ease(0.45, 0.1, v)); } });
     }
     if (l.prey) { frame(lerp(l.from, 1, 0.55)); gnat(w, at.clone(), N.clone(), T.clone().applyAxisAngle(N, s.u('gnat', l.i) * 6), 0.055); }
-  };
+  }
 
   return {
-    draw(w, pose) {
+    *draw(w, pose) {
       if (habit === 'spire') {
         w.set({ colour: leaf.clone().lerp(stalk, 0.5), layer: 'velvet', repeat: 0.2, grain: 0.6, gloss: 0.4, fuzz: 0.3, thick: 0.03, breath: 0.2 });
         w.tube([V(0, -0.04, 0), V(0.035, tall * 0.35, 0.02), V(-0.03, tall * 0.7, 0), V(0.01, tall * 1.05, 0)], (t) => 0.026 * (1.1 - 0.7 * t), { rows: 40, radial: 10 });
       }
-      for (const l of leaves) drawLeaf(w, l, pose);
+      let from: Body | undefined = habit === 'spire' ? woven(w) : undefined;
+      for (const l of leaves) { yield* drawLeaf(w, l, pose, l.from > 1 ? undefined : from); if (l.from > 1) from = woven(w); }
       if (scape) {
         const pts = [V(0, 0, -0.02), V(scapeTop.x * 0.2, scapeTop.y * 0.5, -0.05), scapeTop.clone().add(V(0, -0.06, 0)), scapeTop.clone().add(V(0.09, 0, 0.02)), scapeTop.clone().add(V(0.17, -0.09, 0.03))];
         w.set({ colour: leaf.clone().lerp(stalk, 0.4), layer: 'wax', grain: 0.3, gloss: 0.4, fuzz: 0.4, thick: 0.02, worn: 0, glow: 0, breath: 0.3, shy: 0.3, phase: 2 });
         w.tube(pts, (t) => 0.0105 * (1.2 - 0.5 * t), { rows: 44, radial: 8, dye: (ink, _u, v) => { ink.sway = 0.03 * v; } });
+        const mast: Body = woven(w);
         const tone = s.pick('flower', [oklch(0.94, 0.02, 100), oklch(0.72, 0.17, 350), oklch(0.7, 0.14, 300)]);
         for (let i = 0; i < 6; i++) {
           const p = along(pts, 0.7 + 0.055 * i, new Vector3()), out = V(0.2 * s.s('fo', i), 1, 0.4 * (i % 2 ? 1 : -1)).normalize(), q = p.clone().addScaledVector(out, 0.045);
           w.set({ colour: leaf.clone().lerp(stalk, 0.5), layer: 'wax', sway: 0.03, gloss: 0.4, thick: 0.01 });
-          w.tube([p, q], () => 0.005, { rows: 3, radial: 5 });
-          w.ball(q, 0.02, { detail: 6, axis: out, long: 1.35 });
+          w.tube([p, q], () => 0.005, { rows: 6, radial: 6 });
+          born(w, mast, { wide: 1.8, reach: 0.013 });
+          const pedicel: Body = woven(w);
+          w.ball(q, 0.02 * s.range('budR', 0.75, 1.15, i), { detail: 8, axis: out, long: 1.35 });
+          born(w, pedicel, { ring: true, reach: 0.014 });
+          const calyx: Body = woven(w);
           if (i > 0 && i < 4) for (let k = 0; k < 5; k++) {
             const a = k * TAU / 5, d = V(Math.cos(a), 0, Math.sin(a)), open = i === 2 ? 1 : 0.35;
             w.set({ colour: tone, layer: 'vein', repeat: 0.09, grain: 0.5, thick: 0.004, gloss: 0.3 });
-            blade(w, [q.clone().addScaledVector(out, 0.02), q.clone().addScaledVector(out, 0.05).addScaledVector(d, 0.03 * open), q.clone().addScaledVector(out, 0.06 + 0.02 * (1 - open)).addScaledVector(d, 0.068 * open)], out, (t) => 0.026 * Math.sin(Math.PI * clamp01(0.1 + 0.8 * t)) ** 0.6, { columns: 4, rows: 6, cup: () => 0.4 });
+            blade(w, [q.clone().addScaledVector(out, 0.02), q.clone().addScaledVector(out, 0.05).addScaledVector(d, 0.03 * open), q.clone().addScaledVector(out, 0.06 + 0.02 * (1 - open)).addScaledVector(d, 0.068 * open)], out, (t) => 0.026 * Math.sin(Math.PI * clamp01(0.12 + 0.88 * t ** 0.8)) ** 0.6, { columns: 4, rows: 6, cup: () => 0.4 });
+            born(w, calyx, { wide: 0.9, reach: 0.012, blush: 2 });
           }
         }
       }

@@ -1,5 +1,6 @@
 import { BufferGeometry, Color, InterleavedBuffer, InterleavedBufferAttribute, Uint32BufferAttribute, Vector3 } from 'three/webgpu';
 import { along } from '../shapes';
+import { SLICE } from '../../slices';
 
 /**
  * One specimen, one mesh. Every part of a land specimen (stem, leaf, hair, drop, log) is woven
@@ -80,8 +81,8 @@ const a = new Vector3(), b = new Vector3(), n = new Vector3(), side = new Vector
 export class Weave {
   data = new Float32Array(STRIDE * 4096);
   index: number[] = [];
-  /** Every surface as a net of quads, for `thrifty`. */
-  private nets: number[] = [];
+  /** Every surface as a net of quads (first vertex, columns, rows), for `thrifty` and for what is born from it (born.ts). */
+  readonly nets: number[] = [];
   count = 0;
   /** Parts the field note counts (genome/landCounts.ts), as drawn: tools/specimen-labels.mjs compares them. */
   tally = 0;
@@ -110,6 +111,15 @@ export class Weave {
     const next = new Float32Array(Math.max(need, this.data.length * 2));
     next.set(this.data);
     this.data = next;
+  }
+
+  private rested = 0;
+
+  /** True when a few milliseconds' worth has been woven since it last was: time for a pause, if the caller can make one. */
+  due(): boolean {
+    if (this.count - this.rested < SLICE) return false;
+    this.rested = this.count;
+    return true;
   }
 
   /**
