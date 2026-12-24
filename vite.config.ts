@@ -20,8 +20,8 @@ function doors(): Plugin {
     name: 'ignota-doors',
     transformIndexHtml: {
       order: 'post',
-      handler(_html, { bundle }) {
-        if (!bundle) return;
+      handler(_html, { bundle, path }) {
+        if (!bundle || path !== '/index.html') return;
         const base = process.env.IGNOTA_BASE ?? '/', chunks = Object.values(bundle).filter((f) => f.type === 'chunk');
         const behind = (door: string) => {
           const files = new Set<string>(), walk = (name: string) => {
@@ -45,7 +45,7 @@ function doors(): Plugin {
 // Set it with the IGNOTA_BASE environment variable (the Pages workflow does).
 export default defineConfig({
   base: process.env.IGNOTA_BASE ?? '/',
-  build: { target: 'es2022', chunkSizeWarningLimit: 1500 },
+  build: { target: 'es2022', chunkSizeWarningLimit: 1500, rollupOptions: { input: ['index.html', 'how/index.html'] } },
   server: { host: true },
   plugins: [stamp(), doors()],
 });

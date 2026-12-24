@@ -1,0 +1,120 @@
+/* The story page: two flat colours, one voice. --page and --ink belong to each chapter. */
+* { box-sizing: border-box; margin: 0; }
+html { font-family: Anybody, system-ui, sans-serif; font-variation-settings: 'wdth' 100; font-weight: 500; -webkit-text-size-adjust: 100%; }
+body { --edge: clamp(18px, 2.6vw, 40px); background: var(--page); color: var(--ink); overflow-x: clip; }
+a { color: inherit; }
+button, input { font: inherit; color: inherit; }
+button { background: none; border: 0; padding: 0; cursor: pointer; }
+:focus-visible { outline: 3px solid currentColor; outline-offset: 4px; border-radius: 6px; }
+h1, h2 { font-size: clamp(44px, 8.3vw, min(128px, 17svh)); line-height: .9; font-weight: 850; font-variation-settings: 'wdth' 74; letter-spacing: -.01em; text-wrap: balance; }
+.lead { font-size: clamp(18px, 1.55vw, 23px); line-height: 1.34; max-width: 27em; text-wrap: pretty; }
+.version { position: fixed; z-index: 9; right: 10px; bottom: 6px; margin: 0; font-size: 11px; color: var(--stamp, currentColor); pointer-events: none; font-variant-numeric: tabular-nums; }
+
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+section { position: relative; background: var(--page); color: var(--ink); }
+.screen { position: relative; height: 100svh; min-height: 540px; overflow: clip; }
+.words, .foot, .top { position: relative; z-index: 3; }
+
+/* The one living animal. Its rail takes the place of the chapter it belongs to; the page takes the hand. */
+#rail { position: absolute; left: 0; right: 0; z-index: 2; pointer-events: none; }
+#perch { position: sticky; top: 0; height: 100svh; min-height: 540px; overflow: clip; }
+#perch > div { position: absolute; inset: 0; transform: translate(var(--x, 0), var(--y, 0)) scale(var(--k, 1)); }
+#perch iframe, #perch canvas { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+#perch iframe { opacity: 0; scale: .94; transition: opacity .16s, scale .16s; color-scheme: light; }
+#perch iframe.here { opacity: 1; scale: 1; transition: opacity .3s, scale .6s cubic-bezier(.2, .8, .2, 1); }
+
+/* The number */
+#number { --page: #2743b8; --ink: #ffc27d; }
+#number .screen { height: 100svh; min-height: 560px; touch-action: pan-y; }
+.wash { position: absolute; inset: 0; clip-path: circle(0 at var(--cx, 50%) var(--cy, 50%)); }
+.wash.go { transition: clip-path .8s cubic-bezier(.3, .7, .2, 1); clip-path: circle(150% at var(--cx, 50%) var(--cy, 50%)); }
+.top { display: flex; justify-content: space-between; padding: 22px var(--edge); font-size: 17px; font-weight: 650; }
+.top a, .top button { text-decoration: none; min-height: 44px; display: grid; place-items: center; margin-top: -12px; }
+.digits { position: absolute; z-index: 1; left: 0; right: 0; top: 50%; transform: translateY(-52%); display: flex; padding: 0 1.6vw; font-weight: 850; font-variation-settings: 'wdth' 62; font-size: min(27.5vw, 74svh); line-height: .8; user-select: none; -webkit-user-select: none; transition: color .5s; }
+.digit { position: relative; flex: 1; cursor: ns-resize; touch-action: none; }
+.reel { position: relative; height: .78em; overflow: hidden; }
+.reel i { position: absolute; left: 0; right: 0; top: 0; font-style: normal; text-align: center; height: .8em; will-change: transform; }
+.arrow { position: absolute; left: 50%; width: 74px; height: 58px; margin-left: -37px; display: grid; place-items: center; opacity: 0; transition: opacity .18s; }
+.arrow svg { width: 44px; fill: currentColor; }
+.arrow.up { bottom: calc(100% + 1vw); }
+.arrow.down { top: calc(100% + 1vw); }
+.digit:last-child .arrow, .digit:hover .arrow, .digit:focus-within .arrow, .digit:focus .arrow { opacity: 1; }
+.foot { position: absolute; left: var(--edge); right: var(--edge); bottom: 30px; display: flex; justify-content: space-between; align-items: end; gap: 24px; }
+.foot p { font-size: clamp(20px, 2.1vw, 32px); line-height: 1.16; font-weight: 650; max-width: 20em; text-wrap: pretty; }
+.foot output, .foot .name { font-size: 17px; font-weight: 650; }
+.solid { display: inline-grid; place-items: center; min-height: 56px; padding: 0 26px; border-radius: 28px; background: var(--ink); color: var(--page); font-size: 19px; font-weight: 700; text-decoration: none; white-space: nowrap; }
+.solid:hover { font-variation-settings: 'wdth' 112; }
+.solid { transition: font-variation-settings .25s, background .5s, color .5s; }
+.side { display: grid; justify-items: end; gap: 14px; }
+
+/* The birth, told by scrolling, and the dials after it: the same shell stays in its place */
+#shell { --page: #43207a; --ink: #ffd23f; }
+#birth { height: 460svh; }
+/* What is pinned makes a layer of its own: above the animal, with no ground of its own. */
+#birth .screen, #light .screen { position: sticky; top: 0; z-index: 3; }
+.steps { position: absolute; z-index: 3; left: var(--edge); top: 13svh; width: min(44vw, 640px); }
+.steps li { list-style: none; position: absolute; inset: 0 auto auto 0; width: 100%; opacity: 0; visibility: hidden; transition: opacity .22s, visibility 0s .22s; }
+.steps { padding: 0; }
+.steps li.on { opacity: 1; visibility: visible; transition: opacity .3s .08s; }
+.steps h2 { margin-bottom: 28px; }
+.steps .lead, .side-by .lead { max-width: min(21em, 32vw); }
+.side-by { display: grid; grid-template-columns: min(44vw, 640px) 1fr; }
+.side-by .words { padding: 9svh 0 40px var(--edge); display: flex; flex-direction: column; gap: 26px; }
+.side-by h2 { font-size: clamp(42px, 6.4vw, min(100px, 13svh)); }
+.dials { display: grid; gap: 14px; margin-top: auto; max-width: 460px; }
+.dials label, .iris { display: grid; grid-template-columns: 1fr auto; font-size: 19px; font-weight: 650; row-gap: 2px; font-variant-numeric: tabular-nums; }
+input[type=range] { grid-column: 1 / -1; appearance: none; -webkit-appearance: none; width: 100%; height: 44px; margin: 0; background: linear-gradient(currentColor, currentColor) center / 100% 10px no-repeat; border-radius: 22px; cursor: pointer; touch-action: pan-y; }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 40px; height: 40px; border-radius: 50%; background: var(--ink); border: 7px solid var(--page); }
+input[type=range]::-moz-range-thumb { width: 40px; height: 40px; border-radius: 50%; background: var(--ink); border: 7px solid var(--page); box-sizing: border-box; }
+.kin { position: absolute; z-index: 3; right: var(--edge); bottom: 34px; display: flex; gap: 10px; }
+.kin button { width: 72px; height: 72px; border-radius: 50%; }
+.kin button[aria-pressed=true] { background: var(--ink); color: var(--page); }
+.kin canvas { width: 100%; height: 100%; display: block; }
+
+.water { position: absolute; inset: 0; width: 100%; height: 100%; }
+#swim { --page: #a8ecd0; --ink: #1b2a8c; }
+#school { --page: #bb2b1b; --ink: #fff0d9; }
+#pulse .foot { color: var(--page); }
+#pulse { --page: #9fd3ff; --ink: #86202f; }
+.over { pointer-events: none; }
+.over .words { padding: 9svh var(--edge) 0; }
+.over h2 { max-width: 10.5em; }
+.over button, .over input { pointer-events: auto; }
+.pick { display: flex; gap: 8px; }
+.pick button { min-width: 56px; min-height: 56px; padding: 0 20px; border-radius: 28px; font-size: 19px; font-weight: 700; box-shadow: inset 0 0 0 3px currentColor; }
+.pick button[aria-pressed=true] { background: var(--ink); color: var(--page); }
+.pick span { align-self: center; font-size: 17px; font-weight: 650; margin-right: 8px; }
+
+/* The colour opens on the photograph */
+#light { height: 300svh; }
+#light h2 { max-width: 5.2em; }
+#light .words { padding: 9svh var(--edge) 0; transition: opacity .25s; }
+.plaque { position: absolute; z-index: 3; left: 0; bottom: 0; width: min(100%, 560px); padding: 26px var(--edge) 34px; background: var(--page); color: var(--ink); border-radius: 0 34px 0 0; display: grid; gap: 14px; translate: 0 104%; visibility: hidden; transition: translate .5s cubic-bezier(.2, .8, .2, 1), visibility 0s .5s; }
+.plaque.on { translate: 0 0; visibility: visible; transition: translate .5s cubic-bezier(.2, .8, .2, 1); }
+.plaque p { font-size: 17px; line-height: 1.35; }
+.goes { display: flex; flex-wrap: wrap; gap: 12px 22px; align-items: center; }
+.goes a:not(.solid) { font-weight: 650; }
+
+@media (max-width: 760px) {
+  .digits { top: 86px; transform: none; font-size: 30vw; padding: 0 2vw; font-variation-settings: 'wdth' 52; }
+  .arrow { width: 48px; margin-left: -24px; height: 48px; }
+  .arrow svg { width: 26px; }
+  .arrow.up { display: none; }
+  .arrow.down { top: 100%; }
+  .foot { flex-direction: column; align-items: start; gap: 14px; bottom: 34px; }
+  .side { justify-items: start; }
+  .steps { width: auto; right: var(--edge); top: 8svh; }
+  .steps h2, .side-by h2 { margin-bottom: 14px; font-size: clamp(40px, 13vw, 60px); }
+  .side-by { display: block; }
+  .side-by .words { padding: 6svh var(--edge) 0; gap: 12px; }
+  .steps .lead, .side-by .lead { font-size: 17px; max-width: none; }
+  #light h2 { max-width: none; }
+  .side-by .words { height: 100%; padding-bottom: 30px; }
+  .dials { max-width: none; gap: 0; }
+  .dials label { font-size: 17px; }
+  .kin { bottom: 252px; gap: 4px; }
+  .kin button { width: 52px; height: 52px; }
+  .over h2, #light h2 { font-size: clamp(38px, 12.4vw, 58px); }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

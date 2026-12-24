@@ -16,6 +16,8 @@ export const sheet = {
   /** Radius of the opened photograph, in heights of the frame, and its centre (0..1, y down). */
   open: uniform(0),
   at: uniform(new Vector2(0.5, 0.5)),
+  /** 1 when only the opened circle is shown: an animal of the land stays in its place, and is seen through the hole. */
+  porthole: uniform(0),
 };
 
 /** 1 inside the opened photograph. */

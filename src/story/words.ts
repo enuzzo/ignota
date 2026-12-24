@@ -1,0 +1,36 @@
+import { tr } from '../ui/tongue';
+
+/** All that the story page says. */
+export const words = {
+  title: tr('Vita Ignota: how it is made', 'Vita Ignota: come è fatta'),
+  other: tr('Italiano', 'English'),
+  hero: tr('Every number is a species. Turn a digit and another one is born.', 'Ogni numero è una specie. Gira una cifra e ne nasce un’altra.'),
+  digit: (i: number) => tr(`Digit ${i} of 7`, `Cifra ${i} di 7`),
+  next: tr('One up', 'Una in più'),
+  last: tr('One down', 'Una in meno'),
+  chance: tr('Surprise me', 'Sorprendimi'),
+  birth: [
+    [tr('A point', 'Un punto'), tr('No animal is kept anywhere. There is only its number, and from the number comes a point.', 'Nessun animale è conservato da qualche parte. C’è solo il suo numero, e dal numero esce un punto.')],
+    [tr('A line', 'Una linea'), tr('The point sets off and winds up. That is the line along which the animal grows.', 'Il punto si mette in cammino e si avvolge. È la linea lungo cui l’animale cresce.')],
+    [tr('The rings', 'Gli anelli'), tr('Rings are threaded on the line, each a little wider than the one before.', 'Sulla linea si infilano gli anelli, ognuno un po’ più largo del precedente.')],
+    [tr('The body', 'Il corpo'), tr('Between one ring and the next the body closes, ribs and all.', 'Fra un anello e l’altro si chiude il corpo, con le sue coste.')],
+    [tr('The skin', 'La pelle'), tr('Last comes the skin: colours, spots and wrinkles, they too read from the number.', 'Per ultima arriva la pelle: colori, macchie e rughe, letti anche loro nel numero.')],
+  ] as [string, string][],
+  shell: tr('Three numbers make a shell', 'Tre numeri fanno una conchiglia'),
+  shellText: tr('It grows, it turns and it moves away from the centre, always in the same proportions. This holds for the shells of the sea and for these.', 'Cresce, gira e si allontana dal centro, sempre nelle stesse proporzioni. Vale per le conchiglie del mare e per queste.'),
+  dials: [tr('How much it grows at each turn', 'Quanto cresce a ogni giro'), tr('How open it stays', 'Quanto resta aperta'), tr('How tall it climbs', 'Quanto sale')],
+  kin: (n: number) => tr(`The shell of number ${n}`, `La conchiglia del numero ${n}`),
+  swim: tr('To swim is to let a wave pass through you', 'Nuotare è lasciarsi attraversare da un’onda'),
+  swimText: tr('Drag the water: sideways the wave grows shorter, upwards it opens.', 'Trascina l’acqua: di lato l’onda si accorcia, in su si allarga.'),
+  gaits: { discus: 'Discus', danio: 'Danio', kuhli: 'Kuhli' } as Record<string, string>,
+  school: tr('A school has no leader', 'Un branco non ha un capo'),
+  schoolText: tr('Each fish follows the two neighbours it sees best. Touch the water: the fright passes from one to the next.', 'Ogni pesce segue i due vicini che vede meglio. Tocca l’acqua: lo spavento passa dall’uno all’altro.'),
+  follows: tr('Neighbours followed', 'Vicini seguiti'),
+  pulse: tr('It pushes, then lets itself be carried', 'Spinge, poi si lascia portare'),
+  pulseText: tr('The bell closes at once and opens slowly: the hills are its beats, as they happen. Touch it and it takes fright.', 'La campana si chiude di colpo e si riapre piano: le colline sono i suoi battiti, mentre accadono. Toccala e si spaventa.'),
+  light: tr('Then someone turns on the light', 'Poi qualcuno accende la luce'),
+  stop: tr('How wide the lens is open', 'Quanto è aperto l’obiettivo'),
+  lightText: tr('A lens as in macro photography: the wider it opens, the less stays sharp.', 'Un obiettivo come nella macrofotografia: più si apre, meno resta a fuoco.'),
+  meet: tr('Go and meet it', 'Vai a conoscerla'),
+  tanks: tr('Look into a tank', 'Guarda in una vasca'),
+};

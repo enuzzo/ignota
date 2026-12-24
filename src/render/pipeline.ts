@@ -7,7 +7,7 @@ import { smaa } from 'three/addons/tsl/display/SMAANode.js';
 import { lensUniforms } from './lens';
 import { camera, renderer, scene, studioDark } from './stage';
 import { settled } from './rehearse';
-import { cutout, opened } from './cutout';
+import { cutout, opened, sheet } from './cutout';
 import { buildMotes } from './motes';
 import { lamps } from './softShadow';
 import type { N } from '../tsl';
@@ -676,7 +676,7 @@ const finished = Fn(() => {
   // Dither: a step of 8 bits everywhere, or dark gradients band into stripes.
   const printed = lit.add(n1.sub(n2).mul(max(amount, 1 / 255)));
   if (!covered) return vec4(printed, 1);
-  const cover = max(covered.sample(at).r, opened(at));
+  const cover = mix(max(covered.sample(at).r, opened(at)), opened(at), sheet.porthole);
   return vec4(clamp(printed, 0, 1).mul(cover), cover);
 })();
 

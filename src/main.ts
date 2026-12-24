@@ -21,6 +21,7 @@ import { FOCUS_RANGE, frameHeight, moteField, post, renderFrame, shapeAperture }
 import { camera, fitShadow, initStage, isWebGPU, lightSubject, renderer, scene, setKeyTransmission, setStudio, stageLit } from './render/stage';
 import { rehearse } from './render/rehearse';
 import { cutout, sheet } from './render/cutout';
+import { pulseAt } from './motion/bell';
 import { survey } from './render/survey';
 import { etch } from './ui/etch';
 import { SURFACES } from './render/ground';
@@ -39,7 +40,8 @@ const fpsOnly = query.has('fps');
 /** ?terra=A|B|C puts any creature on land under that rig (to compare rigs on known seeds). */
 const forceLand = query.has('terra');
 /** Cut out of its picture (render/cutout.ts) an animal has no ground to stand on. */
-const onLand = (genome: Genome) => !cutout && (forceLand || genome.habitat.kind === 'terrestrial');
+/** Unless the page has asked to see it in its place, through a hole. */
+const onLand = (genome: Genome) => (!cutout || sheet.porthole.value > 0) && (forceLand || genome.habitat.kind === 'terrestrial');
 
 /** What each quality tier draws. Lower tiers thin out, shrink or shorten; none drops frames. */
 const QUALITY: Record<Tier, { taps: number; blur: number; shadow: number; density: number; motes: number; ratio: number }> = {
@@ -179,7 +181,7 @@ function showMacro(genome: Genome) {
   restPose.copy(behaviour.quaternion);
   scene.add(creature.group);
   // Cut out, a plant leaves the grass it stood in behind.
-  if (cutout) creature.group.traverse((o) => { if (o.name === 'bedding') o.visible = false; });
+  if (cutout && !onLand(genome)) creature.group.traverse((o) => { if (o.name === 'bedding') o.visible = false; });
   light();
   setFlesh(creature.palette.skin, creature.palette.inner, creature.reach);
   sway.flex.value = 0.35 + genome.move.vigor * 0.35;
@@ -472,6 +474,8 @@ const orbit = { idle: 99, speed: 0 };
 
 /** Captures hold the scene still (time, animal, orbit) while focus and post keep running. */
 let held = false;
+/** The page that shows the animal cut out is scrolled elsewhere. */
+let resting = false;
 
 function step(frameDt: number) {
   const dt = held ? 0 : frameDt;
@@ -628,6 +632,7 @@ function step(frameDt: number) {
 
 function frame(now: number) {
   requestAnimationFrame(frame);
+  if (resting) return;
   const dt = pacer.tick(now);
   step(dt);
   if (retired) {
@@ -811,28 +816,73 @@ export async function start() {
     show: (g: Genome) => show(g, false),
     genome: () => structuredClone(current),
     creature: () => creature,
-    /** Its own colours, for the page it stands on (story/colours.ts). */
-    coat: () => {
-      if (!creature) return null;
-      const { skin, mark, tip, inner } = creature.palette, hex = (c: typeof skin) => '#' + c.getHexString();
-      return { skin: hex(skin), mark: hex(mark), tip: hex(tip), inner: hex(inner) };
+    story: cutout ? await presenter() : undefined,
+    /** The scene and camera, for inspection by tools. */
+    scene: () => micro?.scene ?? scene,
+    camera: () => micro?.camera ?? camera,
+  };
+}
+
+/**
+ * What the page that tells how a creature is made (how/) asks of the animal it shows cut out. The page
+ * takes the hand itself, so that it can still be scrolled, and passes on what it means.
+ */
+async function presenter() {
+  const { cage, uncover, wire } = await import('./story/matter');
+  let ink = '#fff';
+  return {
+    /** Another animal: a number, or that number with its shell dialled by hand. Null if there is none. */
+    grow(seed: number, coil?: { W: number; D: number; T: number }) {
+      const genome = fromHash('#' + seed);
+      if (!genome || genome.habitat.kind === 'micro') return null;
+      if (coil) genome.plan.coil = coil;
+      const from = coil && creature ? camera.position.clone().sub(controls.target).normalize() : null;
+      show(genome, false);
+      const { skin, mark, tip, inner } = creature!.palette, hex = (c: typeof skin) => '#' + c.getHexString();
+      // The hand is on the dial, not on the animal: it keeps the side it shows.
+      if (from) camera.position.copy(from.multiplyScalar(camera.position.distanceTo(controls.target)).add(controls.target));
+      return { name: specimen.name, land: genome.habitat.kind === 'terrestrial', coat: { skin: hex(skin), mark: hex(mark), tip: hex(tip), inner: hex(inner) } };
     },
-    /** The cut-out: colour of the page behind it, and how far the photograph has opened round a point. */
-    sheet: (colour: string) => { sheet.colour.value.set(colour); },
-    open: (radius: number, x = 0.5, y = 0.5) => { sheet.open.value = radius; sheet.at.value.set(x, y); },
-    /** The page takes the hand itself, so that it can still be scrolled: a turn in radians, a touch, a glance. */
-    turn: (x: number, y: number) => {
+    /** The page behind it: soft edges and clear bells take its colour. */
+    sheet(page: string, line: string) { sheet.colour.value.set(page); ink = line; },
+    /** Opens the photograph in a circle, its radius in heights of the frame. */
+    open(radius: number, x = 0.5, y = 0.5) { sheet.open.value = radius; sheet.at.value.set(x, y); },
+    /** An animal of the land in its own place, seen through the circle only. */
+    porthole(on: boolean) { sheet.porthole.value = on ? 1 : 0; },
+    /** How far its body has come along the coil, and how far its skin (story/matter.ts). */
+    uncover(clay: number, skin: number) { if (creature) uncover(creature, clay, skin, ink); },
+    cage: (step?: number) => (creature ? cage(creature, step) : []),
+    /** The rings of the shell this number would have with these dials, drawn without building it. */
+    wire(seed: number, coil: { W: number; D: number; T: number }, count: number) {
+      const genome = fromHash('#' + seed);
+      if (!genome || !creature) return [];
+      genome.plan.coil = coil;
+      return wire(creature, genome, count);
+    },
+    /** The stroke of a medusa now: how closed its bell is, and pulses a second. */
+    stroke() {
+      const bell = behaviour?.bell;
+      if (!bell) return null;
+      const { x, y } = bell.beat;
+      return { closed: y * pulseAt(x - Math.floor(x), bell.gait.close, bell.gait.open), speed: bell.speed / creature!.size, pulses: bell.pulses };
+    },
+    turn(x: number, y: number) {
       const from = camera.position.clone().sub(controls.target), polar = new Spherical().setFromVector3(from);
       polar.theta -= x;
-      polar.phi = MathUtils.clamp(polar.phi - y, .35, 2.6);
+      polar.phi = MathUtils.clamp(polar.phi - y, .35, Math.min(2.6, controls.maxPolarAngle));
       camera.position.setFromSpherical(polar).add(controls.target);
       orbit.idle = 0;
       orbit.speed = 0;
     },
     poke: (x: number, y: number) => touchAt(x, y),
     glance: (x: number, y: number) => notice(x, y),
-    /** The scene and camera, for inspection by tools. */
-    scene: () => micro?.scene ?? scene,
-    camera: () => micro?.camera ?? camera,
+    stop(f: number) {
+      lens.stop = f;
+      applyLens(camera, post.subjectDistance.value, frameHeight());
+      shapeAperture(quality().taps, lens.blades, lensUniforms.roundness.value);
+    },
+    /** Scrolled out of sight it stops drawing. */
+    rest(on: boolean) { if (resting && !on) pacer.grace(); resting = on; },
   };
 }
+export type Story = Awaited<ReturnType<typeof presenter>>;
