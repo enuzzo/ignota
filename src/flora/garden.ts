@@ -1129,6 +1129,7 @@ export function buildGarden(genome: Genome, family: FloraFamily): Creature {
   const groundParts: Part[] = carpet.parts.map((c) => ({ mesh: c.mesh, pose() {}, thin: c.thin }));
   const meshes: Mesh[] = [...(onLand ? [] : [groundMesh(rand, groundReach, mound)]), ...built.still, ...(carpet.soil ? [carpet.soil] : [])];
   const parts = [...built.parts, ...groundParts];
+  for (const o of [carpet.soil, ...carpet.parts.map((c) => c.mesh)]) if (o) o.name = 'bedding';
   for (const mesh of meshes) space.add(mesh);
   for (const p of parts) { space.add(p.mesh); for (const e of p.extra ?? []) space.add(e); }
   for (const p of parts) p.pose(0);

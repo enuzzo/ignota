@@ -9,6 +9,7 @@ import { sway } from '../../motion/sway';
 import { LAND_RIGS } from '../../render/land';
 import { LAND_TURN, cushions } from '../../render/terrain';
 import { buildCarpet, type CarpetOptions, type Laid, type Root } from '../carpet';
+import { cutout } from '../../render/cutout';
 import { slime } from '../../render/shelter';
 import { flora } from '../materials';
 import { covered, layGround, treadOn } from './footing';
@@ -95,7 +96,7 @@ export function buildSpecimen(genome: Genome, family: LandFamily, builder: Build
     w.framed = false;
     if (species.animate && w === rest) treadOn(w, 0);
     // An animal's place is furnished at its own scale (setting.ts).
-    if (place.litter && !species.animate) scatterLitter(w, seed, place.litter.share, place.litter.colours, species.roots ?? []);
+    if (place.litter && !species.animate && !cutout) scatterLitter(w, seed, place.litter.share, place.litter.colours, species.roots ?? []);
   }
   // Sized against the specimen itself: a small sundew and a tall crozier carry the same fine down.
   const span = new Box3().setFromPoints(rest.outline).getSize(new Vector3()).length() / 2;
@@ -125,6 +126,7 @@ export function buildSpecimen(genome: Genome, family: LandFamily, builder: Build
   const carpet = buildCarpet((i, slot = 0) => unitAt(seed.key, i, slot), options, species.roots ?? [], laid);
   for (const part of carpet.parts) space.add(part.mesh);
   if (carpet.soil) space.add(carpet.soil);
+  for (const o of [set, carpet.soil, ...carpet.parts.map((p) => p.mesh)]) if (o) o.name = 'bedding';
   const counts = carpet.parts.map((p) => p.mesh.count);
 
   const points = rest.outline.map((p) => new Vector3(p.x, Math.max(0, p.y), p.z));

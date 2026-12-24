@@ -178,6 +178,8 @@ function showMacro(genome: Genome) {
   behaviour = new Behaviour(genome, creature.waves, creature);
   restPose.copy(behaviour.quaternion);
   scene.add(creature.group);
+  // Cut out, a plant leaves the grass it stood in behind.
+  if (cutout) creature.group.traverse((o) => { if (o.name === 'bedding') o.visible = false; });
   light();
   setFlesh(creature.palette.skin, creature.palette.inner, creature.reach);
   sway.flex.value = 0.35 + genome.move.vigor * 0.35;
@@ -809,6 +811,12 @@ export async function start() {
     show: (g: Genome) => show(g, false),
     genome: () => structuredClone(current),
     creature: () => creature,
+    /** Its own colours, for the page it stands on (story/colours.ts). */
+    coat: () => {
+      if (!creature) return null;
+      const { skin, mark, tip, inner } = creature.palette, hex = (c: typeof skin) => '#' + c.getHexString();
+      return { skin: hex(skin), mark: hex(mark), tip: hex(tip), inner: hex(inner) };
+    },
     /** The cut-out: colour of the page behind it, and how far the photograph has opened round a point. */
     sheet: (colour: string) => { sheet.colour.value.set(colour); },
     open: (radius: number, x = 0.5, y = 0.5) => { sheet.open.value = radius; sheet.at.value.set(x, y); },
