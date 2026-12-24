@@ -14,6 +14,12 @@ export function channel(x: number, z: number) {
   return abs(x - centre + noise(x * 6, z * 6) * 0.08) - (0.33 + max(0, z + 2.45) ** 1.48 * 0.32);
 }
 
+/** Where the current turns round the great stone of a sanzon it keeps the ground bare: negative over that gravel. */
+export function eddy(x: number, z: number) {
+  const centre = 2.3 - 0.36 * z + 0.2 * sin(z * 1.7), wide = 0.42 * step(-0.05, 0.75, z) * (0.62 + 0.16 * z) - 0.12;
+  return abs(x - centre + noise(x * 3.1, z * 2.7) * 0.13 + noise(x * 9, z * 9) * 0.05) - wide;
+}
+
 export function slope(layout: Fresh): Bed {
   return (x, z) => {
     const rear = (2.5 - z) * 0.2;
@@ -21,9 +27,12 @@ export function slope(layout: Fresh): Bed {
     const mounds =
       layout === 'sanzon'
         ? 0.96 * hill(x, z, 2.32, -0.96, 2.36, 2.06) +
-          0.38 * hill(x, z, -2.21, -0.35, 2.25, 1.66) +
-          0.17 * hill(x, z, -4.96, 0.81, 1.86, 0.77) +
-          0.13 * hill(x, z, 0.06, 1.16, 1.76, 0.77)
+          0.46 * hill(x, z, -3.9, -0.6, 1.7, 1.3) +
+          0.22 * hill(x, z, -5.3, 0.7, 1.2, 0.8) +
+          0.16 * hill(x, z, 0.2, 0.9, 1.1, 0.6) +
+          0.15 * hill(x, z, 4.6, 0.9, 1.1, 0.6) -
+          0.27 * hill(x, z, -1.75, 0.5, 0.95, 1.2) -
+          0.12 * step(0.3, -0.25, eddy(x, z))
         : layout === 'iwagumi'
           ? 0.99 * hill(x, z, -2.86, -0.89, 2.32, 1.69) +
             0.76 * hill(x, z, 3.98, -1, 2.1, 1.82) +

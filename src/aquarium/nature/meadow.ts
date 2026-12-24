@@ -122,8 +122,8 @@ export interface Lawn {
   grass?: Bed;
   /** Share of that lawn that is creeping round leaves. */
   coin?: Bed;
-  /** Length of the short grass. */
-  length?: number;
+  /** Length of the short grass, everywhere or place by place. */
+  length?: number | Bed;
   /** Mass of the tall rear grass, about 0 to 1, in the rear half. */
   tall?: Bed;
 }
@@ -131,7 +131,7 @@ export function meadow(layout: Fresh, bed: Bed, relief: Relief, own?: Lawn) {
   const grass: number[] = [],
     high: number[] = [],
     leaves: number[] = [];
-  const group = new Group();
+  const group = new Group(), short = own?.length ?? 1, long = typeof short === 'number' ? () => short : short;
   for (let i = 0; i < 23500; i++) {
     const r = (slot: number) => unitAt(1266, i, slot);
     const x = 11.965 * (r(0) - 0.5),
@@ -147,7 +147,7 @@ export function meadow(layout: Fresh, bed: Bed, relief: Relief, own?: Lawn) {
     const length =
       (0.16 + 0.075 * patch + 0.057 * tufts + r(6) * 0.122) *
       (0.54 + 0.56 * step(2.5, 1.79, z)) *
-      (own ? own.length ?? 1 : layout === 'sanzon' ? 1.32 + 0.49 * patch : 1) *
+      (own ? long(x, z) : layout === 'sanzon' ? 1.32 + 0.49 * patch : 1) *
       (0.6 + 0.62 * tuft.dome);
     const colour = 0.3 + patch * 0.27 + tufts * 0.12 + 0.24 * tuft.own + 0.16 * tuft.dome + 0.3 * (r(9) - 0.5);
     const coin = own ? r(8) < (own.coin?.(x, z) ?? 0) : layout === 'ryuboku' || (layout === 'iwagumi' && 0.77 * patch + 0.52 * tufts + 0.22 * r(8) > 0.382);
