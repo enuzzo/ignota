@@ -43,7 +43,7 @@ violet. `shorter` in `pelt.ts` turns the hue that way, scale by scale, and leave
 
 **Scales.** Each lies in its pocket at an angle of its own. The relief of the plate gives those angles; the clownfish, whose
 plate is smooth, gets a lattice (50 along the flank, estimate) and fades below about three pixels: the free
-edge a little paler, the start of the next scale in its shade. No gloss: the mucus of a clownfish hides it.
+edge a little paler, the start of the next scale in its shade. No gloss: the animal stays matte.
 
 **Fins and thin flesh.** Light that crosses a fin has met the pigment twice: deeper and warmer (`crossed`). The membrane between
 rays lets a fifth more of the tank through. An open pectoral shades the flank, and fins are darker at the root.
