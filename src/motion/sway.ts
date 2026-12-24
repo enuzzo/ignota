@@ -7,6 +7,7 @@ import { bellPoint, type BellSpec } from './bell';
 import { DEN, denPoint, polypPoint } from './den';
 import { fanMotion } from './veil';
 import { WING, heave, wingPoint } from './wings';
+import { shared } from '../creature/wardrobe';
 
 /**
  * Deformation shared by every material of a creature: how the body moves (ambient field,
@@ -14,7 +15,7 @@ import { WING, heave, wingPoint } from './wings';
  * root to its tip. All of it runs in the vertex shader from a few uniforms that the
  * behaviour (behaviour.ts) drives, so the cost on the CPU does not grow with the coat.
  */
-export const sway = {
+export const sway = shared({
   time: uniform(0),
   pupil: uniform(.35),
   foldedIris: uniform(0),
@@ -79,7 +80,7 @@ export const sway = {
   coilAt: uniform(new Vector4(0, 0, 0, 0)),
   /** Tendril curl (basket star): (amplitude rad at the tip, rad/s, phase per radian round the y axis, phase per unit out). */
   curl: uniform(new Vector4(0, 0, 0, 0)),
-};
+});
 
 /**
  * What an organ does of its own accord, stored per organ (iMotion). Frozen codes.

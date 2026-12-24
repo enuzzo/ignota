@@ -97,7 +97,9 @@ const FACING = .585;
 let horizon = 0;
 let heading = 0;
 const plates = new Map<string, Texture>();
-let waiting: { plate: Texture; distance: Distance; seed: number } | null = null;
+let waiting: { plate: Texture; distance: Distance; seed: number; place: string } | null = null;
+/** The place that hangs behind the land now, photograph and all. */
+let exposed = '';
 
 const WOODS: Record<'dry' | 'night' | 'day', [string, string, string, string]> = {
   dry: ['#59463d', '#ac7655', '#c7936b', '#eeb885'],
@@ -105,7 +107,8 @@ const WOODS: Record<'dry' | 'night' | 'day', [string, string, string, string]> =
   day: ['#12220e', '#334612', '#657829', '#cabe56'],
 };
 
-export function setLandBackdrop(rig: LandRig, dry: boolean, night: boolean, view: Vector3, seed: number, foliage?: [string, string, string, string]) {
+/** The photograph behind a place. It is fetched the first time somebody asks. */
+export function plateOf(rig: LandRig, dry: boolean, night: boolean): Texture {
   const url = rig.plate ?? (dry ? desertPlate : night ? nightPlate : forestPlate);
   let plate = plates.get(url);
   if (!plate) {
@@ -113,6 +116,11 @@ export function setLandBackdrop(rig: LandRig, dry: boolean, night: boolean, view
     plate.colorSpace = SRGBColorSpace;
     plates.set(url, plate);
   }
+  return plate;
+}
+
+export function setLandBackdrop(rig: LandRig, dry: boolean, night: boolean, view: Vector3, seed: number, foliage?: [string, string, string, string]) {
+  const plate = plateOf(rig, dry, night);
   // Keep the opening crop for each garden, including the lower desert view.
   heading = Math.atan2(view.x, view.z);
   horizon = 1.06 - (rig.plateLift ?? 0) - 2.12 * (1 - tiltShare) * view.y / view.length();
@@ -120,17 +128,17 @@ export function setLandBackdrop(rig: LandRig, dry: boolean, night: boolean, view
   // The lamp that stands behind the subject is the sun of the far world.
   const from = rig.keyFrom.z < 0 ? rig.keyFrom : rig.backFrom;
   const round = (Math.atan2(from.x, from.z) - heading - Math.PI) / (2 * Math.PI);
-  waiting = {
-    plate, seed,
-    distance: {
-      wood: rig.wood ?? (dry ? 'dune' : night ? 'night' : 'wood'),
-      low: new Color(rig.low), high: new Color(rig.high), sun: new Color(rig.keyColour),
-      foliage: (foliage ?? WOODS[dry ? 'dry' : night ? 'night' : 'day']).map((c) => new Color(c)) as Distance['foliage'],
-      sunAt: new Vector2(FACING + round - Math.round(round), Math.min(1.1, .74 + .45 * from.y / from.length())),
-      // The green wash belongs to the forest photograph; a plate of its own keeps its own colours.
-      wash: !dry && !night && !rig.plate ? 1 : 0,
-    },
+  const distance: Distance = {
+    wood: rig.wood ?? (dry ? 'dune' : night ? 'night' : 'wood'),
+    low: new Color(rig.low), high: new Color(rig.high), sun: new Color(rig.keyColour),
+    foliage: (foliage ?? WOODS[dry ? 'dry' : night ? 'night' : 'day']).map((c) => new Color(c)) as Distance['foliage'],
+    sunAt: new Vector2(FACING + round - Math.round(round), Math.min(1.1, .74 + .45 * from.y / from.length())),
+    // The green wash belongs to the forest photograph; a plate of its own keeps its own colours.
+    wash: !dry && !night && !rig.plate ? 1 : 0,
   };
+  const place = JSON.stringify([seed, plate.uuid, distance]);
+  // It may have been exposed already, while the last animal was still in the water.
+  waiting = place === exposed ? null : { plate, seed, place, distance };
 }
 
 /**
@@ -142,10 +150,11 @@ export function exposeLandBackdrop(renderer: WebGPURenderer, settled: () => bool
   const image = waiting.plate.image as HTMLImageElement | undefined;
   const ready = !!image?.width;
   if (!ready && bare === waiting.seed) return;
+  exposed = '';
   expose(renderer, ready ? waiting.plate : null, waiting.distance, waiting.seed);
   if (!settled()) return;
   bare = waiting.seed;
-  if (ready) { waiting = null; bare = -1; }
+  if (ready) { exposed = waiting.place; waiting = null; bare = -1; }
 }
 let bare = -1;
 

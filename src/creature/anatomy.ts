@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry, InterleavedBuffer, InterleavedBufferAttribute, Vector3 } from 'three/webgpu';
 import { curlPlane } from '../motion/rig';
+import { SLICE, whole, type Slices } from '../slices';
 import { basis, hyp, newPaint, newSample, type Body, type Paint, type Part, type Role, type SurfaceSample } from './parts';
 
 /**
@@ -182,13 +183,15 @@ const LAYOUT: [string, number, number][] = [
  * mantle that covers them. One interleaved buffer, because WebGPU takes eight vertex buffers a draw.
  * `rigged`: the skin is tied to the joints of the animal (motion/rig.ts) instead of its flex.
  */
-export function tissueMesh(body: Body, rigged = false): BufferGeometry {
+export const tissueMesh = (body: Body, rigged = false): BufferGeometry => whole(meshTissue(body, rigged));
+
+export function* meshTissue(body: Body, rigged = false): Slices<BufferGeometry> {
   let count = 0, indices = 0;
   for (const p of body.parts) { count += (p.rows + 1) * (p.sides + 1); indices += p.rows * p.sides * 6; }
   const data = new Float32Array(count * STRIDE), index = new Uint32Array(indices);
   const s = newSample(), paint = newPaint(), blank = newPaint(), x = [0, 0, 0], tie = new Array<number>(12), line = new Vector3(), curls = new Vector3();
-  let v = 0, w = 0;
-  body.parts.forEach((p, pi) => {
+  let v = 0, w = 0, rested = 0;
+  for (const [pi, p] of body.parts.entries()) {
     const base = v, R = p.rows, S = p.sides, row = S + 1;
     const rowU = (i: number) => (p.rowU ? p.rowU(i, R) : i / R);
     const pos = new Float64Array((R + 1) * row * 3);
@@ -203,6 +206,7 @@ export function tissueMesh(body: Body, rigged = false): BufferGeometry {
     };
     const da = [0, 0, 0];
     for (let i = 0; i <= R; i++) {
+      if (v - rested > SLICE) { yield; rested = v; }
       const u = rowU(i);
       for (let j = 0; j <= S; j++, v++) {
         const around = (j / S) * TAU, o = v * STRIDE;
@@ -218,9 +222,12 @@ export function tissueMesh(body: Body, rigged = false): BufferGeometry {
         }
         Object.assign(paint, blank);
         p.paint?.(u, around, s, paint);
-        data.set([s.px, s.py, s.pz, s.nx, s.ny, s.nz, s.cx, s.cy, s.cz, s.g, around, s.f, s.r,
-          paint.mark, paint.deep, paint.pale, paint.tip, paint.thin, paint.shell, paint.hollow, paint.glow,
-          paint.fx, paint.fy, paint.fz, paint.phase, paint.grow], o);
+        // Written one by one: a short array for each vertex cost more than the vertex.
+        data[o] = s.px; data[o + 1] = s.py; data[o + 2] = s.pz; data[o + 3] = s.nx; data[o + 4] = s.ny; data[o + 5] = s.nz;
+        data[o + 6] = s.cx; data[o + 7] = s.cy; data[o + 8] = s.cz; data[o + 9] = s.g; data[o + 10] = around; data[o + 11] = s.f; data[o + 12] = s.r;
+        data[o + 13] = paint.mark; data[o + 14] = paint.deep; data[o + 15] = paint.pale; data[o + 16] = paint.tip;
+        data[o + 17] = paint.thin; data[o + 18] = paint.shell; data[o + 19] = paint.hollow; data[o + 20] = paint.glow;
+        data[o + 21] = paint.fx; data[o + 22] = paint.fy; data[o + 23] = paint.fz; data[o + 24] = paint.phase; data[o + 25] = paint.grow;
         if (rigged && p.joint) { p.joint(u, around, tie); for (let k = 0; k < 3; k++) data[o + 6 + k] = tie[k]; }
         else if (rigged && p.furl) {
           // The root rides on the body, whatever the cirrus does: its place there goes with the row, its freedom with the plane.
@@ -242,7 +249,7 @@ export function tissueMesh(body: Body, rigged = false): BufferGeometry {
     }
     if (p.sliver) {
       for (let i = 0, a = base; i <= R; i++, a += row) { index.set([a, a + 1, a + 2, a, a + 2, a + 1], w); w += 6; }
-      return;
+      continue;
     }
     // A ring that is one point has no side to draw: a thicket is a third such rings, two at every stem.
     const point = (i: number) => {
@@ -260,7 +267,7 @@ export function tissueMesh(body: Body, rigged = false): BufferGeometry {
       }
       shut = next;
     }
-  });
+  }
   const geometry = new BufferGeometry(), buffer = new InterleavedBuffer(data, STRIDE);
   for (const [name, size, offset] of LAYOUT) geometry.setAttribute(name, new InterleavedBufferAttribute(buffer, size, offset));
   geometry.setIndex(new BufferAttribute(index.slice(0, w), 1));

@@ -1,4 +1,4 @@
-import { HalfFloatType, NearestFilter, NodeMaterial, type Object3D, QuadMesh, RenderPipeline, Scene, RenderTarget, Vector2, Vector3 } from 'three/webgpu';
+import { HalfFloatType, NearestFilter, NodeMaterial, type Object3D, type PerspectiveCamera, QuadMesh, RenderPipeline, Scene, RenderTarget, Vector2, Vector3 } from 'three/webgpu';
 import {
   cos, cross, normalize, Fn, Loop, abs, mix, clamp, dot, pow, step, float, fract, int, length, max, min, pass, renderOutput, rtt, screenCoordinate, select, sin,
   smoothstep, sqrt, texture, uniform, uniformArray, uv, vec2, vec3, vec4,
@@ -722,6 +722,22 @@ export function renderFrame(dt: number, aoSamples?: number) {
   // At the low tier the crevice map is drawn once and kept. In a rehearsal that one drawing may have
   // been left out, its shader still in the making: the map stayed black, and so did the picture.
   if (!occlusionTaps.value && !settled()) for (const pass of occlusionPasses) pass.textureNeedsUpdate = true;
+}
+
+let unseen: RenderTarget | undefined;
+/** Draws `cast` as the scene pass would, by its own shaders, into a small picture that nobody sees. */
+export function drawAside(cast: Scene, eye: PerspectiveCamera) {
+  if (!unseen) (unseen = scenePass.renderTarget.clone()).setSize(32, 32);
+  const inner = renderer as unknown as { _callDepth: number }, before = renderer.getRenderTarget(), { autoClear } = renderer;
+  renderer.setRenderTarget(unseen);
+  renderer.autoClear = true;
+  // three keeps what it knows of a mesh by how deep the pass lies: the real one is asked for by the last quad.
+  inner._callDepth++;
+  try { renderer.render(cast, eye); } finally {
+    inner._callDepth--;
+    renderer.autoClear = autoClear;
+    renderer.setRenderTarget(before);
+  }
 }
 
 const nothing = new Scene();
