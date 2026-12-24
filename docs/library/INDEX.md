@@ -26,6 +26,7 @@ number from it lands in code.
 | [background-water.md](background-water.md) | The water behind the subject: gradient, haze, analytic scattering, why not froxels, slow motion | stage.ts, pipeline.ts |
 | [suspended-particles.md](suspended-particles.md) | Marine snow: sizes, sinking, divergence-free drift, displacement by the animal, defocused discs | render/motes.ts (this library's session) |
 | [small-terrain.md](small-terrain.md) | Pebbles that are not primitives, sand glints, ripples, macro moss, litter, wetness | ground.ts, soil.ts, moss.ts, land.ts, carpet.ts |
+| [layout-seams.md](layout-seams.md) | The joints of a layout: rubble and small plants at every foot, litter in three ages, dead wood that branches, cover of a cliff and of a cave, an event that shows in pale water | aquarium/scapes (joints.ts, moment.ts, tanks) |
 
 ## Highest-value findings (2026-12-11)
 

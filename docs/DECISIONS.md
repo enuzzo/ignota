@@ -1308,3 +1308,17 @@ archive checksum. Any scan failure or finding stops the deployment.
   joints serves one animal. They stand far from the lens there.
 - 2026-12-24: the shrimps of the tanks plant their feet (`grazers/limbs.ts`). A foot stays where it is on the real stone or sand, lifts when it is
   stretched if the legs beside it stand (the rules Cruse found in crayfish and stick insects), and takes the same short time at any speed. Before, the feet followed a wave and slid.
+
+### 2026-12-24 | V4, the layouts of the tanks
+
+- 2026-12-24: all 36 tanks were judged at the front view and the weakest rebuilt: kohaku, izumi, spelunca, gorgonia, nagare, keikoku, praeceps,
+  and among the Ignota galene, hyale, themis. Each keeps its idea, its water and its people; what changed is how its parts meet. Study: `docs/library/layout-seams.md`.
+- 2026-12-24: no joint is bare. `kit.seam(reach)` is a distance field of the floor to the foot of anything solid (`scapes/joints.ts`); rubble, small
+  rosettes, litter and the edge of the lawn all read it, so a stone that is moved takes its gravel and its plants along.
+- 2026-12-24: `kit.lawn` may replace `scape.lawn` while a tank is built, because only then is it known where the stones stand.
+- 2026-12-24: rock never goes below y -2.69. The bottom of the sediment is at -2.70 and what went deeper hung out of the tank over the cabinet.
+- 2026-12-24: the roof of izumi is one sheet with its wall. Two slabs on posts were tried first and read as mushrooms.
+- 2026-12-24: a slow event may tint the flesh it passes (`Moment.flush`) and say how much of its light shows at noon (`Moment.day`). In pale water added
+  light cannot be seen: white plus blue is white. Tanks that name neither field look as before.
+- 2026-12-24: the floor of galene is a nursery, crowded in the two lit corners and empty in the middle: the dark water under the great bell is what makes it large.
+- 2026-12-24: litter is three ages in three layers and lies in drifts, thick against roots, thin on the run where the current keeps the sand clean.
