@@ -1,7 +1,6 @@
 import { berth, saveTank, tankURL, visit, type Place } from './aquarium/catalog';
 import { built, draw, follow, prepared, reveal } from './ui/genesis';
 import { specimenLabel } from './genome/names';
-import { microscope } from './micro/scope';
 import { micro as surface, setDetail } from './creature/micro';
 import { lots } from './ui/lot';
 import { save } from './ui/panel';
@@ -50,7 +49,10 @@ const QUALITY: Record<Tier, { taps: number; blur: number; shadow: number; densit
   low: { taps: 20, blur: 20, shadow: 512, density: 0.42, motes: 220, ratio: 1.15 },
 };
 
-let micro: ReturnType<typeof microscope> | null = null;
+/** The microscope comes in a file of its own: a page that opens on an animal does not wait for it. */
+let microscope: typeof import('./micro/scope').microscope | undefined, wanted: Genome;
+const unpack = () => import('./micro/scope').then((m) => { microscope = m.microscope; });
+let micro: ReturnType<typeof import('./micro/scope').microscope> | null = null;
 let current: Genome;
 let specimen: Specimen;
 /** How far the focus trails behind the travel of the lens, and the zoom it was last read at. */
@@ -138,6 +140,11 @@ function light() {
 window.addEventListener('pageshow', event => { if (event.persisted && specimen) setSpecimen({ ...specimen, tank: berth(current) }); });
 
 function show(genome: Genome, record = true) {
+  wanted = genome;
+  if (genome.habitat.kind === 'micro' && !microscope) {
+    void unpack().then(() => { if (wanted === genome) show(genome, record); });
+    return;
+  }
   if (creature) {
     scene.remove(creature.group);
     // Keep shared shader pipelines alive until the next subject has drawn.
@@ -154,7 +161,7 @@ function show(genome: Genome, record = true) {
   controls.enabled = !microscopic;
   document.body.classList.toggle('sem', microscopic);
   if (microscopic) {
-    micro = microscope(genome);
+    micro = microscope!(genome);
     specimen = { ...specimenLabel(genome, micro.plan), ...underScope(micro),
       seeds: genome.seeds, habitat: 'micro', id: category(genome), tank: null };
   } else {
@@ -690,6 +697,9 @@ async function sketch() {
 }
 
 export async function start() {
+  const lot = lots(), opening = fromHash(location.hash) ?? lot.next();
+  // Asked for while the graphics card wakes up.
+  const unpacked = opening.habitat.kind === 'micro' && unpack();
   await initStage(document.getElementById('stage')!);
   document.getElementById('stage')!.addEventListener('pointermove', (e) => notice(e.clientX, e.clientY));
   built('renderer');
@@ -731,7 +741,6 @@ export async function start() {
     if (drawn && creature) follow(drawn, stand, drawn.reach / frameReach);
   });
 
-  const lot = lots();
   initUi({
     newSpecies: () => show(lot.next(specimen.id)),
     go: ({ id, tank }) => {
@@ -768,7 +777,8 @@ export async function start() {
   });
 
   built('habitat');
-  show(fromHash(location.hash) ?? lot.next());
+  await unpacked;
+  show(opening);
   built('bodies');
   if (debug || fpsOnly) debugBox.hidden = false;
   if (debug) void import('./ui/debug').then((m) => m.initDebug());
@@ -782,6 +792,7 @@ export async function start() {
   frame(performance.now());
   document.getElementById('stage')!.classList.add('live');
   reveal();
+  if (!microscope && !cutout) setTimeout(unpack, 2000);
 
   // What `npm run bench` reads.
   (window as unknown as { __ignota: unknown }).__ignota = {
