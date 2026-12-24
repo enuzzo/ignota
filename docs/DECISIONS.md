@@ -1350,6 +1350,17 @@ Study and sources: `docs/library/nature-photography.md`.
 - 2026-12-24: glass and flesh have different light (`MANNERS`). Colour fringing and diffraction were studied and left out: they cost sharpness.
 - 2026-12-24: bench, high tier, 1280x800 at 1.5, old and new builds interleaved on a loaded machine. Seed 14, WebGPU median 3.9 and 3.9 ms against 4.5 and 3.9;
   WebGL2 7.0 and 4.9 against 7.3 and 4.9. Seed 1002009, WebGPU 11.7 and 11.8 against 12.8 and 14.2; WebGL2 was too noisy there to compare.
+- 2026-12-24: an animal that walks is held sharp for half its length each side of its middle (`post.slab`), as a focus stack would. A smaller
+  aperture would have sharpened the background too. Close up the zone closes and the eye leads again.
+- 2026-12-24: a white card beside the lens (`landStage.ts`, `holdCard`) returns a little sun to the face of a walker lit from behind. It is a term
+  of the sky light round the head, not another lamp, and the place keeps its own light.
+- 2026-12-24: the look tools lock the pacer at full resolution. Their slow clock made it drop to 0.6, and stills were judged soft for that.
+- 2026-12-24: a tap holds the picture: the frame is no longer composed again while the visitor walks round, and with reduced motion never by itself.
+  When the room changes (drawer, window) the held picture and its point of focus move with it. `node tools/camera-check.mjs` proves it on the CPU.
+- 2026-12-24: from the far side of a land scene the lowest height of the lens rises (0.13 to 0.51 of the distance between 75 and 110 degrees), to look over
+  what closes the scene behind the animal. Fading the furniture or stopping the hand were the alternatives; walking round is part of the pleasure.
+- 2026-12-24: from behind, the focus lets go of an eye the head hides, and reads the surface that is seen.
+- 2026-12-24: the soft box mirrored in the eyes, and the dapples of shallow water, turn with the lamps (`box` in `water.ts`): they were fixed in the world.
 ## How the fish behave (2026-12-24)
 
 Study and figures: `docs/library/fish-behaviour.md`.
