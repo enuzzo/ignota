@@ -118,7 +118,7 @@ function touch(f:Member, other:Member, time:number) {
       // Out of each other's way at once, and no further in.
       const {x:nx,y:ny,z:nz}=apart, n=nx*nx+ny*ny+nz*nz;
       const closing=((f.velocity.x-other.velocity.x)*nx+(f.velocity.y-other.velocity.y)*ny+(f.velocity.z-other.velocity.z)*nz)/n;
-      const rate=min(3.2,24*deep)-min(0,closing)*min(1,deep*30);
+      const rate=min(2.2,24*deep)-min(0,closing)*min(1,deep*30);
       f.slip.x+=nx*rate*give; f.slip.y+=ny*rate*give; f.slip.z+=nz*rate*give;
       other.slip.x-=nx*rate*take; other.slip.y-=ny*rate*take; other.slip.z-=nz*rate*take;
     }

@@ -87,7 +87,8 @@ async function tank(layout, wish, seed = 4821) {
       if (i % 6 === 0 && t > T[0]) for (let a = 0; a < n; a++) for (let b = 0; b < a; b++) {
         const d = fish[a].position.distanceTo(fish[b].position);
         seen++;
-        if (d < 0.2 * (fish[a].length + fish[b].length)) contacts++;
+        // A cleaner and its client, or two that show each other their flanks, stand closer on purpose.
+        if (d < 0.2 * (fish[a].length + fish[b].length) && fish[a].mark !== fish[b].id && fish[b].mark !== fish[a].id) contacts++;
       }
       if (t > T[0] && t < T[1] && (bites > before)) quiet = t - T[0];
       if (i === (T[1] - 1) * 60) left = food.flakes.length;

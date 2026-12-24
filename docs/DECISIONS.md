@@ -1230,3 +1230,18 @@ archive checksum. Any scan failure or finding stops the deployment.
 - 2026-12-23: animals that settle on a plant (`lodger`) are taken off before the plant is planted in a tank: they pulled its foot off the ground.
 - 2026-12-24: the glass as seen from inside and from the side is built and warmed right after a tank opens. Built at the first dive,
   it could stop the picture for half a second on a busy machine.
+
+## How the fish behave (2026-12-24)
+
+Study and figures: `docs/library/fish-behaviour.md`.
+
+- 2026-12-24: fish keep apart by the shape of their bodies (`nature/bodies.ts`), not by a ball round the middle. The ball let long fish
+  cross nose to flank some ten to forty times a minute in a full tank; `tools/aquarium-contact.mjs` now counts one or two.
+- 2026-12-24: the solver reads the hour from the lamp (`dusk()` in `stream.ts`) instead of being told by the tank: whoever turns the lamp
+  down gets a night, in every tank, and nothing had to be passed around.
+- 2026-12-24: in the dark kicks become slower and rarer. Rummy-noses measured at 0.5 lx kick more often and shorter; on screen that read
+  as nerves, and a tank at night has to rest the eye.
+- 2026-12-24: breaths, cleanings and parades come two to four times as often as in nature. At the true rate a visitor of five minutes
+  would see one, and never the same twice.
+- 2026-12-24: apistogramma, ram, damsel, royal gramma and flame angel have a place of their own and no longer travel with a pod.
+- 2026-12-24: two fish in parade stand at an angle to the glass and half a length out of step. Square and level, the near one hid the far one.
