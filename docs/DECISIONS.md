@@ -1250,6 +1250,8 @@ archive checksum. Any scan failure or finding stops the deployment.
 - 2026-12-24: on leaves, twigs and bark a foot lies on the highest thing under its whole length, hooks and heel alike (`Walk.settle`, `bed`), chooses the
   most even of thirteen places, and is lifted by whatever it meets in the air. The walker's `way` is every place it may
   make for, as wide as its feet reach: a log closer than that would push a knee through the leaf.
+- 2026-12-24: the walker turns about its feet, so its patch is measured there and not from the middle of the body, and at the edge it turns on
+  the spot. Before, long twigs strayed three times farther than their patch, out of the frame and into the logs.
 
 ### 2026-12-23 | Crawlers
 

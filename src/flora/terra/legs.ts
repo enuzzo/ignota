@@ -262,6 +262,8 @@ interface Foot {
   cant: number; cantTo: number;
   /** Height it is going to, and how far something under it lifts it on the way. */
   goal: number; push: number;
+  /** The most its ankle may bend now, under the shin it has. */
+  most: number;
   /** Bends of the three parts of the tarsus over the ground. */
   roll: [number, number, number];
   /** 1: stands. Below it: how far the step has gone. */
@@ -296,7 +298,7 @@ export class Walk {
   private y = 0; private vy = 0; private roll = 0; private vr = 0; private pitch = 0; private vp = 0; private gate = 1; private felt = 0; private born = false;
   private readonly stride: number;
   /** The place the body turns about. */
-  private readonly pivot: number;
+  readonly pivot: number;
 
   /**
    * `first` is the first bone of the first leg. Legs come in pairs, front to back, left and right (side -1, then 1).
@@ -305,7 +307,7 @@ export class Walk {
   constructor(readonly plans: LegPlan[], private first: number, private stand: number, private swing: number, private sole: number, private chance: (i: number) => number) {
     this.stride = Math.min(...plans.map((p) => Math.min(0.165 * p.out, Math.tan(p.sweep * 0.8) * p.out)));
     this.pivot = 0.7 * plans.reduce((s, p) => s + p.hip.x, 0) / plans.length;
-    this.feet = plans.map((plan) => ({ plan, claw: V(0, 0, 0), from: V(0, 0, 0), to: V(0, 0, 0), hx: 1, hz: 0, fx: 1, fz: 0, tilt: 0, tiltFrom: 0, gx: 1, gz: 0, tiltTo: 0, cant: 0, cantTo: 0, goal: 0, push: 0, roll: [0.4, 0.2, 0.06], step: 1, since: 9, high: 0, dx: 0, dz: 0, lx: 0, lz: 0, raise: 0, busy: 0, aim: 0 }));
+    this.feet = plans.map((plan) => ({ plan, claw: V(0, 0, 0), from: V(0, 0, 0), to: V(0, 0, 0), hx: 1, hz: 0, fx: 1, fz: 0, tilt: 0, tiltFrom: 0, gx: 1, gz: 0, tiltTo: 0, cant: 0, cantTo: 0, goal: 0, push: 0, most: 1, roll: [0.4, 0.2, 0.06], step: 1, since: 9, high: 0, dx: 0, dz: 0, lx: 0, lz: 0, raise: 0, busy: 0, aim: 0 }));
     this.gauge = { legs: this.feet.map((f, i) => ({ first: first + i * LEG_BONES, joints: LEG_BONES, standing: true, tip: f.claw, limits: LIMITS, gap: 0 })) };
   }
 
@@ -374,8 +376,8 @@ export class Walk {
     return !busy(i - near) && !busy(i + far) && !busy(i ^ 1);
   }
 
-  /** How far from the middle of the body a claw may ever come down. */
-  reach(): number { return Math.max(...this.plans.map((p) => Math.hypot(this.home(p), this.homeZ(p)))) + this.stride; }
+  /** How far from the place it turns about a claw may ever come down. */
+  reach(): number { return Math.max(...this.plans.map((p) => Math.hypot(this.home(p) - this.pivot, this.homeZ(p)))) + this.stride + 0.1; }
 
   /** One frame. The sway (sideways, ahead, and lean) is laid over the walk: the feet do not know of it. */
   move(dt: number, will: Will, swayZ: number, swayX: number, lean: number) {
@@ -447,7 +449,7 @@ export class Walk {
     let left = 0, right = 0, front = 0, back = 0, low = 0, held = 0;
     for (let i = 0; i < feet.length; i++) {
       const f = feet[i], p = f.plan;
-      f.raise = f.busy > 0 && will.busy === i ? toward(f.raise, RAISE, h * still, 0.1) : toward(f.raise, 0, h * still, 0.3);
+      f.raise = f.busy > 0 && will.busy === i ? toward(f.raise, RAISE, h * still, 0.1) : toward(f.raise, 0, h * still, 0.4);
       if (f.busy > 0) this.busy(f, i, will, h);
       else if (f.step < 1) this.fly(f, h * still, v, w, c, s, span);
       else {
@@ -545,7 +547,7 @@ export class Walk {
     f.hx = lerp(f.fx, f.gx, k); f.hz = lerp(f.fz, f.gz, k); const u = Math.hypot(f.hx, f.hz) || 1; f.hx /= u; f.hz /= u;
     f.tilt = toward(f.tilt, lerp(f.tiltFrom, f.tiltTo, k), h, 0.03); f.cant = toward(f.cant, f.cantTo, h, 0.09);
     // Heel first off the ground, claw first on it.
-    for (let j = 0; j < 3; j++) f.roll[j] = toward(f.roll[j], lerp(FLAT[j], Math.max(FLAT[j], [1.05, 0.85, 0.7][j] + Math.min(0, f.tilt)), ease(j * 0.05, 0.24 + j * 0.05, q) * (1 - ease(0.66 + j * 0.03, 0.97, q))), h, 0.035);
+    for (let j = 0; j < 3; j++) f.roll[j] = toward(f.roll[j], lerp(FLAT[j], Math.max(FLAT[j], Math.min(f.most, [1.05, 0.85, 0.7][j] + Math.min(0, f.tilt))), ease(j * 0.05, 0.24 + j * 0.05, q) * (1 - ease(0.66 + j * 0.03, 0.97, q))), h, 0.035);
     // Whatever it still meets on the way lifts it.
     const need = this.bed(f.claw.x, f.claw.z, f.hx, f.hz, p.tarsus, f.tilt, f.cant, f.roll) - f.claw.y;
     f.push = toward(f.push, Math.max(0, need), h, need > f.push ? 0.02 : 0.05);
@@ -590,6 +592,7 @@ export class Walk {
       this.gauge.legs[i].gap = Math.abs(L - L0);
       const top = Math.atan2(dy, dx) + Math.acos(Math.min(1, Math.max(-1, (A * A + L * L - B * B) / (2 * A * L))));
       const kx = tx + A * Math.cos(top), ky = ty + A * Math.sin(top), e = L / (L0 || 1), low = Math.atan2(ty + dy * e - ky, tx + dx * e - kx);
+      f.most = 0.62 + f.tilt - low;
       z.crossVectors(out, Y);
       b.copy(at).addScaledVector(X, p.hip.x).addScaledVector(Y, p.hip.y).addScaledVector(Z, p.hip.z);
       this.part(n, b, slope, 0);
