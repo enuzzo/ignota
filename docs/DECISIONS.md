@@ -1641,3 +1641,5 @@ becomes a crest or a rubble bed, a wall a wall, a roof an overhang.
 - 2026-12-24: paced, 1440x900 at ratio 2, high tier, on the owner's Mac: 4703 on its rock holds 60 fps on WebGPU at full scale and 59.6 on WebGL2 at scale 0.9; 1001870, without a rock, 60 on both at full scale. Not measured on integrated graphics or a phone.
 - 2026-12-24: same measure after the last sea round: 3570845, 1006990 (barnacles on a wall) and 5491233 (glass sponges on
   sand) hold 60 fps on both backends at full scale.
+- 2026-12-24: in animals of clear jelly no clear wall throws a shade, not only the bell: the wall of a comb jelly darkened
+  its own stomach on WebGPU and not on WebGL2 (1064246). Now both backends agree, and the muscle bands of salps show.

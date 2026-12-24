@@ -178,8 +178,8 @@ export function tissueMaterial(clear: boolean): FleshMaterial {
     });
     });
     return moved
-      // A glass bell throws no shade on what hangs in it: it is folded away in the lamps' view.
-      .mul(shadow ? select(own.clear.greaterThan(1).and(grow.greaterThan(1e-4)), float(0), float(1)) : float(1));
+      // A glass bell, or any clear wall, throws no shade on what is in it: it is folded away in the lamps' view.
+      .mul(shadow ? select(own.clear.greaterThan(1).and(grow.greaterThan(1e-4).or(tissue.x.greaterThan(0.9))), float(0), float(1)) : float(1));
   })();
   m.positionNode = pose(false);
   if (clear) m.castShadowPositionNode = pose(true);
