@@ -3,14 +3,18 @@ import { unitAt } from '../../genome/hash';
 import type { Manner } from '../gaits';
 import { abs, cos, exp, floor, max, min, PI, sin } from './field';
 import type { Bed } from './stone';
+import type { Build } from './bodies';
+import { defend, follow, perform, rite, rout, turnabout, type Rites } from './rites';
 
 // What each fish wants. Nothing here is shared by a pod except the place
 // it happens to live in: every animal decides when its own moment ends,
 // and news (we are leaving, something moved) passes from fish to fish.
 export const ROAM = 0, HOVER = 1, PECK = 2, CHASE = 3, FLEE = 4, REST = 5, TRAVEL = 6, STRAY = 7, FEED = 8;
-export type Act = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
+// From here on two fish have business with each other, or one with the surface: see rites.ts.
+export const POSE = 9, TEND = 10, SHOW = 11, GULP = 12;
+export type Act = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
 
-export interface Mind {
+export interface Mind extends Rites {
   id: number;
   length: number;
   swarm: number;
@@ -19,6 +23,10 @@ export interface Mind {
   position: Vector3;
   velocity: Vector3;
   yaw: number;
+  pitch: number;
+  build: Build;
+  group: { visible: boolean };
+  steered: boolean; // somebody is at the controls
   act: Act;
   count: number; // decisions taken so far, the key of every draw
   since: number;
@@ -43,6 +51,7 @@ export interface Mind {
   first: number;
   clan: number; // small company inside the pod, or -1
   company: number;
+  hush: number; // 1 asleep on its fins, 0 as by day, below 0 livelier than by day
 }
 
 export interface Pod {
@@ -55,6 +64,8 @@ export interface Pod {
   leave: number;
   leader: number;
   alarm: number;
+  veer: number; // when the shoal turns about next, and how often it has
+  tide: number;
   field: number;
   level: number;
   depth: number;
@@ -62,6 +73,7 @@ export interface Pod {
   kind: string; // species
   home: boolean; // lives at fixed dens instead of moving through the tank
   open: boolean;
+  dark: number; // 0 with the lamp on, 1 in the light of the moon
 }
 
 const tau = 2 * PI;
@@ -106,11 +118,22 @@ const den = new Vector3();
 // The middle of a fish's own world. Clownfish keep to one anemone for life,
 // hatchetfish hang in small companies with gaps between them.
 export function homeOf(f: Mind, s: Pod, bed: Bed) {
+  if (f.manner.guard && !s.home) {
+    // A place of its own, spread so that neighbours have a border and not a crowd.
+    const u = (unitAt(s.field, 95) + 0.618034 * f.id) % 1, low = f.zone === 'bottom';
+    const x = 8.6 * (u - 0.5), z = low ? 1.05 + 0.5 * unitAt(s.field + 96, f.id) : 0.35 + 0.7 * unitAt(s.field + 96, f.id);
+    return den.set(x, bed(x, z) + (low ? 0.2 : 0.55 + 0.5 * f.sociable - 0.25 * max(0, f.hush)), z);
+  }
   const home = s.places[f.place & 3];
-  if (f.clan < 0) return home;
+  if (f.clan < 0) {
+    if (f.hush < 0.03 || f.zone === 'bottom' || f.zone === 'graze' || f.zone === 'surface') return home;
+    // With the lamp out a shoal sinks, and hangs low over sand and corals until morning.
+    const ground = bed(home.x, home.z) + 0.5 + 0.45 * f.sociable;
+    return den.set(home.x, home.y + min(0, ground - home.y) * 0.85 * f.hush, home.z);
+  }
   if (s.home) {
     const [x, z] = dens[f.clan % dens.length];
-    return den.set(x, bed(x, z) + 0.34, z + 0.3);
+    return den.set(x, bed(x, z) + 0.34 - 0.1 * max(0, f.hush), z + 0.3);
   }
   const r = (j: number) => unitAt(s.field + 90 + f.clan, f.place, j);
   const x = home.x + (r(0) - 0.5) * 7.6;
@@ -133,10 +156,10 @@ export function makePod(seed: number, slot: number, kind: string, zone: string, 
   const i = slot % 7;
   const field = seed + 137 * slot;
   return {
-    members: [], count: 0, centre: new Vector3(), kind, zone, field, home, open: false,
+    members: [], count: 0, centre: new Vector3(), kind, zone, field, home, open: false, dark: 0,
     places: Array.from({ length: 4 }, () => new Vector3()),
     place: 0, since: 0, leave: 7 + 16 * unitAt(field, 1), leader: unitAt(field, 2),
-    alarm: 11 + 40 * unitAt(field, 3),
+    alarm: 11 + 40 * unitAt(field, 3), veer: 5 + 14 * unitAt(field, 4), tide: 0,
     level: [0.3, -0.4, 1.05, 1.15, -0.5, -0.1, 0.72][i],
     depth: [1.05, 0.6, 0.2, 1.2, 0.8, 1.4, 0.3][i],
   };
@@ -158,6 +181,7 @@ export function openPods(pods: Pod[], bed: Bed, front: Bed) {
 // Pod clocks only: when does somebody leave, when does somebody jump.
 export function podStep(s: Pod, time: number, bed: Bed, front: Bed, pods: Pod[]) {
   if (!s.count) return;
+  if (time > s.leave && s.dark > 0.5 && unitAt(s.field, 13, floor(time)) < 0.75) s.leave = time + 14;
   if (time > s.leave && !s.home) {
     s.place++;
     settle(s, s.place, bed, front, pods);
@@ -165,11 +189,12 @@ export function podStep(s: Pod, time: number, bed: Bed, front: Bed, pods: Pod[])
     s.leader = unitAt(s.field, 11, s.place);
     s.leave = time + 17 + 23 * unitAt(s.field, 12, s.place);
   }
+  turnabout(s, time);
   if (time > s.alarm) {
     const wave = floor(time * 8);
     const f = s.members[floor(unitAt(s.field, 14, wave) * s.count)];
     const nerves = f.manner.nerves;
-    s.alarm = time + (60 / nerves) * (0.55 + 0.9 * unitAt(s.field, 15, wave));
+    s.alarm = time + ((60 + 90 * s.dark) / nerves) * (0.55 + 0.9 * unitAt(s.field, 15, wave));
     if (time > f.calm && f.fright === Infinity) {
       f.fright = time;
       f.scare = unitAt(s.field, 16, wave) * tau;
@@ -185,7 +210,7 @@ export function witness(a: Mind, b: Mind, x: number, z: number, d: number, time:
   const reach = 4.6 * b.length;
   if (d > reach) return;
   const kin = a.swarm === b.swarm ? 1 : 0.55;
-  const chance = kin * 1.15 * (1 - (d / reach) ** 2) * 0.93 ** a.wave * (0.55 + 0.6 * b.sociable);
+  const chance = kin * 1.15 * (1 - (d / reach) ** 2) * 0.93 ** a.wave * (0.55 + 0.6 * b.sociable) * (1 - 0.6 * max(0, b.hush));
   if (unitAt(b.id + 6011, a.count, a.id) > chance) {
     // Unmoved this time: a fish does not reconsider the same alarm.
     b.calm = time + 1.6;
@@ -198,7 +223,7 @@ export function witness(a: Mind, b: Mind, x: number, z: number, d: number, time:
 }
 
 export const roomOf = (f: Mind, s: Pod) =>
-  s.home ? 0.3 + 0.2 * Math.cbrt(f.company) : f.manner.spread * (0.42 + 0.48 * Math.cbrt(f.company || s.count));
+  s.home ? 0.3 + 0.2 * Math.cbrt(f.company) : f.manner.guard ? 0.62 : (1 + 0.35 * max(0, f.hush)) * f.manner.spread * (0.42 + 0.48 * Math.cbrt(f.company || s.count));
 
 const probe = new Vector3();
 export function scatter(f: Mind, home: Vector3, reach: number, draw: (j: number) => number, bed: Bed, front: Bed) {
@@ -255,19 +280,22 @@ export function decide(f: Mind, s: Pod, all: Mind[], time: number, seed: number,
   f.mark = -1;
   let dice = draw(0);
   const last = f.act;
+  if (rite(f, s, all, time, last, front)) return;
+  // In the dark a day fish stops, for longer and longer, and leaves the others alone.
+  const calm = max(0, f.hush), lively = max(0, -f.hush), awake = 1 - 0.92 * calm;
   // Far from home, or fresh from a pause: swim.
   const resting = last === HOVER || last === REST;
   if (away < 1.9 * reach + 1.2) {
-    if (!resting && (dice -= m.hover * 1.3) < 0) {
+    if (!resting && (dice -= m.hover * (1.3 - 0.7 * lively) + 0.5 * calm) < 0) {
       const long = m.mode === 'cling' ? 9 : m.mode === 'hop' ? 3.4 : m.mode === 'tail' ? 1.5 : 2.6;
-      begin(f, settled, time, pause * long * (0.35 + 1.5 * draw(1) ** 1.6), 0, 0.06);
+      begin(f, settled, time, pause * long * (1 + 2 * calm - 0.45 * lively) * (0.35 + 1.5 * draw(1) ** 1.6), 0, 0.06);
       f.goal.copy(p);
       f.gaze = f.yaw;
       f.glance = time + 0.5 + 1.1 * draw(2);
       return;
     }
     if (resting) dice = draw(3);
-    if ((dice -= m.peck) < 0) {
+    if ((dice -= m.peck * awake) < 0) {
       const turn = f.yaw + (draw(4) - 0.5) * 1.5;
       const far = f.length * (0.8 + 1.3 * draw(5));
       f.goal.set(clamp(p.x + far * cos(turn), -5, 5), 0, clamp(p.z - far * sin(turn), -1.6, 1.9));
@@ -278,23 +306,14 @@ export function decide(f: Mind, s: Pod, all: Mind[], time: number, seed: number,
         return;
       }
     }
-    if ((dice -= m.chase) < 0 && f.first >= 0) {
+    if ((dice -= m.chase * awake) < 0 && f.first >= 0) {
       const other = all[f.first];
       if (other.swarm === f.swarm && other.act !== FLEE && p.distanceTo(other.position) < 4 * f.length) {
-        const span = 0.7 + 1.3 * draw(7);
-        begin(f, CHASE, time, span, 1.5 * m.travel, 0);
-        f.mark = other.id;
-        // The other one gives way, in its own direction.
-        begin(other, STRAY, time + 0.12, 0.5 * span + 0.7, 1.45 * other.manner.travel, 0);
-        probe.subVectors(other.position, p).setY(0).normalize();
-        const side = draw(8) < 0.5 ? 0.7 : -0.7;
-        const q = other.position;
-        other.goal.set(clamp(q.x + 1.7 * (probe.x + side * probe.z), -4.9, 4.9), clamp(q.y + 0.5 * (draw(9) - 0.5), -1.2, 2), clamp(q.z + 1.7 * (probe.z - side * probe.x), -1, 1.85));
-        other.goal.z = max(other.goal.z, front(other.goal.x, other.goal.y) + 0.2);
+        rout(f, other, time, 0.7 + 1.3 * draw(7), draw(8), draw(9), front);
         return;
       }
     }
-    if ((dice -= m.stray * (1.5 - f.sociable)) < 0) {
+    if ((dice -= m.stray * awake * (1.5 - f.sociable)) < 0) {
       scatter(f, home, 2.4 * reach + 0.9, draw, bed, front);
       begin(f, STRAY, time, 4 + 6 * draw(9), 1.1 * m.roam, 0);
       return;
@@ -303,7 +322,7 @@ export function decide(f: Mind, s: Pod, all: Mind[], time: number, seed: number,
   scatter(f, home, reach, draw, bed, front);
   const eager = away > 1.6 * reach + 0.7 ? 1.55 : 1;
   if (ground) f.goal.y = p.y;
-  begin(f, ROAM, time, (1.3 + 3.6 * draw(1)) / pause, eager * m.roam * (0.6 + 0.85 * draw(2)), m.heed);
+  begin(f, ROAM, time, (1.3 + 3.6 * draw(1)) / pause, eager * m.roam * (1 - 0.52 * calm + 0.2 * lively) * (0.6 + 0.85 * draw(2)), m.heed * (1 - 0.8 * calm));
 }
 
 // Interruptions: a scare, or the news that the shoal is leaving.
@@ -330,7 +349,14 @@ export function attend(f: Mind, s: Pod, all: Mind[], time: number, seed: number,
     f.nod = f.back = 0;
     return;
   }
-  if (f.place < s.place && f.act !== FLEE && f.act !== CHASE && !busy) {
+  if (busy) return;
+  if (time >= f.veer) follow(f, time, front);
+  if (f.manner.guard) {
+    f.place = s.place;
+    if (f.intruder >= 0) defend(f, all, homeOf(f, s, bed), time, front);
+    return;
+  }
+  if (f.place < s.place && f.act !== FLEE && f.act !== CHASE && f.act < POSE) {
     if (f.adopt === Infinity) {
       const leader = s.members[floor(s.leader * s.count)];
       const patience = 5 + 8 * unitAt(seed + f.id, s.place, 50);
@@ -362,6 +388,7 @@ export function pursue(f: Mind, all: Mind[], wish: Vector3, time: number, dt: nu
   wish.subVectors(f.goal, p);
   const d = wish.length() + 1e-4;
   switch (f.act) {
+    case POSE: case TEND: case SHOW: case GULP: return perform(f, all, wish, time, dt);
     case HOVER:
     case REST: {
       // Hold the spot with small corrections. Look around now and then.
