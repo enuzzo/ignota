@@ -28,7 +28,7 @@ const BROWNS = [[0.42, 0.07, 58], [0.5, 0.085, 62], [0.35, 0.06, 45], [0.58, 0.0
 const RUSTS = [[0.5, 0.105, 52], [0.64, 0.115, 76], [0.42, 0.09, 42], [0.36, 0.06, 45], [0.7, 0.1, 86], [0.55, 0.075, 65]] as const;
 const tone = (k: readonly number[]) => oklch(k[0], k[1], k[2]);
 
-/** Bark does not meet itself where a tube closes: the seam lies underneath, not along the skyline. */
+/** Bark does not meet itself where a tube closes: the seam of a log lies underneath, not along the skyline. */
 const SEAM = V(0, -1, 0);
 /** How far a fallen branch winds to either side, of its length. */
 const BEND = 0.035;
@@ -189,7 +189,7 @@ class Kit {
     this.still({ colour, layer: 'bark', repeat: 0.16, grain: 1.1, gloss: 0.2, thick: 0.05 });
     const rows = Math.max(18, Math.round(L * 44));
     const knots = Math.round(L * 6);
-    w.tube(spine, (t) => r * (1.1 - 0.45 * t) * (1 + 0.35 * Math.exp(-((((t * knots) % 1) - 0.5) ** 2) * 70)), { rows, radial: r > 0.03 ? 14 : 9, up: SEAM, lump: (u, t) => 0.12 * wob(u * 7, t * L * 26, salt), dye: (ink, u, t) => { ink.colour.multiplyScalar(1 + 0.35 * wob(u * 6, t * 30, salt + 1)); } });
+    w.tube(spine, (t) => r * (1.1 - 0.45 * t) * (1 + 0.35 * Math.exp(-((((t * knots) % 1) - 0.5) ** 2) * 70)), { rows, radial: r > 0.03 ? 14 : 9, up: UP, lump: (u, t) => 0.12 * wob(u * 7, t * L * 26, salt), dye: (ink, u, t) => { ink.colour.multiplyScalar(1 + 0.35 * wob(u * 6, t * 30, salt + 1)); } });
     for (const [end, r0, way] of [[spine[0], r * 1.08, -1], [spine[6], r * 0.62, 1]] as const) { this.still({ colour: colour.clone().multiplyScalar(1.5), layer: 'paper', repeat: 0.05, thick: 0.05 }); w.ball(end, r0, { detail: 5, axis: dir.clone().multiplyScalar(way), long: 0.35 }); }
     if (Math.sin(salt * 5) > -0.2) {
       const f = spine[3], tip = f.clone().addScaledVector(dir, L * 0.3).addScaledVector(side, L * 0.17 * Math.sign(Math.sin(salt * 9)));
@@ -439,7 +439,7 @@ class Kit {
   root(at: Vector3, yaw: number, L: number, r: number, colour: Color, salt: number) {
     const { w } = this, from = w.index.length, dir = V(Math.cos(yaw), 0, Math.sin(yaw)), side = V(-dir.z, 0, dir.x);
     this.still({ colour, layer: 'bark', repeat: 0.2, grain: 1, gloss: 0.3, thick: 0.05 });
-    w.tube(Array.from({ length: 12 }, (_, i) => { const t = i / 11, p = at.clone().addScaledVector(dir, (t - 0.5) * L).addScaledVector(side, L * 0.09 * wob(t * 5, salt, salt)); p.y = groundAt(p.x, p.z) + r * (0.1 + 0.55 * Math.sin(t * 9 + salt)); return p; }), (t) => r * (1.05 - 0.75 * t), { rows: 70, radial: 10, up: SEAM, lump: (u, t) => 0.12 * wob(u * 6, t * 40, salt) });
+    w.tube(Array.from({ length: 12 }, (_, i) => { const t = i / 11, p = at.clone().addScaledVector(dir, (t - 0.5) * L).addScaledVector(side, L * 0.09 * wob(t * 5, salt, salt)); p.y = groundAt(p.x, p.z) + r * (0.1 + 0.55 * Math.sin(t * 9 + salt)); return p; }), (t) => r * (1.05 - 0.75 * t), { rows: 70, radial: 10, up: UP, lump: (u, t) => 0.12 * wob(u * 6, t * 40, salt) });
     treadOn(w, from);
   }
 }
