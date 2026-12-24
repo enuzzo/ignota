@@ -16,7 +16,7 @@ const executablePath = [chromium.executablePath(), ...(existsSync(cache) ? readd
   .filter((n) => /^chromium-\d+$/.test(n)).sort().reverse()
   .map((n) => join(cache, n, 'chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing'))].find((p) => existsSync(p));
 let held = false;
-const free = () => { if (held) { held = false; rmdirSync(lock); } };
+const free = () => { if (held) { held = false; try { rmdirSync(lock); } catch { /* Somebody tidied it away. */ } } };
 async function turn() {
   while (lock && !held) try { mkdirSync(lock); held = true; } catch { await new Promise((r) => setTimeout(r, 5)); }
 }
