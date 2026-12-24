@@ -4,7 +4,7 @@ import { unitAt } from '../../genome/hash';
 import { JET } from '../../motion/organ';
 import { Body, type Paint, type Part, type SurfaceSample } from '../parts';
 import type { TissueSpec } from '../tissue';
-import { BARE, bare, blooms, born, bump, clamp01, curve, dyed, ease, lerp, limb, nearest, ODD, spot, thicket, tilted, trails, turned, type Dye, type Seat, type Stem } from './kit';
+import { BARE, bare, born, bump, clamp01, curve, drawn, dyed, ease, lerp, limb, nearest, ODD, planted, spot, thicket, tilted, trails, turned, type Dye, type Stem } from './kit';
 import { TAU, V, type Oddity } from './shared';
 import type { MotionMode, Plan } from './types';
 
@@ -115,7 +115,7 @@ function bells(inner: Part[], outer: Part[], pack: Bell[], stem: Part): void {
 function war({ P, U, parts }: Make): Made {
   // Physalia: a gas bladder with a pleated crest, blue bodies crowded below it, and a few fishing
   // threads strung with batteries like beads.
-  const L = 1.5 + 0.6 * P.size, h = L * (0.24 + 0.1 * P.tall), lean = U(1) < 0.5 ? 1 : -1, sag = 0.3 + 0.4 * U(2), polyps: Stem[] = [], cups: Seat[] = [], lines: Stem[] = [];
+  const L = 1.5 + 0.6 * P.size, h = L * (0.24 + 0.1 * P.tall), lean = U(1) < 0.5 ? 1 : -1, sag = 0.3 + 0.4 * U(2), polyps: Stem[] = [], mouths: Stem[] = [], gape: number[] = [], lines: Stem[] = [];
   const spine = curve([V(-L * 0.62, 0.05, 0), V(-L * 0.25, h * 0.35, 0.05 * lean), V(L * 0.2, h * 0.42, 0), V(L * 0.5, h * sag, 0.1 * lean), V(L * 0.72, h * 0.72, 0.16 * lean)], 40);
   const fat = (u: number) => h * (0.28 + 0.95 * Math.sin(Math.PI * clamp01(0.08 + 0.8 * u)) ** 1.1);
   const float = limb({
@@ -125,39 +125,47 @@ function war({ P, U, parts }: Make): Made {
     paint: (u, a, _s, p) => { const c = Math.cos(a), top = ease(0.75, 1, c) * ease(0.14, 0.34, u) * ease(0.96, 0.74, u); p.thin = 0.85; p.tip = 0.85 * ease(0.9, 1, c) * ease(0.14, 0.34, u) * ease(0.96, 0.74, u) * (0.6 + 0.4 * Math.cos(u * 74)); p.mark = 0.65 * ease(-0.2, -0.95, c) + 0.3 * top * ease(0.3, 1, Math.sin(u * 74)); p.pale = 0.3 * top; },
   });
   const n = 90 + Math.round(60 * P.count);
-  for (let i = 0; i < n; i++) { const u = 0.12 + 0.55 * U(20, i), s = spot(float, u, Math.PI + (U(21, i) - 0.5) * 1.5), l = h * (0.45 + 0.9 * U(22, i)) * (0.6 + 0.6 * Math.sin(Math.PI * clamp01((u - 0.1) / 0.58))), d = s.n.clone().multiplyScalar(0.6).add(V((U(23, i) - 0.5) * 0.7, -0.8, (U(24, i) - 0.5) * 0.7)).normalize(), b = s.p.clone().addScaledVector(s.n, -0.02), e = b.clone().addScaledVector(d, l); polyps.push({ from: b, via: b.clone().addScaledVector(d, l * 0.6).add(V(0, l * 0.12, 0)), to: e, r: h * (0.05 + 0.05 * U(25, i)) }); if (i % 4 === 0) cups.push({ p: e, n: d, r: h * 0.09, phase: i }); }
-  parts.push(trails(polyps, { rows: 9, sides: 8, waves: 0.4, swing: 0.07, r: (q) => 0.55 + 0.75 * Math.sin(Math.PI * clamp01(0.1 + 0.85 * q)), paint: (q, _a, k, p) => { p.mark = k % 3 ? 0.8 * (1 - 0.5 * q) : 0; p.tip = k % 3 ? 0 : 0.8; p.pale = 0.35 * ease(0.8, 1, q); p.thin = 0.25; } }));
-  parts.push(blooms(cups, { lobes: 5, sides: 10, lift: 0.7, paint: (r, _a, _k, p) => { p.tip = r > 2 ? 0.6 : 0; p.mark = 0.4; } }));
+  for (let i = 0; i < n; i++) {
+    const u = 0.12 + 0.55 * U(20, i), s = spot(float, u, Math.PI + (U(21, i) - 0.5) * 1.5), l = h * (0.45 + 0.9 * U(22, i)) * (0.6 + 0.6 * Math.sin(Math.PI * clamp01((u - 0.1) / 0.58))), d = s.n.clone().multiplyScalar(0.6).add(V((U(23, i) - 0.5) * 0.7, -0.8, (U(24, i) - 0.5) * 0.7)).normalize(), b = s.p.clone().addScaledVector(s.n, -0.02), e = b.clone().addScaledVector(d, l); const mouth = i % 4 === 0, r = h * (0.05 + 0.05 * U(25, i));
+    // Every fourth feeds: it hangs from the bladder like the others and opens a mouth at its end.
+    (mouth ? mouths : polyps).push({ from: b, via: b.clone().addScaledVector(d, l * 0.6).add(V(0, l * 0.12, 0)), to: e, r: mouth ? h * lerp(0.075, 0.105, U(25, i)) : r, phase: i }); if (mouth) gape.push(clamp01(1.6 * U(26, i) - 0.3));
+  }
+  parts.push(trails(planted(float, polyps), { rows: 9, sides: 8, waves: 0.4, swing: 0.07, tip: 0.5, foot: { rings: 2, flare: 0.8 }, r: (q) => 0.55 + 0.75 * Math.sin(Math.PI * clamp01(0.1 + 0.85 * q)), paint: (q, _a, k, p) => { p.mark = k % 3 ? 0.8 * (1 - 0.5 * q) : 0; p.tip = k % 3 ? 0 : 0.8; p.pale = 0.35 * ease(0.8, 1, q); p.thin = 0.25; } }));
+  parts.push(stomach(planted(float, mouths), gape, gape.map((g) => 0.4 + 0.6 * g), 16));
   const t = 7 + Math.round(8 * P.fringe);
   for (let i = 0; i < t; i++) { const s = spot(float, 0.15 + 0.5 * ((i + 0.5) / t), Math.PI + (U(30, i) - 0.5) * 0.8), l = L * (1.1 + 1.5 * P.reach) * (0.5 + 0.7 * U(31, i)), dx = (U(32, i) - 0.5) * 0.5 * l, dz = (U(33, i) - 0.5) * 0.4 * l; lines.push({ from: s.p, via: s.p.clone().add(V(dx, -l * 0.45, dz)), to: s.p.clone().add(V(dx * 0.3, -l, dz * 0.4)), r: h * 0.055 }); }
-  parts.push(trails(lines, { rows: 136, sides: 8, waves: 3, swing: 0.035, r: (q) => (0.3 + 1.05 * Math.max(0, Math.sin(q * 34 * Math.PI)) ** 0.8) * (1 - 0.5 * q), paint: (q, _a, _k, p) => { p.mark = 0.9; p.tip = 0.25 * Math.abs(Math.sin(q * 34 * Math.PI)); } }));
+  parts.push(trails(planted(float, lines), { rows: 136, sides: 8, waves: 3, swing: 0.035, foot: { flare: 1.2, rise: 1.6, blend: 0.03 }, r: (q) => (0.3 + 1.05 * Math.max(0, Math.sin(q * 34 * Math.PI)) ** 0.8) * (1 - 0.5 * q), paint: (q, _a, _k, p) => { p.mark = 0.9; p.tip = 0.25 * Math.abs(Math.sin(q * 34 * Math.PI)); } }));
   parts.push(float);
   return { mode: 'drift', tissue: { soft: 'jelly', scale: 0.6, print: 0, stain: 0.1, clear: 1.05, relief: 0.35, nacre: 0.3, rate: 0.9 } };
 }
 
 function sailor({ P, U, parts }: Make): Made {
   // Velella: an oval raft of nested air rings with a stiff sail set across it on the slant.
-  const L = 1 + 0.3 * P.size, W = L * (0.55 + 0.2 * P.flare), hand = U(1) < 0.5 ? 1 : -1, high = L * (0.7 + 0.5 * P.tall), rings = 9 + Math.floor(7 * P.ribs), fringe: Stem[] = [], under: Stem[] = [], ax = V(Math.cos(0.5 * hand), 0, Math.sin(0.5 * hand)), e = (a: number) => (L * W) / Math.hypot(W * Math.cos(a), L * Math.sin(a));
+  const L = 1 + 0.3 * P.size, W = L * (0.55 + 0.2 * P.flare), hand = U(1) < 0.5 ? 1 : -1, high = L * (0.7 + 0.5 * P.tall), rings = 9 + Math.floor(7 * P.ribs), fringe: Stem[] = [], under: Stem[] = [], mouth: Stem[] = [], ax = V(Math.cos(0.5 * hand), 0, Math.sin(0.5 * hand)), e = (a: number) => (L * W) / Math.hypot(W * Math.cos(a), L * Math.sin(a));
   parts.push(turned({
     base: V(0, 0, 0), axis: V(0, 1, 0), dorsal: V(1, 0, 0), rows: 110, sides: 96, thick: 0.1,
     ring: (u, a, q) => { const top = u > 0.5, t = top ? 2 - 2 * u : 2 * u, k = Math.sin((t * Math.PI) / 2); q[0] = e(a) * k * (1 + 0.012 * Math.sin(14 * a) * k); q[1] = (top ? 0.13 : -0.07) * L * Math.sqrt(1 - k * k * 0.98) + (top ? 0.012 * Math.cos(k * rings * TAU) * ease(0.95, 0.8, k) : 0) + 0.05 * L * k * k * Math.cos(2 * a); },
     paint: (u, a, _s, p) => { const t = u > 0.5 ? 2 - 2 * u : 2 * u, k = Math.sin((t * Math.PI) / 2), ridge = 0.5 + 0.5 * Math.cos(k * rings * TAU); if (u > 0.5) { const inside = ease(0.86, 0.78, k); p.pale = 0.75 * inside * ridge; p.shell = 0.5 * inside; p.mark = 0.75 * (1 - inside) * ease(0.99, 0.9, k) + 0.3 * inside * (1 - ridge); p.tip = 0.6 * ease(0.95, 1, k) + 0.25 * inside * ease(0.9, 1, Math.cos(24 * a + k * 5)); } else p.mark = 0.6; },
   }));
-  parts.push(limb({
-    points: curve([ax.clone().multiplyScalar(-L * 0.8).setY(0.1 * L), V(0, 0.13 * L, 0).addScaledVector(V(-ax.z, 0, ax.x), 0.12 * L * hand), ax.clone().multiplyScalar(L * 0.8).setY(0.1 * L)]), dorsal: V(0, 1, 0), rows: 90, sides: 40, spread: 'even', close: 'none', balls: 4,
+  // The sail grows out of the raft all along its foot: the line of the foot lies in the dome, not across it.
+  const keel = Array.from({ length: 13 }, (_, i) => { const x = (i / 6 - 1) * 0.8, q = ax.clone().multiplyScalar(L * x).addScaledVector(V(-ax.z, 0, ax.x), 0.12 * L * hand * (1 - (x / 0.8) ** 2)), a = Math.atan2(q.z, q.x), k = Math.min(Math.hypot(q.x, q.z) / e(a), 1); return q.setY(0.13 * L * Math.sqrt(1 - k * k * 0.98) + 0.05 * L * k * k * Math.cos(2 * a) - 0.012 - 0.008 * L); });
+  parts.push(drawn(limb({
+    points: curve(keel), dorsal: V(0, 1, 0), rows: 90, sides: 40, spread: 'even', close: 'none', balls: 4,
     r: () => 0.02 * L, form: (u, a) => { const c = Math.cos(a), up = Math.max(c, 0) ** 0.8, x = 2 * u - 1; return 1 + up * (high / (0.02 * L)) * Math.max(0, 1 - Math.abs(x) ** 1.5) * (1 + 0.05 * Math.sin(u * 30)) * (Math.abs(Math.sin(a)) < 0.6 ? 1 : 0.2); },
     paint: (u, _a, s, p) => { const y = clamp01((s.py - 0.13 * L) / high), x = 2 * u - 1, edge = Math.max(0, 1 - Math.abs(x) ** 1.5); p.thin = 0.95; p.pale = 0.6 * ease(0.86, 0.97, Math.cos(38 * x * (1.2 - y))) + 0.3 * ease(0.8, 1, Math.cos(y * 60)); p.mark = 0.75 * ease(0.1, 0.02, edge - y) * ease(0.02, 0.1, y); p.tip = 0.4 * p.mark; p.fz = 0.03 * y * y; },
-  }));
+  }), V(0, 0, 0)));
   parts[0].sd = () => 1e3;
   for (let i = 0; i < 120; i++) { const a = (i / 120) * TAU, o = out(a).multiplyScalar(e(a) * 0.95), d = out(a), l = L * (0.22 + 0.25 * P.reach) * (0.7 + 0.5 * U(20, i)); fringe.push({ from: o.clone().setY(0.03 * L * Math.cos(2 * a)), via: o.clone().addScaledVector(d, l * 0.45).setY(-l * 0.2), to: o.clone().addScaledVector(d, l * 0.5).setY(-l), r: 0.022 * L }); }
-  for (let i = 0; i < 150; i++) { const a = i * 2.4, k = 0.85 * Math.sqrt((i + 0.5) / 150), o = out(a).multiplyScalar(e(a) * k).setY(-0.05 * L), l = L * (0.12 + 0.18 * U(21, i)) * (i < 5 ? 2.4 : 1); under.push({ from: o, to: o.clone().add(V((U(22, i) - 0.5) * l * 0.6, -l, (U(23, i) - 0.5) * l * 0.6)), r: L * (i < 5 ? 0.06 : 0.024) }); }
-  parts.push(trails(fringe, { rows: 9, sides: 6, waves: 0.6, swing: 0.1, paint: (q, _a, _k, p) => { p.mark = 0.75 * (1 - q); p.tip = 0.6 * q; } }), trails(under, { rows: 6, sides: 6, waves: 0.4, swing: 0.08, r: (q) => 0.6 + 0.7 * q - 0.7 * ease(0.8, 1, q), paint: (q, _a, _k, p) => { p.mark = 0.4; p.pale = 0.5 * q; } }));
+  // One great stomach in the middle, small ones round it.
+  for (let i = 4; i < 150; i++) { const a = i * 2.4, k = 0.85 * Math.sqrt((i + 0.5) / 150), o = out(a).multiplyScalar(i > 4 ? e(a) * k : 0).setY(-0.05 * L), l = L * (0.12 + 0.18 * U(21, i)) * (i > 4 ? 1 : 2.4); (i > 4 ? under : mouth).push({ from: o, to: o.clone().add(V((U(22, i) - 0.5) * l * 0.6, -l, (U(23, i) - 0.5) * l * 0.6)), r: L * (i > 4 ? 0.024 : 0.075) }); }
+  const raft = parts[0]; planted(raft, fringe); planted(raft, under); planted(raft, mouth);
+  parts.push(stomach(mouth, [0.6], [0.5], 24), trails(fringe, { rows: 9, sides: 6, waves: 0.6, swing: 0.1, foot: { rings: 2 }, paint: (q, _a, _k, p) => { p.mark = 0.75 * (1 - q); p.tip = 0.6 * q; } }), trails(under, { rows: 6, sides: 6, waves: 0.4, swing: 0.08, tip: 0.4, foot: { rings: 2, flare: 0.7 }, r: (q) => 0.6 + 0.7 * q - 0.7 * ease(0.8, 1, q), paint: (q, _a, _k, p) => { p.mark = 0.4; p.pale = 0.5 * q; } }));
   return { mode: 'drift', tissue: { soft: 'jelly', hard: 'nacre', scale: 0.5, print: 0, stain: 0.15, clear: 1.05, relief: 0.6, nacre: 0.4, rate: 1 } };
 }
 
 function button({ P, U, parts }: Make): Made {
   // Porpita: a coin of chitin ringed by rays; each ray carries stalked knobs on both sides.
-  const R = 0.42 + 0.45 * U(4), n = 24 + 3 * Math.round(12 * U(3)), rays: Stem[] = [], knobs: Stem[] = [], under: Stem[] = [], host: [number, number][] = [], ribs = 24 + 4 * Math.round(6 * P.ribs), long = 0.35 + 0.95 * P.reach, dome = 0.1 + 0.4 * U(5) ** 2;
+  const R = 0.42 + 0.45 * U(4), n = 24 + 3 * Math.round(12 * U(3)), rays: Stem[] = [], knobs: Stem[] = [], under: Stem[] = [], host: [ray: number, q: number, a: number][] = [], ribs = 24 + 4 * Math.round(6 * P.ribs), long = 0.35 + 0.95 * P.reach, dome = 0.1 + 0.4 * U(5) ** 2;
   parts.push(turned({
     base: V(0, 0, 0), axis: V(0, 1, 0), rows: 80, sides: ribs * 4, thick: 0.1,
     ring: (u, a, q) => { const top = u > 0.5, t = top ? 2 - 2 * u : 2 * u, k = Math.sin((t * Math.PI) / 2); q[0] = R * k; q[1] = R * (top ? dome : -0.14) * Math.sqrt(1 - k * k * 0.98) * (1 + (top ? 0.12 * Math.cos(ribs * a) * k + 0.08 * Math.cos(k * 40) : 0)); },
@@ -165,14 +173,24 @@ function button({ P, U, parts }: Make): Made {
   }));
   for (let i = 0; i < n; i++) {
     const layer = i % 3, a = (i / n) * TAU, o = out(a), s = V(-o.z, 0, o.x), l = long * (1 - 0.22 * layer) * (0.85 + 0.25 * U(20, i)), b = o.clone().multiplyScalar(R * 0.93).setY(-0.02 * layer), lift = (0.25 - 0.32 * layer) * l + 0.2 * l * (U(21, i) - 0.5);
-    const r: Stem = { from: b, via: b.clone().addScaledVector(o, l * 0.55).add(V(0, lift, 0)), to: b.clone().addScaledVector(o, l * 0.97).add(V(0, lift * 0.6, 0)), r: R * 0.032, phase: i * 0.9 }; rays.push(r);
-    for (let j = 0; j < 8; j++) for (const z of [-1, 0, 1]) { const q = 0.3 + 0.7 * (j / 7), w = 1 - q, c = r.from.clone().multiplyScalar(w * w).addScaledVector(r.via!, 2 * w * q).addScaledVector(r.to, q * q), d = s.clone().multiplyScalar(z).add(V(0, z ? 0.25 : 1, 0)).addScaledVector(o, 0.35).normalize(), m = R * 0.1 * (0.6 + 0.6 * Math.sin(Math.PI * q)); knobs.push({ from: c, to: c.clone().addScaledVector(d, m), r: R * 0.022 }); host.push([i, q]); }
+    const r: Stem = { from: b, via: b.clone().addScaledVector(o, l * 0.55).add(V(0, lift, 0)), to: b.clone().addScaledVector(o, l * 0.97).add(V(0, lift * 0.6, 0)), r: R * 0.032, phase: i * 0.9, dorsal: s }; rays.push(r);
+    for (let j = 0; j < 8; j++) for (const z of [-1, 0, 1]) host.push([i, 0.3 + 0.7 * (j / 7), Math.atan2(z ? -0.25 : -1, z) + TAU]);
   }
   const move = (i: number, q: number, p: Paint) => { p.fy = 0.07 * long * q * q; p.phase = i * 0.55 - q * 1.5; };
-  parts.push(thicket(rays, { rows: 14, sides: 6, r: (q) => 1.1 - 0.6 * q, paint: (q, _a, i, p) => { p.mark = 0.8 * (1 - 0.6 * q); p.tip = 0.35 * q; move(i, q, p); } }));
-  parts.push(thicket(knobs, { rows: 7, sides: 8, r: (q) => Math.max(0.36, 1.05 * Math.sqrt(Math.max(0, 1 - ((q - 0.7) / 0.31) ** 2))), paint: (q, _a, k, p) => { p.tip = 0.9 * ease(0.4, 0.7, q); p.mark = 0.3; p.glow = 0.12 * q; move(host[k][0], host[k][1], p); } }));
-  for (let i = 0; i < 110; i++) { const a = i * 2.4, k = Math.sqrt((i + 0.5) / 110) * 0.8, o = out(a).multiplyScalar(R * k).setY(-0.1 * R), l = R * (0.2 + 0.2 * U(22, i)) * (i ? 1 : 2); under.push({ from: o, to: o.clone().add(V((U(23, i) - 0.5) * l * 0.5, -l, (U(24, i) - 0.5) * l * 0.5)), r: R * (i ? 0.04 : 0.14) }); }
-  parts.push(trails(under, { rows: 5, sides: 7, waves: 0.3, swing: 0.08, r: (q) => 0.7 + 0.5 * q - 0.7 * ease(0.8, 1, q), paint: (q, _a, _k, p) => { p.pale = 0.6 * q; p.mark = 0.35; } }));
+  const spokes = thicket(planted(parts[0], rays), { rows: 14, sides: 8, tip: 0.4, spread: (q) => q, foot: { rings: 2, flare: 1.4, rise: 1.6, blend: 0.2 }, r: (q) => 1.1 - 0.6 * q, paint: (q, _a, i, p) => { p.mark = 0.8 * (1 - 0.6 * q); p.tip = 0.35 * q; move(i, q, p); } });
+  // Each knob buds from the skin of its ray: from the ring at its height, on its side.
+  for (const [i, q, a] of host) {
+    const o = out((i / n) * TAU), s = V(-o.z, 0, o.x), m = R * 0.1 * (0.6 + 0.6 * Math.sin(Math.PI * q)) * (0.8 + 0.4 * U(25, knobs.length)), z = Math.cos(a);
+    knobs.push(born({ host: spokes, u: spokes.along!(i, q), a }, R * 0.022 * (0.85 + 0.3 * U(26, knobs.length)), (at) => {
+      const d = s.clone().multiplyScalar(Math.abs(z) > 0.5 ? Math.sign(z) : 0).add(V(0, Math.abs(z) > 0.5 ? 0.25 : 1, 0)).addScaledVector(o, 0.2 + 0.35 * U(27, knobs.length)).normalize();
+      return [at.clone().addScaledVector(d, m * 0.55), at.clone().addScaledVector(d, m).addScaledVector(o, m * 0.12)];
+    }));
+  }
+  parts.push(spokes);
+  parts.push(thicket(knobs, { rows: 7, sides: 8, foot: { rings: 1, flare: 0.8, rise: 1.2, blend: 0.2 }, r: (q) => Math.max(0.36, 1.05 * Math.sqrt(Math.max(0, 1 - ((q - 0.7) / 0.31) ** 2))), paint: (q, _a, k, p) => { p.tip = 0.9 * ease(0.4, 0.7, q); p.mark = 0.3; p.glow = 0.12 * q; move(host[k][0], host[k][1], p); } }));
+  const mouth: Stem[] = [];
+  for (let i = 0; i < 110; i++) { const a = i * 2.4, k = i && Math.sqrt((i + 0.5) / 110) * 0.8, o = out(a).multiplyScalar(R * k).setY(-0.1 * R), l = R * (0.2 + 0.2 * U(22, i)) * (i ? 1 : 2); (i ? under : mouth).push({ from: o, to: o.clone().add(V((U(23, i) - 0.5) * l * 0.5, -l, (U(24, i) - 0.5) * l * 0.5)), r: R * (i ? 0.04 : 0.14) }); }
+  parts.push(stomach(planted(parts[0], mouth), [0.6], [0.5], 24), trails(planted(parts[0], under), { rows: 6, sides: 7, waves: 0.3, swing: 0.08, tip: 0.4, foot: { rings: 2, flare: 0.7 }, r: (q) => 0.7 + 0.5 * q - 0.7 * ease(0.8, 1, q), paint: (q, _a, _k, p) => { p.pale = 0.6 * q; p.mark = 0.35; } }));
   parts[0].sd = () => 1e3; tilted(parts, 0.45 + 0.4 * U(2));
   return { mode: 'drift', tissue: { soft: 'jelly', hard: 'nacre', scale: 0.4, print: 0, stain: 0.2, relief: 0.8, nacre: 0.5, rate: 1.2 } };
 }
@@ -182,21 +200,23 @@ const drop = (parts: Part[], y: number, r: number) => parts.push(turned({ base: 
 
 function skirt({ P, U, parts }: Make): Made {
   // Physophora: two files of bells above a skirt of fat fingers, curls of bait among them.
-  const r = 0.2 + 0.05 * P.size, pairs = 2 + Math.floor(5 * U(8)), inner: Part[] = [], outer: Part[] = [], step = r * 1.35, fingers: Stem[] = [], bait: Stem[] = [], threads: Stem[] = [];
+  const r = 0.2 + 0.05 * P.size, pairs = 2 + Math.floor(5 * U(8)), inner: Part[] = [], outer: Part[] = [], step = r * 1.35, fingers: Stem[] = [], threads: Stem[] = [];
   const n = 9 + Math.round(24 * U(4)), l = r * (1.9 + 3.6 * P.reach), droop = U(3), fat = 0.13 + 0.13 * U(5) * (n < 20 ? 1.4 : 0.8), rings = U(6) < 0.45 ? 2 + Math.floor(4 * U(7)) : 0;
   for (let row = 0; row < 2; row++) for (let i = 0; i < n; i++) { const a = ((i + row / 2) / n) * TAU, o = out(a), b = o.clone().multiplyScalar(r * 0.35).setY(-r * (0.3 + 0.3 * row)), L = l * (1 - 0.25 * row) * (0.85 + 0.3 * U(20 + row, i)); fingers.push({ from: b, via: b.clone().addScaledVector(o, L * 0.68).add(V(0, L * (0.3 - 0.4 * droop - 0.15 * row), 0)), to: b.clone().addScaledVector(o, L * (0.95 - 0.35 * droop - 0.12 * row)).add(V(0, L * (0.25 - 1.05 * droop - 0.25 * row), 0)), r: r * fat }); }
-  for (let i = 0; i < 26; i++) { const a = U(30, i) * TAU, o = out(a), L = l * (0.6 + 0.9 * U(31, i)), b = o.clone().multiplyScalar(r * 0.3).setY(-r * 0.8), e = b.clone().addScaledVector(o, L * 0.5).add(V(0, -L, 0)); threads.push({ from: b, via: b.clone().addScaledVector(o, L * 0.3).add(V(0, -L * 0.35, 0)), to: e, r: r * 0.03 }); bait.push({ from: e, to: e.clone().add(V(0, -r * 0.45, 0)), r: r * 0.12 }); }
+  for (let i = 0; i < 26; i++) { const a = U(30, i) * TAU, o = out(a), L = l * (0.6 + 0.9 * U(31, i)), b = o.clone().multiplyScalar(r * 0.3).setY(-r * 0.8), e = b.clone().addScaledVector(o, L * 0.5).add(V(0, -L, 0)); threads.push({ from: b, via: b.clone().addScaledVector(o, L * 0.3).add(V(0, -L * 0.35, 0)), to: e, r: r * 0.034 }); }
   // The bells sit clear above the arch of the fingers.
   let arch = -0.57 * r; for (const f of fingers) for (let q = 0; q <= 1; q += 0.1) { const w = 1 - q, k = (n: 'x' | 'y' | 'z') => w * w * f.from[n] + 2 * w * q * f.via![n] + q * q * f.to[n]; if (Math.hypot(k('x'), k('z')) < 2.3 * r) arch = Math.max(arch, k('y') + 1.2 * f.r); }
   const top = pairs * step + arch + 0.62 * r;
   drop(inner, top + r * 0.6, r * 0.42);
-  inner.push(limb({ points: [V(0, top + r, 0), V(0, top / 2, 0), V(0, -r, 0)], rows: 20, sides: 10, r: () => r * 0.16, paint: (_u, _a, _s, p) => { p.mark = 0.75; } }));
+  // The stem is short and swells below the bells: every finger and every thread buds from that base.
+  const long = top + 2.05 * r, core = limb({ points: [V(0, top + r, 0), V(0, top / 2, 0), V(0, -1.05 * r, 0)], rows: 54, sides: 28, spread: 'even', r: (u) => { const y = top + r - u * long; return r * (0.16 + 0.24 * ease(0.15 * r, -0.35 * r, y) * Math.sqrt(1 - ease(-0.62 * r, -1.06 * r, y) ** 2)); }, paint: (_u, _a, _s, p) => { p.mark = 0.75; } });
+  inner.push(core); planted(core, fingers); planted(core, threads);
   const pack: Bell[] = [];
   for (let i = 0; i < pairs * 2; i++) { const z = i % 2 ? 1 : -1, d = V(z * 0.95, -0.16, 0.12 * z).normalize(), k = 0.75 + 0.35 * ease(0, 3, Math.floor(i / 2)); pack.push({ at: V(z * r * 0.08, top - (i * step) / 2, 0), dir: d, up: V(0, 1, 0), r: r * 0.92 * k, long: r * 2.1 * k, phase: i * 0.9, angled: 0.2 }); }
-  bells(inner, outer, pack, inner[1]);
+  bells(inner, outer, pack, core);
   parts.push(...inner);
-  parts.push(trails(threads, { rows: 14, sides: 5, waves: 0.8, swing: 0.05, r: () => 1, paint: (_q, _a, _k, p) => { p.mark = 0.7; } }), thicket(bait, { rows: 6, sides: 8, r: (q) => Math.sin(Math.PI * clamp01(0.12 + 0.8 * q)) ** 0.6, paint: (q, _a, _k, p) => { p.tip = 0.9; p.pale = 0.6 * bump(q - 0.5, 0.15); } }));
-  parts.push(trails(fingers, { rows: 14, sides: 12, waves: 0.35, swing: 0.07, r: (q) => (0.5 + 0.75 * Math.sin(Math.PI * clamp01(0.08 + 0.72 * q))) * Math.sqrt(1 - ease(0.82, 1, q) ** 2 * 0.98), paint: (q, _a, _k, p) => { const b = rings ? ease(0, 0.5, Math.sin(q * rings * TAU)) : 0; p.mark = Math.max(0.75 * (1 - 0.7 * q), 0.8 * b); p.pale = 0.45 * bump(q - 0.6, 0.25) * (1 - b); p.tip = 0.8 * ease(0.82, 0.96, q); p.thin = 0.25; } }));
+  parts.push(baited(threads));
+  parts.push(trails(fingers, { rows: 15, sides: 14, waves: 0.35, swing: 0.07, tip: 0, foot: { flare: 0.8, rise: 1.2, blend: 0.22 }, r: (q) => (0.5 + 0.75 * Math.sin(Math.PI * clamp01(0.08 + 0.72 * q))) * Math.sqrt(1 - ease(0.82, 1, q) ** 2 * 0.98), paint: (q, _a, _k, p) => { const b = rings ? ease(0, 0.5, Math.sin(q * rings * TAU)) : 0; p.mark = Math.max(0.75 * (1 - 0.7 * q), 0.8 * b); p.pale = 0.45 * bump(q - 0.6, 0.25) * (1 - b); p.tip = 0.8 * ease(0.82, 0.96, q); p.thin = 0.25; } }));
   parts.push(...outer);
   return { mode: 'jet', tissue: { soft: 'jelly', scale: 0.5, print: 0, stain: 0.08, clear: 1.35, relief: 0.35, rate: 1.6 } };
 }
@@ -206,6 +226,22 @@ const FLASK: [at: number, shut: number, open: number][] = [
   [0, 0.4, 0.4], [0.1, 0.46, 0.44], [0.22, 0.86, 0.8], [0.34, 1.04, 0.96], [0.47, 0.9, 0.8], [0.6, 1, 0.92], [0.74, 0.84, 0.72], [0.86, 0.58, 0.82],
   [0.95, 0.36, 1.26], [0.985, 0.24, 1.44], [0.975, 0.17, 1.34], [0.88, 0.12, 0.86], [0.74, 0.08, 0.5], [0.62, 0.02, 0.12],
 ];
+
+/** Feeding polyps, one skin from the foot over the lip and down into the pouch. `gape`: how wide each opens; `age`: how much of its own colour it has. */
+const stomach = (stems: Stem[], gape: number[], age: number[], sides: number): Part => thicket(stems, {
+  rows: FLASK.length - 1, sides, tip: 0, foot: { rings: 4, flare: 1.15, rise: 1.6, blend: 0.36 },
+  r: () => 1, profile: (q, k, out) => { const [at, shut, open] = FLASK[Math.round(q * (FLASK.length - 1))]; out[0] = at; out[1] = lerp(shut, open, gape[k]); },
+  // The belly sags to one side; the mouth is slanted, and its lip waves instead of closing a circle.
+  form: (q, a, k) => 1 + 0.1 * Math.cos(a - k * 1.9) * bump(q - 0.4, 0.22) + gape[k] * (0.09 * Math.cos(3 * a + k) + 0.08 * Math.cos(2 * a + k * 2.3)) * ease(0.5, 0.68, q) * ease(1, 0.8, q),
+  shift: (q, a, k) => ease(0.45, 0.66, q) * ease(1, 0.78, q) * (0.34 * Math.cos(a - k * 1.3) + gape[k] * (0.2 * Math.sin(2 * a + k) + 0.1 * Math.sin(3 * a + k * 2))),
+  paint: (q, a, k, p) => { const y = age[k], in_ = ease(0.7, 0.86, q), rim = bump(q - 0.69, 0.06); p.tip = lerp(0.35, 0.92, y) * ease(0.02, 0.4, q) * (1 - 0.5 * in_); p.mark = 0.35 * (1 - ease(0, 0.35, q)) + 0.3 * in_; p.pale = 0.3 * rim + 0.25 * (1 - y) + 0.1 * Math.max(0, Math.cos(6 * a + k)) * ease(0.3, 0.6, q); p.deep = 0.55 * in_ * gape[k]; p.hollow = 0.8 * in_ * gape[k]; p.thin = 0.18 + 0.5 * bump(q - 0.64, 0.12); },
+});
+/** Fishing threads: the bait is the swollen end of the thread, not a bead held near it. */
+const baited = (threads: Stem[]): Part => trails(threads, {
+  rows: 52, sides: 6, waves: 1.2, swing: 0.06, foot: { rings: 2, flare: 1.4, rise: 1.6, blend: 0.05 },
+  r: (q) => 0.8 + 0.6 * Math.max(0, Math.sin(q * 50)) * ease(0.93, 0.86, q) + 1.2 * Math.exp(-q * 40) + 2.6 * Math.sqrt(Math.max(0, 1 - ((q - 0.955) / 0.045) ** 2)),
+  paint: (q, _a, _k, p) => { const b = ease(0.9, 0.94, q); p.mark = 0.75 * (1 - b); p.tip = 0.9 * b; p.glow = 0.35 * b; },
+});
 
 /**
  * Bodies along a trailing stem: a stomach, clear leaves over it, a thread with its bait. All bud from the stem
@@ -233,20 +269,7 @@ function garlands(stem: ReturnType<typeof limb>, n: number, s: number, m: Make, 
       g.addScaledVector(d, 0.35).normalize(); return [o.clone().addScaledVector(g, L * 0.5).addScaledVector(d, L * 0.18), o.clone().addScaledVector(g, L)];
     }));
   }
-  parts.push(thicket(stomachs, {
-    rows: FLASK.length - 1, sides: n > 40 ? 16 : 22, tip: 0, foot: { rings: 4, flare: 1.15, rise: 1.6, blend: 0.36 },
-    r: () => 1, profile: (q, k, out) => { const [at, shut, open] = FLASK[Math.round(q * (FLASK.length - 1))]; out[0] = at; out[1] = lerp(shut, open, gape[k]); },
-    // The belly sags to one side; the mouth is slanted, and its lip waves instead of closing a circle.
-    form: (q, a, k) => 1 + 0.1 * Math.cos(a - k * 1.9) * bump(q - 0.4, 0.22) + gape[k] * (0.09 * Math.cos(3 * a + k) + 0.08 * Math.cos(2 * a + k * 2.3)) * ease(0.5, 0.68, q) * ease(1, 0.8, q),
-    shift: (q, a, k) => ease(0.45, 0.66, q) * ease(1, 0.78, q) * (0.34 * Math.cos(a - k * 1.3) + gape[k] * (0.2 * Math.sin(2 * a + k) + 0.1 * Math.sin(3 * a + k * 2))),
-    paint: (q, a, k, p) => { const y = age[k], in_ = ease(0.7, 0.86, q), rim = bump(q - 0.69, 0.06); p.tip = lerp(0.35, 0.92, y) * ease(0.02, 0.4, q) * (1 - 0.5 * in_); p.mark = 0.35 * (1 - ease(0, 0.35, q)) + 0.3 * in_; p.pale = 0.3 * rim + 0.25 * (1 - y) + 0.1 * Math.max(0, Math.cos(6 * a + k)) * ease(0.3, 0.6, q); p.deep = 0.55 * in_ * gape[k]; p.hollow = 0.8 * in_ * gape[k]; p.thin = 0.18 + 0.5 * bump(q - 0.64, 0.12); },
-  }));
-  // The bait is the swollen end of the thread, not a bead held near it.
-  parts.push(trails(threads, {
-    rows: 52, sides: 6, waves: 1.2, swing: 0.06, foot: { rings: 2, flare: 1.4, rise: 1.6, blend: 0.05 },
-    r: (q) => 0.8 + 0.6 * Math.max(0, Math.sin(q * 50)) * ease(0.93, 0.86, q) + 1.2 * Math.exp(-q * 40) + 2.6 * Math.sqrt(Math.max(0, 1 - ((q - 0.955) / 0.045) ** 2)),
-    paint: (q, _a, _k, p) => { const b = ease(0.9, 0.94, q); p.mark = 0.75 * (1 - b); p.tip = 0.9 * b; p.glow = 0.35 * b; },
-  }));
+  parts.push(stomach(stomachs, gape, age, n > 40 ? 16 : 22), baited(threads));
   outer.push(thicket(leaves, {
     rows: 15, sides: 16, oval: [0.26, 1], tip: 0, spread: (t) => 0.35 * t + 0.65 * Math.sin((Math.PI / 2) * t), foot: { flare: 0.6, rise: 0.9, blend: 0.13 },
     r: (q) => (0.3 + 0.72 * Math.sin(Math.PI * clamp01(0.92 * q ** 0.85)) ** 1.1 - 0.12 * q) * Math.sqrt(1 - clamp01((q - 0.66) / 0.342) ** 2.4),
@@ -302,8 +325,8 @@ function spiral(m: Make): Made {
   const { P, U, parts } = m, screw = U(3) < 0.5, turns = screw ? 3 + 2 * P.whorl : 2 + 1.6 * P.whorl, tilt = screw ? 0.15 + 0.35 * U(1) : 0.55 + 0.75 * U(1), deep = screw ? 1.6 + 0.9 * P.tall : 0.25 * U(4), core = screw ? 0.45 + 0.4 * U(5) : 0.12 + 0.2 * U(5), hand = U(2) < 0.5 ? 1 : -1, R = 1.35, pts: Vector3[] = [], inner: Part[] = [], outer: Part[] = [], hair: Stem[] = [], plumes: Stem[] = [];
   for (let i = 0; i <= 160; i++) { const t = i / 160, a = hand * turns * TAU * t + 1, q = R * (screw ? 0.7 * (core + (1 - core) * (U(6) < 0.35 ? Math.sin(Math.PI * (0.12 + 0.76 * t)) : U(6) < 0.7 ? t : 1 - t)) : core + (1 - core) * t); pts.push(V(q * Math.cos(a), deep * (t - 0.5), q * Math.sin(a)).applyAxisAngle(V(1, 0, 0), tilt)); }
   const stem = limb({ points: pts, rows: 200, sides: 8, r: (u) => 0.035 + 0.01 * Math.sin(u * 200), paint: (_u, _a, _s, p) => { p.mark = 0.85; p.pale = 0.2; } }), n = 620; inner.push(stem);
-  for (let i = 0; i < n; i++) { const f = stem.frame((i + 0.5) / n), a = i * 2.4, d = f.dorsal.clone().multiplyScalar(Math.cos(a)).addScaledVector(f.side, Math.sin(a)); if (i % 2) { const l = 0.1 + 0.05 * U(20, i); plumes.push({ from: f.point, to: f.point.clone().addScaledVector(d, l).add(V(0, -0.02, 0)), r: 0.02 }); } else { const l = (screw ? 0.12 + 0.25 * P.reach : 0.2 + 0.7 * P.reach) * (0.4 + U(21, i)); hair.push({ from: f.point, via: f.point.clone().addScaledVector(d, 0.08).add(V(0, -l * 0.5, 0)), to: f.point.clone().addScaledVector(d, 0.05).add(V(0, -l, 0)), r: 0.007 }); } }
-  parts.push(...inner, thicket(plumes, { rows: 5, sides: 6, r: (q) => 0.5 + 0.7 * Math.sin(Math.PI * q) - 0.3 * q, paint: (q, _a, k, p) => { p.pale = 0.6; p.tip = k % 5 ? 0.15 : 0.9; p.thin = 0.4; p.mark = 0.2 * (1 - q); } }), trails(hair, { rows: 9, sides: 4, waves: 0.9, swing: 0.09, paint: (q, _a, _k, p) => { p.pale = 0.6; p.tip = 0.5 * q; p.thin = 0.5; } }));
+  for (let i = 0; i < n; i++) { const f = stem.frame((i + 0.5) / n), a = i * 2.4, d = f.dorsal.clone().multiplyScalar(Math.cos(a)).addScaledVector(f.side, Math.sin(a)); const on = { host: stem, u: (i + 0.5) / n, a }; if (i % 2) { const l = 0.1 + 0.05 * U(20, i); plumes.push({ on, from: f.point, to: f.point.clone().addScaledVector(d, l).add(V(0, -0.02, 0)), r: 0.02 }); } else { const l = (screw ? 0.12 + 0.25 * P.reach : 0.2 + 0.7 * P.reach) * (0.4 + U(21, i)); hair.push({ on, from: f.point, via: f.point.clone().addScaledVector(d, 0.08).add(V(0, -l * 0.5, 0)), to: f.point.clone().addScaledVector(d, 0.05).add(V(0, -l, 0)), r: 0.007 }); } }
+  parts.push(...inner, thicket(plumes, { rows: 6, sides: 7, tip: 0.5, foot: { rings: 1, flare: 0.8, rise: 0.9, blend: 0.3 }, r: (q) => 0.5 + 0.7 * Math.sin(Math.PI * q) - 0.3 * q, paint: (q, _a, k, p) => { p.pale = 0.6; p.tip = k % 5 ? 0.15 : 0.9; p.thin = 0.4; p.mark = 0.2 * (1 - q); } }), trails(hair, { rows: 9, sides: 4, waves: 0.9, swing: 0.09, foot: { rings: 1, flare: 1.2, rise: 1.5, blend: 0.1 }, paint: (q, _a, _k, p) => { p.pale = 0.6; p.tip = 0.5 * q; p.thin = 0.5; } }));
   const head = pts[160], dir = pts[160].clone().sub(pts[157]).normalize();
   const pack: Bell[] = [];
   for (let i = 0; i < 10; i++) { const a = i * 2.4, e = V(0, 1, 0).cross(dir).normalize(), g = dir.clone().cross(e), d = e.multiplyScalar(Math.cos(a)).addScaledVector(g, Math.sin(a)).addScaledVector(dir, 0.35).normalize(), k = 1 - 0.05 * i; pack.push({ at: head.clone().addScaledVector(dir, 0.045 * i), dir: d, up: dir, r: 0.075 * k, long: 0.2 * k, phase: i, angled: 0.2 }); }

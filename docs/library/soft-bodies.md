@@ -59,6 +59,11 @@ No measured lag of trailing tentacles was found for Chrysaora or Cyanea.
 inside a bell or inside another organ, and what stays out of its tube after a touch. For sea angels it counts the points of a wing under the
 skin of the trunk and those of an organ outside it (cones that are thrown out excepted). `--root=` measures another checkout.
 
+`tools/joined.mjs` asks the other question: does anything float? It takes every shell of the meshes (a stem, a bell, a bead) and every organ
+of the coat, at rest, at five moments of the movement and after a touch, and looks for one whole ring of it on or inside the skin of another
+shell. What does not hang together with the largest skin is listed with its gap in the pixels of a phone. A shell drawn through another
+(a needle through a bead) is not joined to it: it has to end in it.
+
 ## Apply next
 
 1. The bodies under a man o' war crowd at the root: about 15% of their points are inside a neighbour. Pushing the free ends apart
