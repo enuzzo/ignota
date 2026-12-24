@@ -18,23 +18,31 @@ Every creature comes from a deterministic genome and has a shareable link.
 
 - `src/genome/`: genes, seed hashing, crossing, link encoding. No three.js imports here.
 - `src/creature/`: turns a genome into geometry, instances and materials.
-- `src/motion/`: wave field (one definition, compiled to TSL and CPU), gaits, behaviour.
+- `src/motion/`: wave field (one definition, compiled to TSL and CPU), gaits, behaviour. `rig.ts` gives real bones to the armoured
+  swimmers (`crust.ts`, bodies in `creature/plans/crust.ts` and `spine.ts`); `den.ts` and `organ.ts` are what a touch closes or beats.
 - `src/render/`: lens (physical camera), pipeline (passes), depth of field, grade, pacer.
   On land: `terrain.ts` is the ground, `distance.ts` the far world, `canopy.ts` and `shelter.ts` the light that reaches the floor.
 - `src/aquarium/`: the live tanks. `swimVertex.ts`, `gaits.ts` and `nature/stream.ts` are how a fish moves, `fish.ts` how it looks.
-  `feed.ts` is the food, `nature/appetite.ts` who goes for it (`docs/FEEDING.md`).
+  `feed.ts` is the food, `nature/appetite.ts` who goes for it (`docs/FEEDING.md`). `nature/bodies.ts` keeps fish out of one another,
+  `nature/rites.ts` is what they do together and at night. Shrimps and snails walk in `grazers/` (`limbs.ts` plants the feet).
   `sunprint.ts` is the light: the scenery photographed from the lamp, read once per pixel. `darkroom.ts` is the print.
   Every fish has a plate in `specimens/`: `cast.ts` builds the body from it, `pelt.ts` lights it.
   `scapes/madrepore.ts` grows the stony corals of the masters' reefs; `coral.ts` those of the first reef.
   `room.ts` is what stands round the glass (cabinet, wall, floor), traced in one plate. The Ignota tanks are planted by `scapes/habits.ts`
   (what grows), `carpet.ts` (how near it is drawn), `strings.ts`, `shell.ts`, `spores.ts` and `moment.ts` (their one slow event).
+  `scapes/joints.ts` hides the seams of a layout: litter, pebbles and moss where stone, wood and ground meet.
 - `src/flora/`: the land. `garden.ts` holds the first families (lantern, tuft, maw); `terra/` the woven ones: `weave.ts` draws a specimen
   as one mesh, `living.ts` lights and moves it, `bones.ts` walks the animals, `places.ts` is where they live, `families/` one file each.
+  Legs: `legs.ts` (joints and limits), `footing.ts` (what a foot can stand on), `families/crawlerGait.ts` (the wave of many legs),
+  `gauge.ts` (what an animal tells the checks). `setting.ts` furnishes the place of each animal.
   `tools/land-look.mjs` photographs any seeds, near, far, touched or over time.
 - The loader is inline in `index.html`; `src/render/rehearse.ts` keeps the screen moving, `src/ui/etch.ts` makes its lines.
 - `src/ui/`: hand-written HTML and CSS controls. lil-gui only behind `?debug`. `doors.ts` is the menu at the top (its drawings:
   `tools/etch-kinds.mjs`), `strip.ts` the drawer of photographs, `wall.ts` everything at once.
-- `tools/`: bench and other scripts. `docs/`: REFERENCE-NOTES.md, DECISIONS.md.
+- `tools/`: bench and other scripts. `docs/`: REFERENCE-NOTES.md, DECISIONS.md, `library/INDEX.md` (the studies behind each choice).
+- Checks of movement, without a browser: `gait-check.mjs` (walker, crawler), `crust-check.mjs` (armoured swimmers, shrimps, barnacles),
+  `soft-check.mjs` (bells, tentacles, arms), `aquarium-contact.mjs` and `aquarium-habits.mjs` (fish). Run the one of the animal you
+  touch before and after: no leg, tentacle or fish may pass through another body.
 
 ## Constraints (not negotiable)
 
