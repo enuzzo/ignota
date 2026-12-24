@@ -1,4 +1,4 @@
-import { berth, saveTank, tankURL, visit, type Place } from './aquarium/catalog';
+import { berth, comeBack, left, saveTank, tankURL, visit, type Place } from './aquarium/catalog';
 import { built, draw, follow, prepared, reveal } from './ui/genesis';
 import { specimenLabel } from './genome/names';
 import { microscope } from './micro/scope';
@@ -7,7 +7,7 @@ import { lots } from './ui/lot';
 import { save } from './ui/panel';
 import { oklch } from './creature/palette';
 import { travel } from './ui/travel';
-import { MathUtils, Quaternion, Spherical, Vector2, Vector3 } from 'three/webgpu';
+import { MathUtils, Quaternion, Spherical, TOUCH, Vector2, Vector3 } from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { buildCreature, type Creature, type Subject } from './creature/creature';
 import { settle, type Hold } from './creature/holdfast';
@@ -67,10 +67,10 @@ const stand = new Vector2();
 let lift = 0;
 /** Height of the ground under a land subject, from the middle of the subject; null in the water. */
 let soil: number | null = null;
-/** The side a place on land is meant to be seen from (azimuth). */
-let front = 0;
 const anchor = new Vector2();
 const tapCrop = new Vector2();
+/** How far the hand has carried the picture, in windows, as it would be at the opening frame; and how far it may. */
+const carried = new Vector2(), leash = new Vector2(), middleOfRoom = new Vector2();
 const tapOffset = new Vector2();
 let tapZoom = 1;
 const feature = new Vector3();
@@ -216,6 +216,7 @@ function showMacro(genome: Genome) {
   moteField.setCount(q.motes * (0.4 + genome.habitat.murk * 0.6));
   post.focusPoint.value.set(0.5, 0.5);
   crop.set(0, 0);
+  carried.set(0, 0);
   anchor.set(0, 0);
   tracked = undefined;
   lift = 0;
@@ -276,7 +277,6 @@ function stageHabitat(genome: Genome) {
   controls.maxPolarAngle = Math.PI / 2 - 0.08;
   // A garden may ask for its own camera height (the desert maw is shot from the ground).
   const view = garden?.view ?? colony?.view ?? LAND_VIEW;
-  front = Math.atan2(view.x, view.z);
   camera.position.copy(controls.target).add(view);
   // Each land subject is framed afresh: a zoom the last one's nearest distance clamped (a small desert
   // plant) must not push the next one back until its ground ends in a disc.
@@ -396,6 +396,7 @@ function measureFraming(direction: Vector3) {
     }
   }
   home.set(place.x / innerWidth - .5, place.y / innerHeight - .5);
+  leash.set(wide * place.scale / 2 / innerWidth, tall * place.scale / 2 / innerHeight);
   lead.most = ahead * wide * give * place.scale / 2 / innerWidth;
   stand.set(home.x - lead.most * lead.now, home.y);
   if (lift) anchor.y = -lift * place.scale / Math.min(most, .89 * innerWidth / wide);
@@ -511,11 +512,6 @@ function step(frameDt: number) {
   controls.autoRotateSpeed = reducedMotion.matches || manualFocus ? 0 : orbit.speed * calm * calm;
   controls.rotateSpeed = .6 * calm;
   controls.zoomSpeed = .42 * Math.max(.19, Math.min(1, zoom * 2.4));
-  if (creature && land.active && WALKS.has(creature.family ?? '')) {
-    // What closes the scene behind it stands between it and the lens from the far side: the camera climbs to look over.
-    const away = Math.abs(MathUtils.euclideanModulo(controls.getAzimuthalAngle() - front + Math.PI, 2 * Math.PI) - Math.PI);
-    controls.maxPolarAngle = MathUtils.lerp(Math.PI / 2 - .08, 1.03, MathUtils.smoothstep(away, 75 * Math.PI / 180, 110 * Math.PI / 180));
-  }
   if (hold) [controls.minPolarAngle, controls.maxPolarAngle] = hold.tilt(controls.getAzimuthalAngle());
   controls.update(dt);
   rise(frameDt);
@@ -556,6 +552,7 @@ function step(frameDt: number) {
       camera.position.add(corner);
       if (creature.landmarks?.[0]) holdCard(corner.copy(creature.landmarks[0]).applyQuaternion(creature.group.quaternion).add(creature.group.position), camera.position, live.wide * .5);
     }
+    if (land.active) creature.parting?.(camera.position);
     const distance = camera.position.distanceTo(controls.target);
     zoom = (distance - lens.focal / 10) / (framingDistance(frameReach) - lens.focal / 10);
     surface.close.value = Math.min(1, Math.max(0, (.54 - zoom) / .32));
@@ -575,7 +572,7 @@ function step(frameDt: number) {
     }
     // Select the near eye or lip once per approach. Project the feature before
     // applying a film shift, so previous shifts never feed back into tracking.
-    const candidates = creature.landmarks;
+    const candidates = creature.landmarks?.length ? creature.landmarks : creature.sights;
     if (!manualFocus && candidates?.length) {
       if (!tracked || zoom >= 1) {
         let best = Infinity;
@@ -602,8 +599,12 @@ function step(frameDt: number) {
           // One that walks turns under the lens, and an eye in focus leaves its tail or its near legs soft. The
           // plane lies through the middle of the body and the whole body is held, less and less towards the eye.
           // Half its length each way: a bent body, or a spread of legs, may point anywhere.
-          post.trackedDepth.value = -middleOf(live).applyMatrix4(camera.matrixWorldInverse).z + post.focusPull.value;
-          sharp = live.wide * .5 * post.trackedMix.value;
+          // Close up it lies through the head, and holds the head. The autofocus has no part in it: beside a thin
+          // neck it reads the moss behind, and the animal goes soft.
+          const whole = post.trackedMix.value;
+          post.trackedDepth.value = MathUtils.lerp(-feature.z, -middleOf(live).applyMatrix4(camera.matrixWorldInverse).z, whole) + post.focusPull.value;
+          post.trackedMix.value = 1;
+          sharp = MathUtils.lerp(live.tall * .3, live.wide * .5, whole);
         }
         const scale = -0.5 / (feature.z * Math.tan(camera.fov * Math.PI / 360));
         anchor.set(feature.x * scale / camera.aspect, -feature.y * scale).multiplyScalar(zoom);
@@ -624,6 +625,16 @@ function step(frameDt: number) {
         post.focusPoint.value.copy(tapOffset).add(tapCrop).multiplyScalar(ratio).sub(crop).addScalar(.5);
       }
     } else crop.copy(anchor).multiplyScalar(shift).sub(stand);
+    if (carried.lengthSq() > 0) {
+      const x = carried.x / zoom, y = carried.y / zoom, led = MathUtils.smoothstep(Math.hypot(x, y), .12, .34);
+      crop.x -= x;
+      crop.y -= y;
+      post.focusPoint.value.x += x;
+      post.focusPoint.value.y += y;
+      // Led away from the eye, the focus reads what stands where the picture is looked at.
+      post.focusPoint.value.lerp(middleOfRoom.copy(home).addScalar(.5), led);
+      post.trackedMix.value *= 1 - led;
+    }
     // A plate has no controls round it: its subject stands in the middle.
     if (wantStill) { crop.add(home); post.focusPoint.value.sub(home); }
     if (crop.lengthSq() > 0 || camera.view?.enabled) {
@@ -702,6 +713,26 @@ async function sketch() {
   draw(etch({ depth, w, h, span: land.active ? [at - reach, at + reach] : undefined }));
 }
 
+/** Two fingers carry the picture; with a mouse the second button does, or the first with shift. */
+function carry(canvas: HTMLElement) {
+  const hands = new Map<number, [number, number]>();
+  const middle = () => { const all = [...hands.values()]; return [0, 1].map((i) => all.reduce((sum, h) => sum + h[i], 0) / all.length); };
+  canvas.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'mouse' || e.button === 2 || (!e.button && e.shiftKey)) hands.set(e.pointerId, [e.clientX, e.clientY]);
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (!hands.has(e.pointerId)) return;
+    const [x, y] = middle();
+    hands.set(e.pointerId, [e.clientX, e.clientY]);
+    if (!creature || (hands.size !== 2 && e.pointerType !== 'mouse')) return;
+    const now = middle(), free = .1 * zoom;
+    // Never further than where something of the animal is still in the window.
+    carried.x = MathUtils.clamp(carried.x + (now[0] - x) / innerWidth * zoom, -leash.x - free, leash.x + free);
+    carried.y = MathUtils.clamp(carried.y + (now[1] - y) / innerHeight * zoom, -leash.y - free, leash.y + free);
+  });
+  for (const end of ['pointerup', 'pointercancel']) window.addEventListener(end, (e) => hands.delete((e as PointerEvent).pointerId));
+}
+
 export async function start() {
   await initStage(document.getElementById('stage')!);
   document.getElementById('stage')!.addEventListener('pointermove', (e) => notice(e.clientX, e.clientY));
@@ -713,6 +744,8 @@ export async function start() {
   controls.rotateSpeed = 0.6;
   controls.zoomSpeed = 0.42;
   controls.autoRotate = true;
+  controls.touches.TWO = TOUCH.DOLLY_PAN;
+  carry(renderer.domElement);
   controls.addEventListener('start', () => ((orbit.idle = -1e9), (orbit.speed = 0)));
   controls.addEventListener('end', () => (orbit.idle = 0));
 
@@ -755,7 +788,11 @@ export async function start() {
       water = id in waters ? id as keyof typeof waters : '';
       light();
     },
+    home: left(),
+    back: () => comeBack(left()!),
     stock: () => {
+      const home = left();
+      if (home) return comeBack(home, current);
       const url = tankURL(current);
       saveTank(url);
       travel(url);
@@ -789,7 +826,8 @@ export async function start() {
   built('camera');
   const picture = rehearse(() => step(0), prepared);
   // Nothing under the microscope has a depth to draw from, and it is ready in half a second.
-  if (creature && !cutout) void sketch().catch(() => {});
+  // Behind the splash nobody sees the drawing, and it takes time from the animal.
+  if (creature && !cutout && !document.documentElement.classList.contains('splash')) void sketch().catch(() => {});
   await Promise.all([stageLit(), picture, moored]);
   rise(1);
   pacer.grace();
@@ -877,6 +915,7 @@ function teach() {
     glide(3.4, (share, before) => turnBy(way(share) - way(before), 0));
   };
   acts.near = () => { const from = zoom; glide(2.2, (share) => { zoom = from * (.3 / from) ** share; placeCamera(); }); };
+  acts.carry = () => { const x = carried.x, y = carried.y; glide(3, (share) => { carried.x = x + .2 * Math.sin(share * Math.PI * 2); carried.y = y + .05 * Math.sin(share * Math.PI * 4); placeCamera(); }); };
   acts.touch = () => {
     if (!creature) return;
     const { x, y } = onScreen(creature.landmarks?.[0] ?? new Vector3());

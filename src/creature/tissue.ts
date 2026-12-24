@@ -80,7 +80,7 @@ const empty = sheet(new Uint8Array(8 * 4).fill(128).map((v, i) => (i % 4 === 3 ?
 /** Relief (height, its two slopes) and pigment of each skin of SKINS, one a layer. */
 export const skins = texture(empty as unknown as Texture) as N;
 
-const own = {
+export const own = {
   layer: uniform(0), hardLayer: uniform(0), scale: uniform(0.7), hardScale: uniform(0.7),
   relief: uniform(1), hardRelief: uniform(1), stain: uniform(0.5), print: uniform(0.6), clear: uniform(0), nacre: uniform(0),
   rate: uniform(0.9), turns: uniform(2), suture: uniform(new Vector3()), canals: uniform(new Vector4()),
@@ -167,7 +167,8 @@ export function tissueMaterial(clear: boolean): FleshMaterial {
     }).Else(() => {
     const own3 = (flex.xyz as N).mul(organ(flex.w, (sway.time as N).mul(own.rate)));
     // A thread is never drawn thinner than a pixel: it pales instead (opacity below).
-    const pad = clear ? (sway.pixel as N).mul(0.7).sub(part.y).max(0) : float(0);
+    // Opaque it cannot pale, so it keeps a pixel's width: thinner, it breaks into dots on a small screen.
+    const pad = (sway.pixel as N).mul(clear ? 0.7 : 0.45).sub(part.y).max(0);
     moved.assign(bodyPoint((positionGeometry as N).add(own3).add((normal as N).mul(pad)), along.x, centre, part.x));
     // A wing turns its skin with every stroke (motion/wings.ts).
     If((sway.armsAxis as N).w.lessThan(-2.5), () => {
@@ -235,7 +236,7 @@ export function tissueMaterial(clear: boolean): FleshMaterial {
   const place = grow.mul(own.suture.x).add(frill) as N, wide = fwidth(place) as N;
   const seam = float(1).sub(smoothstep(float(0.02), wide.mul(1.2).add(0.05), abs(place.fract().sub(0.5))))
     .mul(shell).mul(select(grown, float(1), float(0))).mul(own.suture.z).mul(float(1).sub(smoothstep(0.25, 0.6, wide))) as N;
-  const cell = colourCells(p, px, slow.mul(0.9).add(0.4).clamp(0, 1)).mul(soft).mul(select(stone, float(0), float(1))) as N;
+  const cell = colourCells(p, px, slow.mul(1.5).add(0.5).clamp(0, 1)).mul(soft).mul(select(stone, float(0), float(1))).mul(float(1).sub(max(tint.z, tint.w).mul(0.6))) as N;
   // Canals of a clear bell, drawn here so they stay hair-fine at any distance: from the stomach
   // each runs out, forks, forks again; the fork opens over a short way.
   const bell = clear ? grown.and(own.canals.x.greaterThan(0.5)).select(float(1), float(0)) as N : float(0);
@@ -293,6 +294,11 @@ export function tissueMaterial(clear: boolean): FleshMaterial {
     bed.mulAssign(float(1).sub(hollow(fine.x).mul(0.45)));
     bed.mulAssign(smoothstep(0, 0.55, facing).mul(0.75).add(0.25));
     bed.mulAssign(float(1).sub(groove.mul(0.5)));
+    // Living white is cream and water, not paint: over about half, a skin sends back less and less of the light, and
+    // what bounces in its folds comes out in its own colour, not in grey.
+    const bright = dot(l, vec3(0.3, 0.55, 0.15)) as N;
+    l.assign(l.mul(float(1).sub(bright.sub(0.4).max(0).mul(0.42).div(max(bright, 0.01)))));
+    l.assign(l.pow(vec3(float(1).sub(open).mul(0.4).add(1))));
     l.assign(select(stone, bed, l));
     return l.mul(open.mul(0.2).add(0.8));
   })().toVar() as N;

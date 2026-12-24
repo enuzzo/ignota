@@ -32,6 +32,9 @@
 #shelf .in :is(img, canvas), #shelf.vacant :is(img, canvas) { opacity: 1; }
 #shelf .portrait em { font: italic 17px/1.1 var(--serif); white-space: nowrap; color: #b7c5cb; }
 #shelf .in .portrait em, #shelf.vacant .portrait em { color: #faf8ee; }
+/* Its body is being made. */
+#shelf .coming :is(img, canvas) { animation: await 1s ease-in-out infinite alternate; }
+@keyframes await { from { opacity: .25; } to { opacity: .85; } }
 #shelf .portrait:active :is(img, canvas) { transform: scale(1.08); }
 #shelf li > div { flex: none; display: flex; align-items: center; justify-content: center; height: 44px; }
 #shelf li > div button { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; color: #cfdce1; }

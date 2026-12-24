@@ -36,12 +36,16 @@ Every creature comes from a deterministic genome and has a shareable link.
   Legs: `legs.ts` (joints and limits), `footing.ts` (what a foot can stand on), `families/crawlerGait.ts` (the wave of many legs),
   `gauge.ts` (what an animal tells the checks). `setting.ts` furnishes the place of each animal.
   `tools/land-look.mjs` photographs any seeds, near, far, touched or over time.
+  `lane.ts` sinks what stands between the lens and an animal; `tools/land-round.mjs` photographs seeds from every side, two builds side by side.
 - `src/entry.ts` opens one of three doors (creatures `main.ts`, tanks `aquarium/tank.ts`, gallery). A static import from one world into another puts it on everybody's first load: use `import()`.
 - The loader is inline in `index.html`; `src/render/rehearse.ts` keeps the screen moving, `src/ui/etch.ts` makes its lines.
 - `src/ui/`: hand-written HTML and CSS controls. lil-gui only behind `?debug`. `doors.ts` is the menu at the top (its drawings:
-  `tools/etch-kinds.mjs`), `strip.ts` the drawer of photographs, `wall.ts` everything at once. `guide.ts` is the welcome and the
+  `tools/etch-kinds.mjs`), `strip.ts` the drawer: tanks are photographs, families are drawings that change (`forms.ts`, reliefs by
+  `tools/forms.mjs`: run it for a family whose looks change), `wall.ts` everything at once. `guide.ts` is the welcome and the
   guide, `vignettes.ts` its small scenes, `tries.ts` what "try it now" does. `tongue.ts` alone decides the language:
   English for everybody, whatever the browser speaks, Italian only behind its button (`?lang=it`).
+  `home.ts` is the picture of the launch from a home screen (the splash itself is in `index.html`; `tools/mark.mjs` makes the icons from
+  its `mark()`), `touch.ts` keeps iOS from enlarging the page, `turn.ts` asks for a phone on its side.
 - `how/` and `src/story/`: the page that tells how a creature is made. It runs the real engine in a frame (`?cutout`, `presenter()` in
   `main.ts`) and the real rules of the fish (`aquarium/gaits.ts`, `nature/regard.ts`): change those and the page tells the new truth.
 - `tools/`: bench and other scripts. `docs/`: REFERENCE-NOTES.md, DECISIONS.md, `library/INDEX.md` (the studies behind each choice).

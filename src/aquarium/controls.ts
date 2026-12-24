@@ -1,19 +1,20 @@
 import { filled, travel } from '../ui/travel';
 import { draw } from '../genome/collection';
 import { glyph as svg, type Icon } from '../ui/icons';
-import { corner, save, section, slider, tool } from '../ui/panel';
+import { corner, save, section, slider, tongues, tool } from '../ui/panel';
 import { strip } from '../ui/strip';
 import { italian as it, photo, tankItem, tr } from '../ui/worlds';
 import './controls.css';
 import { label } from '../genome/genome';
 import type { Pacer, Tier } from '../render/pacer';
-import { placeOf, saveTank, specimenURL, tankName, visit, type Place } from './catalog';
+import { leave, placeOf, saveTank, tankName, tankOf, visit, type Place } from './catalog';
 import { library } from './atlas';
 import { fishNames, type Plate } from './plates';
 import { shelf } from './shelf';
 import { listen, watch } from './sound';
 import { nameOf } from './stocking';
 import { setScreen } from './backdrop';
+import { turn } from '../ui/turn';
 import { screenNames, screenOf, screens, type Screen } from './screens';
 import type { Population } from './population';
 import type { Animal, viewfinder } from './view';
@@ -46,9 +47,10 @@ export function controls(
   sign.className = 'chrome';
   sign.textContent = tankName(scape, alien);
   document.body.append(sign);
+  turn();
   // The doors, the drawer, the wall: another tank is a journey, the open one is seen whole again, a family draws a creature.
   const around = strip(({ id, tank }) => {
-    if (!tank) travel(specimenURL(draw('all', id)));
+    if (!tank) leave(url, draw('all', id));
     else if (id === here?.id) switchTo('front');
     else visit(url, tank.scape as Place, tank.alien);
   }, () => {
@@ -57,9 +59,21 @@ export function controls(
     tune(false);
   });
   around.place(here?.id ?? '');
+  const news = document.createElement('p');
+  news.id = 'coming';
+  news.className = 'chrome';
+  news.setAttribute('role', 'status');
   const animals = shelf({
     ...stocking,
     close: () => open(false),
+    coming(names) {
+      stocking.coming(names);
+      if (!names.length) return news.remove();
+      const [first, ...others] = names;
+      news.innerHTML = '<em></em><span>' + (others.length ? '+' + others.length + ' ' : '') + tr('on the way', 'in arrivo') + '</span>';
+      news.querySelector('em')!.textContent = first;
+      if (!news.isConnected) document.body.append(news);
+    },
     write(next) {
       toggle(false);
       stocking.write(next);
@@ -154,11 +168,11 @@ export function controls(
     b.onclick = () => applyScreen(id);
     papers.append(b);
   }
-  const compare = action('album', tr('Compare backgrounds', 'Confronta sfondi'), () => {
+  // Side by side only where the photographs are of this very tank.
+  if (!tankOf(scape)) action('album', tr('Compare backgrounds', 'Confronta sfondi'), () => {
     tune(false);
     library(url, 'screens', undefined, applyScreen);
-  }, papers);
-  compare.id = 'backdrops';
+  }, papers).id = 'backdrops';
   reflectScreen();
 
   // The lens: a slider that says where the picture is, and takes it elsewhere by the difference.
@@ -174,13 +188,6 @@ export function controls(
   const tools = section(tuning, 'tools');
   tool(tools, 'fish-control', 'fish', tr('Fish', 'Pesci'), tr('Choose the animals', 'Scegli gli animali'), () => open(true));
   const looks = tool(tools, 'camera-menu', 'cube', tr('View', 'Vista'), tr('Views', 'Viste'), () => unfold(optics.hidden ? optics : undefined));
-  const voice = tr('Sound', 'Suono');
-  const speaker = tool(tools, 'sound', 'silence', voice, voice, () => listen(speaker.getAttribute('aria-pressed') !== 'true'));
-  speaker.dataset.sound = '';
-  watch((on) => {
-    speaker.face(on ? 'sound' : 'silence');
-    speaker.setAttribute('aria-pressed', String(on));
-  });
   const shot = tool(tools, 'still', 'camera', tr('Photo', 'Foto'), tr('Save a photo', 'Salva una foto'), () => {
     // Asked for after the scene asked for its own frame: the picture is still in the buffer.
     requestAnimationFrame(() => {
@@ -230,12 +237,20 @@ export function controls(
     fold?.scrollIntoView({ block: 'nearest' });
   }
   unfold();
+  tongues(tuning);
 
   const resetLabel = tr('Whole tank (R)', 'Vasca intera (R)');
   const whole = button('whole', resetLabel, () => switchTo('front'));
   whole.innerHTML = svg('frame');
   whole.setAttribute('aria-keyshortcuts', 'R 0');
-  buttons.prepend(whole);
+  // The voice of the tank stands in sight: a tank that says nothing does not say that it could.
+  const speaker = button('sound', tr('Sound', 'Suono'), () => listen(speaker.getAttribute('aria-pressed') !== 'true'));
+  speaker.dataset.sound = '';
+  watch((on) => {
+    speaker.innerHTML = svg(on ? 'sound' : 'silence');
+    speaker.setAttribute('aria-pressed', String(on));
+  });
+  buttons.prepend(whole, speaker);
   const pinch = action('feed', tr('Feed', 'Dai da mangiare'), () => {
     if (!pinch.matches(':focus-visible')) pinch.blur();
     feed();
@@ -244,6 +259,15 @@ export function controls(
   pinch.className = 'chrome act';
   pinch.title = tr('Feed (Space)', 'Dai da mangiare (Spazio)');
   pinch.innerHTML += '<span>' + tr('Food', 'Cibo') + '</span>';
+  // Who lives here is the visitor's to decide, and that has to be seen without opening anything.
+  const choose = action('stock', tr('Choose the animals', 'Scegli gli animali'), () => {
+    if (!choose.matches(':focus-visible')) choose.blur();
+    open(true);
+  }, document.body);
+  choose.id = 'choose';
+  choose.className = 'chrome act';
+  choose.innerHTML += '<span>' + tr('Animals', 'Animali') + '</span>';
+  new ResizeObserver(() => document.body.style.setProperty('--food', pinch.offsetWidth + 'px')).observe(pinch);
   const tag = document.createElement('div');
   document.body.append(tag);
   const caption = action(
@@ -253,7 +277,7 @@ export function controls(
       if (view.pilot.active) return view.surface();
       if (!view.tracking) return browse();
       if (typeof view.tracking?.kind === 'string') return enter();
-      travel(specimenURL(view.tracking?.genome));
+      leave(url, view.tracking.genome);
     },
     tag
   );

@@ -1358,7 +1358,7 @@ Study and sources: `docs/library/nature-photography.md`.
 - 2026-12-24: a tap holds the picture: the frame is no longer composed again while the visitor walks round, and with reduced motion never by itself.
   When the room changes (drawer, window) the held picture and its point of focus move with it. `node tools/camera-check.mjs` proves it on the CPU.
 - 2026-12-24: from the far side of a land scene the lowest height of the lens rises (0.13 to 0.51 of the distance between 75 and 110 degrees), to look over
-  what closes the scene behind the animal. Fading the furniture or stopping the hand were the alternatives; walking round is part of the pleasure.
+  what closes the scene behind the animal. Fading the furniture or stopping the hand were the alternatives; walking round is part of the pleasure. (Superseded the same day: see the lane, under "The land from every side".)
 - 2026-12-24: from behind, the focus lets go of an eye the head hides, and reads the surface that is seen.
 - 2026-12-24: the soft box mirrored in the eyes, and the dapples of shallow water, turn with the lamps (`box` in `water.ts`): they were fixed in the world.
 ## How the fish behave (2026-12-24)
@@ -1478,6 +1478,52 @@ Study and figures: `docs/library/fish-behaviour.md`.
   makes the preview.
 - 2026-12-24: every page opens in English for everybody (owner's request: the site is for the world). It used to follow the browser, so an Italian one never saw the English
   page. Italian stays complete, one button away in the guide and in the story.
+- 2026-12-24: the mark is a capital I with two strands of DNA round it, in the colours of the welcome. It is drawn once, by `mark()` in the loader of `index.html`; `tools/mark.mjs`
+  reads it from there to make the icons. The splash opens the letter like a door.
+- 2026-12-24: opened from the home screen, the page begins with a creature nobody has seen, whatever address was saved with the icon (`navigator.standalone`), behind a splash
+  that lasts while the engine starts. Once for each launch: a reload or a journey between tanks shows the usual loader.
+- 2026-12-24: two fingers carry the picture, of a creature and of a tank, on every tablet and phone; with a mouse the second button does. In a tank seen whole there is nowhere to
+  carry it, so two fingers there turn it, as one does. Nothing is carried further than where something of the animal is still in the window.
+- 2026-12-24: the sound of a tank has its own round button beside the others, and speaks also when an iPad or an iPhone is on silent (`audioSession` = `playback`): with `ambient` the
+  button was lit and nothing was heard. For the same reason it never starts by itself there: it would speak over somebody's silent switch.
+- 2026-12-24: the hole of the welcome is a path and not a mask. Safari repaints a mask of the whole window at each step and leaves teeth along the circle. The animal is framed for
+  the hole (`room.hole`): its rectangle fits inside the circle.
+- 2026-12-24: a phone held upright is invited to turn, once, on a tank only (owner's request). It is the one line of the page that says what to do with the device.
+- 2026-12-24: two quick taps on a button are two taps. iOS took the second one for a zoom, so "All" sometimes enlarged the page (`ui/touch.ts`).
+- 2026-12-24: on the older engine the rows of a picture read back from the GPU come from the bottom. The loader's lines stood upside down on every device without WebGPU.
+- 2026-12-24: whatever hangs in a tank hangs from something one can see (owner, Izumi: "some roots seem to float in nothing"). In Izumi the tree that stood over the hole has come down
+  across it, in Kohaku a bough dips under the surface and comes out again: the roots begin inside them (`across()` in `scapes/joints.ts`). The other 34 tanks were looked at one by one.
+- 2026-12-24: the bright place of the wall takes the colour of the chosen background. Left as it was, midnight blue stayed pale in every tank with a sun of its own.
+- 2026-12-24: a kind of fish that is not ready yet is announced, by name, for as long as its body is being made; the water stirs meanwhile. Under 150 ms nothing is said.
+- 2026-12-24: "Animals" stands beside "Food": that the company of a tank is the visitor's to choose could only be found inside the panel (owner).
+- 2026-12-24: from a tank to one creature and back. The tank left behind stays in sight on the creature's page, with its photograph, and takes in the animal found there
+  (`leave`, `comeBack`, `homecoming` in `aquarium/catalog.ts`). It lasts as long as the window.
+- 2026-12-24: the drawer shows a family as a drawing in the hand of the loader that turns from one specimen into the next, not as a photograph: people took the photograph for one
+  animal, and "Surprise me" for a change inside it. Touched again, the present one gives another of its family (the die in its corner); the big button changes family and animal.
+  What is stored is relief, not lines, so the body itself changes. One tile at a time, every other frame.
+
+### 2026-12-24 | The land from every side
+
+- 2026-12-24: the lens goes round a land animal at eye level. What stands between the two sinks into the floor (`terra/lane.ts`): the page works out a depth for each thing once a frame, the vertex stage subtracts it. Raising the camera instead gave a drone's view from half of all sides; cutting or fading things showed holes and doubled the transparent work.
+- 2026-12-24: the lane works in the opening picture too: a tuft of grass that stood before the tail of a crawler goes down.
+- 2026-12-24: close to a walking animal the plane of focus lies on its head, always. The autofocus read the moss beside a thin neck, and the animal went soft. Tufts and spore colonies have no eyes: they hand out their large heads (`Creature.sights`), and the lens goes to the nearest of them instead of the gap in the middle of the frame.
+- 2026-12-24: insects wear a tissue of their own (`shell`), drawn by code in `tissue.ts`: low domes in an engraved mesh, a few punctures. The photographed `skin` is a slug's, and on a leg it looked knitted.
+- 2026-12-24: the clear coat takes the normal that turned with the bones. It had the normal of the resting animal, so wet skins and shells showed white patches on flanks turned away from the sun, and gloss had been kept under 0.62 to hide it.
+- 2026-12-24: dew on a skin is a dome, flatter as it grows, dark towards the sun and bright on the far side. A clear ball on a dark joint reads as one more eye.
+- 2026-12-24: hairs of the down are two-sided strips opened across the line of sight in the vertex stage, never under a pixel and a half wide. A phone draws the picture at half its own pixels, where thinner hair was fog. What a coat gains in width it loses in number: with every hair widened, an animal seen from the opening distance bristled with specks.
+- 2026-12-24: the grain of a stone is laid from its crown down. Wrapped like a globe, every large stone wore a navel.
+- 2026-12-24: pigment meant to be seen on a pale animal in full sun is drawn nearly black: the print's shoulder eats a stop, and at half the brightness it was invisible.
+- 2026-12-24: a crawler's claw is lifted over what stands right beside its foothold (`vault` in `crawlerGait.ts`). The arc of a step is slow at its ends, and the claw went through the edge of the next slab.
+- 2026-12-24: the tube feet of a crinoid pinnule are single triangles (`slivers` in `plans/kit.ts`), not small stems. Rings webbed them together and read as scales; one triangle per foot reads as a feather, and a feather star went from 163 to 168 thousand triangles. In a tank they are drawn only on the nearest mesh.
+- 2026-12-24: small stems end in a dome by default and their rings gather where the outline turns, so a bead gets its roundness from the rows it already had. Open mouths, tiles and suckers ask for the flat end by name. Animals that stand small keep 8 sides on what has 8 or more: corners are the first thing one sees in a bead.
+- 2026-12-24: a pale skin never reaches white. Above 0.4 of luminance the pigment climbs slowly, red light travels further in it than blue and its folds darken in their own colour: plaster is flesh whose shade is grey. White stays for hard parts and for wet light.
+- 2026-12-24: pigment cells crowd in fields and vary in size and stretch. The same number of equal dots everywhere read as a printed cloth, on every family at once.
+- 2026-12-24: hairs of opaque tissue are never drawn thinner than 0.45 px (clear ones 0.7, faded by their share). Below that they broke into dashes on a phone at pixel ratio 3.
+- 2026-12-24: clear animals in a tank follow the law the studio has for jelly: cover grows with the depth the eye crosses, and jelly sends back only a veil of the light. The angels of Leuke were painted white because light and cover were those of skin. Half clear flesh (`clear` under 1) keeps the old law. The comb jelly moved from 0.85 to 1.2: it is glass, not porcelain.
+- 2026-12-24: in the depth of field a disc weighs its light over the part of it the kernel can see. The kernel does not grow for the open water, whose disc is several times wider, so the water weighed next to nothing and every blurred thread took the whole pixel out to its full radius: fat tentacles with a dark speckled outline. One `min` per tap, no new tap.
+- 2026-12-24: everything is joined to everything (owner's rule: parts are not objects that fly). The succulent towers had leaves round an empty axis and a flower above it; they now have a stem, and each leaf starts as a ring lying on the stem's own skin and curves out into the blade (a quadratic whose two ends follow the stem and the leaf), with the stem's colour at its foot. Fans rise from one short stem in the grit, flowers stand on a stalk with a cup. The counts of the field notes are unchanged.
+- 2026-12-24: an organ is born from the skin it stands on (`Place`, `born`, `grafted` in `plans/kit.ts`): its first rings lie on the host as the host is drawn, facets and all, curve out into its neck, and take the host's pigment, thickness, centre and swing, which fade on the way up. A stem planted with its foot under the skin had none of this: 17 of the 39 polyps of 3196237 stood off their stem and every bait left its thread as it swam. The bait is now the swollen end of the thread, one skin, so it cannot leave it. The polyps, leaves and threads of every siphonophore use it: 3196237 goes from 39 to 109 thousand triangles, still one draw.
+- 2026-12-24: clear parts (`Part.glass`) throw no shade on what lies in or beside them: the stalk of a bell seen through the bell was nearly black.
 
 ### 2026-12-24 | Who lives anchored, and to what
 

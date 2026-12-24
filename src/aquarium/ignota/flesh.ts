@@ -144,10 +144,26 @@ export function flesh(light: Lighting, see: boolean, swarm = false) {
   // Pores, which only the lens finds.
   const pore = grain(vec2(rest.x.add(rest.z.mul(0.8)), low.mul(1.6)).mul(4.7)) as N;
   const bump = normalize(normal.add(facing.yzx.mul(speck.b.sub(0.5).add(pore.b.sub(0.5).mul(0.8))).add(facing.zxy.mul(speck.a.sub(0.5).add(pore.a.sub(0.5).mul(0.8)))).mul(0.7)));
-  const base = pigment.rgb.pow(2.222).mul(speck.r.mul(0.7).add(0.65)).mul(pore.r.mul(0.7).add(0.65));
+  // Jelly has no pores to hold a grain: its texture fades as it clears.
+  const rough = see ? float(1).sub(smoothstep(0.95, 1.15, clear).mul(matter.x).mul(0.75)) : float(1);
+  const base = pigment.rgb.pow(2.222).mul(speck.r.sub(0.5).mul(rough).mul(0.7).add(1)).mul(pore.r.sub(0.5).mul(rough).mul(0.7).add(1));
   // Every one of them is wet: a small sharp mirror of the lamp sits on the skin, broken by the pores.
   const wet = bump.dot(normalize(view.add(vec3(-0.27, 0.87, 0.41)))).max(0).pow(70).mul(matter.x.mul(0.35).add(0.3));
-  const lit = light(base, bump, matter.x).add(vec3(0.85, 0.95, 1).mul(wet).mul(lamp)).mul(pigment.a.mul(0.86).add(0.14));
+  // Clear flesh takes the studio's law (creature/tissue.ts): the eye crosses more of it at the outline than through the
+  // middle, so a jelly is a bright edge round what lives inside, never a painted skin. Under 1 it is flesh that lets some through.
+  const jelly = see ? smoothstep(0.95, 1.15, clear) : float(0);
+  const cover = (() => {
+    if (!see) return float(1);
+    const through = clear.mul(matter.x).mul(open.mul(0.72).add(0.12)).mul(float(1).sub(max(matter.w, matter.z.mul(0.6))));
+    const depth = float(0.035).add(float(1).sub(matter.x).mul(1.3)).add(speck.r.mul(0.04));
+    const gel = float(1).sub(depth.div(max(open, 0.13)).negate().exp()), dense = max(matter.w, matter.z.mul(0.5));
+    return mix(float(1).sub(through).clamp(0.1, 1), float(1).sub(float(1).sub(gel).mul(float(1).sub(dense))).clamp(0.04, 1), jelly);
+  })().toVar() as N;
+  // A mirror is as bright on glass as on skin: blending would take that away.
+  const gleam = float(1).div(max(cover, 0.12)).min(5);
+  // Water with a little stuff in it: most of the light goes on through, only a veil of it comes back.
+  const veil = float(1).sub(jelly.mul(matter.x).mul(float(1).sub(max(matter.w, matter.z).mul(0.8))).mul(0.62));
+  const lit = light(base, bump, matter.x).mul(veil).add(vec3(0.85, 0.95, 1).mul(wet).mul(lamp).mul(gleam)).mul(pigment.a.mul(0.86).add(0.14));
   // Its own light runs along the body and dims behind the front, like the flash of a comb jelly.
   // What lives in a tube, or closes, has no place along a body: there it runs up from the mouth.
   const along = select(place.x.greaterThan(WING - 0.5), select(place.x.greaterThan(DEN), rest.sub(attribute('centre', 'vec3') as N).length(), place.y), place.x) as N;
@@ -155,12 +171,11 @@ export function flesh(light: Lighting, see: boolean, swarm = false) {
   // Their own light shows when the lamp goes down. Folds and edges stay darker, so a bright body keeps its volume.
   const relief = pigment.a.pow(1.6).mul(open.mul(0.72).add(0.28)).mul(speck.r.mul(0.6).add(0.7));
   const own = glow.mul(matter.z).mul(mix(float(1), run.pow(3).mul(1.8).add(0.16), wave)).mul(mix(float(2.7), 1, smoothstep(0.1, 0.55, lamp.g))).mul(relief) as N;
-  m.colorNode = lit.add(own);
+  m.colorNode = lit.add(own.mul(veil));
   if (see) {
     m.transparent = true;
     m.forceSinglePass = true;
-    const through = clear.mul(matter.x).mul(open.mul(0.72).add(0.12)).mul(float(1).sub(max(matter.w, matter.z.mul(0.6))));
-    m.opacityNode = float(1).sub(through).clamp(0.1, 1);
+    m.opacityNode = cover;
   }
   return m;
 }

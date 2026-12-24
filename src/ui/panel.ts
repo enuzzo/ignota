@@ -1,6 +1,7 @@
 import { glyph, type Icon } from './icons';
 import { canFill, fill, filled, onFill } from './travel';
-import { tr } from './worlds';
+import { speak } from './tongue';
+import { italian, tr } from './worlds';
 
 /** A drawing with its name under it: the small tools of the panel. */
 export function tool(parent: HTMLElement, id: string, icon: Icon, name: string, title: string, act: () => void) {
@@ -54,6 +55,19 @@ export function section(parent: HTMLElement, className: string, name = '') {
   }
   parent.append(box);
   return box;
+}
+
+/** The last line of the panel: the language of every word. */
+export function tongues(panel: HTMLElement) {
+  const line = section(panel, 'tongues', tr('Language', 'Lingua'));
+  for (const [id, name] of [['en', 'English'], ['it', 'Italiano']] as const) {
+    const b = document.createElement('button'), on = italian === (id === 'it');
+    b.lang = id;
+    b.textContent = name;
+    b.setAttribute('aria-pressed', String(on));
+    b.onclick = () => { if (!on) speak(id); };
+    line.append(b);
+  }
 }
 
 /**

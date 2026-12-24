@@ -335,7 +335,6 @@ async function exercise(backend, touch) {
     assert.equal(query().get('pop'), 'discus:2,danio:16');
     // The button is there only where somebody eats.
     if (await page.locator('#feed').isVisible()) for (let i = 0; i < 3; i++) await click('#feed');
-    await click('#tune');
     const heard = await page.locator('#sound').getAttribute('aria-pressed');
     await click('#sound');
     await page.waitForFunction((was) => document.querySelector('#sound').getAttribute('aria-pressed') !== was, heard);
@@ -407,7 +406,7 @@ async function exercise(backend, touch) {
       for (const [width, height] of sizes) {
         await page.setViewportSize({ width, height });
         await wait(120);
-        await legible('#doors', '#corner', '#strip', '#tank-name', '#feed');
+        await legible('#doors', '#corner', '#strip', '#tank-name', '#feed', '#choose');
         await shelf();
         await legible('#doors', '#corner', '#shelf .cap', '#tank-name', '#feed');
         await click('#leave-shelf');
