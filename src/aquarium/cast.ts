@@ -1,7 +1,8 @@
 import { BufferGeometry, Float32BufferAttribute, Vector3 } from 'three/webgpu';
 import { sheet, stations, type Plate, type Rib } from './specimen';
+import { face, profiles } from './face';
 
-const { sin, cos, sqrt, hypot, PI, min, max } = Math;
+const { sin, cos, asin, sqrt, hypot, PI, min, max, abs } = Math;
 const TAU = PI * 2;
 const bell = (q: number) => Math.exp(-q * q);
 const step = (a: number, b: number, x: number) => {
@@ -29,11 +30,12 @@ function curve(at: number[], values: number[]) {
 
 // Cast a swimming body from its plate. The attributes read by the motion keep the
 // meaning they have in anatomy.ts. `skin` is the place on the plate. `organ` is, on the body, the way
-// aft of the gill cover and the height over the line of the mouth; in the eye, forward and up in radii.
+// aft of the gill cover and how far the plate is stretched there; in the eye, forward and up in radii.
+// `aux` holds, on the body, how far a point follows the lower jaw and how deep in the mouth it lies.
 export function cast(plate: Plate, girth: number[], level: 'macro' | 'near' | 'mid' | 'far', supple = 1, thread = 1, height = 1) {
   const macro = level === 'macro', near = level === 'near', far = level === 'far', detail = macro || near;
   const res = (a: number, b: number, c: number, d: number) => (macro ? a : near ? b : far ? d : c);
-  const top = curve(plate.at, plate.upper), bottom = curve(plate.at, plate.lower);
+  const lines = profiles(plate, curve(plate.at, plate.upper), curve(plate.at, plate.lower)), { top, bottom } = lines;
   const breadthAt = curve(stations, girth);
   const [eyeX, eyeY, radius] = plate.eye;
   const position: number[] = [], along: number[] = [], sockets: number[] = [], aux: number[] = [],
@@ -66,30 +68,17 @@ export function cast(plate: Plate, girth: number[], level: 'macro' | 'near' | 'm
     organ.push(x, b, region);
     skin.push(uv[0], uv[1]);
   }
-  // The first stations of a plate run out to the cleft between the lips, which a loft would draw
-  // as a thorn. The flesh starts where the lips do, and both jaws end blunt, in height and in width.
-  const lips = 0.35 * (top(0.02) - bottom(0.02));
-  let nose = 0;
-  while (nose < 0.012 && top(nose) - bottom(nose) < lips) nose += 0.0004;
-  const muzzle = 0.017;
   function section(u: number) {
-    let high = top(u), low = bottom(u), breadth = 0.001 * breadthAt(u);
-    const q = (u - nose) / muzzle;
-    if (q < 1) {
-      const end = nose + muzzle, blunt = sqrt(max(0, q)), keep = step(0.45, 1, q);
-      const middle = (high + low) / 2, half = (0.5 * (top(end) - bottom(end))) * blunt;
-      high = high * keep + (middle + half) * (1 - keep);
-      low = low * keep + (middle - half) * (1 - keep);
-      breadth = max(breadth, 0.00085 * breadthAt(end) * blunt);
-    }
-    return { high, low, axis: (high + low) / 2, depth: max(0.0004, (high - low) / 2), breadth };
+    const high = top(u), low = bottom(u);
+    return { high, low, axis: (high + low) / 2, depth: max(0.0004, (high - low) / 2), breadth: 0.001 * breadthAt(u) };
   }
-  // The mouth is cut where the plate has its snout, and slants back towards the corner of the jaw.
-  const mouth = (u: number, y: number) => y - top(0) + 0.42 * max(0, u - nose);
-  // Slab-sided fish meet at a keel. Round-bodied ones keep an elliptical section.
+  // Slab-sided fish meet at a keel. Round-bodied ones keep an elliptical section. On the head the crown is
+  // broader than the throat, which narrows to the isthmus between the gills, unless the animal lies on the bed.
   const middle = section(0.36);
   const keel = 0.47 + 0.27 * step(1.5, 4.2, middle.depth / middle.breadth);
-  const round = (h: number) => max(0, 1 - h * h) ** keel;
+  const { crown = 0.9 * keel, throat = 1.12 * keel } = plate.skull ?? {};
+  const round = (h: number, u: number) =>
+    max(0, 1 - h * h) ** (keel + ((h > 0 ? crown : throat) - keel) * step(plate.gill + 0.12, plate.gill * 0.7, u));
   const [aft, tilt, bow] = plate.cover ?? [plate.gill, 0.012, 0.075];
   const gillEdge = (h: number) => aft + tilt * h - bow * h * h;
   const cheek = (u: number, y: number, h: number, breadth: number) => {
@@ -98,21 +87,55 @@ export function cast(plate: Plate, girth: number[], level: 'macro' | 'near' | 'm
     const plateEdge = bell((u - gillEdge(h)) / 0.007) * (1 - h * h);
     return max(0.0002, breadth * (1 - 0.055 * plateEdge) + socket);
   };
-  grid(res(126, 72, 30, 16), res(60, 36, 18, 10), (s, t) => {
-    const run = 0.42 * s + 0.58 * (0.5 - 0.5 * cos(PI * s));
-    // Rows gather at the lips, where the outline turns fastest.
-    const u = nose + (stern - nose) * run * (run < 0.04 ? (run / 0.04) ** 0.7 : 1);
+  // Along back and belly the outermost pixels of the plate hold a trace of the backdrop, most of all on the
+  // bare stalk of the tail: there the skin is drawn over the edge by as much. From in front a forehead shows
+  // nothing but those pixels, so on the head more of them are left out, short of the rim of the eye.
+  const margin = (u: number, h: number) => {
+    const lid = sqrt(max(0, (1.25 * radius) ** 2 - (u - eyeX) ** 2));
+    const room = !lid ? 1 : h > 0 ? top(u) - eyeY - lid : eyeY - lid - bottom(u);
+    return 0.003 + 0.0015 * step(0.715, 0.735, u) + max(0, min(0.007, 0.5 * room - 0.003)) * step(plate.gill + 0.1, plate.gill * 0.6, u);
+  };
+  // A round back turned to the eye of the lens would show one row of those pixels over half its breadth. On the
+  // head the plate is drawn over it more evenly instead, from the upper rim of the eye to the crown.
+  const skinAt = (u: number, h: number): [number, number] => {
+    const { axis, depth } = section(u), w = min(1, abs(h)), sign = Math.sign(h), near = step(1.6, 1.1, abs(u - eyeX) / radius);
+    const lid = ((eyeY - axis) * sign + radius * 1.2 * sqrt(max(0, 1 - ((u - eyeX) / (1.6 * radius)) ** 2))) / depth;
+    const from = max(0.3, min(0.92, 0.3 + (lid - 0.3) * near)), a = asin(from);
+    const even = w > from ? w + 0.62 * step(plate.gill + 0.2, plate.gill * 0.8, u) * (from + ((1 - from) * (asin(w) - a)) / (PI / 2 - a) - w) : w;
+    return [u, axis + sign * depth * even - h ** 5 * margin(u, h)];
+  };
+  const rings = res(20, 13, 6, 3), length = res(130, 78, 32, 16), columns = res(60, 36, 20, 12);
+  const head = face(plate, lines, { top, bottom, breadth: (u) => section(u).breadth, round, skin: skinAt }, rings, res(7, 5, 2, 1));
+  const pace = (s: number) => 0.42 * s + 0.58 * (0.5 - 0.5 * cos(PI * s));
+  let start = 0;
+  while (pace(start) * stern < head.end) start += 0.001;
+  grid(length, columns, (s, t) => {
+    const row = Math.round(s * length), turn = sin(t * TAU), side = Math.sign(cos(t * TAU));
+    if (row <= rings) {
+      const p = head.spot(row, turn);
+      const dent = p.round * (cheek(p.u, p.y, p.h, 1) - 1);
+      vertex(p.u, p.y, side * max(0, p.z + (p.inside ? 0 : dent)), p.h, p.u - gillEdge(p.h), 0, 0, 0, p.jaw, p.inside, 0, place(...p.skin));
+      return;
+    }
+    const first = pace(start), run = (pace(start + ((1 - start) * (row - rings)) / (length - rings)) - first) / (1 - first);
+    const u = head.end + (stern - head.end) * run;
     const { axis, depth, breadth } = section(u);
-    const h = sin(t * TAU), y = axis + h * depth;
-    const z = Math.sign(cos(t * TAU)) * round(h) * cheek(u, y, h, breadth);
+    const h = head.height(turn, u), y = axis + h * depth;
+    const z = side * round(h, u) * cheek(u, y, h, breadth);
     const tip = step(0.765, stern, u) * h * h * 0.012;
-    // Lips blunter than the plate would show the empty sheet around it: they take the skin just inside.
-    // Along back and belly the outermost pixels hold a trace of the backdrop, most of all on the bare
-    // stalk of the tail: there the skin is drawn over the edge by as much.
-    const chin = u < nose + muzzle ? max(bottom(u) + 0.002, min(top(u) - 0.002, y))
-      : y - h ** 5 * (0.003 + 0.0015 * step(0.715, 0.735, u));
-    vertex(u - tip, y, z, h, u - gillEdge(h), mouth(u, y), 0, 0, 0, 0, 0, place(u - tip, chin));
+    vertex(u - tip, y, z, h, u - gillEdge(h), 0, 0, 0, 0, 0, 0, place(u - tip, skinAt(u, h)[1]));
   }, false);
+  // How far the plate is stretched here: seen edge on, along the forehead and the belly, a flat picture has
+  // almost nothing to give. The skin breaks up what it does have (pelt.ts).
+  const span = (a: number, b: number) => [
+    hypot(position[3 * a] - position[3 * b], position[3 * a + 1] - position[3 * b + 1], position[3 * a + 2] - position[3 * b + 2]),
+    hypot((skin[2 * a] - skin[2 * b]) * sheet.width, (skin[2 * a + 1] - skin[2 * b + 1]) * sheet.height) / plate.unit,
+  ];
+  for (let i = 0; i <= length; i++) for (let j = 0; j <= columns; j++) {
+    const at = (k: number) => i * (columns + 1) + ((k + columns) % columns);
+    const [a, b] = span(at(j), at(j - 1)), [c, d] = span(at(j), at(j + 1));
+    organ[3 * (i * (columns + 1) + j) + 1] = step(0.3, 0.8, 1 - (b + d) / max(1e-6, a + c));
+  }
 
   // The cornea stands proud of the cheek. Its rim is sunk into the orbit at every angle.
   const orbit = section(eyeX), eyeH = (eyeY - orbit.axis) / orbit.depth;
@@ -126,16 +149,28 @@ export function cast(plate: Plate, girth: number[], level: 'macro' | 'near' | 'm
       const local = section(u);
       const flank = max(-1, min(1, (v - local.axis) / local.depth));
       const h = flank + (eyeH - flank) * turret;
-      const dome = radius * (0.27 * sqrt(max(0, 1.13 - r * r)) - 0.045 - 0.11 * step(0.9, 1.06, r));
-      vertex(u, v, side * max(0.0001, local.breadth * round(h) + dome), eyeH, x, y, 1);
+      const dome = radius * (0.31 * sqrt(max(0, 1.2 - r * r)) - 0.075 - 0.045 * step(0.9, 1.06, r));
+      const flesh = u < head.end && !turret ? head.cheek(u, v) : local.breadth * round(h, u);
+      vertex(u, v, side * max(0.0001, flesh + dome), eyeH, x, y, 1);
     }, false);
     if (detail) grid(res(12, 7, 0, 0), res(34, 16, 0, 0), (s, t) => {
       const h = (2 * t - 1) * 0.79, u = gillEdge(h) - 0.059 * (1 - s);
       const { axis, depth, breadth } = section(u);
       const y = axis + h * depth, mask = sin(PI * t) * s * s;
-      const z = round(h) * cheek(u, y, h, breadth) + mask * 0.0055 - 0.0017 * (1 - s);
-      vertex(u, y, side * z, h, u - gillEdge(h), mouth(u, y), 0, 0, 0, 0, mask);
+      const z = round(h, u) * cheek(u, y, h, breadth) + mask * 0.0055 - 0.0017 * (1 - s);
+      vertex(u, y, side * z, h, u - gillEdge(h), 0, 0, 0, 0, 0, mask, place(...skinAt(u, h)));
     });
+    if (detail) for (const [bu, by, long, dip, splay, thick] of plate.barbels ?? []) {
+      const z = head.cheek(bu, by) * 0.92, [lu, ly] = plate.mouth!.upper[0], skinned = place(lu + 0.012, ly + 0.7 * (section(head.end).axis - ly));
+      const away = [cos(dip) * cos(splay), -sin(dip) * cos(splay), sin(splay)];
+      grid(res(12, 7, 0, 0), res(9, 6, 0, 0), (s, t) => {
+        // They hang from the lip, bend down by their own weight and end in a point.
+        const b = t * TAU, r = thick * (1 - 0.72 * s) * sqrt(max(0, 1 - s ** 8)), reach = long * s;
+        const x = away[0] * reach - 0.42 * long * s * s, y = away[1] * reach - 0.1 * long * sin(PI * s);
+        vertex(bu - x + r * cos(b) * away[1], by + y + r * cos(b) * away[0], side * (z + away[2] * reach) + r * sin(b), 0,
+          -0.2, 0, 0, 0, 0, 0, s * s, skinned);
+      }, false);
+    }
   }
   const opaque = index.length;
 
@@ -187,7 +222,7 @@ export function cast(plate: Plate, girth: number[], level: 'macro' | 'near' | 'm
       const splay = 0.42 + 0.1 * sin(PI * t);
       const u = hinge + 0.012 * s + reach * cos(droop) * 0.92;
       const y = root.axis + h * root.depth - start * pectoral.length * (1 - t) - reach * sin(droop);
-      const z = root.breadth * round(h) - 0.004 + reach * splay;
+      const z = root.breadth * round(h, hinge) - 0.004 + reach * splay;
       vertex(u, y, side * z, h, s, t, 5, t, s * 13, reach * 0.17, 0.01 * supple * t * t, [px, py]);
     });
     if (plate.pelvic && (!far || thread > 1))

@@ -84,6 +84,20 @@ A plate is a 1536x1024 lateral picture of one animal, head to the right, fins er
 uv run --with numpy --with scipy --with pillow python tools/specimen.py refs/pesci angel --check /tmp/check
 ```
 
+### The head
+
+A lateral picture knows nothing of a face seen from in front, so the plate carries a few more landmarks, in its own pixels:
+
+- `mouth`: the front of the slit between the lips and its corner. `lips`: thickness of the upper and the lower one. `tools/specimen.py` traces both lips from there, row by row, to where they join the forehead and the chin.
+- `barbels`: `[u, y, length, dip, splay, thickness]` for one side, in body lengths and radians; they are built as geometry on the two nearest meshes only. A plate that has them shows them over the lower lip, which then wears the skin of the upper one.
+- `skull` (optional): `crown` and `throat` are the exponents of the cross section above and below the eye, lower is squarer; `gape` is the width of the mouth as a share of the head.
+- A sucker mouth lies under the head: no `mouth`, and the snout is closed and rounded (`bristle`, `oto`, `twig`).
+- `spur` (optional): how thick, in pixels, a stray point of the outline may be and still be taken off the lips.
+
+`src/aquarium/face.ts` builds the front of the head from them. The rings of the mesh do not start at a point: they start inside the mouth, turn over the two lips and widen until they are the first cross section of the trunk. After a change of these landmarks alone, run `tools/specimen.py` with `--muzzle`: it writes the outline of the lips again and leaves the pictures as they are.
+
+A flat picture has almost no pixels for what faces up, down or forward. On the head `cast.ts` therefore spreads the strip between the eye and the crown over the round of the forehead, leaves out the outermost pixels, which hold a trace of the backdrop, and writes into `organ.y` how far the picture is still stretched at each point. `pelt.ts` looks the skin up a little to either side there, so grain runs both ways again. It costs no texture fetch.
+
 `pectoral.glass` in the landmarks (tint r, g, b and strength) marks a fin that is clear in life, as in the angelfish and the chromis. Its film quietens the scales behind it; rays, leading edge and margin stand on that and catch the lamp. Species without it compile to the same shader as before.
 
 `pectoral.tone` (r, g, b) multiplies the borrowed pectoral, so one pale fin also serves a dark fish.
