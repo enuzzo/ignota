@@ -1,7 +1,7 @@
 import { closeFish, fishPalette } from './pisces';
 import { animateUmbra } from './umbra';
 import { dressUmbra, dressVeiled, umbraMaterial } from './umbraSkin';
-import { Box3, BufferAttribute, type BufferGeometry, Group, InstancedBufferAttribute, InstancedInterleavedBuffer, InterleavedBufferAttribute, Mesh, type Material, Vector3 } from 'three/webgpu';
+import { Box3, BufferAttribute, type BufferGeometry, Group, InstancedBufferAttribute, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, Mesh, type Material, Vector3 } from 'three/webgpu';
 import { abyssal, planOf, planPlace, type Genome, type PlanKind } from '../genome/genome';
 import { buildGarden, FLORA_FAMILIES } from '../flora/garden';
 import { drawWaves, setWaves, type Wave } from '../motion/field';
@@ -21,6 +21,7 @@ import { OcclusionField, type Capsule } from './occlusion';
 import { buildPalette, type Palette } from './palette';
 import { skyPast, tissueMesh } from './anatomy';
 import { bodyMesh, type Body } from './parts';
+import { retire } from '../render/keep';
 import { castSolid } from '../render/solid';
 import { setTissue, tissueMaterial } from './tissue';
 import { buildPlan, type MotionMode } from './plans';
@@ -88,26 +89,6 @@ export interface Creature {
 /** One shared material per kind: creatures differ by uniforms and attributes only. */
 let materials: { fish?: Material; curler?: Material; umbra?: Material; tissue?: Material; clearTissue?: Material; body: Material; coat: Material; cilia?: Material; frill: Material; crest?: Material; veilDepth?: Material } | null = null;
 
-// Three drops a shader when its last mesh is disposed. Keep at most one
-// detached mesh per shared surface material (four skins and the frill).
-// Its geometry buffers are released immediately, and no coat is retained.
-type SurfaceMesh = Mesh<BufferGeometry, Material>;
-const spare = new Map<Material, SurfaceMesh>();
-function surfaceMesh(geometry: BufferGeometry, material: Material): SurfaceMesh {
-  const mesh = spare.get(material);
-  if (!mesh) return new Mesh(geometry, material);
-  spare.delete(material);
-  mesh.geometry = geometry;
-  return mesh;
-}
-
-function releaseSurface(mesh: SurfaceMesh) {
-  mesh.removeFromParent();
-  mesh.geometry.dispose();
-  if (spare.has(mesh.material)) mesh.dispose();
-  else spare.set(mesh.material, mesh);
-}
-
 /**
  * One instanced mesh per element shape (kind and proportion), with a full and a light
  * geometry sharing the instance data: lower tiers draw the light one, and fewer instances.
@@ -144,8 +125,14 @@ function coatMesh(kind: ElementKind, variant: number, list: Element[]): Mesh {
     // Written later, when the occlusion is worked out.
     iShade: new InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3),
   };
-  const full = elementGeometry(kind, variant, 'full'), light = elementGeometry(kind, variant, 'light');
-  for (const geometry of [full, light]) for (const [name, attribute] of Object.entries(instanced)) geometry.setAttribute(name, attribute);
+  // The number of copies belongs to the geometry: a mesh that carries its own never shares its shaders in three.
+  const [full, light] = (['full', 'light'] as const).map((detail) => {
+    const shape = elementGeometry(kind, variant, detail), geometry = new InstancedBufferGeometry();
+    geometry.setIndex(shape.index);
+    for (const [name, attribute] of Object.entries({ ...shape.attributes, ...instanced })) geometry.setAttribute(name, attribute);
+    geometry.instanceCount = n;
+    return geometry;
+  });
   const material = kind === 'cilia' ? (materials!.cilia ??= coatMaterial(true)) : materials!.coat;
   const mesh = new Mesh(full, material);
   // A large element's radius (the 90th percentile): what decides how big the kind looks on screen.
@@ -154,7 +141,6 @@ function coatMesh(kind: ElementKind, variant: number, list: Element[]): Mesh {
   // 0.3 pixels (14 sides on grains, 18 on beads). Leave eyes untouched.
   const roundLimit = kind === 'grain' ? 12 : kind === 'bead' && sorted[0].look[0] !== 4 ? 16 : 0;
   mesh.userData = { elements: sorted, required, full: n, geometries: { full, light }, radius: radii[Math.floor((n - 1) * 0.9)], close: false, roundLimit };
-  mesh.count = n;
   mesh.frustumCulled = false;
   if (ELEMENTS[kind].shadow) castSolid(mesh);
   mesh.receiveShadow = true;
@@ -212,7 +198,7 @@ export function buildCreature(genome: Genome): Creature {
     : materials.body;
   const geometry = plan.tissue ? tissueMesh(plan.body, !!plan.rig) : bodyMesh(plan.body);
   if (fish) closeFish(geometry, plan.body.parts[0]);
-  const body = surfaceMesh(geometry, skin);
+  const body = new Mesh(geometry, skin);
   body.frustumCulled = false;
   castSolid(body);
   body.receiveShadow = true;
@@ -230,15 +216,15 @@ export function buildCreature(genome: Genome): Creature {
   }
   const meshes: Mesh[] = [...shapes.values()].map((list) => coatMesh(list[0].kind, list[0].variant, list));
   for (const mesh of meshes) space.add(mesh);
-  let frill: SurfaceMesh | null = null, frillDepth: SurfaceMesh | null = null;
+  let frill: Mesh<BufferGeometry, Material> | null = null, frillDepth: Mesh | null = null;
   if (plan.frills.length > 0) {
-    frill = surfaceMesh(frillGeometry(plan.frills), curled ? (materials.crest ??= frillMaterial('curler')) : materials.frill);
+    frill = new Mesh(frillGeometry(plan.frills), curled ? (materials.crest ??= frillMaterial('curler')) : materials.frill);
     frill.frustumCulled = false;
     castSolid(frill);
     frill.receiveShadow = true;
     frill.onBeforeRender = farSheetsFirst(frill) as typeof frill.onBeforeRender;
     space.add(frill);
-    frillDepth = surfaceMesh(frill.geometry, (materials.veilDepth ??= veilDepth()));
+    frillDepth = new Mesh(frill.geometry, (materials.veilDepth ??= veilDepth()));
     frillDepth.frustumCulled = false;
     frillDepth.renderOrder = 1;
     space.add(frillDepth);
@@ -292,8 +278,8 @@ export function buildCreature(genome: Genome): Creature {
    */
   const fit = (mesh: Mesh) => {
     const { required, full, roundLimit } = mesh.userData;
-    mesh.count = Math.max(1, required + Math.round((full - required) * share));
-    const g = mesh.userData.geometries as { full: BufferGeometry; light: BufferGeometry };
+    const g = mesh.userData.geometries as { full: InstancedBufferGeometry; light: InstancedBufferGeometry };
+    g.full.instanceCount = g.light.instanceCount = Math.max(1, required + Math.round((full - required) * share));
     const px = (mesh.userData.radius as number) / Math.max(sway.pixel.value, 1e-9);
     const limit = roundLimit || (share >= 0.9 ? 0 : 7);
     mesh.userData.close = px > limit - (mesh.userData.close ? 2 : 0);
@@ -355,15 +341,9 @@ export function buildCreature(genome: Genome): Creature {
       for (const mesh of meshes) fit(mesh);
     },
     dispose() {
-      releaseSurface(body);
-      if (frill) releaseSurface(frill);
-      if (frillDepth) releaseSurface(frillDepth);
-      for (const mesh of meshes) {
-        const g = mesh.userData.geometries as { full: BufferGeometry; light: BufferGeometry };
-        g.full.dispose();
-        g.light.dispose();
-        mesh.dispose();
-      }
+      // The coarse and the fine shape of an organ stand in for each other: both go.
+      for (const mesh of meshes) for (const shape of Object.values(mesh.userData.geometries as Record<string, BufferGeometry>)) shape.dispose();
+      retire([body, frill, frillDepth, ...meshes].filter((o): o is Mesh => !!o), genome.habitat.kind);
     },
   };
 }

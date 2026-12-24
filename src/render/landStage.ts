@@ -33,6 +33,8 @@ let ground: Ground | null = null;
 let moss: Moss | null = null;
 let mossShare = 1;
 const fogRange = { near: uniform(10), far: uniform(40) };
+// Places differ by uniforms only. A new node per specimen would have every shader of the land written again.
+let air: { backdrop: N; haze: N } | null = null;
 let reach = 2.2;
 
 /**
@@ -101,10 +103,11 @@ export function enterLand(palette: Palette, radius: number, lowest: number, surf
   reach = radius;
   lensUniforms.inverseLandRadius.value = 1 / Math.max(.01, radius);
   const r = rig();
+  air ??= { backdrop: landBackdropNode(), haze: (fog as N)(landBackdropNode(5), (rangeFogFactor as N)(fogRange.near, fogRange.far)) };
   setStudio({ ...palette, night: false });
   setHabitat('terrestrial', {
     rig: { keyFrom: r.keyFrom, keyDistance: r.keyDistance, keySize: r.keySize, keyLight: r.keyLight, backFrom: r.backFrom, backLight: r.backLight, environment: r.environment, keySoft: 1.4, backSoft: 1.2, keyAngle: 1.15 },
-    backdrop: landBackdropNode(),
+    backdrop: air.backdrop,
     // Room on the ground for the long shadow of a low sun.
     cover: 2.1,
   });
@@ -114,7 +117,7 @@ export function enterLand(palette: Palette, radius: number, lowest: number, surf
   const dry = surface === 'crust' || surface === 'sand';
   const night = rigName === 'N' || rigName === 'C';
   setLandBackdrop({ ...r, ...own?.backdrop }, dry, night, own?.view ?? LAND_VIEW, seed, own?.foliage);
-  scene.fogNode = (fog as N)(landBackdropNode(5), (rangeFogFactor as N)(fogRange.near, fogRange.far));
+  scene.fogNode = air.haze;
 
   // The ground cover's look follows the floor: dry desert on crust and sand, forest moss elsewhere.
   setSoilLook(dry ? 'desert' : 'moss', own?.soil);

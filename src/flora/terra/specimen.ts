@@ -10,6 +10,7 @@ import { LAND_RIGS } from '../../render/land';
 import { LAND_TURN, cushions } from '../../render/terrain';
 import { buildCarpet, type CarpetOptions, type Laid, type Root } from '../carpet';
 import { cutout } from '../../render/cutout';
+import { retire } from '../../render/keep';
 import { slime } from '../../render/shelter';
 import { castSolid } from '../../render/solid';
 import { flora } from '../materials';
@@ -199,14 +200,8 @@ export function buildSpecimen(genome: Genome, family: LandFamily, builder: Build
       });
     },
     dispose() {
-      geometry.dispose();
       // The renderer lets go of a mesh only when told: its arrays are megabytes.
-      mesh.dispose();
-      set?.geometry.dispose();
-      set?.dispose();
-      for (const part of carpet.parts) { part.mesh.geometry.dispose(); part.mesh.dispose(); }
-      carpet.soil?.geometry.dispose();
-      carpet.soil?.dispose();
+      retire([mesh, set, carpet.soil, ...carpet.parts.map((p) => p.mesh)].filter((o): o is Mesh => !!o));
     },
   };
 }

@@ -2,6 +2,7 @@ import { BufferAttribute, Mesh, MeshPhysicalNodeMaterial, PlaneGeometry } from '
 import { attribute, cameraViewMatrix, float, mix, mx_fractal_noise_float, normalize, normalWorldGeometry, positionLocal, positionWorld, smoothstep, vec3, vec4 } from 'three/tsl';
 import type { N } from '../tsl';
 import { mossZone, soil, zoned } from './soil';
+import { retire } from './keep';
 import { castSolid } from './solid';
 import { planted, shelter, slime, trodden } from './shelter';
 import { floorColour, floorRelief, pile, type Floor } from './floor';
@@ -123,6 +124,18 @@ export function buildGround(surface: Surface, radius: number, key: number, relie
   geometry.setAttribute('grown', new BufferAttribute(grown, 1));
   geometry.computeVertexNormals();
 
+  const mesh = new Mesh(geometry, (materials[floor] ??= groundMaterial(floor)));
+  mesh.receiveShadow = true;
+  // The desert floor's swells and clods shade each other under the low sun.
+  if (surface === 'crust') castSolid(mesh);
+  mesh.name = 'ground';
+  return { mesh, surface, dispose() { retire([mesh]); } };
+}
+
+/** One material per floor: a place differs by uniforms and relief only. */
+const materials: Partial<Record<Floor, MeshPhysicalNodeMaterial>> = {};
+
+function groundMaterial(floor: Floor): MeshPhysicalNodeMaterial {
   const material = new MeshPhysicalNodeMaterial();
   // A floor is a tangle of tiny facets: no sheet of light at grazing angles. A plain plane kept a
   // full Fresnel sheen there and drew a pale grey band behind the subject.
@@ -151,15 +164,5 @@ export function buildGround(surface: Surface, radius: number, key: number, relie
   material.roughnessNode = mix(mix(float(0.92), float(0.5), damp.mul(float(1).sub(film))), float(0.22), wake);
   // The sky the subject's body hides from the ground.
   material.aoNode = shelter(positionWorld);
-
-  const mesh = new Mesh(geometry, material);
-  mesh.receiveShadow = true;
-  // The desert floor's swells and clods shade each other under the low sun.
-  if (surface === 'crust') castSolid(mesh);
-  mesh.name = 'ground';
-  return {
-    mesh,
-    surface,
-    dispose() { geometry.dispose(); material.dispose(); },
-  };
+  return material;
 }

@@ -12,6 +12,7 @@ import type { Creature } from '../creature/creature';
 import { oklch, type Palette } from '../creature/palette';
 import type { Surface } from '../render/ground';
 import { LAND_RIGS, type LandRig } from '../render/land';
+import { retire } from '../render/keep';
 import type { SoilColours } from '../render/soil';
 import { castSolid } from '../render/solid';
 import forestPlate from './plates/forest.jpg';
@@ -1212,16 +1213,7 @@ export function buildGarden(genome: Genome, family: FloraFamily): Creature {
       });
     },
     dispose() {
-      for (const mesh of meshes) {
-        mesh.geometry.dispose();
-        mesh.dispose();
-      }
-      for (const p of parts) {
-        for (const mesh of [p.mesh, ...(p.extra ?? [])]) {
-          mesh.geometry.dispose();
-          mesh.dispose();
-        }
-      }
+      retire([...meshes, ...parts.flatMap((p) => [p.mesh, ...(p.extra ?? [])])]);
     },
   };
 }

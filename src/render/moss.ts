@@ -3,6 +3,7 @@ import { float, mx_noise_float, positionGeometry, vec3 } from 'three/tsl';
 import { buildCarpet, type CarpetOptions } from '../flora/carpet';
 import { flora } from '../flora/materials';
 import { oklch } from '../creature/palette';
+import { retire } from './keep';
 import { unitAt } from '../genome/hash';
 import type { N } from '../tsl';
 
@@ -109,12 +110,7 @@ export function growMoss(seed: number, scale: number, footRadius: number): Moss 
       meshes.forEach((x, i) => { x.count = Math.max(0, Math.round(counts[i] * share)); });
     },
     dispose() {
-      for (const x of meshes) {
-        x.geometry.dispose();
-        x.dispose();
-      }
-      carpet.soil?.geometry.dispose();
-      carpet.soil?.dispose();
+      retire(carpet.soil ? [...meshes, carpet.soil] : meshes);
     },
   };
 }
