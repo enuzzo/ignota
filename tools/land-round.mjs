@@ -26,8 +26,10 @@ const executablePath = [chromium.executablePath(), ...(existsSync(cache) ? readd
 
 const LOCK = '/tmp/ignota-bench.lock';
 let held = false, since = 0;
-const take = async () => { while (!held) { try { mkdirSync(LOCK); held = true; since = Date.now(); } catch { await new Promise((r) => setTimeout(r, 1)); } } };
-const release = () => { if (held) rmdirSync(LOCK); held = false; };
+// Whoever has just given it back lets the others try first.
+let freed = 0;
+const take = async () => { while (!held) { try { if (Date.now() - freed < 150) throw 0; mkdirSync(LOCK); held = true; since = Date.now(); } catch { await new Promise((r) => setTimeout(r, 5)); } } };
+const release = () => { if (held) { rmdirSync(LOCK); freed = Date.now(); } held = false; };
 process.on('exit', release);
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => process.exit(1));
 
