@@ -1,7 +1,10 @@
 import { BufferAttribute, Mesh, MeshPhysicalNodeMaterial, PlaneGeometry } from 'three/webgpu';
-import { abs, attribute, cameraPosition, cameraViewMatrix, dot, float, length, max, mix, mx_fractal_noise_float, normalize, normalWorldGeometry, positionGeometry, positionLocal, positionWorld, smoothstep, step, varying, vec3, vec4 } from 'three/tsl';
+import { abs, attribute, cameraPosition, cameraViewMatrix, dot, float, length, max, mix, mx_fractal_noise_float, normalize, normalWorldGeometry, positionGeometry, positionLocal, positionWorld, smoothstep, step, uv, varying, vec3, vec4 } from 'three/tsl';
+import { SLICE, type Slices } from '../slices';
 import type { N } from '../tsl';
 import { mossZone, soil, zoned } from './soil';
+import { retire } from './keep';
+import { castSolid } from './solid';
 import { planted, shelter, slime, trodden } from './shelter';
 import { floorColour, floorRelief, pile, type Floor } from './floor';
 import { crustRelief, cushion, cushionRise, cushions, onCarpet } from './terrain';
@@ -96,7 +99,7 @@ export interface Ground {
  * middle. Its rim on the lens's side slides out until it passes under the lens: a tall window frames a long
  * animal from beyond seven reaches, and showed the air under the edge of the world.
  */
-export function buildGround(surface: Surface, radius: number, key: number, reliefScale = 1): Ground {
+export function* raiseGround(surface: Surface, radius: number, key: number, reliefScale = 1): Slices<Ground> {
   const { floor } = LOOKS[surface];
   // The desert floor carries clods a few hundredths across: a finer grid, packed harder to the middle.
   const rows = surface === 'crust' ? 360 : 220;
@@ -107,6 +110,7 @@ export function buildGround(surface: Surface, radius: number, key: number, relie
   // The cushions grow where the carpet put them.
   const grown = new Float32Array(pos.count);
   for (let i = 0; i < pos.count; i++) {
+    if (i % SLICE === SLICE - 1) yield;
     // Pull the grid towards the middle (x |x|^0.6 style warp keeps the edge where it was).
     const u = pos.getX(i) / radius, v = pos.getZ(i) / radius;
     const wu = Math.sign(u) * Math.pow(Math.abs(u), warp), wv = Math.sign(v) * Math.pow(Math.abs(v), warp);
@@ -121,12 +125,26 @@ export function buildGround(surface: Surface, radius: number, key: number, relie
     pos.setXYZ(i, x, y, z);
   }
   geometry.setAttribute('grown', new BufferAttribute(grown, 1));
+  yield;
   geometry.computeVertexNormals();
 
+  const mesh = new Mesh(geometry, (materials[floor] ??= groundMaterial(floor)));
+  mesh.receiveShadow = true;
+  // The desert floor's swells and clods shade each other under the low sun.
+  if (surface === 'crust') castSolid(mesh);
+  mesh.name = 'ground';
+  return { mesh, surface, dispose() { retire([mesh]); } };
+}
+
+/** One material per floor: a place differs by uniforms and relief only. */
+const materials: Partial<Record<Floor, MeshPhysicalNodeMaterial>> = {};
+
+function groundMaterial(floor: Floor): MeshPhysicalNodeMaterial {
   const material = new MeshPhysicalNodeMaterial();
   const flat = (positionGeometry as N).xz, eye = (cameraPosition as N).xz, off = length(eye), side = dot(flat, eye).div(max(length(flat).mul(off), 1e-4));
-  const rim = step(radius * 0.9999, max(abs(flat.x), abs(flat.y)));
-  const slid: N = rim.mul(smoothstep(0, 0.6, side)), out: N = float(1).add(slid.mul(off).div(radius));
+  // Whatever its radius: one material serves every bed of this floor.
+  const edge = max(abs(flat.x), abs(flat.y)), sheet = abs((uv() as N).sub(0.5)) as N, rim = step(0.4999, max(sheet.x, sheet.y));
+  const slid: N = rim.mul(smoothstep(0, 0.6, side)), out: N = float(1).add(slid.mul(off).div(max(edge, 1e-4)));
   material.positionNode = (vec3 as N)(flat.x.mul(out), (positionLocal as N).y, flat.y.mul(out));
   // A floor is a tangle of tiny facets: no sheet of light at grazing angles. A plain plane kept a
   // full Fresnel sheen there and drew a pale grey band behind the subject.
@@ -156,15 +174,5 @@ export function buildGround(surface: Surface, radius: number, key: number, relie
   material.roughnessNode = mix(mix(float(0.92), float(0.5), damp.mul(float(1).sub(film))), float(0.22), wake);
   // The sky the subject's body hides from the ground.
   material.aoNode = shelter(positionWorld);
-
-  const mesh = new Mesh(geometry, material);
-  mesh.receiveShadow = true;
-  // The desert floor's swells and clods shade each other under the low sun.
-  mesh.castShadow = surface === 'crust';
-  mesh.name = 'ground';
-  return {
-    mesh,
-    surface,
-    dispose() { geometry.dispose(); material.dispose(); },
-  };
+  return material;
 }

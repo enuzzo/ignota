@@ -132,6 +132,18 @@ export function initUi(actions: Actions, waters: Record<string, string>) {
   const dice = $('new');
   dice.innerHTML = glyph('dice') + '<span>' + tr('Surprise me', 'Sorprendimi') + '</span>';
   dice.title = tr('Another creature (Space)', 'Un\u2019altra creatura (Spazio)');
+  // Whoever is on the screen lives on while the next one is made (main.ts `change`): the die rolls and the button fills.
+  let patience = 0;
+  window.addEventListener('coming', (e) => {
+    const share = (e as CustomEvent<number>).detail;
+    dice.style.setProperty('--share', String(share));
+    if (!share) { clearTimeout(patience); patience = window.setTimeout(() => dice.setAttribute('aria-busy', 'true'), 120); }
+  });
+  window.addEventListener('arrived', () => {
+    clearTimeout(patience);
+    dice.removeAttribute('aria-busy');
+    dice.style.removeProperty('--share');
+  });
 
   // The waters.
   const swatches = section(panel, 'swatches', tr('Background', 'Sfondo'));

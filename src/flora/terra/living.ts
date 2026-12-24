@@ -8,6 +8,7 @@ import type { N } from '../../tsl';
 import { down } from './lane';
 import { tissueTexture } from './tissue';
 import { BRISTLE, HAIR } from './weave';
+import { shared } from '../../creature/wardrobe';
 
 // The whole graph is untyped (see tsl.ts): one cast here instead of one per node.
 const {
@@ -23,7 +24,7 @@ const {
  */
 export const MAX_BONES = 200;
 
-export const living = {
+export const living = shared({
   time: uniform(0),
   /** Size of the specimen: the touch runs over it in about half a second. */
   reach: uniform(2),
@@ -34,10 +35,10 @@ export const living = {
   floor: uniform(new Color('#2a3018')),
   /** Where the sun stands, seen from the specimen (group space). */
   sun: uniform(new Vector3(-1, 1, -0.4).normalize()),
-};
+});
 
 /** Rows of the bones' 3 x 4 matrices (animals). */
-export const boneRows: Vector4[] = Array.from({ length: MAX_BONES * 3 }, (_, i) => new Vector4(i % 3 === 0 ? 1 : 0, i % 3 === 1 ? 1 : 0, i % 3 === 2 ? 1 : 0, 0));
+export const boneRows: Vector4[] = shared(Array.from({ length: MAX_BONES * 3 }, (_, i) => new Vector4(i % 3 === 0 ? 1 : 0, i % 3 === 1 ? 1 : 0, i % 3 === 2 ? 1 : 0, 0)));
 
 /** What a woven mesh is: a plant, an animal on its bones, or the things laid round an animal. */
 export type Kind = 'plant' | 'animal' | 'set';

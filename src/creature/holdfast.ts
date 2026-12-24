@@ -2,6 +2,7 @@ import { Matrix4, Quaternion, Vector3, type InterleavedBufferAttribute, type Mes
 import type { Genome } from '../genome/genome';
 import { unitAt } from '../genome/hash';
 import type { Place, ShapeOrder } from '../render/reefShape';
+import { SLICE, type Slices } from '../slices';
 import { creatureKey } from './coat';
 import type { Creature } from './creature';
 import type { Habit } from './plans/reef';
@@ -76,7 +77,7 @@ function stand(from: Vector3, to: Vector3, front: Vector3, face: Vector3): Quate
 const floor = (lean: number, yaw: number) => V(Math.sin(lean) * Math.sin(yaw), Math.cos(lean), Math.sin(lean) * Math.cos(yaw));
 
 /** Sets an anchored animal down: its pose, the middle of its picture, the ground it asks for. Null for one that swims or drifts. */
-export function settle(genome: Genome, creature: Creature): Hold | null {
+export function* settle(genome: Genome, creature: Creature): Slices<Hold | null> {
   const life = LIVES[creature.family ?? ''];
   if (!life) return null;
   const key = creatureKey(genome), U = (i: number) => unitAt(key, 0x401d, i), habit = creature.parts?.[0].habit as Habit | undefined;
@@ -86,7 +87,7 @@ export function settle(genome: Genome, creature: Creature): Hold | null {
   // What may be read: the stone at every vertex, the animal at every third (an animal has a hundred thousand and
   // more, and this happens between two frames), and nothing of the small life on the stone, which the rock may cover.
   const runs: { from: number; to: number; step: number; stone: boolean }[] = [];
-  let first = 0;
+  let first = 0, read = 0;
   for (const part of creature.parts ?? []) {
     const n = (part.rows + 1) * (part.sides + 1), stone = data[(first + (n >> 1)) * stride + 25] < -0.5;
     if (!part.lodger) runs.push({ from: first, to: Math.min(first + n, count), step: stone ? 1 : 3, stone });
@@ -119,6 +120,7 @@ export function settle(genome: Genome, creature: Creature): Hold | null {
   let half = 0;
   for (const { from, to, step, stone } of runs) for (let i = from, k = 0; i < to; i += step, k++) {
     const o = i * stride, a = data[o] - base.x, b = data[o + 1] - base.y, c = data[o + 2] - base.z, u = Math.abs(a * x.x + b * x.y + c * x.z), v = Math.abs(a * z.x + b * z.y + c * z.z);
+    if (++read % SLICE === 0) yield;
     if (k % 7 === 0) (stone ? heights : feet).push(a * axis.x + b * axis.y + c * axis.z);
     if (u > half) half = u;
     if (v > half) half = v;
@@ -140,6 +142,7 @@ export function settle(genome: Genome, creature: Creature): Hold | null {
   for (const { from, to, step, stone } of runs) for (let i = from; i < to; i += step) {
     const o = i * stride, a = data[o] - at.x, b = data[o + 1] - at.y, c = data[o + 2] - at.z;
     const u = Math.floor((a * x.x + b * x.y + c * x.z) * cell + mid), v = Math.floor((a * z.x + b * z.y + c * z.z) * cell + mid);
+    if (++read % SLICE === 0) yield;
     if (u < 0 || v < 0 || u >= N || v >= N) continue;
     const h = a * axis.x + b * axis.y + c * axis.z, k = v * N + u;
     if (stone) {
@@ -161,12 +164,14 @@ export function settle(genome: Genome, creature: Creature): Hold | null {
   const ways = Array.from({ length: 8 }, (_, i) => V(Math.cos(i * 0.785), Math.sin(i * 0.785), 0).applyQuaternion(back)), most = ways.map(() => -Infinity), tip = ways.map(() => -1);
   for (const { from, to, stone } of runs) if (!stone) for (let i = from; i < to; i += 9) {
     const o = i * stride, a = data[o], b = data[o + 1], c = data[o + 2];
+    if (++read % SLICE === 0) yield;
     if ((a - at.x) * axis.x + (b - at.y) * axis.y + (c - at.z) * axis.z < 0) continue;
     for (let k = 0; k < 8; k++) { const w = ways[k], d = a * w.x + b * w.y + c * w.z; if (d > most[k]) { most[k] = d; tip[k] = o; } }
   }
   for (const o of tip) if (o >= 0) kept.push(V(0, 0, 0).fromArray(data, o));
   for (let i = 0; i < 8; i++) kept.push(at.clone().addScaledVector(x, Math.cos(i * 0.785) * foot * 0.7).addScaledVector(z, Math.sin(i * 0.785) * foot * 0.7).addScaledVector(axis, -0.02 * s));
-  // Centred in the world, not in the animal: it does not turn any more.
+  yield;
+  // Centred in the world, not in the animal: it does not turn any more. From here on the animal is changed.
   const box = { min: V(9e9, 9e9, 9e9), max: V(-9e9, -9e9, -9e9) };
   for (const q of kept) { p.copy(q).applyQuaternion(pose); box.min.min(p); box.max.max(p); }
   const centre = box.min.clone().add(box.max).multiplyScalar(0.5).applyQuaternion(back), shift = middle.clone().sub(centre);

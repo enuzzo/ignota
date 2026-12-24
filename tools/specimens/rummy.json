@@ -1,4 +1,5 @@
-{"mute": 0.4,
+{"mouth": [[1501, 530], [1461, 561]], "lips": [21, 21], "nostril": [1465, 499],
+"mute": 0.4,
 "veil": 0.2,
 "image": "rummy-1",
 "key": "green",

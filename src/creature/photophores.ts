@@ -2,6 +2,7 @@ import { Color } from 'three/webgpu';
 import { dot, exp, floor, fract, length, max, min, smoothstep, step, uniform, vec3 } from 'three/tsl';
 import { oklch } from './palette';
 import type { N } from '../tsl';
+import { shared } from './wardrobe';
 
 /**
  * Photophores: the fine bright points that stud the skin and veils of deep-water animals
@@ -16,7 +17,7 @@ import type { N } from '../tsl';
  * the scatter of sizes a real field of photophores has. A point smaller than a pixel grows to the
  * pixel and dims by the same area, so a far animal shows a soft glitter, never a flicker.
  */
-export const photo = {
+export const photo = shared({
   /** Share of lattice cells holding a point: 0 for an animal without them. */
   amount: uniform(0),
   /** Cell size, world units: set per creature from its size. */
@@ -24,17 +25,16 @@ export const photo = {
   /** Light of a point at its core, linear, unclamped. */
   power: uniform(3),
   tint: uniform(new Color(1, 1, 1)),
-};
+});
 
 /** Units of the gene above this carry no photophores: about two animals in five have none. */
 const NONE = 0.4;
-let reach = 2;
-let share = 0;
+const own = shared({ reach: 2, share: 0 });
 
 function apply() {
   // About 2 percent of the animal per cell: a few hundred points over a body.
-  photo.cell.value = reach * 0.02;
-  photo.amount.value = share;
+  photo.cell.value = own.reach * 0.02;
+  photo.amount.value = own.share;
 }
 
 /**
@@ -42,7 +42,7 @@ function apply() {
  * brightest thing on the animal; in pale water they read as pale points, lit a little.
  */
 export function setPhotophores(stars: number, night: boolean, tip: Color) {
-  share = stars < NONE ? 0 : 0.4 + 0.5 * ((stars - NONE) / (1 - NONE));
+  own.share = stars < NONE ? 0 : 0.4 + 0.5 * ((stars - NONE) / (1 - NONE));
   photo.power.value = night ? 2.8 + stars * 1.6 : 1;
   // Pale gold-white, as in lanternfish and the references, leaning two fifths of the way to the accent.
   const white = oklch(0.96, 0.045, 88);
@@ -51,7 +51,7 @@ export function setPhotophores(stars: number, night: boolean, tip: Color) {
 }
 
 export function setPhotoReach(r: number) {
-  reach = r;
+  own.reach = r;
   apply();
 }
 

@@ -10,6 +10,7 @@
  * sees past the rock and past the animal, and how much of the key.
  */
 import { coverAt, type Cover, type Crust } from '../creature/plans/stonecover';
+import type { Slices } from '../slices';
 
 export type Place = 'crest' | 'rubble' | 'sand' | 'wall' | 'roof';
 
@@ -153,7 +154,7 @@ export function heightAt(H: Float32Array, { sides, rings, first, near }: Shape['
   return H[1 + Math.min(i, rings - 1) * sides + j];
 }
 
-export function shapePlace(o: ShapeOrder): Shape {
+export function* shapePlace(o: ShapeOrder): Slices<Shape> {
   const start = performance.now(), { place, key, s, n, half, foot, sides } = o, soft = place === 'sand', loose = soft || place === 'rubble', R = 2.2 * s;
   const U = (i: number) => dice(i, 7, 3, key), { crust } = o;
   // ----- what stands there -----
@@ -239,7 +240,7 @@ export function shapePlace(o: ShapeOrder): Shape {
   const H = new Float32Array(count), silt = new Float32Array(count), id = new Float32Array(count), crack = new Float32Array(count), joint = new Float32Array(count), cos = new Float32Array(sides), sin = new Float32Array(sides), rad = new Float32Array(rings);
   for (let j = 0; j < sides; j++) { cos[j] = Math.cos(j * step); sin[j] = Math.sin(j * step); }
   const keep = (k: number) => { H[k] = skin.h; silt[k] = skin.silt; id[k] = skin.id; crack[k] = skin.crack; joint[k] = skin.joint; };
-  for (let i = 0; i < rings; i++) { rad[i] = i <= near1 ? first * Math.exp(i * step) : turnAt * Math.exp((i - near1) * step * wide1); for (let j = 0; j < sides; j++) { height(rad[i] * cos[j], rad[i] * sin[j]); keep(1 + i * sides + j); } }
+  for (let i = 0; i < rings; i++) { if (i % 6 === 0) yield; rad[i] = i <= near1 ? first * Math.exp(i * step) : turnAt * Math.exp((i - near1) * step * wide1); for (let j = 0; j < sides; j++) { height(rad[i] * cos[j], rad[i] * sin[j]); keep(1 + i * sides + j); } }
   height(0, 0); keep(0);
   const grid = { sides, rings, first, near: near1 }, at = (u: number, v: number) => heightAt(H, grid, u, v);
   // ----- light -----
@@ -253,6 +254,7 @@ export function shapePlace(o: ShapeOrder): Shape {
   const ao = new Float32Array(count), lit = new Float32Array(count), [lx, ly, lz] = o.light, flat = Math.hypot(lx, lz) || 1e-3, climb = Math.max(ly, 0.15) / flat, dx = lx / flat, dz = lz / flat;
   const reach = [0.07 * s, 0.2 * s, 0.55 * s], looks = 6;
   for (let i = 0; i < rings; i++) {
+    if (i % 4 === 0) yield;
     const r = rad[i];
     // Far rings are wider than the short looks.
     const from = step * r;
@@ -302,6 +304,7 @@ export function shapePlace(o: ShapeOrder): Shape {
   // ----- what covers it: the crusts of the stone the animal came with, carried on where they were painted -----
   const hue = U(30), look: Cover = { mark: 0, tip: 0, deep: 0, pale: 0, hollow: 0 }, q = o.into, plates = new Float32Array(count);
   for (let k = 0; k < count; k++) {
+    if (k % (4 * sides) === 0) yield;
     const x = position[k * 3], y = position[k * 3 + 1], z = position[k * 3 + 2], up = normal[k * 3 + 1], ring = k ? Math.floor((k - 1) / sides) : 0, r = rad[ring], j = (k - 1) % sides;
     const f = (w: number, i: number) => noise3((x - o.o[0]) * w, (y - o.o[1]) * w, (z - o.o[2]) * w, key + 40 + i);
     coverAt(crust, q[0] * x + q[1] * y + q[2] * z + q[9], q[3] * x + q[4] * y + q[5] * z + q[10], q[6] * x + q[7] * y + q[8] * z + q[11], up, 0.5, 0.5, Math.max(step * r, 0.012 * s), look);

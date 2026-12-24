@@ -1,4 +1,5 @@
-{"mute": 0.2,
+{"mouth": [[1478, 351], [1456, 381]], "lips": [21, 24],
+"mute": 0.2,
 "veil": 0.2,
 "image": "hatchet-1",
 "key": "green",

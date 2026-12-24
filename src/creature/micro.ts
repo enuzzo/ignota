@@ -1,6 +1,7 @@
 import { Fn, If, dot, float, floor, fract, max, modelViewMatrix, normalView, normalize, smoothstep, uniform, vec3, vec4 } from 'three/tsl';
 import type { N } from '../tsl';
 import { cells } from './cells';
+import { shared } from './wardrobe';
 
 /**
  * Micro-relief: the fine surface of living tissue seen through a macro lens. Tubercles and soft
@@ -16,7 +17,7 @@ import { cells } from './cells';
  * Low skips relief. Medium gains the pore layer on approach. High can also
  * resolve a finer grain. Cull each band by its local pixel footprint.
  */
-export const micro = {
+export const micro = shared({
   /** What the tier affords: 1 two octaves and pores (high), 0.5 one octave (medium), 0 none (low). */
   detail: uniform(1),
   close: uniform(0),
@@ -28,7 +29,7 @@ export const micro = {
   depth: uniform(0.35),
   /** Share of the skin taken by pores, 0..1. */
   pores: uniform(0.5),
-};
+});
 
 /** Tier to detail: the density each tier draws (1, 0.7, 0.42) tells them apart. */
 export function setDetail(density: number) {
@@ -36,7 +37,7 @@ export function setDetail(density: number) {
   cells.on.value = density > 0.55 ? 1 : 0;
 }
 
-const genes = { reach: 2, grain: 0.5, speck: 0.5, warp: 0.5, glass: false };
+const genes = shared({ reach: 2, grain: 0.5, speck: 0.5, warp: 0.5, glass: false });
 function apply() {
   // Features about 1.1 to 2 percent of the reach, finer for a fine-grained livery; glassy animals
   // are almost smooth.

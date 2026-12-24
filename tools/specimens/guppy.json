@@ -1,4 +1,5 @@
-{"veil": 0.2,
+{"mouth": [[1491, 457], [1470, 474]], "lips": [12, 16], "nostril": [1455, 449],
+"veil": 0.2,
 "gap": 10,
 "opaque": true,
 "image": "guppy-2",

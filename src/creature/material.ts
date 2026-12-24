@@ -12,12 +12,13 @@ import { box as softBox, underwater, water } from '../render/water';
 import type { PatternGene } from '../genome/genome';
 import type { Palette } from './palette';
 import type { N } from '../tsl';
+import { shared } from './wardrobe';
 
 /**
  * Flesh: a wet, translucent material. The body and coat materials share
  * colours and patterns through uniforms, independent of the seed.
  */
-export const look = {
+export const look = shared({
   skin: uniform(new Color()),
   mark: uniform(new Color()),
   tip: uniform(new Color()),
@@ -41,7 +42,7 @@ export const look = {
    */
   clear: uniform(0),
   water: uniform(new Color()),
-};
+});
 
 /** A plan's clear tissue (plans.ts Plan.clear) over the backdrop's colour: set per creature. */
 export function setClear(clear: number, water: Color) {

@@ -1,6 +1,7 @@
 import { BufferAttribute, BufferGeometry, InterleavedBuffer, InterleavedBufferAttribute, Mesh, Vector3 } from 'three/webgpu';
 import { unitAt } from '../genome/hash';
-import { skinPart, tissueMesh } from './anatomy';
+import type { Slices } from '../slices';
+import { meshTissue, skinPart } from './anatomy';
 import type { Creature } from './creature';
 import type { Hold } from './holdfast';
 import { Body, newPaint, newSample, type Part } from './parts';
@@ -32,10 +33,8 @@ function joined(pieces: BufferGeometry[]): BufferGeometry {
   return out;
 }
 
-/** One piece of the foot is drawn between two pauses: the animal is on the screen meanwhile and must not stop. */
-const breathe = () => new Promise<void>((go) => setTimeout(go, 0));
-
-export async function grip(hold: Hold, creature: Creature, ground: (u: number, v: number) => number): Promise<Mesh | null> {
+/** One piece of the foot is drawn between two pauses: an animal is on the screen meanwhile and must not stop. */
+export function* grip(hold: Hold, creature: Creature, ground: (u: number, v: number) => number): Slices<Mesh | null> {
   const parts = creature.parts ?? [], family = creature.family ?? '', { order } = hold, back = hold.pose.clone().invert(), key = order.key;
   const out: (() => Part)[] = [], U = (i: number, j = 0) => unitAt(key, 0x4019 + i, j);
   const X = new Vector3().fromArray(order.x), Y = new Vector3().fromArray(order.y), Z = new Vector3().fromArray(order.z);
@@ -118,11 +117,11 @@ export async function grip(hold: Hold, creature: Creature, ground: (u: number, v
   if (!out.length) return null;
   const pieces: BufferGeometry[] = [];
   for (const make of out) {
-    await breathe();
+    yield;
     const part = make(), site = part.site!;
     part.site = (u, a, q) => { site(u, a, q); q.f = 0; q.g = 1; };
     part.ownG = true;
-    pieces.push(tissueMesh(new Body([part], { origin: new Vector3(), dir: new Vector3(0, 1, 0), length: 1 })));
+    pieces.push(yield* meshTissue(new Body([part], { origin: new Vector3(), dir: new Vector3(0, 1, 0), length: 1 })));
   }
   const geometry = joined(pieces);
   geometry.setAttribute('shade', new BufferAttribute(new Float32Array(geometry.getAttribute('position').count).fill(0.8), 1));

@@ -2,6 +2,7 @@ import { Vector4 } from 'three/webgpu';
 import { float, sin, uniform, vec3 } from 'three/tsl';
 import { drawFor } from '../genome/hash';
 import type { N } from '../tsl';
+import { shared } from '../creature/wardrobe';
 
 /**
  * The ambient wave field: the water (or air) the creature lives in. A handful of long
@@ -52,8 +53,8 @@ export function drawWaves(fieldSeed: number, size: number): Wave[] {
 }
 
 /** Uniforms holding the current creature's waves: (k.xyz, rate) and (axis.xyz, phase). */
-const waveK = Array.from({ length: WAVE_COUNT }, () => uniform(new Vector4()));
-const waveA = Array.from({ length: WAVE_COUNT }, () => uniform(new Vector4()));
+const waveK = shared(Array.from({ length: WAVE_COUNT }, () => uniform(new Vector4())));
+const waveA = shared(Array.from({ length: WAVE_COUNT }, () => uniform(new Vector4())));
 
 export function setWaves(waves: Wave[]) {
   waves.forEach((w, i) => {

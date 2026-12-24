@@ -1,4 +1,5 @@
-{"image": "bartlett-2",
+{"spur": 8, "mouth": [[1475, 511], [1440, 531]], "lips": [13, 16], "nostril": [1441, 488],
+"image": "bartlett-2",
 "key": "green",
 "opaque": true,
 "web": [1.08, 0.9, 1.04],

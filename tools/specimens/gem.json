@@ -1,4 +1,5 @@
-{"image": "gem-2",
+{"mouth": [[1477, 599], [1454, 599]], "lips": [12, 12],
+"image": "gem-2",
 "key": "green",
 "opaque": true,
 "web": [0.85, 0.8, 1.25],
