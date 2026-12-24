@@ -126,7 +126,7 @@ async function exercise(backend, touch) {
     const plates = dialog.locator('.print');
     assert.equal(await plates.count(), n);
     await plates.evaluateAll((cards) => Promise.all(cards.map((b) => b.querySelector('img').decode())));
-    const heading = { atlas: 'Indice naturale', screens: 'Sfondi' }[pageName];
+    const heading = { atlas: 'Natural history', screens: 'Backgrounds' }[pageName];
     assert.equal(await dialog.locator('h1').textContent(), heading);
   };
   // One action, then a new page. The marker tells it from the page being left.
