@@ -180,7 +180,8 @@ async function exercise(backend, touch) {
         if (r.left < 0 || r.top < 0 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5 || r.width < 40 || r.height < 40)
           problems.push([b.id || b.textContent, innerWidth, innerHeight, r.left, r.top, r.width, r.height]);
       }
-      const parts = groups.flatMap((g) => seen(g).map((el) => [g, box(el)]));
+      // A name that takes the whole line runs behind the buttons: there its letters are what must stay clear.
+      const parts = groups.flatMap((g) => seen(g).map((el) => [g, box(el.matches('.wide') ? el.firstElementChild : el)]));
       parts.forEach(([a, r], i) =>
         parts.slice(i + 1).forEach(([b, t]) => {
           if (r.left < t.right - 1 && t.left < r.right - 1 && r.top < t.bottom - 1 && t.top < r.bottom - 1)

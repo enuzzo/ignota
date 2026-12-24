@@ -177,6 +177,7 @@ body > .version { right: calc(var(--m) - 5px); }
 .slide { display: grid; grid-template-columns: 24px 1fr 24px 62px; gap: 10px; align-items: center; height: 44px; }
 .glass { display: grid; }
 #tuning > :is(.glass, .slide) { flex: 1 1 280px; max-width: 480px; }
+@media (min-width: 1024px) { body:not(.aquarium) #tuning > .tools { margin-left: auto; } }
 .slide input { appearance: none; width: 100%; min-width: 0; height: 44px; margin: 0; background: none; touch-action: none; cursor: pointer; }
 .slide input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--ink) 36%, var(--page)); }
 .slide input::-moz-range-track { height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--ink) 36%, var(--page)); }
@@ -262,10 +263,11 @@ body > .version { right: calc(var(--m) - 5px); }
 }
 @media (max-width: 359px) {
   .act { padding: 0 12px 0 9px; gap: 7px; font-size: 15px; }
-  #record-tabs { gap: 10px; }
-  #record [role=tab] { font-size: 14px; }
+  #record #record-tabs { gap: 12px; }
+  #record #record-tabs button { font-size: 14px; }
   .tool { padding-inline: 0; font-size: 12px; letter-spacing: -.01em; }
   .aquarium .tools { grid-auto-flow: row; grid-template-columns: repeat(4, 1fr); }
+  body:not(.aquarium):lang(it) .tools { grid-auto-flow: row; grid-template-columns: repeat(3, 1fr); }
 }
 /* A phone on its side. */
 @media (max-height: 560px) {

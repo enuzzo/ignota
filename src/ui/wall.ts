@@ -41,7 +41,7 @@ export function wall({ here, go, leave }: { here?: Item; go: (item: Item) => voi
   const phone = innerWidth < 700, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const root = document.createElement('dialog');
   root.id = 'wall';
-  root.setAttribute('aria-label', tr('All', 'Tutto'));
+  root.setAttribute('aria-label', tr('All', 'Tutti'));
   const bar = document.createElement('div'), names = document.createElement('div'), sieve = document.createElement('div'), grid = document.createElement('div');
   bar.className = 'bar';
   names.className = 'words';
@@ -108,7 +108,7 @@ export function wall({ here, go, leave }: { here?: Item; go: (item: Item) => voi
     }
     if (move && first) first.scrollIntoView({ block: world || fact ? 'center' : 'end', behavior: still ? 'auto' : 'smooth' });
   }
-  for (const [id, name] of [['', tr('All', 'Tutto')], ...Object.entries(worlds)] as [World | '', string][]) {
+  for (const [id, name] of [['', tr('All', 'Tutti')], ...Object.entries(worlds)] as [World | '', string][]) {
     const b = document.createElement('button');
     b.className = 'word';
     b.dataset.world = id;
