@@ -7,7 +7,7 @@ import { italian as it, photo, tankItem, tr } from '../ui/worlds';
 import './controls.css';
 import { label } from '../genome/genome';
 import type { Pacer, Tier } from '../render/pacer';
-import { leave, placeOf, saveTank, tankName, visit, type Place } from './catalog';
+import { leave, placeOf, saveTank, tankName, tankOf, visit, type Place } from './catalog';
 import { library } from './atlas';
 import { fishNames, type Plate } from './plates';
 import { shelf } from './shelf';
@@ -168,11 +168,11 @@ export function controls(
     b.onclick = () => applyScreen(id);
     papers.append(b);
   }
-  const compare = action('album', tr('Compare backgrounds', 'Confronta sfondi'), () => {
+  // Side by side only where the photographs are of this very tank.
+  if (!tankOf(scape)) action('album', tr('Compare backgrounds', 'Confronta sfondi'), () => {
     tune(false);
     library(url, 'screens', undefined, applyScreen);
-  }, papers);
-  compare.id = 'backdrops';
+  }, papers).id = 'backdrops';
   reflectScreen();
 
   // The lens: a slider that says where the picture is, and takes it elsewhere by the difference.
