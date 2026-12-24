@@ -1516,8 +1516,9 @@ becomes a crest or a rubble bed, a wall a wall, a roof an overhang.
   is no stone to copy, 20 the sponge, 21 the sand. Never reorder them.
 - The rock is poured round the stone an animal came with and stays under the animal, from two maps seen along the way out
   of the rock. It is one still mesh with the colours of that stone, so the two are one.
-- It is drawn in a worker, its shaders are built with `warm()`, and it rises out of the colour of the water in 0.7 s: a
-  change of creature does no more work on the main thread than the maps (2 to 40 ms on a very loaded Mac). The files
-  load with the first anchored animal.
+- It is drawn in a worker, its shaders are built with `warm()`, and it rises out of the colour of the water in 0.7 s. Two
+  things stay on the main thread: the maps (`settle`, mostly 2 to 50 ms, up to 334 ms with the Mac at a load of several
+  hundred) and the roots or tube feet (`grip`, 1 to 27 ms). To be measured again on a calm Mac before it is called cheap.
+  The files load with the first anchored animal.
 - The camera never goes into the rock: its height is limited by the plane of the place at each azimuth, and beside a wall
   or under a roof also how far round it may go.
