@@ -166,6 +166,8 @@ function show(genome: Genome, record = true) {
 }
 
 function showMacro(genome: Genome) {
+  // The touch was given to the one before: this one has not been frightened by anybody.
+  sway.tap.value.set(99, 0, 99, 0);
   creature = buildCreature(genome);
   pupil = new Pupil();
   sway.foldedIris.value = creature.family === 'umbra' ? 1 : 0;
