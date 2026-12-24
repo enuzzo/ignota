@@ -115,7 +115,7 @@ export async function pourRock(hold: Hold, creature: Creature, sides: number): P
   mesh.receiveShadow = true;
   // After the animal, which hides much of it.
   mesh.renderOrder = 0.5;
-  const feet = grip(hold, creature, (u, v) => heightAt(shape.height, shape.grid, u, v));
+  const feet = await grip(hold, creature, (u, v) => heightAt(shape.height, shape.grid, u, v));
   return { mesh, feet, spent: shape.spent, dispose: () => { geometry.dispose(); feet?.geometry.dispose(); feet?.removeFromParent(); } };
 }
 

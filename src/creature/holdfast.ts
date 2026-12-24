@@ -83,11 +83,15 @@ export function settle(genome: Genome, creature: Creature): Hold | null {
   const choice = life.on === 'stone' ? STONES[habit ?? 'boulder'] : life.on, place = choice[Math.floor(U(0) * choice.length)];
   const body = creature.space.children[0] as Mesh, { array: data, stride } = (body.geometry.getAttribute('position') as InterleavedBufferAttribute).data, count = data.length / stride;
   const p = new Vector3();
-  /** What a vertex belongs to: 0 the animal, 1 its stone, 2 small life on the stone, which the rock may cover. */
-  const kind = new Uint8Array(count);
+  // What may be read: the stone at every vertex, the animal at every third (an animal has a hundred thousand and
+  // more, and this happens between two frames), and nothing of the small life on the stone, which the rock may cover.
+  const runs: { from: number; to: number; step: number; stone: boolean }[] = [];
   let first = 0;
-  for (const part of creature.parts ?? []) { const n = (part.rows + 1) * (part.sides + 1); if (part.lodger) kind.fill(2, first, first + n); first += n; }
-  for (let i = 0; i < count; i++) if (!kind[i] && data[i * stride + 25] < -0.5) kind[i] = 1;
+  for (const part of creature.parts ?? []) {
+    const n = (part.rows + 1) * (part.sides + 1), stone = data[(first + (n >> 1)) * stride + 25] < -0.5;
+    if (!part.lodger) runs.push({ from: first, to: Math.min(first + n, count), step: stone ? 1 : 3, stone });
+    first += n;
+  }
 
   // ----- how it stands -----
   let axis = V(0, 1, 0), out = floor(place === 'sand' ? 0.17 : place === 'crest' ? 0.22 : 0.26, 0.5), pose: Quaternion, base = V(0, 0, 0), girth = 0.4, seat = 0;
@@ -113,12 +117,11 @@ export function settle(genome: Genome, creature: Creature): Hold | null {
   x.copy(across).addScaledVector(axis, -across.dot(axis)).normalize(); z.crossVectors(x, axis);
   const heights: number[] = [], feet: number[] = [];
   let half = 0;
-  for (let i = 0; i < count; i++) {
-    if (kind[i] === 2) continue;
-    p.fromArray(data, i * stride).sub(base);
-    const h = p.dot(axis);
-    if (i % 7 === 0) (kind[i] ? heights : feet).push(h);
-    half = Math.max(half, Math.abs(p.dot(x)), Math.abs(p.dot(z)));
+  for (const { from, to, step, stone } of runs) for (let i = from, k = 0; i < to; i += step, k++) {
+    const o = i * stride, a = data[o] - base.x, b = data[o + 1] - base.y, c = data[o + 2] - base.z, u = Math.abs(a * x.x + b * x.y + c * x.z), v = Math.abs(a * z.x + b * z.y + c * z.z);
+    if (k % 7 === 0) (stone ? heights : feet).push(a * axis.x + b * axis.y + c * axis.z);
+    if (u > half) half = u;
+    if (v > half) half = v;
   }
   heights.sort((a, b) => a - b); feet.sort((a, b) => a - b);
   const s = creature.reach / 2.2, owns = heights.length > 0;
@@ -133,13 +136,13 @@ export function settle(genome: Genome, creature: Creature): Hold | null {
   half = Math.min(half * 1.04, 1.7 * creature.reach);
   const stoneTop = new Float32Array(N * N).fill(NaN), under = new Float32Array(N * N).fill(NaN), buried = life.sit === 'disc' || life.sit === 'heart' ? 0.12 * s : -Infinity;
   let covered = 0;
-  for (let i = 0; i < count; i++) {
-    if (kind[i] === 2) continue;
-    p.fromArray(data, i * stride).sub(at);
-    const u = Math.floor(((p.dot(x) / half + 1) / 2) * N), v = Math.floor(((p.dot(z) / half + 1) / 2) * N), h = p.dot(axis);
+  const cell = N / (2 * half), mid = N / 2;
+  for (const { from, to, step, stone } of runs) for (let i = from; i < to; i += step) {
+    const o = i * stride, a = data[o] - at.x, b = data[o + 1] - at.y, c = data[o + 2] - at.z;
+    const u = Math.floor((a * x.x + b * x.y + c * x.z) * cell + mid), v = Math.floor((a * z.x + b * z.y + c * z.z) * cell + mid);
     if (u < 0 || v < 0 || u >= N || v >= N) continue;
-    const k = v * N + u;
-    if (kind[i]) {
+    const h = a * axis.x + b * axis.y + c * axis.z, k = v * N + u;
+    if (stone) {
       if (!(stoneTop[k] >= h)) { if (Number.isNaN(stoneTop[k])) covered++; stoneTop[k] = h; }
     } else if (h > buried && !(under[k] <= h)) under[k] = h;
   }

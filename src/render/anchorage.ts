@@ -1,5 +1,6 @@
 import type { Creature } from '../creature/creature';
 import type { Hold } from '../creature/holdfast';
+import type { Genome } from '../genome/genome';
 import { unitAt } from '../genome/hash';
 import type { Tier } from './pacer';
 import { warm } from './pipeline';
@@ -14,6 +15,11 @@ import { water } from './water';
 const SIDES: Record<Tier, number> = { high: 192, medium: 144, low: 104 };
 let now: { hold: Hold; tier: Tier } | null = null, rock: Rock | null = null, here = 0, turn = 0;
 let arrival: { value: number } | null = null;
+
+/** Who holds on and how it stands: a file of its own, asked for while the renderer starts, so that it is there for the first animal. */
+let table: typeof import('../creature/holdfast') | null = null;
+export const charted = import('../creature/holdfast').then((m) => { table = m; }, (error) => console.warn('No rock:', error));
+export const settle = (genome: Genome, creature: Creature): Hold | null => table?.settle(genome, creature) ?? null;
 
 function clear() {
   if (!rock) return;

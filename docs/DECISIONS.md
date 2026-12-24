@@ -1558,13 +1558,22 @@ becomes a crest or a rubble bed, a wall a wall, a roof an overhang.
   up (its foot vertices have `free` 0 and never moved). An urchin gives 12 % of what a drifter gave: its spines and tube
   feet still work, its shell stands.
 - No genome field is read and no body is redrawn: `node tools/builds.mjs aquatic --against` shows every seed as it was. The
-  place draws from `unitAt(creatureKey, 0x401d, field)`: 0 the kind, 1 the slope of a wall, 10 to 14 the crusts where there
-  is no stone to copy, 20 the sponge, 21 the sand. Never reorder them.
+  place draws from `unitAt(creatureKey, 0x401d, field)`: 0 the kind, 1 the slope of a wall, 10, 11, 13, 14, 15 the crusts where
+  there is no stone to copy, 20 the sponge, 21 the sand. Never reorder them.
 - The rock is poured round the stone an animal came with and stays under the animal, from two maps seen along the way out
-  of the rock. It is one still mesh with the colours of that stone, so the two are one.
+  of the rock. It climbs to that stone in one flank, and both ask one function for their cover at the same place
+  (`coverAt`, plans/stonecover.ts), so no crust stops where one passes into the other; sediment and turf lie on the joint.
+- The ground is quieter than the animal: 28 % less colour and light at the foot, half of both a body length away, on the
+  stone it came with too (`water.hush`). Fewer loose stones, in drifts, and the water begins half a body behind the foot.
+- The lens holds the whole animal (`post.slab`, 0.8 of its depth as seen from where the lens stands) and lets the ground go
+  about eight times faster than behind an animal in open water. From 0.7 to 0.35 of the framing distance it turns back
+  into the macro lens it was.
+- How each holds: a sea fan, a soft coral and a sea whip widen into a lobed sheet that follows the stone, bushes add
+  rootlets, tube feet are born from the test with `born` (plans/kit.ts), a sea pen stands half its bulb deep in sand with
+  a low collar. Spines rest on the rock: it no longer digs a pit for them.
 - It is drawn in a worker, its shaders are built with `warm()`, and it rises out of the colour of the water in 0.7 s. Two
-  things stay on the main thread: the maps (`settle`, mostly 2 to 50 ms, up to 334 ms with the Mac at a load of several
-  hundred) and the roots or tube feet (`grip`, 1 to 27 ms). To be measured again on a calm Mac before it is called cheap.
-  The files load with the first anchored animal.
+  things stay on the main thread: the table and the maps (`settle`, 1 to 6 ms, the first one of a visit up to 18) and the roots or tube feet (`grip`, cut in pieces
+  of 5 ms at most, one between two tasks). Least of six runs each, on a Mac under heavy load. The table is a file of its own,
+  asked for while the renderer starts; the rock's files load with the first anchored animal.
 - The camera never goes into the rock: its height is limited by the plane of the place at each azimuth, and beside a wall
   or under a roof also how far round it may go.

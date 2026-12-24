@@ -10,7 +10,7 @@ import { travel } from './ui/travel';
 import { MathUtils, Quaternion, Spherical, TOUCH, Vector2, Vector3 } from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { buildCreature, type Creature, type Subject } from './creature/creature';
-import { settle, type Hold } from './creature/holdfast';
+import type { Hold } from './creature/holdfast';
 import { category, crossing } from './genome/collection';
 import { fromHash, label, toHash, type Genome } from './genome/genome';
 import { Pupil } from './motion/pupil';
@@ -21,7 +21,7 @@ import { Pacer, TIERS, type Tier } from './render/pacer';
 import { FOCUS_RANGE, frameHeight, moteField, post, renderFrame, shapeAperture } from './render/pipeline';
 import { camera, fitShadow, initStage, isWebGPU, lightSubject, renderer, scene, setKeyTransmission, setStudio, stageLit } from './render/stage';
 import { rehearse } from './render/rehearse';
-import { moor, surface as rise } from './render/anchorage';
+import { charted, moor, settle, surface as rise } from './render/anchorage';
 import { cutout, sheet } from './render/cutout';
 import { pulseAt } from './motion/bell';
 import { survey } from './render/survey';
@@ -742,7 +742,7 @@ function carry(canvas: HTMLElement) {
 }
 
 export async function start() {
-  await initStage(document.getElementById('stage')!);
+  await Promise.all([initStage(document.getElementById('stage')!), charted]);
   document.getElementById('stage')!.addEventListener('pointermove', (e) => notice(e.clientX, e.clientY));
   built('renderer');
   controls = new OrbitControls(camera, renderer.domElement);

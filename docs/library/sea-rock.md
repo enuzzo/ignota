@@ -42,7 +42,8 @@ For us: a rock that falls away behind the animal, not a floor that rises to the 
 |---|---|---|
 | Sea anemone | pedal disc, a muscular sole that follows the stone | the crust of `colony()` (plans/reef.ts) |
 | Tube anemone, sea pen | tube or bulb sunk in sediment, which stands in a low collar round it | `drape` in creature/holdfast.ts |
-| Sea fan, whip coral | a calcified plate that spreads like spilt wax, with short runners | creature/grip.ts |
+| Sea fan, soft coral | a sheet that spreads over the stone in round lobes | creature/grip.ts |
+| Whip coral | a small sheet with short runners | creature/grip.ts |
 | Hydroid (plume) | stolons that creep over the rock | creature/grip.ts |
 | Sea urchin | tube feet with suckers, in five double rows, and the lower spines | creature/grip.ts |
 | Shingle urchin | skirt of flat spines pressed on wave-swept rock | `lift` 0.02 |
@@ -53,12 +54,15 @@ For us: a rock that falls away behind the animal, not a floor that rises to the 
 ## 5. How it maps to our code
 
 - `render/reefShape.ts`: a skin of heights over a plane, on rings that grow wider away from the foot. Slabs that lean
-  each its own way (two sizes), cracks where they meet, knobs, pores, terraces; loose stones on a bed; ripples on sand.
+  each its own way (two sizes), cracks where they meet, knobs, pores, terraces; loose stones on a bed; ripples on sand
+  with a long back and a short face.
   Pure numbers, run in `render/reefWorker.ts`.
 - What is finer than the mesh at that distance is left out (`shows`), or it draws teeth.
 - The sky a point sees is baked from the rock itself (six directions, three distances) and from the animal over it (its
   plan in 12 by 12 flat clouds, the form factor of a small patch to a disc).
-- `render/reefRock.ts`: the stone colours of `creature/tissue.ts`, so the stone an animal came with and the place are one.
+- `creature/plans/stonecover.ts`: the crusts, one function for the stone an animal came with and for the place round it.
+  Coralline plates get round lobes away from that stone and stand a little proud of the rock, with a soft margin.
+- `render/reefRock.ts`: the stone colours of `creature/tissue.ts`, quieter with distance from the foot.
 
 ## 6. Apply next
 
