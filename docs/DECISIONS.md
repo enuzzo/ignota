@@ -1247,3 +1247,22 @@ archive checksum. Any scan failure or finding stops the deployment.
   legs of the label.
 - 2026-12-24: `tools/gait-check.mjs` is the judge of a walking animal: 1% of the body's length for a leg in a body, the socket apart, 1.5% in
   the ground. It reads both poses, three touches and every joint. Feet ask `groundAt` at every step and keep no height.
+
+### 2026-12-23 | Crawlers
+
+- 2026-12-23: every leg of a crawler steps on its own (`crawlerGait.ts`). A foot stands on one spot of the real ground until its turn, flies to the
+  next one, and never passes the foot in front or behind: the places are numbers along the path, so the order holds by construction. The
+  old legs hung from the body on a sine, slid 5 to 13% of a body length in stance and stood 2 to 5% deep in the ground and in one another.
+- 2026-12-23: each form walks like its model. Velvet worms lengthen with speed while the share of time on the ground falls (Full 1997,
+  polypedal.berkeley.edu), their two sides are loosely tied (Oliveira et al. 2019), swings run from tail to head and neighbours never swing
+  together ("Universal features in panarthropod inter-limb coordination", ICB 2021). Millipedes move pairs together in a dense wave (Manton
+  1954; Garcia et al. 2020). Centipedes let the wave run backwards, stand about half the time and sway the body with speed (Anderson,
+  Shultz and Jayne 1995). Woolly ones hump over a lifted pair like caterpillars. Plates, coxae and paranota follow the flat-backed millipedes
+  (Pachydesmus, lanwebs.lander.edu).
+- 2026-12-23: which of the two a plated crawler is, centipede or millipede, is a new named draw (`habit`). Every older draw keeps its name and value.
+- 2026-12-23: the length of a step is worked out from the room on the inner side of the sharpest bend, the thickness of the leg and its lean, and
+  for jointed legs from a knee that must stay under the edge of its plate. The rail lost its tightest bends (60% of its two waves): on
+  a radius of a third of the body no stout leg has room to stand.
+- 2026-12-23: what drives the body (load, search, crouch, curl) goes through two filters in a row. With one, every start was a jump of 2% of the body in a frame.
+- 2026-12-23: a species may refuse dew (`dew`). Beads on a walking animal showed the dark floor through them and read as holes.
+- 2026-12-23: `tools/crawl-check.mjs` measures the forms part by part (skin, plates, frills, wool, feelers); `tools/gait-check.mjs` judges legs on the real mesh.
