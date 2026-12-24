@@ -51,6 +51,11 @@ No text, picture or code was taken from any source.
    ripples lie across it, gravel and weed gather in the lee of a stone (`nagare.ts`).
 9. **Light adds nothing to white.** [J] In pale water a slow event drawn as added light cannot be seen. The flesh has to take the colour instead:
    `Moment.flush` tints what the front passes, `Moment.day` sets how much of its light shows at noon.
+10. **A path leads somewhere, and is seen to.** A way across the floor needs ground that climbs to the rear, low banks and no mound before it, or the eye sees only its
+    mouth. It passes through the landmark and ends at the light (`urania.ts`).
+11. **Where current meets stone, sand is thrown up and dug out.** A low drift against the rock, a shallow trough before it, then the open sand: the line between
+    the two disappears (`rocks.ts`).
+12. **A swimmer needs room between the subject and the glass.** [J] In conca a quarter of the front stood beyond z 1.6 and pressed its fish to the pane. Now it is 8%.
 
 ## 4. Cost
 

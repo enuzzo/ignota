@@ -59,7 +59,8 @@ export class Rock {
 
   /** Broken stone: foot x and z, height, half width, half depth, lean, strike, roll. */
   shards(list: Stone[], floor?: number) {
-    for (const s of list) shard(this.surface, this.site, this.bed, s, this.key + this.serial++, floor);
+    // At the rear pane nobody sees the smallest chips: two thirds of the mesh carry the same outline.
+    for (const s of list) shard(this.surface, this.site, this.bed, s, this.key + this.serial++, floor, s[1] < -0.7 ? 0.8 : 1);
     return this;
   }
 
@@ -67,7 +68,7 @@ export class Rock {
   pebbles(list: [number, number, number, number, number, number, number][], lift = 0.42) {
     for (const [x, z, w, h, d, lean, tilt] of list) {
       const id = this.key + this.serial++, phase = unitAt(192, id) * 174, y0 = this.bed(x, z) + h * lift;
-      const div = Math.round(min(72, 12 + sqrt(w * h) * 60));
+      const div = Math.round(min(72, (w < 0.07 ? 6 : 12) + sqrt(w * h) * 60));
       const power = (v: number, b: number) => Math.sign(v) * abs(v) ** b;
       this.surface.grid(div * 2, div, (s, t) => {
         const theta = s * PI * 2, phi = (t - 0.5) * PI;

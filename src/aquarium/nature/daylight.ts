@@ -1,6 +1,7 @@
 import { night } from './nocturne';
+import { evening, hearthlight } from './nightfall';
 import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping } from 'three/webgpu';
-import { cameraPosition, float, normalWorld, normalize, positionWorld, texture, vec3 } from 'three/tsl';
+import { cameraPosition, float, mix, normalWorld, normalize, positionWorld, texture, vec3 } from 'three/tsl';
 import type { N } from '../../tsl';
 import { lamp } from '../light';
 import { irradiance } from '../irradiance';
@@ -74,12 +75,16 @@ export function daylight(colour: N, sky: N, incidence: N, caustic = 0.48): N {
     .mul(sky);
   if (night) {
     // Reflect blue light from leaf tissue, retain warm mineral inclusions.
-    const spot = p.x.sub(p.y.mul(0.42)).sub(night === 'ryuboku' ? 1.04 : 0).mul(0.49).pow2().negate().exp();
+    const { focus, shade, hearth } = evening()!, own = colour;
+    const spot = p.x.sub(p.y.mul(0.42)).sub(focus).mul(hearth ? 0.4 : 0.49).pow2().negate().exp();
+    // Without a lantern the tank keeps one blue. Beside one, whole beds lean to violet, others to teal.
+    const lean = hearth ? p.x.mul(0.83).add(p.z.mul(1.9)).sin().add(p.x.mul(-1.7).add(p.z.mul(0.9)).sin().mul(0.6)).mul(0.31).add(0.5).clamp(0, 1) : undefined;
     colour = vec3(colour.r.mul(0.93).add(colour.b.mul(0.34)), colour.g.mul(0.81),
       colour.b.mul(0.61).add(colour.g.mul(night === 'sanzon' ? 0.74 : 0.33)).add(colour.r.mul(0.27)))
-      .mul(spot.mul(0.76).add(0.94))
+      .mul(spot.mul(hearth ? 1.05 : 0.76).add(shade))
       .max(0)
       .pow(night === 'sanzon' ? 0.95 : 0.87);
+    if (lean) colour = mix(colour, vec3(colour.r.add(colour.b.mul(0.52)), colour.g.mul(0.5), colour.b.mul(0.92)), lean.mul(0.75));
     // The lit water stands behind and around everything. It outlines wood and
     // leaves, and the bed returns some of it to the undersides.
     const n: N = normalWorld;
@@ -87,7 +92,8 @@ export function daylight(colour: N, sky: N, incidence: N, caustic = 0.48): N {
     const rim = turn.pow(3).mul(n.y.mul(0.35).add(0.65)).mul(exposure.mul(0.6).add(0.4));
     const bounce = n.y.mul(-0.5).add(0.5).mul(p.y.mul(-0.16).add(0.55));
     const glow = vec3(0.07, 0.2, 0.34).mul(rim).add(vec3(0.2, 0.3, 0.36).mul(bounce).mul(colour));
-    return colour.mul(cast).add(glow.mul(beam.mul(0.5).add(0.5))).mul(lamp);
+    const seen = colour.mul(cast).add(glow.mul(beam.mul(0.5).add(0.5))).mul(lamp);
+    return hearth ? seen.add(hearthlight(p, own).mul(sky.mul(0.6).add(0.4))) : seen;
   }
   return colour.mul(cast).mul(lamp);
 }

@@ -9,7 +9,19 @@ import { scallop } from './scallop';
 import { unitAt } from '../../genome/hash';
 import type { Bed } from './stone';
 
-// Three water-worn stones, each from the same river. Solution pockets
+// x, z, half breadth, height, half depth, lean, tilt, divisions.
+type Boulder = [number, number, number, number, number, number, number, number];
+// The two attendants bow the way the great stone does: one current worked on all three.
+const attendants: Boulder[] = [[.6,.16,.62,1.22,.5,-.54,.17,86],[3.8,.36,.5,.72,.42,-.33,.14,64]];
+// What broke off them lies at their feet, up the slope behind and in the lee before them.
+// The last one was thrown far out: the open lawn is its share of the picture.
+const fragments: Boulder[] = [
+  [1.42,.36,.27,.3,.24,-.13,.1,30],[-.3,.42,.3,.33,.25,-.12,.12,32],[1.02,.66,.17,.17,.15,-.06,.05,22],[-.02,.78,.13,.12,.12,-.04,.06,18],
+  [3.16,.44,.24,.24,.2,-.09,.08,28],[4.5,.2,.32,.31,.26,-.12,.1,32],[4.14,.84,.16,.15,.14,-.05,.05,20],[3.3,.86,.12,.1,.1,-.03,.04,16],
+  [1.0,-.62,.36,.52,.3,-.2,.12,34],[-3.42,.34,.42,.4,.32,-.17,.12,42],[-2.92,.62,.15,.13,.13,-.04,.05,18],
+];
+
+// Water-worn stones, each from the same river. Solution pockets
 // follow the joints. Keep a broad, smooth face between eroded surfaces.
 export function sanzon(bed:Bed, relief:Relief) {
   const surface=new Surface();
@@ -43,11 +55,11 @@ export function sanzon(bed:Bed, relief:Relief) {
       const hollow=min(1,pocket*4.7);
       const skin = .067*long+.021*bedrock+.019*erosion+(.008+.021*hollow)*detail;
       const arch = max(.73,1-.23*max(0,b)+skin);
-      const px = x+u*arch+lean*b+.091*long;
-      const py = y0+v*(1+skin)+tilt*u+.056*bedrock;
+      const px = x+u*arch+lean*b+.091*long*min(1,w*1.6);
+      const py = max(-2.69,y0+v*(1+skin)+tilt*u+.056*bedrock*min(1,h*1.6));
       const pz = z+c*depth*arch - pocket;
       surface.position.push(px,py,pz);
-      surface.traits.push(phase,bedrock,1-.71*hollow,1);
+      surface.traits.push(phase,py-bed(px,pz),1-.71*hollow,1);
     },true);
   }
   if(night) {
@@ -56,9 +68,9 @@ export function sanzon(bed:Bed, relief:Relief) {
     relic(surface,bed,2.94,-.74,5.73,.72,.81,.91,-3.96,14);
     relic(surface,bed,2.03,-.61,2.77,.48,.57,-1.34,2.69,7);
     relic(surface,bed,2.69,-.46,3.38,.38,.44,.77,-2.68,8);
-  } else stone(0,2.4,-.713,1.09,1.683,.859,-.529,.124,131);
-  stone(1,.412,.128,.777,.805,.535,.206,.136,82);
-  stone(2,3.748,.273,.683,.564,.418,-.21,.107,68);
+  } else stone(0,2.42,-.713,1.1,1.86,.86,-.56,.124,131);
+  attendants.forEach((b,i)=>stone(1+i,...b));
+  fragments.forEach((b,i)=>stone(3+i,...b));
   const geo=surface.geometry();
   relief.raster(geo);
   relief.bake(geo);
@@ -79,8 +91,11 @@ export function sanzon(bed:Bed, relief:Relief) {
   const key=n.dot(vec3(-.376,.857,.346)).max(0);
   const glint=n.dot(vec3(-.168,.612,.771)).max(0).pow(12).mul(.119);
   const edge=n.dot(vec3(.58,.714,-.37)).max(0).pow(3).mul(.164);
+  // The soil has crept up the foot, and the green film stops where the snails do.
+  const damp=smoothstep(.02,.3,a.y.add(spot.r.sub(.5).mul(.34))),film=smoothstep(.95,.15,a.y.add(wash.r.sub(.5).mul(.9))).mul(smoothstep(.45,.75,grains.r.mul(.4).add(spot.g.mul(.6)))).mul(.5);
+  const footed=mix(vec3(.02,.024,.012),mix(colour,vec3(.075,.108,.034).mul(texture),film),night ? 1 : damp.mul(.8).add(.2));
   const mat=new MeshBasicNodeMaterial({side:DoubleSide});
-  mat.colorNode=daylight(colour.add(glint).add(edge),a.w.mul(a.z).mul(.81).add(.264),key,.73);
+  mat.colorNode=daylight(footed.add(glint).add(edge),a.w.mul(a.z).mul(.81).add(.264),key,.73);
   if (night) mat.colorNode = (mat.colorNode as N).add(colonyLight(ore.mul(hard).mul(.83)));
   const mesh=new Mesh(geo,mat);
   mesh.name='Hakkai';

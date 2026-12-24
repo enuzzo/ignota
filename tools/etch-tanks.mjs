@@ -34,10 +34,10 @@ try {
         // The tank stays alive between the passes, and would put the lens back.
         Object.defineProperty(camera.position, 'x', { get: () => look, set() {}, configurable: true });
         const { shoal, school, food, residents, grazers } = window.__ignota;
-        // Only what stays where it is: no animals, no glass, no water.
+        // Only what stays where it is: no animals, no glass, no water, and no card that only its own shader can put in place.
         const moving = new Set([shoal.group, school.group, food.mesh, grazers?.group, ...residents.map((r) => r.group)]);
         const w = 1280, h = 800, distance = camera.position.z, height = 7.9875, slope = height / (distance - 2.5) / h;
-        const depth = await survey(w, h, (o) => !moving.has(o) && !/low-iron|intake|glass|diffuser|air-water|Bubbles|Suspended|Refracted|mirror|Room/i.test(o.name));
+        const depth = await survey(w, h, (o) => !moving.has(o) && !/low-iron|intake|glass|diffuser|air-water|Bubbles|Suspended|Refracted|mirror|Room|haze|natans/i.test(o.name));
         for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
           const i = y * w + x, z = depth[i], u = slope * z;
           if (z > distance + 2.42 || Math.abs((x - w / 2) * u + look) > 5.95 || (h / 2 - y) * u < -2.69) depth[i] = 0;

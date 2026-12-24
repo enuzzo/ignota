@@ -1447,6 +1447,14 @@ Study and figures: `docs/library/fish-behaviour.md`.
   unseen until the hue changed.
 - 2026-12-24: the floor of galene is a nursery, crowded in the two lit corners and empty in the middle: the dark water under the great bell is what makes it large.
 - 2026-12-24: litter is three ages in three layers and lies in drifts, thick against roots, thin on the run where the current keeps the sand clean.
+- 2026-12-24: second round. Sanzon is a triad that leans to one point, over a lawn with a hollow and a worn gravel way; the empty half of the tank is where it leans.
+- 2026-12-24: Vespera and Nemea hold one great lantern each (`nature/beacon.ts`), coral light in blue and violet. The first ones read as a balloon and a street lamp:
+  a lantern must have a torn net or uneven lobes, muscle lines and a bowed stalk. Water, wall and shade of each night layout live in `nature/nightfall.ts`.
+- 2026-12-24: urania has one landmark, the ribs of a fallen giant across the way, and the way itself holds more light by day than the planted ground.
+- 2026-12-24: corals, clams and the lanterns are in the `front` map with a margin of 0.12, not the .36 of rock: fish go round them and still live among them. Herbs and
+  blades stay out. Conca's front corals moved back about 0.4, because its fish were pressed to the pane.
+- 2026-12-24: the sand of the reef is thrown up against the rock and dug out a little before it, from a distance field to the foot stones (`rocks.ts`), with stubs of coral at the foot.
+- 2026-12-24: spelunca's left wall stays bare. A fault with two cup corals was built and could not be seen: it is the dark side of the picture, and that is its use.
 - 2026-12-24: a phase whose rate changes is gathered frame by frame, never written as time by the rate: `time * (0.9 + 0.25 * sin(...))` runs wild on a page left open, and `time * (moving ? 1.5 : 1.05)` skips at every change of mind.
 - 2026-12-24: feelers climb what the land counts as ground (logs and stones too), link by link, instead of being kept away from it: the furniture stays where the picture wants it.
 - 2026-12-24: a touch while an animal is still drawn in never opens it first: the pose is the larger of the old and the new flinch until the new one has closed.

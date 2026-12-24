@@ -7,6 +7,8 @@ import { current, vibration } from '../current';
 import { lamp, seconds } from '../light';
 import { cos, max, min, PI, sin, Surface } from './field';
 import { dusk } from '../scapes/pulse';
+import { beacon } from './beacon';
+import { evening } from './nightfall';
 import { hues, neon, type Hue } from './neon';
 import { withinPanes } from './planting';
 
@@ -24,12 +26,12 @@ const gardens: Record<Fresh, Garden> = {
     swimmers: [[-0.35, 0.35, 1.5, 0.34], [0.9, 1.35, 0.9, 0.25], [2.7, 0.1, 1.7, 0.3], [-4.4, 0.55, 1.4, 0.22], [4.5, 1.2, 0.8, 0.24]],
   },
   ryuboku: {
-    cup: hues.coral, rim: hues.amber, body: hues.lime, beads: hues.coral, form: 'club',
+    cup: hues.coral, rim: hues.amber, body: hues.cyan, beads: hues.amber, form: 'club',
     clusters: [[-0.35, 1.35, 7, 0.36, 0.5], [1.5, 0.35, 6, 0.32, 0.44], [-2.7, 1.7, 5, 0.28, 0.36], [3.0, 1.55, 6, 0.32, 0.42], [0.75, 1.9, 4, 0.2, 0.26]],
     swimmers: [[0.7, -0.1, 1.4, 0.34], [1.9, 1.0, 1.1, 0.26], [-0.6, 1.5, 1.5, 0.22], [4.2, 0.9, 1.3, 0.28], [-4.5, 0.2, 1.8, 0.24]],
   },
   sanzon: {
-    cup: hues.lime, rim: hues.magenta, body: hues.jade, beads: hues.magenta, form: 'wheel',
+    cup: hues.coral, rim: hues.amber, body: hues.violet, beads: hues.amber, form: 'wheel',
     clusters: [[-2.9, 1.3, 6, 0.46, 0.62], [-4.4, 0.8, 5, 0.36, 0.5], [-0.9, 1.6, 5, 0.34, 0.46], [0.55, 1.2, 5, 0.32, 0.56], [4.3, 1.45, 5, 0.34, 0.52]],
     swimmers: [[-2.2, 0.3, 1.5, 0.34], [-3.9, 1.1, 1.1, 0.26], [1.75, -0.35, 1.2, 0.3], [4.6, 0.3, 1.5, 0.25], [-0.6, 1.5, 0.9, 0.22]],
   },
@@ -43,14 +45,14 @@ const tint = (h: Hue): N => vec3(h[0], h[1], h[2]);
 /** What grows: goblets, clubs or wheels in tight clusters. Each bows a little to the lens, so its crown shows its inside. */
 function polyps({ cup, rim, form, clusters }: Garden, terrain: (x: number, z: number) => number) {
   const body = new Surface(), roots: number[] = [], halo: number[] = [];
-  const club = form === 'club', lobes = form === 'wheel' ? 11 : 7;
+  const club = form === 'club', lobes = form === 'wheel' ? 19 : 7;
   clusters.forEach(([cx, cz, count, spread, size], k) => {
     let crown = -9, floor = 0;
     for (let i = 0; i < count; i++) {
       const r = (j: number) => unitAt(6133 + k, 16 * i + j), turn = 2.4 * i + r(0), away = spread * Math.sqrt(i / count);
       const x = cx + cos(turn) * away, z = min(2.15, cz + sin(turn) * away * 0.8), y = terrain(x, z) - 0.04;
-      const tall = size * (i ? 0.4 + 0.5 * r(1) : 1), wide = tall * (club ? 0.13 : form === 'wheel' ? 0.42 : 0.28) * (0.85 + 0.3 * r(2));
-      const phase = 6.283 * r(3), deep = wide * (club ? 3.1 : form === 'wheel' ? 0.42 : 1.35), stem = tall - deep * 0.7;
+      const tall = size * (i ? 0.4 + 0.5 * r(1) : 1), wide = tall * (club ? 0.13 : form === 'wheel' ? 0.3 : 0.28) * (0.85 + 0.3 * r(2));
+      const phase = 6.283 * r(3), deep = wide * (club ? 3.1 : form === 'wheel' ? 1.15 : 1.35), stem = tall - deep * 0.7;
       // It bows towards `to`, more and more on the way up.
       const to = (r(5) - 0.5) * 1.7, most = (club ? 0.25 : 0.85) * (0.7 + 0.5 * r(6)), dx = sin(to), dz = cos(to);
       const line = Array.from({ length: 13 }, () => [0, 0, 0]);
@@ -72,10 +74,10 @@ function polyps({ cup, rim, form, clusters }: Garden, terrain: (x: number, z: nu
           rise = deep * top;
         } else if (top) {
           const out = min(1, top / 0.58), back = max(0, (top - 0.58) / 0.42), lip = Math.exp(-(((top - 0.58) / 0.2) ** 2)), petal = cos(lobes * a + phase);
-          radius = back ? wide * (1 - back ** 1.5) : slim * 0.8 + (wide - slim * 0.8) * sin((PI / 2) * out) ** (form === 'wheel' ? 1.1 : 0.62);
-          rise = deep * (back ? 1 - (form === 'wheel' ? 0.35 : 0.72) * sin((PI / 2) * back) : out ** 1.5);
-          radius *= form === 'wheel' ? 1 - 0.5 * lip * (0.5 - 0.5 * petal) ** 1.6 : 1 + 0.17 * lip * petal;
-          rise += lip * (form === 'wheel' ? -0.16 * wide * (0.5 + 0.5 * petal) : 0.2 * wide * petal);
+          radius = back ? wide * (1 - back ** 1.5) : slim * 0.8 + (wide - slim * 0.8) * sin((PI / 2) * out) ** (form === 'wheel' ? 0.8 : 0.62);
+          rise = deep * (back ? 1 - (form === 'wheel' ? 0.8 : 0.72) * sin((PI / 2) * back) : out ** 1.5);
+          radius *= form === 'wheel' ? 1 - 0.34 * lip * (0.5 - 0.5 * petal) ** 1.6 : 1 + 0.17 * lip * petal;
+          rise += lip * (form === 'wheel' ? 0.42 * wide * (0.5 + 0.5 * petal) : 0.2 * wide * petal);
         }
         const c = radius * cos(a), f = radius * sin(a), fx = dx * cos(bow), fz = dz * cos(bow), up = cos(bow) * rise - sin(bow) * f, on = sin(bow) * rise;
         const [px, py, pz] = [0, 1, 2].map((q) => line[n][q] + (line[n + 1][q] - line[n][q]) * g);
@@ -186,5 +188,7 @@ function lanterns({ body: hue, beads, swimmers }: Garden) {
 export function lumina(layout: Fresh, terrain: (x: number, z: number) => number) {
   const garden = gardens[layout], group = new Group(), { mesh, halo } = polyps(garden, terrain);
   group.add(mesh, haze(halo, garden.rim), lanterns(garden));
+  const hearth = evening()?.hearth;
+  if (hearth) group.add(beacon(layout, terrain), haze([...hearth.at, 1.25, 0, 0], hues.coral));
   return group;
 }
