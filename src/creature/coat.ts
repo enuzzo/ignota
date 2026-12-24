@@ -72,7 +72,7 @@ export function* growCoat(plan: Plan, genome: Genome, key: number): Slices<Coat>
     };
   }
 
-  const table = areaTable(body);
+  const sown = plan.sown ?? body, table = areaTable(sown);
   yield* lap('area');
   // The covered share of the skin (not bare, not buried), from a few hundred area-weighted
   // probes: the unit spacing spreads the budget over that.
@@ -81,8 +81,8 @@ export function* growCoat(plan: Plan, genome: Genome, key: number): Slices<Coat>
   const PROBES = 320;
   for (let i = 0; i < PROBES; i++) {
     const [part, u, a] = placeAt(table, unitAt(key ^ 0x3c6ef372, i, 0), unitAt(key ^ 0x3c6ef372, i, 1), unitAt(key ^ 0x3c6ef372, i, 2));
-    body.sample(part, u, a, probe);
-    if (body.buried(probe.px, probe.py, probe.pz, part, 0)) continue;
+    sown.sample(part, u, a, probe);
+    if (sown.buried(probe.px, probe.py, probe.pz, part, 0)) continue;
     plan.zoneAt(probe, u, a, w);
     let live = 0;
     for (let k = 0; k < Z; k++) if (zones[k].kind) live += w[k];

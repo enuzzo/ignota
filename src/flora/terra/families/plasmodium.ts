@@ -2,6 +2,7 @@ import { plasmodiumCount } from '../../../genome/landCounts';
 import { Color, Vector3 } from 'three/webgpu';
 import { oklch } from '../../../creature/palette';
 import { clamp01, ease, lerp, log, logSkin, stone, stoneSkin, TAU, V, wob } from '../props';
+import { born, woven, type Body } from '../born';
 import type { Builder } from '../specimen';
 import { along } from '../../shapes';
 import { UP, type Weave } from '../weave';
@@ -94,7 +95,7 @@ export const plasmodium: Builder = (s) => {
   };
 
   return {
-    draw(w: Weave, pose) {
+    *draw(w: Weave, pose) {
       w.framed = false;
       w.set({ breath: 0, shy: 0, sway: 0, worn: 0, glow: 0, fuzz: 0.05 });
       if (seat === 'log') { w.set({ colour: oklch(0.34, 0.045, 55), layer: 'bark', repeat: 0.55, grain: 1.1, gloss: 0.35, thick: 0.2 }); log(w, spine, radius, 4, { rows: 110, radial: 64 }); }
@@ -103,19 +104,28 @@ export const plasmodium: Builder = (s) => {
         w.turn(V(0, 0, 0), UP, [[stumpR * 1.2, -0.05], [stumpR * 1.02, 0.1], [stumpR, stumpH * 0.6], [stumpR * 0.99, stumpH], [stumpR * 0.9, stumpH + 0.012], [0.001, stumpH - 0.01]], { rows: 60, radial: 90, lump: (u, v) => 0.022 * Math.abs(Math.sin(u * TAU * 11 + Math.sin(v * 7))) - 0.02, dye: (ink, u, v) => { if (v > 0.78) ink.colour.lerp(oklch(0.55, 0.06, 70), 0.6 + 0.3 * Math.sin((1 - v) * 260 + wob(u * TAU, v, 2))); } });
       } else { w.set({ colour: s.pick('rock', [oklch(0.6, 0.015, 250), oklch(0.62, 0.035, 60), oklch(0.52, 0.02, 120)]), layer: 'stone', repeat: 0.6, grain: 0.9, gloss: 0.25, thick: 0.3 }); stone(w, V(0, 0, 0), dome, rockSalt, 60); }
       w.framed = true;
+      const ground: Body = [0, w.count];
 
       // Veins: half sunk, swollen in turn by the pulse.
       const p = new Vector3(), n = new Vector3();
       const surge = s.range('surge', 0.12, 0.26);
       w.set({ colour: flesh, layer: 'skin', repeat: 0.18, grain: 0.35, gloss: 0.92, fuzz: 0, thick: 0.02, breath: 0.3, shy: 0.7, pace: 0.9 });
+      // Each opens out of the end of the one before it, so a fork is one skin.
+      const ends = new Map<string, Body>(), key = ([x, y]: readonly number[]) => `${x.toFixed(5)} ${y.toFixed(5)}`;
+      const forks = new Set(veins.map((v) => key(v.points[0])));
       for (const vein of veins) {
+        if (w.due()) yield;
+        const splits = forks.has(key(vein.points[vein.points.length - 1])), first = vein.far === 0;
         const pts = vein.points.map(([x, y]) => { skin(x, y, p, n); return p.clone().addScaledVector(n, 0.004); });
         skin(vein.points[2][0], vein.points[2][1], p, n);
         const up = n.clone();
-        w.tube(pts, (t) => lerp(vein.r0, vein.r1, t) * (1 - 0.22 * pose) * (1 + 0.14 * Math.sin(t * 9 + vein.far * 30)), {
+        w.tube(pts, (t) => lerp(vein.r0, vein.r1, t) * (splits ? 1 + 0.5 * ease(0.55, 1, t) : 1) * (first ? Math.sqrt(clamp01(t * 7 + 0.002)) : 1) * (1 - 0.22 * pose) * (1 + 0.14 * Math.sin(t * 9 + vein.far * 30)), {
           rows: 18, radial: 10, up, flat: 0.8,
           dye: (ink, u, v) => { ink.along = (vein.far + v * 0.2) * 9; ink.swell = lerp(vein.r0, vein.r1, v) * surge; ink.colour.lerp(deep, 0.6 * (0.5 - 0.5 * Math.cos(u * TAU))); },
         });
+        const before = ends.get(key(vein.points[0]));
+        if (before) born(w, before, { ring: true, reach: vein.r0 * 1.8, blush: 1.5 });
+        ends.set(key(vein.points[vein.points.length - 1]), woven(w));
       }
       // The sheet behind the front: whole at the lip, dissolving into the net it leaves.
       const q0 = new Vector3(), n0 = new Vector3(), open = 1.15 * fan + 0.2 * (trunks - 1);
@@ -132,6 +142,7 @@ export const plasmodium: Builder = (s) => {
       });
       // The front: thick wet lobes, joined, with a paler advancing lip.
       for (let i = 0; i < tips.length; i++) {
+        if (w.due()) yield;
         const tip = tips[i], R = tip.r * s.range('lobe', 1.7, 3.1, i) * (1 - 0.12 * pose), salt = i * 3.1;
         skin(tip.x + Math.cos(tip.dir) * R * 0.5, tip.y + Math.sin(tip.dir) * R * 0.5, p, n);
         const cx = tip.x + Math.cos(tip.dir) * R * 0.5, cy = tip.y + Math.sin(tip.dir) * R * 0.5, q = new Vector3(), m = new Vector3();
@@ -147,6 +158,7 @@ export const plasmodium: Builder = (s) => {
       // What it left behind: stalked cases, some broken and smoking.
       const count = plasmodiumCount(s), cx = 0.6 * s.s('crowdX'), cy = height * s.range('crowdY', 0.72, 1.02);
       for (let i = 0; i < count; i++) {
+        if (w.due()) yield;
         const a = i * 2.4, r = 0.036 * Math.sqrt(i) * s.range('crowd', 0.9, 1.5);
         skin(cx + Math.cos(a) * r * 1.5, cy + Math.sin(a) * r, p, n);
         const dir = n.clone().add(V(0.22 * s.s('cx', i), 0.75, 0.22 * s.s('cz', i))).normalize();
@@ -154,11 +166,14 @@ export const plasmodium: Builder = (s) => {
         const broken = s.chance('broken', 0.22, i);
         w.tally++;
         w.set({ colour: stalk, glow: 0, layer: 'paper', repeat: 0.07, grain: 0.6, gloss: 0.6, fuzz: 0, thick: 0.006, sway: 0, breath: 0.2, shy: 0.4, swell: 0, phase: i * 0.7, pace: 1 });
-        w.tube([p.clone().addScaledVector(n, -0.004), p.clone().lerp(top, 0.5).add(V(0.008 * s.s('kink', i), 0, 0.008)), top], (t) => 0.0052 * (1.7 - t), { rows: 9, radial: 6, dye: (ink, _u, v) => { ink.sway = 0.006 * v; } });
+        w.tube([p.clone().addScaledVector(n, -0.004), p.clone().lerp(top, 0.5).add(V(0.008 * s.s('kink', i), 0, 0.008)), top], (t) => 0.0052 * (1.7 - t), { rows: 9, radial: 9, dye: (ink, _u, v) => { ink.sway = 0.006 * v; } });
+        born(w, ground, { wide: 1.9, reach: 0.02, stain: 0.6 });
+        const foot = woven(w);
         w.set({ colour: shell.clone().multiplyScalar(s.range('caseC', 0.7, 1.2, i)), layer: 'skin', repeat: 0.05, grain: 0.35, gloss: 0.9, glow: -0.85, thick: 0.008, sway: 0.006 });
         if (cases === 'plumes') w.tube([top, top.clone().addScaledVector(dir, 0.1).add(V(0.01, 0, 0)), top.clone().addScaledVector(dir, 0.21).add(V(0.03 * s.s('plume', i), -0.01, 0.02))], (t) => 0.021 * Math.sin(Math.PI * clamp01(0.12 + 0.83 * t)) ** 0.6, { rows: 16, radial: 10, lump: (u, t) => 0.12 * wob(u * 12, t * 24, i) , dye: (ink) => { ink.glow = 0; ink.fuzz = 0.9; ink.gloss = 0.1; ink.layer = 'velvet'; } });
         else if (cases === 'goblets' || broken) w.turn(top.clone().addScaledVector(dir, -R * 0.4), dir, [[0.002, 0], [R * 0.8, R * 0.35], [R, R * 1.2], [R * 1.12, R * 1.9], [R * 0.98, R * 1.85], [R * 0.85, R * 1.1], [0.002, R * 0.6]], { rows: 14, radial: 14, lump: (u, v) => (v > 0.4 && v < 0.62 ? 0.14 * Math.sin(u * TAU * 6 + i) : 0), dye: (ink, _u, v) => { if (v > 0.6) { ink.colour.lerp(new Color(0.5, 0.36, 0.16), 0.8); ink.glow = 0; ink.gloss = 0.1; } } });
         else w.ball(top.clone().addScaledVector(dir, R * 0.7), R, { detail: 11, axis: dir, long: cases === 'eggs' ? 1.75 : 1 });
+        born(w, foot, { ring: true, reach: R * 0.5, blush: 1.3 });
         // Spores: a thread of smoke from the open ones.
         if (cases === 'plumes' || cases === 'goblets' || broken) for (let k = 0; k < 7; k++) spore(w, top.clone().addScaledVector(dir, R * 1.4), V(0.45 * s.s('sx', i * 9 + k) + 0.3, 0.5 + 0.7 * s.u('sy', i * 9 + k), 0.4 * s.s('sz', i * 9 + k)), 0.0034, s.u('sp', i * 9 + k), stalk.clone().lerp(new Color(1, 0.9, 0.7), 0.5));
       }

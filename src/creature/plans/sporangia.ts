@@ -31,7 +31,8 @@ export function sporangia(genome: Genome, pk: number): Plan {
   }
   const flat = pickOf(2, [0.3, 0.16, 0.55, 0.3]);
   const foot = lobesPart({ role: 'foot', centre: V(0, 0.02, 0), lobes: footLobes, flat, lumps: 0.08, lumpSeed: pk & 1023, free: () => 0, rows: 40, sides: 64 });
-  const parts: Part[] = [foot];
+  // The coat is shared out over stalks without a neck.
+  const parts: Part[] = [foot], slender: Part[] = [foot];
   const footTop = rf * flat;
 
   // Stalks: five to nine, leaning a little apart, of different heights; each a thin tube that
@@ -63,15 +64,15 @@ export function sporangia(genome: Genome, pk: number): Plan {
       pts.push(p.clone());
     }
     const rs = r0 * (0.85 + 0.3 * unitAt(pk, 20 + s, 4));
-    stalks.push(parts.length);
-    parts.push(tubePart({
-      role: 'stalk', points: pts, rows: 40, sides: 16, k: s,
-      // Wider at the foot, where it flares into the crust; narrow below the head.
-      radius: (u) => rs * (1 + 0.9 * Math.exp(-u * 14)) * (1 - 0.35 * u),
-      free: (u) => 0.08 + 0.92 * u ** 0.9,
-      balls: 64,
-    }));
     const r = headScale * (0.26 + 0.1 * P.flare) * (0.8 + 0.4 * unitAt(pk, 20 + s, 5)) * (1.1 - 0.2 * ring);
+    // Where it goes into its head, and over how much of its length it opens to do so.
+    const enters = 1 - 0.3 * r / L, opens = 0.2 * r / L;
+    stalks.push(parts.length);
+    // Wider at the foot, where it flares into the crust; narrow below the head, and opening into it.
+    const slim = (u: number) => rs * (1 + 0.9 * Math.exp(-u * 14)) * (1 - 0.35 * u), neck = (u: number) => slim(u) + rs * 1.8 * Math.exp(Math.min(0, u - enters) / opens);
+    const [stalk, bare] = [neck, slim].map((radius) => tubePart({ role: 'stalk', points: pts, rows: 52, sides: 16, k: s, radius, free: (u) => 0.08 + 0.92 * u ** 0.9, balls: 64 }));
+    parts.push(stalk);
+    slender.push(bare);
     heads.push({ at: p.clone(), dir: d.clone(), r, egg: unitAt(pk, 20 + s, 6) });
     maxY = Math.max(maxY, p.y + r * 1.6);
   }
@@ -99,8 +100,9 @@ export function sporangia(genome: Genome, pk: number): Plan {
     const head = lobesPart({ role: 'bulbs', centre, lobes, lumps: 0.05, lumpSeed: (pk + headParts.length * 97) & 1023, free: () => 1, rows: 32, sides: 48 });
     head.selfRoom = true;
     parts.push(head);
+    slender.push(head);
   }
-  const body = new Body(parts, { origin: V(0, maxY, 0), dir: V(0, -1, 0), length: maxY + 0.05 });
+  const axis = { origin: V(0, maxY, 0), dir: V(0, -1, 0), length: maxY + 0.05 }, body = new Body(parts, axis), sown = new Body(slender, axis);
 
   const used: ElementKind[] = [];
   const bump = choose(['bead', 'knob', 'bead', 'drum', 'cup'], o.first, used);
@@ -141,5 +143,5 @@ export function sporangia(genome: Genome, pk: number): Plan {
     const patch = smooth(-0.2, 0.3, Math.sin(5.3 * s.px + sp) * Math.sin(4.1 * s.pz - sp) + 0.2);
     out[3] = patch; out[4] = 1 - patch;
   };
-  return { kind: 'sporangia', mode: 'rooted', body, zones, zoneAt, rings: [], frills: [], budget: 1300 + 900 * o.density, room: true, family: 'sporangia', oddity: 'true', sights };
+  return { kind: 'sporangia', mode: 'rooted', body, sown, zones, zoneAt, rings: [], frills: [], budget: 1300 + 900 * o.density, room: true, family: 'sporangia', oddity: 'true', sights };
 }
