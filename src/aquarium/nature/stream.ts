@@ -125,7 +125,7 @@ function touch(f:Member, other:Member, time:number) {
     // A quarter of a second ahead there is still time to steer past.
     const a=f.velocity, b=other.velocity;
     const nearing=x*(a.x-b.x)+y*(a.y-b.y)+z*(a.z-b.z)<0;
-    const soon=engaged || !nearing ? 0 : contact(f,other,.26,.05);
+    const soon=engaged || !nearing ? 0 : contact(f,other,.26,.034);
     if(soon>0) {
       const push=11*soon;
       f.pressure.x+=apart.x*push*give; f.pressure.y+=apart.y*push*give; f.pressure.z+=apart.z*push*give;

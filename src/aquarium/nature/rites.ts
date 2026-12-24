@@ -282,7 +282,7 @@ export function perform(f: Mind, all: Mind[], wish: Vector3, time: number, dt: n
   f.gaze = course;
   // Half a length out of step along the glass, the near one a little lower.
   const near = f.side * cos(course);
-  wish.set(f.goal.x + f.side * gap * sin(course) + 0.24 * L * near - p.x, f.goal.y - 0.09 * near * L - p.y, f.goal.z + f.side * gap * cos(course) - p.z);
+  wish.set(f.goal.x + f.side * gap * sin(course) + 0.32 * L * near - p.x, f.goal.y - 0.13 * near * L - p.y, f.goal.z + f.side * gap * cos(course) - p.z);
   const d = wish.length() + 1e-4;
   if (d > 0.8 * L) wish.multiplyScalar((f.urge * L * min(1, d / L)) / d);
   else wish.multiplyScalar(1.6).clampLength(0, 0.45 * L);

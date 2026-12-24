@@ -1314,7 +1314,7 @@ archive checksum. Any scan failure or finding stops the deployment.
 Study and figures: `docs/library/fish-behaviour.md`.
 
 - 2026-12-24: fish keep apart by the shape of their bodies (`nature/bodies.ts`), not by a ball round the middle. The ball let long fish
-  cross nose to flank some ten to forty times a minute in a full tank; `tools/aquarium-contact.mjs` now counts one or two.
+  cross nose to flank 17 to 37 times a minute in the four first tanks; `tools/aquarium-contact.mjs` now counts one to four.
 - 2026-12-24: the solver reads the hour from the lamp (`dusk()` in `stream.ts`) instead of being told by the tank: whoever turns the lamp
   down gets a night, in every tank, and nothing had to be passed around.
 - 2026-12-24: in the dark kicks become slower and rarer. Rummy-noses measured at 0.5 lx kick more often and shorter; on screen that read
