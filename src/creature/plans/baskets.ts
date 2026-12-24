@@ -6,7 +6,7 @@ import { REST, curlAt } from '../../motion/rig';
 import { sweep } from '../anatomy';
 import { Body, type Part } from '../parts';
 import type { TissueSpec } from '../tissue';
-import { BARE, bare, bump, clamp01, curve, dyed, ease, lerp, limb, rooted, thicket, turned, turnTo, type Dye, type Stem } from './kit';
+import { BARE, bare, bump, clamp01, curve, dyed, ease, flank, lerp, limb, rooted, thicket, turned, turnTo, type Dye, type Stem } from './kit';
 import { colony, type Grow, type Settle } from './reef';
 import { TAU, V } from './shared';
 import type { Plan } from './types';
@@ -74,14 +74,14 @@ function gorgon({ P, U, parts, D, ground }: Make): Made {
     });
     parts.push(part);
     if (end) return;
-    if (depth < 2) for (let k = 2; k < joints - 1; k += 2) for (const z of [-1, 1]) { const f = part.frame(k / joints), dd = f.side.clone().multiplyScalar(z).addScaledVector(f.dorsal, -0.5).normalize(); spines.push({ from: f.point.clone().addScaledVector(dd, r * 0.7), to: f.point.clone().addScaledVector(dd, r * 1.9), r: r * 0.2 }); }
+    if (depth < 2) for (let k = 2; k < joints - 1; k += 2) for (const z of [-1, 1]) { const f = part.frame(k / joints), dd = f.side.clone().multiplyScalar(z).addScaledVector(f.dorsal, -0.5).normalize(); spines.push({ on: flank(part, k / joints, dd), from: f.point.clone().addScaledVector(dd, r * 0.7), to: f.point.clone().addScaledVector(dd, r * 1.9), r: r * 0.2 }); }
     const side = new Vector3().crossVectors(V(0, 1, 0), d).normalize(), sp = 0.5 + 0.18 * P.flare - 0.04 * depth;
     for (const z of [-1, 1]) arm(p, d.clone().addScaledVector(side, z * sp).add(V(0, 0.14 * rise, 0)).normalize(), L * (0.72 + 0.12 * U(20 + depth, id * 2 + (z > 0 ? 1 : 0))), r * 0.76, depth + 1, id * 2 + (z > 0 ? 1 : 0), ph + z * 0.3);
   };
   for (let k = 0; k < 5; k++) { const a = (k / 5) * TAU, o = V(Math.cos(a), 0, -Math.sin(a)); arm(o.clone().multiplyScalar(R * 0.95).setY(y0), o.clone().add(V(0, 0.22 + 0.5 * rise + 0.6 * Math.max(ground(o.x * 0.8, o.z * 0.8), 0), 0)).normalize(), L0, 0.062 + 0.02 * P.size, 0, k + 1, a); }
   // Between the arms that fish, five short ones hold on to the ground.
   for (let k = 0; k < 5; k++) { const a = ((k + 0.5) / 5) * TAU, at = (r: number) => { const x = Math.cos(a) * r, z = -Math.sin(a) * r; return V(x, Math.max(ground(x, z), -0.35) + 0.03, z); }; parts.push(limb({ points: curve([V(Math.cos(a) * R * 0.7, y0 - 0.02, -Math.sin(a) * R * 0.7), at(R * 1.15).add(V(0, 0.05, 0)), at(R * 1.6), at(R * 2).add(V(0.05, -0.03, 0.05))]), rows: 40, sides: 9, close: 'end', r: (u) => 0.055 * (1 - 0.65 * u), form: (u) => 0.9 + 0.2 * Math.abs(Math.sin(u * 44)), paint: (u, _a, _s, q) => { q.shell = 1; q.pale = 0.5 * Math.abs(Math.sin(u * 44)); q.mark = 0.3; } })); }
-  if (spines.length) parts.push(thicket(spines, { rows: 2, sides: 5, r: (q) => 1.2 - 0.9 * q, paint: (_q, _a, _k, p) => { p.shell = 1; p.pale = 0.7; } }));
+  if (spines.length) parts.push(thicket(spines, { rows: 2, sides: 5, foot: { rings: 1, flare: 0.8, rise: 0.8, blend: 0.3 }, r: (q) => 1.2 - 0.9 * q, paint: (_q, _a, _k, p) => { p.shell = 1; p.pale = 0.7; } }));
   rooted(parts, 0.25, 1.6, 0.7);
   return { soft: 'mantle', hard: 'stereom', scale: 0.4, hardScale: 0.22, print: 0.08, stain: 0.5, relief: 1, rate: 0.6 };
 }

@@ -186,7 +186,7 @@ export function isopod({ parts, rings, P, U }: Make): Made {
   // Antennae, and the fan of swimming plates beside the tail of an isopod.
   const al = tri ? 1.1 : 0.9 + 0.8 * U(6);
   for (const z of [-1, 1]) for (const k of tri ? [1] : [1, 0.45]) {
-    const at = [0.1, 0.36, 0.62], bones = at.map(bone), feeler = limb({ points: curve([s.off(0.03, z * 0.3, 0), s.off(0, z * (0.6 + 0.3 * k), 0.25, -al * 0.35 * k), s.off(0, z * (1.3 + k), 0.7 * k, -al * 0.75 * k + 0.1), s.off(0.1, z * (1.9 + k), 0.6 * k, -al * 0.4 * k)]), rows: 84, sides: 8, g: 0.02, r: (u) => 0.034 * k ** 0.4 * (1 - 0.8 * u) * (1 + 0.35 * (1 - ease(0.05, 0.3, u))), form: (u) => 0.9 + 0.2 * Math.abs(Math.sin(u * 50)), paint: (u, _a, _s, p) => { p.shell = 1; p.mark = 0.7 * ease(0, 0.6, Math.sin(u * 32)); p.hollow = 0.5 * (1 - Math.abs(Math.sin(u * 50))) ** 3; } });
+    const at = [0.1, 0.36, 0.62], bones = at.map(bone), feeler = limb({ points: curve([s.off(0.11, z * 0.12, 0), s.off(0.03, z * 0.3, 0), s.off(0, z * (0.6 + 0.3 * k), 0.25, -al * 0.35 * k), s.off(0, z * (1.3 + k), 0.7 * k, -al * 0.75 * k + 0.1), s.off(0.1, z * (1.9 + k), 0.6 * k, -al * 0.4 * k)]), rows: 84, sides: 8, g: 0.02, r: (u) => 0.034 * k ** 0.4 * (1 - 0.8 * u) * (1 + 0.35 * (1 - ease(0.05, 0.3, u))), form: (u) => 0.9 + 0.2 * Math.abs(Math.sin(u * 50)), paint: (u, _a, _s, p) => { p.shell = 1; p.mark = 0.7 * ease(0, 0.6, Math.sin(u * 32)); p.hollow = 0.5 * (1 - Math.abs(Math.sin(u * 50))) ** 3; } });
     parts.push(tagged(strung(feeler, threaded(at, 0, bones)), 'feeler', k, z));
     const f = s.at(0.03);
     spec.feelers.push({ body: 0, bones, at: at.map((u) => feeler.frame(u).point), up: f.up, side: f.side, z, k: z + k * 2 } satisfies Feeler);
@@ -261,7 +261,7 @@ export function radiodont({ parts, rings, P, U }: Make): Made {
     spec.lobes.push({ body: 1 + j, bones: [b1, b2], row: j, z, at: [m0, m1], back: f.t.clone(), side: f.side.clone(), out: [place(0.4, 0, V(0, 0, 0)).sub(m0).normalize(), place(0.8, 0, V(0, 0, 0)).sub(m1).normalize()], steep: (len * 0.55) / pitch } satisfies Lobe);
     // Setal blades (gills) laid over the root of each lobe.
     if (z > 0 && j < n - 1) parts.push(tied(sweep({
-      points: curve([s.off(u, -0.92, 0.42), s.off(u, -0.5, 0.98), s.off(u, 0, 1.12), s.off(u, 0.5, 0.98), s.off(u, 0.92, 0.42)], 20), dorsal: f.t, rows: 88, sides: 8, g: u, radius: () => 0.03,
+      points: curve([s.off(u, -0.89, 0.38), s.off(u, -0.5, 0.88), s.off(u, 0, 1.03), s.off(u, 0.5, 0.88), s.off(u, 0.89, 0.38)], 20), dorsal: f.t, rows: 88, sides: 8, g: u, radius: () => 0.03,
       section: (q, a, o) => { const k = 0.5 + 0.5 * Math.cos(q * 22 * TAU), e = Math.sin(Math.PI * q) ** 0.4; o[0] = (Math.cos(a) * 0.5 + 0.35) * pitch * 1.3 * e * lerp(0.55, 1, k); o[1] = Math.sin(a) * (0.012 + 0.012 * k) * e; },
       paint: (q, a, _s, p) => { p.pale = 0.75 * (0.5 + 0.5 * Math.cos(q * 22 * TAU)); p.hollow = 0.5 * (0.5 - 0.5 * Math.cos(q * 22 * TAU)); p.tip = 0.5 * ease(0.3, 1, Math.cos(a)); p.thin = 0.5; },
     }), 1 + j));

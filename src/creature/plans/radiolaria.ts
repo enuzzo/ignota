@@ -46,6 +46,13 @@ const lattice = (stems: Stem[], swell = 0.9, sides = 5): Part => thicket(stems, 
 const needles = (stems: Stem[], sides = 6, blade = 0): Part => thicket(stems, { rows: 9, sides, r: (q) => (1.15 - 1.05 * q) * (1 + 0.8 * bump(q, 0.07)), form: blade ? (_q, a) => 1 - blade + blade * Math.abs(Math.cos(1.5 * a)) : undefined, paint: (q, _a, _k, p) => { glass(p, 0.7 * q + 0.15); p.mark = 0.5 * (1 - q); } });
 /** The living cell inside: a coloured capsule crowded with grains. */
 const cell = (parts: Part[], r: number, at = V(0, 0, 0), tall = 1): void => { parts.push(turned({ base: at.clone().add(V(0, -r * tall, 0)), axis: V(0, 1, 0), rows: 40, sides: 48, ring: (u, a, q) => { const y = u * Math.PI, g = 1 + 0.045 * Math.sin(11 * a + 5 * Math.sin(y * 3)) * Math.sin(13 * y); q[0] = r * Math.sin(y) * g; q[1] = r * tall * (1 - Math.cos(y) * g); }, paint: (u, a, _s, p) => { const n = Math.sin(11 * a + 5 * Math.sin(u * 9.4)) * Math.sin(41 * u); p.tip = 0.75; p.deep = 0.45 * ease(0, -0.8, n); p.pale = 0.5 * ease(0.5, 0.9, n); p.glow = 0.22; } })); };
+/** Where a beam goes through a lattice, short bars tie it to the three nearest knots: through a bare pore it would touch nothing. */
+const webs = (at: Vector3[], knots: Vector3[], r: number): Stem[] => at.flatMap((p) => knots.map((k) => ({ k, d: k.distanceToSquared(p) })).sort((a, b) => a.d - b.d).slice(0, 3).map(({ k }) => ({ from: p, to: k, r })));
+/** Strands of flesh that hold the cell in the middle of its shell, each to a knot of the lattice. */
+function slings(m: Make, knots: Vector3[], n: number, r: number, at = V(0, 0, 0)): void {
+  const s = Array.from({ length: Math.min(n, knots.length) }, (_v, i): Stem => { const k = knots[Math.floor(((i + 0.5) / Math.min(n, knots.length)) * knots.length)], d = k.clone().sub(at).normalize(); return { from: at.clone().addScaledVector(d, r * 0.8), to: k, r: 0.014 * (0.8 + 0.5 * m.U(95, i)) }; });
+  m.parts.push(thicket(s, { rows: 10, sides: 6, r: (q) => 0.75 + 1.7 * (1 - q) ** 5 + 0.7 * q ** 6, paint: (q, _a, _k, p) => { p.tip = 0.6 * (1 - q); p.pale = 0.3 + 0.4 * q; p.thin = 0.5; p.glow = 0.1 * (1 - q); } }));
+}
 /** Fine living threads that leave the shell on all sides. */
 function rays(m: Make, at: (d: Vector3) => Vector3, n: number, long: number, r = 0.006): void {
   const s: Stem[] = []; for (let i = 0; i < n; i++) { const d = sphereDir((i + 0.5) / n, (i * 0.618034) % 1), b = at(d), l = long * (0.5 + 0.8 * m.U(90, i)); s.push({ from: b, to: b.clone().addScaledVector(d, l), r }); }
@@ -54,11 +61,12 @@ function rays(m: Make, at: (d: Vector3) => Vector3, n: number, long: number, r =
 
 function nest(m: Make): Made {
   // Actinomma, Hexacontium: two or three balls held apart by beams that go on as main spines.
-  const { P, U, parts } = m, shells = 2 + Math.floor(2 * U(1)), six = U(2) < 0.55, open = 0.012 + 0.012 * U(3), R = 1, mains = six ? [V(1, 0, 0), V(-1, 0, 0), V(0, 1, 0), V(0, -1, 0), V(0, 0, 1), V(0, 0, -1)] : cage(0).nodes.filter((_, i) => i % 2 === 0), beams: Stem[] = [], small: Stem[] = [];
+  const { P, U, parts } = m, shells = 2 + Math.floor(2 * U(1)), six = U(2) < 0.55, open = 0.012 + 0.012 * U(3), R = 1, mains = six ? [V(1, 0, 0), V(-1, 0, 0), V(0, 1, 0), V(0, -1, 0), V(0, 0, 1), V(0, 0, -1)] : cage(0).nodes.filter((_, i) => i % 2 === 0), beams: Stem[] = [], small: Stem[] = [], ways: Vector3[] = [], hubs: Vector3[][] = [];
   const radii = shells === 3 ? [R, 0.6 * R, 0.32 * R] : [R, 0.52 * R];
-  radii.forEach((r, i) => { const c = cage(i === 0 ? 2 : i === 1 && shells === 3 ? 1 : i === 1 ? 1 : 0); parts.push(lattice(c.bars.map(([a, b]) => ({ from: c.nodes[a].clone().multiplyScalar(r), to: c.nodes[b].clone().multiplyScalar(r), r: open * (i ? 1.3 : 1) * (0.7 + 0.5 * r) })))); if (!i) c.nodes.forEach((d, j) => { if (U(20, j) < 0.35 + 0.4 * P.fringe) small.push({ from: d.clone().multiplyScalar(r), to: d.clone().multiplyScalar(r * (1.1 + 0.16 * U(21, j))), r: 0.012 }); }); });
+  radii.forEach((r, i) => { const c = cage(i === 0 ? 2 : i === 1 && shells === 3 ? 1 : i === 1 ? 1 : 0); hubs.push(c.nodes.map((d) => d.clone().multiplyScalar(r))); parts.push(lattice(c.bars.map(([a, b]) => ({ from: c.nodes[a].clone().multiplyScalar(r), to: c.nodes[b].clone().multiplyScalar(r), r: open * (i ? 1.3 : 1) * (0.7 + 0.5 * r) })))); if (!i) c.nodes.forEach((d, j) => { if (U(20, j) < 0.35 + 0.4 * P.fringe) small.push({ from: d.clone().multiplyScalar(r), to: d.clone().multiplyScalar(r * (1.1 + 0.16 * U(21, j))), r: 0.012 }); }); });
   const tilt = V(0.3, 1, 0.2).normalize(), turn = 0.7, long = 0.5 + 1 * P.reach;
-  for (const [k, d0] of mains.entries()) { const d = d0.clone().applyAxisAngle(tilt, turn).normalize(), l = long * (0.85 + 0.3 * U(22, k)); beams.push({ from: d.clone().multiplyScalar(R * 0.97), to: d.clone().multiplyScalar(R + l), r: six ? 0.085 : 0.05 }); parts.push(thicket([{ from: d.clone().multiplyScalar(radii[radii.length - 1]), to: d.clone().multiplyScalar(R), r: 0.018 }], { rows: 3, sides: 6, r: () => 1, paint: (_q, _a, _k, p) => glass(p) })); }
+  for (const [k, d0] of mains.entries()) { const d = d0.clone().applyAxisAngle(tilt, turn).normalize(), l = long * (0.85 + 0.3 * U(22, k)); ways.push(d); beams.push({ from: d.clone().multiplyScalar(R * 0.97), to: d.clone().multiplyScalar(R + l), r: six ? 0.085 : 0.05 }); parts.push(thicket([{ from: d.clone().multiplyScalar(radii[radii.length - 1] * 0.7), to: d.clone().multiplyScalar(R * 1.02), r: 0.018 }], { rows: 3, sides: 6, r: () => 1, paint: (_q, _a, _k, p) => glass(p) })); }
+  parts.push(lattice(radii.flatMap((r, i) => webs(ways.map((d) => d.clone().multiplyScalar(r)), hubs[i], open * (i ? 1.3 : 1) * (0.7 + 0.5 * r))), 0.9));
   parts.push(needles(beams, 18, 0.55), needles(small, 5)); cell(parts, radii[radii.length - 1] * 0.82);
   return { soft: 'jelly', hard: 'nacre', scale: 0.4, hardScale: 0.3, print: 0, stain: 0.1, relief: 0.5, nacre: 0.35, rate: 0.8 };
 }
@@ -73,6 +81,7 @@ function tower(m: Make): Made {
   parts.push(turned({ base: V(0, H * 0.5 - 0.03, 0), axis: V(0, 1, 0), rows: 26, sides: 24, ring: (u, a, q) => { const h = u < 0.35 ? u / 0.35 : 1, k = clamp01((u - 0.35) / 0.65); q[0] = u < 0.35 ? 0.135 * Math.cos(h * 1.15) + 0.01 * Math.sin(8 * a) * (1 - h) : 0.055 * (1 - k) * (1 + 0.25 * Math.cos(3 * a)); q[1] = 0.17 * Math.sin(h * 1.4) + k * (0.35 + 0.6 * P.reach); }, paint: (u, _a, _s, p) => { glass(p, 0.4 + 0.4 * u); p.mark = 0.35 * (1 - u); } }));
   const f = [3, 6, 9, 12][Math.floor(U(3) * 4)]; for (let k = 0; k < f; k++) { const a = (k / f) * TAU + 0.3, o = V(Math.cos(a), 0, Math.sin(a)), b = o.clone().multiplyScalar(r(1)).setY(-H / 2), l = (0.35 + 0.8 * P.reach) * (f > 6 ? 0.6 : 1); feet.push({ from: b.clone().add(V(0, 0.08, 0)), via: b.clone().addScaledVector(o, l * 0.55).add(V(0, -l * 0.3, 0)), to: b.clone().addScaledVector(o, l * (close ? 0.2 : 0.65)).add(V(0, -l, 0)), r: f > 6 ? 0.03 : 0.05 }); }
   parts.push(needles(feet, 12, 0.45)); cell(parts, r(0.45) * 0.62, V(0, H * 0.08, 0), 1.5);
+  slings(m, [0.3, 0.45, 0.6].flatMap((t) => { const i = Math.round(t * rows); return Array.from({ length: 4 }, (_v, k) => at(i, Math.floor((k + i / 5) * across / 4) % across)); }), 12, r(0.45) * 0.62, V(0, H * 0.08, 0));
   return { soft: 'jelly', hard: 'nacre', scale: 0.4, hardScale: 0.3, print: 0, stain: 0.1, relief: 0.5, nacre: 0.35, rate: 0.8 };
 }
 
@@ -84,7 +93,7 @@ function star(m: Make): Made {
   parts.push(thicket(spicules, { rows: 22, sides: 16, r: (q) => (blade < 0.33 ? 1.1 - 1.05 * q : blade < 0.66 ? 0.5 + 0.9 * bump(q - 0.62, 0.2) - 0.45 * q : 0.55 + 0.35 * Math.abs(Math.sin(q * 20)) - 0.5 * q), form: (_q, a) => 0.35 + 0.65 * Math.abs(Math.cos(2 * a)) ** 1.5, paint: (q, a, _k, p) => { glass(p, 0.25 + 0.6 * Math.abs(Math.cos(2 * a))); p.mark = 0.4 * (1 - q); } }));
   cell(parts, 0.36); const algae: Stem[] = []; for (let i = 0; i < 46; i++) { const d = sphereDir((i + 0.5) / 46, (i * 0.618) % 1), b = d.clone().multiplyScalar(0.44 + 0.12 * U(20, i)); algae.push({ from: b.clone().addScaledVector(d, -0.05), to: b.clone().addScaledVector(d, 0.05), r: 0.048 }); }
   parts.push(thicket(algae, { rows: 7, sides: 9, r: (q) => Math.sqrt(Math.max(0, 1 - (2 * q - 1) ** 2)), paint: (_q, _a, k, p) => { p.tip = k % 3 ? 0.4 : 0.9; p.mark = k % 3 ? 0.6 : 0; p.fx = 0.01; p.phase = k; } }));
-  const coat = 0.72 + 0.2 * P.gap, near = V(0, 0, 0); rays(m, (d) => d.clone().multiplyScalar(coat), 130, 0.5);
+  const coat = 0.72 + 0.2 * P.gap, near = V(0, 0, 0); rays(m, (d) => d.clone().multiplyScalar(coat * 0.97), 130, 0.5);
   parts.push(turned({ base: V(0, 0, 0), axis: V(0, 1, 0), rows: 90, sides: 120, thick: 0.5, ring: (u, a, q) => { const y = u * Math.PI; near.set(Math.sin(y) * Math.cos(a), -Math.cos(y), -Math.sin(y) * Math.sin(a)); let pull = 0; for (const d of dirs) pull = Math.max(pull, bump(Math.acos(Math.min(1, near.dot(d))), 0.17)); const r = coat * (1 + 0.42 * pull); q[0] = r * Math.sin(y); q[1] = -r * Math.cos(y); }, paint: (u, _a, s, p) => { p.thin = 1; p.pale = 0.45 * ease(coat * 1.12, coat * 1.4, Math.hypot(s.px, s.py, s.pz)) + 0.05 * Math.sin(u * 9) ** 2; } }));
   parts[parts.length - 1].sd = () => 1e3;
   return { soft: 'jelly', hard: 'nacre', scale: 0.5, hardScale: 0.3, print: 0, stain: 0.05, relief: 0.35, nacre: 0.5, clear: 1.5, rate: 0.9 };
@@ -98,7 +107,7 @@ function geodesic(m: Make): Made {
   for (const [a, b] of cells.bars) bars.push({ from: put(cells.nodes[a]), to: put(cells.nodes[b]), r: 0.017 });
   cells.nodes.forEach((d, i) => { const b = put(d), l = long * (0.8 + 0.4 * U(20, i)), e = put(d, 1).addScaledVector(d, l), s = V(-d.z, 0.01, d.x).normalize(), t = new Vector3().crossVectors(d, s); spines.push({ from: b, to: e, r: 0.02 }); for (const q of [0.62, 1]) for (let k = 0; k < crown; k++) { const a = (k / crown) * TAU, o = s.clone().multiplyScalar(Math.cos(a)).addScaledVector(t, Math.sin(a)), f = b.clone().lerp(e, q); barbs.push({ from: f, to: f.clone().addScaledVector(o, 0.075 * (1.3 - 0.4 * q)).addScaledVector(d, q === 1 ? 0.05 : -0.04), r: 0.008 }); } });
   parts.push(lattice(bars, 1.4), thicket(spines, { rows: 6, sides: 6, r: (q) => 1 - 0.45 * q, paint: (q, _a, _k, p) => { glass(p, 0.4 + 0.4 * q); } }), thicket(barbs, { rows: 2, sides: 4, r: (q) => 1.2 - 0.9 * q, paint: (_q, _a, _k, p) => { glass(p, 0.4); p.tip = 0.6; } }));
-  cell(parts, 0.34, V(0, 0, 0), squash); rays(m, (d) => put(d, 0.36), 90, 0.75, 0.005);
+  cell(parts, 0.34, V(0, 0, 0), squash); slings(m, cells.nodes.map((d) => put(d)), 20, 0.3 * Math.min(squash, 1)); rays(m, (d) => put(d, 0.3), 90, 0.8, 0.005);
   return { soft: 'jelly', hard: 'nacre', scale: 0.4, hardScale: 0.3, print: 0, stain: 0.08, relief: 0.4, nacre: 0.4, rate: 0.8 };
 }
 
@@ -128,23 +137,24 @@ function ring(m: Make): Made {
   for (let k = 0; k < n; k++) { const a = ((k + 0.5) / n) * TAU, b = at(a), o = at(a, 1.3).sub(b).normalize(), l = (0.25 + 0.4 * P.reach) * (0.75 + 0.5 * U(20, k)), fork = U(3) < 0.35; blades.push({ from: b, to: b.clone().addScaledVector(o, l), r: 0.085, dorsal: flat }); if (fork) { const e = b.clone().addScaledVector(o, l * 0.75), s = new Vector3().crossVectors(o, flat); for (const z of [-1, 1]) blades.push({ from: e, to: e.clone().addScaledVector(o, l * 0.35).addScaledVector(s, z * l * 0.35), r: 0.04, dorsal: flat }); } if (U(4) < 0.5) inner.push({ from: b, to: at(a, 0.86), r: 0.04, dorsal: flat }); }
   parts.push(thicket([...blades, ...inner], { rows: 7, sides: 10, oval: [0.45, 1], r: (q) => 1.1 - 1.05 * q, paint: (q, _a, _k, p) => { glass(p, 0.3 + 0.6 * q); p.mark = 0.4 * (1 - q); } }));
   parts.push(lattice(c.bars.map(([a, b]) => ({ from: T(c.nodes[a].clone().multiplyScalar(r)), to: T(c.nodes[b].clone().multiplyScalar(r)), r: 0.026 })), 0.9)); c.nodes.forEach((d) => { const v = T(d.clone()); shaft.push({ from: v.clone().multiplyScalar(r), to: v.clone().multiplyScalar(r * 1.32), r: 0.02 }); });
-  for (const z of [-1, 1]) shaft.push({ from: at(Math.PI / 2 * z, 0.98), to: T(V(0, r * z * 0.95, 0)), r: 0.045 });
-  parts.push(needles(shaft, 6)); cell(parts, r * 0.68); rays(m, (d) => d.clone().multiplyScalar(r), 110, 0.65, 0.005);
+  for (const z of [-1, 1]) shaft.push({ from: at(Math.PI / 2 * z, 0.98), to: T(V(0, r * z * 0.55, 0)), r: 0.045 });
+  parts.push(lattice(webs([-1, 1].map((z) => T(V(0, r * z, 0))), c.nodes.map((d) => T(d.clone().multiplyScalar(r))), 0.026), 0.9));
+  parts.push(needles(shaft, 6)); cell(parts, r * 0.68); rays(m, (d) => d.clone().multiplyScalar(r * 0.62), 110, 0.75, 0.005);
   return { soft: 'jelly', hard: 'nacre', scale: 0.4, hardScale: 0.3, print: 0, stain: 0.08, relief: 0.5, nacre: 0.45, rate: 0.8 };
 }
 
 function shrub(m: Make): Made {
   // Coelodendrum: hollow trunks that fork and fork again, every last twig an anchor, and a shell
   // of two half cups in the middle.
-  const { P, U, parts } = m, trunks = 8 + Math.floor(7 * P.count), gens = 4, wood: Stem[] = [], hooks: Stem[] = [], spread = 0.36 + 0.3 * P.flare, long = 0.36 + 0.16 * P.reach, level: number[] = [];
+  const { P, U, parts } = m, trunks = 8 + Math.floor(7 * P.count), gens = 4, wood: Stem[] = [], hooks: Stem[] = [], spread = 0.36 + 0.3 * P.flare, long = 0.36 + 0.16 * P.reach, level: number[] = [], stems: Vector3[] = [];
   const grow = (b: Vector3, d: Vector3, l: number, r: number, g: number, id: number) => {
     const e = b.clone().addScaledVector(d, l), a = U(20 + g, id) * TAU, s = new Vector3().crossVectors(d, V(Math.sin(id), 1, Math.cos(id * 2))).normalize().applyAxisAngle(d, a); wood.push({ from: b, to: e, r }); level.push(g);
     if (g === gens) { for (let k = 0; k < 3; k++) { const o = s.clone().applyAxisAngle(d, (k / 3) * TAU); hooks.push({ from: e, via: e.clone().addScaledVector(d, 0.03).addScaledVector(o, 0.045), to: e.clone().addScaledVector(d, -0.02).addScaledVector(o, 0.08), r: 0.008 }); } return; }
     for (const z of [-1, 1]) grow(e, d.clone().addScaledVector(s, z * spread).normalize(), l * (0.72 + 0.2 * U(30 + g, id * 2 + (z > 0 ? 1 : 0))), r * 0.72, g + 1, id * 2 + (z > 0 ? 1 : 0));
   };
-  for (let k = 0; k < trunks; k++) { const d = sphereDir((k + 0.5) / trunks, (k * 0.618034 + U(1)) % 1); grow(d.clone().multiplyScalar(0.3), d, long, 0.05, 1, k * 32 + 1); }
+  for (let k = 0; k < trunks; k++) { const d = sphereDir((k + 0.5) / trunks, (k * 0.618034 + U(1)) % 1); stems.push(d); grow(d.clone().multiplyScalar(0.24), d, long, 0.05, 1, k * 32 + 1); }
   parts.push(thicket(wood, { rows: 4, sides: 6, r: (q) => 1.1 - 0.3 * q, paint: (q, _a, k, p) => { glass(p, 0.3 + 0.13 * level[k]); p.mark = 0.45 * (1 - (level[k] - 1 + q) / gens); } }), thicket(hooks, { rows: 3, sides: 4, r: (q) => 1.2 - 0.8 * q, paint: (_q, _a, _k, p) => { glass(p, 0.3); p.tip = 0.8; } }));
-  const c = cage(1); parts.push(lattice(c.bars.filter(([a, b]) => Math.abs(c.nodes[a].y + c.nodes[b].y) > 0.12).map(([a, b]) => ({ from: c.nodes[a].clone().multiplyScalar(0.4), to: c.nodes[b].clone().multiplyScalar(0.4), r: 0.025 })))); cell(parts, 0.3); rays(m, (d) => d.clone().multiplyScalar(0.4), 80, 0.9, 0.005);
+  const c = cage(1), half = c.nodes.map((d) => d.clone().multiplyScalar(0.4)); parts.push(lattice([...c.bars.filter(([a, b]) => Math.abs(c.nodes[a].y + c.nodes[b].y) > 0.12).map(([a, b]) => ({ from: half[a], to: half[b], r: 0.025 })), ...webs(stems.map((d) => d.clone().multiplyScalar(0.4)), half, 0.02)])); cell(parts, 0.3); rays(m, (d) => d.clone().multiplyScalar(0.26), 80, 1.05, 0.005);
   return { soft: 'jelly', hard: 'nacre', scale: 0.4, hardScale: 0.3, print: 0, stain: 0.08, relief: 0.4, nacre: 0.4, rate: 0.8 };
 }
 
