@@ -1364,6 +1364,11 @@ Study and figures: `docs/library/fish-behaviour.md`.
   its ball it brushed through its quarry. `aquarium-stream.mjs` and `aquarium-feeding.mjs` judge those two kinds of pair by their bodies,
   because their middles are close on purpose; every limit is as it was.
 - 2026-12-24: every fish keeps a berth of its own when it steers past another. One margin for all spaced a crowd like a lattice.
+- 2026-12-24: a school that leaves goes as it stands, each with its place in it, and stays in order a while after it arrives (`order` in
+  `rites.ts`). Fish that each chose a spot at the new home crossed on the way and never lined up. Rest and food keep the loose shoal.
+- 2026-12-24: the room between two fish depends on the pair (`temperament`): friends stand close, others do not, and 14 discus stop
+  standing like a grid.
+- 2026-12-24: a fish called out of the tank drops its partner on every step of its fade, not once at the call: pairs still formed in between.
 ## Fish under the macro lens
 
 - 2026-12-24: a fish starts where its lips have a third of their height, closed by a parabola (`cast.ts`). The plate's outline ends in
