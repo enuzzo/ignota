@@ -151,9 +151,7 @@ export const slug: Builder = (s) => {
         const a = v * TAU, fat = r1 * 0.075 * (1 + 0.16 * Math.sin(u * TAU * 11)) * lerp(0.35, 1, ease(-0.6, 0.1, Math.cos(u * TAU)));
         out.addScaledVector(inner, -fat * 0.75 + fat * Math.cos(a)).addScaledVector(out1, fat * (0.25 + 0.9 * Math.sin(a)));
       }, true);
-      // No clear coat above gloss 0.62 here: living.ts lights the coat with the normal of the resting
-      // animal, and on a turned shell a lamp shows in it as a hard white patch.
-      w.set({ bone: seat * B, colour: vein, layer: 'wax', repeat: 0.3, grain: 0.7, gloss: 0.61, thick: 0.012, glow: 0, shy: 0.2, breath: 0.1 });
+      w.set({ bone: seat * B, colour: vein, layer: 'wax', repeat: 0.3, grain: 0.7, gloss: 0.78, thick: 0.012, glow: 0, shy: 0.2, breath: 0.1 });
       w.grid(26, 190, [S * 2, S * 9], coil, true, (ink, u, v) => {
         const left = (1 - v) * turns, line = ease(0.5, 0.95, Math.sin(left * ribs * TAU * 0.5) * 0.5 + 0.5), flame = ease(0.15, 0.4, wob(u * 7, left * 5, 3)), lip = ease(0.972, 0.998, v) * ease(-0.1, 0.5, Math.cos(u * TAU));
         ink.colour.lerp(mark, 0.25 * line + 0.5 * flame + (spots === 'bands' ? 0.7 * ease(0.75, 0.95, Math.sin(u * TAU * 2 + 1)) : 0)).lerp(mantle, 0.45 * (1 - v)).lerp(foot, 0.8 * lip);
@@ -166,7 +164,7 @@ export const slug: Builder = (s) => {
       const base = hornBase + (j * 2 + e) * (HORN + 1), l = h.l * (1 - 0.72 * pose);
       w.set({ colour: mantle.clone().lerp(foot, 0.35), layer: 'skin', repeat: 0.1, grain: 0.7, gloss: 0.9, thick: 0.014, bone: 0, shy: 1.6, breath: 0.12, phase: e * 2 + j });
       w.tube([V(-R * 0.1, 0, 0), V(l * 0.5, 0, 0), V(l, 0, 0)], (t) => h.r * lerp(1.35, 0.62, t), { rows: 26, radial: 10, dye: (ink, _u, v) => { ink.bone = base + v * (HORN - 0.001); ink.colour.lerp(mark, 0.35 * v); } });
-      w.set({ bone: base + HORN - 0.001, colour: h.eye ? oklch(0.17, 0.02, 280) : foot });
+      w.set({ bone: base + HORN - 0.001, colour: h.eye ? oklch(0.17, 0.02, 280) : foot, grain: h.eye ? 0 : 0.7 });
       w.ball(V(l, 0, 0), h.r * (h.eye ? 1.05 : 0.95), { detail: 9 });
     } });
     w.set({ bone: -1, breath: 0, shy: 0, phase: 0, glow: 0, worn: 0 });
@@ -214,7 +212,8 @@ export const slug: Builder = (s) => {
         }
       } });
       placeBody(subject, RINGS, len, subject.tall / 2);
-      rail.at(gone - 0.08 * len, focus, t); focus.y = R * 1.1 + groundAt(focus.x, focus.z);
+      // On the brow, wherever the head has gone to search.
+      rail.at(gone - 0.08 * len, focus, t); z.crossVectors(t, UP); focus.addScaledVector(z, look(0.08)); focus.y = rise(0.08) + body(0.08) * R * high * 0.7 + groundAt(focus.x, focus.z);
     },
     skin: mantle, inner: foot, focus,
     place: s.pick('place', ['rain', 'birch', 'alp', 'overcast', 'cave', 'dawn', 'night', 'desert'] as const),

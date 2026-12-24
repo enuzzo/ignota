@@ -90,15 +90,14 @@ export function stone(w: Weave, at: Vector3, size: Vector3, salt: number, detail
     const e = v * Math.PI;
     q.set(Math.cos(u * TAU) * Math.sin(e), -Math.cos(e), Math.sin(u * TAU) * Math.sin(e));
     out.copy(q).multiplyScalar(skin(q)).multiply(size).applyQuaternion(turn).add(at);
-    // The rock's grain is pinched where the net closes: it fades there, or every stone wears a navel.
-  }, true, (ink, _u, v, p) => {
-    ink.grain *= ease(0.02, 0.2, Math.min(v, 1 - v));
+  }, true, (ink, _u, _v, p) => {
     // Weather: a bleached crown, a damp foot, and blotches of crust where lichen has settled.
     const x = (p.x - at.x) / size.x, y = (p.y - at.y) / size.y, z = (p.z - at.z) / size.z;
     const crust = ease(0.25, 0.6, wob(x * 6 + y * 4, z * 6 - y * 3, salt + 2) * 0.6 + wob(x * 15, z * 15 + y * 9, salt) * 0.4 + 0.3 * y);
     ink.colour.multiplyScalar(lerp(0.55, 1.35, ease(-0.5, 0.8, y)) * (1 + 0.16 * wob(x * 9, y * 9 + z * 5, salt + 5)));
     ink.colour.lerp(LICHEN, 0.55 * crust);
-  });
+    // The rock's grain is spread from the crown down like a cloth: pinched where the net closes, every stone wore a navel.
+  }, (u, v) => { const down = (1 - v) * Math.PI * (size.x + size.y) / 2; return [Math.cos(u * TAU) * down, Math.sin(u * TAU) * down]; });
 }
 
 /** Radius of a log at t along it and u round it (0 the top, 0.75 the side to the lens). */
@@ -109,6 +108,28 @@ export const logSkin = (radius: number, salt: number) => (u: number, t: number) 
 export function log(w: Weave, spine: Vector3[], radius: number, salt: number, o: { rows?: number; radial?: number } = {}) {
   const skin = logSkin(radius, salt);
   w.tube(spine, () => radius, { rows: o.rows ?? 70, radial: o.radial ?? 44, up: UP, lump: (u, t) => skin(u, t) / radius - 1 });
+  // An old break: grey wood in rings, checked from the heart, with the bark standing round it.
+  const bark = w.ink.colour.clone(), wood = new Color(0.36, 0.27, 0.18).lerp(bark, 0.25), dark = wood.clone().multiplyScalar(0.42);
+  const { layer, grain, repeat, gloss } = w.ink;
+  w.set({ layer: 'paper', grain: 0.8, repeat: 0.3, gloss: 0.12 });
+  w.close((u, v) => 0.1 * wob(u * TAU, v * 5, salt) - 0.08 + 0.06 * wob(Math.cos(u * TAU) * 14, Math.sin(u * TAU) * 14 * (1 - v), salt + 3), {
+    rows: 26,
+    dye: (ink, u, v) => {
+      const r = 1 - v, ring = 0.5 + 0.5 * Math.sin((r + 0.035 * wob(u * TAU, 1, salt)) * TAU * 8), check = ease(0.93, 1, Math.cos((u * 5 + 0.25 * wob(u * TAU, r * 4, salt + 1)) * TAU)) * ease(0.12, 0.5, r) * ease(1, 0.75, r);
+      ink.colour.copy(wood).lerp(dark, Math.max(0.55 * ring * ring, 0.9 * check, 0.5 * ease(0.16, 0, r))).lerp(bark, ease(0.86, 0.95, r));
+    },
+  });
+  w.set({ layer, grain, repeat, gloss, colour: bark });
+}
+
+/** What a rising branch rests on: a stone under each end that is off the ground, as tall as it must be. */
+export function rest(w: Weave, spine: Vector3[], radius: number, salt: number) {
+  for (const t of [0.16, 0.84]) {
+    const p = along(spine, t, new Vector3()), under = p.y - 0.9 * radius, tall = Math.max(0.62 * under, 0.6 * radius);
+    if (under < 0.05) continue;
+    w.set({ colour: new Color(0.16, 0.15, 0.13), layer: 'stone', repeat: 0.28, grain: 0.95, gloss: 0.2, thick: 0.2, fuzz: 0 });
+    stone(w, V(p.x, under - 0.9 * tall, p.z), V(Math.max(1.3 * tall, 1.9 * radius), tall, Math.max(1.05 * tall, 1.6 * radius)), salt + t, 22, salt);
+  }
 }
 
 /** Fallen leaves lying about on the floor. */

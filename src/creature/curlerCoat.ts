@@ -6,6 +6,7 @@ import type { N } from '../tsl';
 import { livery } from './livery';
 import { photo } from './photophores';
 import { oklch, type Palette } from './palette';
+import { shared } from './wardrobe';
 
 /**
  * Every curler is as decorated as the one the owner kept (seed 1000530, 2026-12-22): mottling,
@@ -13,7 +14,7 @@ import { oklch, type Palette } from './palette';
  * the seed stays legible, since its name comes from it: the mottling is laid between its lines
  * and rims. A mottled animal of the deep has all this from its own genes and gets nothing here.
  */
-export const curlerCoat = uniform(new Vector4());
+export const curlerCoat = shared(uniform(new Vector4()));
 
 /** The pattern gene, lifted to the least a curler may wear. */
 export function curlerPattern(pattern: PatternGene): PatternGene {

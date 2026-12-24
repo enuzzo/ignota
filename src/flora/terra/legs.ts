@@ -181,7 +181,7 @@ export interface LegLook {
 export function weaveLeg(w: Weave, p: LegPlan, first: number, o: LegLook) {
   const { thin } = o, c = p.coxa, A = p.femur, B = p.tibia, k0 = c, k1 = c + A, k2 = c + A + B;
   const closed = (t: number, ends = 26) => Math.sqrt(clamp01(t * ends + 0.02) * clamp01((1 - t) * ends + 0.02));
-  const shell = (at: number) => w.set({ bone: at, colour: o.cuticle, layer: 'skin', repeat: 0.09, grain: 1.05, gloss: 0.42, fuzz: 0.12, thick: 0.02, shy: 0, breath: 0, sway: 0, worn: 0, swell: 0 });
+  const shell = (at: number) => w.set({ bone: at, colour: o.cuticle, layer: 'shell', repeat: 0.055, grain: 0.22, gloss: 0.68, fuzz: 0.12, thick: 0.02, shy: 0, breath: 0, sway: 0, worn: 0, swell: 0 });
   /** The skin of a joint: it follows both parts by half. */
   const joint = (x: number, r: number, at: number, long = 1) => { w.set({ bone: at + 0.5, colour: o.membrane, layer: 'velvet', repeat: 0.05, grain: 0.8, gloss: 0.3, fuzz: 0.2, thick: 0.008 }); w.ball(V(x, 0, 0), r, { detail: 8, axis: V(1, 0, 0), long }); };
   // Coxa: a short cone that turns in its socket, a dark hinge at its end.

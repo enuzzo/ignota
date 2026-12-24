@@ -5,12 +5,15 @@ import { sway } from '../../motion/sway';
 import { farWorld } from '../../render/distance';
 import { planted, slime, treadShade, trodden } from '../../render/shelter';
 import type { N } from '../../tsl';
+import { down } from './lane';
 import { tissueTexture } from './tissue';
+import { BRISTLE, HAIR } from './weave';
+import { shared } from '../../creature/wardrobe';
 
 // The whole graph is untyped (see tsl.ts): one cast here instead of one per node.
 const {
-  Fn, abs, atan, attribute, cameraViewMatrix, cos, cross, dFdx, dFdy, dot, exp, float, floor, fract, frontFacing, int, max, mix, modelWorldMatrix, mx_noise_float,
-  normalize, positionView, positionViewDirection, positionWorld, saturate, select, sin, smoothstep, sqrt, texture, transformNormalToView, uniform, uniformArray, varying, vec3, vec4,
+  Fn, abs, atan, attribute, cameraPosition, cameraViewMatrix, cos, cross, dFdx, dFdy, dot, exp, float, floor, fract, frontFacing, int, length, max, mix, modelWorldMatrix, modelWorldMatrixInverse, mx_noise_float,
+  normalize, positionView, positionViewDirection, positionWorld, saturate, select, sign, sin, smoothstep, sqrt, texture, transformNormalToView, uniform, uniformArray, varying, vec3, vec4,
 } = TSL as N;
 
 /**
@@ -21,7 +24,7 @@ const {
  */
 export const MAX_BONES = 200;
 
-export const living = {
+export const living = shared({
   time: uniform(0),
   /** Size of the specimen: the touch runs over it in about half a second. */
   reach: uniform(2),
@@ -32,10 +35,10 @@ export const living = {
   floor: uniform(new Color('#2a3018')),
   /** Where the sun stands, seen from the specimen (group space). */
   sun: uniform(new Vector3(-1, 1, -0.4).normalize()),
-};
+});
 
 /** Rows of the bones' 3 x 4 matrices (animals). */
-export const boneRows: Vector4[] = Array.from({ length: MAX_BONES * 3 }, (_, i) => new Vector4(i % 3 === 0 ? 1 : 0, i % 3 === 1 ? 1 : 0, i % 3 === 2 ? 1 : 0, 0));
+export const boneRows: Vector4[] = shared(Array.from({ length: MAX_BONES * 3 }, (_, i) => new Vector4(i % 3 === 0 ? 1 : 0, i % 3 === 1 ? 1 : 0, i % 3 === 2 ? 1 : 0, 0)));
 
 /** What a woven mesh is: a plant, an animal on its bones, or the things laid round an animal. */
 export type Kind = 'plant' | 'animal' | 'set';
@@ -62,6 +65,29 @@ function build(kind: Kind): FleshMaterial {
   })();
 
   const spore = select(bone.lessThan(-1.5), float(1), float(0));
+  /**
+   * A hair of the down opens across the line of sight, so none is ever seen edge on, and it is never thinner than a
+   * pixel and a half at its root: thinner, it falls between the pixels of a small screen and the coat turns to fog.
+   * What it gains in width the coat loses in number, or an animal seen from afar would bristle. A bristle keeps a pixel too.
+   */
+  const opened = (p: N, n: N): N => {
+    const eye = (modelWorldMatrixInverse as N).mul(vec4(cameraPosition, 1)).xyz, across = cross(eye.sub(p), n);
+    const least = (sway.pixel as N).mul(0.75), own = abs(tissue.x), stands = tissue.y.negate().add(HAIR).mul(least).lessThan(own);
+    const half = select(stands, sign(tissue.x).mul(max(own, least)), float(0));
+    return select(tissue.y.lessThan(BRISTLE + 5), n.mul(max((sway.pixel as N).mul(0.7).sub(own), 0)),
+      select(tissue.y.lessThan(HAIR + 0.5), across.div(max(length(across), 1e-5)).mul(half), vec3(0)));
+  };
+  /** What lies round an animal has no second pose, no swell and no spores: a breeze, and it makes way for the lens. */
+  const laid = Fn(() => {
+    const w = living.wind as N, p = g.toVar();
+    const gust = sin(time.mul(w.w).add(g.x.mul(0.7)).add(g.z.mul(0.5))).mul(0.6).add(sin(time.mul(w.w.mul(2.3)).add(phase)).mul(0.28)).add(0.25);
+    const push = gust.mul(w.z).mul(loose);
+    p.addAssign(vec3(w.x.mul(push), push.mul(push).mul(-0.35).div(max(loose, 1e-4)).mul(0.3).sub(down(beat.y)), w.y.mul(push)));
+    p.addAssign(vec3(0, 0, 1).mul(sin(time.mul(1.31).add(phase.mul(1.7))).mul(loose).mul(0.12)));
+    p.addAssign(opened(p, n0));
+    vNormal.assign(n0);
+    return p;
+  });
   const placed = Fn(() => {
     // Plants: between the poses, along the breeze, with the swells of the foot.
     const k = drawn.toVar();
@@ -92,11 +118,12 @@ function build(kind: Kind): FleshMaterial {
       p.assign(mix(p, moved, on));
       n.assign(normalize(mix(n, vec3(dot(r0.xyz, n), dot(r1.xyz, n), dot(r2.xyz, n)), on)));
     }
+    p.addAssign(opened(p, n));
     vNormal.assign(n);
     return p;
   });
   const vNormal: N = varying(vec3(0, 1, 0), 'vTerraNormal');
-  m.positionNode = placed();
+  m.positionNode = set ? laid() : placed();
 
   const T = varying(tissue, 'vTerraTissue'), I = varying(ink, 'vTerraInk'), M = varying(matter, 'vTerraMatter');
   const rest = varying(g, 'vTerraRest');
@@ -122,13 +149,16 @@ function build(kind: Kind): FleshMaterial {
   const lift: N = set ? grain.mul(living.reach).mul(0.045).mul(float(1).sub(water)) : grain.mul(living.reach).mul(0.045);
   const bent = normalize(abs(det).mul(viewN).sub(r1.mul(hx).add(r2.mul(hy)).mul(det.sign()).mul(lift)));
   m.normalNode = bent;
+  // The coat over it is smooth and turns with the bones. Left alone it keeps the normal of the resting animal, and a
+  // lamp lies as a white patch on a flank that has turned away.
+  m.clearcoatNormalNode = viewN;
 
   const view = positionViewDirection;
   const rimAt = saturate(float(1).sub(saturate(dot(bent, view))));
 
   // Glass and water: what is behind, upside down, and a bright crescent opposite the sun.
   const clear = saturate(glow.sub(9));
-  // A drop lying on a skin (glow above 10) is a lens on that skin: its own colour, deeper, the light gathered on the far side.
+  // A drop lying on a skin (glow above 10) is a lens on that skin.
   const lying = saturate(glow.sub(10));
   const worldN = cameraViewMatrix.transpose().mul(vec4(bent, 0)).xyz;
   const worldV = cameraViewMatrix.transpose().mul(vec4(view, 0)).xyz;
@@ -144,6 +174,11 @@ function build(kind: Kind): FleshMaterial {
   // A drop on a hair is a tiny lens: it gathers sky from all round and never shows a dark floor.
   const tiny = smoothstep(0.03, 0.016, thick);
   const crescent = smoothstep(0.55, 0.95, dot(through, lamp)).mul(1.6).add(smoothstep(0.93, 0.99, dot(through, lamp)).mul(3));
+
+  // It shows the skin under it, gathers the sun on the side away from it, and has the sky along its edge: without these
+  // two, one that lies on a dark joint is an eye.
+  const away = normalize(vec3(lamp.x.negate(), -0.25, lamp.z.negate())), gathered = smoothstep(0.05, 0.95, dot(worldN, away));
+  const dome = I.rgb.mul(gathered.mul(1.5).add(0.1)).add((living.sky as N).mul(gathered.mul(gathered).mul(0.1).add(rimAt.mul(rimAt).mul(rimAt).mul(0.22))));
 
   // Its colour deepens where the way through is long, and goes milky along the veils.
   const body = I.rgb.mul(I.rgb).mul(flaw.mul(1.3).add(0.25)).add(smoothstep(0.62, 0.8, veil.a).mul(0.35)).mul(rimAt.mul(-0.55).add(1));
@@ -169,7 +204,7 @@ function build(kind: Kind): FleshMaterial {
   colour = mix(colour, vec3(0.13, 0.065, 0.025), scorched.mul(0.9));
   // No living skin sends back all the light: pale and vivid tissue is held under the sun, so it keeps its relief.
   colour = colour.div(max(colour.r, max(colour.g, colour.b)).mul(0.65).add(1));
-  const glazed: N = mix(colour, vec3(0.01), clear.mul(float(0.85).sub(lying.mul(0.6))));
+  const glazed: N = mix(colour, vec3(0.01), clear.mul(float(0.85).sub(lying.mul(0.27))));
   m.colorNode = set ? mix(glazed, colour.mul(0.7), water).mul(planted(positionWorld)) : glazed;
   m.maskNode = lost.greaterThan(0).or(T.w.lessThan(0.02));
   m.roughnessNode = mix(float(0.86), float(0.16), gloss).add(h0.sub(0.5).mul(-0.35).mul(grain)).clamp(0.04, 1).mul(mix(float(1), float(0.3), clear));
@@ -187,7 +222,8 @@ function build(kind: Kind): FleshMaterial {
     m.roughnessNode = mix(m.roughnessNode as N, float(0.12), trodden(positionWorld).mul(slime).mul(0.8));
   }
   const lit: N = I.rgb.mul(max(glow, 0).mul(glow.lessThan(8.9).select(float(1), float(0))))
-    .add(mix(seen0, (living.sky as N).mul(smoothstep(-0.7, 0.8, through.y).mul(0.34).add(0.12)), tiny.mul(0.75)).mul(0.8).mul(float(1).sub(rimAt.mul(rimAt).mul(rimAt).mul(0.8))).mul(float(1).sub(lying.mul(0.88))).add(crescent.mul(0.7)).mul(mix(I.rgb, body, solid)).mul(clear));
+    .add(mix(seen0, (living.sky as N).mul(smoothstep(-0.7, 0.8, through.y).mul(0.34).add(0.12)), tiny.mul(0.75)).mul(0.8).mul(float(1).sub(rimAt.mul(rimAt).mul(rimAt).mul(0.8))).mul(float(1).sub(lying)).add(crescent.mul(0.7)).mul(mix(I.rgb, body, solid)).mul(clear))
+    .add(dome.mul(lying).mul(water.oneMinus()));
   if (set) {
     // Over the wet bed the far world is mirrored, more the flatter one looks along it (Schlick).
     const tilt = normalize(vec3(veil.a.sub(0.5).mul(0.22), 1, flaw.sub(0.5).mul(0.22))), back = worldV.negate().add(tilt.mul(dot(worldV, tilt).mul(2))), steep = float(1).sub(saturate(worldV.y));

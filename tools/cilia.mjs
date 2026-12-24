@@ -44,7 +44,7 @@ async function sample(backend) {
       const app = window.__ignota;
       let count = 0;
       app.scene().traverse(mesh => {
-        if (mesh.userData.elements?.[0]?.kind === 'cilia') count += mesh.count;
+        if (mesh.userData.elements?.[0]?.kind === 'cilia') count += mesh.geometry.instanceCount;
       });
       return [app.backend(), app.size(), count];
     });

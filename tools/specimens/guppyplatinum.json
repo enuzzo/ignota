@@ -1,4 +1,5 @@
-{"veil": 0.5,
+{"mouth": [[1481, 441], [1466, 462]], "lips": [11, 16], "nostril": [1452, 428],
+"veil": 0.5,
 "gap": 10,
 "image": "guppyplatinum-1",
 "key": "blue",

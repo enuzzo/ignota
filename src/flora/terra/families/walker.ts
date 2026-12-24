@@ -90,7 +90,7 @@ export const walker: Builder = (s) => {
       for (let i = 0; i < 16; i++) { const a = i * 2.4, d = V(0.3 + 0.6 * Math.cos(a), 1.1, 0.6 * Math.sin(a)).normalize(), at = V(-len * 0.07, bloom + up + 0.01, 0), l = len * s.range('st', 0.2, 0.34, i); w.set({ bone: inBody(at), colour: vein, layer: 'wax', grain: 0, gloss: 0.5, thick: 0.004, worn: 0 }); w.hair(at, d, l, 0.005, V(0, 0.02, 0)); w.set({ colour: edge }); w.ball(at.clone().addScaledVector(d, l).add(V(0, 0.02, 0)), 0.011, { detail: 4 }); }
     } else {
       // A winged seed: a ribbed bead under papery wings, like a harvestman from a maple.
-      w.set({ colour: edge, layer: 'skin', repeat: 0.2, grain: 0.9, gloss: 0.6, thick: 0.05 });
+      w.set({ colour: edge, layer: 'shell', repeat: 0.09, grain: 0.26, gloss: 0.6, thick: 0.05 });
       w.tube([V(len * 0.5, 0, 0), V(0, 0.02, 0), V(-len * 0.5, 0, 0)], (t) => wide * 0.95 * Math.sin(Math.PI * clamp01(0.03 + 0.94 * t)) ** 0.6, { rows: 44, radial: 40, up: UP, flat: 0.8, lump: (u) => 0.07 * Math.cos(u * TAU * 10), dye: (ink, u, _v, o) => { ink.bone = inBody(o); ink.colour.lerp(leaf, 0.75 * ease(0, 0.8, Math.cos(u * TAU * 10))); } });
       for (const e of [-1, 1]) { const at = V(-len * 0.1, wide * 0.6, e * wide * 0.3), l = len * s.range('wing', 1.7, 2.6); w.set({ bone: inBody(at), colour: vein, layer: 'paper', repeat: 0.3, grain: 0.9, gloss: 0.55, thick: 0.003, breath: 0.9, worn: eaten ? 0.48 : 0 }); blade(w, [at, at.clone().add(V(-l * 0.35, l * (0.22 - 0.1 * pose) + up * 0.6, e * l * (0.3 - 0.18 * pose))), at.clone().add(V(-l * 0.9, l * (0.32 - 0.24 * pose) + up * 1.6, e * l * (0.5 - 0.38 * pose)))], UP, (v) => l * 0.17 * Math.sin(Math.PI * clamp01(0.1 + 0.8 * v ** 1.3)) ** 0.7, { columns: 14, rows: 36, cup: () => 0.2, ruffle: 0.1, salt: e, dye: (ink, u, v) => { const ribs = ease(0.75, 0.97, Math.sin((u * 1.4 + v * 0.5) * 46) * 0.5 + 0.5); ink.colour.lerp(edge, 0.6 * ribs + 0.7 * ease(0.16, 0.02, u)); } }); }
       w.set({ breath: 0.5 });
@@ -98,7 +98,7 @@ export const walker: Builder = (s) => {
     // Where it grows out of the insect: a neck of the insect's own skin that widens into it.
     if (kind === 'leaf' || kind === 'flower') {
       const foot = belly + chest * 0.35, top = (kind === 'leaf' ? chest * 0.75 + 0.036 : bloom + 0.02) + up, [mid, l0, l1, z1] = { leaf: [0.03, 0.065, 0.1, chest * 0.42], flower: [-0.05, 0.13, 0.1, len * 0.085] }[kind];
-      w.set({ bone: NECK, colour: cuticle, layer: 'skin', repeat: 0.1, grain: 1.1, gloss: 0.36, fuzz: 0.16, thick: 0.04, worn: 0, sway: 0, breath: 0, shy: 0 });
+      w.set({ bone: NECK, colour: cuticle, layer: 'shell', repeat: 0.055, grain: 0.22, gloss: 0.5, fuzz: 0.16, thick: 0.04, worn: 0, sway: 0, breath: 0, shy: 0 });
       w.grid(28, 12, [0.6, top - foot], (u, v, out) => { const h = v ** 2.4, a = u * TAU; out.set(len * mid + Math.cos(a) * len * lerp(l0, l1, h), lerp(foot, top - (kind === 'leaf' ? 0.2 * up * Math.max(0, Math.cos(a)) - 0.012 * Math.abs(Math.sin(a)) : 0), v) + 0.004 * wob(u * 9, v * 4, 8) * (1 - v), Math.sin(a) * lerp(chest * 0.55, z1, h)); }, true, (ink, u, v, o) => { ink.bone = inBody(o); ink.colour.lerp(membrane, 0.4 * Math.max(0, Math.sin(v * 22)) * (1 - v)).lerp(leaf, (kind === 'leaf' ? 0.3 : 0.8) * ease(0.6, 1, v)).multiplyScalar(0.72 + 0.2 * Math.sin(u * TAU * 13) * v); });
     }
   };
@@ -132,14 +132,14 @@ export const walker: Builder = (s) => {
 
   /** The insect itself. */
   const soma = (w: Weave) => {
-    const shell = (colour = cuticle, bones = NECK) => w.set({ bone: bones, colour, layer: 'skin', repeat: 0.1, grain: 1.1, gloss: 0.42, fuzz: 0.14, thick: 0.05, worn: 0, glow: 0, sway: 0, breath: 0, shy: 0, swell: 0, phase: 0, pace: 1 });
+    const shell = (colour = cuticle, bones = NECK) => w.set({ bone: bones, colour, layer: 'shell', repeat: 0.055, grain: 0.22, gloss: 0.68, fuzz: 0.14, thick: 0.05, worn: 0, glow: 0, sway: 0, breath: 0, shy: 0, swell: 0, phase: 0, pace: 1 });
     if (kind !== 'seed') {
       // Thorax: a collar, then one ring for each pair of legs, with a soft seam between.
       const front = len * 0.5 + 0.004, back = xAt(t1) - (kind === 'twig' ? 0.05 : 0.045), long = front - back, seam = (x: number) => { let k = 0; for (let i = 0; i < rows; i++) { const at = xAt(lerp(t0, t1, i / (rows - 1))) - (xAt(t0) - xAt(t1)) / (rows - 1) * 0.5; k = Math.max(k, Math.exp(-(((x - at) / 0.007) ** 2))); } return k; };
       shell();
       w.tube([V(front, belly, 0), V((front + back) / 2, belly, 0), V(back, belly, 0)], (t) => { const x = front - t * long; return chest * (0.62 + 0.38 * ease(0, 0.28, t)) * (1 - 0.14 * seam(x)) * (1 - 0.18 * ease(0.8, 1, t)) * Math.sqrt(clamp01(t * 16 + 0.05) * clamp01((1 - t) * 16 + 0.05)); }, {
         rows: 70, radial: 22, up: UP, flat: 0.86, lump: (u, t) => 0.05 * wob(u * 12, t * 20, 4) - 0.06 * Math.exp(-(((u < 0.5 ? u : 1 - u) * 16) ** 2)),
-        dye: (ink, u, _v, o) => { ink.bone = inBody(o); const k = seam(o.x); ink.colour.lerp(membrane, 0.7 * k).lerp(dark, 0.35 * ease(0.1, 0.9, wob(u * 14, o.x * 40, 7)) + 0.3 * ease(0.2, -0.7, Math.cos(u * TAU))); ink.gloss = lerp(0.42, 0.25, k); },
+        dye: (ink, u, _v, o) => { ink.bone = inBody(o); const k = seam(o.x); ink.colour.lerp(membrane, 0.7 * k).lerp(dark, 0.35 * ease(0.1, 0.9, wob(u * 14, o.x * 40, 7)) + 0.3 * ease(0.2, -0.7, Math.cos(u * TAU))); ink.gloss = lerp(0.68, 0.25, k); },
       });
       if (kind !== 'twig') {
         // Abdomen: seven rings that slide over each other and pump, slowly.
@@ -170,7 +170,7 @@ export const walker: Builder = (s) => {
     w.ball(h(0.86, -0.52, 0), hd * 0.44, { detail: 9, axis: V(0.8, -1, 0), long: 1.1 });
     for (const e of [-1, 1]) {
       // Compound eyes: bulging, pebbled, with a sheen that moves; a dark ring where they sit.
-      w.set({ bone: HEAD, colour: dark, layer: 'skin', gloss: 0.5 }); w.ball(h(0.2, 0.26, e * 0.66), hd * 0.5, { detail: 9, axis: V(0.35, 0.3, e), long: 0.72 });
+      w.set({ bone: HEAD, colour: dark, layer: 'shell', gloss: 0.5 }); w.ball(h(0.2, 0.26, e * 0.66), hd * 0.5, { detail: 9, axis: V(0.35, 0.3, e), long: 0.72 });
       w.set({ colour: oklch(0.3, 0.07, 40 + 200 * s.u('eye')), layer: 'thallus', repeat: 0.018, grain: 0.75, gloss: 0.78, glow: -0.4, fuzz: 0, thick: 0.02 }); w.ball(h(0.24, 0.3, e * 0.74), hd * 0.47, { detail: 14, axis: V(0.35, 0.3, e), long: 0.92 });
       w.set({ glow: 0 });
       // Jaws: curved, toothed, crossing at the tips.
@@ -193,7 +193,7 @@ export const walker: Builder = (s) => {
     for (const e of [0, 1]) {
       // Feelers: a long first joint, a small second, then a whip of many rings with down on them.
       const base = feelBase + e * (FEELER + 1), rings = 34;
-      w.set({ colour: cuticle, layer: 'skin', repeat: 0.06, grain: 0.7, gloss: 0.4, fuzz: 0.25, thick: 0.006, shy: 0, breath: 0 });
+      w.set({ colour: cuticle, layer: 'shell', repeat: 0.045, grain: 0.22, gloss: 0.5, fuzz: 0.25, thick: 0.006, shy: 0, breath: 0 });
       w.tube([V(0, 0, 0), V(feel * 0.5, 0, 0), V(feel, 0, 0)], (t) => thin * (t < 0.12 ? 0.62 + 0.2 * Math.sin(Math.PI * t / 0.12) - 0.3 * Math.exp(-(((t - 0.115) * 160) ** 2)) : lerp(0.5, 0.13, (t - 0.12) / 0.88) * (0.86 + 0.24 * ((t * rings) % 1))) * Math.sqrt(clamp01((1 - t) * 40 + 0.05)), {
         rows: 170, radial: 6, dye: (ink, _u, v) => { ink.bone = base + v * (FEELER - 0.001); ink.colour.lerp(joint, 0.6 * ease(0.4, 0.9, Math.sin(v * 24) * 0.5 + 0.5)).lerp(dark, 0.5 * ease(0.8, 1, (v * rings) % 1)); },
       });

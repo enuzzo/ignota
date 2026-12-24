@@ -4,6 +4,7 @@ import { ELEMENTS, type ElementKind } from './elements';
 import { Room, untangle, type Element } from './fit';
 import { newSample, type SurfaceSample } from './parts';
 import type { Plan, Ring } from './plans';
+import { whole, type Slices } from '../slices';
 import { areaTable, placeAt, scatter, scatterSteps, type AreaTable, type Site } from './scatter';
 
 /**
@@ -37,13 +38,20 @@ export function creatureKey(genome: Genome): number {
   return (b === undefined ? Math.imul(a, 0x2c1b3c6d) : Math.imul(a, 0x297a2d39) ^ Math.imul(b + 0x51ed, 0x165667b1)) >>> 0;
 }
 
+/** The coat in one go (growCoat below). */
+export const dressBody = (plan: Plan, genome: Genome, key: number): Coat => whole(growCoat(plan, genome, key));
+
 /** Ids of ring organs: far above any scatter candidate. */
 const RING_ID = 0x100000;
 
-export function dressBody(plan: Plan, genome: Genome, key: number): Coat {
+export function* growCoat(plan: Plan, genome: Genome, key: number): Slices<Coat> {
   const timings: Record<string, number> = {};
   let clock = performance.now();
-  const lap = (name: string) => { const now = performance.now(); timings[name] = Math.round((now - clock) * 10) / 10; clock = now; };
+  const lap = function* (name: string): Slices<void> {
+    timings[name] = Math.round((performance.now() - clock) * 10) / 10;
+    yield;
+    clock = performance.now();
+  };
 
   const { organs, cover } = genome;
   const { body, zones } = plan;
@@ -65,7 +73,7 @@ export function dressBody(plan: Plan, genome: Genome, key: number): Coat {
   }
 
   const table = areaTable(body);
-  lap('area');
+  yield* lap('area');
   // The covered share of the skin (not bare, not buried), from a few hundred area-weighted
   // probes: the unit spacing spreads the budget over that.
   const probe = newSample();
@@ -101,7 +109,7 @@ export function dressBody(plan: Plan, genome: Genome, key: number): Coat {
   };
 
   const sites = live.length ? scatter(body, table, { key, spacing: spacingAt, minSpacing, maxCount: 5200, tries: 4, relax: plan.relax ?? 5 }) : [];
-  lap('scatter');
+  yield* lap('scatter');
 
   // How far each kind reaches within its stretch range: the cover gene's length.
   // Sizes vary in patches a few organs across, and the coat is combed by one smooth flow.
@@ -163,15 +171,15 @@ export function dressBody(plan: Plan, genome: Genome, key: number): Coat {
     placed.motion = zone.motion ?? 0;
     elements.push(placed);
   }
-  lap('place');
+  yield* lap('place');
 
   plan.rings.forEach((ring, r) => setRing(ring, r, plan, key, tone, elements));
-  lap('rings');
+  yield* lap('rings');
 
   const lengths = elements.map((e) => e.length).sort((a, b) => a - b);
   const tallLength = lengths[Math.floor(lengths.length * 0.9)] ?? unit;
   untangle(elements, Math.max(lengths[Math.floor(lengths.length * 0.75)] ?? unit, unit * 2) * 0.6);
-  lap('untangle');
+  yield* lap('untangle');
   const alive = elements.filter((e) => e.alive);
 
   const lens = alive.map((e) => e.length);

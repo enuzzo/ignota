@@ -1,7 +1,7 @@
 import { orchidCount } from '../../../genome/landCounts';
 import { Color, Quaternion, Vector3 } from 'three/webgpu';
 import { oklch } from '../../../creature/palette';
-import { blade, clamp01, dew, ease, lerp, log, TAU, V, wob } from '../props';
+import { blade, clamp01, dew, ease, lerp, log, rest, TAU, V, wob } from '../props';
 import type { Builder } from '../specimen';
 import { along } from '../../shapes';
 import { type Ink, UP, type Weave } from '../weave';
@@ -192,7 +192,7 @@ export const orchid: Builder = (s) => {
     draw(w, pose) {
       if (branch) {
         w.set({ colour: oklch(0.34, 0.035, 60), layer: 'bark', repeat: 0.45, grain: 1, gloss: 0.12, fuzz: 0.05, thick: 0.1, breath: 0, shy: 0 });
-        w.framed = false; log(w, branch, 0.085, 4, { rows: 70, radial: 30 }); w.framed = true;
+        w.framed = false; log(w, branch, 0.085, 4, { rows: 70, radial: 30 }); rest(w, branch, 0.085, 6); w.framed = true;
         // Aerial roots grip the bark: silver, with green growing tips.
         for (let i = 0; i < 11; i++) {
           const t = clamp01(0.52 + 0.3 * s.s('rootT', i)), a = s.range('rootA', -1.4, 1.9, i);

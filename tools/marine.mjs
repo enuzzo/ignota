@@ -35,7 +35,7 @@ try {
           sway.pixel.value = radius / Math.max(1, px);
           creature.work(4);
           assert.equal(mesh.geometry, limit && !full ? geometries.light : geometries.full);
-          assert.equal(mesh.count, elements.length);
+          assert.equal(mesh.geometry.instanceCount, elements.length);
         }
       }
       for (const share of [1, .7, .42, .7, 1]) {
@@ -48,11 +48,11 @@ try {
           for (const mesh of meshes) {
             const elements = mesh.userData.elements;
             if (pixel < .0001) assert.equal(mesh.geometry, mesh.userData.geometries.full);
-            assert.ok(mesh.count >= 1 && mesh.count <= elements.length);
-            if (share === 1) assert.equal(mesh.count, elements.length);
-            thinned += elements.length - mesh.count;
+            assert.ok(mesh.geometry.instanceCount >= 1 && mesh.geometry.instanceCount <= elements.length);
+            if (share === 1) assert.equal(mesh.geometry.instanceCount, elements.length);
+            thinned += elements.length - mesh.geometry.instanceCount;
             const root = mesh.geometry.attributes.iRoot;
-            for (let i = 0; i < mesh.count; i++) {
+            for (let i = 0; i < mesh.geometry.instanceCount; i++) {
               for (let j = 0; j < 3; j++) assert.equal(root.getComponent(i, j), Math.fround(elements[i].root[j]));
               drawn.add(elements[i]);
             }

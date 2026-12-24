@@ -1,6 +1,7 @@
 import { Vector3, Vector4 } from 'three/webgpu';
 import { cos, cross, dot, float, floor, int, max, min, mix, normalize, select, sin, uniform, uniformArray, vec3, vec4 } from 'three/tsl';
 import type { N } from '../tsl';
+import { shared } from '../creature/wardrobe';
 
 /**
  * Joints for animals with a skeleton outside: a sine in the vertex stage shears a leg, a hinge
@@ -12,8 +13,8 @@ import type { N } from '../tsl';
  * where its cirrus is rooted and which way it lies (Part.furl). Way 0 is every other animal.
  */
 export const ROWS = 480;
-export const rigRows: Vector4[] = Array.from({ length: ROWS }, () => new Vector4());
-export const rig = { way: uniform(0), rows: uniformArray(rigRows, 'vec4') };
+export const rigRows: Vector4[] = shared(Array.from({ length: ROWS }, () => new Vector4()));
+export const rig = shared({ way: uniform(0), rows: uniformArray(rigRows, 'vec4') });
 
 /** What the pose of a frame depends on. `effort` is 1 at cruise, `turn` the yaw rate, `touched` seconds since the last touch. */
 export interface Drive { time: number; dt: number; effort: number; turn: number; touched: number }

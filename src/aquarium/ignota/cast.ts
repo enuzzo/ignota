@@ -57,7 +57,9 @@ function indices(body: Body, data: Float32Array, rows: number, sides: number, le
   let base = 0;
   for (const part of body.parts) {
     const R = part.rows, S = part.sides, row = S + 1;
-    if (data[base * FLOATS + 25] > -0.5) {
+    // Hairs are for the lens: from the width of a tank they are less than a pixel.
+    if (part.sliver) { if (level === 0) for (let i = 0, a = base; i <= R; i++, a += row) out.push(a, a + 1, a + 2, a, a + 2, a + 1); }
+    else if (data[base * FLOATS + 25] > -0.5) {
       const point: boolean[] = [];
       for (let i = 0; i <= R; i++) {
         const a = (base + i * row) * FLOATS, b = (base + i * row + (S >> 1)) * FLOATS;
