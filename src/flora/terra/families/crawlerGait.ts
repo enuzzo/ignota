@@ -130,7 +130,7 @@ export function crawl(c: CrawlPlan) {
   /** Every foot: its place along the path, its progress through the air (-1 standing), how long it has stood, the weight on it. */
   const at = new Float64Array(count).fill(NaN), air = new Float64Array(count).fill(-1), from = new Float64Array(count), aim = new Float64Array(count), still = new Float64Array(count).fill(1), bears = new Float64Array(count).fill(1), load = new Float64Array(count).fill(1);
   /** A flight: the height it comes down to, and how high it goes to clear what lies between. */
-  const land = new Float64Array(count), arch = new Float64Array(count);
+  const land = new Float64Array(count), arch = new Float64Array(count), shift = new Float64Array(count);
   /** The ground as a hanging leg and a feeler's joints know it: they take a moment to follow its edges. */
   const beneath = new Float64Array(count).fill(NaN), felt = new Float64Array(2 * (FEELER + 1)).fill(NaN);
   /** How stretched a jointed leg is: at 1 it reaches no further. */
@@ -191,6 +191,24 @@ export function crawl(c: CrawlPlan) {
     to.y = rest(to.x, to.z);
   };
 
+  /** How deep the last joint of a leg would stand in what lies beside its claw, set down at s. */
+  const beside = (k: number, s: number, wide: number) => {
+    const j = legs[k >> 1].joints, dy = j[2][0] - j[3][0], dz = j[3][1] - j[2][1], sg = k & 1 ? 1 : -1;
+    ground(s, wide, out);
+    let deep = 0;
+    for (let q = 1; q <= 4; q++) deep = Math.max(deep, groundAt(out.x - b.x * sg * dz * q / 4, out.z - b.z * sg * dz * q / 4) - out.y - dy * q / 4);
+    return deep;
+  };
+  /** A step a little shorter or longer than its turn asks for, where the claw stands free of leaves and stones. */
+  const choose = (k: number, s: number, wide: number) => {
+    let best = 0, least = beside(k, s, wide);
+    for (let q = 1; q <= 6 && least > 0.002 * len; q++) {
+      const o = (q & 1 ? 1 : -1) * Math.ceil(q / 2) * 0.06 * step, deep = beside(k, s + o, wide);
+      if (deep < least - 1e-4) { least = deep; best = o; }
+    }
+    return best;
+  };
+
   /** The height a flight needs over the line from its start to its end, so that the whole of it clears the ground. */
   const clearance = (k: number, wide: number) => {
     const usual = c.legL * gait.lift * (0.6 + 0.4 * going) * (1 - 0.5 * sink);
@@ -222,12 +240,13 @@ export function crawl(c: CrawlPlan) {
         const strained = Math.abs(lag) > 0.5 * step + 0.35 * (1 - duty) * stride + 0.12 * c.legL && still[k] > 0.25
           && !(i > 0 && air[k - 2] >= 0) && !(i < n - 1 && air[k + 2] >= 0) && air[k ^ 1] < 0;
         if (due || strained || (taut[k] > 0.97 && still[k] > 0.1)) { air[k] = 0; from[k] = at[k]; aim[k] = due ? next : hub + 0.2 * step; start[k].copy(hold[k]);
+          shift[k] = jointed ? choose(k, aim[k], wide) : 0; aim[k] += shift[k];
           ground(aim[k], wide, out); land[k] = out.y; arch[k] = clearance(k, wide);
         } else hold[k].y += (rest(hold[k].x, hold[k].z) - hold[k].y) * (1 - Math.exp(-dt / 0.05));
       }
       if (air[k] >= 0) {
         air[k] = Math.min(1, air[k] + Math.max(turned / (1 - duty), own * dt / 0.34));
-        if (f >= duty && air[k] < 0.75) aim[k] += (next - aim[k]) * Math.min(1, dt * 12);
+        if (f >= duty && air[k] < 0.75) aim[k] += (next + shift[k] - aim[k]) * Math.min(1, dt * 12);
         // What it has to clear and where it comes down are judged again as the aim moves, never at a stroke.
         const heed = 1 - Math.exp(-dt / 0.07);
         // The feet beside it may keep it from its aim: it comes down where they let it.
@@ -284,6 +303,12 @@ export function crawl(c: CrawlPlan) {
       const f = search * ease(0.34, 0, v);
       rise[i] = f * gait.rear * R * (1 + 0.6 * Math.sin(time * 0.7 + salt));
       s.addScaledVector(z, f * f * gait.rear * R * 1.3 * Math.sin(time * 0.53 + salt * 2));
+    }
+    // On jointed legs it rides high enough over what its feet climb for the knees to stay under the plates.
+    if (jointed) for (let i = 0; i <= RINGS; i++) {
+      z.crossVectors(ahead[i], UP);
+      const e = legs[0].joints[3][1], g = spot[i];
+      smooth[i] = Math.max(smooth[i], 0.7 * Math.max(groundAt(g.x + z.x * e, g.z + z.z * e), groundAt(g.x - z.x * e, g.z - z.z * e)));
     }
     // Between two rings may lie a twig.
     for (let i = RINGS; i > 0; i--) smooth[i] = Math.max(smooth[i], groundAt((spot[i].x + spot[i - 1].x) / 2, (spot[i].z + spot[i - 1].z) / 2));

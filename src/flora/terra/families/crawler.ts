@@ -85,7 +85,8 @@ export const crawler: Builder = (s) => {
       }
     }
   } else {
-    const out = (g: number) => habit === 'woolly' ? 0.86 * g + 0.16 * legL : 0.78 * g + legL * lerp(0.45, 0.85, spread) * (habit === 'frilled' ? 0.6 : 0.8);
+    // Never so far out that the feet on the inner side of the sharpest bend would share one spot.
+    const far = 0.62 / bend, out = (g: number) => Math.min(far, habit === 'woolly' ? 0.86 * g + 0.16 * legL : 0.78 * g + legL * lerp(0.45, 0.85, spread) * (habit === 'frilled' ? 0.6 : 0.8));
     fat = Math.min(R * 0.38 * (kind === 'spined' ? 0.66 : 1), 0.45 * pitch * (1 - gait.squeeze) * inner(0.7 * R));
     sole = Math.min(fat * 0.62, 0.25 * pitch * (1 - gait.squeeze) * inner(out(R)));
     [step, gap] = pace(Math.min(legL * 1.05, 0.9 * H), 2.85 * sole, out(R), Math.hypot(H - 0.36 * R, out(R) - 0.72 * R));
@@ -288,7 +289,7 @@ export const crawler: Builder = (s) => {
   return {
     draw, animate: life.animate, gauge: life.gauge, focus: life.focus,
     skin, inner: wart, dew: 0,
-    way: { points: line, wide: Math.max(...legs.map((l) => l.joints[3][1])) + 0.7 * R },
+    way: { points: line, wide: Math.max(...legs.map((l) => l.joints[3][1])) + R },
     place: s.pick('place', ['rain', 'birch', 'cave', 'overcast', 'glade', 'rain', 'dawn', 'desert'] as const),
     carpet: { shoots: 5000, height: 0.036, setae: 5 },
     view: V(0.3 * s.s('viewX'), s.range('view', 0.2, 0.55), 1),

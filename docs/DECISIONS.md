@@ -1270,6 +1270,8 @@ archive checksum. Any scan failure or finding stops the deployment.
   a foot comes down where its neighbours let it. The height used to follow the ground right under the moving foot, so on the furnished floor a
   foot that crossed a twig jumped by 5% of the body in a frame. For the same reason the body rises before what it is about to pass, a
   feeler looks half a joint ahead, a soft sole drapes over what lies under all of it, and a jointed leg nears its full reach little by little.
+- 2026-12-24: a claw may land up to a sixth of a step before or after its turn asks, where its shin stands free of a leaf's raised edge. Soft legs reach no
+  further out than the sharpest bend leaves room for: the long legs of a few spined seeds shared one spot on the inner side, which 24 seeds had not shown and 200 did.
 
 ### 2026-12-24 | V2, the ground under the animals
 
