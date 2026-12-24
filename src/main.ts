@@ -797,6 +797,10 @@ export async function start() {
       }
       return { left, top, right, bottom, points: seen };
     },
+    /** Any genome, for the page that shows how it is made. */
+    show: (g: Genome) => show(g, false),
+    genome: () => structuredClone(current),
+    creature: () => creature,
     /** The scene and camera, for inspection by tools. */
     scene: () => micro?.scene ?? scene,
     camera: () => micro?.camera ?? camera,
