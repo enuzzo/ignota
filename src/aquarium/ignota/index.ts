@@ -12,7 +12,7 @@ import { passes, type Moment } from '../scapes/moment';
 import { spores } from '../scapes/spores';
 import { drawWaves, setWaves } from '../../motion/field';
 import { lightingOf, type Realm } from './realm';
-import { thicket } from './thicket';
+import { nursery, thicket } from './thicket';
 
 /** seed, x, z, size, turn, how deep the foot sits in the rock, share of its own light */
 type Colony = [seed: number, x: number, z: number, size: number, turn: number, sink: number, glow: number];
@@ -126,7 +126,10 @@ export async function inhabit(realm: Realm, seed: number, company?: Company) {
     const tree = (q: (k: number) => number): [number, number, number] => { const a = 6.283 * q(0), r = 0.9 * Math.sqrt(q(1)); return [3.75 + r * Math.cos(a), 0.1 + 1.3 * q(2), -0.7 + 0.6 * r * Math.sin(a)]; };
     water.add(spores({ count: 420, from: (i, q) => (i % 3 ? tree(q) : tubes(q)), size: 0.0125, colour: [2.9, 1.5, 0.3], other: [2.4, 0.6, 1.2], rise: 0.075, stray: 0.5, life: 40, over: 16, after: (x) => (x > 0 ? 6 : 0), moment: events.thalassa, day: 0.5 }));
   }
-  const lawn = !company && calm ? thicket(height, seats, light, events.thalassa) : undefined;
+  // The light of the great bell sinks to the floor of the drum, and the young that are ready let go.
+  const cradle: Moment = { ...events.galene, from: [events.galene.from[0], 0], first: 19, gain: 2.2 }, young = !company && !calm ? nursery(light, cradle) : undefined;
+  if (young) water.add(spores({ count: 260, from: (_, q) => { const x = 11.4 * (q(0) - 0.5), z = 4.4 * (q(1) - 0.5); return young.crowd(x, z) > 0.6 ? [x, -2.35 + 0.25 * q(2), z] : undefined; }, size: 0.017, colour: [0.35, 1.3, 2.3], other: [2.2, 0.6, 1.2], rise: 0.07, stray: 0.4, life: 38, over: 12, after: (x) => Math.abs(x + 1) / cradle.speed, moment: cradle, day: 0.7 }));
+  const lawn = young ?? (company ? undefined : thicket(height, seats, light, events.thalassa));
   if (lawn) garden.add(lawn.group);
   const drifters: Drifter[] = stock.map(([id, way, size, x, y, z, glow, rise], i) => {
     const c = library.get(id)!, a = drifter(living(c, size, seed + i * 31, skin(c), glow, calm), way, seed + i * 31, new Vector3(x, y, z), realm === 'galene' && i > 3, way === 'slug' ? 2.1 : undefined, rise);

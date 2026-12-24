@@ -62,7 +62,7 @@ export const lightingOf = (r: Realm): Lighting => (r === 'galene' ? across : ben
 function deck(p: N): N {
   const { left, right } = flank(p);
   const gloss = smoothstep(-2.5, 2.5, p.z).mul(0.7).add(0.3);
-  return left.mul(vec3(0.012, 0.03, 0.05)).add(right.mul(vec3(0.03, 0.008, 0.03))).mul(gloss).mul(lamp);
+  return left.mul(vec3(0.018, 0.045, 0.075)).add(right.mul(vec3(0.046, 0.013, 0.045))).mul(gloss).mul(lamp);
 }
 
 export function floor() {
