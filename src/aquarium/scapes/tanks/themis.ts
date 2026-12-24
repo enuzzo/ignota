@@ -1,11 +1,12 @@
 import { mix, smoothstep, vec3 } from 'three/tsl';
 import { unitAt } from '../../../genome/hash';
-import { PI, cos, hill, max, min, noise, sin, step } from '../../nature/field';
+import { PI, cos, max, min, noise, sin, step } from '../../nature/field';
 import type { Scape } from '../kit';
 import { land, path, world } from '../places';
 import { visit, type Moment } from '../moment';
 import { dusk, ring, type Pulse } from '../pulse';
 import { ink, ridge, sparks } from '../silhouettes';
+import { rubble } from '../joints';
 import type { Brush } from '../horizon';
 
 const court = [1.6, -0.35] as const, wideness = 2.75, depth = 1.5;
@@ -19,6 +20,9 @@ const lanes = (x: number, z: number) => {
   return min(hedge, (gap * d * wideness - 0.32) * 0.8) * 0.9;
 };
 const way = (x: number, z: number) => { const d = from(x, z), out = z > court[1] ? outside(x, z) : 1; return d > 1.02 ? out : min(lanes(x, z), d > 0.85 && z > 0.3 ? outside(x, z) : 1); };
+/** The court climbs to its middle, one step for each hedge: that is how a ring is read from the side. */
+const terrace = (d: number) => [0.182, 0.476, 0.77].reduce((y, c) => y + 0.17 * step(c + 0.085, c - 0.05, d), 0);
+const plain = land([[1.2, -0.3, 0.12, 2.6, 1.5], [-4.6, -0.9, 0.34, 1.8, 1.4]], { rise: 0.85, edge: way, dip: 0.12 });
 const pulse: Pulse = { from: [court[0], court[1]], length: 2.2, speed: -0.3, rest: 0.22, edge: 4 };
 
 /** Stones that stand in a ring, seen from far. */
@@ -27,7 +31,7 @@ function henge(c: Brush, x: number, base: number, r: number, h: number, n: numbe
 }
 
 /** The hedges light from the outer ring to the inner one, and the crown of the court last. */
-const moment: Moment = { from: [court[0], court[1]], inward: 5.2, every: 74, first: 18, speed: 0.5, gain: 1.6 };
+const moment: Moment = { from: [court[0], court[1]], inward: 5.2, every: 74, first: 18, speed: 0.5, wide: 2.3, gain: 2.1, day: 0.3, flush: 0.95, tint: [1, 0.33, 0.13] };
 
 export const scape: Scape = {
   id: 'themis', name: 'Themis', kind: 'ignota',
@@ -46,18 +50,22 @@ export const scape: Scape = {
       tone: [[0.09, 0.055, 0.16], [0.2, 0.13, 0.3], [0.34, 0.24, 0.45]], cover: [0.9, 0.85, 0.75], glow: [0.9, 0.5, 0.9],
     },
   }),
-  bed: land([[1.2, -0.3, 0.3, 2.6, 1.5], [-4.6, -0.9, 0.3, 1.8, 1.4]], { rise: 0.95, edge: way, dip: 0.12 }),
+  bed: (x, z) => plain(x, z) + terrace(from(x, z)),
   floor: {
     edge: way, tint: [2.0, 1.75, 2.15], soil: [[0.09, 0.055, 0.13], [0.26, 0.18, 0.34]],
-    light: (at, planted) => mix(vec3(0.22, 0.1, 0.26), vec3(0.06, 0.02, 0.12), smoothstep(0, 0.6, planted)).mul(ring(at, pulse).add(visit(at, moment).mul(1.4))).mul(dusk(0.18)),
+    light: (at, planted) => mix(vec3(0.22, 0.1, 0.26), vec3(0.06, 0.02, 0.12), smoothstep(0, 0.6, planted)).mul(ring(at, pulse)).mul(dusk(0.18)).add(mix(vec3(0.42, 0.16, 0.08), vec3(0.26, 0.08, 0.05), planted).mul(visit(at, moment)).mul(dusk(0.65))),
   },
   look: 1.1,
   build(kit) {
-    // Standing stones round a court, seen from its open side. The tallest is behind, left of the axis.
+    // Standing stones round a court, seen from its open side. The tallest is behind, right of the axis.
     kit.rock({ dark: [0.05, 0.045, 0.07], pale: [0.22, 0.19, 0.27], scale: 0.8, bump: 2.6, vein: [0.34, 0.24, 0.3], film: [[0.15, 0.22, 0.23], 0.36] }, (r) => {
-      r.shards(Array.from({ length: 10 }, (_, i) => { const q = (k: number) => unitAt(8000 + i, k), a = 0.35 + (i / 9) * (2 * PI - 0.7) + PI / 2, x = 1.6 + 3.3 * cos(a), z = -0.35 + 1.75 * sin(a), h = 1.35 + 2.1 * hill(x, z, 2.5, -2, 1.7, 1.6) + 0.7 * q(0); return [x, z, h * (z > 0.6 ? 0.42 : 1), 0.32 + 0.13 * q(1), 0.26 + 0.1 * q(2), 0.16 * (q(3) - 0.5), 0.1, 0.12 * (q(4) - 0.5)]; }));
-      r.shards([[-4.5, 0.2, 0.9, 0.95, 0.32, 0.6, 0.1, -0.1], [-3.5, 0.8, 0.35, 0.6, 0.26, 0.2, 0, 0]]);
+      // Three behind, the tallest among them, two at the right end that lean to them, and the ones that have come down.
+      r.shards([[2.0, -2.0, 3.85, 0.5, 0.36, 0.17, 0.1, 0.05], [2.85, -2.15, 2.45, 0.36, 0.3, -0.05, 0.1, -0.03], [1.0, -1.72, 2.05, 0.42, 0.32, 0.26, 0.1, 0.06], [4.15, -1.65, 2.75, 0.42, 0.32, -0.15, 0.1, -0.05], [4.75, -1.0, 1.55, 0.36, 0.28, -0.24, 0.1, 0.04], [-1.45, -0.6, 1.1, 0.38, 0.28, 0.22, 0.1, 0.05], [4.75, 0.55, 0.66, 0.34, 0.26, -0.2, 0.1, 0], [3.8, 1.35, 0.3, 0.28, 0.22, -0.1, 0.2, 0], [-1.15, 1.0, 0.34, 0.3, 0.24, 0.1, 0, 0]]);
+      r.shards([[-4.5, 0.2, 0.9, 0.95, 0.32, 0.6, 0.1, -0.1], [-3.5, 0.8, 0.35, 0.6, 0.26, 0.2, 0, 0], [-3.1, -1.95, 1.35, 0.3, 0.25, 0.12, 0.1, 0]]);
+      r.scree([[-0.3, -1.0, 0.8, 9], [-4.1, 0.6, 0.9, 10], [4.6, -0.2, 0.7, 7]], 8060);
     });
+    const foot = kit.seam(0.45);
+    kit.rock({ dark: [0.07, 0.06, 0.095], pale: [0.33, 0.28, 0.38], scale: 0.8, bump: 1.6 }, (r) => r.pebbles(rubble(110, 8090, (x, z) => 0.75 * foot(x, z) + 0.3 * step(0.05, -0.02, Math.abs(way(x, z) - 0.02)), 0.1)), false, 8080);
     // Jewel anemones on the hedges of the court: low in front, the crown in the middle.
     kit.settlers.push({ seed: 1000343, x: court[0], z: court[1], size: 1.35, turn: 0.4, glow: 0.9 });
     for (let i = 0; i < 13; i++) { const q = (k: number) => unitAt(8020 + i, k), inner = i < 5, a = inner ? 0.7 + i * 1.257 : 0.25 + ((i - 5) / 8) * 2 * PI, d = inner ? 0.48 : 0.77; if (!inner && Math.abs(a - PI / 2) < 0.45) continue; kit.settlers.push({ seed: [1000012, 1000185, 1000211, 1000343][i % 4], x: court[0] + wideness * d * cos(a), z: court[1] + depth * d * sin(a), size: (inner ? 0.95 : 0.62) + 0.2 * q(0), turn: 6 * q(1), glow: 0.9 }); }

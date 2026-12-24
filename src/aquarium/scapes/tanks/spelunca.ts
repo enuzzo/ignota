@@ -23,7 +23,7 @@ export const scape: Scape = {
     const skins: Look[] = [
       { dark: [0.05, 0.03, 0.035], pale: [0.2, 0.13, 0.12], relief: 'scallop', scale: 0.72, bump: 3, torch: 1.3, mantle: [[0.4, 0.1, 0.035], [0.42, 0.27, 0.1], [0.26, 0.05, 0.1]] },
       { dark: [0.03, 0.021, 0.027], pale: [0.12, 0.08, 0.085], relief: 'scallop', scale: 0.66, bump: 3.1, torch: 1.4, mantle: [[0.2, 0.055, 0.035], [0.13, 0.095, 0.07], [0.12, 0.028, 0.055]] },
-      { dark: [0.012, 0.011, 0.016], pale: [0.034, 0.03, 0.037], relief: 'scallop', scale: 0.6, bump: 3.6, torch: 1.1 },
+      { dark: [0.018, 0.017, 0.024], pale: [0.05, 0.043, 0.053], relief: 'scallop', scale: 0.6, bump: 3.4, torch: 1.45 },
     ];
     rings.forEach(([z, w, h, r], k) => kit.rock(skins[k], (rock) => rock.sweep(Array.from({ length: 19 }, (_, i) => {
       const a = (i / 19) * 2 * PI, key = 5300 + 20 * k, q = 1 + 0.2 * noise(key + 1.7 * cos(a), 1.7 * sin(a));
