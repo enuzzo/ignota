@@ -256,8 +256,9 @@ export const crawler: Builder = (s) => {
         }
         continue;
       }
+      // Its root opens into the head on every side but the eye's.
       w.set({ colour: skin, layer: 'velvet', repeat: 0.1, grain: 0.7, gloss: 0.25, fuzz: 0.5, thick: 0.015 });
-      w.tube([V(0, 0, 0), V(feel * 0.5, 0, 0), V(feel, 0, 0)], (t) => feelR * (1 - 0.6 * t + 0.5 * Math.exp(-(t * feel) / (feelR * 1.4))) * (1 + 0.16 * Math.sin(t * TAU * n) * ease(0, 0.12, t)) * Math.sqrt(clamp01((1.0002 - t) * 18)), { rows: 84, radial: 14, dye: (ink, _u, v) => { ink.bone = base + v * (FEELER - 0.001); ink.colour.lerp(wart, 0.7 * ease(0.2, 0.8, Math.sin(v * TAU * n) * 0.5 + 0.5)).lerp(foot, ease(0.88, 0.95, v)); } });
+      w.tube([V(0, 0, 0), V(feel * 0.5, 0, 0), V(feel, 0, 0)], (t) => feelR * (1 - 0.6 * t) * (1 + 0.16 * Math.sin(t * TAU * n) * ease(0, 0.12, t)) * Math.sqrt(clamp01((1.0002 - t) * 18)), { rows: 84, radial: 14, lump: (u, t) => 0.55 * Math.exp(-(t * feel) / (feelR * 1.4)) * ease(-0.75, 0.5, (e ? 1 : -1) * Math.sin(u * TAU)), dye: (ink, _u, v) => { ink.bone = base + v * (FEELER - 0.001); ink.colour.lerp(wart, 0.7 * ease(0.2, 0.8, Math.sin(v * TAU * n) * 0.5 + 0.5)).lerp(foot, ease(0.88, 0.95, v)); } });
     }
   };
 
