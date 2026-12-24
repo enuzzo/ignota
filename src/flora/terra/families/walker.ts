@@ -243,7 +243,8 @@ export const walker: Builder = (s) => {
   return {
     draw,
     gauge: walk.gauge,
-    way: { points: [V(0, 0, 0)], wide: roam * 1.75 + len * 0.6 },
+    // Every place it may make for (`next`), and the reach of its feet around it.
+    way: { points: Array.from({ length: 9 }, (_, i) => { const w = i * TAU / 8, e = +(i < 8), u = e * Math.cos(w) * roam * 1.75, v = e * Math.sin(w) * roam * 0.8; return V(Math.cos(yaw0) * u - Math.sin(yaw0) * v, 0, Math.sin(yaw0) * u + Math.cos(yaw0) * v); }), wide: walk.reach() },
     animate(time, dt) {
       const t0 = sway.tap.value.x;
       if (t0 < age - 0.05 && t0 < 0.5) { mood = 'fright'; left = lerp(1.5, 3, s.u('fright', turns)); turns++; }
