@@ -1314,7 +1314,7 @@ archive checksum. Any scan failure or finding stops the deployment.
 Study and figures: `docs/library/fish-behaviour.md`.
 
 - 2026-12-24: fish keep apart by the shape of their bodies (`nature/bodies.ts`), not by a ball round the middle. The ball let long fish
-  cross nose to flank 17 to 37 times a minute in the four first tanks; `tools/aquarium-contact.mjs` now counts one to four.
+  cross nose to flank 17 to 37 times a minute in the four first tanks; `tools/aquarium-contact.mjs` now counts none to four.
 - 2026-12-24: the solver reads the hour from the lamp (`dusk()` in `stream.ts`) instead of being told by the tank: whoever turns the lamp
   down gets a night, in every tank, and nothing had to be passed around.
 - 2026-12-24: in the dark kicks become slower and rarer. Rummy-noses measured at 0.5 lx kick more often and shorter; on screen that read
@@ -1323,3 +1323,7 @@ Study and figures: `docs/library/fish-behaviour.md`.
   would see one, and never the same twice.
 - 2026-12-24: apistogramma, ram, damsel, royal gramma and flame angel have a place of their own and no longer travel with a pod.
 - 2026-12-24: two fish in parade stand at an angle to the glass and half a length out of step. Square and level, the near one hid the far one.
+- 2026-12-24: only a cleaner with its client and two in parade may stand closer than the old ball allows. A chaser may not: without
+  its ball it brushed through its quarry. `aquarium-stream.mjs` and `aquarium-feeding.mjs` judge those two kinds of pair by their bodies,
+  because their middles are close on purpose; every limit is as it was.
+- 2026-12-24: every fish keeps a berth of its own when it steers past another. One margin for all spaced a crowd like a lattice.
