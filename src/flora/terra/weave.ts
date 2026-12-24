@@ -12,7 +12,7 @@ import { along } from '../shapes';
  */
 
 /** Photographed tissues, in the order of their layers (tissue.ts). */
-export const LAYERS = ['vein', 'velvet', 'skin', 'bark', 'paper', 'thallus', 'stone', 'wax'] as const;
+export const LAYERS = ['vein', 'velvet', 'skin', 'bark', 'paper', 'thallus', 'stone', 'wax', 'shell'] as const;
 export type Layer = (typeof LAYERS)[number];
 
 /** Floats per vertex: two positions, two normals, and five groups of four. */
