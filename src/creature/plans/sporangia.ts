@@ -63,15 +63,17 @@ export function sporangia(genome: Genome, pk: number): Plan {
       pts.push(p.clone());
     }
     const rs = r0 * (0.85 + 0.3 * unitAt(pk, 20 + s, 4));
+    const r = headScale * (0.26 + 0.1 * P.flare) * (0.8 + 0.4 * unitAt(pk, 20 + s, 5)) * (1.1 - 0.2 * ring);
+    // Where it goes into its head, and over how much of its length it opens to do so.
+    const enters = 1 - 0.3 * r / L, opens = 0.2 * r / L;
     stalks.push(parts.length);
     parts.push(tubePart({
-      role: 'stalk', points: pts, rows: 40, sides: 16, k: s,
-      // Wider at the foot, where it flares into the crust; narrow below the head.
-      radius: (u) => rs * (1 + 0.9 * Math.exp(-u * 14)) * (1 - 0.35 * u),
+      role: 'stalk', points: pts, rows: 52, sides: 16, k: s,
+      // Wider at the foot, where it flares into the crust; narrow below the head, and opening into it.
+      radius: (u) => rs * ((1 + 0.9 * Math.exp(-u * 14)) * (1 - 0.35 * u) + 1.8 * Math.exp(Math.min(0, u - enters) / opens)),
       free: (u) => 0.08 + 0.92 * u ** 0.9,
       balls: 64,
     }));
-    const r = headScale * (0.26 + 0.1 * P.flare) * (0.8 + 0.4 * unitAt(pk, 20 + s, 5)) * (1.1 - 0.2 * ring);
     heads.push({ at: p.clone(), dir: d.clone(), r, egg: unitAt(pk, 20 + s, 6) });
     maxY = Math.max(maxY, p.y + r * 1.6);
   }

@@ -633,14 +633,15 @@ function peduncleMaterial(): FleshMaterial {
   const m = new FleshMaterial();
   const v = (uv() as N).y, x = (uv() as N).x;
   const ridge = sin(x.mul(Math.PI * 2 * 7)).mul(0.5).add(0.5);
-  const body = mix(mix(hex('#f4d18a'), hex('#ecd2c8'), smoothstep(0.02, 0.45, v)), hex('#d77799'), smoothstep(0.75, 1, v));
+  // Its last stretch is already the collar's flesh: no line where the one becomes the other.
+  const body = mix(mix(mix(hex('#f4d18a'), hex('#ecd2c8'), smoothstep(0.02, 0.45, v)), hex('#d77799'), smoothstep(0.55, 0.82, v)), hex('#f06d9b'), smoothstep(0.8, 0.98, v));
   m.colorNode = body.mul(ridge.mul(0.12).add(0.88));
   m.roughness = 0.5;
   m.clearcoat = 0.12;
   m.clearcoatRoughness = 0.3;
   m.radiusNode = float(0.004);
   m.glowNode = float(1.6);
-  m.emissiveNode = keyLit(body, 0.3).add(body.mul(smoothstep(0.88, 1, v).mul(0.25).add(0.03)));
+  m.emissiveNode = keyLit(body, 0.3).add(body.mul(smoothstep(0.8, 1, v).mul(0.12).add(0.03)));
   return m;
 }
 
