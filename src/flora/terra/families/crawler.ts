@@ -3,7 +3,7 @@ import { Vector3 } from 'three/webgpu';
 import { oklch } from '../../../creature/palette';
 import { Rail } from '../bones';
 import { blade, clamp01, ease, lerp, TAU, V } from '../props';
-import type { Builder } from '../specimen';
+import { placeBody, type Builder } from '../specimen';
 import { UP, type Ink, type Weave } from '../weave';
 import { crawl, FEELER, GAITS, LEG_BASE, LEG_BONES, longestStep, RINGS, sharpest, type Habit, type LegPlan } from './crawlerGait';
 
@@ -285,8 +285,10 @@ export const crawler: Builder = (s) => {
   });
   const line: Vector3[] = [], along = V(0, 0, 0);
   for (let i = 0; i < 64; i++) { const p = V(0, 0, 0); rail.at(rail.length * i / 64, p, along); line.push(p); }
+  // It lies along its bend, never at full length.
+  const tall = H + R * (kind === 'spined' ? 3 : 1.2), subject = { at: V(0, 0, 0), ahead: V(1, 0, 0), wide: Math.min(len, 2.32 * turnR) + 2 * R, tall };
   return {
-    draw, animate: life.animate, gauge: life.gauge, focus: life.focus,
+    draw, subject, animate(time, dt) { life.animate(time, dt); placeBody(subject, RINGS, len, tall / 2 - H); }, gauge: life.gauge, focus: life.focus,
     skin, inner: wart, dew: 0,
     way: { points: line, wide: Math.max(...legs.map((l) => l.joints[3][1])) + 0.7 * R },
     place: s.pick('place', ['rain', 'birch', 'cave', 'overcast', 'glade', 'rain', 'dawn', 'desert'] as const),

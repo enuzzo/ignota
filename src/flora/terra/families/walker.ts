@@ -240,8 +240,11 @@ export const walker: Builder = (s) => {
   };
   const wrap = (q: number) => q - TAU * Math.round(q / TAU), soft = (now: number, want: number, dt: number, tau: number) => now + (want - now) * (1 - Math.exp(-dt / tau));
 
+  // From the last foot, or the end of what it carries, to the first.
+  const toes = plans.map((q) => q.hip.x + Math.sin(q.az) * (q.out + tarsus)), fore = Math.max(len * 0.5 + hd, ...toes), aft = Math.min(-len * 0.6, ...toes);
+  const subject = { at: V(0, 0, 0), ahead: V(1, 0, 0), wide: Math.max(fore - aft, 2 * Math.max(...plans.map((q) => Math.cos(q.az) * (q.out + tarsus)))), tall: H * 1.4 + raise + (kind === 'flower' ? len * 0.25 : 0) };
   return {
-    draw,
+    draw, subject,
     gauge: walk.gauge,
     way: { points: [V(0, 0, 0)], wide: roam * 1.75 + len * 0.6 },
     animate(time, dt) {
@@ -318,6 +321,7 @@ export const walker: Builder = (s) => {
         }
       }
       focus.copy(at).addScaledVector(X, len * 0.3);
+      subject.at.copy(at).addScaledVector(X, (fore + aft) / 2); subject.at.y += subject.tall / 2 - stand; subject.ahead.copy(X);
     },
     skin: leaf, inner: vein, focus, place,
     carpet: { shoots: 5000, height: 0.032, setae: 8 },

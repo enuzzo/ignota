@@ -3,7 +3,7 @@ import { oklch } from '../../../creature/palette';
 import { bone, Rail, tempo } from '../bones';
 import { clamp01, ease, lerp, TAU, V, wob } from '../props';
 import { groundAt } from '../footing';
-import type { Builder } from '../specimen';
+import { placeBody, type Builder } from '../specimen';
 import { UP, type Weave } from '../weave';
 
 /**
@@ -173,13 +173,14 @@ export const slug: Builder = (s) => {
     w.outline.push(...rail.outline(R * (kind === 'shell' ? 3.2 : 2), R));
   };
 
+  const subject = { at: V(0, 0, 0), ahead: V(1, 0, 0), wide: Math.min(len, 2.4 * turnR) + 2 * R, tall: R * (kind === 'shell' ? 3.2 : 2) };
   const focus = V(0, R, 0), salt = s.u('salt') * 20, lazy = s.range('lazy', 0.12, 0.4), quick = s.range('quick', 0.035, 0.06);
   let gone = s.u('start') * rail.length, going = 1;
   const p = V(0, 0, 0), t = V(0, 0, 0), y = V(0, 0, 0), z = V(0, 0, 0), r = V(0, 0, 0), x = V(0, 0, 0), f = V(0, 0, 0);
   /** Height of the ground under the width of the foot. */
   const lie = (at: Vector3, across: Vector3) => 0.4 * groundAt(at.x, at.z) + 0.3 * groundAt(at.x + across.x * R * 0.6, at.z + across.z * R * 0.6) + 0.3 * groundAt(at.x - across.x * R * 0.6, at.z - across.z * R * 0.6);
   return {
-    draw,
+    draw, subject,
     slime: true,
     meal: s.chance('leafMeal', 0.6),
     way: { points: rail.places(), wide: R * 1.6 },
@@ -211,6 +212,7 @@ export const slug: Builder = (s) => {
           yaw += 0.09 * side + 0.13 * Math.sin(q * 1.5 - k * 0.7); pitch += (h.eye ? -0.06 : 0.07) + 0.09 * Math.sin(q * 1.2 - k * 0.6);
         }
       } });
+      placeBody(subject, RINGS, len, subject.tall / 2);
       rail.at(gone - 0.08 * len, focus, t); focus.y = R * 1.1 + groundAt(focus.x, focus.z);
     },
     skin: mantle, inner: foot, focus,
