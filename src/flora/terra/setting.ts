@@ -28,6 +28,8 @@ const BROWNS = [[0.42, 0.07, 58], [0.5, 0.085, 62], [0.35, 0.06, 45], [0.58, 0.0
 const RUSTS = [[0.5, 0.105, 52], [0.64, 0.115, 76], [0.42, 0.09, 42], [0.36, 0.06, 45], [0.7, 0.1, 86], [0.55, 0.075, 65]] as const;
 const tone = (k: readonly number[]) => oklch(k[0], k[1], k[2]);
 
+/** Bark does not meet itself where a tube closes: the seam lies underneath, not along the skyline. */
+const SEAM = V(0, -1, 0);
 /** How far a fallen branch winds to either side, of its length. */
 const BEND = 0.035;
 
@@ -125,7 +127,8 @@ class Kit {
    * how far the springtails have eaten it: from holes to nothing but the net of its veins.
    */
   leaf(at: Vector3, yaw: number, L: number, o: { colour: Color; shape?: 'beech' | 'oak' | 'birch'; curl?: number; bow?: number; lace?: number; wet?: number; salt: number; tread?: boolean; stand?: number }) {
-    if (!this.level(at, L * 0.52, (o.curl ?? 0.05) > 0.02 ? 0.085 : 0.12)) return;
+    // On a branch it is only ever seen from its edge: a bright broken line along the bark.
+    if (at.y > 0.17 || !this.level(at, L * 0.52, (o.curl ?? 0.05) > 0.02 ? 0.085 : 0.12)) return;
     const { w } = this, from = w.index.length, k = o.salt, curl = o.curl ?? 0.05, bow = o.bow ?? 0.05, shape = o.shape ?? 'beech', veins = shape === 'oak' ? 7 : shape === 'birch' ? 8 : 12;
     const dir = V(Math.cos(yaw), 0, Math.sin(yaw)), across = V(-dir.z, 0, dir.x), broad = shape === 'oak' ? 0.27 : shape === 'birch' ? 0.36 : 0.3, stand = o.stand ?? 0;
     const half = (v: number) => {
@@ -186,7 +189,7 @@ class Kit {
     this.still({ colour, layer: 'bark', repeat: 0.16, grain: 1.1, gloss: 0.2, thick: 0.05 });
     const rows = Math.max(18, Math.round(L * 44));
     const knots = Math.round(L * 6);
-    w.tube(spine, (t) => r * (1.1 - 0.45 * t) * (1 + 0.35 * Math.exp(-((((t * knots) % 1) - 0.5) ** 2) * 70)), { rows, radial: r > 0.03 ? 14 : 9, up: UP, lump: (u, t) => 0.12 * wob(u * 7, t * L * 26, salt), dye: (ink, u, t) => { ink.colour.multiplyScalar(1 + 0.35 * wob(u * 6, t * 30, salt + 1)); } });
+    w.tube(spine, (t) => r * (1.1 - 0.45 * t) * (1 + 0.35 * Math.exp(-((((t * knots) % 1) - 0.5) ** 2) * 70)), { rows, radial: r > 0.03 ? 14 : 9, up: SEAM, lump: (u, t) => 0.12 * wob(u * 7, t * L * 26, salt), dye: (ink, u, t) => { ink.colour.multiplyScalar(1 + 0.35 * wob(u * 6, t * 30, salt + 1)); } });
     for (const [end, r0, way] of [[spine[0], r * 1.08, -1], [spine[6], r * 0.62, 1]] as const) { this.still({ colour: colour.clone().multiplyScalar(1.5), layer: 'paper', repeat: 0.05, thick: 0.05 }); w.ball(end, r0, { detail: 5, axis: dir.clone().multiplyScalar(way), long: 0.35 }); }
     if (Math.sin(salt * 5) > -0.2) {
       const f = spine[3], tip = f.clone().addScaledVector(dir, L * 0.3).addScaledVector(side, L * 0.17 * Math.sign(Math.sin(salt * 9)));
@@ -219,7 +222,7 @@ class Kit {
     const furrow = (u: number, t: number) => ease(0.42, 0.02, Math.abs(Math.sin(u * TAU * 5.5 + 1.7 * Math.sin(t * L * 2.3 + k) + 1.1 * wob(u * 5, t * L * 2.4, k)))) + 0.5 * ease(0.2, 0, Math.abs(Math.sin(t * L * 5 + 2.4 * wob(u * 9, t * L, k + 3))));
     const skin = logSkin(r, k), torn = (t: number) => { const e = Math.min(t, 1 - t) * L; return Math.sqrt(clamp01(e / (r * 0.3) + 0.0004)); };
     w.tube(spine, (t) => r * (1.06 - 0.2 * t) * torn(t), {
-      rows: 110, radial: 46, up: UP, lump: (u, t) => o.birch ? 0.03 * wob(u * 5, t * 12, k) : skin(u, t) / r - 1 + 0.07 * wob(u * TAU * 3, t * L * 5, k + 4) - 0.15 * furrow(u, t),
+      rows: 110, radial: 46, up: SEAM, lump: (u, t) => o.birch ? 0.03 * wob(u * 5, t * 12, k) : skin(u, t) / r - 1 + 0.07 * wob(u * TAU * 3, t * L * 5, k + 4) - 0.15 * furrow(u, t),
       dye: (ink, u, t) => {
         if (o.birch) {
           // Pores: short dark dashes round the stem; and black scars where the bark split.
@@ -357,7 +360,7 @@ class Kit {
   birchSeed(n: number) {
     for (let i = 0; i < n; i++) {
       const a = this.s.u('e.seedA', i) * TAU, r = this.E * 1.6 * Math.sqrt(this.s.u('e.seedR', i)), yaw = this.s.u('e.seedY', i) * TAU, z = lerp(0.03, 0.045, this.s.u('e.seedZ', i)), p = V(Math.cos(a) * r, 0, Math.sin(a) * r), d = V(Math.cos(yaw), 0, Math.sin(yaw)), c = V(-d.z, 0, d.x), scale = i % 3 === 0;
-      if (!this.level(p, z, 0.03)) continue;
+      if (groundAt(p.x, p.z) > 0.17 || !this.level(p, z, 0.03)) continue;
       this.still({ colour: scale ? oklch(0.5, 0.08, 58) : oklch(0.74, 0.07, 72), layer: 'paper', repeat: 0.05, grain: 0.5, gloss: 0.35, thick: scale ? 0.012 : 0.002 });
       this.w.grid(14, 4, [z * 3, z], (u, v, out) => {
         const b = u * TAU, e = z * v * (scale ? 0.55 + 0.5 * Math.max(0, Math.cos(b * 1.5)) ** 3 : 0.5 + 0.55 * Math.abs(Math.cos(b)));
@@ -436,7 +439,7 @@ class Kit {
   root(at: Vector3, yaw: number, L: number, r: number, colour: Color, salt: number) {
     const { w } = this, from = w.index.length, dir = V(Math.cos(yaw), 0, Math.sin(yaw)), side = V(-dir.z, 0, dir.x);
     this.still({ colour, layer: 'bark', repeat: 0.2, grain: 1, gloss: 0.3, thick: 0.05 });
-    w.tube(Array.from({ length: 12 }, (_, i) => { const t = i / 11, p = at.clone().addScaledVector(dir, (t - 0.5) * L).addScaledVector(side, L * 0.09 * wob(t * 5, salt, salt)); p.y = groundAt(p.x, p.z) + r * (0.1 + 0.55 * Math.sin(t * 9 + salt)); return p; }), (t) => r * (1.05 - 0.75 * t), { rows: 70, radial: 10, up: UP, lump: (u, t) => 0.12 * wob(u * 6, t * 40, salt) });
+    w.tube(Array.from({ length: 12 }, (_, i) => { const t = i / 11, p = at.clone().addScaledVector(dir, (t - 0.5) * L).addScaledVector(side, L * 0.09 * wob(t * 5, salt, salt)); p.y = groundAt(p.x, p.z) + r * (0.1 + 0.55 * Math.sin(t * 9 + salt)); return p; }), (t) => r * (1.05 - 0.75 * t), { rows: 70, radial: 10, up: SEAM, lump: (u, t) => 0.12 * wob(u * 6, t * 40, salt) });
     treadOn(w, from);
   }
 }

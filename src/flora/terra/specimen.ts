@@ -1,4 +1,4 @@
-import { Box3, Color, Group, Mesh, Vector3 } from 'three/webgpu';
+import { type BufferGeometry, Box3, Color, Group, Mesh, Vector3 } from 'three/webgpu';
 import type { Creature, Subject } from '../../creature/creature';
 import type { Palette } from '../../creature/palette';
 import type { Genome } from '../../genome/genome';
@@ -54,6 +54,11 @@ export interface Species {
   /** Animals: the live state of the legs, for tools/gait-check.mjs. */
   gauge?: Gauge;
 }
+/** Which of its two sets of triangles a woven mesh draws (Weave.geometry). */
+function thrift(g: BufferGeometry, on: boolean) {
+  const range = on ? g.userData.thrifty : g.userData.full;
+  g.setDrawRange(range[0], range[1]);
+}
 /** Reads where a body woven along x now lies from its first, middle and last ring; `lift` goes from its bones to its middle. */
 export function placeBody(subject: Subject, rings: number, len: number, lift: number) {
   const on = (i: number, axis: number) => { const row = boneRows[i * 3 + axis]; return row.x * len * (0.5 - i / rings) + row.w; };
@@ -94,7 +99,7 @@ export function buildSpecimen(genome: Genome, family: LandFamily, builder: Build
   }
   // Sized against the specimen itself: a small sundew and a tall crozier carry the same fine down.
   const span = new Box3().setFromPoints(rest.outline).getSize(new Vector3()).length() / 2;
-  const geometry = rest.join(closed).dress(seed.u('dew'), (place.dew ?? 0) * (species.dew ?? 1), span / 1.2).geometry();
+  const geometry = rest.join(closed).dress(seed.u('dew'), (place.dew ?? 0) * (species.dew ?? 1), span / 1.2).geometry(!!species.animate);
   const mesh = new Mesh(geometry, livingMaterial(species.animate ? 'animal' : 'plant'));
   // Only what walks presses the floor and leaves a track (shelter.ts).
   mesh.userData.tread = species.animate ? 1 : 0;
@@ -111,7 +116,7 @@ export function buildSpecimen(genome: Genome, family: LandFamily, builder: Build
     const w = new Weave();
     w.room(48000);
     const tufts = furnish(w, seed, species.place, rest.outline, species.way, view!, species.meal);
-    set = new Mesh(w.dress(seed.u('e.dew'), (place.dew ?? 0) * 0.8, span / 1.2).geometry(), livingMaterial('set'));
+    set = new Mesh(w.dress(seed.u('e.dew'), (place.dew ?? 0) * 0.8, span / 1.2).geometry(true), livingMaterial('set'));
     set.castShadow = set.receiveShadow = true;
     space.add(set);
     laid = { tufts, covered };
@@ -169,7 +174,12 @@ export function buildSpecimen(genome: Genome, family: LandFamily, builder: Build
       last = t;
     },
     setDensity(share) {
-      // Fewer shoots, stones and grit on lower tiers; the specimen stays whole.
+      // Fewer shoots, stones and grit on lower tiers; the specimen stays whole, and what lies round it has fewer facets.
+      const low = share < 0.55;
+      if (set) thrift(set.geometry, low);
+      // The animal keeps every facet and hair in the picture, but a low tier's shadow map is too small to hold them.
+      if (set) mesh.onBeforeShadow = () => { if (low) thrift(geometry, true); };
+      if (set) mesh.onAfterShadow = () => { if (low) thrift(geometry, false); };
       carpet.parts.forEach((part, i) => {
         if (!part.thin) return;
         const rank = part.mesh.geometry.getAttribute('shootRank');
