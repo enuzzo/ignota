@@ -21,7 +21,7 @@ import { setDetail, setMicroPattern } from './micro';
 import { OcclusionField, type Capsule } from './occlusion';
 import { buildPalette, type Palette } from './palette';
 import { meshTissue, skyPast } from './anatomy';
-import { meshBody, type Body } from './parts';
+import { meshBody, type Body, type Part } from './parts';
 import { retire } from '../render/keep';
 import { castSolid } from '../render/solid';
 import { setTissue, tissueMaterial } from './tissue';
@@ -51,6 +51,8 @@ export interface Creature {
   plan: PlanKind;
   /** The real family a plan drew on (plans.ts Plan.family), for review tools. */
   family?: string;
+  /** What it is made of, in the order of its vertices. A garden has none. */
+  parts?: Part[];
   ribbonFins?: boolean;
   /** How it swims, on a medusa. */
   readonly bell?: BellSpec;
@@ -329,6 +331,7 @@ export function* raiseCreature(genome: Genome): Slices<Creature> {
     space,
     plan: plan.kind,
     family: plan.family,
+    parts: plan.body.parts,
     ribbonFins: plan.frills.some(f => f.ruling),
     pose: isUmbra ? animateUmbra(body.geometry, genome) : plan.rig ? animateJoints(plan.rig, genome, meshes, landmarks, middle) : undefined,
     landmarks,

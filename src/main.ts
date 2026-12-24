@@ -9,6 +9,7 @@ import { travel } from './ui/travel';
 import { MathUtils, Quaternion, Spherical, TOUCH, Vector2, Vector3 } from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { buildCreature, type Creature, type Subject } from './creature/creature';
+import type { Hold } from './creature/holdfast';
 import { dress } from './creature/wardrobe';
 import { category, crossing } from './genome/collection';
 import { fromHash, label, toHash, type Genome } from './genome/genome';
@@ -20,6 +21,7 @@ import { Pacer, TIERS, type Tier } from './render/pacer';
 import { FOCUS_RANGE, frameHeight, moteField, post, renderFrame, shapeAperture } from './render/pipeline';
 import { camera, fitShadow, initStage, isWebGPU, lightSubject, renderer, scene, setKeyTransmission, setStudio, stageLit } from './render/stage';
 import { offstage, rehearse } from './render/rehearse';
+import { charted, moor, settle, surface as rise } from './render/anchorage';
 import { cutout, sheet } from './render/cutout';
 import { pulseAt } from './motion/bell';
 import { survey } from './render/survey';
@@ -81,6 +83,9 @@ let tracked: Vector3 | undefined;
 let manualFocus = false;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let creature: Creature | null = null;
+/** What an anchored animal holds on to (creature/holdfast.ts), and the place while it is being made. */
+let hold: Hold | null = null;
+let moored: Promise<void> = Promise.resolve();
 let retired: Creature | null = null;
 let pupil = new Pupil();
 let behaviour: Behaviour | null = null;
@@ -120,6 +125,7 @@ function applyTier(next: Tier) {
   if (creature) {
     creature.setDensity(q.density);
     fitShadow(creature.reach, q.shadow);
+    void moor(hold, next, creature);
     refreshLand();
   }
   setMossShare(Math.min(1, q.density * 0.85));
@@ -163,11 +169,13 @@ function show(genome: Genome, record = true, ready?: Ready) {
   behaviour = null;
   micro?.dispose();
   micro = null;
+  hold = null;
   current = genome;
   const microscopic = genome.habitat.kind === 'micro';
   controls.enabled = !microscopic;
   document.body.classList.toggle('sem', microscopic);
   if (microscopic) {
+    void moor(null, tier, null);
     micro = ready?.micro ?? scope!.microscope(genome);
     micro.wake();
     specimen = { ...specimenLabel(genome, micro.plan), ...underScope(micro),
@@ -193,6 +201,7 @@ let next: Understudy | null = null, awaited = false;
 const company = {
   onLand,
   density: () => quality().density,
+  tier: () => tier,
   microscope: async () => (scope ?? await unpack()).raiseMicroscope,
   calm: () => orbit.idle > .6,
   stumbled: () => pacer.grace(200),
@@ -228,10 +237,15 @@ function showMacro(genome: Genome, ready?: Ready) {
   creature = ready?.creature ?? buildCreature(genome);
   // The touch was given to the one before: this one has not been frightened by anybody.
   sway.tap.value.set(99, 0, 99, 0);
+  hold = ready?.creature ? ready.hold ?? null : whole(settle(genome, creature, !!cutout || onLand(genome)));
   creature.wake?.();
   pupil = new Pupil();
   sway.foldedIris.value = creature.family === 'umbra' ? 1 : 0;
   behaviour = new Behaviour(genome, creature.waves, creature);
+  if (hold) behaviour.quaternion.copy(hold.pose);
+  controls.minPolarAngle = 0;
+  controls.maxPolarAngle = Math.PI;
+  [controls.minAzimuthAngle, controls.maxAzimuthAngle] = hold?.arc ?? [-Infinity, Infinity];
   restPose.copy(behaviour.quaternion);
   scene.add(creature.group);
   // Cut out, a plant leaves the grass it stood in behind.
@@ -267,6 +281,7 @@ function showMacro(genome: Genome, ready?: Ready) {
   trail = 0;
   placeCamera();
   stageHabitat(genome, ready);
+  moored = moor(hold, tier, creature, ready?.rock);
   specimen = { ...specimenLabel(genome, creature.plan, creature.family), ...underLens(creature),
     seeds: genome.seeds, habitat: genome.habitat.kind, id: category(genome), tank: berth(genome) };
 }
@@ -345,7 +360,7 @@ function takeStation(direction: Vector3) {
     for (const eye of creature.landmarks ?? []) facing.add(eye);
     if (facing.lengthSq() === 0 && !creature.arms && !creature.bell && (creature.mode === 'swim' || creature.family === 'sea angel')) facing.x = 1;
   }
-  direction.copy(STATION);
+  direction.copy(hold?.station ?? STATION);
   let turn = 0;
   if (facing.lengthSq() > 0) {
     corner.copy(facing).applyQuaternion(behaviour.quaternion).setY(0);
@@ -533,10 +548,13 @@ function step(frameDt: number) {
   controls.autoRotateSpeed = reducedMotion.matches || manualFocus ? 0 : orbit.speed * calm * calm;
   controls.rotateSpeed = .6 * calm;
   controls.zoomSpeed = .42 * Math.max(.19, Math.min(1, zoom * 2.4));
+  if (hold) [controls.minPolarAngle, controls.maxPolarAngle] = hold.tilt(controls.getAzimuthalAngle());
   controls.update(dt);
+  rise(frameDt);
   if (creature && behaviour) {
     creature.work(4);
     behaviour.update(dt, time, calm);
+    if (hold) behaviour.quaternion.copy(hold.pose);
     creature.pose?.(time, behaviour.turnRate, behaviour.sinceTouch);
     if (creature.plan !== 'flora' && creature.landmarks?.length) {
       const light = reducedMotion.matches ? .4 :
@@ -544,14 +562,14 @@ function step(frameDt: number) {
       setKeyTransmission(.88 + .24 * light);
       sway.pupil.value = pupil.update(dt, light);
     }
-    if (land.active) {
+    if (land.active || hold) {
       creature.group.quaternion.copy(restPose);
       creature.group.position.set(0, 0, 0);
     } else {
       creature.group.quaternion.slerpQuaternions(restPose, behaviour.quaternion, calm);
       creature.group.position.copy(behaviour.position).multiplyScalar(calm);
     }
-    sway.fieldAmp.value *= 0.4 + 0.6 * calm;
+    sway.fieldAmp.value *= (0.4 + 0.6 * calm) * (hold?.give ?? 1);
     // The animal's travel sets the relative water velocity: each mote keeps its own drift. The water parts
     // round the animal where it is, and its surges push the nearest motes (velocity eased).
     moteField.uniforms.drift.value.copy(behaviour.waterDrift);
@@ -577,9 +595,11 @@ function step(frameDt: number) {
     post.macro.value = surface.close.value;
     post.subjectDistance.value = distance;
     if (land.active) updateLand(distance, controls.getAzimuthalAngle(), controls.getPolarAngle());
-    camera.near = Math.max(0.5, land.active ? Math.min(distance * 0.4, distance - creature.reach * 5) : distance - creature.reach * 5);
+    camera.near = Math.max(0.5, land.active || hold ? Math.min(distance * 0.4, distance - creature.reach * 5) : distance - creature.reach * 5);
     camera.far = distance + creature.reach * 14;
-    applyLens(camera, distance, frameHeight(), { depth: walking() ? walking()!.wide * .6 : creature.reach * (creature.family === 'umbra' ? 1.52 : 1), framing: framingDistance(frameReach) });
+    // On its rock the whole animal is held sharp and the ground melts within its own length, before it and behind. Close up the lens is a macro lens again.
+    const whole = Math.min(1, Math.max(0, (zoom - .35) / .35));
+    applyLens(camera, distance, frameHeight(), { depth: walking() ? walking()!.wide * .6 : creature.reach * (hold ? MathUtils.lerp(1, .07, whole) : creature.family === 'umbra' ? 1.52 : 1), framing: framingDistance(frameReach) });
     // The animal turned, or the visitor walked round it: the frame is composed again, in its own time.
     post.trackedDepth.value = 0;
     let sharp = 0;
@@ -627,6 +647,12 @@ function step(frameDt: number) {
         const scale = -0.5 / (feature.z * Math.tan(camera.fov * Math.PI / 360));
         anchor.set(feature.x * scale / camera.aspect, -feature.y * scale).multiplyScalar(zoom);
       }
+    }
+    if (hold && !manualFocus) {
+      toCentre.subVectors(camera.position, controls.target).normalize();
+      post.trackedDepth.value = -corner.copy(creature.group.position).applyMatrix4(camera.matrixWorldInverse).z + post.focusPull.value;
+      post.trackedMix.value = whole;
+      sharp = .75 * whole * Math.hypot(toCentre.x * hold.size.x, toCentre.y * hold.size.y, toCentre.z * hold.size.z);
     }
     post.slab.value += (sharp - post.slab.value) * (1 - Math.exp(-frameDt / .25));
     // At distances beyond framing the film no longer follows the eye, which then lies at anchor / zoom.
@@ -730,7 +756,7 @@ async function sketch() {
   drawn = { x: stand.x, y: stand.y, reach: frameReach };
   const { aspect } = camera, h = Math.round(Math.sqrt(480000 / aspect) / 2) * 2, w = Math.round(h * aspect / 16) * 16;
   // The plants around the scene are cut away by their own material, which the measure does not see.
-  const depth = await survey(w, h, (o) => o.name !== 'understory'), at = post.subjectDistance.value, reach = creature!.reach;
+  const depth = await survey(w, h, (o) => o.name !== 'understory' && o.name !== 'seabed'), at = post.subjectDistance.value, reach = creature!.reach;
   // On land the ground runs to the horizon, and would take all the lines from the animal.
   draw(etch({ depth, w, h, span: land.active ? [at - reach, at + reach] : undefined }));
 }
@@ -759,7 +785,7 @@ export async function start() {
   const opening = fromHash(location.hash) ?? lot.next();
   // Asked for while the graphics card wakes up.
   const unpacked = opening.habitat.kind === 'micro' && unpack();
-  await initStage(document.getElementById('stage')!);
+  await Promise.all([initStage(document.getElementById('stage')!), charted]);
   document.getElementById('stage')!.addEventListener('pointermove', (e) => notice(e.clientX, e.clientY));
   built('renderer');
   controls = new OrbitControls(camera, renderer.domElement);
@@ -853,7 +879,8 @@ export async function start() {
   // Nothing under the microscope has a depth to draw from, and it is ready in half a second.
   // Behind the splash nobody sees the drawing, and it takes time from the animal.
   if (creature && !cutout && !document.documentElement.classList.contains('splash')) void sketch().catch(() => {});
-  await Promise.all([stageLit(), picture]);
+  await Promise.all([stageLit(), picture, moored]);
+  rise(1);
   pacer.grace();
   running = true;
   frame(performance.now());
@@ -912,7 +939,7 @@ export async function start() {
 function turnBy(x: number, y: number) {
   const from = camera.position.clone().sub(controls.target), polar = new Spherical().setFromVector3(from);
   polar.theta -= x;
-  polar.phi = MathUtils.clamp(polar.phi - y, .35, Math.min(2.6, controls.maxPolarAngle));
+  polar.phi = MathUtils.clamp(polar.phi - y, Math.max(.35, controls.minPolarAngle), Math.min(2.6, controls.maxPolarAngle));
   camera.position.setFromSpherical(polar).add(controls.target);
   orbit.idle = 0;
   orbit.speed = 0;
@@ -934,7 +961,12 @@ function teach() {
     const q = p.clone().applyQuaternion(creature!.group.quaternion).add(creature!.group.position).project(camera);
     return { x: (q.x + 1) / 2 * innerWidth, y: (1 - q.y) / 2 * innerHeight };
   };
-  acts.turn = () => glide(3.4, (share, before) => turnBy((share - before) * Math.PI * 2, 0));
+  acts.turn = () => {
+    // Before a wall there is no way round: out to the wider side, and back.
+    const at = controls.getAzimuthalAngle(), [low, high] = hold?.arc ?? [0, 0], wide = high - at > at - low ? at - high : at - low;
+    const way = (share: number) => (hold?.arc ? wide * .85 * Math.sin(Math.PI * share) ** 2 : share * Math.PI * 2);
+    glide(3.4, (share, before) => turnBy(way(share) - way(before), 0));
+  };
   acts.near = () => { const from = zoom; glide(2.2, (share) => { zoom = from * (.3 / from) ** share; placeCamera(); }); };
   acts.carry = () => { const x = carried.x, y = carried.y; glide(3, (share) => { carried.x = x + .2 * Math.sin(share * Math.PI * 2); carried.y = y + .05 * Math.sin(share * Math.PI * 4); placeCamera(); }); };
   acts.touch = () => {

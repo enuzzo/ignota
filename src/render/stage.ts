@@ -188,8 +188,9 @@ export async function initStage(container: HTMLElement) {
  * circles that a painter would draw: a small bright one just under the top edge and a large
  * one centred lower, whose rim is the edge colour, laid over a square stretched to the frame.
  * Colours are mixed in display values (as on paper), then turned back to linear light.
+ * What stands far off in the water fades into it (reefRock.ts).
  */
-function paperNode(): N {
+export function paperNode(): N {
   // In units of the square (512 a side), y down from the top.
   const p = (screenUV as N).mul(512);
   // Small circle (centre, radius) and how both grow out to the large one: (0, 90) and 550.
@@ -436,6 +437,13 @@ export function setHabitat(kind: Habitat, land?: { rig: Partial<Rig>; backdrop: 
     subject.cover = land.cover ?? 2.5;
   } else subject.cover = 1.12;
   if (aquaticBackdrop) scene.backgroundNode = kind === 'terrestrial' && landBackdrop ? landBackdrop : aquaticBackdrop;
+  placeRig();
+}
+
+/** How much room round a subject in water the shadows must hold, in reaches: more where it stands on something. */
+export function coverShadow(cover = 1.12) {
+  if (habitat !== 'aquatic' || subject.cover === cover) return;
+  subject.cover = cover;
   placeRig();
 }
 

@@ -4,7 +4,7 @@ import { organ } from '../motion/organ';
 import { WING, wingPoint } from '../motion/wings';
 import { bonePoint, curlPoint2, rig } from '../motion/rig';
 import { bodyPoint, sway } from '../motion/sway';
-import { underwater, water } from '../render/water';
+import { site, underwater, water } from '../render/water';
 import type { N } from '../tsl';
 import { FleshMaterial, girth } from './flesh';
 import { livery, liveryAt, wear } from './livery';
@@ -78,7 +78,8 @@ function sheet(data: Uint8Array<ArrayBuffer>, n: number): DataArrayTexture {
   return t;
 }
 const empty = sheet(new Uint8Array(8 * 4).fill(128).map((v, i) => (i % 4 === 3 ? 0 : v)), 1);
-const skins = texture(empty as unknown as Texture) as N;
+/** Relief (height, its two slopes) and pigment of each skin of SKINS, one a layer. */
+export const skins = texture(empty as unknown as Texture) as N;
 
 export const own = shared({
   layer: uniform(0), hardLayer: uniform(0), scale: uniform(0.7), hardScale: uniform(0.7),
@@ -294,6 +295,8 @@ export function tissueMaterial(clear: boolean): FleshMaterial {
     bed.mulAssign(float(1).sub(hollow(fine.x).mul(0.45)));
     bed.mulAssign(smoothstep(0, 0.55, facing).mul(0.75).add(0.25));
     bed.mulAssign(float(1).sub(groove.mul(0.5)));
+    // On a rock of its own the stone keeps quieter than the animal (render/reefRock.ts).
+    bed.assign(mix(vec3(dot(bed, vec3(0.3, 0.59, 0.11))), bed, float(1).sub(site.hush.mul(0.28))).mul(float(1).sub(site.hush.mul(0.18))));
     // Living white is cream and water, not paint: over about half, a skin sends back less and less of the light, and
     // what bounces in its folds comes out in its own colour, not in grey.
     const bright = dot(l, vec3(0.3, 0.55, 0.15)) as N;

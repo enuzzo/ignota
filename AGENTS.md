@@ -20,6 +20,8 @@ Every creature comes from a deterministic genome and has a shareable link.
 
 - `src/genome/`: genes, seed hashing, crossing, link encoding. No three.js imports here.
 - `src/creature/`: turns a genome into geometry, instances and materials.
+  `holdfast.ts` says who lives anchored and to what, `grip.ts` is the foot; `src/render/anchorage.ts` stands them on their rock
+  (`reefShape.ts` draws it in a worker, `reefRock.ts` lights it).
 - `src/motion/`: wave field (one definition, compiled to TSL and CPU), gaits, behaviour. `rig.ts` gives real bones to the armoured
   swimmers (`crust.ts`, bodies in `creature/plans/crust.ts` and `spine.ts`); `den.ts` and `organ.ts` are what a touch closes or beats.
 - `src/render/`: lens (physical camera), pipeline (passes), depth of field, grade, pacer. `understudy.ts` makes the next creature

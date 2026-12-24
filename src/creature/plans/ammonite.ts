@@ -1,9 +1,9 @@
 import { Vector3 } from 'three/webgpu';
 import type { Genome } from '../../genome/genome';
 import { unitAt } from '../../genome/hash';
-import { sweep } from '../anatomy';
-import { Body, type Part } from '../parts';
-import { BARE, bare, bump, curve, dyed, ease, eye, lerp, limb, turned, turnTo, type Dye } from './kit';
+import { sweep, type Sweep } from '../anatomy';
+import { Body, newSample, type Part, type SurfaceSample } from '../parts';
+import { BARE, bare, bump, clamp01, curve, dyed, ease, eye, lerp, limb, sprung, thicket, turned, turnTo, type Dye, type Stem } from './kit';
 import { TAU, V } from './shared';
 import type { Plan, Ring } from './types';
 
@@ -192,30 +192,35 @@ export function ammonite(genome: Genome, pk: number): Plan {
   const parts: Part[] = [shell], rings: Ring[] = [];
 
   // Tubercles and spines stand on the ribs of the last whorls (Kosmoceras, Douvilleiceras).
+  const thorns: Stem[] = [];
   if (spines > 0) {
     const last = Math.min(grown, form === 'hook' ? 2.4 : 1.5), rows = form === 'spiny' ? [1.55, 2.55] : [2.3];
     for (let j = 1; j < ribs * last; j++) {
       const x = j / ribs / grown;
       if (form === 'hook' && j % 2) continue;
       for (const v of rows) for (const side of [-1, 1]) {
-        const f = shell.frame(x), r = rAt(x), q = [0, 0, 0], a = side * v;
+        const f = shell.frame(x), r = rAt(x), q = [0, 0, 0], a = side * v, id = j * 4 + (v > 2 ? 2 : 0) + (side > 0 ? 1 : 0);
         const bendV = 0.35 * Math.sin(v * 1.3) + 0.05 * v * v, x2 = x - bendV / (ribs * grown);
         if (x2 < 0.004) continue;
-        shell.at!(LIP + x2 * (1 - LIP), a, q);
+        const u = LIP + x2 * (1 - LIP); shell.at!(u, a, q);
         const out = f.dorsal.clone().multiplyScalar(Math.cos(a)).addScaledVector(f.side, Math.sin(a) * 1.1).normalize();
-        const len = r * spines * (v > 2 ? 1.1 : 0.65) * (0.8 + 0.4 * U(40 + j, v > 2 ? 1 : 0));
-        const base = V(q[0], q[1], q[2]).addScaledVector(out, -r * 0.05);
-        const tip = base.clone().addScaledVector(out, len).addScaledVector(f.tangent, len * 0.35);
-        parts.push(limb({
-          points: [base, base.clone().lerp(tip, 0.5).addScaledVector(out, len * 0.08), tip], rows: 9, sides: 8, close: 'end', g: 0.04, free: 0.15,
-          r: (u) => r * lerp(0.15, 0.022, Math.sqrt(u)) * (1 + 0.6 * bump(u, 0.12)),
-          paint: (u, _a, _s, p) => { p.shell = 1; p.pale = 0.7 * ease(0.2, 0.9, u); p.mark = 0.4 * (1 - u); p.grow = 0.2 + u * 0.7; },
-        }));
+        // No two alike; one in twelve broke off and is blunt.
+        const stump = U(30, id) < 0.08, len = r * spines * (v > 2 ? 1.1 : 0.65) * (0.8 + 0.4 * U(40 + j, v > 2 ? 1 : 0)) * (0.86 + 0.28 * U(31, id)) * (stump ? 0.4 : 1);
+        const base = V(q[0], q[1], q[2]), lean = 0.35 + 0.3 * (U(32, id) - 0.5), roll = 0.24 * (U(33, id) - 0.5);
+        const tip = base.clone().addScaledVector(out, len).addScaledVector(f.tangent, len * lean).addScaledVector(f.side, len * roll);
+        thorns.push({ on: { host: shell, u, a }, from: base, via: base.clone().lerp(tip, 0.5).addScaledVector(out, len * 0.1), to: tip, r: r * 0.15 * (0.85 + 0.3 * U(34, id)), g: 0.04, phase: stump ? 1 : 0 });
       }
     }
   }
+  // A spine is a fold of the lip that grew out: the rib swells into it, and its first rings are the shell's own.
+  if (thorns.length) parts.push(anchored(thicket(thorns, {
+    rows: 7, sides: 9, tip: 0.5, foot: { rings: 3, flare: 1.1, rise: 1.5, blend: 0.4 },
+    r: (q, k) => (thorns[k].phase ? lerp(0.95, 0.6, q) : lerp(0.95, 0.13, q ** 0.7)),
+    form: (q, a, k) => 1 + 0.07 * Math.cos(3 * a + k) * (1 - q),
+    paint: (q, _a, k, p) => { p.shell = 1; p.pale = 0.7 * ease(0.25, 0.95, q); p.mark = 0.35 * (1 - q); p.grow = 0.2 + q * 0.9 + 0.05 * (k % 7); },
+  }), () => FIXED));
 
-  animal(genome, pk, parts, rings, {
+  animal(genome, pk, parts, rings, { shell, lining: (t) => IN * lerp(0.08, 0.97, t),
     at: L[0].clone(), out: shell.frame(0).tangent.negate(), dorsal: D[0].clone().normalize(), r: rAt(0), high: round1[0], wide: round1[1], hand, form,
   });
 
@@ -230,7 +235,66 @@ export function ammonite(genome: Genome, pk: number): Plan {
   };
 }
 
-interface Mouth { high: number; at: Vector3; out: Vector3; dorsal: Vector3; r: number; wide: number; hand: number; form: Form }
+/** How freely the shell itself hangs in the water; the animal in its mouth no more than that. */
+const FIXED = 0.15;
+/** Gives every ring of a part its freedom by where it is: what touches there moves alike. */
+function anchored(part: Part, free: (s: SurfaceSample) => number): Part {
+  const site = part.site!, { sample } = part;
+  part.site = (u, a, s) => { site(u, a, s); s.f = free(s); };
+  part.sample = (u, a, s) => { sample(u, a, s); s.f = free(s); return s; };
+  return part;
+}
+
+/**
+ * The mantle: the skin of the body lines the last chamber, comes forward along the wall, rolls over in a soft hem just
+ * inside the lip and runs on into the head (Nautilus). It takes the place of the head's own root up to `from`.
+ */
+function mantled(head: Sweep, m: Mouth, from: number): Sweep {
+  const B = 14, c = 0.2, { shell } = m, { at, site, sample, paint, rows } = head, own = (u: number) => from + (1 - from) * clamp01((u - c) / (1 - c));
+  const p = [0, 0, 0], q = [0, 0, 0], there = newSample();
+  // The two skins go round their lines in opposite directions, or the same: ask one point.
+  at!(from, 1.3, p); const gap = (s: number) => { shell.at!(m.lining(1), s, q); return Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]); }, sign = gap(1.3) < gap(-1.3) ? 1 : -1;
+  const wall = (t: number, a: number, out: number[]) => {
+    const w = Math.min(t / 0.8, 1), u = m.lining(w); shell.at!(u, sign * a, out); shell.site!(u, sign * a, there);
+    // From within the lime out into the light: thin, then a hem with folds of its own.
+    const hem = ease(0.62, 0.95, w), thick = lerp(-0.045, 0.018, ease(0, 0.18, w)) + 0.05 * ease(0.2, 0.8, w) + hem * (0.05 + 0.018 * Math.sin(11 * a + 1.3 * Math.sin(3 * a)) + 0.012 * Math.sin(23 * a));
+    out[0] += (there.cx - out[0]) * thick; out[1] += (there.cy - out[1]) * thick; out[2] += (there.cz - out[2]) * thick;
+  };
+  head.at = (u, a, out) => {
+    if (u >= c) { at!(own(u), a, out); return; }
+    const t = u / c; wall(t, a, out); if (t <= 0.8) return;
+    at!(from, a, p); const k = ease(0.78, 1, t); for (let j = 0; j < 3; j++) out[j] = lerp(out[j], p[j], k);
+  };
+  head.rows = Math.round(rows * (1 - from)) + B;
+  head.rowU = (i, R) => (i < B ? (c * i) / B : c + ((1 - c) * (i - B)) / (R - B));
+  head.grown = (v) => c + (1 - c) * clamp01((v - from) / (1 - from)); head.was = (u) => (u < c ? from : own(u));
+  // Where it lies on the shell it is the shell's: its middle, its thickness.
+  head.site = (u, a, s) => {
+    site!(own(u), a, s); if (u >= c) return;
+    const t = u / c, k = 1 - ease(0.5, 1, t); shell.site!(m.lining(Math.min(t / 0.8, 1)), sign * a, there);
+    s.cx = lerp(s.cx, there.cx, k); s.cy = lerp(s.cy, there.cy, k); s.cz = lerp(s.cz, there.cz, k); s.r = lerp(s.r, 0.3 * there.r, k);
+  };
+  const e = 0.004, x = [0, 0, 0], y = [0, 0, 0];
+  head.sample = (u, a, s) => {
+    sample(own(u), a, s); if (u >= c) return s;
+    // Its normal from the points beside it: the hem looks another way than the head it leads to.
+    const f = head.at!; f(Math.min(u + e, c), a, x); f(Math.max(u - e, 0), a, y); const t = [x[0] - y[0], x[1] - y[1], x[2] - y[2]], tl = Math.hypot(t[0], t[1], t[2]) || 1e-6;
+    f(u, a + 0.02, x); f(u, a - 0.02, y); const d = [x[0] - y[0], x[1] - y[1], x[2] - y[2]], dl = Math.hypot(d[0], d[1], d[2]) || 1e-6;
+    const n = [d[1] * t[2] - d[2] * t[1], d[2] * t[0] - d[0] * t[2], d[0] * t[1] - d[1] * t[0]], nl = Math.hypot(n[0], n[1], n[2]) || 1e-9;
+    f(u, a, x); s.px = x[0]; s.py = x[1]; s.pz = x[2]; s.nx = n[0] / nl; s.ny = n[1] / nl; s.nz = n[2] / nl; s.tx = t[0] / tl; s.ty = t[1] / tl; s.tz = t[2] / tl; s.ax = d[0] / dl; s.ay = d[1] / dl; s.az = d[2] / dl;
+    head.site!(u, a, s); return s;
+  };
+  head.paint = (u, a, s, o) => {
+    paint?.(own(u), a, s, o); if (u >= c) return;
+    // Pale and thin where it is mantle, darker in the fold behind the hem, the head's own colour from there on.
+    const t = u / c, k = 1 - ease(0.72, 1, t), stripe = 0.5 + 0.5 * Math.sin(11 * a + 1.3 * Math.sin(3 * a));
+    o.pale = lerp(o.pale, 0.65 * ease(0.2, 0.7, t), k); o.mark = lerp(o.mark, 0.5 * stripe * ease(0.45, 0.8, t), k); o.deep = Math.max(lerp(o.deep, 0, k), 0.55 * bump(t - 0.93, 0.07));
+    o.thin = lerp(o.thin, 0.3, k); o.hollow = Math.max(lerp(o.hollow, 0.75 * (1 - ease(0, 0.6, t)), k), 0.6 * bump(t - 0.95, 0.07));
+  };
+  return head;
+}
+
+interface Mouth { /** The shell, and the place on its inner skin a share of the way out of the last chamber. */ shell: Sweep; lining(t: number): number; high: number; at: Vector3; out: Vector3; dorsal: Vector3; r: number; wide: number; hand: number; form: Form }
 
 /** The animal in the mouth of the shell: hood, eyes, funnel, and arms of one of three kinds. */
 function animal(genome: Genome, pk: number, parts: Part[], rings: Ring[], m: Mouth) {
@@ -238,39 +302,43 @@ function animal(genome: Genome, pk: number, parts: Part[], rings: Ring[], m: Mou
   const { out, dorsal, r } = m, side = new Vector3().crossVectors(out, dorsal).normalize();
   const at = (x: number, y: number, z: number) => m.at.clone().addScaledVector(out, x * r).addScaledVector(dorsal, y * r).addScaledVector(side, z * r * m.wide);
   const kind = m.form === 'nautilus' ? 0 : U(0) < 0.3 ? 0 : U(0) < 0.68 ? 1 : 2;
-  const g = 0.3;
+  // One place along the body and a freedom that grows with the way out of the shell: what touches moves alike.
+  const g = 0.04; let neck = 0;
   // The head: fills the mouth and swells out of it, its skin gathered where it leaves the shell.
-  const headL = 1.05 + 0.3 * U(1);
-  parts.push(limb({
+  const headL = 1.05 + 0.3 * U(1), first = parts.length;
+  const head = limb({
     points: curve([at(-0.6, 0, 0), at(0, 0.02, 0), at(headL * 0.55, -0.02, 0), at(headL, -0.08, 0)], 20), dorsal, oval: [0.93 * m.high, 0.93 * m.wide], rows: 46, sides: 40, g,
-    r: (u) => r * (0.94 + 0.1 * Math.sin(u * 3) - 0.22 * ease(0.55, 1, u)),
+    r: (u) => r * (0.94 + 0.1 * Math.sin(u * 3) - 0.22 * ease(0.55, 1, u)) * (1 - 0.15 * (1 - ease(neck, neck + 0.14, u))),
     form: (u, a) => 1 + 0.035 * Math.sin(u * 60) * bump(u - 0.42, 0.14) + 0.03 * Math.cos(a * 9 + u * 8) * ease(0.45, 0.8, u),
     paint: (u, a, _s, p) => {
       const top = Math.cos(a);
       p.mark = 0.6 * ease(-0.2, 0.9, top) * ease(0.35, 0.6, u); p.pale = 0.6 * ease(0.2, 0.95, -top);
-      p.deep = 0.7 * bump(u - 0.33, 0.06); p.hollow = 0.5 * bump(u - 0.36, 0.06) + 0.8 * ease(0.9, 1, u);
+      p.hollow = 0.8 * ease(0.9, 1, u);
     },
-  }));
+  });
+  // The head leaves the hem a little outside the lip, by a neck.
+  let root = 0; while (root < 0.6 && head.frame(root).point.sub(m.at).dot(out) < 0.13 * r) root += 0.01;
+  neck = root; parts.push(mantled(head, m, root));
   // Hood (Nautilus) or a crest of folds: a leathery shield over the head on the side of the coil.
   if (kind === 0) {
-    parts.push(limb({
-      points: curve([at(-0.15, 0.7, 0), at(0.35, 0.95, 0), at(0.95, 0.75, 0), at(1.45, 0.3, 0)], 20), dorsal, oval: [0.3, 1.05 * m.wide], rows: 34, sides: 28, g,
+    parts.push(sprung(limb({
+      points: curve([at(0.05, 0.42, 0), at(0.4, 0.92, 0), at(0.95, 0.75, 0), at(1.45, 0.3, 0)], 20), dorsal, oval: [0.3, 1.05 * m.wide], rows: 34, sides: 28, g,
       r: (u) => r * (0.9 - 0.42 * ease(0.35, 1, u)),
       form: (u, a) => 1 + 0.05 * Math.sin(u * 34 + Math.sin(a * 5)) * Math.max(0, Math.cos(a)),
       paint: (u, a, _s, p) => { p.mark = 0.75; p.deep = 0.35 * ease(0.3, 1, Math.abs(Math.sin(u * 9 + 2 * Math.sin(a * 2)))); p.pale = 0.55 * ease(0.55, 0.95, Math.abs(Math.sin(a * 3 + u * 11)) * ease(0, 0.4, Math.cos(a))); },
-    }));
+    }), head, { flare: 0.25, blend: 0.3 }));
   }
   const er = r * (0.2 + 0.09 * U(2)), ez = kind === 0 ? 0.74 : 0.7;
   for (const z of [-1, 1]) {
     const look = side.clone().multiplyScalar(z).addScaledVector(out, 0.35).addScaledVector(dorsal, 0.15).normalize();
-    parts.push(eye(rings, parts.length, at(headL * 0.52, 0.12, z * ez * 1.05), look, er, { g, stalk: 0.7, paint: (u, _a, _s, p) => { p.pale = 0.4 * (1 - u); p.mark = 0.35; } }));
+    parts.push(eye(rings, parts.length, at(headL * 0.52, 0.12, z * ez * 1.05), look, er, { g, stalk: 0.7, on: head, paint: (u, _a, _s, p) => { p.pale = 0.4 * (1 - u); p.mark = 0.35; } }));
   }
   // The funnel it swims with, under the arms.
-  parts.push(limb({
+  parts.push(sprung(limb({
     points: curve([at(0.3, -0.55, 0), at(0.8, -0.82, 0.05), at(1.3, -0.85, 0.12)], 14), dorsal, rows: 26, sides: 20, close: 'start', g, spread: 'even',
     r: (u) => r * (u < 0.86 ? lerp(0.36, 0.2, u) : lerp(0.2, 0.13, (u - 0.86) / 0.14)) * 1,
     paint: (u, _a, _s, p) => { p.pale = 0.5; p.mark = 0.5 * ease(0.6, 0.85, u); p.hollow = ease(0.88, 1, u) * 0.9; p.thin = 0.3; },
-  }));
+  }), head, { rings: 4, flare: 0.45, blend: 0.35 }));
   // Arms round the mouth: many sheathed cirri, ten hooked arms, or eight joined by a web.
   const count = kind === 0 ? 34 : kind === 1 ? 10 : 8, long = (kind === 0 ? 1.5 : kind === 1 ? 2.4 : 2) * (0.8 + 0.6 * P.reach);
   const curl = 0.35 + 0.9 * U(3), droop = 0.25 + 0.4 * U(4);
@@ -288,9 +356,9 @@ function animal(genome: Genome, pk: number, parts: Part[], rings: Ring[], m: Mou
     }
     const ph = phi * 2 + U(10 + i, 4) * 2, amp = r * 0.1 * len;
     const outN = dorsal.clone().multiplyScalar(c).addScaledVector(side, s);
-    parts.push(limb({
+    parts.push(sprung(limb({
       points: curve(p, 30), dorsal: outN, rows: kind === 0 ? 30 : 44, sides: kind === 0 ? 8 : 12, g: (u) => g + 0.4 * u, k: i,
-      r: (u) => w * (kind === 0 ? 1 - 0.55 * u + 0.5 * bump(u - 0.12, 0.09) : lerp(1.15, 0.12, u ** 0.8) + 0.5 * bump(u, 0.12)),
+      r: (u) => w * (kind === 0 ? 1 - 0.55 * u + 0.5 * bump(u - 0.12, 0.09) : lerp(1.25, 0.12, u ** 0.8)),
       // Annular ridges on a cirrus; a double row of suckers on the inner face of an arm.
       form: kind === 0 ? (u) => 1 + 0.12 * Math.sin(u * 90) : (u, a) => 1 + 0.3 * bump(turnTo(a, Math.PI - 0.55 * Math.sign(Math.sin(a) || 1)), 0.4) * Math.max(0, Math.sin(u * 95 + (Math.sin(a) > 0 ? 0 : Math.PI))) * (1 - u),
       paint: (u, a, _s, q) => {
@@ -301,23 +369,30 @@ function animal(genome: Genome, pk: number, parts: Part[], rings: Ring[], m: Mou
         const m2 = amp * u * u;
         q.fx = outN.x * m2 + out.x * m2 * 0.3; q.fy = outN.y * m2; q.fz = outN.z * m2 + out.z * m2 * 0.3; q.phase = ph - u * 2.4;
       },
-    }));
+    }), head, kind === 0 ? { rings: 2, flare: 0.5, blend: 0.18 } : { rings: 4, flare: 0.75, blend: 0.34 }));
   }
   if (kind === 2) {
     // The web between the arms (Vampyroteuthis): a thin bell with scalloped edge.
-    const seat = at(headL * 0.62, 0, 0);
+    const seat = at(headL * 0.62, 0, 0), q0 = [0, 0, 0], v0 = new Vector3(), ax = new Vector3().crossVectors(out, dorsal).normalize();
+    let born = 0.3; while (born < 0.9 && head.frame(born).point.sub(m.at).dot(out) < headL * 0.5 * r) born += 0.01;
+    // Its root lies on the skin of the head and leaves it along that skin, all round.
+    const root = Array.from({ length: 65 }, (_v, i) => { const a = (i / 64) * TAU; head.at!(head.grown!(born), a, q0); v0.set(q0[0], q0[1], q0[2]).sub(seat); const h = v0.dot(out); return [Math.hypot(v0.dot(dorsal), v0.dot(ax)), h, Math.atan2(v0.dot(ax), v0.dot(dorsal))]; });
+    const skin = (a: number, j: number) => { const x = (((root[16][2] > 0 ? a : -a) / TAU) % 1 + 1) % 1 * 64, i = Math.floor(x); return lerp(root[i][j], root[Math.min(i + 1, 64)][j], x - i); };
     parts.push(turned({
-      base: seat, axis: out, dorsal, rows: 40, sides: 64, g, thick: r * 0.12,
+      base: seat, axis: out, dorsal, rows: 34, sides: 96, g, thick: r * 0.12,
       ring: (u, a, q) => {
         const inside = u > 0.5, t = inside ? 2 - 2 * u : 2 * u, arm = 0.5 + 0.5 * Math.cos(count * (a - TAU / 16));
-        const reach = long * (0.42 + 0.2 * arm);
-        q[0] = r * (0.5 + reach * 0.75 * t ** 0.8 - (inside ? 0.035 : 0)); q[1] = r * (reach * t + (inside ? 0.03 : 0));
+        // Its edge waves a little of its own accord between one arm and the next.
+        const reach = long * (0.42 + 0.2 * arm + 0.025 * t * t * (Math.sin(3 * a + TAU * U(5)) + Math.sin(17 * a + TAU * U(6))));
+        const k = ease(0, 0.42, t), sunk = inside ? 0.86 : 0.965;
+        q[0] = lerp(skin(a, 0) * sunk, r * (0.5 + reach * 0.75 * t ** 0.8 - (inside ? 0.035 : 0)), k); q[1] = lerp(skin(a, 1) + r * 0.6 * t, r * (reach * t + (inside ? 0.03 : 0)), k);
       },
       paint: (u, a, at2, q) => {
         const t = u > 0.5 ? 2 - 2 * u : 2 * u, arm = 0.5 + 0.5 * Math.cos(count * (a - TAU / 16));
-        q.thin = 0.45 + 0.5 * t * (1 - arm * 0.5); q.mark = 0.7 * (1 - t) + 0.3 * arm; q.tip = 0.5 * ease(0.85, 1, t); q.pale = u > 0.5 ? 0.3 : 0;
+        q.thin = 0.45 + 0.5 * t * (1 - arm * 0.5); q.mark = lerp(0.6 * ease(-0.2, 0.9, Math.cos(a)), 0.7 * (1 - t) + 0.3 * arm, ease(0.1, 0.45, t)); q.tip = 0.5 * ease(0.85, 1, t); q.pale = lerp(0.6 * ease(0.2, 0.95, -Math.cos(a)), u > 0.5 ? 0.3 : 0, ease(0.1, 0.45, t));
         const m2 = r * 0.1 * t * t; q.fx = at2.nx * m2; q.fy = at2.ny * m2; q.fz = at2.nz * m2; q.phase = a * 2 - t * 2;
       },
     }));
   }
+  for (let i = first; i < parts.length; i++) anchored(parts[i], (s) => lerp(FIXED, 1, ease(0.1, 1.9, ((s.cx - m.at.x) * out.x + (s.cy - m.at.y) * out.y + (s.cz - m.at.z) * out.z) / r)));
 }
