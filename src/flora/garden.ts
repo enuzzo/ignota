@@ -13,6 +13,7 @@ import { oklch, type Palette } from '../creature/palette';
 import type { Surface } from '../render/ground';
 import { LAND_RIGS, type LandRig } from '../render/land';
 import type { SoilColours } from '../render/soil';
+import { castSolid } from '../render/solid';
 import forestPlate from './plates/forest.jpg';
 import nightPlate from './plates/night.jpg';
 import desertPlate from './plates/desert.jpg';
@@ -78,7 +79,7 @@ function instanced(geometry: BufferGeometry, material: Material, count: number, 
   const mesh = new InstancedMesh(geometry, material, Math.max(count, 1));
   mesh.count = count;
   mesh.frustumCulled = false;
-  mesh.castShadow = shadow;
+  if (shadow) castSolid(mesh);
   mesh.receiveShadow = true;
   return mesh;
 }
@@ -86,7 +87,7 @@ function instanced(geometry: BufferGeometry, material: Material, count: number, 
 function still(geometry: BufferGeometry, material: Material, shadow = true): Mesh {
   const mesh = new Mesh(geometry, material);
   mesh.frustumCulled = false;
-  mesh.castShadow = shadow;
+  if (shadow) castSolid(mesh);
   mesh.receiveShadow = true;
   return mesh;
 }

@@ -11,6 +11,7 @@ import { LAND_TURN, cushions } from '../../render/terrain';
 import { buildCarpet, type CarpetOptions, type Laid, type Root } from '../carpet';
 import { cutout } from '../../render/cutout';
 import { slime } from '../../render/shelter';
+import { castSolid } from '../../render/solid';
 import { flora } from '../materials';
 import { covered, layGround, treadOn } from './footing';
 import type { Gauge } from './gauge';
@@ -106,7 +107,7 @@ export function buildSpecimen(genome: Genome, family: LandFamily, builder: Build
   mesh.userData.tread = species.animate ? 1 : 0;
   slime.value = species.slime ? 1 : 0;
   mesh.frustumCulled = false;
-  mesh.castShadow = true;
+  castSolid(mesh);
   mesh.receiveShadow = true;
 
   const space = new Group();
@@ -118,7 +119,8 @@ export function buildSpecimen(genome: Genome, family: LandFamily, builder: Build
     w.room(48000);
     const tufts = furnish(w, seed, species.place, rest.outline, species.way, view!, species.meal);
     set = new Mesh(w.dress(seed.u('e.dew'), (place.dew ?? 0) * 0.8, span / 1.2).geometry(true), livingMaterial('set'));
-    set.castShadow = set.receiveShadow = true;
+    castSolid(set);
+    set.receiveShadow = true;
     space.add(set);
     laid = { tufts, covered };
   }

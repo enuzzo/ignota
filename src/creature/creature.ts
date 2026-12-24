@@ -21,6 +21,7 @@ import { OcclusionField, type Capsule } from './occlusion';
 import { buildPalette, type Palette } from './palette';
 import { skyPast, tissueMesh } from './anatomy';
 import { bodyMesh, type Body } from './parts';
+import { castSolid } from '../render/solid';
 import { setTissue, tissueMaterial } from './tissue';
 import { buildPlan, type MotionMode } from './plans';
 
@@ -155,7 +156,7 @@ function coatMesh(kind: ElementKind, variant: number, list: Element[]): Mesh {
   mesh.userData = { elements: sorted, required, full: n, geometries: { full, light }, radius: radii[Math.floor((n - 1) * 0.9)], close: false, roundLimit };
   mesh.count = n;
   mesh.frustumCulled = false;
-  mesh.castShadow = ELEMENTS[kind].shadow;
+  if (ELEMENTS[kind].shadow) castSolid(mesh);
   mesh.receiveShadow = true;
   return mesh;
 }
@@ -213,7 +214,7 @@ export function buildCreature(genome: Genome): Creature {
   if (fish) closeFish(geometry, plan.body.parts[0]);
   const body = surfaceMesh(geometry, skin);
   body.frustumCulled = false;
-  body.castShadow = true;
+  castSolid(body);
   body.receiveShadow = true;
   space.add(body);
 
@@ -233,7 +234,7 @@ export function buildCreature(genome: Genome): Creature {
   if (plan.frills.length > 0) {
     frill = surfaceMesh(frillGeometry(plan.frills), curled ? (materials.crest ??= frillMaterial('curler')) : materials.frill);
     frill.frustumCulled = false;
-    frill.castShadow = true;
+    castSolid(frill);
     frill.receiveShadow = true;
     frill.onBeforeRender = farSheetsFirst(frill) as typeof frill.onBeforeRender;
     space.add(frill);

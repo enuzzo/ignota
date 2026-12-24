@@ -2,6 +2,7 @@ import { BufferAttribute, Mesh, MeshPhysicalNodeMaterial, PlaneGeometry } from '
 import { attribute, cameraViewMatrix, float, mix, mx_fractal_noise_float, normalize, normalWorldGeometry, positionLocal, positionWorld, smoothstep, vec3, vec4 } from 'three/tsl';
 import type { N } from '../tsl';
 import { mossZone, soil, zoned } from './soil';
+import { castSolid } from './solid';
 import { planted, shelter, slime, trodden } from './shelter';
 import { floorColour, floorRelief, pile, type Floor } from './floor';
 import { crustRelief, cushion, cushionRise, cushions, onCarpet } from './terrain';
@@ -154,7 +155,7 @@ export function buildGround(surface: Surface, radius: number, key: number, relie
   const mesh = new Mesh(geometry, material);
   mesh.receiveShadow = true;
   // The desert floor's swells and clods shade each other under the low sun.
-  mesh.castShadow = surface === 'crust';
+  if (surface === 'crust') castSolid(mesh);
   mesh.name = 'ground';
   return {
     mesh,
