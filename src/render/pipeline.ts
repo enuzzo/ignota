@@ -1,7 +1,7 @@
 import { HalfFloatType, NearestFilter, NodeMaterial, type Object3D, QuadMesh, RenderPipeline, RenderTarget, Vector2, Vector3 } from 'three/webgpu';
 import {
   cos, cross, normalize, Fn, Loop, abs, mix, clamp, dot, pow, step, float, fract, int, length, max, min, pass, renderOutput, rtt, screenCoordinate, select, sin,
-  smoothstep, texture, uniform, uniformArray, uv, vec2, vec3, vec4,
+  smoothstep, sqrt, texture, uniform, uniformArray, uv, vec2, vec3, vec4,
 } from 'three/tsl';
 import { smaa } from 'three/addons/tsl/display/SMAANode.js';
 import { lensUniforms } from './lens';
@@ -565,8 +565,12 @@ const film = {
   knee: uniform(0.6),
   rolloff: uniform(0.45),
   black: uniform(-0.045),
+  /** How gently the print arrives at black: the density below which it bends instead of being cut. */
+  toe: uniform(0.018),
   shadowSat: uniform(0.6),
-  highlightSat: uniform(1.2),
+  highlightSat: uniform(1.12),
+  /** Share of its colour a tone loses at the top of the shoulder. */
+  bleach: uniform(0.3),
   saturation: uniform(0.97),
   aberration: uniform(0.002),
 };
@@ -594,7 +598,10 @@ const curve = (x0: N): N => {
   const t = clamp(y.sub(film.knee).div(float(1).sub(film.knee)), 0, 1);
   const shoulder = film.knee.add(float(1).sub(film.knee).mul(t).mul(float(1).sub(film.rolloff.mul(0.5).mul(t))));
   const bent = mix(y, shoulder, step(film.knee, y));
-  return film.black.add(float(1).sub(film.black).mul(bent));
+  // Toe: the straight line would cross zero and cut everything under it to one flat black. Film bends
+  // before it gets there (a hyperbola that leaves the line alone above a tenth), so night water keeps its hue.
+  const line = film.black.add(float(1).sub(film.black).mul(bent));
+  return line.add(sqrt(line.mul(line).add(film.toe.mul(film.toe).mul(4)))).mul(0.5);
 };
 
 const finished = Fn(() => {
@@ -608,8 +615,10 @@ const finished = Fn(() => {
   const graded0 = pow(clamp(c0.mul(film.slope).add(film.offset), 0, 1), film.power);
   const y = curve(graded0);
   const l = dot(y, LUMA);
-  // Colour thin in the shadows, fuller in the light: the deep gaps go nearly neutral, whites cream.
-  const sat = mix(film.shadowSat, float(1), smoothstep(0, 0.35, l)).mul(mix(float(1), film.highlightSat, smoothstep(0.5, 1, l)));
+  // Colour thin in the shadows, fullest in the upper middle, and thin again on the shoulder: near paper white
+  // the three layers of a film are all close to spent, so a lit colour pales instead of filling up flat.
+  const sat = mix(film.shadowSat, float(1), smoothstep(0, 0.35, l)).mul(mix(float(1), film.highlightSat, smoothstep(0.5, 0.74, l)))
+    .mul(float(1).sub(film.bleach.mul(smoothstep(0.7, 0.93, y.r.max(y.g).max(y.b).mul(0.5).add(l.mul(0.5))))));
   const toned0 = vec3(l).add(y.sub(l).mul(sat));
   const wh = smoothstep(0, 1, clamp(l, 0, 1));
   const toned = clamp(toned0.add(SHADOW_TINT.mul(float(1).sub(wh)).mul(float(1).sub(l))).add(HIGHLIGHT_TINT.mul(wh).mul(l)), 0, 1);
