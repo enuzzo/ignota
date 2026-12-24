@@ -348,12 +348,12 @@ export function trails(stems: Stem[], o: { rows?: number; sides?: number; oval?:
 }
 
 /** A frilled band: two wings that ripple more towards their edges (an oral arm, a curtain of gonads). */
-export function ruffle(o: { points: Vector3[]; width(u: number): number; folds: number; deep?: number; fold?: number; dorsal?: Vector3; phase?: number; rows?: number; sway?: number; paint(u: number, edge: number, p: Paint): void }): Sweep {
+export function ruffle(o: { points: Vector3[]; width(u: number): number; folds: number; deep?: number; fold?: number; dorsal?: Vector3; phase?: number; rows?: number; sway?: number; /** How uneven the folds are: 0 a regular pleat. */ loose?: number; paint(u: number, edge: number, p: Paint): void }): Sweep {
   const ph = o.phase ?? 0, deep = o.deep ?? 0.5, V = o.fold ?? 0.35;
   const band = sweep({
     points: o.points, rows: o.rows ?? 96, sides: 18, dorsal: o.dorsal, spread: 'even', balls: 8, radius: (u) => o.width(u) * 0.4 + 1e-3,
     section: (u, a, w) => {
-      const W = o.width(u) * ease(0, 0.02, u) * ease(1, 0.97, u), x = Math.cos(a), e = Math.abs(x), k = deep * e ** 1.6 * W, f = o.folds * TAU * u + ph + (x > 0 ? 0 : 1.9);
+      const W = o.width(u) * ease(0, 0.02, u) * ease(1, 0.97, u), x = Math.cos(a), e = Math.abs(x), k = deep * e ** 1.6 * W, f = o.folds * TAU * u + ph + (x > 0 ? 0 : 1.9) + (o.loose ?? 0) * (1.6 * Math.sin(u * 13 + ph + x) + 1.1 * Math.sin(u * 29 - ph * 1.7 + 2 * x));
       // Folds on folds, the finer ones only at the very edge, as cloth that grew too long for its hem.
       const hem = e ** 5 * W * deep * 0.3 * Math.sin(f * 2.3 + 1.3 * Math.sin(f * 0.6));
       w[1] = W * x * (1 + 0.14 * Math.sin(f * 1.7) + 0.04 * Math.sin(f * 2.9)); w[0] = W * (V * e + 0.1 * Math.sin(a) * (1 - 0.6 * e)) + k * Math.sin(f) + hem; w[2] = 0.6 * k * Math.cos(f * 0.9);

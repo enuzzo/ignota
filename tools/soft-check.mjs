@@ -8,9 +8,10 @@
  *
  * A family is the start of a plan's name ("medusa", "medusa moon", "crinoid", "anemone", "siphonophore").
  *   in the bell %   rings of threads and arms inside the jelly, share of all, in the worst frame and on average
- *   through %       rings buried in another stem (an open crown only: a bundle in its tube is meant to touch)
+ *   through %       rings buried in another stem than the one it grows on (an open crown only: a bundle in its tube is meant to touch)
  *   left outside %  with --touch, tube worms: rings still out of the tube half a second after the touch
  *   stretch %       change of length of the longest threads against rest, 95th percentile
+ * With --parts it also says which part of the body the rings belong to.
  * With --root the same measure is taken on another checkout. Looking for seeds is slow: --seeds takes a JSON file of
  * { "kind|family": [seeds] } instead.
  */
@@ -35,12 +36,13 @@ else {
   })));
   console.log(`${seconds} s each, ${fps} looks a second${touch ? ', touched every 8 s' : ''}`);
   for (const family of [...new Set(rows.map((r) => r.family))].sort()) {
-    const of = rows.filter((r) => r.family === family), keys = [...new Set(of.flatMap((r) => Object.keys(r.of)))];
+    const of = rows.filter((r) => r.family === family), keys = [...new Set(of.flatMap((r) => Object.keys(r.of)))].filter((k) => k !== 'parts');
     console.log(`\n${family}: ${of.length} seeds`);
     for (const k of keys) {
       const v = of.filter((r) => r.of[k] !== undefined).sort((a, b) => b.of[k] - a.of[k]);
       console.log(`  ${k.padEnd(24)} worst ${v[0].of[k].toFixed(2).padStart(6)}  median ${v[v.length >> 1].of[k].toFixed(2).padStart(6)}   ${v.slice(0, Number(flag('worst', 4))).map((r) => `${r.seed}(${r.of[k].toFixed(1)})`).join(' ')}`);
     }
+    if (args.includes('--parts')) for (const r of of) console.log(`  ${r.seed}`, r.of.parts);
   }
 }
 
@@ -115,8 +117,13 @@ async function work(job) {
     for (const s of stems) { s.band = (s.wide ?? 0) > s.rings.length / 2; s.long = run(s); s.thick = Math.max(...s.rings.map((i) => rings[i].r));
       // Organs of the bell itself (stomach, gonads) belong in the jelly; what hangs from it has a place along its own length.
       s.hangs = Math.max(...s.rings.map((i) => P[pick[rings[i].at] * STRIDE + off.along])) > 0.05; }
+    const kin = new Set();
     // Only slim things count as stems: a stomach or a float is a body.
     const slim = stems.filter((s) => !s.band && s.long > 7 * s.thick && s.rings.length > 3), top = Math.max(...slim.map((s) => s.long), 1e-9), long = slim.filter((s) => s.long > 0.5 * top);
+    // Filaments that grow in the jelly are at home there.
+    if (wall) { inBell(...rest, true); for (const s of stems) if ((s.buried ?? 0) > s.rings.length * 0.6) s.hangs = false; of.parts = {}; }
+    // What grows on a stem touches it at the root, and that is no crossing.
+    if (slim.length > 1) { for (const g of rings) middle(...rest, g); through(true); }
     function run(s) { let l = 0; for (let i = 1; i < s.rings.length; i++) { const a = rings[s.rings[i - 1]], b = rings[s.rings[i]]; l += Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z); } return l; }
 
     const waves = drawWaves(genome.move.field, size * 0.85); setWaves(waves); setMotion(plan.motion); sway.bodyLength.value = size * 0.85;
@@ -156,7 +163,8 @@ async function work(job) {
     return { seed, family, of };
 
     /** Rings of threads inside the jelly: the wall of the bell at their place round the axis is a closed line. */
-    function inBell(x, y, z) {
+    function tally(s, what) { const k = `${what} part ${s.part}`; (of.parts ??= {})[k] = (of.parts[k] ?? 0) + 1; }
+    function inBell(x, y, z, mark = false) {
       const { from, rows, sides } = wall; let bad = 0, all = 0;
       const line = Array.from({ length: sides }, (_v, j) => { const r = new Float64Array(rows), h = new Float64Array(rows); for (let i = 0; i < rows; i++) { const v = from + i * sides + j; r[i] = Math.hypot(x[v], z[v]); h[i] = y[v]; } return { r, h }; });
       const a0 = Math.atan2(z[from + (rows >> 2) * sides], x[from + (rows >> 2) * sides]), a1 = Math.atan2(z[from + (rows >> 2) * sides + 1], x[from + (rows >> 2) * sides + 1]), way = Math.sign(Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0)));
@@ -170,24 +178,24 @@ async function work(job) {
           if (h[i] > g.y !== h[k] > g.y && R < ((r[k] - r[i]) * (g.y - h[i])) / (h[k] - h[i]) + r[i]) inside = !inside;
           near = Math.min(near, Math.hypot(r[i] - R, h[i] - g.y));
         }
-        if (inside && near > g.r) bad++;
+        if (inside && near > g.r) { bad++; tally(s, 'bell'); if (mark) s.buried = (s.buried ?? 0) + 1; }
       }
       return (100 * bad) / Math.max(all, 1);
     }
     /** Rings buried in a stem of another root. */
-    function through() {
+    function through(rooting = false) {
       const segs = [], reach = Math.max(size / 60, ...slim.map((s) => s.long / (s.rings.length - 1))), grid = new Map(), cell = reach * 1.2, key = (a, b, c) => (a + 512) * 1048576 + (b + 512) * 1024 + c + 512;
       for (const s of slim) for (let i = 1; i < s.rings.length; i++) { const a = rings[s.rings[i - 1]], b = rings[s.rings[i]], k = key(Math.floor((a.x + b.x) / 2 / cell), Math.floor((a.y + b.y) / 2 / cell), Math.floor((a.z + b.z) / 2 / cell)); (grid.get(k) ?? grid.set(k, []).get(k)).push([a, b]); }
       let bad = 0, all = 0;
       for (const s of slim) for (const id of s.rings) {
-        const g = rings[id]; if (g.n < s.rings.length * 0.2) continue; all++;
+        const g = rings[id]; if (rooting ? g.n > Math.max(1, s.rings.length * 0.1) : g.n < s.rings.length * 0.2) continue; all++;
         const i = Math.floor(g.x / cell), j = Math.floor(g.y / cell), k = Math.floor(g.z / cell); let hit = false;
         for (let a = -1; a <= 1 && !hit; a++) for (let b = -1; b <= 1 && !hit; b++) for (let c = -1; c <= 1 && !hit; c++) for (const [p, q] of grid.get(key(i + a, j + b, k + c)) ?? []) {
-          if (p.group === g.group || q.group === g.group || p.stem === g.stem) continue;
+          if (p.group === g.group || q.group === g.group || p.stem === g.stem || kin.has(p.stem * 65536 + g.stem)) continue;
           const dx = q.x - p.x, dy = q.y - p.y, dz = q.z - p.z, t = Math.min(Math.max(((g.x - p.x) * dx + (g.y - p.y) * dy + (g.z - p.z) * dz) / (dx * dx + dy * dy + dz * dz + 1e-12), 0), 1), r = p.r + (q.r - p.r) * t;
-          if (Math.hypot(p.x + dx * t - g.x, p.y + dy * t - g.y, p.z + dz * t - g.z) < Math.max(r, g.r)) { hit = true; break; }
+          if (Math.hypot(p.x + dx * t - g.x, p.y + dy * t - g.y, p.z + dz * t - g.z) < Math.max(r, g.r)) { if (rooting) { kin.add(p.stem * 65536 + g.stem); kin.add(g.stem * 65536 + p.stem); continue; } hit = true; break; }
         }
-        if (hit) bad++;
+        if (hit) { bad++; tally(s, 'through'); }
       }
       return (100 * bad) / Math.max(all, 1);
     }

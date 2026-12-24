@@ -173,27 +173,61 @@ function crystal({ P, U, parts, H }: Make): Made {
 function moon({ P, U, parts, H }: Make): Made {
   // Aurelia: horseshoes of gonads seen through a saucer, canals that fork on their way out, a
   // short fringe. Four horseshoes as a rule, five or six in one animal of five.
-  const R = H / (0.3 + 0.5 * U(1) ** 1.5), odd = U(2), g = odd < 0.8 ? 4 : odd < 0.92 ? 5 : 6, fringe: Stem[] = [];
+  const R = H / (0.3 + 0.5 * U(1) ** 1.5), odd = U(2), g = odd < 0.8 ? 4 : odd < 0.92 ? 5 : 6, fringe: Stem[] = [], filaments: Stem[] = [];
   for (let k = 0; k < g; k++) {
     const a = (k / g) * TAU + 0.4, o = out(a), s = V(-o.z, 0, o.x), c = o.clone().multiplyScalar(R * 0.34), w = R * (0.8 / g + 0.02), pts: Vector3[] = [];
     for (let i = 0; i <= 24; i++) { const b = lerp(-2.35, 2.35, i / 24); pts.push(c.clone().addScaledVector(o, w * Math.cos(b)).addScaledVector(s, w * Math.sin(b)).setY(-H * (0.36 + 0.05 * Math.cos(b)))); }
     parts.push(limb({ points: pts, dorsal: V(0, 1, 0), rows: 64, sides: 12, oval: [0.8, 1], r: () => R * 0.05, form: (u, q) => 1 + 0.25 * Math.sin(u * 60 + 2 * Math.sin(q)), paint: (u, _a, _s, p) => { p.tip = 0.95; p.pale = 0.35 * Math.max(0, Math.sin(u * 60)); p.glow = 0.05; p.thin = 0.3; } }));
-    const b = a + Math.PI / g, d = out(b), L = R * (0.35 + 1.1 * P.reach);
-    parts.push(ruffle({ points: curve([V(0, -H * 0.62, 0), d.clone().multiplyScalar(L * 0.05).setY(-H * 0.85), d.clone().multiplyScalar(L * (0.08 + 0.2 * U(3))).setY(-H * 0.95 - L * 0.4), d.clone().multiplyScalar(L * (0.05 + 0.4 * U(3))).setY(-H - L * (0.7 + 0.5 * U(4)))], 30), width: (u) => R * (0.05 + 0.15 * Math.sin(Math.PI * clamp01(0.12 + 0.86 * u)) * (1 - 0.35 * u)), folds: 23, deep: 0.4, phase: k * 2, rows: 320, sway: R * 0.05, paint: (_u, e, p) => { p.pale = 0.1 + 0.5 * bump(e, 0.12) + 0.5 * ease(0.86, 1, e); p.tip = 0.35 * ease(0.8, 1, e) + 0.25 * bump(e, 0.1); p.thin = 0.955 - 0.1 * bump(e, 0.2); } }));
+    // Along the inner edge of each horseshoe a row of gastric filaments reaches into the pouch.
+    for (let i = 0; i < 34; i++) { const b = lerp(-2.2, 2.2, i / 33), n = o.clone().multiplyScalar(Math.cos(b)).addScaledVector(s, Math.sin(b)), q = c.clone().addScaledVector(n, w - R * 0.035).setY(-H * (0.37 + 0.05 * Math.cos(b))), l = R * 0.05 * (0.6 + 0.8 * U(40 + k, i)); filaments.push({ from: q, via: q.clone().addScaledVector(n, -l * 0.6).add(V(0, -l * 0.1, 0)), to: q.clone().addScaledVector(n, -l).addScaledVector(s, l * 0.3 * (U(50 + k, i) - 0.5)).add(V(0, -l * 0.3, 0)), r: R * 0.0042, phase: i * 0.7 }); }
+    // Four corners of the mouth, four arms: gutters with their keels to the middle and two frilled edges
+    // each. An arm keeps to its own quarter, so the wider it is the further out it hangs.
+    const b = a + Math.PI / g, d = out(b), L = R * (0.35 + 1.1 * P.reach), open = Math.tan(Math.PI / g), wide = (u: number) => R * (0.045 + 0.13 * Math.sin(Math.PI * clamp01(0.08 + 0.8 * u))) * (1 - 0.45 * u);
+    const path: Vector3[] = []; for (let i = 0; i <= 40; i++) { const u = i / 40; path.push(d.clone().multiplyScalar((1.18 * wide(u)) / open + R * (0.015 + 0.16 * U(3) * u * u + 0.05 * u * (1 + Math.sin(u * 5 + k * 1.9)))).setY(-H * 0.62 - u * (H * 0.38 + L * (0.7 + 0.5 * U(4))))); }
+    parts.push(ruffle({ points: path, width: wide, dorsal: d, folds: 6 + 4 * P.reach, deep: 0.27, fold: 0.6, loose: 1, phase: k * 2, rows: 200, sway: R * 0.03, paint: (u, e, p) => { p.pale = 0.1 + 0.5 * bump(e, 0.12) + 0.5 * ease(0.86, 1, e); p.tip = 0.35 * ease(0.8, 1, e) + 0.25 * bump(e, 0.1); p.thin = 0.94 - 0.12 * bump(e, 0.2) - 0.1 * (1 - u); } }));
   }
   // A fringe of hairs, no two alike: they come in tufts, most short, a few that trail.
   const n = 320, full = R * (0.09 + 0.46 * P.fringe ** 1.3);
   for (let k = 0; k < n; k++) {
     const a = ((k + 0.7 * (U(22, k) - 0.5)) / n) * TAU, o = out(a), s = V(-o.z, 0, o.x), tuft = 0.65 + 0.35 * Math.sin(9 * a + 2 * Math.sin(4 * a)), L = full * tuft * (0.35 + 1.25 * U(20, k) ** 2.2), lean = (U(21, k) - 0.5) * 0.5 * L;
-    const b = o.clone().multiplyScalar(R * 0.985).setY(-H * 0.99);
+    // Rooted on the scalloped margin itself, in at the notches and down at the lobes.
+    const b = o.clone().multiplyScalar(R * 0.985 * (1 - 0.035 * line(8, a + 0.2, 0.12))).setY(-H * (0.995 + 0.03 * Math.cos(8 * a)));
     fringe.push({ from: b, via: b.clone().addScaledVector(o, L * (0.1 + 0.3 * U(23, k))).addScaledVector(s, -lean).add(V(0, -L * 0.5, 0)), to: b.clone().addScaledVector(o, L * 0.12).addScaledVector(s, lean).add(V(0, -L, 0)), r: R * (0.0026 + 0.0022 * U(24, k)), phase: a * 5 + U(25, k) });
   }
+  parts.push(thicket(filaments, { rows: 4, sides: 4, r: (q) => 1.2 - 0.7 * q, paint: (_q, _a, _k, p) => { p.pale = 0.8; p.tip = 0.35; p.thin = 0.4; } }));
+  // In every notch of the margin a sense organ: a little club with a grain of lime at its end, between two flaps.
+  const clubs: Stem[] = [], flaps: Stem[] = [];
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * TAU - 0.2, o = out(a), s = V(-o.z, 0, o.x), b = o.clone().multiplyScalar(R * 0.945).setY(-H * 0.98); clubs.push({ from: b, to: b.clone().addScaledVector(o, R * 0.036).add(V(0, -R * 0.012, 0)), r: R * 0.0085 });
+    for (const z of [-1, 1]) { const q = b.clone().addScaledVector(s, z * R * 0.022); flaps.push({ from: q, to: q.clone().addScaledVector(o, R * 0.045).addScaledVector(s, -z * R * 0.006).add(V(0, -R * 0.006, 0)), r: R * 0.012, dorsal: V(0, 1, 0) }); }
+  }
+  parts.push(thicket(clubs, { rows: 8, sides: 8, r: (q) => (0.55 + 0.75 * ease(0.35, 0.7, q)) * Math.sqrt(1 - ease(0.72, 1, q) ** 2 * 0.98), paint: (q, _a, _k, p) => { p.tip = 0.7 * (1 - ease(0.5, 0.65, q)); p.pale = ease(0.5, 0.7, q); p.shell = ease(0.55, 0.75, q); p.glow = 0.22 * ease(0.55, 0.75, q); } }));
+  parts.push(thicket(flaps, { rows: 5, sides: 8, oval: [0.3, 1], r: (q) => Math.sqrt(1 - ease(0.4, 1, q) ** 2 * 0.98), paint: (_q, _a, _k, p) => { p.thin = 0.9; p.pale = 0.35; } }));
   parts.push(trails(fringe, { rows: 10, sides: 3, waves: 0.8, swing: 0.1, r: (q) => 1.5 - 1.1 * q, paint: (q, _a, _k, p) => { p.pale = 0.75; p.tip = 0.3 * (1 - q); p.thin = 0.6; } }));
   parts.push(umbrella({
     R, H, sides: 160, full: 0.98, hollow: 0.42, wide: (t, a) => 1 - 0.035 * ease(0.8, 1, t) * line(8, a + 0.2, 0.12), low: (t, a) => H * 0.03 * Math.cos(8 * a) * ease(0.85, 1, t),
     paint: (t, _a, _i, p) => { p.mark = 0.12 * ease(0.86, 1, t); p.thin = 1; },
   }));
   return { R, tissue: { soft: 'jelly', scale: 0.7, print: 0, stain: 0.06, clear: 1.6, relief: 0.35, rate: 1, turns: 5, canals: [16, 0.5, 0.74, 0.0032] } };
+}
+
+/** Buttons on stalks hang side by side: ends that would touch are pushed apart, then the bends of the stalks. */
+function apart(stems: Stem[], ends: number, bends: number): void {
+  const d = V(0, 0, 0), far = stems.map((s) => s.to.distanceTo(s.from)), start = stems.map((s) => s.to.clone());
+  const part = (at: (s: Stem) => Vector3, gap: number, tie?: () => void) => {
+    for (let turn = 0, moved = 1; turn < 60 && moved; turn++) {
+      moved = 0;
+      for (let i = 0; i < stems.length; i++) for (let j = 0; j < i; j++) {
+        const a = at(stems[i]), b = at(stems[j]); d.subVectors(a, b); const l = d.length(); if (l >= gap) continue;
+        if (l < 1e-5) d.set(1, 0, 0); d.setLength((gap - l) * 0.5); a.add(d); b.sub(d); moved++;
+      }
+      tie?.();
+    }
+  };
+  // No stalk grows: what goes aside also rises.
+  part((s) => s.to, ends, () => stems.forEach((s, i) => { d.subVectors(s.to, s.from); const l = d.length(); if (l > far[i] * 1.15) s.to.copy(s.from).addScaledVector(d, (far[i] * 1.15) / l); }));
+  stems.forEach((s, i) => s.via!.addScaledVector(d.subVectors(s.to, start[i]), 0.35));
+  part((s) => s.via!, bends);
 }
 
 function egg({ P, U, parts, H }: Make): Made {
@@ -209,6 +243,7 @@ function egg({ P, U, parts, H }: Make): Made {
   parts.push(blooms(seats, { lobes: 9, sides: 18, lift: 1, cut: 0.24, curl: 0.05, deep: -0.12, paint: (row, _a, _k, p) => { p.pale = row > 3 ? 0.6 : 0.3; p.tip = row > 2 ? 0.6 : 0.3; p.glow = row > 2 ? 0.14 : 0.04; } }));
   // The crowded heads are lit from all sides through one another.
   parts[parts.length - 1].sd = () => 1e3;
+  apart(clubs, R * 0.16, R * 0.11);
   parts.push(trails(clubs, { rows: 26, sides: 9, waves: 0.6, swing: 0.06, r: (q) => 0.6 + 2.8 * Math.sqrt(Math.max(0, 1 - ((q - 0.91) / 0.09) ** 2)) * (q > 0.82 ? 1 : 0) - 0.45 * ease(0.97, 1, q), paint: (q, _a, _k, p) => { p.thin = 0.4; p.pale = 0.6 * (1 - ease(0.8, 0.88, q)); p.tip = ease(0.86, 0.93, q); p.deep = 0.25 * ease(0.9, 1, q); } }));
   const knobs: Stem[] = [], lift = H * (warts ? 0.22 : 0.42);
   if (warts) for (let i = 0; i < 26; i++) { const k = Math.sqrt((i + 0.4) / 26), a = i * 2.4, b = out(a).multiplyScalar(R * 0.36 * k).setY(lift * (1 - k * k) - H * 0.03), n = out(a).multiplyScalar(k * 0.9).add(V(0, 1, 0)).normalize(); knobs.push({ from: b, to: b.clone().addScaledVector(n, R * (0.12 + 0.13 * (1 - k)) * (0.7 + 0.6 * U(80, i))), r: R * 0.042 }); }
