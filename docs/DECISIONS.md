@@ -1247,6 +1247,9 @@ archive checksum. Any scan failure or finding stops the deployment.
   legs of the label.
 - 2026-12-24: `tools/gait-check.mjs` is the judge of a walking animal: 1% of the body's length for a leg in a body, the socket apart, 1.5% in
   the ground. It reads both poses, three touches and every joint. Feet ask `groundAt` at every step and keep no height.
+- 2026-12-24: on leaves, twigs and bark a foot lies on the highest thing under its whole length, hooks and heel alike (`Walk.settle`, `bed`), chooses the
+  most even of thirteen places, and is lifted by whatever it meets in the air. The walker's `way` is every place it may
+  make for, as wide as its feet reach: a log closer than that would push a knee through the leaf.
 
 ### 2026-12-23 | Crawlers
 

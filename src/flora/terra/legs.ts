@@ -462,9 +462,10 @@ export class Walk {
       if (i < feet.length / 2) front += up; else back += up;
       low += (f.claw.y - this.sole) * (1 - up); held += 1 - up;
     }
+    // A leg caught in the air has no room to fold under what is carried: the body sinks less then.
     // Weight: springs, a little loose, so that the body dips when a leg lets go and settles when it lands.
     const H = this.stand, off = (left + right) / feet.length;
-    const wantY = (held > 0 ? low / held : 0) + H * (1 - 0.09 * off - 0.11 * will.crouch), k = 70, d = 11.5;
+    const wantY = (held > 0 ? low / held : 0) + H * (1 - 0.09 * off - (left + right > 0.01 ? 0.045 : 0.11) * will.crouch), k = 70, d = 11.5;
     this.vy += ((wantY - this.y) * k - this.vy * d) * h; this.y += this.vy * h;
     const wantR = 0.03 * (right - left) + Math.max(-0.05, Math.min(0.05, this.spin * 0.07)) + this.level(false);
     this.vr += ((wantR - this.roll) * k - this.vr * d) * h; this.roll += this.vr * h;
