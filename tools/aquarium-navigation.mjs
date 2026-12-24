@@ -237,6 +237,9 @@ async function exercise(backend, touch) {
     await ready('specimen');
     await click('#welcome #enter');
     await page.waitForFunction(() => !document.querySelector('#welcome') && localStorage.getItem('ignota.welcomed'));
+    // An address that asks for it greets at every load: on without it.
+    await go('?biome=aquatic#100405');
+    await ready('specimen');
     await click('#strip [data-id=ammonite]');
     await page.waitForFunction(() => document.querySelector('#strip .tile[aria-current]')?.dataset.id === 'ammonite');
     // The drawer: folded it stays folded, and the subject gets its room.
