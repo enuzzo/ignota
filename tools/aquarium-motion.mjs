@@ -96,8 +96,9 @@ async function tank(name, requested, seed = 4821) {
       for (let i = 0; i < n; i++) {
         const { x, y, z } = fish[i].group.position;
         samples++;
+        // `roof` is the room under the film for one that feeds or breathes there.
         if (y < terrain(x, z)) buried++;
-        if (Math.abs(x) > 5.8 || Math.abs(z) > 2.32 || y > 2.42 || y < -2.85) outside++;
+        if (Math.abs(x) > 5.8 || Math.abs(z) > 2.32 || y > 2.42 + (fish[i].roof ?? 0) || y < -2.85) outside++;
       }
     }
     cost.sort((a, b) => a - b);

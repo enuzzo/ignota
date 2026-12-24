@@ -15,7 +15,7 @@ The [reference aquarium](https://cda-social.github.io/aquarium/my-tank.html) and
 | disc | angelfish, discus, gourami, ram | hovers, pivots slowly, single tail strokes, stops quickly |
 | waddle | clownfish | much tail and head swing for little way, never quite still |
 | hang | hatchetfish | hangs under the surface, dashes |
-| hop | cory, loach | rests on the bottom, hops, a rare gulp at the surface |
+| hop | cory, loach | rests on the bottom, hops, a rare dash to the surface for air (`rites.ts`) |
 | cling, crawl, perch | oto and bristlenose, mandarin, fire goby and gramma | holds on, creeps over sand, keeps station and darts |
 
 - Bluegill row at 1.2 Hz at 0.3 lengths/s and 2.1 Hz at 1 length/s ([Gibb et al. 1994](https://sites.harvard.edu/glauder/files/2022/03/Gibb.et_.alPect.fin1994.pdf)). The oars follow that line up to 2.1 lengths/s.

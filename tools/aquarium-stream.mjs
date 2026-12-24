@@ -11,6 +11,7 @@ const server = await createServer({server:{middlewareMode:true,hmr:false,ws:fals
 const percentile = (values, q) => values.sort((a,b)=>a-b)[Math.floor(q*values.length)];
 try {
   const {stream} = await server.ssrLoadModule('/src/aquarium/nature/stream.ts');
+  const {contact} = await server.ssrLoadModule('/src/aquarium/nature/bodies.ts');
   const {garden} = await server.ssrLoadModule('/src/aquarium/nature/garden.ts');
   const {communities,defaultCount,fit}=await server.ssrLoadModule('/src/aquarium/species.ts');
   const span = Number(process.argv[2] || 90);
@@ -74,10 +75,12 @@ try {
             const y=p.y+dir*f.length*.42*Math.sin(f.pitch);
             if(y<terrain(x,z))behind++;
           }
-          let min=Infinity;
-          for(let j=0;j<n;j++)if(i!==j)min=Math.min(min,p.distanceToSquared(fish[j].group.position));
+          let min=Infinity,next;
+          for(let j=0;j<n;j++)if(i!==j){const d=p.distanceToSquared(fish[j].group.position);if(d<min){min=d;next=fish[j];}}
           const gap=Math.sqrt(min)/f.length;
-          if(gap<.5)contacts++;
+          // Cleaning and parade (acts 9 to 11) are done flank to flank: there the bodies count, not their middles.
+          const close=(f.mark===next.id||next.mark===f.id)&&[f.act,next.act].some((a)=>a>=9&&a<=11);
+          if(close?contact(f,next,0,0)>0:gap<.5)contacts++;
           closest = Math.min(closest,gap);
           speeds.push(f.velocity.length()/f.length);
           samples.push(gap);

@@ -7,17 +7,20 @@ import { breed } from '../shoal';
 import { SwimClock } from '../fishMotion';
 import { mannerOf } from '../gaits';
 import { night } from './nocturne';
+import { lamp } from '../light';
 import { levels, species } from '../school';
 import { freshwater, linesOf, marine } from '../species';
 import { capacity, type Population } from '../population';
-import { plateId } from '../anatomy';
+import { plateId, proportions } from '../anatomy';
+import { apart, buildOf, contact, yields, type Build } from './bodies';
 import { skinReady } from '../specimen';
 import type { Pilot } from '../pilot';
 import type { Bed } from './stone';
 import { again, appetite, drop, hunt, mouthOf, sense, tell } from './appetite';
 import type { Food } from '../feed';
 import type { Froth } from '../froth';
-import { attend, begin, scatter, decide, homeOf, joinClan, makePod, openPods, podStep, pursue, roomOf, witness, FEED, FLEE, PECK, HOVER, REST, TRAVEL, CHASE, STRAY, type Act, type Pod } from './manners';
+import { attend, begin, scatter, decide, homeOf, joinClan, makePod, openPods, podStep, pursue, roomOf, witness, FEED, FLEE, PECK, HOVER, REST, TRAVEL, CHASE, STRAY, POSE, SHOW, GULP, type Act, type Pod } from './manners';
+import { part, relay, rites, trespass } from './rites';
 import { abs, cos, exp, floor, min, max, sin, sqrt, PI, step } from './field';
 
 const perPod = 44;
@@ -27,16 +30,27 @@ const positive = (x:number) => max(0,x);
 const wrap = (x:number) => atan2(sin(x),cos(x));
 const tau = 2*PI;
 
+// Every fish of a kind has the same outline. It is read once.
+const builds=new WeakMap<object,Build>();
+function shapeOf(genome:ReturnType<typeof species>['genome'],kind:Tetra,specimen?:Species) {
+  const key=specimen ?? genome;
+  let build=builds.get(key);
+  if(!build) builds.set(key,build=buildOf(proportions(genome,kind,specimen).form));
+  return build;
+}
+
 function member(seed: number, id: number, strain: Pick<ReturnType<typeof species>,'genome'>, kind: Tetra, rank:number, swarm:number, specimen?:Species, group = new Group()) {
   const r = (j:number) => unitAt(seed + 524,id,j);
   const size = night ? {ember:.35,cardinal:.48,rummy:.57} : {ember:.271,cardinal:.361,rummy:.412};
   const length = (specimen?.size ?? size[kind]) * (.8 + .31*r(0));
+  const manner = mannerOf(specimen?.id ?? kind,!!night);
   group.rotation.order = 'YZX';
   group.scale.setScalar(length);
   group.visible = false;
   return {
     group, position:group.position, genome:strain.genome, specimen, kind, length, rank, swarm, id,
-    manner:mannerOf(specimen?.id ?? kind,!!night), zone:specimen?.zone ?? 'open',
+    build:shapeOf(strain.genome,kind,specimen), steered:false,
+    manner, border:(manner.guard ?? 0)*length, berth:.008+.05*unitAt(seed+5519,id), zone:specimen?.zone ?? 'open',
     velocity:new Vector3(), desire:new Vector3(), pressure:new Vector3(), slip:new Vector3(),
     // The mind: see manners.ts.
     act:HOVER as Act, count:0, since:0, until:2.4*r(17), goal:new Vector3(), urge:0, heed:0, gaze:0, glance:3*r(18),
@@ -44,8 +58,8 @@ function member(seed: number, id: number, strain: Pick<ReturnType<typeof species
     fins:[0,0,.4,.5], twitch:3*r(19), organ:0,
     // Came at this time, called away at that one, and for how long it has been going.
     born:-Infinity, leaving:Infinity, gone:0,
-    ...appetite, hunger:.72+.28*r(21), roof:0, rove:0,
-    clan:-1, company:0, under:.03+.43*r(20)**1.5,
+    ...rites, ...appetite, hunger:.72+.28*r(21), roof:0, rove:0,
+    clan:-1, company:0, hush:0, under:.03+.43*r(20)**1.5,
     place:0, adopt:Infinity, mark:-1, fright:Infinity, calm:0, scare:0, wave:0, nod:0, back:0,
     // The engine: effort of the tail, and whether this bout is still pushing.
     phase:r(2)*tau, drive:.3, pushing:r(3)<.5, vigour:.9, fin:r(7)*tau, clock:new SwimClock(r(6)*tau),
@@ -87,20 +101,52 @@ function touch(f:Member, other:Member, time:number) {
   const d = sqrt(d2);
   // Pectorals can push sideways without turning the whole fish. Keep
   // this near-contact response separate from the steering command.
-  const space=.6*max(f.length,other.length);
+  // A cleaner and its client, or two in parade, come as close as their bodies allow. A chaser does not.
+  const engaged=f.mark===other.id || other.mark===f.id;
+  const close=engaged && (f.act>=POSE && f.act<=SHOW || other.act>=POSE && other.act<=SHOW);
+  const parade=close && (f.act===SHOW || other.act===SHOW);
+  const space=close ? 0 : .6*max(f.length,other.length);
   if(d<space) {
     const impulse=(11+13*step(.95,.76,d/space))*(space-d)/(d+.001);
     f.slip.x+=x*impulse; f.slip.y+=y*impulse; f.slip.z+=z*impulse;
     other.slip.x-=x*impulse; other.slip.y-=y*impulse; other.slip.z-=z*impulse;
   }
+  const both=f.length+other.length;
+  if(d<.66*both) {
+    const rests=f.act===REST, idle=other.act===REST;
+    const give=other.steered ? 1 : f.steered ? 0 : yields(f,other,rests,idle), take=f.steered ? 1 : other.steered ? 0 : 1-give;
+    const deep=d<.52*both ? contact(f,other,0,close && !parade ? .004 : .022) : 0;
+    if(deep>0) {
+      // Out of each other's way at once, and no further in.
+      const {x:nx,y:ny,z:nz}=apart, n=nx*nx+ny*ny+nz*nz;
+      const closing=((f.velocity.x-other.velocity.x)*nx+(f.velocity.y-other.velocity.y)*ny+(f.velocity.z-other.velocity.z)*nz)/n;
+      const rate=min(2.2,24*deep)-min(0,closing)*min(1,deep*30);
+      f.slip.x+=nx*rate*give; f.slip.y+=ny*rate*give; f.slip.z+=nz*rate*give;
+      other.slip.x-=nx*rate*take; other.slip.y-=ny*rate*take; other.slip.z-=nz*rate*take;
+    }
+    // A quarter of a second ahead there is still time to steer past, some wide and some close.
+    const a=f.velocity, b=other.velocity;
+    const nearing=x*(a.x-b.x)+y*(a.y-b.y)+z*(a.z-b.z)<0;
+    const soon=close && !parade || !nearing ? 0 : contact(f,other,.26,.5*(f.berth+other.berth));
+    if(soon>0) {
+      const push=11*soon;
+      f.pressure.x+=apart.x*push*give; f.pressure.y+=apart.y*push*give; f.pressure.z+=apart.z*push*give;
+      other.pressure.x-=apart.x*push*take; other.pressure.y-=apart.y*push*take; other.pressure.z-=apart.z*push*take;
+    }
+  }
   notice(f,other,-x,-z,d);
   notice(other,f,x,z,d);
   if (f.act===FLEE) witness(f,other,-x,-z,d,time);
   if (other.act===FLEE) witness(other,f,x,z,d,time);
+  if (f.steered || f.length>2.1*other.length) part(f,other,other.pressure,-x,-y,-z,d,time);
+  else if (other.steered || other.length>2.1*f.length) part(other,f,f.pressure,x,y,z,d,time);
+  if (d<f.border) trespass(f,other);
+  if (d<other.border) trespass(other,f);
+  if (f.tide!==other.tide && f.swarm===other.swarm) { relay(f,other,d,time); relay(other,f,d,time); }
   if (f.act===FEED) tell(f,other,d,time);
   if (other.act===FEED) tell(other,f,d,time);
   // Personal space is small and uneven. A chaser ignores its quarry's.
-  if (f.mark===other.id || other.mark===f.id) return;
+  if (engaged) return;
   const reach = f.room+other.room;
   if (d > reach+.42) return;
   // Closest approach over the next fraction of a kick. A narrow lateral
@@ -122,7 +168,7 @@ function touch(f:Member, other:Member, time:number) {
 // its own business, a travelling one keeps the course of those ahead.
 const delta = new Vector3();
 function respond(f: Member, n: Member, weight: number) {
-  if (f.act===REST) return;
+  if (f.act===REST || f.act>=POSE) return;
   delta.subVectors(n.position,f.position);
   const gap = delta.length() + .001;
   const ahead = (delta.x*f.hx+delta.z*f.hz) / gap;
@@ -131,6 +177,10 @@ function respond(f: Member, n: Member, weight: number) {
   const pull = weight * (.12+.5*f.heed) * .3 * f.length * tanh(max(0,gap-1.35*near)*2.4) * (f.act===TRAVEL ? .5 : 1);
   f.desire.addScaledVector(delta,pull/gap).addScaledVector(n.velocity,align).addScaledVector(f.velocity,-align);
 }
+
+// Green is what the eye and the lamp have in common: under 0.6 it is dusk, at 0.35 the moon.
+const dusk=()=>step(.58,.38,lamp.value.y);
+const sleepy=(f:Member)=>dusk()*(1-2*(f.manner.owl??0));
 
 // Called away: it comes to rest where it is, and is bubbles before it has.
 const fading = .34;
@@ -152,8 +202,9 @@ function swim(f: Member, bed:Bed, time:number) {
   const nose = p.z + .52*v.z;
   const ahead = p.x + .52*v.x;
   const model=f.specimen;
-  const search=f.zone==='bottom'||f.zone==='graze';
-  if (!search) {
+  const breathing=f.act===GULP;
+  const search=(f.zone==='bottom'||f.zone==='graze') && !breathing;
+  if (!search && !breathing) {
     const clearance = bed(ahead,nose) + .34 - p.y;
     if (clearance > 0 && f.act!==FEED || clearance > .14) {
       wish.z += min(1.16,.84*clearance);
@@ -176,11 +227,9 @@ function swim(f: Member, bed:Bed, time:number) {
     const cling=f.manner.mode==='cling', crawl=f.manner.mode==='crawl';
     const moving=step(.2,1.2,f.speed);
     const reach=L*(model?.zone==='graze'?.119:.2);
-    // A cory now and then runs to the surface for a gulp of air.
-    const gulp=model?.id==='cory' && f.act!==REST && time>f.keen && unitAt(f.id+77,f.count)<.045 ? 2.5 : 0;
-    const hop=(cling?.04:crawl?.09+.05*sin(time*1.1+f.phase):.05+(f.manner.mode==='hop'?.5*L:.2)*moving)+gulp;
+    const hop=(cling?.04:crawl?.09+.05*sin(time*1.1+f.phase):.05+(f.manner.mode==='hop'?.5*L:.2)*moving);
     const target=min(2.1,floor+reach+(f.act===REST||f.act===FEED?.012:hop));
-    wish.y=limit(3*(target-p.y)-.42*v.y,gulp?1.5:1.02);
+    wish.y=limit(3*(target-p.y)-.42*v.y,1.02);
     wish.z+=positive(1.05-p.z)*(f.act===REST||f.act===FEED?.1:.9);
   }
 }
@@ -206,14 +255,16 @@ function integrate(f: Member, dt:number, time:number, pilot?:Pilot){
   }
   const wish=f.desire, fleeing=f.act===FLEE||f.bite>0;
   const planar=sqrt(wish.x*wish.x+wish.z*wish.z);
-  const still=(f.act===HOVER||f.act===REST) && planar<.5*L;
+  const still=(f.act===HOVER||f.act===REST||f.act>=POSE&&!(f.act===GULP&&f.back<=0)) && planar<.5*L;
+  const show=f.act===SHOW && still;
   // Steering. When holding station the fish looks around on its paired
   // fins; when swimming the head goes first and the body follows.
   let error = still ? wrap(f.gaze-f.yaw) : atan2(-wish.z,wish.x)-f.yaw;
   error=wrap(error);
   // Close to an about-face keep turning the way already begun.
   if (abs(error)>2.5 && error*f.command<0 && abs(f.command)>.4) error=-error;
-  const most=fleeing ? min(13,2.6*m.turn) : m.turn*(still?.34:.62+.38*min(1,f.speed));
+  const calm=positive(f.hush);
+  const most=fleeing ? min(13,2.6*m.turn) : (1-.4*calm)*m.turn*(still?.34:.62+.38*min(1,f.speed));
   const gate=still?1:step(.04,.3,planar/L);
   const wanted=most*tanh(error*(fleeing?3:1.55))*gate*(f.back>0?.1:1);
   f.command+=(wanted-f.command)*(1-exp(-dt*(fleeing?34:8+m.turn)));
@@ -241,8 +292,9 @@ function integrate(f: Member, dt:number, time:number, pilot?:Pilot){
   // A clownfish never quite stops wriggling, even over its own anemone.
   const pushing=byTail&&(f.pushing||steady);
   f.drive+=((pushing?f.vigour:0)-f.drive)*(1-exp(-dt*(pushing?15:6)));
-  const wantBeat=pushing ? max(m.beat*f.tempo,target*1.24/m.stride) : m.beat*(waddle?.8:.5)*f.tempo;
-  const strength=pushing ? min(1,(fleeing?.98:.53)*(.8+.2*f.vigour)+.05*min(3,target)) : waddle?.36+.1*sin(time*.7+f.id):byTail?.16:oars?.09:.07;
+  const wantBeat=show ? 2.4*f.tempo : pushing ? max(m.beat*f.tempo,target*1.24/m.stride) : m.beat*(waddle?.8:.5)*(1-.35*calm)*f.tempo;
+  // Two rivals beat water at each other without going anywhere.
+  const strength=show ? .3+.16*sin(time*1.7+f.id) : pushing ? min(1,(fleeing?.98:.53)*(.8+.2*f.vigour)+.05*min(3,target)) : waddle?.36+.1*sin(time*.7+f.id):byTail?.16:oars?.09:.07;
   f.clock.stroke(dt,min(6.6,wantBeat),strength*(1-.3*min(1,abs(f.bend))));
   const push=m.stride*f.clock.frequency*min(1.1,1.16*f.drive);
   // Pectoral oars: a power stroke and a recovery, felt as a small surge.
@@ -271,15 +323,19 @@ function integrate(f: Member, dt:number, time:number, pilot?:Pilot){
   // The sand lies lower towards the glass: those who live on it follow it down.
   p.y=min(2.35+f.roof,max(f.zone==='bottom'||f.zone==='graze'?-2.8:-2.35,p.y));
   // Bending follows the path: tight and slow means a stronger curve.
-  const curve=-tanh(f.command*(.17+.2/(.7+positive(u))));
+  const bow=show && f.specimen?.id==='guppy' ? .85*sin(2.1*(time-f.since)) : 0;
+  const curve=bow-tanh(f.command*(.17+.2/(.7+positive(u))));
   f.bend+=(curve-f.bend)*(1-exp(-dt*(fleeing?30:15)));
-  f.curl+=(f.bend-f.curl)*(1-exp(-dt*(fleeing?16:5+1.5*f.clock.frequency)));
+  // A courting guppy bends into an S: the tail goes the other way.
+  f.curl+=((bow?-bow:f.bend)-f.curl)*(1-exp(-dt*(fleeing?16:5+1.5*f.clock.frequency)));
   // A slow fish changes depth level, on its fins and swim bladder. Only a
   // swimming one points its nose where it goes, and never very steeply.
   const climb=atan2(v.y,abs(u)*L+.42*L)*(.3+.7*step(.3,1.6,u));
   const rest=f.act===REST&&m.mode!=='cling'?.06:0;
-  f.pitch+=(.8*limit(climb,.42)+f.nod+rest-f.pitch)*(1-exp(-dt*(f.nod?13:5)));
-  const lean=(m.mode==='disc'?.2:.34)*f.bend+(waddle?.1*sin(f.clock.phase+.7)*f.clock.amplitude:0);
+  // On the way to the air the nose points at it.
+  const steep=f.act===GULP ? (f.urge>2?1.1:.75) : .42;
+  f.pitch+=(.8*limit(climb,steep)+f.nod+rest-f.pitch)*(1-exp(-dt*(f.act===POSE?1.6:f.nod?13:5)));
+  const lean=(m.mode==='disc'?.2:.34)*f.bend+(f.act===POSE?.55*f.nod:0)+(waddle?.1*sin(f.clock.phase+.7)*f.clock.amplitude:0);
   f.roll+=(lean-f.roll)*(1-exp(-dt*8));
   // Each pull of the oars lifts the shoulders a little: labriform swimmers
   // bob along. The recovery stroke lets them down again.
@@ -300,7 +356,7 @@ function integrate(f: Member, dt:number, time:number, pilot?:Pilot){
   const row=f.specimen?.rowing ?? 1;
   // Bluegill row at 1.2 Hz at 0.3 lengths per second and 2.1 Hz at 1.
   const cadence=oars ? .82+1.28*min(2.1,abs(u)) : m.mode==='disc' ? 1.5+.5*abs(f.command) : 2.1+.8*abs(f.command);
-  f.fin+=dt*tau*cadence*(oars?1:.7+.3*row)*(.72+.28*f.tempo)*(f.act===REST?.28:1)*(night?.55:1);
+  f.fin+=dt*tau*cadence*(oars?1:.7+.3*row)*(.72+.28*f.tempo)*(f.act===REST?.28:1)*(night?.55:1)*(1-.4*calm);
 }
 
 // Every fin has its own muscles. They spread to brake, the inner one
@@ -310,11 +366,13 @@ function poise(f:Member, dt:number, time:number, brake:number, still:boolean, u:
   const slow=step(2.3,.5,u), a=f.fins, w=f.id*1.9;
   const inner=min(1,1.15*abs(f.command)/f.manner.turn)*(.35+.65*slow);
   const stop=min(1,1.2*brake+(f.back>0?.75:0));
+  // Asleep, the back fins lie down.
+  const calm=positive(f.hush);
   const idle=still?.16:.03, beat=time*(.7+.6*f.latency);
   let left=stop+(f.command<0?inner:0)+idle*(1+sin(beat+w));
   let right=stop+(f.command>0?inner:0)+idle*(1+sin(beat*1.13+2.2*w));
-  const display=f.act===CHASE||f.act===STRAY&&time-f.since<1.4;
-  let back=display?1:.12+.4*slow*(.6+.4*sin(beat*.6+w))+.6*stop+.45*abs(f.bend);
+  const display=f.act===CHASE||f.act===SHOW||f.act===POSE||f.act===STRAY&&time-f.since<1.4;
+  let back=display?1:.12+.4*slow*(1-.7*calm)*(.6+.4*sin(beat*.6+w))+.6*stop+.45*abs(f.bend);
   let fan=display?.95:.34+.5*stop+.4*abs(f.bend)+.24*f.drive*slow;
   const beatTime=night?.95:.34, t=(time-f.twitch)/beatTime;
   if (t>=0) {
@@ -326,7 +384,7 @@ function poise(f:Member, dt:number, time:number, brake:number, still:boolean, u:
     if (t>=1) {
       const k=floor(time*60);
       f.organ=floor(4*unitAt(f.id+87,k));
-      f.twitch=time+(night?1.7:.5)+(u<1.2?2.8:6)*unitAt(f.id+88,k);
+      f.twitch=time+(night?1.7:.5+2.5*calm)+(u<1.2?2.8:6)*unitAt(f.id+88,k);
     }
   }
   const quick=1-exp(-dt*(night?6:17)), ease=1-exp(-dt*(night?2.6:7));
@@ -527,6 +585,7 @@ export function stream(seed: number, kind:Tetra, bed:Bed, front:Bed, specimen?:S
   let births=0;
   function arrive(f:Member,s:Pod) {
     const n=births++, r=(j:number)=>unitAt(seed+742,n,j), p=f.position;
+    f.hush=sleepy(f);
     const home=homeOf(f,s,bed).clone(), room=roomOf(f,s);
     const low=f.zone==='bottom'||f.zone==='graze';
     p.copy(home);
@@ -554,6 +613,7 @@ export function stream(seed: number, kind:Tetra, bed:Bed, front:Bed, specimen?:S
     const r = (j:number)=>unitAt(seed+741,f.id,j);
     const p = f.group.position;
     const specimen=f.specimen;
+    f.hush=sleepy(f);
     const home=homeOf(f,s,bed).clone();
     const room=min(1,.42*roomOf(f,s)+.08), loose=f.sociable<.56 ? 1.6 : 1;
     let best = -1;
@@ -591,10 +651,15 @@ export function stream(seed: number, kind:Tetra, bed:Bed, front:Bed, specimen?:S
     age += dt;
     tick++;
     head.fill(-1);
+    for(const s of activePods) s.dark=dusk();
     for (const f of roster){
       const p=f.group.position, i=f.id;
       f.hx=cos(f.yaw); f.hz=-sin(f.yaw);
-      f.slip.setScalar(0); f.pressure.setScalar(0); f.first=f.second=-1; f.score=f.runnerUp=0;
+      f.steered=!!pilot?.controls(f.group);
+      // Each drops off in its own time. Waking is quicker.
+      const hush=sleepy(f);
+      f.hush+=(hush-f.hush)*(1-exp(-dt/(hush>f.hush ? 4+26*f.latency : 3+6*f.latency)));
+      f.slip.setScalar(0); f.pressure.setScalar(0); f.first=f.second=f.intruder=-1; f.score=f.runnerUp=0;
       const cell = floor(p.x+8);
       for (let k=cell-2;k<=cell+2;k++) for(let j=head[k];j>=0;j=next[j]) touch(f,fish[j],age);
       next[i]=head[cell];head[cell]=i;
@@ -606,7 +671,8 @@ export function stream(seed: number, kind:Tetra, bed:Bed, front:Bed, specimen?:S
       const busy=!!food && awake && sense(f,s,food,age,tick,dt,bed,front);
       if(awake) attend(f,s,fish,age,seed,bed,front,busy);
       // Room under the film for a fish that feeds there, given back slowly.
-      f.roof+=((f.act===FEED?.25:0)-f.roof)*(1-exp(-dt*(f.act===FEED?6:1.6)));
+      const film=f.act===FEED||f.act===GULP;
+      f.roof+=((film?.25:0)-f.roof)*(1-exp(-dt*(film?6:1.6)));
       // Bottom fish go in among the stones for a crumb, over ground they have looked at (appetite.ts),
       // and come out again at their ease.
       f.rove=(f.zone==='bottom'||f.zone==='graze') && f.act===FEED ? min(1.1,f.rove+3*dt) : max(0,f.rove-.35*dt);
@@ -622,7 +688,7 @@ export function stream(seed: number, kind:Tetra, bed:Bed, front:Bed, specimen?:S
         if(d<safe) f.pressure.addScaledVector(delta,(3*(safe-d))/(d+.003));
       }
       // Who lies on the bed is not moved by a passer-by, only by a real shove. The other one goes round.
-      if(f.act===REST) f.pressure.multiplyScalar(step(.8*f.length,2*f.length,f.pressure.length()));
+      if(f.act===REST || f.act>=POSE && f.act!==GULP) f.pressure.multiplyScalar(step(.8*f.length,2*f.length,f.pressure.length()));
       f.desire.add(f.pressure.clampLength(0,2.6*f.length));
       const p=f.group.position, v=f.velocity;
       const current=front(p.x,p.y);
