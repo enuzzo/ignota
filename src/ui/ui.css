@@ -196,9 +196,8 @@ body:not(.aquarium) .tools { grid: auto / auto-flow 1fr; }
 .form canvas { padding-bottom: 14px; }
 .form i { position: absolute; right: 7px; top: 7px; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; color: #190a05; background: var(--sig); transform: scale(0); transition: transform .28s cubic-bezier(.3,1.5,.5,1); }
 .form i svg { width: 22px; height: 22px; }
-.form[aria-current] i { transform: none; }
-.form.cast i svg { animation: cast .6s cubic-bezier(.2,.7,.3,1); }
-@keyframes cast { from { transform: rotate(-1turn) scale(.7); } to { transform: none; } }
+.form:is([aria-current], .cast) i { transform: none; }
+.form.cast i svg { animation: roll 1s cubic-bezier(.5,0,.3,1) infinite; }
 @media (hover: hover) { .form:hover { background: radial-gradient(120% 110% at 50% 30%, #1c4263, #0c1b2a 78%); } }
 #strip .tile { width: var(--tile); height: var(--high); }
 @media (hover: hover) { .tile:hover img { filter: brightness(1.15); } }
