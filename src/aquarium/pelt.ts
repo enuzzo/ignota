@@ -108,6 +108,7 @@ export function pelt(material: MeshBasicNodeMaterial, id: string, plate: Plate, 
     // brightest towards its free edge. It shows only as light, while a scale is a few pixels wide.
     const count = rows[id];
     let plateN = world(smooth.add(T.mul(size).mul(slope.x)).sub(B.mul(size).mul(slope.y)).add(T.mul(size).mul(slope.x).sub(B.mul(size).mul(slope.y)).mul(body.mul(0.5))));
+    let mail: N = float(1);
     if (count) {
       const n = (count * 1536) / (plate.unit * 0.79);
       const row = flat.y.mul(n * (1024 / 1536) * 1.12), line = floor(row), bow = fract(row).sub(0.5);
@@ -115,6 +116,9 @@ export function pelt(material: MeshBasicNodeMaterial, id: string, plate: Plate, 
       const near = smoothstep(0.42, 0.14, fwidth(flat.x).add(fwidth(flat.y).mul(0.67)).mul(n)).mul(smoothstep(0, 0.03, organ.x)).mul(body);
       const own = fract(sin(vec2(cell.dot(vec2(12.7, 31.17)), cell.dot(vec2(26.95, 18.33)))).mul(4375.85)).sub(0.5).mul(0.2);
       plateN = plateN.add(fore.mul(own.x.add(fract(course).sub(0.5).mul(-0.1))).add(aloft.mul(own.y.sub(bow.mul(0.12)))).mul(near)).normalize();
+      // The free edge of a scale is a little paler and lies in relief: the next one starts in its shade.
+      const at = fract(course), edge = smoothstep(0.62, 0.9, at).mul(smoothstep(1, 0.95, at));
+      mail = edge.mul(0.08).sub(smoothstep(0.34, 0, at).mul(own.x.add(0.15))).mul(near).add(1).toVar();
     }
     plateN = plateN.toVar();
 
@@ -189,7 +193,7 @@ export function pelt(material: MeshBasicNodeMaterial, id: string, plate: Plate, 
     const thin = web.mul(film.mul(0.5).add(0.5)).mul(float(1).sub(ribs.mul(0.5))).mul(0.42)
       .add(body.mul(smoothstep(0.42, 0.76, along.x)).mul(0.16));
     const crossed = albedo.mul(hue).mul(lit(normal.negate())).mul(thin).mul(plate.dense ? 0.4 : 1);
-    const flesh = albedo.mul(mix(front, through, web)).add(crossed).mul(crease).mul(body.mul(-0.2 * (plate.matte ?? 0)).add(1));
+    const flesh = albedo.mul(mix(front, through, web)).add(crossed).mul(crease).mul(mail).mul(body.mul(-0.2 * (plate.matte ?? 0)).add(1));
 
     const ray: N = reflect(toEye.negate(), normal);
     const gleam = surroundings(ray.y, float(0.2)).mul(shade);

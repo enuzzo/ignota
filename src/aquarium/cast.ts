@@ -39,14 +39,15 @@ export function cast(plate: Plate, girth: number[], level: 'macro' | 'near' | 'm
   const position: number[] = [], along: number[] = [], sockets: number[] = [], aux: number[] = [],
     organ: number[] = [], skin: number[] = [], index: number[] = [], seams: number[] = [];
 
-  function grid(m: number, n: number, sample: (s: number, t: number) => void, web = true) {
+  function grid(m: number, n: number, sample: (s: number, t: number) => number | void, web = true) {
     const base = position.length / 3;
     for (let i = 0; i <= m; i++) {
       if (!web) seams.push(base + i * (n + 1), base + i * (n + 1) + n);
       for (let j = 0; j <= n; j++) {
-        sample(i / m, j / n);
-        const root = 3 * (base + i * (n + 1));
-        sockets.push(position[root], position[root + 1], position[root + 2]);
+        // How free of the flesh this point is. What lies in the flesh does not turn about the root of its ray.
+        const free = sample(i / m, j / n) ?? 1;
+        const root = 3 * (base + i * (n + 1)), own = position.length - 3;
+        for (let k = 0; k < 3; k++) sockets.push(position[own + k] + (position[root + k] - position[own + k]) * free);
         if (!i || !j) continue;
         const d = base + i * (n + 1) + j, a = d - n - 2, b = a + 1, c = d - 1;
         index.push(a, b, c, b, d, c);
@@ -106,7 +107,10 @@ export function cast(plate: Plate, girth: number[], level: 'macro' | 'near' | 'm
     const z = Math.sign(cos(t * TAU)) * round(h) * cheek(u, y, h, breadth);
     const tip = step(0.765, stern, u) * h * h * 0.012;
     // Lips blunter than the plate would show the empty sheet around it: they take the skin just inside.
-    const chin = u < nose + muzzle ? max(bottom(u) + 0.002, min(top(u) - 0.002, y)) : y;
+    // Along back and belly the outermost pixels hold a trace of the backdrop, most of all on the bare
+    // stalk of the tail: there the skin is drawn over the edge by as much.
+    const chin = u < nose + muzzle ? max(bottom(u) + 0.002, min(top(u) - 0.002, y))
+      : y - h ** 5 * (0.003 + 0.0015 * step(0.715, 0.735, u));
     vertex(u - tip, y, z, h, u - gillEdge(h), mouth(u, y), 0, 0, 0, 0, 0, place(u - tip, chin));
   }, false);
 
@@ -153,9 +157,14 @@ export function cast(plate: Plate, girth: number[], level: 'macro' | 'near' | 'm
       // Only the root is drawn into the flesh, where the plate shows the same skin.
       u += sink[0] * (1 - t) ** 6;
       y += sink[1] * (1 - t) ** 6;
+      // The last rays of some fins lie along the stalk of the tail and wear its skin. That much of
+      // the web stays with the body, or the raised fin would carry shards of it away.
+      const above = region === 2 ? y - top(u) : region === 3 ? bottom(u) - y : 1;
+      const free = t && region !== 4 ? step(-0.005, 0.003, above) : 1;
       const ray = s * (ribs.length + 5);
       vertex(u, y, lateral(s, t) + (detail ? 0.0009 * cos(TAU * ray) * t : 0), region === 4 ? 2 * s - 1 : h,
-        s, t, region, t, ray, 0, amount * supple * t * t);
+        s, t, region, t, ray, 0, amount * supple * t * t * free);
+      return free;
     });
   }
   for (const ribs of plate.dorsal)

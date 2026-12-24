@@ -42,7 +42,8 @@ night (C1). First order: 2 (1.83 x 22 + 1.33 x 155) = 493 nm, and it falls with 
 violet. `shorter` in `pelt.ts` turns the hue that way, scale by scale, and leaves the side view as it was approved.
 
 **Scales.** Each lies in its pocket at an angle of its own. The relief of the plate gives those angles; the clownfish, whose
-plate is smooth, gets a lattice (50 along the flank, estimate) that touches the light only and fades below about three pixels.
+plate is smooth, gets a lattice (50 along the flank, estimate) and fades below about three pixels: the free
+edge a little paler, the start of the next scale in its shade. No gloss: the mucus of a clownfish hides it.
 
 **Fins and thin flesh.** Light that crosses a fin has met the pigment twice: deeper and warmer (`crossed`). The membrane between
 rays lets a fifth more of the tank through. An open pectoral shades the flank, and fins are darker at the root.

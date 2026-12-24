@@ -1374,8 +1374,12 @@ Study and figures: `docs/library/fish-behaviour.md`.
   lamp, mirrored by a dome that is the same at every mesh level, so nothing pops when the lens comes near.
 - 2026-12-24: structural blue goes to violet only with the angle. Side on, the hue is the one that was approved.
 - 2026-12-24: a lattice of scales over every species was tried and taken away: it fought the scales already in the relief of the
-  plates and looked like tiles. Only the clownfish, whose plate is smooth, has one, in its light alone.
+  plates and looked like tiles. Only the clownfish, whose plate is smooth, has one: a soft shade under each free edge, no gloss.
 - 2026-12-24: mouth and gill cover beat 0.7 radians apart, from one function (`breath.ts`) read by the mesh and by the skin.
+- 2026-12-24: where the last rays of a fin lie along the stalk of the tail, the web is held by the body (`free` in `cast.ts`). It wears
+  the skin of the stalk, and the raised fin of the clownfish carried white shards of it away. The skin along back and belly is drawn
+  a few pixels over the edge, where the plate still holds a trace of its backdrop.
+- 2026-12-24: the outline of the betta climbed its fins at the stalk and drew a slab of scales between them: `stalk` holds it earlier.
 
 ### 2026-12-24 | V4, the soft animals of the sea
 
