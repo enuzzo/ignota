@@ -78,9 +78,11 @@ export function bough(s: Seed, o: BoughShape): Bough {
   }
   const R = Math.max(radius * 1.5, 0.2) * s.range('stumpR', 0.95, 1.3), trunk = V(rests.p.x, 0, rests.p.z - 0.5 * R);
   const rim = (q: number) => under + 0.42 * Math.max(0, -Math.sin(q + 0.5 * s.s('stumpTurn'))) ** 2.2 * s.range('stumpBack', 0.6, 1.2) - 0.1 * Math.max(0, Math.sin(q)) + 0.05 * Math.abs(Math.sin(q * 5.5 + salt)) + 0.05 * wob(Math.cos(q) * 5, Math.sin(q) * 5, salt) - 0.05;
+  // It leans from its foot, away from the load, and its roots run up it: a straight trunk is a post.
+  const tilt = V((up ? 1 : -1) * s.range('stumpLean', 0.06, 0.24), 0, 0.12 * s.s('stumpLeanZ')), rootsUp = 0.1 + 0.16 * under;
   const stumpAt = (q: number, y: number, out: Vector3) => {
-    const flare = 0.75 * Math.exp(-Math.max(0, y) / 0.13) * (0.6 + 0.5 * Math.cos(q * 5 + 1.4 * Math.sin(q * 2 + salt))), k = R * (1 - 0.06 * y + flare + 0.05 * wob(Math.cos(q) * 3, Math.sin(q) * 3 + y * 4, salt) - 0.09 * ease(0.35, 0.02, Math.abs(Math.sin(q * 7 + 1.2 * Math.sin(y * 6 + salt)))));
-    return out.set(trunk.x + Math.cos(q) * k, y, trunk.z + Math.sin(q) * k);
+    const flare = 0.95 * Math.exp(-Math.max(0, y) / rootsUp) * (0.6 + 0.5 * Math.cos(q * 5 + 1.4 * Math.sin(q * 2 + salt))), k = R * (1 - 0.06 * y + flare + 0.05 * wob(Math.cos(q) * 3, Math.sin(q) * 3 + y * 4, salt) - 0.09 * ease(0.35, 0.02, Math.abs(Math.sin(q * 7 + 1.2 * Math.sin(y * 6 + salt)))));
+    return out.set(trunk.x + tilt.x * (y - under) + Math.cos(q) * k, y, trunk.z + tilt.z * (y - under) + Math.sin(q) * k);
   };
 
   return {
