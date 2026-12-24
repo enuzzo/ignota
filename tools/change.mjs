@@ -3,6 +3,7 @@
 //   node tools/change.mjs dist                                   a walk through every kind, on both backends
 //   node tools/change.mjs dist --seeds 21,1000190,4821           these ones, in this order
 //   node tools/change.mjs dist --against ../before/dist          two builds, turn by turn under the same load
+//   node tools/change.mjs dist --seeds 21,new --settle 15000     the button, pressed after a look at the first one
 //   node tools/change.mjs dist --memory 40                       that many surprises in a row, then what is left
 //   node tools/change.mjs dist --slow 4 --size 390x844           a weak processor behind a small screen
 //
@@ -93,8 +94,9 @@ function watch([salt, dice]) {
 
 /**
  * In the page: changes creature, and follows the glass until the new one is on it and for a while after. `picture`
- * is that wait, `still` the longest time in it in which the graphics process answered nobody: no page on the screen
- * could move. `late` is the worst frame after it.
+ * is that wait, `between` the longest time in it without a new picture of the old one, `still` the longest in which the
+ * graphics process answered nobody: no page on the screen could move. `late` is the worst frame after it, `heard` the
+ * time until the page was told that somebody is coming.
  */
 async function change(act, pause) {
   const s = window.__seen, frame = () => new Promise(requestAnimationFrame);
@@ -109,21 +111,27 @@ async function change(act, pause) {
   await frame();
   s.made = [];
   const before = { sync: s.sync, async: s.async, chars: s.chars }, start = performance.now();
-  let drawn = Infinity, last = start, picture = 0, still = 0, late = 0;
-  if (act === null) { document.getElementById('new').click(); drawn = s.canvas; }
-  // The page listens first: by the time this one hears of it the creature has changed and nothing is drawn yet.
-  else { addEventListener('hashchange', () => { drawn = s.canvas; }, { once: true }); location.hash = act; }
-  while (last - start < 30000 && (!picture || last - start < pause)) {
+  const who = () => JSON.stringify(window.__ignota.genome()), old = who();
+  let drawn = Infinity, last = start, picture = 0, still = 0, late = 0, count = s.canvas, moved = start, between = 0, heard = 0;
+  addEventListener('coming', () => { heard ||= performance.now() - start; }, { once: true });
+  const changed = () => { if (drawn === Infinity && who() !== old) drawn = s.canvas; };
+  if (act === null) { document.getElementById('new').click(); changed(); }
+  // The page listens first: by the time this one hears of it the creature may have changed, and nothing is drawn yet.
+  else { addEventListener('hashchange', changed, { once: true }); location.hash = act; }
+  while (last - start < 60000 && (!picture || last - start < picture + pause)) {
     await frame();
-    const there = s.canvas > drawn;
+    changed();
+    const there = s.canvas > drawn, alive = s.canvas > count;
     await drained();
     const now = performance.now(), gap = now - last;
     last = now;
     if (picture) late = Math.max(late, gap);
-    else { still = Math.max(still, gap); if (there) picture = now - start; }
+    // The animal on the screen may live on meanwhile: what a visitor sees stand still is the time between two pictures.
+    else { still = Math.max(still, gap); if (alive) { between = Math.max(between, now - moved); moved = now; } if (there) picture = now - start; }
+    count = s.canvas;
   }
   const tasks = s.tasks.filter(([at, ms]) => at + ms > start).map(([, ms]) => ms);
-  return { seed: window.__ignota.genome().seeds[0], family: window.__ignota.family(), picture, still, late, task: Math.max(0, ...tasks),
+  return { seed: window.__ignota.genome().seeds[0], family: window.__ignota.family(), picture, still, between, heard, late, task: Math.max(0, ...tasks),
     build: window.__ignota.build()?.ms ?? 0, sync: s.sync - before.sync, async: s.async - before.async, chars: s.chars - before.chars, bytes: s.bytes, buffers: s.buffers, textures: s.textures, made: s.made };
 }
 
@@ -164,12 +172,12 @@ try {
     const table = new Map();
     const line = (seed, list, i) => {
       const m = (k) => Math.round(median(list.map((r) => r[k])));
-      console.log(`  ${seed.padEnd(11)}${String(list[0].family).padEnd(18)}${(builds.length > 1 ? (i ? 'after ' : 'before') : '').padEnd(8)}picture ${String(m('picture')).padStart(5)} ms, frozen ${String(m('still')).padStart(5)}, worst frame after ${String(m('late')).padStart(4)}, longest task ${String(m('task')).padStart(4)}, build ${String(m('build')).padStart(4)}, made on the spot ${m('sync')}, aside ${m('async')}, ${Math.round(m('chars') / 1000)}k of shader`);
+      console.log(`  ${seed.padEnd(11)}${String(list[0].family).padEnd(18)}${(builds.length > 1 ? (i ? 'after ' : 'before') : '').padEnd(8)}picture ${String(m('picture')).padStart(5)} ms, old one stands still ${String(m('between')).padStart(5)}, screen frozen ${String(m('still')).padStart(5)}, answer after ${m('heard') || '-'}, worst frame after ${String(m('late')).padStart(4)}, longest task ${String(m('task')).padStart(4)}, build ${String(m('build')).padStart(4)}, made on the spot ${m('sync')}, aside ${m('async')}, ${Math.round(m('chars') / 1000)}k of shader`);
       if (args.includes('--list')) for (const made of list[0].made) console.log(`      ${made}`);
     };
     for (let round = 0; round < rounds; round++) for (const [i, base] of bases.entries()) await visit(base, backend, async (page) => {
       for (const seed of seeds.slice(1)) {
-        const r = await page.evaluate(`(${change})(${JSON.stringify('#' + seed)}, ${pause})`);
+        const r = await page.evaluate(`(${change})(${JSON.stringify(seed === 'new' ? null : '#' + seed)}, ${pause})`);
         if (!table.has(seed)) table.set(seed, builds.map(() => []));
         table.get(seed)[i].push(r);
         if (rounds === 1) line(seed, [r], i);

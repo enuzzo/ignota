@@ -6,7 +6,7 @@ import type { Moss } from './moss';
 import type { Ground, Surface } from './ground';
 import type { Bed, Plot } from './plot';
 import { setSoilLook } from './soil';
-import { LAND_RIGS, aimLandBackdrop, exposeLandBackdrop, landBackdropNode, setLandBackdrop, type LandRig } from './land';
+import { LAND_RIGS, aimLandBackdrop, exposeLandBackdrop, landBackdropNode, plateOf, setLandBackdrop, type LandRig } from './land';
 import { fill, fitShadow, key, renderer, rim, scene, setHabitat, setStudio } from './stage';
 import { spreadCanopy } from './canopy';
 import { settled } from './rehearse';
@@ -99,6 +99,16 @@ const isDry = (surface: Surface) => surface === 'crust' || surface === 'sand';
 const isNight = (plot: Plot) => { const name = forced ?? plot.rig; return name === 'N' || name === 'C'; };
 
 const hangFar = (plot: Plot) => setLandBackdrop({ ...lampsOf(plot), ...plot.backdrop }, isDry(plot.surface), isNight(plot), plot.view ?? LAND_VIEW, plot.seed, plot.foliage);
+
+/** The photograph of the far world of a plot, asked for a little ahead. */
+export const farPlate = (plot: Plot) => plateOf({ ...lampsOf(plot), ...plot.backdrop }, isDry(plot.surface), isNight(plot));
+
+/** From the water nobody sees the land: its far world can be exposed before anyone goes there. */
+export function exposeAhead(plot: Plot) {
+  if (ground) return;
+  hangFar(plot);
+  exposeLandBackdrop(renderer, settled);
+}
 
 /** Puts the set on land for the creature that stands on this plot, on the bed laid for it (render/plot.ts). */
 export function enterLand(palette: Palette, plot: Plot, bed: Bed, shadowSize: number) {

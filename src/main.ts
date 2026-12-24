@@ -9,6 +9,7 @@ import { travel } from './ui/travel';
 import { MathUtils, Quaternion, Spherical, Vector2, Vector3 } from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { buildCreature, type Creature, type Subject } from './creature/creature';
+import { dress } from './creature/wardrobe';
 import { category, crossing } from './genome/collection';
 import { fromHash, label, toHash, type Genome } from './genome/genome';
 import { Pupil } from './motion/pupil';
@@ -24,6 +25,7 @@ import { pulseAt } from './motion/bell';
 import { survey } from './render/survey';
 import { etch } from './ui/etch';
 import { layBed, plotOf } from './render/plot';
+import { understudy, type Ready, type Understudy } from './render/understudy';
 import { whole } from './slices';
 import { LAND_TURN } from './render/terrain';
 import { enterLand, holdCard, land, LAND_VIEW, leaveLand, refreshLand, setMossShare, updateLand } from './render/landStage';
@@ -51,9 +53,9 @@ const QUALITY: Record<Tier, { taps: number; blur: number; shadow: number; densit
 };
 
 /** The microscope comes in a file of its own: a page that opens on an animal does not wait for it. */
-let microscope: typeof import('./micro/scope').microscope | undefined, wanted: Genome;
-const unpack = () => import('./micro/scope').then((m) => { microscope = m.microscope; });
-let micro: ReturnType<typeof import('./micro/scope').microscope> | null = null;
+let scope: typeof import('./micro/scope') | undefined, wanted: Genome;
+const unpack = () => import('./micro/scope').then((m) => (scope = m));
+let micro: import('./micro/scope').Microscope | null = null;
 let current: Genome;
 let specimen: Specimen;
 /** How far the focus trails behind the travel of the lens, and the zoom it was last read at. */
@@ -91,6 +93,7 @@ const restPose = new Quaternion();
 const moteVelocity = new Vector3();
 const motePrevious = new Vector3();
 let wantStill = false;
+const lot = lots();
 /** Species seen, most recent last: the cross button pairs the current one with the one before. */
 const seen: number[] = [];
 
@@ -140,9 +143,10 @@ function light() {
 /** The visitor's tank may have changed on another page. */
 window.addEventListener('pageshow', event => { if (event.persisted && specimen) setSpecimen({ ...specimen, tank: berth(current) }); });
 
-function show(genome: Genome, record = true) {
+/** Puts a creature on the screen: one that was made ready behind the last, or built here and now. */
+function show(genome: Genome, record = true, ready?: Ready) {
   wanted = genome;
-  if (genome.habitat.kind === 'micro' && !microscope) {
+  if (genome.habitat.kind === 'micro' && !scope && !ready) {
     void unpack().then(() => { if (wanted === genome) show(genome, record); });
     return;
   }
@@ -162,11 +166,12 @@ function show(genome: Genome, record = true) {
   controls.enabled = !microscopic;
   document.body.classList.toggle('sem', microscopic);
   if (microscopic) {
-    micro = microscope!(genome);
+    micro = ready?.micro ?? scope!.microscope(genome);
+    micro.wake();
     specimen = { ...specimenLabel(genome, micro.plan), ...underScope(micro),
       seeds: genome.seeds, habitat: 'micro', id: category(genome), tank: null };
   } else {
-    showMacro(genome);
+    showMacro(genome, ready);
   }
   setSpecimen(specimen);
   // The name is up: frame the subject in the room they leave.
@@ -181,10 +186,46 @@ function show(genome: Genome, record = true) {
   if (running && !cutout) void make();
 }
 
-function showMacro(genome: Genome) {
+/** Who is made ready behind the creature on the screen, and whether somebody is waiting for it. */
+let next: Understudy | null = null, awaited = false;
+const company = {
+  onLand,
+  density: () => quality().density,
+  microscope: async () => (scope ?? await unpack()).raiseMicroscope,
+  calm: () => orbit.idle > .6,
+  stumbled: () => pacer.grace(200),
+};
+/**
+ * Another creature. The one on the screen lives on until it is ready, then they change places. The page hears of it
+ * by two events of the window: `coming`, at once and then with the share that is done (0 to 1), and `arrived`.
+ */
+async function change(genome: Genome, record = true) {
+  if (!running || cutout) return show(genome, record);
+  if (!next || toHash(next.genome) !== toHash(genome)) {
+    next?.leave();
+    next = understudy(genome, company);
+  }
+  const mine = next, tell = (share: number) => dispatchEvent(new CustomEvent('coming', { detail: share }));
+  awaited = true;
+  tell(0);
+  mine.hurry((share) => { if (mine === next) tell(share); });
+  // One that cannot be made ready is built here and now, as the first one was.
+  const ready = await mine.ready.catch((error) => { if (mine === next) console.warn('Not made ready', error); return undefined; });
+  // Somebody else was asked for meanwhile, and will come instead.
+  if (mine !== next) return;
+  next = null;
+  awaited = false;
+  show(genome, record, ready);
+  await making;
+  if (awaited) return;
+  dispatchEvent(new Event('arrived'));
+}
+const surprise = () => { if (!awaited) void change(lot.next(specimen.id)); };
+function showMacro(genome: Genome, ready?: Ready) {
+  if (ready?.worn) dress(ready.worn);
+  creature = ready?.creature ?? buildCreature(genome);
   // The touch was given to the one before: this one has not been frightened by anybody.
   sway.tap.value.set(99, 0, 99, 0);
-  creature = buildCreature(genome);
   creature.wake?.();
   pupil = new Pupil();
   sway.foldedIris.value = creature.family === 'umbra' ? 1 : 0;
@@ -222,13 +263,13 @@ function showMacro(genome: Genome) {
   zoom = focusZoom = 1;
   trail = 0;
   placeCamera();
-  stageHabitat(genome);
+  stageHabitat(genome, ready);
   specimen = { ...specimenLabel(genome, creature.plan, creature.family), ...underLens(creature),
     seeds: genome.seeds, habitat: genome.habitat.kind, id: category(genome), tank: berth(genome) };
 }
 
 /** Water or land for this creature: on land it stands upright on the ground, a little turned to the lens. */
-function stageHabitat(genome: Genome) {
+function stageHabitat(genome: Genome, ready?: Ready) {
   if (!creature || !behaviour) return;
   const shadow = quality().shadow;
   if (!onLand(genome)) {
@@ -241,13 +282,13 @@ function stageHabitat(genome: Genome) {
   }
   behaviour.quaternion.setFromAxisAngle(new Vector3(0, 1, 0), LAND_TURN);
   restPose.copy(behaviour.quaternion);
-  const plot = plotOf(creature, genome);
+  const plot = ready?.plot ?? plotOf(creature, genome);
   soil = plot.lowest;
   if (creature.plan === 'flora' && gardenStage.surface === 'crust') {
     lift = innerWidth < innerHeight ? 0.33 * innerWidth / innerHeight : 0.3;
     anchor.x = -0.02;
   }
-  enterLand(creature.palette, plot, whole(layBed(plot)), shadow);
+  enterLand(creature.palette, plot, ready?.bed ?? whole(layBed(plot)), shadow);
   // Air, not water: a few specks of dust and pollen, hardly moving.
   moteField.setCount(6 + 30 * genome.habitat.air);
   moteField.uniforms.level.value = 0.25;
@@ -681,7 +722,7 @@ async function sketch() {
 }
 
 export async function start() {
-  const lot = lots(), opening = fromHash(location.hash) ?? lot.next();
+  const opening = fromHash(location.hash) ?? lot.next();
   // Asked for while the graphics card wakes up.
   const unpacked = opening.habitat.kind === 'micro' && unpack();
   await initStage(document.getElementById('stage')!);
@@ -726,10 +767,10 @@ export async function start() {
   });
 
   initUi({
-    newSpecies: () => show(lot.next(specimen.id)),
+    newSpecies: surprise,
     go: ({ id, tank }) => {
       if (tank) visit(tankURL(), tank.scape as Place, tank.alien);
-      else show(lot.of(id));
+      else void change(lot.of(id));
     },
     backdrop: (id) => {
       water = id in waters ? id as keyof typeof waters : '';
@@ -742,7 +783,7 @@ export async function start() {
     },
     cross: () => {
       // With the species seen before this one; a stranger if there is none.
-      show(crossing(current.seeds[0], seen, micro ? 'micro' : 'both'));
+      void change(crossing(current.seeds[0], seen, micro ? 'micro' : 'both'));
     },
     lensChanged: () => {
       applyLens(camera, post.subjectDistance.value, frameHeight());
@@ -757,7 +798,7 @@ export async function start() {
   }, { own: '', ...Object.fromEntries(Object.entries(waters).map(([id, w]) => [id, '#' + w.backdrop.getHexString()])) });
   window.addEventListener('hashchange', () => {
     const genome = fromHash(location.hash);
-    if (genome && toHash(genome) !== toHash(current)) show(genome);
+    if (genome && toHash(genome) !== toHash(current)) void change(genome);
   });
 
   built('habitat');
@@ -776,7 +817,7 @@ export async function start() {
   frame(performance.now());
   document.getElementById('stage')!.classList.add('live');
   reveal();
-  if (!microscope && !cutout) setTimeout(unpack, 2000);
+  if (!scope && !cutout) setTimeout(unpack, 2000);
 
   // What `npm run bench` reads.
   (window as unknown as { __ignota: unknown }).__ignota = {
@@ -815,7 +856,7 @@ export async function start() {
       return { left, top, right, bottom, points: seen };
     },
     /** Any genome, for the page that shows how it is made. Resolves when it is on the screen. */
-    show: (g: Genome) => { show(g, false); return making; },
+    show: (g: Genome) => change(g, false),
     genome: () => structuredClone(current),
     creature: () => creature,
     story: cutout ? await presenter() : undefined,

@@ -37,7 +37,7 @@ async function turn(work: () => Promise<unknown>, urgent: boolean) {
 }
 
 // A page opened in a background tab gets no frames, and loads all the same.
-const frame = () => new Promise((done) => (document.hidden ? setTimeout(done, 16) : requestAnimationFrame(done)));
+export const frame = () => new Promise((done) => (document.hidden ? setTimeout(done, 16) : requestAnimationFrame(done)));
 /** Waits until the graphics process has done all it was sent. */
 async function caught(gl: WebGL2RenderingContext) {
   const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)!;
@@ -46,54 +46,63 @@ async function caught(gl: WebGL2RenderingContext) {
   gl.deleteSync(fence);
 }
 
-/** `step` hears of real work: a share between 0 and 1. An urgent one goes before the shaders already waiting. */
-export async function rehearse(draw: () => void, step?: (share: number) => void, urgent = false) {
+/**
+ * `step` hears of real work: a share between 0 and 1. An urgent one goes before the shaders already waiting.
+ * `cue` is waited for before each drawing, by a rehearsal that must leave room for a living picture.
+ */
+export async function rehearse(draw: () => void, step?: (share: number) => void, urgent = false, cue?: () => Promise<unknown>) {
   const backend = renderer.backend as unknown as Backend;
   const gl = isWebGPU() ? undefined : backend.gl;
   const debuts: (() => void)[] = [];
   let done = 0, total = 0, first = 0, few = 2;
   const advance = () => step?.(++done / Math.max(total, first));
-  // Far more passes than any scene needs: a loader must end even if a shader never settles.
-  for (let pass = 0; pass < 400; pass++) {
-    const batch: Promise<unknown>[] = [];
-    const build = backend.createRenderPipeline;
-    missing = debuts.length;
-    backend.createRenderPipeline = (object, promises) => {
-      if (promises) return build.call(backend, object, promises);
-      const { pipeline } = object;
-      missing!++;
-      total += gl ? 2 : 1;
-      batch.push(turn(async () => {
-        const mine: Promise<unknown>[] = [];
-        build.call(backend, object, mine);
-        await Promise.all(mine);
-        advance();
-        if (!gl) return;
-        const data = backend.get(pipeline), ready = data.pipeline;
-        data.pipeline = undefined;
-        debuts.push(() => { data.pipeline = ready; advance(); });
-      }, urgent));
-    };
-    try {
-      draw();
-    } finally {
-      backend.createRenderPipeline = build;
-      missing = undefined;
+  try {
+    // Far more passes than any scene needs: a loader must end even if a shader never settles.
+    for (let pass = 0; pass < 400; pass++) {
+      // Without a cue the first drawing is done by the time this returns: some rely on what it makes.
+      if (cue) await cue();
+      const batch: Promise<unknown>[] = [];
+      const build = backend.createRenderPipeline;
+      missing = debuts.length;
+      backend.createRenderPipeline = (object, promises) => {
+        if (promises) return build.call(backend, object, promises);
+        const { pipeline } = object;
+        missing!++;
+        total += gl ? 2 : 1;
+        batch.push(turn(async () => {
+          const mine: Promise<unknown>[] = [];
+          build.call(backend, object, mine);
+          await Promise.all(mine);
+          advance();
+          if (!gl) return;
+          const data = backend.get(pipeline), ready = data.pipeline;
+          data.pipeline = undefined;
+          debuts.push(() => { data.pipeline = ready; advance(); });
+        }, urgent));
+      };
+      try {
+        draw();
+      } finally {
+        backend.createRenderPipeline = build;
+        missing = undefined;
+      }
+      if (!batch.length && !debuts.length) return;
+      // The passes that follow always find some more.
+      first ||= total * 1.3;
+      if (gl) {
+        const start = performance.now();
+        await caught(gl);
+        // About a tenth of a second at a time.
+        const spent = performance.now() - start;
+        few = spent > 140 ? Math.max(1, few >> 1) : spent < 60 ? Math.min(16, few * 2) : few;
+      }
+      await Promise.all(batch);
+      for (const debut of debuts.splice(0, few)) debut();
     }
-    if (!batch.length && !debuts.length) return;
-    // The passes that follow always find some more.
-    first ||= total * 1.3;
-    if (gl) {
-      const start = performance.now();
-      await caught(gl);
-      // About a tenth of a second at a time.
-      const spent = performance.now() - start;
-      few = spent > 140 ? Math.max(1, few >> 1) : spent < 60 ? Math.min(16, few * 2) : few;
-    }
-    await Promise.all(batch);
-    for (const debut of debuts.splice(0, few)) debut();
+  } finally {
+    // Broken off, it holds nothing back from whoever needs the same shaders.
+    for (const debut of debuts) debut();
   }
-  for (const debut of debuts) debut();
 }
 
 /**
@@ -101,7 +110,7 @@ export async function rehearse(draw: () => void, step?: (share: number) => void,
  * screen stands until the next one is whole. Only the surface is changed, under the renderer's feet: told of
  * another target, it would build the lens and all that follows it again.
  */
-export async function offstage(draw: () => void) {
+export async function offstage(draw: () => void, cue?: () => Promise<unknown>) {
   const { gl, device, context } = renderer.backend as unknown as Backend;
   if (gl) {
     const spare = gl.createFramebuffer(), dot = gl.createRenderbuffer(), at = gl.FRAMEBUFFER;
@@ -122,7 +131,7 @@ export async function offstage(draw: () => void) {
           gl.bindFramebuffer = bind;
           if (bound() === spare) gl.bindFramebuffer(at, null);
         }
-      });
+      }, undefined, false, cue);
     } finally {
       gl.deleteFramebuffer(spare);
       gl.deleteRenderbuffer(dot);
@@ -145,6 +154,6 @@ export async function offstage(draw: () => void) {
     await rehearse(() => {
       context.getCurrentTexture = surface;
       try { draw(); } finally { context.getCurrentTexture = real; }
-    });
+    }, undefined, false, cue);
   } finally { spare?.destroy(); }
 }

@@ -5,6 +5,7 @@
 //   node tools/same.mjs dist ../before/dist --fresh              each in a page of its own
 //   node tools/same.mjs dist dist                                what two runs of one build differ by: the floor
 //   node tools/same.mjs dist ../before/dist --out DIR            keeps the pairs that differ
+//   node tools/same.mjs dist ../before/dist --query bench        with something more in the address
 //
 // Time belongs to the tool: the page's clock moves a sixtieth of a second for each frame, only while it is asked to,
 // so a slow shader or a busy Mac changes nothing. A picture is taken --frames frames after its creature is first seen.
@@ -21,7 +22,7 @@ const builds = args.slice(0, 2);
 if (builds.length < 2 || builds.some((b) => b.startsWith('--'))) { console.error('usage: node tools/same.mjs <dist> <other dist>'); process.exit(1); }
 const backends = value('backends', 'webgpu,webgl2').split(',');
 const seeds = value('seeds', '4821,1000190,69,1000139,2020000011,1000005205,21,1000088').split(',');
-const frames = Number(value('frames', 40)), out = value('out');
+const frames = Number(value('frames', 40)), out = value('out'), extra = value('query');
 const [width, height] = value('size', '1000x640').split('x').map(Number);
 
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
@@ -46,7 +47,7 @@ function chromiumPath() {
 
 /** In the page, before anything else: takes the clock and the dice, and counts what reaches the canvas. */
 function still() {
-  const t = (window.__time = { now: 1000, left: 0, held: false, canvas: 0 });
+  const t = (window.__time = { now: 1000, left: 0, rest: 0, held: false, canvas: 0 });
   performance.now = () => t.now;
   // Names (uuid) must differ from each other and not matter: every draw is the same but for its last bits.
   let n = 0;
@@ -56,7 +57,8 @@ function still() {
   const round = () => {
     real(round);
     if (t.held) return;
-    if (t.left) { t.now += 1000 / 60; if (!--t.left) t.held = true; }
+    // Then a while with the clock still: what arrived late, a photograph or a focus, finds its place.
+    if (t.left) { t.now += 1000 / 60; if (!--t.left) t.rest = 30; } else if (t.rest && !--t.rest) t.held = true;
     const now = waiting;
     waiting = [];
     for (const [, call] of now) call(t.now);
@@ -82,20 +84,30 @@ async function album(base, backend) {
       page.on('console', (m) => { if (m.type() === 'error') errors.add(m.text().slice(0, 200)); });
       page.on('pageerror', (e) => errors.add(String(e).slice(0, 200)));
       await page.addInitScript(still);
-      await page.goto(`${base}?tier=high${backend === 'webgl2' ? '&webgl' : ''}#${seed}`, { waitUntil: 'commit' });
+      await page.goto(`${base}?tier=high${backend === 'webgl2' ? '&webgl' : ''}${extra ? '&' + extra : ''}#${seed}`, { waitUntil: 'commit' });
       await page.waitForFunction(() => window.__ignota && window.__time.canvas > 0, null, { timeout: 90000, polling: 50 });
       await page.addStyleTag({ content: 'body *{visibility:hidden!important}canvas#stage,#stage canvas{visibility:visible!important;opacity:1!important;transition:none!important}' });
     };
     for (const [i, seed] of seeds.entries()) {
       if (!i || args.includes('--fresh')) await open(seed);
       else await page.evaluate(async (seed) => {
-        const t = window.__time;
+        // The one before may stay on the screen for a while: the picture counts from the first frame of the new one.
+        const t = window.__time, who = () => JSON.stringify(window.__ignota.genome()), old = who();
         let drawn = Infinity;
-        addEventListener('hashchange', () => { drawn = t.canvas; t.held = false; }, { once: true });
+        addEventListener('hashchange', () => { t.held = false; }, { once: true });
         location.hash = '#' + seed;
-        while (t.canvas <= drawn) await new Promise((go) => setTimeout(go, 5));
+        while (t.canvas <= drawn) {
+          if (drawn === Infinity && who() !== old) drawn = t.canvas;
+          await new Promise((go) => setTimeout(go, 5));
+        }
       }, seed);
-      await page.evaluate((frames) => { window.__time.left = frames; }, frames);
+      // The letters come late on a busy Mac, and the room they take decides where the creature stands.
+      await page.waitForLoadState('networkidle');
+      await page.evaluate(async (frames) => {
+        await document.fonts.ready;
+        for (let n = 0; n < 6; n++) await new Promise(requestAnimationFrame);
+        window.__time.left = frames;
+      }, frames);
       await page.waitForFunction(() => window.__time.held, null, { timeout: 60000, polling: 20 });
       await page.waitForTimeout(150);
       shots.set(seed, await page.screenshot({ type: 'png' }));

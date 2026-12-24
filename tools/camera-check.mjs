@@ -34,7 +34,7 @@ globalThis.window = globalThis;
 Object.defineProperty(globalThis, 'performance', { value: { now: () => clock, mark() {}, measure() {} }, configurable: true });
 
 /** Modules that draw: every export answers anything. */
-const DRAWS = /\/src\/(render\/(pipeline|stage|landStage|rehearse|survey|ground|moss)|ui\/(?!room)\w+|aquarium\/catalog|micro\/scope)\.ts$/;
+const DRAWS = /\/src\/(render\/(pipeline|stage|landStage|rehearse|survey|understudy|ground|moss)|ui\/(?!room)\w+|aquarium\/catalog|micro\/scope)\.ts$/;
 const OWN = {
   stage: `export const camera = new PerspectiveCamera(30, ${W / H}); export const isWebGPU = () => true;`,
   pipeline: `const made = {}; export const post = new Proxy(made, { get: (_, k) => made[k] ??= { value: k === 'focusPoint' ? new Vector2(.5, .5) : 0 } }); export const FOCUS_RANGE = 12; export const frameHeight = () => ${H};`,
