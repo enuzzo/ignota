@@ -9,7 +9,7 @@
 "tail": 403,
 "axis": 521,
 "eye": [1407, 478, 45],
-"gill": 1234,
+"gill": 1234,"cover":[0.2005,-0.0122,0.0972],
 "pectoral": {"sheet": "pectorals-c",
 "key": "green",
 "cell": [1, 1],
