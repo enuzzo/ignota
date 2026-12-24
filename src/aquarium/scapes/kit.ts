@@ -52,6 +52,8 @@ export class Kit {
   readonly leaves: BufferGeometry[] = [];
   /** Rock with water under it. The ground map cannot hold it, so swimmers get it from the front. */
   private vault?: Facade;
+  /** Corals and other bodies that stand still. Fish go round them, and keep closer to them than to rock. */
+  private thicket?: Facade;
   readonly settlers: Settler[] = [];
   readonly swimmers: Swimmer[] = [];
   private readonly layers: { focus(zoom: number, tier: Tier, eye?: Vector3): void; density?(tier: Tier): void }[] = [];
@@ -143,6 +145,7 @@ export class Kit {
     mesh.frustumCulled = false;
     this.group.add(mesh);
     this.leaves.push(mesh.geometry);
+    (this.thicket ??= new Facade()).add(mesh.geometry);
   }
   private reef?: Record<'calices' | 'skin' | 'ribs' | 'fan', Colony>;
   /** Corals of the first reef. `at` turns one out of a wall or a ceiling. */
@@ -186,7 +189,10 @@ export class Kit {
     const colony = new Anthozoa(species, this.facade, key);
     grow(colony, this.facade);
     const flesh = colony.mesh();
-    if (flesh) this.leaves.push(flesh);
+    if (flesh) {
+      this.leaves.push(flesh);
+      if (flesh.index) (this.thicket ??= new Facade()).add(flesh);
+    }
     colony.group.name = 'coral';
     this.group.add(colony.group);
     this.layers.push(colony);
@@ -201,6 +207,7 @@ export class Kit {
       mesh.name = 'coral';
       group.add(mesh);
       this.leaves.push(mesh.geometry);
+      (this.thicket ??= new Facade()).add(mesh.geometry);
     }
     const gap = skylight([...this.hard, ...more], this.leaves);
     const lawn = this.lawn ?? scape.lawn, plants = lawn ? meadow('sanzon', scape.bed, relief, lawn) : undefined;
@@ -210,7 +217,8 @@ export class Kit {
     }
     const sediment = ground('sanzon', scape.bed, relief, scape.floor ?? {});
     group.add(sediment.mesh);
-    const low = relief.front(), high = this.vault?.front(), edge = high ? (x: number, y: number) => max(low(x, y), high(x, y)) : low;
+    const low = relief.front(), high = this.vault?.front(), near = this.thicket?.front(0.12);
+    const edge = high || near ? (x: number, y: number) => max(low(x, y), high?.(x, y) ?? -9, near?.(x, y) ?? -9) : low;
     return {
       group, gap, bed: scape.bed, terrain: this.height, floor: sediment.surface, front: edge,
       quality: (tier: Tier) => {
