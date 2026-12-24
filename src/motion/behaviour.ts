@@ -4,10 +4,11 @@ import { Euler, Quaternion, Vector3 } from 'three/webgpu';
 import type { Genome } from '../genome/genome';
 import { Arms } from './arms';
 import { Bell } from './bell';
+import { heldBy } from './den';
 import { fieldAt, type Wave } from './field';
 import { Gaze } from './gaze';
 import { jet as jetStroke, jetTime } from './jet';
-import { sway } from './sway';
+import { WAYS, sway } from './sway';
 
 /**
  * What the animal does: a small state machine (drift, cruise, burst, rest, startle) that
@@ -119,7 +120,8 @@ export class Behaviour {
   /** A touch at `point` (creature space): the coat parts, and a shy animal bolts. */
   touch(point: Vector3) {
     sway.tapPoint.value.copy(point);
-    this.tapWas = this.tapAge;
+    const den = sway.armsAxis.value.w;
+    this.tapWas = den === WAYS.tube || den === WAYS.polyp ? heldBy(den === WAYS.tube, this.tapAge, this.tapAge + this.tapWas) : this.tapAge;
     this.tapAge = 0;
     if (this.bell) { this.bell.startle(this.genome.move.shy); return; }
     if (this.arms) { this.arms.startle(); return; }

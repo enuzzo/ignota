@@ -1,5 +1,6 @@
 import { Color, DoubleSide, FrontSide, MeshBasicNodeMaterial, Vector3, Vector4, type Object3D } from 'three/webgpu';
 import { Fn, attribute, step, cameraPosition, float, max, mix, modelWorldMatrix, normalize, positionGeometry, positionWorld, sin, smoothstep, uniform, varying, vec2, vec3, vec4 } from 'three/tsl';
+import { organ } from '../../motion/organ';
 import { bodyPoint, sway } from '../../motion/sway';
 import type { N } from '../../tsl';
 import { lamp } from '../light';
@@ -93,7 +94,11 @@ function bind() {
   personal(crown, (p) => p.crown);
   personal(neck, (p) => p.neck);
   personal(late, (p) => p.late);
+  personal(sway.tap, () => still);
 }
+
+/** Nobody taps in a tank: a colony is not startled into beating all at once. */
+const still = new Vector4(99, 0, 99, 0);
 
 /** Light that falls on a surface: (base colour, world normal, how much crosses it) to radiance. */
 export type Lighting = (base: N, normal: N, thin: N) => N;
@@ -105,8 +110,7 @@ export function flesh(light: Lighting, see: boolean, swarm = false) {
   const pigment = attribute('pigment', 'vec4') as N, matter = attribute('matter', 'vec4') as N;
   // A swarm keeps the renderer's own matrix per animal and does not bend: each is a few millimetres wide.
   if (!swarm) m.positionNode = Fn(() => {
-    const now = (sway.time as N).mul(rate).add(flex.w);
-    const own = (flex.xyz as N).mul(sin(now).mul(0.85).add(sin(now.mul(0.53).add(1.7)).mul(0.25)));
+    const own = (flex.xyz as N).mul(organ(flex.w, (sway.time as N).mul(rate)));
     const root = attribute('centre', 'vec3') as N, p = bodyPoint((positionGeometry as N).add(own), place.x, root, place.y).toVar() as N;
     // `bodyPoint` draws every tentacle in at once. Here those far from the touch come later.
     const far = smoothstep(0.2, 2.4, root.sub(sway.tapPoint).length()) as N;

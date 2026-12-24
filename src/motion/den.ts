@@ -41,6 +41,18 @@ const shut = (t: N, stay: N): { slid: N; closed: N } => {
   return { slid: go.mul(float(1).sub(smoothstep(stay, stay.add(2.4), t))) as N, closed: go.mul(float(1).sub(smoothstep(stay.add(1.5), stay.add(5), t))) as N };
 };
 
+/**
+ * About how far in the animal of a den still is, `t` seconds after a touch. The shader knows two touches: at a third,
+ * the older one is kept if it holds the animal more shut than the newer, or it would spring open for a frame. While that
+ * one still holds, it counts as just gone in. Returns the age to remember.
+ */
+export function heldBy(tube: boolean, newer: number, older: number): number {
+  const done = tube ? 0.5 : 1.6, open = tube ? 4.6 : 7.2;
+  const ease = (a: number, b: number, t: number) => { const x = Math.min(Math.max((t - a) / (b - a), 0), 1); return x * x * (3 - 2 * x); };
+  const held = (t: number) => ease(0, done, t) * (1 - ease(STAY, open, t));
+  return held(older) <= held(newer) ? newer : older < STAY ? Math.min(older, done) : older;
+}
+
 interface Nest { d: N; lid: N; bore: N; deep: N; own: N; late: N; stay: N }
 /** Unpacks `denCode`, with the habits of the animal that lives there. */
 function nest(u: N, mouth: N, finger: N): Nest {

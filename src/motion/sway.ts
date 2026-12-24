@@ -114,6 +114,9 @@ export interface MotionSpec {
   curl?: { amp: number; period: number; around: number; out: number };
 }
 
+/** What `armsAxis.w` says of a den (den.ts). */
+export const WAYS = { tube: -1, polyp: -2 };
+
 /** Sets the plan motions of the creature on stage (all off when `spec` is absent). */
 export function setMotion(spec: MotionSpec = {}) {
   sway.lateral.value = 0;
@@ -128,7 +131,7 @@ export function setMotion(spec: MotionSpec = {}) {
   sway.bell.value = spec.bell ? 1 : 0;
   // A polyp closes by itself (den.ts): what is left of the common fold only says that it does not squeeze.
   sway.fold.value = spec.den === 'polyp' ? 1e-6 : spec.fold ?? 0;
-  sway.armsAxis.value.w = spec.arms ? 1 : spec.den === 'tube' ? -1 : spec.den ? -2 : 0;
+  sway.armsAxis.value.w = spec.arms ? 1 : spec.den ? WAYS[spec.den] : 0;
   const c = spec.coil;
   sway.coil.value.set(c?.axis[0] ?? 0, c?.axis[1] ?? 1, c?.axis[2] ?? 0, c?.amp ?? 0);
   sway.coilAt.value.set(c?.at[0] ?? 0, c?.at[1] ?? 0, c?.at[2] ?? 0, (Math.PI * 2) / (c?.period ?? 10));
