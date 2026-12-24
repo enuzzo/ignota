@@ -17,7 +17,7 @@ import { shadows } from './penumbra';
 import { skylight } from './nature/canopy';
 import { rockHeight, makeRocks } from './rocks';
 import { makeCoral, coralDetail } from './coral';
-import { layoutOf, natural, placeOf, planted, readStock, saveTank, tankOf, tankURL } from './catalog';
+import { layoutOf, natural, placeOf, planted, readStock, saveTank, tankOf, tankURL, homecoming } from './catalog';
 import { garden } from './nature/garden';
 import { stream } from './nature/stream';
 import { feeder } from './feed';
@@ -312,6 +312,8 @@ export async function aquarium() {
     ready: () => !!guests,
     puff: (r) => bubbles.tuft(r.group.position, r.group.scale.x),
   });
+  let ferment = 0;
+  const spot = new Vector3();
   const ui = controls(
     url,
     view,
@@ -330,7 +332,12 @@ export async function aquarium() {
     {
       ...stock,
       ready(id) {
-        if ('prepare' in school) void school.prepare(id);
+        return 'prepare' in school ? school.prepare(id) : Promise.resolve();
+      },
+      coming(names) {
+        clearInterval(ferment);
+        // The water stirs where somebody is about to be.
+        if (names.length) ferment = window.setInterval(() => bubbles.tuft(spot.set(8 * (Math.random() - 0.5), 2.4 * (Math.random() - 0.6), 1.6 * (Math.random() - 0.3)), 0.24 + 0.3 * Math.random()), 320);
       },
       write(next) {
         stock.write(next);
@@ -445,6 +452,12 @@ export async function aquarium() {
   if (view.mode !== 'front') await rehearse(() => frame(performance.now()), prepared);
   live = true;
   pacer.grace(950);
+  // Somebody came in with the visitor: they are the first thing to see.
+  const guest = homecoming(), newcomer = guest && residents.find((r) => toHash(r.genome) === guest);
+  if (newcomer) {
+    bubbles.tuft(newcomer.group.position, newcomer.group.scale.x);
+    view.follow(newcomer);
+  }
   frame(performance.now());
   if (life) {
     // A tap, not the end of a drag. The view answers to it on its own.

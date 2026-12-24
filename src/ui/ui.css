@@ -53,11 +53,48 @@ button:focus-visible { outline: 2px solid var(--sig); outline-offset: 3px; }
 #kind:empty { display: none; }
 #tag { display: inline-flex; align-items: center; gap: 12px; min-height: 44px; text-align: left; text-shadow: inherit; }
 #name { overflow-wrap: anywhere; }
-#tag svg { width: 20px; height: 20px; opacity: .75; filter: drop-shadow(0 1px 2px #0008); }
-#tag[aria-expanded=true] svg { color: var(--sig); opacity: 1; }
-@media (hover: hover) { #tag:hover svg { color: var(--sig); opacity: 1; } }
+/* The paper tag hangs from its string beside the name: the way to the record. It swings when an animal arrives and,
+   until somebody has read one, stirs now and then. */
+#tag svg { flex: none; width: 37px; height: 54px; margin-top: 10px; transform-origin: 50% 2%; transform: rotate(4deg); filter: drop-shadow(0 2px 5px #0009); }
+#tag .string { fill: none; stroke: #f3e6cd; stroke-width: 1.1; }
+#tag .paper { fill: #f3e6cd; stroke: none; }
+#tag .ink { fill: none; stroke: #7a3b29; stroke-width: 1.8; }
+#tag[aria-expanded=true] .paper { fill: var(--sig); }
+#label.fresh #tag svg { animation: swing 3.4s .35s ease-in-out both; }
+#label.fresh.unread #tag svg { animation: swing 3.4s .35s ease-in-out both, stir 6.5s 5s ease-in-out infinite; }
+@keyframes swing { 0% { transform: rotate(38deg); } 16% { transform: rotate(-22deg); } 34% { transform: rotate(18deg); } 52% { transform: rotate(-7deg); } 70% { transform: rotate(9deg); } 86% { transform: rotate(2deg); } 100% { transform: rotate(4deg); } }
+@keyframes stir { 0%, 46%, 100% { transform: rotate(4deg); } 56% { transform: rotate(17deg); } 67% { transform: rotate(-9deg); } 78% { transform: rotate(11deg); } 89% { transform: rotate(1deg); } }
+@media (hover: hover) { #tag:hover .paper { fill: #fff; } #label #tag:hover svg { animation: stir 1.6s ease-in-out infinite; } }
 #label.fresh #tag { animation: arrive .6s cubic-bezier(.2,.8,.2,1) both; }
 @keyframes arrive { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* On a phone held upright, in a tank: turn it. */
+#turn {
+  z-index: 4; left: 50%; bottom: calc(var(--strip) + 98px); translate: -50% 0; display: flex; align-items: center; gap: 12px; height: 56px;
+  padding: 0 22px 0 14px; border-radius: 28px; font-size: 15px; white-space: nowrap; background: #070c12d9; animation: arrive .6s cubic-bezier(.2,.8,.2,1) both;
+}
+#turn.gone { opacity: 0; pointer-events: none; }
+#turn svg { width: 36px; height: 36px; color: var(--sig); }
+#turn g { transform-origin: 50% 50%; animation: turn 2.8s cubic-bezier(.6,0,.2,1) infinite; }
+@keyframes turn { 0%, 22% { transform: none; } 52%, 86% { transform: rotate(-90deg); } 100% { transform: none; } }
+
+/* What is on its way into the tank. */
+#coming {
+  z-index: 4; left: 50%; bottom: calc(var(--strip) + 98px); translate: -50% 0; display: flex; align-items: center; gap: 12px; height: 48px; max-width: calc(100vw - 2 * var(--m));
+  padding: 0 20px 0 14px; border-radius: 24px; font-size: 15px; white-space: nowrap; background: #070c12d9; pointer-events: none; animation: arrive .4s cubic-bezier(.2,.8,.2,1) both;
+}
+#coming em { overflow: hidden; text-overflow: ellipsis; font: italic 20px/1.1 var(--serif); }
+#coming::before { content: ''; flex: none; width: 20px; height: 20px; border-radius: 50%; border: 2px solid #ffffff3d; border-top-color: var(--sig); animation: coming .9s linear infinite; }
+@keyframes coming { to { transform: rotate(1turn); } }
+
+/* The tank left to look at one animal by itself: its picture leads back, the button beside it takes the animal along. */
+#from { z-index: 3; left: max(var(--m), env(safe-area-inset-left)); top: calc(var(--top) + env(safe-area-inset-top) + 4px); display: flex; gap: 6px; }
+#from button { display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 18px 0 6px; border-radius: 26px; font-size: 15px; white-space: nowrap; background: var(--glass); }
+#from img { width: 62px; height: 40px; border-radius: 20px; object-fit: cover; }
+#from svg { width: 20px; height: 20px; }
+#from .back svg { margin-left: 8px; }
+#from .put { padding: 0 20px 0 14px; color: #190a05; background: var(--ink); }
+@media (hover: hover) { #from button:hover { color: #0a0f14; background: var(--sig); } }
 
 /* The big button. */
 .act {
@@ -70,6 +107,10 @@ button:focus-visible { outline: 2px solid var(--sig); outline-offset: 3px; }
 #new:active svg { transform: rotate(90deg); }
 #new svg { transition: transform .35s cubic-bezier(.3,.8,.2,1); }
 @media (hover: hover) { .act:hover { background: #ff8f70; } }
+/* Beside the food, who lives there. */
+#choose { right: calc(max(var(--m), env(safe-area-inset-right)) + var(--food, 0px) + 10px); color: var(--ink); background: var(--glass); box-shadow: none; }
+@media (hover: hover) { #choose:hover { color: #0a0f14; background: var(--ink); } }
+#choose:focus-visible { outline-offset: 3px; }
 
 /* The corner, and the panel behind its first button. */
 #corner { right: max(var(--m), env(safe-area-inset-right)); top: env(safe-area-inset-top); z-index: 6; display: flex; align-items: center; gap: 8px; height: var(--top); }
@@ -106,6 +147,12 @@ body:not(.aquarium) .tools { grid: auto / auto-flow 1fr; }
 .tool:is([aria-pressed=true], [aria-expanded=true]) { color: var(--sig); }
 .tool:disabled { opacity: .4; cursor: default; }
 @media (hover: hover) { .tool:not(:disabled):hover { color: var(--ink); background: #ffffff12; } }
+.tongues { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tongues button { min-height: 44px; border-radius: 6px; font-size: 14px; color: var(--soft); background: #ffffff14; }
+.tongues button[aria-pressed=true] { color: var(--ink); box-shadow: 0 0 0 2px var(--sig); }
+
+/* The panel ends where the drawer begins: the way to everything else stays in reach. */
+@media (min-height: 561px) { #tuning { max-height: calc(100dvh - var(--top) - var(--strip) - env(safe-area-inset-top)); } }
 
 /* The drawer. */
 #strip { inset: auto 0 0; height: var(--strip); z-index: 2; touch-action: pan-x; }
@@ -121,6 +168,8 @@ body:not(.aquarium) .tools { grid: auto / auto-flow 1fr; }
 #grip svg { width: 22px; height: 22px; margin-left: auto; transition: transform .3s; }
 #grip[aria-expanded=true] svg { transform: rotate(180deg); }
 #all { position: relative; display: flex; align-items: center; justify-content: center; gap: 10px; min-width: 44px; height: 46px; margin-right: 40px; padding: 0 10px; font-size: 15px; }
+/* A thumb lands above and beside the word more often than on it. */
+#all::after { content: ''; position: absolute; inset: -8px -6px -4px -30px; }
 #all svg { width: 20px; height: 20px; }
 .words { display: flex; gap: 26px; min-width: 0; overflow: auto hidden; scrollbar-width: none; touch-action: pan-x; overscroll-behavior: contain; }
 :is(.words, #strip .row)::-webkit-scrollbar { display: none; }
@@ -137,6 +186,15 @@ body:not(.aquarium) .tools { grid: auto / auto-flow 1fr; }
 .tile :is(img, canvas) { display: block; width: 100%; height: 100%; object-fit: cover; }
 .tile em { position: absolute; left: 10px; right: 4px; bottom: 7px; text-align: left; font: italic 20px/1.05 var(--serif); text-shadow: 0 1px 5px #000, 0 0 12px #000c; }
 .tile[aria-current] { box-shadow: 0 0 0 2px var(--sig); }
+/* A family is drawn, not photographed. The present one holds a die: touched again, it gives another of its kind. */
+.form { background: radial-gradient(120% 110% at 50% 30%, #14304a, #0a1622 78%); }
+.form canvas { padding-bottom: 14px; }
+.form i { position: absolute; right: 7px; top: 7px; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; color: #190a05; background: var(--sig); transform: scale(0); transition: transform .28s cubic-bezier(.3,1.5,.5,1); }
+.form i svg { width: 22px; height: 22px; }
+.form[aria-current] i { transform: none; }
+.form.cast i svg { animation: cast .6s cubic-bezier(.2,.7,.3,1); }
+@keyframes cast { from { transform: rotate(-1turn) scale(.7); } to { transform: none; } }
+@media (hover: hover) { .form:hover { background: radial-gradient(120% 110% at 50% 30%, #1c4263, #0c1b2a 78%); } }
 #strip .tile { width: var(--tile); height: var(--high); }
 @media (hover: hover) { .tile:hover img { filter: brightness(1.15); } }
 
@@ -144,14 +202,18 @@ body:not(.aquarium) .tools { grid: auto / auto-flow 1fr; }
   #tank-name { font-size: 40px; }
   #label h1 { font-size: 40px; }
   #tag { position: relative; display: block; }
-  #tag svg { position: absolute; left: 106px; top: 10px; }
+  #tag svg { position: absolute; left: 106px; top: -11px; width: 34px; height: 50px; margin: 0; }
   #name span { display: block; font-size: min(1em, calc((100vw - 2 * var(--m) - 184px) / (var(--letters, 9) * .4))); }
   #label, #tank-name { max-width: calc(100vw - 2 * var(--m) - 176px); bottom: calc(var(--strip) + 16px); }
   .act { height: 58px; padding: 0 20px 0 16px; gap: 9px; bottom: calc(var(--strip) + 12px); }
+  /* On a phone the two stand one over the other. */
+  #choose { right: max(var(--m), env(safe-area-inset-right)); bottom: calc(var(--strip) + 80px); height: 50px; padding: 0 18px 0 14px; }
   #tuning { left: var(--m); width: auto; max-width: 420px; margin-left: auto; }
   .words { gap: 20px; }
   #corner { gap: 4px; }
   .tile em { font-size: 18px; }
+  .form i { right: 4px; top: 4px; width: 28px; height: 28px; }
+  .form i svg { width: 18px; height: 18px; }
 }
 @media (max-width: 359px) { .act span { display: none; } .act { padding: 0 16px; } #label, #tank-name { max-width: calc(100vw - 110px); } }
 @media (max-height: 560px) {
@@ -159,6 +221,9 @@ body:not(.aquarium) .tools { grid: auto / auto-flow 1fr; }
   #label, #tank-name { bottom: auto; top: calc(var(--top) + 2px); max-width: calc(100vw - 260px); }
   #label h1, #tank-name { font-size: 34px; }
   .act { height: 50px; bottom: calc(var(--strip) + 6px); }
+  #choose { bottom: calc(var(--strip) + 6px); right: calc(max(var(--m), env(safe-area-inset-right)) + var(--food, 0px) + 8px); }
+  /* The name stands up there. */
+  #from { top: auto; bottom: calc(var(--strip) + 6px); }
   #strip::before { inset: -40px 0 0; }
   #strip .tile em { left: 6px; bottom: 4px; font-size: 15px; }
   #strip .row { padding-top: 0; }
@@ -225,4 +290,4 @@ body:not(.aquarium) .tools { grid: auto / auto-flow 1fr; }
   position: fixed; left: 10px; top: 10px; margin: 0; padding: 8px 10px; font: 11px/1.45 ui-monospace, Menlo, monospace;
   color: #d6ffd6; background: #0000008c; pointer-events: none; white-space: pre; z-index: 9;
 }
-@media (prefers-reduced-motion: reduce) { .chrome, .sliding :is(#strip, #label, #tank-name, .act), #new svg, #grip svg { transition: none; } #label.fresh #tag { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .chrome, .sliding :is(#strip, #label, #tank-name, .act), #new svg, #grip svg { transition: none; } #label.fresh #tag, #label.fresh #tag svg, #label.fresh.unread #tag svg, #label #tag:hover svg, #turn g { animation: none; } }

@@ -5,13 +5,17 @@
  */
 interface Box { left: number; top: number; right: number; bottom: number }
 
-const FURNITURE = '#tag, #new, .door, #corner .round, #strip, .version', GREETING = '#welcome .say';
+const FURNITURE = '#tag, #new, #from, .door, #corner .round, #strip, .version';
 /** A new list at every measure: who caches a place compares it. */
-export const room = { boxes: [] as Box[] };
+export const room = {
+  boxes: [] as Box[],
+  /** The hole of the welcome, while it is open: nothing else shows, and the subject is framed for it. */
+  hole: undefined as { x: number; y: number; r: number } | undefined,
+};
 
 /** Reads the controls again: a new name, a new window, a font that arrived. Never in the frame loop. */
 export function measureRoom() {
-  room.boxes = [...document.querySelectorAll(document.body.classList.contains('welcoming') ? GREETING : FURNITURE)].map(e => e.getBoundingClientRect()).filter(r => r.width > 1 && r.height > 1);
+  room.boxes = [...document.querySelectorAll(FURNITURE)].map(e => e.getBoundingClientRect()).filter(r => r.width > 1 && r.height > 1);
   // The sheet with a window in it: the picture begins under the doors.
   if (document.documentElement.dataset.look === 'b') room.boxes.push(new DOMRect(0, 0, innerWidth, document.querySelector('#corner')!.getBoundingClientRect().height));
 }
@@ -22,8 +26,10 @@ export function measureRoom() {
  * keeps it nearest the middle of the window. `low` is how far down it may slide without leaving that rectangle.
  */
 export function placeInRoom(width: number, height: number, most: number, gap: number) {
-  // Behind the welcome only its hole shows: the animal goes to the middle of what is free, not of the window.
-  const greeting = document.body.classList.contains('welcoming');
+  if (room.hole) {
+    const { x, y, r } = room.hole, scale = Math.min(most, 1.9 * r / Math.hypot(width, height));
+    return { x, y, low: y, scale };
+  }
   const W = innerWidth, H = innerHeight, edge = Math.min(20, W * .03);
   const lefts = [edge], tops = [edge], rights = [W - edge], bottoms = [H - edge];
   for (const f of room.boxes) {
@@ -37,8 +43,8 @@ export function placeInRoom(width: number, height: number, most: number, gap: nu
     for (const top of tops) for (const bottom of bottoms) {
       const scale = Math.min(most, (right - left) / width, (bottom - top) / height);
       if (scale <= score) continue;
-      const x = between(greeting ? (left + right) / 2 : W / 2, left + scale * width / 2, right - scale * width / 2);
-      const y = between(greeting ? (top + bottom) / 2 : H / 2, top + scale * height / 2, bottom - scale * height / 2);
+      const x = between(W / 2, left + scale * width / 2, right - scale * width / 2);
+      const y = between(H / 2, top + scale * height / 2, bottom - scale * height / 2);
       const s = scale * (1 - Math.hypot(x - W / 2, y - H / 2) / Math.min(W, H));
       if (s <= score) continue;
       if (room.boxes.some(f => f.left < right && f.right > left && f.top < bottom && f.bottom > top)) continue;

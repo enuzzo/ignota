@@ -1,0 +1,153 @@
+// Draws the forms a family takes, for its tile in the drawer: public/wall/form-<family>.webp.
+// Five specimens of each, as different from one another as can be found among a handful drawn like the page draws them.
+// What is kept is not lines but relief, 160 by 120 points each, one under the other, 0 where there is nothing and pale
+// where the body comes close: src/ui/forms.ts draws the lines, and can so turn one specimen into the next.
+//   node tools/forms.mjs [family ...]      --try 9: how many are drawn to choose from      --lock dir: one GPU job at a time
+import { existsSync, mkdirSync, readdirSync, rmdirSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { chromium } from 'playwright-core';
+import { createServer } from 'vite';
+
+const args = process.argv.slice(2), option = (name, otherwise) => { const i = args.indexOf(name); return i < 0 ? otherwise : args.splice(i, 2)[1]; };
+const tries = Number(option('--try', 9)), lock = option('--lock', ''), side = 640, W = 160, H = 120, kept = 5;
+const cache = join(homedir(), 'Library/Caches/ms-playwright');
+const executablePath = [chromium.executablePath(), ...(existsSync(cache) ? readdirSync(cache) : [])
+  .filter((n) => /^chromium-\d+$/.test(n)).sort().reverse()
+  .map((n) => join(cache, n, 'chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing'))].find((p) => existsSync(p));
+let held = false;
+const free = () => { if (held) { held = false; rmdirSync(lock); } };
+async function turn() {
+  while (lock && !held) try { mkdirSync(lock); held = true; } catch { await new Promise((r) => setTimeout(r, 60)); }
+}
+process.on('exit', free);
+for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => process.exit(1));
+
+const server = await createServer({ server: { port: 0, host: '127.0.0.1', hmr: false, watch: null }, logLevel: 'error' });
+await server.listen();
+const base = `http://127.0.0.1:${server.httpServer.address().port}${server.config.base}`;
+const { draw, groups } = await server.ssrLoadModule('/src/genome/collection.ts');
+const { toHash } = await server.ssrLoadModule('/src/genome/genome.ts');
+
+/** Only the subject: its largest piece, and those not much smaller. */
+function alone(depth) {
+  const piece = new Int32Array(depth.length), sizes = [0];
+  depth.forEach((v, start) => {
+    if (!v || piece[start]) return;
+    const n = sizes.length, todo = [start];
+    piece[start] = n;
+    let size = 0;
+    for (let i; (i = todo.pop()) !== undefined; size++) for (const j of [i - 1, i + 1, i - side, i + side]) if (depth[j] && !piece[j]) { piece[j] = n; todo.push(j); }
+    sizes.push(size);
+  });
+  const least = Math.max(...sizes) * .04;
+  return depth.map((v, i) => (sizes[piece[i]] > least ? v : 0));
+}
+/** The relief of what is on the stage, on the paper of a tile. */
+function relief(depth) {
+  const seen = depth.filter((v) => v).sort();
+  if (seen.length < 60) return undefined;
+  const near = seen[Math.floor(seen.length * .005)], far = seen[Math.floor(seen.length * .985)];
+  // Half by distance, half by how much of the body lies behind: a flat fish gets its lines too.
+  const rank = new Float32Array(257);
+  for (let i = 0, k = 0; k <= 256; k++) { while (i < seen.length && seen[i] <= near + (far - near) * k / 256) i++; rank[k] = i / seen.length; }
+  const height = (z) => { const u = Math.min(1, Math.max(0, (z - near) / (far - near || 1))); return .24 + .76 * (1 - .5 * u - .5 * rank[Math.round(256 * u)]); };
+  let l = side, r = 0, t = side, b = 0;
+  depth.forEach((v, i) => { if (v) { const x = i % side, y = (i - x) / side; l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); b = Math.max(b, y); } });
+  const k = Math.max((r - l) / (W * .9), (b - t) / (H * .86)), cx = (l + r) / 2, cy = (t + b) / 2, out = new Float32Array(W * H), n = Math.max(2, Math.ceil(k));
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    let sum = 0;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const u = Math.round(cx + (x - W / 2 + (i + .5) / n) * k), v = Math.round(cy + (y - H / 2 + (j + .5) / n) * k), z = u < 0 || v < 0 || u >= side || v >= side ? 0 : depth[v * side + u];
+      if (z) sum += height(z);
+    }
+    out[y * W + x] = sum / (n * n);
+  }
+  // The steps of the grid must not show in a line.
+  for (const step of [1, W, 1, W]) { const from = out.slice(); for (let i = W; i < out.length - W; i++) out[i] = (from[i - step] + 2 * from[i] + from[i + step]) / 4; }
+  return out;
+}
+const apart = (a, b) => a.reduce((s, v, i) => s + Math.abs(v - b[i]), 0) / a.length;
+
+const browser = await chromium.launch({ executablePath, args: ['--headless=new', '--use-mock-keychain', '--enable-unsafe-webgpu', '--enable-gpu', '--use-angle=metal', '--ignore-gpu-blocklist'] });
+try {
+  const page = await browser.newPage({ viewport: { width: 800, height: 800 }, reducedMotion: 'reduce' });
+  page.on('pageerror', (e) => console.error(String(e)));
+  await turn();
+  await page.goto(base + '?tier=high&bench#1000445');
+  await page.waitForFunction(() => window.__ignota && !document.getElementById('genesis'), null, { timeout: 90000 });
+  await page.addStyleTag({ content: 'body > *:not(#stage), #stage > *:not(canvas) { display: none !important }' });
+  await page.evaluate(() => window.dispatchEvent(new Event('resize')));
+  for (const [world, list] of groups('all')) for (const id of Object.keys(list)) {
+    if (id === 'cephalopods' || (args.length && !args.includes(id))) continue;
+    await turn();
+    // The same specimens at every run.
+    let state = [...id].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
+    Math.random = () => { state = (state + 0x6d2b79f5) >>> 0; let t = Math.imul(state ^ (state >>> 15), 1 | state); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    const found = [];
+    for (let n = 0; n < tries; n++) {
+      const seed = toHash(draw(world, id));
+      const there = await page.evaluate(() => window.__ignota.scene().children.filter((o) => o.type === 'Group').at(-1)?.uuid);
+      await page.evaluate((s) => (location.hash = s), seed);
+      // On the stage and on its label. The microscope changes what it shows without a new body.
+      const came = await page.waitForFunction(([old, number, small]) => document.getElementById('label')?.textContent.replace(/\D/g, '').includes(number)
+        && (small || window.__ignota.scene().children.filter((o) => o.type === 'Group').at(-1)?.uuid !== old), [there, seed.slice(1), world === 'micro'], { timeout: 15000 }).catch(() => null);
+      if (!came) { console.log(id, seed, 'did not come'); continue; }
+      await page.waitForTimeout(world === 'micro' ? 1300 : 350);
+      let depth;
+      if (world === 'micro') {
+        // The microscope has no depth: how far a point is from the colour of the field stands for it.
+        const shot = (await page.screenshot({ type: 'png' })).toString('base64');
+        depth = await page.evaluate(async ([shot, s]) => {
+          const image = await createImageBitmap(await (await fetch('data:image/png;base64,' + shot)).blob(), { resizeWidth: s, resizeHeight: s });
+          const c = new OffscreenCanvas(s, s).getContext('2d');
+          c.filter = 'blur(3px)';
+          c.drawImage(image, 0, 0);
+          const { data } = c.getImageData(0, 0, s, s), far = [];
+          const ring = [...Array(s * s).keys()].filter((i) => { const x = i % s, y = (i - x) / s; return x < 12 || y < 12 || x > s - 13 || y > s - 13; });
+          const mid = [0, 1, 2].map((k) => ring.map((i) => data[4 * i + k]).sort((a, b) => a - b)[ring.length >> 1]);
+          for (let i = 0; i < s * s; i++) { const d = Math.hypot(...mid.map((m, k) => data[4 * i + k] - m)); far.push(d < 20 ? 0 : 400 - Math.min(230, d)); }
+          return far;
+        }, [shot, side]);
+      } else depth = await page.evaluate(async ([s, land]) => {
+        const { survey } = await import('/src/render/survey.ts');
+        // The animal is the last thing put on the stage.
+        const body = window.__ignota.scene().children.filter((o) => o.type === 'Group').at(-1), own = new Set();
+        body.traverse((o) => own.add(o));
+        for (let o = body; o; o = o.parent) own.add(o);
+        const depth = await survey(s, s, (o) => own.has(o)), camera = window.__ignota.camera(), m = camera.matrixWorld.elements;
+        if (!land) return [...depth];
+        // A land specimen stands on its moss: only what rises from it is drawn.
+        const slope = Math.tan(camera.fov * Math.PI / 360), high = depth.map((z, i) => {
+          const x = (2 * (i % s) / s - 1) * slope * z, y = (1 - 2 * Math.floor(i / s) / s) * slope * z;
+          return z ? m[1] * x + m[5] * y - m[9] * z + m[13] : NaN;
+        });
+        const up = [...high].filter((v) => v === v).sort((a, b) => a - b), foot = up[Math.floor(up.length * .05)], head = up.at(-1);
+        return [...depth].map((z, i) => high[i] > foot + (head - foot) * land ? z : 0);
+      }, [side, world === 'terrestrial' ? .1 : 0]);
+      const map = relief(alone(Float32Array.from(depth)));
+      if (map) found.push({ seed, map }); else console.log(id, seed, 'left nothing to draw');
+    }
+    if (found.length < 2) { console.log(id, 'SKIPPED'); free(); continue; }
+    // The most typical first, then whoever is farthest from all those chosen.
+    const sum = found.map((a) => found.reduce((s, b) => s + apart(a.map, b.map), 0)), chosen = [found[sum.indexOf(Math.min(...sum))]];
+    while (chosen.length < kept && chosen.length < found.length) {
+      const rest = found.filter((f) => !chosen.includes(f)), room = rest.map((f) => Math.min(...chosen.map((c) => apart(f.map, c.map))));
+      chosen.push(rest[room.indexOf(Math.max(...room))]);
+    }
+    while (chosen.length < kept) chosen.push(chosen[chosen.length % found.length]);
+    const bytes = await page.evaluate(async ([maps, w, h]) => {
+      const canvas = new OffscreenCanvas(w, h * maps.length), c = canvas.getContext('2d'), image = c.createImageData(w, h * maps.length);
+      maps.flat().forEach((v, i) => image.data.set([v, v, v, 255], 4 * i));
+      c.putImageData(image, 0, 0);
+      return [...new Uint8Array(await (await canvas.convertToBlob({ type: 'image/webp', quality: 1 })).arrayBuffer())];
+    }, [chosen.map((f) => [...f.map].map((v) => Math.round(v * 255))), W, H]);
+    writeFileSync(`public/wall/form-${id}.webp`, Buffer.from(bytes));
+    console.log(id, (bytes.length / 1024).toFixed(1) + ' kB', chosen.map((f) => f.seed).join(' '));
+    free();
+  }
+} finally {
+  await browser.close();
+  await server.close();
+  free();
+}

@@ -1,7 +1,8 @@
 import { Vector3 } from 'three/webgpu';
 import { unitAt } from '../../../genome/hash';
-import { PI, cos, max, noise, sin, step } from '../../nature/field';
-import { rubble, sown } from '../joints';
+import { PI, cos, max, min, noise, sin, step } from '../../nature/field';
+import type { Limb } from '../../nature/wood';
+import { across, rubble, sown } from '../joints';
 import type { Scape } from '../kit';
 import { land, lit, looks, path, waters } from '../places';
 import { film, on } from '../plant';
@@ -10,6 +11,10 @@ const basin = path((z) => 1.7 + 0.35 * z, 1.9, 3.5);
 /** The roof of the cavern: how far forward its lip stands, and how high its ceiling is there. */
 const lip = (x: number) => -2.45 + 3.0 * step(1.3, -4.6, x) + 0.55 * noise(x * 0.95, 3) + 0.22 * noise(x * 2.7, 9);
 const ceiling = (x: number) => 1.42 + 0.45 * step(-3.6, 0.6, x) + 0.34 * noise(x * 1.15, 21) + 0.13 * noise(x * 3.1, 5);
+/** The underside of the vault at a point. It hangs lower towards the wall. */
+const roof = (x: number, z: number) => ceiling(x) - 0.5 * (1 - min(1, max(0, (z + 2.05) / (max(-2.7, lip(x)) + 1.93)))) ** 1.6;
+/** The tree that stood over the hole came down across it, and lies between the lip of the vault and the bank. */
+const trunk: Limb = [[-1.35, 2.42, -1.75, 0.33], [-0.3, 2.3, -1.5, 0.33], [0.75, 2.14, -1.2, 0.31], [1.6, 2.08, -1.05, 0.29], [2.8, 2.16, -1.05, 0.23], [3.9, 2.3, -1.2, 0.18], [4.9, 2.42, -1.4, 0.14], [5.95, 2.5, -1.6, 0.1]];
 const chalk = { ...looks.limestone, dark: [0.25, 0.235, 0.19] as [number, number, number], pale: [0.68, 0.64, 0.53] as [number, number, number] };
 
 export const scape: Scape = {
@@ -46,6 +51,10 @@ export const scape: Scape = {
     const foot = kit.seam(0.75), close = kit.seam(0.3);
     kit.rock({ ...chalk, film }, (r) => r.pebbles(rubble(120, 5310, (x, z) => 0.85 * close(x, z) + 0.22 * foot(x, z), 0.15)), false, 5320);
 
+    // Whatever hangs in this tank hangs from something: the vault, or this trunk.
+    kit.wood({ twigs: 0, bark: 0.6, hanging: true, key: 5400, tone: [0.6, 0.5, 0.4], limbs: [trunk,
+      [[1.75, 2.06, -1.0, 0.13], [2.05, 1.86, -0.62, 0.1], [2.5, 1.72, -0.3, 0.06], [2.85, 1.7, -0.12, 0.015]],
+      [[3.3, 2.2, -1.1, 0.1], [3.65, 2.0, -1.45, 0.075], [4.2, 1.78, -1.7, 0.045], [4.6, 1.74, -1.8, 0.012]]] });
     kit.blades((b) => {
       const skein = (x: number, y: number, z: number, length: number, strands: number, thick: number, key: number, spread = 1, way = 0.34) => {
         for (let i = 0; i < strands; i++) {
@@ -64,15 +73,18 @@ export const scape: Scape = {
           }
         }
       };
-      // The tree above the hole drinks from it: one root reached the floor, the others are still on their way.
-      const [rx, rz] = [1.35, -1.05];
-      skein(rx, 2.6, rz, 2.62 - kit.bed(rx, rz), 7, 0.062, 41, 0.9, 0.5);
-      skein(rx + 0.18, 2.6, rz - 0.15, 2.7, 5, 0.03, 42);
-      for (let k = 0; k < 17; k++) {
-        const r = (n: number) => b.random(900 + k, n), x = -5.2 + 6.1 * ((k + 0.7 * r(0)) / 17) ** 0.85, z = max(-2.2, lip(x) - 0.12 - 0.5 * r(1));
-        skein(x, ceiling(x) + 0.1, z, (0.5 + 2.3 * r(2) ** 2) * step(-6.5, -1, x) + 0.25, 3 + Math.floor(4 * r(3)), 0.02, k + 1);
+      // It still drinks: one root reached the floor, the others are on their way.
+      const [rx, ry, rz] = across(trunk, 1.35);
+      skein(rx, ry, rz, ry + 0.02 - kit.bed(rx, rz), 7, 0.062, 41, 0.9, 0.5);
+      skein(rx + 0.18, ry, rz - 0.1, 2.3, 5, 0.03, 42);
+      for (let k = 0; k < 9; k++) {
+        const r = (n: number) => b.random(960 + k, n), [x, y, z, girth] = across(trunk, 0.2 + 4.9 * ((k + 0.8 * r(0)) / 9));
+        skein(x, y - 0.4 * girth, z + 0.5 * girth * (r(1) - 0.3), 0.35 + 1.5 * r(2) ** 2, 2 + Math.floor(3 * r(3)), 0.017, 70 + k);
       }
-      for (let k = 0; k < 3; k++) skein(4.75 + 0.35 * k, 2.6, -1.5 + 0.2 * k, 1.1 + 0.8 * b.random(950, k), 4, 0.018, 60 + k);
+      for (let k = 0; k < 17; k++) {
+        const r = (n: number) => b.random(900 + k, n), x = -5.2 + 4.5 * ((k + 0.7 * r(0)) / 17) ** 0.85, z = max(-2.2, lip(x) - 0.17 - 0.5 * r(1));
+        skein(x, roof(x, z) + 0.16, z, (0.5 + 2.3 * r(2) ** 2) * step(-6.5, -1, x) + 0.25, 3 + Math.floor(4 * r(3)), 0.02, k + 1);
+      }
       // What the wind drops through the hole lies under it.
       b.litter(420, (i) => { const x = -5.6 + 11.2 * b.random(i, 60), z = -2.2 + 4.3 * b.random(i, 61); return b.random(i, 62) < 0.5 * foot(x, z) + 0.02 ? [x, z] : undefined; }, 0.2, [[0.24, 0.13, 0.05], [0.36, 0.22, 0.08], [0.14, 0.075, 0.03]]);
     });

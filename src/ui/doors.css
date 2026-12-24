@@ -23,7 +23,7 @@
 /* The other controls leave a tank that is only looked at. The way around stays, but not in a film, a dive or full screen. */
 body.immersed:not(.alone, .bare) #doors { opacity: 1; }
 body.immersed:not(.alone, .bare) #doors .door, body.immersed:not(.alone, .bare) #doors .door * { pointer-events: auto; }
-.choosing #whole { visibility: hidden; }
+.choosing :is(#whole, #sound) { visibility: hidden; }
 
 .card { position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; height: min(46vh, 400px); padding: 18px 20px; border-radius: 10px; text-align: left; }
 .card b { font: italic 400 44px/1 var(--serif); }
@@ -42,8 +42,9 @@ body.immersed:not(.alone, .bare) #doors .door, body.immersed:not(.alone, .bare) 
 @media (max-width: 1023px) { .card b { font-size: 34px; } }
 @media (max-width: 699px) {
   #doors { gap: 4px; }
-  /* The doors take the place of the third round button of a tank: it hangs under the others. */
-  #corner #whole { position: absolute; top: calc(var(--top) + 2px); right: 0; }
+  /* The doors take the place of the other round buttons of a tank: they hang under the first. */
+  #corner :is(#sound, #whole) { position: absolute; top: calc(var(--top) + 2px); right: 0; }
+  #corner #whole { top: calc(var(--top) + 58px); }
   .door { gap: 8px; height: 48px; padding: 0 12px 0 5px; font-size: 15px; }
   .door i { width: 38px; height: 38px; }
   .door > svg { display: none; }

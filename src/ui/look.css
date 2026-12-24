@@ -81,3 +81,20 @@
   [data-look=c] .act { height: 52px; bottom: calc(var(--strip) - 40px); font-size: 16px; }
   [data-look=c] #all { display: none; }
 }
+
+/* The drawings and the second button. */
+[data-look] .form { background: var(--dark); }
+[data-look] .form i { background: var(--pale); color: var(--dark); }
+[data-look] #choose { background: var(--dark); color: var(--pale); }
+[data-look] #choose:hover { background: var(--pale); color: var(--dark); }
+[data-look=b] #choose { right: calc(var(--frame) + var(--food, 0px) + 40px); bottom: calc(var(--strip) + 14px); height: 60px; padding: 0 24px 0 18px; border-radius: 30px; background: var(--page); color: var(--sheet-ink); }
+[data-look=b] #choose::before, [data-look=b] #choose::after { display: none; }
+[data-look=c] #choose { right: calc(max(var(--m), env(safe-area-inset-right)) + var(--food, 0px) + 10px); }
+[data-look=c] .form canvas { padding: 12px; }
+[data-look=c] .form i { inset: 0; margin: auto; width: 40px; height: 40px; }
+[data-look] #from .put { background: var(--pale); color: var(--dark); }
+@media (max-width: 699px) {
+  [data-look=b] #choose { right: calc(var(--frame) + 8px); bottom: calc(var(--strip) + 84px); height: 50px; }
+  [data-look=c] #choose { right: calc(var(--m) + var(--food, 0px) + 8px); bottom: calc(var(--strip) - 40px); height: 52px; padding: 0 16px; }
+  [data-look=c] #choose span { display: none; }
+}

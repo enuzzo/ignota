@@ -2,6 +2,7 @@ import './doors.css';
 import { drawer } from './drawer';
 import { glyph, type Icon } from './icons';
 import { linesOf, sketch } from './lines';
+import { sheetBefore } from './tongue';
 import { pending, type Around } from './tries';
 import { items, met, tr, worlds, type Item, type World } from './worlds';
 
@@ -114,7 +115,10 @@ export function doors(go: (item: Item) => void, opening: () => void = () => {}) 
     if ((loader && !loader.matches('.ready, .failed')) || (!here && ++looked < 20)) return void setTimeout(arrived, 120);
     if (!here) return;
     if (pending(around) || loader?.matches('.failed')) return;
-    let known = navigator.webdriver;
+    const back = sheetBefore();
+    if (back) return void import('./guide').then((m) => (back === 'welcome' ? m.welcome(around) : m.guide(around, back)));
+    // Whoever opens it from the home screen has been here before.
+    let known = navigator.webdriver || matchMedia('(display-mode: standalone)').matches || !!(navigator as { standalone?: boolean }).standalone;
     try { known ||= !!localStorage.getItem('ignota.welcomed'); } catch { /* Not known, then. */ }
     if (query.has('welcome') || !known) void import('./guide').then((m) => m.welcome(around));
   })();

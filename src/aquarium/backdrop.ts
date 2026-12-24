@@ -103,7 +103,8 @@ export function panel(layout: Layout, p: N, fine = true): N {
   return plain.add(sunOf(sun, p).mul(weight.mul(own?.far || dark ? -1 : 0).add(1))).mul(lamp);
 }
 function sunOf([x, y, w, h, colour]: NonNullable<NonNullable<typeof own>['sun']>, p: N): N {
-  return vec3(...colour).mul(vec2(p.x.sub(x).div(w), p.y.sub(y).div(h)).length().pow2().negate().exp());
+  // Through a coloured screen the bright place is a brighter place of that colour: left as it was, a dark blue stayed pale.
+  return mix(vec3(...colour), mix(nadir, zenith, 0.35).mul(1.5), weight).mul(vec2(p.x.sub(x).div(w), p.y.sub(y).div(h)).length().pow2().negate().exp());
 }
 
 export function showcase(layout: Layout) {

@@ -1,10 +1,11 @@
 import './guide.css';
 import { sheetFor, type Sheet } from '../story/colours';
-import { blob, canvas, clamp, fishFrom, still, TAU } from '../story/flat';
+import { blob, canvas, fishFrom, still, TAU } from '../story/flat';
 import { gaitOf } from '../aquarium/gaits';
 import { glyph } from './icons';
 import { italian, speak, tr } from './tongue';
 import { cover } from './cover';
+import { room } from './room';
 import { acts, atOnce, perform, type Around, type Trial } from './tries';
 import { travel } from './travel';
 import { BOX, POSE, scenes } from './vignettes';
@@ -46,42 +47,74 @@ export async function welcome(around: Around) {
   box.setAttribute('role', 'dialog');
   box.setAttribute('aria-labelledby', 'hello');
   dress(box, own(around));
-  box.innerHTML = `<div class="sheet"></div><div class="say">
+  box.tabIndex = -1;
+  box.innerHTML = `<div class="sheet"></div><button class="tongue" lang="${italian ? 'en' : 'it'}">${tr('Italiano', 'English')}</button><div class="say">
     <h2 id="hello">${tank ? tr('A living tank with no water in it', 'Una vasca viva, senza acqua') : tr('Animals that do not exist live here', 'Qui vivono animali che non esistono')}</h2>
     <p>${tank
       ? tr('Nobody filmed it: it is happening now. Come closer, feed them, make night fall.', 'Nessuno l’ha filmata: succede adesso. Avvicinati, dai da mangiare, fai scendere la notte.')
-      : tr('Every number brings one to life, and it is alive now. Drag to go round it, touch it and it feels you.', 'Ogni numero ne fa nascere uno, ed è vivo adesso. Trascina per girargli intorno, toccalo e ti sente.')}</p>
+      : tr('Every number brings one to life, and this one is alive now. Drag to look around it. Touch it and it feels you.', 'Ogni numero ne fa nascere uno, ed è vivo adesso. Trascina per girargli intorno, toccalo e ti sente.')}</p>
     <div class="goes"><button class="solid" id="enter">${tr('Come in', 'Entra')}</button><button class="plain" id="learn">${tr('What can I do here?', 'Che cosa posso fare?')}</button></div></div>`;
   document.body.append(box);
   document.body.classList.add('welcoming');
   const say = box.querySelector<HTMLElement>('.say')!, sheet = box.querySelector<HTMLElement>('.sheet')!;
+  const all = () => Math.hypot(innerWidth, innerHeight);
+  /**
+   * The hole is cut out of the sheet with a path. A mask would be the short way, but Safari repaints a mask of the whole
+   * window at every step, with teeth along the circle.
+   */
+  const hole = { x: innerWidth / 2, y: innerHeight / 2, r: all() };
+  let turning = 0, to = hole.r, opened = false;
+  const punch = () => {
+    const { x, y, r } = hole, d = 2 * r;
+    sheet.style.clipPath = `path(evenodd, "M-9 -9H9999V9999H-9Z M${(x - r).toFixed(1)} ${y.toFixed(1)}a${r} ${r} 0 1 0 ${d} 0a${r} ${r} 0 1 0 ${-d} 0Z")`;
+  };
+  /** Closes on the animal, or opens on everything, in `time` milliseconds. */
+  function draw(radius: number, time: number, ease: (t: number) => number) {
+    cancelAnimationFrame(turning);
+    const from = hole.r, start = performance.now();
+    to = radius;
+    if (still) time = 0;
+    const step = (now: number) => {
+      const t = time ? Math.min(1, Math.max(0, now - start) / time) : 1;
+      hole.r = from + (to - from) * ease(t);
+      punch();
+      if (t < 1) turning = requestAnimationFrame(step);
+      else opened = true;
+    };
+    step(start);
+  }
   /** The hole stands on the animal, in the part of the window that the words leave. */
   function cut() {
-    window.dispatchEvent(new Event('room'));
     const r = say.getBoundingClientRect(), W = innerWidth, H = innerHeight, beside = r.right < W * 0.62;
     const free = beside ? { x: (r.right + W) / 2, y: H / 2, r: Math.min((W - r.right) / 2, H / 2) - 26 } : { x: W / 2, y: r.top / 2 + 4, r: Math.min(W / 2, r.top / 2) - 12 };
-    const at = acts.subject?.(), reach = free.r * 0.5;
-    sheet.style.setProperty('--hx', clamp(at?.x ?? free.x, beside ? free.x : free.x - reach * 0.5, free.x + reach * 0.5) + 'px');
-    sheet.style.setProperty('--hy', clamp(at?.y ?? free.y, free.y - reach * 0.3, free.y + reach * 0.3) + 'px');
-    sheet.style.setProperty('--hr', free.r + 'px');
+    // The animal is framed for the hole, not for the window (room.ts).
+    room.hole = free;
+    window.dispatchEvent(new Event('room'));
+    hole.x = free.x;
+    hole.y = free.y;
+    to = free.r;
+    if (opened) hole.r = to;
+    punch();
   }
-  sheet.style.setProperty('--hr', Math.hypot(innerWidth, innerHeight) + 'px');
   cut();
-  requestAnimationFrame(cut);
+  draw(to, 900, (t) => 1 - (1 - t) ** 4);
   const watch = new ResizeObserver(cut);
   watch.observe(say);
   watch.observe(document.documentElement);
-  const keys = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopImmediatePropagation(); leave(); } };
+  const keys = (e: KeyboardEvent) => { if (e.key === 'Escape' || (e.key === 'Enter' && document.activeElement === box)) { e.stopImmediatePropagation(); leave(); } };
   window.addEventListener('keydown', keys, true);
-  box.querySelector<HTMLElement>('#enter')!.focus({ preventScroll: true });
+  // The sheet, not the button: Safari would draw a ring round a button nobody chose.
+  box.focus({ preventScroll: true });
+  box.querySelector<HTMLElement>('.tongue')!.onclick = () => speak(italian ? 'en' : 'it', 'welcome');
   function leave() {
     if (box.classList.contains('open')) return;
     remember();
     watch.disconnect();
     window.removeEventListener('keydown', keys, true);
     box.classList.add('open');
-    sheet.style.setProperty('--hr', Math.hypot(innerWidth, innerHeight) + 'px');
+    draw(all(), 800, (t) => t ** 3);
     document.body.classList.remove('welcoming');
+    room.hole = undefined;
     setTimeout(() => { box.remove(); window.dispatchEvent(new Event('room')); }, still ? 0 : 800);
   }
   box.querySelector<HTMLElement>('#enter')!.onclick = leave;
@@ -96,20 +129,22 @@ const again = tr('Try it now', 'Prova subito'), where = tr('Show me where', 'Mos
 const chapters: { id: string; name: string; sheet?: Sheet; tips: Tip[] }[] = [
   {
     id: 'creatures', name: tr('Creatures', 'Creature'), tips: [
-      { name: tr('Go round it', 'Girale intorno'), text: tr('Drag with a finger or the mouse. From behind and from above it is just as complete.', 'Trascina con un dito o con il mouse. Dietro e sopra è completa come davanti.'), go: 'turn' },
-      { name: tr('Come close', 'Avvicinati'), text: tr('With two fingers or the wheel, down to the pores. A real macro lens would stop earlier.', 'Con due dita o con la rotella, fino ai pori della pelle. Un vero obiettivo macro si fermerebbe prima.'), go: 'near' },
-      { name: tr('Touch it', 'Toccala'), text: tr('It feels it: some close, some draw back, some look at you. The focus moves there too.', 'Lo sente: c’è chi si chiude, chi si ritrae, chi ti guarda. E la messa a fuoco si sposta lì.'), go: 'touch' },
-      { name: tr('Call another', 'Chiamane un’altra'), text: tr('The big button brings one nobody has seen. You will hardly meet it again, unless you keep its number.', 'Il pulsante grande ne chiama una mai vista. Difficile che ricapiti, se non tieni il suo numero.'), go: 'another' },
+      { name: tr('Look all around it', 'Girale intorno'), text: tr('Drag with a finger or the mouse. It is just as complete from behind and from above.', 'Trascina con un dito o con il mouse. Dietro e sopra è completa come davanti.'), go: 'turn' },
+      { name: tr('Come close', 'Avvicinati'), text: tr('With two fingers or the wheel, down to the pores. A real macro lens would have stopped long before.', 'Con due dita o con la rotella, fino ai pori della pelle. Un vero obiettivo macro si fermerebbe prima.'), go: 'near' },
+      { name: tr('Move it aside', 'Spostala'), text: tr('Two fingers together carry the picture anywhere, here and in the tanks. On a computer, the right button of the mouse.', 'Due dita insieme portano l’immagine dove vuoi, qui e nelle vasche. Al computer, il tasto destro del mouse.'), go: 'carry' },
+      { name: tr('Touch it', 'Toccala'), text: tr('It notices: some close up, some draw back, some look at you. The focus moves there too.', 'Lo sente: c’è chi si chiude, chi si ritrae, chi ti guarda. E la messa a fuoco si sposta lì.'), go: 'touch' },
+      { name: tr('Meet its relatives', 'Conosci i parenti'), text: tr('Every drawing in the drawer is a family, and a family has millions of members. Touch the lit one again: same family, another animal.', 'Ogni disegno nel cassetto è una famiglia, e ogni famiglia ha milioni di esemplari. Tocca di nuovo quello acceso: stessa famiglia, un altro animale.'), go: 'kin' },
+      { name: tr('Call a stranger', 'Chiama una sconosciuta'), text: tr('The big button changes everything, family and animal. You are unlikely to meet it again, unless you keep its number.', 'Il pulsante grande cambia tutto, famiglia e animale. Difficile che ricapiti, se non tieni il suo numero.'), go: 'another' },
       { name: tr('Cross two', 'Incrociane due'), text: tr('The one you see and the one before it have a child, with something of both.', 'Quella che vedi e quella di prima fanno un figlio, con qualcosa di tutte e due.'), go: 'cross' },
       { name: tr('Open the lens', 'Apri l’obiettivo'), text: tr('Focal length and aperture work as on a camera: the wider it is, the more the background melts.', 'Focale e diaframma lavorano come su una macchina fotografica: più apri, più lo sfondo si scioglie.'), go: 'lens' },
-      { name: tr('Read who it is', 'Leggi chi è'), text: tr('Touch its name: family, habitat, how it moves and how it was drawn.', 'Tocca il suo nome: famiglia, ambiente, come si muove e come è stata disegnata.'), go: 'record' },
+      { name: tr('Find out who it is', 'Leggi chi è'), text: tr('Touch its name: family, habitat, how it moves and how it was drawn.', 'Tocca il suo nome: famiglia, ambiente, come si muove e come è stata disegnata.'), go: 'record' },
       { name: tr('Go smaller', 'Scendi di scala'), text: tr('There is a microscope too, with diatoms and plankton. Drag up and down to move through the drop.', 'C’è anche un microscopio, con diatomee e plancton. Trascina su e giù per attraversare la goccia.'), go: 'micro', press: tr('Look into it', 'Guardaci dentro') },
     ],
   },
   {
     id: 'tanks', name: tr('Tanks', 'Vasche'), sheet: { page: '#0f3d6b', ink: '#ff8a68' }, tips: [
       { name: tr('Look into one', 'Guardane una'), text: tr('Rivers, reefs, and seas that exist nowhere. Each has its water, its light and its own inhabitants.', 'Fiumi, barriere e mari che non esistono. Ognuna ha la sua acqua, la sua luce e i suoi abitanti.'), go: 'tank' },
-      { name: tr('Feed them', 'Dai da mangiare'), text: tr('Watch who comes at once and who waits below for what falls.', 'Guarda chi arriva subito e chi aspetta sotto quello che cade.'), go: 'feed' },
+      { name: tr('Feed them', 'Dai da mangiare'), text: tr('Watch who rushes up and who waits below for the crumbs.', 'Guarda chi arriva subito e chi aspetta sotto quello che cade.'), go: 'feed' },
       { name: tr('Follow one', 'Seguine uno'), text: tr('Touch an animal and the camera goes with it. With the eye beside its name you see what it sees.', 'Tocca un animale e la camera va con lui. Con l’occhio accanto al nome vedi quello che vede lui.'), go: 'eyes', press: tr('Become a fish', 'Diventa un pesce') },
       { name: tr('Change the hour', 'Cambia l’ora'), text: tr('Day, dusk and night are three different tanks: at night some sleep and others wake.', 'Giorno, tramonto e notte sono tre vasche diverse: di notte c’è chi dorme e chi si sveglia.'), go: 'dusk' },
       { name: tr('Choose who lives there', 'Scegli chi ci vive'), text: tr('Add, remove, invite one of your creatures. The tank remembers.', 'Aggiungi, togli, invita una delle tue creature. La vasca se lo ricorda.'), go: 'shelf' },
@@ -120,10 +155,10 @@ const chapters: { id: string; name: string; sheet?: Sheet; tips: Tip[] }[] = [
   {
     id: 'tricks', name: tr('Tricks', 'Trucchi'), sheet: { page: '#ffb3cf', ink: '#86202f' }, tips: [
       { name: tr('Night in an Ignota tank', 'Notte in una vasca Ignota'), text: tr('The creatures light up by themselves, and so does the sand they walk on.', 'Le creature si accendono da sole, e con loro la sabbia su cui passano.'), go: 'night' },
-      { name: tr('Give one away', 'Regalane una'), text: tr('Send its link: on any screen, even ten years from now, that very animal opens.', 'Manda il suo link: su qualsiasi schermo, anche fra dieci anni, si apre proprio quella.'), go: 'link', press: tr('Copy the link', 'Copia il link') },
+      { name: tr('Give one away', 'Regalane una'), text: tr('Send its link: the very same animal opens on any screen, even ten years from now.', 'Manda il suo link: su qualsiasi schermo, anche fra dieci anni, si apre proprio quella.'), go: 'link', press: tr('Copy the link', 'Copia il link') },
       { name: tr('Only the picture', 'Solo l’immagine'), text: tr('Every control goes away. One touch and they are back.', 'Spariscono tutti i comandi. Un tocco e tornano.'), go: 'bare' },
-      { name: tr('Take its picture', 'Falle una foto'), text: tr('Come close, choose the light, wait for the moment. The photo is saved without controls.', 'Avvicinati, scegli la luce, aspetta il momento. La foto si salva senza comandi.'), go: 'photo', press: where },
-      { name: tr('Move it into a tank', 'Portala in vasca'), text: tr('A creature of the sea can go and live in your tank, among the others.', 'Una creatura di mare può andare a vivere nella tua vasca, in mezzo alle altre.'), go: 'stock', press: where },
+      { name: tr('Take its picture', 'Falle una foto'), text: tr('Get close, choose the light, wait for the moment. The photo is saved without controls.', 'Avvicinati, scegli la luce, aspetta il momento. La foto si salva senza comandi.'), go: 'photo', press: where },
+      { name: tr('Move it into a tank', 'Portala in vasca'), text: tr('In a tank, touch a creature and then the die by its name. You see it alone, draw its relatives, and take back the one you like.', 'In una vasca tocca una creatura e poi il dado accanto al nome. La vedi da sola, ne peschi i parenti e riporti in vasca quella che ti piace.'), go: 'stock', press: where },
     ],
   },
 ];
@@ -132,7 +167,7 @@ const questions: [string, string][] = [
   ['dials', tr('Why are shells so beautiful?', 'Perché le conchiglie sono così belle?')],
   ['swim', tr('How did we make the fish swim?', 'Come abbiamo animato i pesci?')],
   ['school', tr('Who decides, in a school?', 'Chi decide, in un branco?')],
-  ['pulse', tr('How does a medusa swim?', 'Come nuota una medusa?')],
+  ['pulse', tr('How does a jellyfish swim?', 'Come nuota una medusa?')],
   ['light', tr('Where does this light come from?', 'Da dove viene questa luce?')],
 ];
 const keys: [string, string][] = [
@@ -246,7 +281,7 @@ export async function guide(around: Around, chapter?: string) {
     if (tab) to(tab);
     else if (trial) { atOnce(trial as Trial, around); shut(); setTimeout(() => perform(trial as Trial, around), 240); }
     else if (at.closest('.shut')) shut();
-    else if (at.closest('.tongue')) speak(italian ? 'en' : 'it');
+    else if (at.closest('.tongue')) speak(italian ? 'en' : 'it', tabs.find((t) => t.ariaCurrent === 'true')?.dataset.to ?? chapters[0].id);
   });
   el.querySelector('form')!.onsubmit = (e) => {
     e.preventDefault();

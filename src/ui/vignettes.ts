@@ -102,6 +102,18 @@ export const scenes: Record<Trial | 'birth', Scene> = {
     }
     finger(x, page, mix(132, 92, near), mix(12, 32, near), smooth(0.28, 0.33, p) * (1 - smooth(0.4, 0.5, p)));
   },
+  carry(x, p, _ink, page) {
+    const a = 25 * wave(p), b = 9 * wave(p, 2);
+    at(x, 73 + a, 38 + b, 25, 25, () => shell(x, page, p));
+    finger(x, page, 62 + a, 84 + b); finger(x, page, 90 + a, 84 + b);
+  },
+  kin(x, p, _ink, page) {
+    // One family in its tile, always a fish and never the same.
+    const i = Math.floor(p * 3) % 3, q = p * 3 % 1, s = smooth(0, 0.2, q) * (1 - smooth(0.9, 1, q)), press = 1 - smooth(0, 0.12, q) + smooth(0.92, 1, q);
+    x.lineWidth = 3.4; x.beginPath(); x.roundRect(19, 10, 112, 80, 9); x.stroke();
+    at(x, 72, 53, [70, 56, 78][i] * s, [96, 60, 44][i] * s, () => fish(x, page, p * TAU * 9, (['bars', 'dots', ''] as const)[i]));
+    finger(x, page, 122, 84, press);
+  },
   another(x, p, _ink, page) {
     const i = Math.floor(p * 3) % 3, q = p * 3 % 1, s = smooth(0, 0.16, q) * (1 - smooth(0.88, 1, q)) * (1 + 0.14 * Math.sin(smooth(0.1, 0.34, q) * Math.PI));
     at(x, 75, 40, s, s, () => [() => at(x, -4, 0, 32, 32, () => shell(x, page, p)), () => at(x, 0, -4, 66, 66, () => bell(x, p, 0.5 + 0.5 * wave(p, 6))), () => at(x, 3, 2, 82, 82, () => fish(x, page, p * TAU * 9, 'bars'))][i]());
@@ -258,4 +270,4 @@ export const scenes: Record<Trial | 'birth', Scene> = {
   },
 };
 /** Where each one waits its turn: the moment that says most. */
-export const POSE: Partial<Record<Trial | 'birth', number>> = { turn: 0.02, near: 0.3, touch: 0.24, another: 0.13, cross: 0.12, lens: 0.36, record: 0.7, tank: 0.45, feed: 0.4, eyes: 0.1, dusk: 0.2, shelf: 0.55, sound: 0.1, tour: 0.62, night: 0.25, link: 0.42, bare: 0.02, photo: 0.36, stock: 0.34, birth: 0.4, micro: 0.05 };
+export const POSE: Partial<Record<Trial | 'birth', number>> = { carry: 0.12, kin: 0.15, turn: 0.02, near: 0.3, touch: 0.24, another: 0.13, cross: 0.12, lens: 0.36, record: 0.7, tank: 0.45, feed: 0.4, eyes: 0.1, dusk: 0.2, shelf: 0.55, sound: 0.1, tour: 0.62, night: 0.25, link: 0.42, bare: 0.02, photo: 0.36, stock: 0.34, birth: 0.4, micro: 0.05 };

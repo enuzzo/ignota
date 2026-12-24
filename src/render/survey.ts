@@ -1,6 +1,6 @@
 import { FloatType, NearestFilter, NoBlending, NodeMaterial, RenderTarget, type Object3D } from 'three/webgpu';
 import { positionView, vec4 } from 'three/tsl';
-import { camera, renderer, scene } from './stage';
+import { camera, isWebGPU, renderer, scene } from './stage';
 import { rehearse } from './rehearse';
 import type { N } from '../tsl';
 
@@ -40,9 +40,10 @@ export async function survey(width: number, height: number, keep: (object: Objec
   }, undefined, true);
   const read = (await renderer.readRenderTargetPixelsAsync(target, 0, 0, width, height)) as Float32Array;
   const depth = new Float32Array(width * height);
-  const stride = read.length / height;
+  // WebGL gives the bottom row first.
+  const stride = read.length / height, top = !isWebGPU();
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
-    const i = y * stride + x * 4;
+    const i = (top ? height - 1 - y : y) * stride + x * 4;
     depth[y * width + x] = read[i + 3] > 0 ? read[i] : 0;
   }
   target.dispose();

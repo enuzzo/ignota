@@ -17,13 +17,15 @@ interface Try {
   /** Pressed inside the visitor's own tap: a phone lets nobody copy a moment later. */
   now?: boolean;
   /** Something only the page can do (acts). */
-  act?: 'turn' | 'touch' | 'near' | 'widest';
+  act?: 'turn' | 'touch' | 'near' | 'carry' | 'widest';
 }
 const body: World[] = ['aquatic', 'terrestrial'], creatures: World[] = [...body, 'micro'], tanks: World[] = ['fresh', 'sea', 'ignota'];
 const tries = {
   turn: { worlds: body, act: 'turn' },
   touch: { worlds: body, act: 'touch' },
   near: { worlds: body, act: 'near' },
+  carry: { worlds: body, act: 'carry' },
+  kin: { worlds: creatures, control: '#strip .form[aria-current]' },
   another: { worlds: creatures, control: '#new' },
   cross: { worlds: creatures, control: '#cross', panel: true },
   lens: { worlds: body, control: '#stop', panel: true, act: 'widest' },
@@ -38,15 +40,15 @@ const tries = {
   dusk: { worlds: tanks, control: '#lamp [data-light="1"]', panel: true },
   night: { worlds: ['ignota'], control: '#lamp [data-light="2"]', panel: true },
   eyes: { worlds: tanks, control: '[data-mode="pov"]', panel: true, behind: '#camera-menu' },
-  shelf: { worlds: tanks, control: '#fish-control', panel: true },
-  sound: { worlds: tanks, control: '#sound', panel: true },
+  shelf: { worlds: tanks, control: '#choose' },
+  sound: { worlds: tanks, control: '#sound' },
   tour: { worlds: tanks, control: '#tour', panel: true },
 } satisfies Record<string, Try>;
 export type Trial = keyof typeof tries;
 
 /** What only the page of a creature knows how to do; main.ts fills it in. */
 export const acts: {
-  turn?(): void; touch?(): void; near?(): void; widest?(): void;
+  turn?(): void; touch?(): void; near?(): void; carry?(): void; widest?(): void;
   /** Its colours, and the number they belong to. */
   coat?(): { skin: string; mark: string; tip: string; inner: string; seed: number } | null;
   /** Where the animal is on the screen. */

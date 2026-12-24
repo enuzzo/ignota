@@ -57,6 +57,13 @@ export function root(bed: Bed, key: number, [x, y, z]: [number, number, number],
   return out;
 }
 
+/** The point of a limb that lies across the tank at `x`, and how thick it is there: what hangs begins inside it. */
+export function across(limb: Limb, x: number): Limb[0] {
+  const k = max(0, limb.findIndex((_, i) => i > limb.length - 3 || (limb[i][0] - x) * (limb[i + 1][0] - x) <= 0)), a = limb[k], b = limb[k + 1];
+  const f = max(0, min(1, (x - a[0]) / (b[0] - a[0])));
+  return a.map((v, i) => v + (b[i] - v) * f) as Limb[0];
+}
+
 /** Side branches of a dead bough, and theirs: they leave it the way it grew, on alternate sides, each thinner than what carries it. */
 export function spray(parent: Limb, key: number, levels = 2, each = 5): Limb[] {
   const out: Limb[] = [], at = (t: number) => { const f = t * (parent.length - 1), k = min(parent.length - 2, Math.floor(f)); return parent[k].map((v, j) => v + (parent[k + 1][j] - v) * (f - k)) as Limb[0]; };
