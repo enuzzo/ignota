@@ -9,7 +9,8 @@
  * A shell is joined where one end of it, a whole ring of its skin, lies on or inside the skin of another shell; the
  * ring may stand off by a twelfth of its own width (and an edge of it by half a pixel, while the other half is in the
  * flesh); or where one of its sides lies in that skin for half its length (a
- * comb along a flank, a veil along its hem). A touch of tips or a crossing of two threads does not count. What
+ * comb along a flank, a veil along its hem); or where two bars of a lattice end in one and the same point, each about as
+ * thick as the other: that is a knot. A touch of tips or a crossing of two threads does not count. What
  * hangs together with the largest skin is the animal; the rest is reported with the width of the gap in the pixels of
  * a phone that shows the whole animal (390 x 844), widest first. The same is asked again while it swims and after a
  * touch: the behaviour that drives the page drives it here, and the points move by the very nodes of the shader
@@ -191,7 +192,7 @@ function look(creature, genome, plan, move, { Behaviour, Vector3 }) {
     joints.set(now); looks++;
     const root = new Int32Array(all.length).map((_, i) => i), top = (i) => { while (root[i] !== i) i = root[i] = root[root[i]]; return i; }, tie = (a, c) => { root[top(a)] = top(c); };
     // Hairs come by the thousand and are all sown by one line of code: some of each kind are enough.
-    const sown = new Map();
+    const sown = new Map(), meet = new Map();
     for (const s of all) {
       if (s.rings[0]?.sliver) { const n = (sown.get(s.part) ?? 0) + 1; sown.set(s.part, n); if (n % 7 !== 1) { s.skip = true; continue; } }
       seek(s);
@@ -200,10 +201,15 @@ function look(creature, genome, plan, move, { Behaviour, Vector3 }) {
       for (const r of ends(s)) { const seat = joints.seated(now, r, s.id); if (!seat) continue; s.seat = r; for (const o of seat.on) tie(s.id, o); if (when === 'at rest') s.neck = neck(s, r, seat.wide); return; }
       const sides = joints.seam(now, s, s.side); if (sides) { s.side = sides.side; for (const o of sides.on) tie(s.id, o); }
     }
+    /** The middle and the width of an end; and those of all shells of a part, worked out when the first of them is asked for. */
+    function knot(r) { if (r.sliver) return null; const w = joints.width(now, r); if (w < 2 * HAIR * size) return null; let x = 0, y = 0, z = 0; for (let j = 0; j < r.n; j++) { x += now[(r.from + j) * 3] / r.n; y += now[(r.from + j) * 3 + 1] / r.n; z += now[(r.from + j) * 3 + 2] / r.n; } return { x, y, z, w }; }
+    function knots(part) { let list = meet.get(part); if (!list) meet.set(part, (list = all.filter((o) => o.part === part).flatMap((o) => ends(o).map((r) => ({ id: o.id, ...knot(r) })).filter((k) => k.w)))); return list; }
     /** How thick the join is: the widest ring of that end that sits in the other skin. The first one is the tip of a round foot. */
     function neck(s, r, wide) { for (const o of ends(s)) if (o !== r && Math.abs(o.row - r.row) < 9) wide = Math.max(wide, joints.seated(now, o, s.id)?.wide ?? 0); return wide; }
     const weight = new Map(); for (const s of all) weight.set(top(s.id), (weight.get(top(s.id)) ?? 0) + s.area);
     let main = [...weight].sort((a, c) => c[1] - a[1])[0][0];
+    // Bars of a lattice hold each other two by two; the knots they share make one cage of them.
+    for (const s of all) if (!s.skip && top(s.id) !== top(main)) for (const e of ends(s)) { const a = knot(e); if (a) for (const b of knots(s.part)) if (b.id !== s.id && Math.min(a.w, b.w) > 0.5 * Math.max(a.w, b.w) && Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) < EASE * Math.min(a.w, b.w)) tie(s.id, b.id); }
     // A large part may hang from a small one: a bell that sits on the end of its stalk. Ask the other way round.
     for (let again = true; again;) {
       again = false;
@@ -399,6 +405,8 @@ class Joints {
       for (const s of skin.keys()) on.add(s);
       const deep = had && i !== points[0] ? [] : this.within(x, y, z, own, only); for (const s of deep) on.add(s);
       if (had || deep.length) held++;
+      // The mouth of an open tube holds what stands in it: its wall is near, and the point is behind it.
+      else if (!r.sliver && w > 0 && [...this.around(x, y, z, w, own, only)].filter(([, o]) => o.side < -0.3).map(([s]) => on.add(s)).length) held++;
       else if (!r.sliver) { if (++lifted * 2 > points.length || !this.around(x, y, z, Math.max(tol, this.lift), own, only).size) return null; }
       else { const close = this.around(x, y, z, Math.max(tol, this.lift), own, only); if (close.size) { held++; for (const s of close.keys()) on.add(s); } }
     }
