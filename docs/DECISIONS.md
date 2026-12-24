@@ -1570,16 +1570,22 @@ becomes a crest or a rubble bed, a wall a wall, a roof an overhang.
   of the rock. It climbs to that stone in one flank, and both ask one function for their cover at the same place
   (`coverAt`, plans/stonecover.ts), so no crust stops where one passes into the other; sediment and turf lie on the joint.
 - The ground is quieter than the animal: 28 % less colour and 18 % less light at the foot, about half of both a body length away, on the
-  stone it came with too (`water.hush`). Fewer loose stones, in drifts, and the water begins half a body behind the foot.
+  stone it came with too (`site.hush`). Fewer loose stones, in drifts, and the water begins half a body behind the foot.
 - The lens holds the whole animal (`post.slab`, 0.75 of its depth as seen from where the lens stands) and lets the ground go
   about fourteen times faster than behind an animal in open water. From 0.7 to 0.35 of the framing distance it turns back
   into the macro lens it was.
 - How each holds: a sea fan, a soft coral and a sea whip widen into a lobed sheet that follows the stone, bushes add
   rootlets, tube feet are born from the test with `born` (plans/kit.ts), a sea pen stands half its bulb deep in sand with
   a low collar. Spines rest on the rock: it no longer digs a pit for them.
-- It is drawn in a worker, its shaders are built with `warm()`, and it rises out of the colour of the water in 0.7 s. Two
-  things stay on the main thread: the table and the maps (`settle`, 1 to 6 ms, the first one of a visit up to 18) and the roots or tube feet (`grip`, cut in pieces
-  of 5 ms at most, one between two tasks). Least of six runs each, on a Mac under heavy load. The table is a file of its own,
-  asked for while the renderer starts; the rock's files load with the first anchored animal.
+- The rock is made behind the creature on the screen, with its animal (`understudy.ts`), and the two come on together. Its
+  form is drawn in a worker. What stays on the main thread pauses often (`Slices`): the pose and the maps (`settle`, 5 ms
+  at most between two pauses) and the roots or tube feet (`grip`). Where a page may open no worker the form is drawn in
+  slices too. The first rock of a visit is drawn behind the loader; after a change of quality the new one replaces the
+  old one when it is ready.
+- All that a place writes in the shaders is written by `settle`, at once: where it is, its reach, sponge, sand and the
+  hush of the animal's own stone (`site`, render/water.ts). They hang in the wardrobe, in a file that is always loaded: a
+  uniform hung up late would shift what the wardrobe has already put away. `node tools/understudy.mjs` raises the rocks
+  too, and names `site` if it does not hang there.
+- The table is a file of its own, asked for while the renderer starts; the rock's files load with the first anchored animal.
 - The camera never goes into the rock: its height is limited by the plane of the place at each azimuth, and beside a wall
   or under a roof also how far round it may go.
