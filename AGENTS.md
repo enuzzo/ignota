@@ -18,6 +18,8 @@ Every creature comes from a deterministic genome and has a shareable link.
 
 ## Map
 
+- `node tools/standing.mjs [families]`: every anchored animal stands on its ground. Fails when most of one is under the sand or inside
+  its rock. Run it after any change to `src/creature/holdfast.ts` or `src/render/reefShape.ts`.
 - `src/genome/`: genes, seed hashing, crossing, link encoding. No three.js imports here.
 - `src/creature/`: turns a genome into geometry, instances and materials.
   `holdfast.ts` says who lives anchored and to what, `grip.ts` is the foot; `src/render/anchorage.ts` stands them on their rock

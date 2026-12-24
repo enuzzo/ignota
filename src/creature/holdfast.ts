@@ -43,6 +43,8 @@ const LIVES: Record<string, Life> = {
   // Crinoids float with the current, never attached (owner, 2026-12-22). To let them hold on by their cirri, add the
   // families here: 'crinoid feather': { on: ['crest', 'rubble'], sit: 'test' }.
 };
+/** Every kind that holds on, for the check that none is under its own ground (tools/standing.mjs). */
+export const HOLDERS = Object.keys(LIVES);
 const STONES: Record<Habit, Place[]> = { boulder: ['crest', 'crest', 'rubble'], bank: ['rubble', 'crest'], ledge: ['crest'], wall: ['wall'], roof: ['roof'] };
 
 export interface Hold {
