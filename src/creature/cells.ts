@@ -1,5 +1,6 @@
 import { Fn, If, cameraPosition, dot, float, floor, fract, length, max, mix, modelWorldMatrixInverse, normalize, positionLocal, smoothstep, step, uniform, vec3, vec4 } from 'three/tsl';
 import type { N } from '../tsl';
+import { shared } from './wardrobe';
 
 /**
  * Colour cells of the skin, in two layers under the clear outer one, as in squid and slugs:
@@ -10,12 +11,12 @@ import type { N } from '../tsl';
  *
  * Seen only from near: under a few pixels a cell they fade out, and the lookup is skipped.
  */
-export const cells = {
+export const cells = shared({
   /** Side of a cell, world units: set per creature from its size. */
   size: uniform(0.02),
   /** Strength of both layers: 0 where the tier cannot pay for them. */
   on: uniform(1),
-};
+});
 
 const hash3 = (p: N): N => {
   const q = fract((p as N).mul(vec3(0.1031, 0.103, 0.0973))) as N;

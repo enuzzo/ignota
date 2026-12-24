@@ -3,13 +3,14 @@ import { animateUmbra } from './umbra';
 import { dressUmbra, dressVeiled, umbraMaterial } from './umbraSkin';
 import { Box3, BufferAttribute, type BufferGeometry, Group, InstancedBufferAttribute, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, Mesh, type Material, Vector3 } from 'three/webgpu';
 import { abyssal, planOf, planPlace, type Genome, type PlanKind } from '../genome/genome';
-import { buildGarden, FLORA_FAMILIES } from '../flora/garden';
+import { raiseGarden, FLORA_FAMILIES } from '../flora/garden';
+import { stopwatch, whole, type Slices } from '../slices';
 import { drawWaves, setWaves, type Wave } from '../motion/field';
 import type { ArmsSpec } from '../motion/arms';
 import type { BellSpec } from '../motion/bell';
 import { carry, wearRig, type Rigging } from '../motion/rig';
 import { setMotion, sway } from '../motion/sway';
-import { creatureKey, dressBody } from './coat';
+import { creatureKey, growCoat } from './coat';
 import { ELEMENTS, elementGeometry, type ElementKind } from './elements';
 import type { Element } from './fit';
 import { farSheetsFirst, frillGeometry } from './frill';
@@ -19,8 +20,8 @@ import { fishMaterial, bodyMaterial, clearFrost, coatMaterial, frillMaterial, se
 import { setDetail, setMicroPattern } from './micro';
 import { OcclusionField, type Capsule } from './occlusion';
 import { buildPalette, type Palette } from './palette';
-import { skyPast, tissueMesh } from './anatomy';
-import { bodyMesh, type Body } from './parts';
+import { meshTissue, skyPast } from './anatomy';
+import { meshBody, type Body } from './parts';
 import { retire } from '../render/keep';
 import { castSolid } from '../render/solid';
 import { setTissue, tissueMaterial } from './tissue';
@@ -74,6 +75,8 @@ export interface Creature {
   work(budgetMs: number): void;
   /** Radius of the sphere that holds it, world units. */
   reach: number;
+  /** Plants and what walks on land: the first moment on the screen, whenever it was built. */
+  wake?(): void;
   /** Mean length of the coat's elements, world units (sets how the water moves them). */
   meanLength: number;
   /** Time spent building it on the main thread, ms, and per stage of the coat. */
@@ -158,7 +161,13 @@ function capsuleOf(e: Element): Capsule {
   };
 }
 
-export function buildCreature(genome: Genome): Creature {
+export const buildCreature = (genome: Genome): Creature => whole(raiseCreature(genome));
+
+/**
+ * Builds a creature in slices, for the one that is made ready while another is on the screen. Building writes the
+ * uniforms that all creatures share: whoever pauses here puts the other's back meanwhile (creature/wardrobe.ts).
+ */
+export function* raiseCreature(genome: Genome): Slices<Creature> {
   // Alien flora is a garden of plants, not a body with a coat (flora/garden.ts).
   if (planOf(genome) === 'flora') {
     // No bell, coil or organ beat of a marine plan may linger on the plants.
@@ -166,12 +175,13 @@ export function buildCreature(genome: Genome): Creature {
     setGlow();
     const { grain, speck, warp } = genome.pattern;
     setMicroPattern(grain, speck, warp, false);
-    return buildGarden(genome, FLORA_FAMILIES[Math.min(Math.floor(planPlace(genome.plan, genome.habitat) * FLORA_FAMILIES.length), FLORA_FAMILIES.length - 1)]);
+    return yield* raiseGarden(genome, FLORA_FAMILIES[Math.min(Math.floor(planPlace(genome.plan, genome.habitat) * FLORA_FAMILIES.length), FLORA_FAMILIES.length - 1)]);
   }
-  const started = performance.now();
+  const watch = stopwatch();
   materials ??= { body: bodyMaterial(), coat: coatMaterial(), frill: frillMaterial() };
   const key = creatureKey(genome);
   const plan = buildPlan(genome, key);
+  yield* watch.pause();
   const palette = buildPalette(genome.palette, abyssal(genome) || plan.abyss === true, plan.livery === 'leopard');
   const fish = plan.family === 'pisces';
   if (fish) fishPalette(palette, genome);
@@ -196,15 +206,16 @@ export function buildCreature(genome: Genome): Creature {
     : isUmbra ? (materials.umbra ??= umbraMaterial())
     : plan.family === 'curler' ? (materials.curler ??= bodyMaterial('curler'))
     : materials.body;
-  const geometry = plan.tissue ? tissueMesh(plan.body, !!plan.rig) : bodyMesh(plan.body);
+  const geometry = yield* watch.over(plan.tissue ? meshTissue(plan.body, !!plan.rig) : meshBody(plan.body));
   if (fish) closeFish(geometry, plan.body.parts[0]);
+  yield* watch.pause();
   const body = new Mesh(geometry, skin);
   body.frustumCulled = false;
   castSolid(body);
   body.receiveShadow = true;
   space.add(body);
 
-  const coat = dressBody(plan, genome, key);
+  const coat = yield* watch.over(growCoat(plan, genome, key));
   // The eyes of an animal with joints go where its bones take them, not with the stroke.
   if (plan.rig?.way === 1) for (const e of coat.elements) e.look[3] = 0;
   const shapes = new Map<string, Element[]>();
@@ -214,8 +225,13 @@ export function buildCreature(genome: Genome): Creature {
     if (!list) shapes.set(id, (list = []));
     list.push(e);
   }
-  const meshes: Mesh[] = [...shapes.values()].map((list) => coatMesh(list[0].kind, list[0].variant, list));
-  for (const mesh of meshes) space.add(mesh);
+  const meshes: Mesh[] = [];
+  for (const list of shapes.values()) {
+    const mesh = coatMesh(list[0].kind, list[0].variant, list);
+    meshes.push(mesh);
+    space.add(mesh);
+    yield* watch.pause();
+  }
   let frill: Mesh<BufferGeometry, Material> | null = null, frillDepth: Mesh | null = null;
   if (plan.frills.length > 0) {
     frill = new Mesh(frillGeometry(plan.frills), curled ? (materials.crest ??= frillMaterial('curler')) : materials.frill);
@@ -228,6 +244,7 @@ export function buildCreature(genome: Genome): Creature {
     frillDepth.frustumCulled = false;
     frillDepth.renderOrder = 1;
     space.add(frillDepth);
+    yield* watch.pause();
   }
 
   // The real volume at rest: body, organ tips, frills with their swing. The creature turns
@@ -300,7 +317,7 @@ export function buildCreature(genome: Genome): Creature {
     new Vector3().fromArray(e.root).addScaledVector(new Vector3().fromArray(e.axis), e.length * 0.55).sub(middle));
   let bakedMs = 0;
   let done = false;
-  const buildMs = performance.now() - started;
+  const buildMs = watch.read();
 
   return {
     genome,

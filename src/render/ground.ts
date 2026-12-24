@@ -1,5 +1,6 @@
 import { BufferAttribute, Mesh, MeshPhysicalNodeMaterial, PlaneGeometry } from 'three/webgpu';
 import { attribute, cameraViewMatrix, float, mix, mx_fractal_noise_float, normalize, normalWorldGeometry, positionLocal, positionWorld, smoothstep, vec3, vec4 } from 'three/tsl';
+import { SLICE, type Slices } from '../slices';
 import type { N } from '../tsl';
 import { mossZone, soil, zoned } from './soil';
 import { retire } from './keep';
@@ -97,7 +98,7 @@ export interface Ground {
  * patch under the subject is the densest part of the grid: rows are spaced closer near the
  * middle.
  */
-export function buildGround(surface: Surface, radius: number, key: number, reliefScale = 1): Ground {
+export function* raiseGround(surface: Surface, radius: number, key: number, reliefScale = 1): Slices<Ground> {
   const { floor } = LOOKS[surface];
   // The desert floor carries clods a few hundredths across: a finer grid, packed harder to the middle.
   const rows = surface === 'crust' ? 360 : 220;
@@ -108,6 +109,7 @@ export function buildGround(surface: Surface, radius: number, key: number, relie
   // The cushions grow where the carpet put them.
   const grown = new Float32Array(pos.count);
   for (let i = 0; i < pos.count; i++) {
+    if (i % SLICE === SLICE - 1) yield;
     // Pull the grid towards the middle (x |x|^0.6 style warp keeps the edge where it was).
     const u = pos.getX(i) / radius, v = pos.getZ(i) / radius;
     const wu = Math.sign(u) * Math.pow(Math.abs(u), warp), wv = Math.sign(v) * Math.pow(Math.abs(v), warp);
@@ -122,6 +124,7 @@ export function buildGround(surface: Surface, radius: number, key: number, relie
     pos.setXYZ(i, x, y, z);
   }
   geometry.setAttribute('grown', new BufferAttribute(grown, 1));
+  yield;
   geometry.computeVertexNormals();
 
   const mesh = new Mesh(geometry, (materials[floor] ??= groundMaterial(floor)));

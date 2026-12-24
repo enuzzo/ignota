@@ -13,6 +13,7 @@ import { drift, filmAt, frosted, layered, look, pixel } from './material';
 import { bend, crest, hollow, pool, relief, slopeToView } from './micro';
 import type { Palette } from './palette';
 import { photophoreLight } from './photophores';
+import { shared } from './wardrobe';
 
 /**
  * Tissue: the skin of animals whose body is modelled part by part (anatomy.ts).
@@ -79,11 +80,11 @@ function sheet(data: Uint8Array<ArrayBuffer>, n: number): DataArrayTexture {
 const empty = sheet(new Uint8Array(8 * 4).fill(128).map((v, i) => (i % 4 === 3 ? 0 : v)), 1);
 const skins = texture(empty as unknown as Texture) as N;
 
-const own = {
+const own = shared({
   layer: uniform(0), hardLayer: uniform(0), scale: uniform(0.7), hardScale: uniform(0.7),
   relief: uniform(1), hardRelief: uniform(1), stain: uniform(0.5), print: uniform(0.6), clear: uniform(0), nacre: uniform(0),
   rate: uniform(0.9), turns: uniform(2), suture: uniform(new Vector3()), canals: uniform(new Vector4()),
-};
+});
 
 let asked = false;
 /** One file for all the skins, fetched with the first animal that wears one: relief above, pigment below. */

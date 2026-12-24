@@ -2,6 +2,7 @@ import { Color, Vector3, Vector4 } from 'three/webgpu';
 import { Fn, If, abs, cos, dot, float, floor, fract, length, max, min, mix, mx_noise_float, sin, smoothstep, step, uniform, vec3, vec4 } from 'three/tsl';
 import { TRIM_FORMS, liveryKind, trimKind, type LiveryKind, type PatternGene, type TrimKind } from '../genome/genome';
 import type { N } from '../tsl';
+import { shared } from './wardrobe';
 
 /**
  * Liveries after real marine animals (docs/LIVERIES.md): rimmed mantles, broken lines,
@@ -17,7 +18,7 @@ import type { N } from '../tsl';
  * density breathe along it, and a faint deep layer under the sharp one reads as colour seen
  * through living tissue. Thin tissue at a margin carries less of it.
  */
-export const livery = {
+export const livery = shared({
   /** Family index (LIVERY_ORDER). */
   kind: uniform(0),
   /** (scale of the pattern space, irregularity 0..1, lines round a part, contrast). */
@@ -30,7 +31,7 @@ export const livery = {
   trim: uniform(new Vector4()),
   pale: uniform(new Color()),
   deep: uniform(new Color()),
-};
+});
 
 const LIVERY_ORDER: LiveryKind[] = ['rimmed', 'lined', 'maze', 'chromatophore', 'mottle', 'glass', 'leopard'];
 const TRIM_ORDER: TrimKind[] = ['tipped', 'subapical', 'banded', 'clear'];

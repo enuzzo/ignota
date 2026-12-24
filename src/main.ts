@@ -23,10 +23,11 @@ import { cutout, sheet } from './render/cutout';
 import { pulseAt } from './motion/bell';
 import { survey } from './render/survey';
 import { etch } from './ui/etch';
-import { SURFACES } from './render/ground';
+import { layBed, plotOf } from './render/plot';
+import { whole } from './slices';
 import { LAND_TURN } from './render/terrain';
-import { enterLand, holdCard, land, LAND_VIEW, layMoss, leaveLand, refreshLand, setMossShare, updateLand } from './render/landStage';
-import { colonyStage, gardenStage } from './flora/garden';
+import { enterLand, holdCard, land, LAND_VIEW, leaveLand, refreshLand, setMossShare, updateLand } from './render/landStage';
+import { gardenStage } from './flora/garden';
 import { initUi, setSpecimen, showLens, showReticle, type Specimen } from './ui/ui';
 import { underLens, underScope } from './ui/observation';
 import { composePlate } from './ui/plate';
@@ -184,6 +185,7 @@ function showMacro(genome: Genome) {
   // The touch was given to the one before: this one has not been frightened by anybody.
   sway.tap.value.set(99, 0, 99, 0);
   creature = buildCreature(genome);
+  creature.wake?.();
   pupil = new Pupil();
   sway.foldedIris.value = creature.family === 'umbra' ? 1 : 0;
   behaviour = new Behaviour(genome, creature.waves, creature);
@@ -239,37 +241,19 @@ function stageHabitat(genome: Genome) {
   }
   behaviour.quaternion.setFromAxisAngle(new Vector3(0, 1, 0), LAND_TURN);
   restPose.copy(behaviour.quaternion);
-  let lowest = Infinity;
-  for (const p of creature.outline) lowest = Math.min(lowest, p.y);
-  soil = lowest;
-  const named = (SURFACES as readonly string[]).indexOf(query.get('suolo') ?? '');
-  // A garden chooses its ground and light by family (flora/garden.ts gardenStage), a Sporifera its hour and weather.
-  const colony = creature.plan === 'sporangia' ? colonyStage(genome) : null;
-  const garden = creature.plan === 'flora' ? gardenStage : null;
-  if (garden?.surface === 'crust') {
+  const plot = plotOf(creature, genome);
+  soil = plot.lowest;
+  if (creature.plan === 'flora' && gardenStage.surface === 'crust') {
     lift = innerWidth < innerHeight ? 0.33 * innerWidth / innerHeight : 0.3;
     anchor.x = -0.02;
   }
-  const own = garden ? (SURFACES as readonly string[]).indexOf(garden.surface) : -1;
-  const moss = (SURFACES as readonly string[]).indexOf('moss');
-  const surfaceUnit = named >= 0 ? (named + 0.5) / SURFACES.length : own >= 0 ? (own + 0.5) / SURFACES.length : (moss + 0.5) / SURFACES.length;
-  // Animals stand in the one moss of the land (render/moss.ts); the bed under it keeps a trace of its relief.
-  enterLand(creature.palette, creature.reach, lowest, surfaceUnit, genome.seeds[0], shadow, garden?.rig ?? colony?.rig, garden ? {
-    view: garden.view, backdrop: garden.backdrop, relief: garden.relief, detail: garden.detail,
-    sink: garden.sink, surface: named >= 0 ? undefined : garden.surface,
-    light: garden.light, soil: garden.soil, foliage: garden.foliage,
-  } : { ...colony, relief: 0.05, detail: 0.05, sink: creature.reach * 0.004 });
-  if (!garden) {
-    let foot = 0;
-    for (const p of creature.outline) if (p.y < lowest + creature.reach * 0.06) foot = Math.max(foot, Math.hypot(p.x, p.z));
-    layMoss(genome.seeds[0], creature.reach, Math.max(foot, creature.reach * 0.1), lowest);
-  }
+  enterLand(creature.palette, plot, whole(layBed(plot)), shadow);
   // Air, not water: a few specks of dust and pollen, hardly moving.
   moteField.setCount(6 + 30 * genome.habitat.air);
   moteField.uniforms.level.value = 0.25;
   controls.maxPolarAngle = Math.PI / 2 - 0.08;
   // A garden may ask for its own camera height (the desert maw is shot from the ground).
-  const view = garden?.view ?? colony?.view ?? LAND_VIEW;
+  const view = plot.view ?? LAND_VIEW;
   front = Math.atan2(view.x, view.z);
   camera.position.copy(controls.target).add(view);
   // Each land subject is framed afresh: a zoom the last one's nearest distance clamped (a small desert

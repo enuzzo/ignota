@@ -2,9 +2,10 @@ import { Color, Vector3 } from 'three/webgpu';
 import { lensUniforms } from './lens';
 import { Fn, distance, dot, fog, normalWorld, positionWorld, rangeFogFactor, saturate, smoothstep, uniform } from 'three/tsl';
 import type { Palette } from '../creature/palette';
-import { growMoss, type Moss } from './moss';
-import { buildGround, SURFACES, type Ground, type Surface } from './ground';
-import { setSoilLook, type SoilColours } from './soil';
+import type { Moss } from './moss';
+import type { Ground, Surface } from './ground';
+import type { Bed, Plot } from './plot';
+import { setSoilLook } from './soil';
 import { LAND_RIGS, aimLandBackdrop, exposeLandBackdrop, landBackdropNode, setLandBackdrop, type LandRig } from './land';
 import { fill, fitShadow, key, renderer, rim, scene, setHabitat, setStudio } from './stage';
 import { spreadCanopy } from './canopy';
@@ -89,57 +90,61 @@ export function refreshLand() {
   spreadCanopy(r.leaves ?? 0, r.keyFrom, reach * 4.5);
 }
 
-/**
- * Puts the set on land for a creature of radius `radius` whose lowest point at rest is at
- * `lowest` (group space, upright). `surfaceUnit` picks the ground; `key` seeds its relief.
- */
-export function enterLand(palette: Palette, radius: number, lowest: number, surfaceUnit: number, seed: number, shadowSize: number, rigFor?: keyof typeof LAND_RIGS, own?: { view?: Vector3; backdrop?: Partial<LandRig>; relief?: number; detail?: number; sink?: number; surface?: Surface; light?: Partial<LandRig>; soil?: Partial<SoilColours>; foliage?: [string, string, string, string] }): Surface {
+/** The land's far world and its haze: made once, so that they can be asked for before the first visit. */
+export const landAir = () => (air ??= { backdrop: landBackdropNode(), haze: (fog as N)(landBackdropNode(5), (rangeFogFactor as N)(fogRange.near, fogRange.far)) });
+
+const lampsOf = (plot: Plot): LandRig => ({ ...LAND_RIGS[forced ?? plot.rig ?? 'B'], ...plot.light });
+const isDry = (surface: Surface) => surface === 'crust' || surface === 'sand';
+
+const isNight = (plot: Plot) => { const name = forced ?? plot.rig; return name === 'N' || name === 'C'; };
+
+const hangFar = (plot: Plot) => setLandBackdrop({ ...lampsOf(plot), ...plot.backdrop }, isDry(plot.surface), isNight(plot), plot.view ?? LAND_VIEW, plot.seed, plot.foliage);
+
+/** Puts the set on land for the creature that stands on this plot, on the bed laid for it (render/plot.ts). */
+export function enterLand(palette: Palette, plot: Plot, bed: Bed, shadowSize: number) {
   if (savedKeyColour === null) savedKeyColour = key.color.getHex();
-  dropMoss();
+  clearBed();
   card.light.value.setScalar(0);
   // A subject may ask for its own light (glowing flora at night, desert maws in low sun).
-  rigName = forced ?? rigFor ?? 'B';
-  ownLight = own?.light;
-  reach = radius;
-  lensUniforms.inverseLandRadius.value = 1 / Math.max(.01, radius);
+  rigName = forced ?? plot.rig ?? 'B';
+  ownLight = plot.light;
+  reach = plot.reach;
+  lensUniforms.inverseLandRadius.value = 1 / Math.max(.01, reach);
   const r = rig();
-  air ??= { backdrop: landBackdropNode(), haze: (fog as N)(landBackdropNode(5), (rangeFogFactor as N)(fogRange.near, fogRange.far)) };
   setStudio({ ...palette, night: false });
   setHabitat('terrestrial', {
     rig: { keyFrom: r.keyFrom, keyDistance: r.keyDistance, keySize: r.keySize, keyLight: r.keyLight, backFrom: r.backFrom, backLight: r.backLight, environment: r.environment, keySoft: 1.4, backSoft: 1.2, keyAngle: 1.15 },
-    backdrop: air.backdrop,
+    backdrop: landAir().backdrop,
     // Room on the ground for the long shadow of a low sun.
     cover: 2.1,
   });
   key.color.set(r.keyColour);
-  fitShadow(radius, shadowSize);
-  const surface = own?.surface ?? SURFACES[Math.min(Math.floor(surfaceUnit * SURFACES.length), SURFACES.length - 1)];
-  const dry = surface === 'crust' || surface === 'sand';
-  const night = rigName === 'N' || rigName === 'C';
-  setLandBackdrop({ ...r, ...own?.backdrop }, dry, night, own?.view ?? LAND_VIEW, seed, own?.foliage);
-  scene.fogNode = air.haze;
+  fitShadow(reach, shadowSize);
+  const dry = isDry(plot.surface);
+  hangFar(plot);
+  scene.fogNode = landAir().haze;
 
   // The ground cover's look follows the floor: dry desert on crust and sand, forest moss elsewhere.
-  setSoilLook(dry ? 'desert' : 'moss', own?.soil);
-  // A subject with its own ground cover sets the bed just under its feet (`sink`, world units).
-  bed = () => {
-    if (ground) { scene.remove(ground.mesh); ground.dispose(); }
-    ground = buildGround(surface, radius * 7, seed, own?.relief ?? 1);
-    ground.mesh.position.y = own?.sink !== undefined ? lowest - own.sink : lowest + radius * 0.02;
-    scene.add(ground.mesh);
-  };
-  bed();
-  newShelter(radius, lowest);
+  setSoilLook(dry ? 'desert' : 'moss', plot.soil);
+  ({ ground, moss } = bed);
+  scene.add(ground.mesh);
+  newShelter(reach, plot.lowest);
   refreshLand();
-  return surface;
+  if (!moss) return;
+  moss.setShare(mossShare);
+  scene.add(moss.group);
+}
+
+function clearBed() {
+  if (moss) { scene.remove(moss.group); moss.dispose(); moss = null; }
+  if (ground) { scene.remove(ground.mesh); ground.dispose(); ground = null; }
 }
 
 /** Back to water: the studio puts its own rig and backdrop back. */
 export function leaveLand(palette: Palette, radius: number, shadowSize: number) {
   card.light.value.setScalar(0);
-  dropMoss();
+  clearBed();
   lensUniforms.inverseLandRadius.value = 0;
-  if (ground) { scene.remove(ground.mesh); ground.dispose(); ground = null; }
   key.shadow.normalBias = 0.1;
   rim.shadow.normalBias = 0.04;
   softShadowFilter.setLeaf(0);
@@ -168,29 +173,6 @@ function hueOf(c: Color, level: number) {
   const l = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
   if (l < 1e-4) return c.setScalar(level);
   return c.multiplyScalar(0.67 / l).addScalar(0.33).multiplyScalar(level);
-}
-
-let bed = () => {};
-
-function dropMoss() {
-  if (!moss) return;
-  scene.remove(moss.group);
-  moss.dispose();
-  moss = null;
-}
-
-/**
- * Lays the moss cushion (moss.ts) on the ground under a subject that brings no ground cover of
- * its own: its foot spans `footRadius`, its lowest point sits at `lowest`, `scale` its reach.
- */
-export function layMoss(seed: number, scale: number, footRadius: number, lowest: number) {
-  dropMoss();
-  moss = growMoss(seed, scale, footRadius);
-  // The bed takes the shape of the cushions just grown.
-  bed();
-  moss.group.position.y = lowest;
-  moss.setShare(mossShare);
-  scene.add(moss.group);
 }
 
 /** The quality tier's share of the moss's shoots, stones and drops. */

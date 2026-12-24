@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry, Vector3 } from 'three/webgpu';
 import type { Den } from '../motion/den';
+import { SLICE, whole, type Slices } from '../slices';
 
 /** Length of (x, y, z): Math.hypot is several times slower in V8, and this is a hot path. */
 export function hyp(x: number, y: number, z = 0): number {
@@ -519,7 +520,9 @@ export class Body {
  * the flesh contracts towards), `along` (place along the creature, angle round the part),
  * `part` (freedom, thickness), `aux` (see Part.aux).
  */
-export function bodyMesh(body: Body): BufferGeometry {
+export const bodyMesh = (body: Body): BufferGeometry => whole(meshBody(body));
+
+export function* meshBody(body: Body): Slices<BufferGeometry> {
   let count = 0, indices = 0;
   for (const p of body.parts) { count += (p.rows + 1) * (p.sides + 1); indices += p.rows * p.sides * 6; }
   const position = new Float32Array(count * 3), normal = new Float32Array(count * 3), centre = new Float32Array(count * 3);
@@ -527,29 +530,32 @@ export function bodyMesh(body: Body): BufferGeometry {
   const index = new Uint32Array(indices);
   const s = newSample();
   const extra = [0, 0, 0, 0];
-  let v = 0, w = 0;
-  body.parts.forEach((p, pi) => {
+  let v = 0, w = 0, rested = 0;
+  for (const [pi, p] of body.parts.entries()) {
     const base = v;
     for (let i = 0; i <= p.rows; i++) {
+      if (v - rested > SLICE) { yield; rested = v; }
       const u = p.rowU ? p.rowU(i, p.rows) : i / p.rows;
       for (let j = 0; j <= p.sides; j++) {
         const around = (j / p.sides) * TAU;
         body.sample(pi, u, around, s);
-        position.set([s.px, s.py, s.pz], v * 3);
-        normal.set([s.nx, s.ny, s.nz], v * 3);
-        centre.set([s.cx, s.cy, s.cz], v * 3);
-        along.set([s.g, p.longitude?.(around) ?? around], v * 2);
-        part.set([s.f, s.r], v * 2);
+        // Written one by one: a short array for each vertex cost more than the vertex.
+        const a = v * 3, b = v * 2;
+        position[a] = s.px; position[a + 1] = s.py; position[a + 2] = s.pz;
+        normal[a] = s.nx; normal[a + 1] = s.ny; normal[a + 2] = s.nz;
+        centre[a] = s.cx; centre[a + 1] = s.cy; centre[a + 2] = s.cz;
+        along[b] = s.g; along[b + 1] = p.longitude?.(around) ?? around;
+        part[b] = s.f; part[b + 1] = s.r;
         if (p.aux) { p.aux(u, around, extra); aux.set(extra, v * 4); }
         v++;
       }
     }
     for (let i = 0; i < p.rows; i++) for (let j = 0; j < p.sides; j++) {
       const a = base + i * (p.sides + 1) + j, b = a + p.sides + 1;
-      index.set([a, a + 1, b, a + 1, b + 1, b], w);
-      w += 6;
+      index[w++] = a; index[w++] = a + 1; index[w++] = b;
+      index[w++] = a + 1; index[w++] = b + 1; index[w++] = b;
     }
-  });
+  }
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(position, 3));
   geometry.setAttribute('normal', new BufferAttribute(normal, 3));

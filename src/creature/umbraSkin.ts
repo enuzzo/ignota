@@ -10,6 +10,7 @@ import { filmAt, flesh, frosted, seeThrough, skin } from './material';
 import { micro, relief } from './micro';
 import { oklch, type Palette } from './palette';
 import { photophoreLight } from './photophores';
+import { shared } from './wardrobe';
 
 /**
  * The skin of the night arms. Three layers, as in living cephalopods: a glassy ground, pigment
@@ -17,13 +18,13 @@ import { photophoreLight } from './photophores';
  * arm tips, and light organs. Pigment and organs lie in rest coordinates, so they never slide on
  * the moving flesh; a touch is felt in posed coordinates, so its ring spreads from the finger.
  */
-const hue = {
+const hue = shared({
   deep: uniform(new Color()), pale: uniform(new Color()), warm: uniform(new Color()), cold: uniform(new Color()), light: uniform(new Color()),
   /** Size of a pigment sac's cell and of the whole animal, world units. */
   cell: uniform(0.05), size: uniform(4),
   /** Contrast of the travelling clouds, bars across the arms, clarity of the mantle, suckers down the arms. */
   cloud: uniform(1), bars: uniform(0), glass: uniform(0), suckers: uniform(24), web: uniform(1),
-};
+});
 
 type Tone = [light: number, chroma: number, hue: number];
 /** Ground, pale tissue, two pigments and the colour of the light organs, per anatomy. */

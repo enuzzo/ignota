@@ -4,6 +4,7 @@ import { soilMaterials } from '../render/soil';
 import { crustRelief, cushion, cushionRise, cushions, hollowRim } from '../render/terrain';
 import { floraMaterials } from './materials';
 import { filament, smoothTube } from './shapes';
+import { SLICE, type Slices } from '../slices';
 
 /**
  * The ground a garden grows in (owner, 2026-12-11: "a mantle of moss like fine micro grass,
@@ -175,7 +176,7 @@ function hash2(x: number, y: number, k: number): number {
  * The carpet round a garden and the collars round each stem's foot. Returns instanced parts
  * (thin) and a still mesh of disturbed soil.
  */
-export function buildCarpet(rand: Rand, o: CarpetOptions, roots: Root[], laid?: Laid): { parts: CarpetPart[]; soil: Mesh | null } {
+export function* layCarpet(rand: Rand, o: CarpetOptions, roots: Root[], laid?: Laid): Slices<{ parts: CarpetPart[]; soil: Mesh | null }> {
   const mats = soilMaterials();
   const fm = floraMaterials();
   const parts: CarpetPart[] = [];
@@ -206,6 +207,7 @@ export function buildCarpet(rand: Rand, o: CarpetOptions, roots: Root[], laid?: 
   };
   const shots: { at: Vector3; h: number; lean: Vector3; yaw: number }[] = [];
   for (let i = 0; i < o.shoots; i++) {
+    if (i % SLICE === SLICE - 1) yield;
     const a = rand(i, 201) * TAU, r = o.reach * rand(i, 202) ** 0.85;
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
     const c = cushion(x, z);
@@ -215,6 +217,7 @@ export function buildCarpet(rand: Rand, o: CarpetOptions, roots: Root[], laid?: 
       const rim = pressed(x, z);
     shots.push({ at: new Vector3(x, rise(x, z) - 0.004, z), h: o.height * rim * (0.64 + 0.76 * Math.max(c, o.hummock ? rise(x, z) / o.hummock : 0)) * (0.8 + 0.4 * rand(i, 204)), lean: new Vector3(rand(i, 205) - 0.5, 0, rand(i, 206) - 0.5).multiplyScalar(0.5), yaw: rand(i, 207) * TAU });
   }
+  yield;
   if (laid?.tufts.length) {
     const tufts = laid.tufts, geometry = clumpGeometry();
     geometry.setAttribute('shootRank', new InstancedBufferAttribute(Float32Array.from(tufts, (_, i) => i), 1));
@@ -264,8 +267,10 @@ export function buildCarpet(rand: Rand, o: CarpetOptions, roots: Root[], laid?: 
       mesh.userData.fullCount = Math.ceil((shots.length-bin%3)/3);
       parts.push({mesh, thin:true});
     });
+    yield;
     parts.push(...outerMoss(rand, o, mats.shoot, laid));
   }
+  yield;
 
   // Stones and grit. Stones half sunk, of every size (many small, few large), more of them round
   // the feet; on a dry floor (stoneSize above 1) they are angular, broken rock, many more of
@@ -333,6 +338,7 @@ export function buildCarpet(rand: Rand, o: CarpetOptions, roots: Root[], laid?: 
     const x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r;
     stones.push({ at: new Vector3(x, lie(x, z) + size * 0.1, z), size, yaw: rand(i, 227) * TAU, tilt: 0 });
   }
+  yield;
   // The leading stones on the fine meshes, fragments and grit on the light ones.
   const chips = stones.length - leading;
   const stoneMat = desert ? mats.stoneDesert : mats.stone;
@@ -361,6 +367,7 @@ export function buildCarpet(rand: Rand, o: CarpetOptions, roots: Root[], laid?: 
   }
   parts.push({ mesh: shades, thin: true });
 
+  yield;
   // Litter: fragments of dead leaves curled at their edges, and bits of twig, lying in the moss or on the sand.
   const litterCount = Math.round((desert ? 0.25 : 1) * (12 + o.reach * 14));
   if (litterCount > 0) {
@@ -405,6 +412,7 @@ export function buildCarpet(rand: Rand, o: CarpetOptions, roots: Root[], laid?: 
     parts.push({ mesh: setae, thin: true }, { mesh: caps, thin: true });
   }
 
+  yield;
   // Clods of crusted silt (desert): lumpy, crumbling, the floor's own colour. A heap of them
   // round each foot (the plant pushed up through the crust, as in the owner's references), the
   // rest in a few loose clusters over the floor. (Flat polygon plates read as cut cardboard.)
@@ -470,6 +478,7 @@ export function buildCarpet(rand: Rand, o: CarpetOptions, roots: Root[], laid?: 
     parts.push({ mesh: stalks, thin: false }, { mesh: caps, thin: false });
   }
 
+  yield;
   // Disturbed soil round each foot: a low broken ring of crumbs pushed up as the stem grew.
   let soil: Mesh | null = null;
   if (roots.length > 0) {
