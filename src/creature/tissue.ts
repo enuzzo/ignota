@@ -153,6 +153,8 @@ export function tissueMaterial(clear: boolean): FleshMaterial {
   const grow = attribute('grow', 'float') as N, open = attribute('shade', 'float') as N, normal = attribute('normal', 'vec3') as N;
   const pose = (shadow: boolean) => Fn(() => {
     const moved = vec3(0).toVar() as N;
+    // Named here first: three declares it where it is first met, and a turn given inside a branch would be lost after it.
+    normalLocal.assign(normal);
     // Animals with joints: hinges, or cirri that roll and unroll on a body like any other.
     If((rig.way as N).equal(1), () => {
       const { point, normal: turned } = bonePoint(positionGeometry as N, normal, centre);
