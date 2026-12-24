@@ -245,7 +245,10 @@ async function exercise(backend, touch) {
     await menu('tanks');
     await travel('#menu .any', 'tank');
     assert.notEqual(page.url(), last);
-    for (const id of ['reef', 'mori', 'gorgonia', 'izumi']) {
+    // A tap on the tank that is open leads nowhere: when the surprise was the first of them, go the other way round.
+    const round = ['reef', 'mori', 'gorgonia', 'izumi'];
+    if (new URL(page.url()).searchParams.get('scape') === round[0]) round.reverse();
+    for (const id of round) {
       assert(!(await pick(id)).has('alien'));
       assert.equal(await page.locator('#strip .tile[aria-current]').getAttribute('data-id'), id);
       await legible('#doors', '#corner', '#strip', '#tank-name', '#feed');
