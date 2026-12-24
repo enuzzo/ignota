@@ -63,7 +63,8 @@ export async function grip(hold: Hold, creature: Creature, ground: (u: number, v
       const u0 = lerp(0.1, 0.46, (i + 0.5 * U(1, id)) / 9), a0 = ((band + 0.075 * side) / 5) * TAU;
       test.sample(u0, a0, s);
       const p = new Vector3(s.px, s.py, s.pz), a = over(p), r = Math.hypot(a.u, a.v) || 1, far = 0.12 + 0.5 * U(2, id) * (i / 9 + 0.3), u = a.u * (1 + (far * girth) / r) + (U(3, id) - 0.5) * 0.3 * girth, v = a.v * (1 + (far * girth) / r) + (U(4, id) - 0.5) * 0.3 * girth, h = top(u, v), long = Math.hypot(u - a.u, h - a.h, v - a.v);
-      if (long > 1.15 * girth || long < 0.06 * girth || h > a.h) continue;
+      // One that clings flat has them under its skirt: none is seen reaching out into the water.
+      if (long > (family === 'urchin shingle' ? 0.3 : 1.15) * girth || long < 0.06 * girth || h > a.h) continue;
       const to = into(u, h + 0.004 * order.s, v);
       feet.push(born({ host: test, u: u0, a: a0 }, 0.017 * girth * (0.8 + 0.4 * U(5, id)), (o, m) => [o.clone().lerp(to, 0.45).addScaledVector(m, 0.28 * long), to], { phase: id }));
     }

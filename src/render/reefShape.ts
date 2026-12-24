@@ -105,7 +105,7 @@ function pebbles(x: number, y: number, k: number, size: number, chance: number, 
     // Between an egg and a brick, tipped a little.
     const q = (Math.abs(px) ** 2.6 + Math.abs(py) ** 2.6) * lump;
     if (q >= 1) continue;
-    const h = size * r * (flat * (0.6 + 0.8 * id) * (1 - q) ** 0.62 * ease(0, Math.min(6.5 * gap / (size * r), 1), 1 - q) / Math.sqrt(l) + 0.35 * (dice(ci, cj, 8, k) - 0.5) * px - 0.26);
+    const h = size * r * (flat * (0.6 + 0.8 * id) * (1 - q) ** 0.62 * ease(0, Math.min(11 * gap / (size * r), 1), 1 - q) / Math.sqrt(l) + 0.35 * (dice(ci, cj, 8, k) - 0.5) * px - 0.26);
     if (h > pebble.h) { pebble.h = h; pebble.id = id; pebble.long = l; }
   }
 }

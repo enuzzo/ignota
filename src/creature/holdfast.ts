@@ -30,7 +30,7 @@ const LIVES: Record<string, Life> = {
   'serpulid tree': stone, 'serpulid fan': stone, 'serpulid twist': stone, 'serpulid stopper': stone, 'serpulid snail': stone, 'serpulid lace': stone,
   'basket gorgon': stone, 'basket barnacle': stone, 'basket net': stone, 'basket squirt': stone,
   'basket glass': { on: ['sand'], drape: 0.06 },
-  'frond pen': { on: ['sand'], drape: 0.09 }, 'frond harp': { on: ['sand'], drape: 0.06 },
+  'frond pen': { on: ['sand'], drape: 0.09 }, 'frond harp': { on: ['sand'], drape: 0.1 },
   'frond soft': { on: ['crest', 'rubble', 'wall'] }, 'frond fan': { on: ['wall', 'crest', 'wall'] },
   'frond plume': { on: ['crest', 'wall', 'rubble'] }, 'frond wire': { on: ['wall', 'crest'] },
   'knot serpent': { on: ['crest', 'wall'] },
@@ -113,7 +113,7 @@ export function settle(genome: Genome, creature: Creature): Hold | null {
   else pose = stand(axis, out, V(0, 0, 1), V(Math.sin(0.5), 0, Math.cos(0.5)));
 
   // ----- the plane, in creature space -----
-  const x = new Vector3(), z = new Vector3(), across = V(1, 0, 0).applyQuaternion(pose.clone().invert());
+  const back = pose.clone().invert(), x = new Vector3(), z = new Vector3(), across = V(1, 0, 0).applyQuaternion(back);
   x.copy(across).addScaledVector(axis, -across.dot(axis)).normalize(); z.crossVectors(x, axis);
   const heights: number[] = [], feet: number[] = [];
   let half = 0;
@@ -157,11 +157,19 @@ export function settle(genome: Genome, creature: Creature): Hold | null {
     const h = p.dot(axis) - seat;
     if (!owns || h > 0.06 * s) kept.push(q.clone().add(middle));
   }
+  // The outline is a sample and may miss the tip of a blade: the farthest points across the picture are kept too.
+  const ways = Array.from({ length: 8 }, (_, i) => V(Math.cos(i * 0.785), Math.sin(i * 0.785), 0).applyQuaternion(back)), most = ways.map(() => -Infinity), tip = ways.map(() => -1);
+  for (const { from, to, stone } of runs) if (!stone) for (let i = from; i < to; i += 9) {
+    const o = i * stride, a = data[o], b = data[o + 1], c = data[o + 2];
+    if ((a - at.x) * axis.x + (b - at.y) * axis.y + (c - at.z) * axis.z < 0) continue;
+    for (let k = 0; k < 8; k++) { const w = ways[k], d = a * w.x + b * w.y + c * w.z; if (d > most[k]) { most[k] = d; tip[k] = o; } }
+  }
+  for (const o of tip) if (o >= 0) kept.push(V(0, 0, 0).fromArray(data, o));
   for (let i = 0; i < 8; i++) kept.push(at.clone().addScaledVector(x, Math.cos(i * 0.785) * foot * 0.7).addScaledVector(z, Math.sin(i * 0.785) * foot * 0.7).addScaledVector(axis, -0.02 * s));
   // Centred in the world, not in the animal: it does not turn any more.
   const box = { min: V(9e9, 9e9, 9e9), max: V(-9e9, -9e9, -9e9) };
   for (const q of kept) { p.copy(q).applyQuaternion(pose); box.min.min(p); box.max.max(p); }
-  const centre = box.min.clone().add(box.max).multiplyScalar(0.5).applyQuaternion(pose.clone().invert()), shift = middle.clone().sub(centre);
+  const centre = box.min.clone().add(box.max).multiplyScalar(0.5).applyQuaternion(back), shift = middle.clone().sub(centre);
   creature.space.position.copy(centre).negate();
   creature.outline.splice(0, Infinity, ...kept.map((q) => q.sub(centre)));
   creature.bounds.makeEmpty();
