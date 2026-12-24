@@ -1600,5 +1600,8 @@ becomes a crest or a rubble bed, a wall a wall, a roof an overhang.
   uniform hung up late would shift what the wardrobe has already put away. `node tools/understudy.mjs` raises the rocks
   too, and names `site` if it does not hang there.
 - The table is a file of its own, asked for while the renderer starts; the rock's files load with the first anchored animal.
+- The rock fills the frame where open water was free, so it is the dearest thing in the picture after the animal: 4 to 5 ms of
+  GPU time at the high tier (1920x1200, WebGPU, M-series Mac). Its shadow was the largest part. Most of the rock has nothing
+  between it and the lamps, so there the filter stops after its search (`MostlyLit` in `softShadow.ts`), 0.5 to 0.8 ms less.
 - The camera never goes into the rock: its height is limited by the plane of the place at each azimuth, and beside a wall
   or under a roof also how far round it may go.

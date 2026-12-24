@@ -57,6 +57,8 @@ export const fleshThick = property('float', 'fleshThick') as N;
 export const fleshFar = property('float', 'fleshFar') as N;
 /** Set by materials that read `fleshFar`. */
 export interface LetsLightThrough { deep?: boolean }
+/** Set by a wide ground, most of it in the open: where the search finds nothing in the way, it is lit and no more is asked. */
+export interface MostlyLit { open?: boolean }
 
 export const lamps = { key: lampUniforms(), back: lampUniforms() };
 
@@ -142,8 +144,8 @@ function makeFilter(lamp: Lamp, perspective: boolean, levels: number) {
     const least = max(lamp.least.div(span), float(1).div(size));
     const near = mix(least, radius, found.mul(0.5).clamp(0, 1));
 
-    const sum = float(0).toVar();
-    Loop({ start: int(0), end: lamp.taps, type: 'int', condition: '<' }, ({ i }: { i: N }) => {
+    const sum = float(0).toVar(), open = (builder?.material as MostlyLit | undefined)?.open, hidden = found.greaterThan(0);
+    Loop({ start: int(0), end: open ? select(hidden, lamp.taps, int(0)) : lamp.taps, type: 'int', condition: '<' }, ({ i }: { i: N }) => {
       const o = (vogelDiskSample as N)(i, lamp.taps, phi.add(1.9)).mul(near);
       sum.addAssign(lit(uv0.add(o), planeAt(o)));
     });
@@ -154,7 +156,7 @@ function makeFilter(lamp: Lamp, perspective: boolean, levels: number) {
       });
       fleshFar.assign(far.mul(0.25));
     }
-    return sum.div(float(lamp.taps));
+    return open ? select(hidden, sum.div(float(lamp.taps)), float(1)) : sum.div(float(lamp.taps));
   });
 }
 

@@ -10,6 +10,7 @@ import type { Creature } from '../creature/creature';
 import { heightAt, shapePlace, type Shape, type ShapeOrder } from './reefShape';
 import { paperNode } from './stage';
 import { retire } from './keep';
+import type { MostlyLit } from './softShadow';
 import { site, underwater } from './water';
 import type { Slices } from '../slices';
 
@@ -26,6 +27,7 @@ export const arrival = uniform(1);
 let material: MeshPhysicalNodeMaterial | null = null;
 function rock(): MeshPhysicalNodeMaterial {
   const m = new MeshPhysicalNodeMaterial();
+  (m as MostlyLit).open = true;
   const paint = attribute('paint', 'vec4') as N, bake = attribute('bake', 'vec4') as N;
   const p = (positionWorld as N).sub(site.foot).toVar() as N, n = normalWorldGeometry as N, px = length(fwidth(positionWorld as N)) as N;
   const silt = bake.z.clamp(0, 1) as N, sponge = bake.z.negate().clamp(0, 1) as N, tone = bake.w as N;
