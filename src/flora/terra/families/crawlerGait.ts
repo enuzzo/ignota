@@ -140,7 +140,8 @@ export function crawl(c: CrawlPlan) {
   /** The body, ring by ring. */
   const spot = vectors(RINGS + 1), ahead = vectors(RINGS + 1), rise = new Float64Array(RINGS + 1), under = new Float64Array(RINGS + 1).fill(NaN), smooth = new Float64Array(RINGS + 1);
   const waves = Math.max(-3.2, Math.min(3.2, gait.lag * n / 0.8)), sideways = gait.weave ? Math.min(gait.weave * R, 1.1 / (TAU * waves / len) ** 2) : 0;
-  const mid = (gait.fast + 1) / 2, recoil = [0, 0], dip = [0, 0];
+  const mid = (gait.fast + 1) / 2, recoil = [0, 0], kick = [0, 0], dip = [0, 0];
+  let sweep = 0;
 
   // The path of the head: the rail, with a wander across it that differs at every lap.
   const k1 = TAU / (rail.length * 0.437), k2 = TAU / (rail.length * 0.271), stray = STRAY * R;
@@ -420,15 +421,19 @@ export function crawl(c: CrawlPlan) {
 
   /** Feelers: each sweeps its own cone, comes down to touch what lies ahead, and starts back from it. */
   function feelers(time: number, dt: number) {
+    // The rhythm wanders, so the phase is gathered: time by a changing rate would run wild on a page left open.
+    sweep += dt * (0.9 + 0.25 * Math.sin(time * 0.17 + salt));
     onBody(0.03, c.brow.x, c.brow.y, 0, focus);
     const T = ahead[0], flat = out.crossVectors(T, UP).normalize();
     p.copy(T).setY(0).normalize();
     for (let e = 0; e < 2; e++) {
-      const sg = e ? 1 : -1, base = feelBase + e * (FEELER + 1), w = time * (0.9 + 0.25 * Math.sin(time * 0.17 + salt)) + e * 2.1 + salt;
+      const sg = e ? 1 : -1, base = feelBase + e * (FEELER + 1), w = sweep + e * 2.1 + salt;
       const reach = c.feel * (1 - (jointed ? 0 : 0.45 * draw + 0.12 * recoil[e])), link = reach / FEELER;
       // Now one, now the other goes down to feel the way.
       dip[e] += (clamp01(1.6 * Math.sin(w * 1.15) - 0.25) * (1 - draw) - dip[e]) * Math.min(1, dt * 7);
-      recoil[e] *= Math.exp(-dt / 0.3);
+      // It starts back in a few hundredths of a second, not in one frame.
+      kick[e] *= Math.exp(-dt / 0.3);
+      recoil[e] += (kick[e] - recoil[e]) * (1 - Math.exp(-dt / 0.05));
       let yaw = sg * (0.42 + 0.2 * Math.sin(w * 0.8) + (jointed ? 0.9 : 0.3) * draw), pitch = lerp(0.3 + 0.16 * Math.sin(w * 1.3), -0.5, dip[e]) + 0.55 * recoil[e] + 0.15 * search - 0.2 * draw, touched = false;
       onBody(0.03, c.brow.x, c.brow.y, sg * c.brow.z, foot);
       for (let k = 0; k <= FEELER; k++) {
@@ -448,7 +453,7 @@ export function crawl(c: CrawlPlan) {
         foot.addScaledVector(x, link);
         yaw += sg * 0.1 + 0.14 * Math.sin(w * 1.3 - k * 0.8); pitch += -0.1 + 0.14 * Math.sin(w * 1.7 - k * 0.9) + 0.1 * dip[e];
       }
-      if (touched && dip[e] > 0.6 && recoil[e] < 0.12) recoil[e] = 1;
+      if (touched && dip[e] > 0.6 && kick[e] < 0.12) kick[e] = 1;
     }
   }
 
