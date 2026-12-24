@@ -1,3 +1,4 @@
+import { italian as chosen } from '../ui/tongue';
 import './atlas.css';
 import { built, reveal } from '../ui/genesis';
 import { travel } from '../ui/travel';
@@ -25,7 +26,7 @@ export function library(url: URL, start: Page, show?: (plate?: Plate) => void, a
   const open = placeOf(url.searchParams), layout = kin(open);
   const alien = !natural(layout) || url.searchParams.has('alien');
   const direct = !show && !applyScreen;
-  const italian = navigator.language.startsWith('it');
+  const italian = chosen;
   const locale = Number(italian);
   const panel = document.createElement('dialog');
   panel.id = 'aquatic-atlas';

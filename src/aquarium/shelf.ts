@@ -1,3 +1,4 @@
+import { italian as it } from '../ui/tongue';
 import { drag } from '../ui/drag';
 import { glyph as svg } from '../ui/icons';
 import './shelf.css';
@@ -24,7 +25,6 @@ const icons = {
   undo: 'M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-4',
   own: 'M3 11l9-7 9 7M6 9v11h12V9M9 15c1.5-2 4-2 5.5 0-1.5 2-4 2-5.5 0Zm5.5 0 1.5-1v2z',
 };
-const it = navigator.language.startsWith('it');
 const tr = (en: string, italian: string) => (it ? italian : en);
 /** How long a cleared tank can be taken back, milliseconds. */
 const regret = 8000;

@@ -1,3 +1,4 @@
+import { italian as it } from '../ui/tongue';
 import { fromHash, planOf, toHash, type Genome } from '../genome/genome';
 import { category, draw } from '../genome/collection';
 import { specimenName } from '../genome/names';
@@ -12,7 +13,6 @@ import type { Card } from './shelf';
 import { communities, defaultCount, fit, freshwater, groupOf, marine } from './species';
 import type { Animal } from './view';
 
-const it = navigator.language.startsWith('it');
 const base = import.meta.env.BASE_URL + 'aquarium/';
 const grazing = ['shrimp', 'snails'] as const;
 const nocturnal: Record<string, string> = { cardinal: 'Ignota selene', rummy: 'Ignota nemea', ember: 'Ignota vespera' };

@@ -1,12 +1,12 @@
 import { groups } from '../genome/collection';
+import { tr } from './tongue';
 import { tanks } from '../aquarium/scapes/list';
 
 /**
  * Everything there is to visit: six worlds, and in each its families or its tanks. The strip, the wall and the tests
  * all read this list, which is itself read from the collection and the list of tanks: nothing is written down twice.
  */
-export const italian = navigator.language.startsWith('it');
-export const tr = (en: string, it: string) => (italian ? it : en);
+export { italian, tr } from './tongue';
 
 export const worlds = {
   aquatic: tr('Sea', 'Mare'),
