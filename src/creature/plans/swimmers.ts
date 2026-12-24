@@ -3,7 +3,7 @@ import type { Genome } from '../../genome/genome';
 import { unitAt } from '../../genome/hash';
 import { skinPart, sweep } from '../anatomy';
 import { Body, type Part } from '../parts';
-import { BARE, bare, bump, clamp01, curve, dyed, ease, eye, grafted, laid, lerp, limb, nearest, spot, sprung, thicket, turned, turnTo, type Dye, type LimbSpec, type Place, type Stem } from './kit';
+import { BARE, bare, bump, carried, clamp01, curve, dyed, ease, eye, grafted, laid, lerp, limb, nearest, spot, sprung, thicket, turned, turnTo, type Dye, type LimbSpec, type Place, type Stem } from './kit';
 import { isopod, radiodont } from './crust';
 import { TAU, V } from './shared';
 import { lie, spineOf, trunk, type Made, type Make } from './spine';
@@ -207,7 +207,7 @@ function scaleworm({ parts, rings, P, U }: Make): Made {
     const paddle = parts[parts.length - 1];
     for (const [lift, k] of [[0.45, 1], [-0.25, 0.75]] as const) {
       const d = out.clone().addScaledVector(f.up, lift).addScaledVector(f.t, 0.35).normalize(), t2 = tip.clone().addScaledVector(d, W * 1.5 * long * k);
-      parts.push(tuft(tip.clone().addScaledVector(d, -W * 0.12), t2, W * 0.34 * k, f.up.clone().addScaledVector(out, -lift), u, (q, _a, _s, p) => { p.shell = 1; p.tip = 0.55 + 0.45 * q; p.hollow = 0.3 * (1 - q); beat(1 + q, p); }));
+      parts.push(carried(tuft(tip.clone().addScaledVector(d, -W * 0.12), t2, W * 0.34 * k, f.up.clone().addScaledVector(out, -lift), u, (q, _a, _s, p) => { p.shell = 1; p.tip = 0.55 + 0.45 * q; p.hollow = 0.3 * (1 - q); beat(1 + q, p); }), { host: paddle, u: 1, a: 0 }));
     }
     parts.push(sprung(limb({ points: curve([tip.clone().addScaledVector(out, -W * 0.06), tip.clone().addScaledVector(out, W * 0.7).addScaledVector(f.up, W * 0.35), tip.clone().addScaledVector(out, W * 1.35 * (0.7 + long)).addScaledVector(f.up, W * 0.1)], 10), rows: 16, sides: 7, g: u, r: (q) => 0.02 * (1 - 0.6 * q) + 0.014 * bump(q - 0.8, 0.08), paint: (q, _a, _s, p) => { p.mark = 0.8 * bump(q - 0.62, 0.12); p.pale = 0.5; beat(1 + q, p); } }), paddle, { blend: 0.15 }));
     // The scale: a dished plate, overlapping the next one back, with its own eyespot and fringe.
@@ -216,7 +216,7 @@ function scaleworm({ parts, rings, P, U }: Make): Made {
     // The scale stands on a short stalk of the back (elytrophore), under its middle.
     const mid = c.clone().addScaledVector(back, R * 0.12), root = nearest(body, s.off(u, z * 0.42, 0.85));
     stalks.push({ on: root, from: c, to: mid.addScaledVector(slope, R * 0.05), r: R * 0.17, g: u });
-    parts.push(limb({
+    parts.push(carried(limb({
       points: [c.clone().addScaledVector(back, -R * 0.55), c.clone().addScaledVector(slope, R * 0.1), c.clone().addScaledVector(back, R * 1.05)], dorsal: slope, oval: [0.09, 1], rows: 18, sides: 28, g: u, spread: 'ends',
       r: () => R * 0.84, form: (q, a) => 1 + (frill ? 0.06 * Math.max(0, Math.sin(a * 14)) * ease(0.4, 0.9, q) : 0) + 0.9 * bump(Math.cos(a) - 1, 0.5) * Math.max(0, Math.sin(q * 26 + Math.sin(a * 6))) * 0.3,
       paint: (q, a, _s, p) => {
@@ -225,7 +225,7 @@ function scaleworm({ parts, rings, P, U }: Make): Made {
         p.pale = 0.75 * ease(0.8, 0.97, rr);
         if (eyelet === 0) { p.deep = 0.85 * bump(rr, 0.28); p.tip = 0.85 * bump(rr - 0.42, 0.09); } else if (eyelet === 1) p.mark = 0.9 * ease(0.1, 0.6, Math.sin(rr * 16 + 1)); else { p.mark = 0.85 * ease(0.25, 0.8, q) * (1 - ease(0.85, 0.95, rr)); p.deep = 0.4 * bump(q - 0.75, 0.15); }
       },
-    }));
+    }), root));
   }
   parts.push(thicket(stalks, { rows: 4, sides: 9, tip: 0, foot: { rings: 3, flare: 0.9, rise: 0.5, blend: 0.5 }, r: (q) => 1 + 0.35 * q * q, paint: (_q, _a, _k, p) => { p.pale = 0.4; } }));
   // Head: palps, three antennae, four eyes.
@@ -278,11 +278,6 @@ function comb({ parts, P, U }: Make): Made {
   // Stomach and canals first: seen through the body.
   parts.push(turned({ base, axis, dorsal: up, rows: 40, sides: 26, g: 0.4, ring: (u, a, q) => { q[0] = R * 0.4 * Math.sin(Math.PI * u) ** 0.7 * (1 + 0.16 * Math.cos(2 * a) + 0.05 * Math.sin(u * 30)); q[1] = L * (0.08 + 0.72 * u); }, paint: (u, _a, _s, p) => { p.mark = 0.85; p.deep = 0.4 * u; p.thin = 0.3; p.glow = 0.04; } }));
   const f = (u: number, a: number, k = 1) => { const x = up.clone().addScaledVector(axis, -up.dot(axis)).normalize(), z = new Vector3().crossVectors(axis, x), r = R * prof(u) * k; return base.clone().addScaledVector(axis, L * u).addScaledVector(x, Math.cos(a) * r).addScaledVector(z, Math.sin(a) * r * flat); };
-  for (let i = 0; i < 8; i++) {
-    const a = ((i + 0.5) / 8) * TAU, pts: Vector3[] = [];
-    for (let k = 0; k <= 20; k++) pts.push(f(0.1 + 0.8 * (k / 20), a + 0.05 * Math.sin(k), 0.8));
-    parts.push(limb({ points: pts, rows: 60, sides: 8, g: 0.4, r: (u) => 0.022 * (1 + 0.6 * Math.sin(u * 34 + i)), paint: (_u, _a, _s, p) => { p.mark = 0.8; p.thin = 0.3; } }));
-  }
   const lobeAt = (u: number, a: number) => (kind === 1 ? ease(0.45, 0.95, u) * ease(0.1, 0.85, Math.cos(a) ** 2) : 0);
   const body = turned({
     base, axis, dorsal: up, rows: 150, sides: 64, g: 0.4, thick: R * 0.4,
@@ -294,6 +289,12 @@ function comb({ parts, P, U }: Make): Made {
     },
     paint: (u, a, _s, p) => { const e = bump(u - 0.86, 0.05); p.thin = 0.95; p.pale = 0.25 * e; p.tip = 0.5 * e; p.mark = 0.4 * bump(u, 0.08) + 0.25 * e; p.hollow = 0.15 * (0.5 - 0.5 * groove(a - TAU / 16)); const m = 0.05 * ease(0.5, 1, u); p.fy = m; p.fz = m * 0.5; p.phase = a * 2; },
   });
+  // The canals draw in with the wall they run along, or they would come out through it. Drawn before it: they are seen through it.
+  for (let i = 0; i < 8; i++) {
+    const a = ((i + 0.5) / 8) * TAU, pts: Vector3[] = [];
+    for (let k = 0; k <= 20; k++) pts.push(f(0.1 + 0.8 * (k / 20), a + 0.05 * Math.sin(k), 0.8));
+    parts.push(laid(limb({ points: pts, rows: 60, sides: 8, g: 0.4, r: (u) => 0.022 * (1 + 0.6 * Math.sin(u * 34 + i)), paint: (_u, _a, _s, p) => { p.mark = 0.8; p.thin = 0.3; } }), body));
+  }
   parts.push(body);
   // The comb rows: plates across a raised ridge, each a little prism.
   const plates = 26 + Math.round(16 * P.fringe), from = 0.07, to = kind === 0 ? 0.84 : 0.8;

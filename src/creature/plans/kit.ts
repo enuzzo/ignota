@@ -334,6 +334,16 @@ export function drawn<P extends Part>(part: P, to: Vector3): P {
   return part;
 }
 
+/** What sits on the end of a part that stands on a body (a scale on its stalk, bristles on a paddle) goes along whole when that part is drawn in: `on` is the place that carries it. */
+export function carried<P extends Part>(part: P, on: Place): P {
+  const site = part.site!, sample = part.sample, at = spot(on.host, on.u, on.a).p, here = newSample();
+  on.host.site!(on.u, on.a, here);
+  const x = here.cx - at.x, y = here.cy - at.y, z = here.cz - at.z, pull = (s: SurfaceSample) => { s.cx += x; s.cy += y; s.cz += z; };
+  part.site = (u, a, s) => { site(u, a, s); pull(s); };
+  part.sample = (u, a, s) => { sample(u, a, s); pull(s); return s; };
+  return part;
+}
+
 /** What lies along a body (a crest, a comb of plates, a veil) draws in with the flesh under it, at every station towards the middle of the body there. */
 export function laid<P extends Part>(part: P, host: Part): P {
   const site = part.site!, sample = part.sample, kept = new Map<number, number[]>(), here = newSample();

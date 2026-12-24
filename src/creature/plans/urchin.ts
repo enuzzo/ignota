@@ -1,7 +1,7 @@
 import { Vector3 } from 'three/webgpu';
 import type { Genome } from '../../genome/genome';
 import { unitAt } from '../../genome/hash';
-import { Body, type Paint, type Part } from '../parts';
+import { basis, Body, type Paint, type Part } from '../parts';
 import type { TissueSpec } from '../tissue';
 import { BARE, bare, bump, clamp01, dyed, ease, inlaid, lerp, nearest, spot, thicket, turned, type Dye, type Stem } from './kit';
 import { TAU, V } from './shared';
@@ -245,7 +245,8 @@ function flower(m: Make): Made {
   // The open faces: a disc with a pale rim, a coloured field, three grooves, a deep centre.
   const faces: Stem[] = stems.map((s) => { const d = s.to.clone().sub(s.via!).normalize(); return { from: s.to.clone().addScaledVector(d, -0.012), to: s.to.clone().addScaledVector(d, 0.012), r: s.r, phase: s.phase }; });
   const stalks = thicket(stems, { rows: 5, sides: 6, sway: 0.1, tip: 0, foot: { rings: 2, flare: 2, rise: 2.4 }, r: (q) => 0.17 + 0.5 * ease(0.72, 1, q), paint: (q, _a, _k, p) => { p.thin = 0.4; p.pale = 0.6 * q; } }); parts.push(stalks);
-  const swing = stems.map((_f, k) => { const s = stems[k], t = s.to.clone().sub(s.from).normalize(), x = Math.abs(t.y) < 0.9 ? V(0, 1, 0) : V(1, 0, 0); return x.addScaledVector(t, -x.dot(t)).normalize().multiplyScalar(0.1 * s.to.distanceTo(s.from)); });
+  // The way its stalk swings (`sway` of a thicket).
+  const swing = stems.map((s) => basis(s.to.clone().sub(s.from).normalize())[0].multiplyScalar(0.1 * s.to.distanceTo(s.from)));
   parts.push(inlaid(discs(faces, open, swing, stems), stems.map((_s, k) => ({ host: stalks, u: stalks.along!(k, 1), a: 0 }))));
   return { soft: 'mantle', hard: 'stereom', scale: 0.28, hardScale: 0.3, print: 0.1, stain: 0.25, relief: 0.7, rate: 0.8 };
 }
