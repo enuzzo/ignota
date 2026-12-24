@@ -92,6 +92,7 @@ export function strip(go: (item: Item) => void, opening?: () => void) {
       if (!here) return;
       if (!document.documentElement.classList.contains('cutout')) meet(id);
       top.place(here);
+      if (new URLSearchParams(location.search).has('look')) { const item = here; void import('./look').then((m) => m.dress(item)); }
       open(here.world);
     },
   };

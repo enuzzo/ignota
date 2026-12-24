@@ -12,6 +12,8 @@ export const room = { boxes: [] as Box[] };
 /** Reads the controls again: a new name, a new window, a font that arrived. Never in the frame loop. */
 export function measureRoom() {
   room.boxes = [...document.querySelectorAll(document.body.classList.contains('welcoming') ? GREETING : FURNITURE)].map(e => e.getBoundingClientRect()).filter(r => r.width > 1 && r.height > 1);
+  // The sheet with a window in it: the picture begins under the doors.
+  if (document.documentElement.dataset.look === 'b') room.boxes.push(new DOMRect(0, 0, innerWidth, document.querySelector('#corner')!.getBoundingClientRect().height));
 }
 
 /**
