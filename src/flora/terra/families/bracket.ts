@@ -6,6 +6,7 @@ import { clamp01, dew, ease, lerp, log, logSkin, TAU, V, wob } from '../props';
 import type { Builder } from '../specimen';
 import { STRIDE, type Weave } from '../weave';
 import { spore } from './plasmodium';
+import type { Slices } from '../../../slices';
 
 /**
  * Conchifera: bracket fungi tiered on dead wood. A shelf is half a disc with a velvet top in
@@ -78,7 +79,7 @@ export const bracket: Builder = (s) => {
   }
   const zones = s.range('zones', 4, 11), thickK = { shelf: 0.2, tails: 0.05, hoof: 0.5, oyster: 0.13, ear: 0.07 }[kind], wavy = s.range('wavy', 0.03, 0.12) * (kind === 'hoof' ? 0.3 : kind === 'oyster' ? 1.6 : 1);
 
-  const shelf = (w: Weave, q: Shelf, pose: number, wood: (p: Vector3) => number) => {
+  function* shelf(w: Weave, q: Shelf, pose: number, wood: (p: Vector3) => number): Slices<void> {
     const X = new Vector3().crossVectors(V(0, 1, 0), q.n).normalize(), Y = V(0, 1, 0).addScaledVector(q.n, q.tip).normalize(), Z = new Vector3().crossVectors(X, Y).negate();
     if (Z.dot(q.n) < 0) Z.negate();
     const R = q.size, k = q.i * 2.7, fan = kind === 'oyster' ? 1.25 : 1.62, swell = 1 + 0.012 * pose;
@@ -109,6 +110,7 @@ export const bracket: Builder = (s) => {
       else if (kind !== 'ear') { ink.gloss = 0.1 + 0.38 * band; ink.fuzz = 0.75 * (1 - band); }
       ink.thick *= lerp(2, 0.5, v);
     });
+    yield;
     // The rounded living edge and the underside, back to the wood.
     const T = R * thickK, gills = kind === 'oyster', G = 64;
     w.set({ colour: under, layer: gills ? 'paper' : 'wax', repeat: R * 0.3, grain: 0.5, gloss: 0.25, fuzz: 0.2, thick: 0.012 });
@@ -130,6 +132,7 @@ export const bracket: Builder = (s) => {
       if (!gills && v > 0.25) { ink.layer = 'stone'; ink.repeat = R * 0.5; ink.grain = 0.75; }
       void u;
     });
+    yield;
     // Drops of amber pressed out at the edge.
     if (!q.old && (kind === 'shelf' || kind === 'hoof') && s.chance('weep', 0.75, q.i)) for (let i = 0, m = s.int('drops', 4, 13, q.i); i < m; i++) {
       const a = fan * 0.85 * s.s('da', i + q.i * 20);
@@ -140,18 +143,19 @@ export const bracket: Builder = (s) => {
       const id = q.i * 40 + i; top(1.2 * s.s('sa', id), 0.75, p0);
       spore(w, p0.clone().addScaledVector(Y, -T - 0.01), V(0.45 + 0.4 * s.s('sx', id), -0.25 + 0.35 * s.s('sy', id), 0.35 + 0.3 * s.s('sz', id)), 0.0028, s.u('sp', id), edge.clone().lerp(new Color(1, 0.95, 0.85), 0.4), 0.12);
     }
-  };
+  }
 
   const focal = shelves.reduce((a, b) => (b.size + b.p.z > a.size + a.p.z && !b.old ? b : a));
   return {
-    draw(w, pose) {
+    *draw(w, pose) {
       w.framed = false;
       w.set({ colour: s.pick('wood', [oklch(0.52, 0.035, 60), oklch(0.46, 0.05, 45), oklch(0.68, 0.015, 85), oklch(0.42, 0.035, 70)]), layer: 'bark', repeat: 0.6, grain: 1.1, gloss: 0.15, fuzz: 0, thick: 0.2, breath: 0, shy: 0, sway: 0, worn: 0, glow: 0 });
       if (stand === 'log') log(w, spine, r, 3, { rows: 110, radial: 60 });
       else w.tube(spine, () => r, { rows: 120, radial: 60, lump: (u, t) => bark(u, t) / r - 1 });
       w.framed = true;
+      yield;
       const wood = woodOf(w);
-      for (const q of shelves) { shelf(w, q, pose, wood); w.tally++; }
+      for (const q of shelves) { yield* shelf(w, q, pose, wood); w.tally++; }
     },
     skin: A, inner: edge,
     place: s.pick('place', ['birch', 'glade', 'rain', 'overcast', 'birch', 'dawn'] as const),

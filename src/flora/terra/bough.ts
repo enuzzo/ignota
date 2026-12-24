@@ -7,6 +7,7 @@ import { born, woven } from './born';
 import { clamp01, ease, lerp, stone, stoneSkin, TAU, V, wob } from './props';
 import type { Seed } from './seed';
 import { UP, type Weave } from './weave';
+import type { Slices } from '../../slices';
 
 /**
  * A broken bough, for what lives on wood off the ground. It came down in a storm: one end went into the moss, the other
@@ -16,7 +17,7 @@ import { UP, type Weave } from './weave';
 export interface Bough {
   /** A place on the bark at t along it and angle a round it: 0 the top, positive to the lens. `n` out of the wood, `d` along it. */
   at(t: number, a: number): { p: Vector3; n: Vector3; d: Vector3 };
-  draw(w: Weave): void;
+  draw(w: Weave): Slices<void>;
   /** The moss of its own, to be asked once the floor is laid. */
   tufts(): Tuft[];
 }
@@ -87,7 +88,7 @@ export function bough(s: Seed, o: BoughShape): Bough {
 
   return {
     at,
-    draw(w) {
+    *draw(w) {
       const rough = () => w.set({ colour: bark, layer: 'bark', repeat: 0.5, grain: 1.2, gloss: 0.15, thick: 0.2, fuzz: 0.05, worn: 0, glow: 0, sway: 0, breath: 0, shy: 0, swell: 0, bone: -1 });
       const split = () => w.set({ colour: wood, layer: 'paper', repeat: 0.25, grain: 1, gloss: 0.12 });
       const grey = (ink: { colour: Color }, a: number, r: number) => { ink.colour.multiplyScalar(0.62 + 0.55 * Math.abs(Math.sin(a * 9 + 3 * wob(Math.cos(a) * 3, Math.sin(a) * 3 + r * 2, salt))) - 0.25 * ease(0.5, 0, r)).lerp(bark, 0.6 * ease(0.9, 1, r)); };
@@ -99,6 +100,7 @@ export function bough(s: Seed, o: BoughShape): Bough {
         ink.colour.lerp(wood, 0.85 * ease(0.955, 0.985, high(v) + 0.012 * wob(a * 3, v * 40, salt)));
       });
       const body = woven(w);
+      yield;
       split();
       w.grid(48, 9, [TAU * radius, radius], (u, q, out) => {
         const r = up ? 1 - q : q, a = u * TAU, t = torn(up ? 1 : 0, a), f = frame(t), k = skin(t, a) * r;
@@ -106,7 +108,7 @@ export function bough(s: Seed, o: BoughShape): Bough {
         // Inwards it is hollow, with splinters standing in it.
         out.addScaledVector(f.d, (up ? 1 : -1) * radius * (1 - r) * r * 4 * (0.45 * Math.abs(Math.sin(a * 6.5 + r * 5)) - 0.3) - (up ? 1 : -1) * radius * 0.25 * (1 - r));
       }, true, (ink, u, q) => grey(ink, u * TAU, up ? 1 - q : q));
-      limbs.forEach((l, i) => {
+      for (const [i, l] of limbs.entries()) {
         rough();
         const f = at(l.t, l.a), way = f.n.clone().addScaledVector(f.d, (up ? 1 : -1) * 0.75).normalize(), droop = V(0.1 * s.s('limbX', i), i === 3 ? 0.25 : -0.05, 0.12 * s.s('limbZ', i)).multiplyScalar(l.l);
         w.set({ thick: l.r, repeat: 0.3 });
@@ -115,7 +117,8 @@ export function bough(s: Seed, o: BoughShape): Bough {
           rows: i === 3 ? 26 : 16, radial: 12, lump: (u, t) => 0.12 * wob(u * 9, t * 6, i + salt) + 0.3 * ease(0.8, 1, t) * Math.sin(u * TAU * 3 + i), dye: (ink, _u, t) => { if (i < 3) ink.colour.lerp(wood, ease(0.86, 0.95, t)); },
         });
         born(w, body, { wide: 1.8, reach: l.r * 2.2, stain: 1 });
-      });
+      }
+      yield;
       if (kind === 'stone') {
         w.set({ colour: oklch(0.42, 0.015, s.range('propHue', 60, 250)), layer: 'stone', repeat: 0.34, grain: 0.95, gloss: 0.18, thick: 0.2, fuzz: 0 });
         stone(w, rock.at, rock.size, rock.salt, 34, rock.yaw);

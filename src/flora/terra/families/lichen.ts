@@ -7,6 +7,7 @@ import { bough } from '../bough';
 import type { Builder } from '../specimen';
 import type { Weave } from '../weave';
 import { spore } from './plasmodium';
+import type { Slices } from '../../../slices';
 
 /**
  * Lichenaria: a thallus of overlapping lobes that fork and curl at the margin, with what it
@@ -92,7 +93,7 @@ export const lichen: Builder = (s) => {
       born(w, cup, { wide: 0.95, reach: r * 0.2, blush: 1.7 });
     }
   };
-  const antler = (w: Weave, at: Vector3, dir: Vector3, len: number, r: number, depth: number, id: number, hang: number, from?: Body) => {
+  function* antler(w: Weave, at: Vector3, dir: Vector3, len: number, r: number, depth: number, id: number, hang: number, from?: Body): Slices<void> {
     const d = dir.clone().add(V(0.35 * s.s('ax', id), 0.12 - hang, 0.35 * s.s('az', id))).normalize(), mid = at.clone().addScaledVector(d, len * 0.5).add(V(0.12 * len * s.s('am', id), 0, 0.12 * len * s.s('an', id))), end = at.clone().addScaledVector(d, len).add(V(0, -hang * len * 0.35, 0));
     const tip = depth === 0;
     w.set({ colour: top, layer: 'thallus', repeat: 0.14, grain: 0.75, gloss: 0.14, fuzz: 0.4, thick: r, worn: 0, glow: 0, phase: at.x * 4, breath: 0.3, shy: 0.8, sway: hang > 0 ? 0.05 * (high - at.y) : 0.004 });
@@ -103,16 +104,17 @@ export const lichen: Builder = (s) => {
     const n = s.chance('three', 0.25, id) ? 3 : 2;
     for (let k = 0; k < n; k++) {
       const a = (k / n) * TAU + s.u('fork', id) * TAU, wide = 0.55 * lobesPer;
-      antler(w, end, d.clone().add(V(Math.cos(a) * wide, 0.1, Math.sin(a) * wide)).normalize(), len * s.range('fall', 0.62, 0.9, id * 3 + k), r * 0.68, depth - 1, id * 3 + k + 1, hang, twig);
+      if (w.due()) yield;
+      yield* antler(w, end, d.clone().add(V(Math.cos(a) * wide, 0.1, Math.sin(a) * wide)).normalize(), len * s.range('fall', 0.62, 0.9, id * 3 + k), r * 0.68, depth - 1, id * 3 + k + 1, hang, twig);
     }
-  };
+  }
 
   const small = s.genome.plan.size;
   return {
-    draw(w, pose) {
+    *draw(w, pose) {
       w.framed = habit === 'beard' ? false : false;
       w.set({ breath: 0, shy: 0, sway: 0, worn: 0, glow: 0, fuzz: 0.05, thick: 0.2 });
-      if (wood) wood.draw(w);
+      if (wood) yield* wood.draw(w);
       else { w.set({ colour: s.pick('rock', [oklch(0.5, 0.012, 250), oklch(0.44, 0.04, 45), oklch(0.62, 0.02, 80)]), layer: 'stone', repeat: 0.6, grain: 1, gloss: 0.15 }); stone(w, V(0, 0, 0), dome, rockSalt, 56); }
       w.framed = true;
       const leafy = habit === 'leafy' ? 3 : habit === 'discs' ? 2 : habit === 'garden' ? 2 : habit === 'goblets' ? 1 : 0;
@@ -124,6 +126,7 @@ export const lichen: Builder = (s) => {
         for (let ring = 0; ring < 3; ring++) {
           const m = Math.round([13, 9, 6][ring] * lobesPer);
           for (let i = 0; i < m; i++) {
+            if (w.due()) yield;
             const id = k * 100 + ring * 30 + i, a = (i + 0.6 * s.u('la', id)) / m * TAU, out = x.clone().multiplyScalar(Math.cos(a)).addScaledVector(y, Math.sin(a));
             const from = seatOf.p.clone().addScaledVector(out, R * [0.45, 0.22, 0.03][ring]).addScaledVector(seatOf.n, 0.006 + ring * 0.016);
             lobe(w, from, seatOf.n, out.addScaledVector(seatOf.n, seat === 'branch' ? -0.28 : -0.12).normalize(), R * s.range('ll', 0.42, 0.72, id), R * s.range('lw', 0.14, 0.24, id) / Math.sqrt(lobesPer), id, pose);
@@ -131,6 +134,7 @@ export const lichen: Builder = (s) => {
         }
         const nd = habit === 'discs' ? 15 : habit === 'leafy' ? s.int('nd', 0, 7, k) : 3;
         for (let i = 0; i < nd; i++) {
+          if (w.due()) yield;
           if (habit === 'discs') w.tally++;
           const a = i * 2.4 + k, r = R * 0.62 * Math.sqrt((i + 0.5) / nd);
           disc(w, seatOf.p.clone().addScaledVector(x, Math.cos(a) * r).addScaledVector(y, Math.sin(a) * r).addScaledVector(seatOf.n, 0.065 + 0.03 * s.u('dh', i + k * 20)), seatOf.n.clone().addScaledVector(x, 0.35 * s.s('dx', i)).addScaledVector(y, 0.35 * s.s('dy', i)).normalize(), R * s.range('dr', 0.075, 0.2, i + k * 20) * (habit === 'discs' ? 1.15 : 1), i);
@@ -138,6 +142,7 @@ export const lichen: Builder = (s) => {
       }
       crust = [0, w.count];
       if (habit === 'goblets' || habit === 'garden') for (let i = 0; i < many; i++) {
+        if (w.due()) yield;
         w.tally++;
         const q = seatAt(0.75 * s.s('gt', i), s.range('gA', -0.25, 0.85, i));
         goblet(w, q.p, q.n, s.range('gh', 0.16, 0.5, i) * squat * lerp(0.8, 1.3, P.tall), s.range('gr', 0.05, 0.1, i) / Math.sqrt(squat) * lerp(0.85, 1.25, P.flare), i, pose);
@@ -145,12 +150,12 @@ export const lichen: Builder = (s) => {
       if (habit === 'antlers' || habit === 'garden') for (let i = 0, n = habit === 'antlers' ? many : 3; i < n; i++) {
         if (habit === 'antlers') w.tally++;
         const q = seatAt((habit === 'antlers' ? 0.55 : 0.8) * s.s('at', i), s.range('aA', -0.4, 0.7, i));
-        antler(w, q.p, q.n.clone().add(V(0, 0.6, 0)).normalize(), s.range('al', 0.13, 0.2, i) * lerp(0.9, 1.3, P.tall), 0.017 * lerp(0.8, 1.4, small), 4, i * 1000 + 1, 0);
+        yield* antler(w, q.p, q.n.clone().add(V(0, 0.6, 0)).normalize(), s.range('al', 0.13, 0.2, i) * lerp(0.9, 1.3, P.tall), 0.017 * lerp(0.8, 1.4, small), 4, i * 1000 + 1, 0);
       }
       if (habit === 'beard') for (let i = 0; i < many; i++) {
         w.tally++;
         const q = seatAt(0.85 * s.s('bt', i), s.range('bA', 0.5, 2.4, i));
-        antler(w, q.p, V(0.3 * s.s('bx', i), -0.5, 0.35), Math.min(s.range('bl', 0.16, 0.27, i), Math.max(0.05, (q.p.y - 0.06) / 3.6)), 0.0095, 4, i * 1000 + 5, 0.75);
+        yield* antler(w, q.p, V(0.3 * s.s('bx', i), -0.5, 0.35), Math.min(s.range('bl', 0.16, 0.27, i), Math.max(0.05, (q.p.y - 0.06) / 3.6)), 0.0095, 4, i * 1000 + 5, 0.75);
       }
       for (let i = 0; i < 26; i++) { const q = seatAt(0.6 * s.s('st', i), 0.5); spore(w, q.p.clone().addScaledVector(q.n, 0.09), V(0.4 + 0.5 * s.u('sx', i), 0.3 + 0.6 * s.u('sy', i), 0.3 * s.s('sz', i)), 0.0032, s.u('sp', i), rim.clone().lerp(new Color(1, 1, 1), 0.3)); }
     },

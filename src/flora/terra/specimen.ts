@@ -28,8 +28,8 @@ import type { gardenStage as Stage } from '../garden';
 
 /** What a family builder hands back. */
 export interface Species {
-  /** Draws the specimen at rest (0) or drawn in (1): the same calls in the same order. */
-  draw(w: Weave, pose: number): void;
+  /** Draws the specimen at rest (0) or drawn in (1): the same calls in the same order. One that is long in the weaving does it in slices (Weave.due). */
+  draw(w: Weave, pose: number): void | Slices<void>;
   /** Flesh colour and what lies under it: they set how light travels through the tissue. */
   skin: Color;
   inner: Color;
@@ -98,7 +98,8 @@ export function* raiseSpecimen(genome: Genome, family: LandFamily, builder: Buil
   layGround(options, unitAt(seed.key, 0, 200) * 20);
   const rest = new Weave(), closed = new Weave();
   for (const [w, pose] of [[rest, 0], [closed, 1]] as const) {
-    species.draw(w, pose);
+    const work = species.draw(w, pose);
+    if (work) yield* watch.over(work);
     w.framed = false;
     if (species.animate && w === rest) treadOn(w, 0);
     // An animal's place is furnished at its own scale (setting.ts).

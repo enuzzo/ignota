@@ -95,7 +95,7 @@ export const plasmodium: Builder = (s) => {
   };
 
   return {
-    draw(w: Weave, pose) {
+    *draw(w: Weave, pose) {
       w.framed = false;
       w.set({ breath: 0, shy: 0, sway: 0, worn: 0, glow: 0, fuzz: 0.05 });
       if (seat === 'log') { w.set({ colour: oklch(0.34, 0.045, 55), layer: 'bark', repeat: 0.55, grain: 1.1, gloss: 0.35, thick: 0.2 }); log(w, spine, radius, 4, { rows: 110, radial: 64 }); }
@@ -114,6 +114,7 @@ export const plasmodium: Builder = (s) => {
       const ends = new Map<string, Body>(), key = ([x, y]: readonly number[]) => `${x.toFixed(5)} ${y.toFixed(5)}`;
       const forks = new Set(veins.map((v) => key(v.points[0])));
       for (const vein of veins) {
+        if (w.due()) yield;
         const splits = forks.has(key(vein.points[vein.points.length - 1])), first = vein.far === 0;
         const pts = vein.points.map(([x, y]) => { skin(x, y, p, n); return p.clone().addScaledVector(n, 0.004); });
         skin(vein.points[2][0], vein.points[2][1], p, n);
@@ -141,6 +142,7 @@ export const plasmodium: Builder = (s) => {
       });
       // The front: thick wet lobes, joined, with a paler advancing lip.
       for (let i = 0; i < tips.length; i++) {
+        if (w.due()) yield;
         const tip = tips[i], R = tip.r * s.range('lobe', 1.7, 3.1, i) * (1 - 0.12 * pose), salt = i * 3.1;
         skin(tip.x + Math.cos(tip.dir) * R * 0.5, tip.y + Math.sin(tip.dir) * R * 0.5, p, n);
         const cx = tip.x + Math.cos(tip.dir) * R * 0.5, cy = tip.y + Math.sin(tip.dir) * R * 0.5, q = new Vector3(), m = new Vector3();
@@ -156,6 +158,7 @@ export const plasmodium: Builder = (s) => {
       // What it left behind: stalked cases, some broken and smoking.
       const count = plasmodiumCount(s), cx = 0.6 * s.s('crowdX'), cy = height * s.range('crowdY', 0.72, 1.02);
       for (let i = 0; i < count; i++) {
+        if (w.due()) yield;
         const a = i * 2.4, r = 0.036 * Math.sqrt(i) * s.range('crowd', 0.9, 1.5);
         skin(cx + Math.cos(a) * r * 1.5, cy + Math.sin(a) * r, p, n);
         const dir = n.clone().add(V(0.22 * s.s('cx', i), 0.75, 0.22 * s.s('cz', i))).normalize();

@@ -7,6 +7,7 @@ import { bough } from '../bough';
 import type { Builder } from '../specimen';
 import { along } from '../../shapes';
 import { type Ink, UP, type Weave } from '../weave';
+import type { Slices } from '../../../slices';
 
 /**
  * Labellifera: orchids with a hinged lip. The lip is dressed as an insect (fur, a wet mirror,
@@ -81,7 +82,7 @@ export const orchid: Builder = (s) => {
     ink.colour.lerp(blush, clamp01(0.85 * m + 0.6 * ease(0.6, 0, v) * s.range('throat', 0.2, 1) + 0.4 * ease(0.8, 1, a)));
   };
 
-  const bloom = (w: Weave, b: Bloom, pose: number, ovary: Body) => {
+  function* bloom(w: Weave, b: Bloom, pose: number, ovary: Body): Slices<void> {
     const F = b.out.clone().normalize(), R = new Vector3().crossVectors(UP, F).normalize(), U = new Vector3().crossVectors(F, R);
     const z = b.size, at = (r: number, u: number, f: number) => b.at.clone().addScaledVector(R, r * z).addScaledVector(U, u * z).addScaledVector(F, f * z);
     const bud = clamp01(1 - b.ripe * 1.25), shut = bud + 0.05 * pose, dead = b.dead;
@@ -139,6 +140,7 @@ export const orchid: Builder = (s) => {
         ink.gloss = lerp(0.28, 1, m); ink.fuzz = lerp(0.7, 0, m); ink.grain = lerp(0.9, 0.15, m); ink.glow = -0.6 * m;
       });
       // Side lobes: humps of fur, or the legs of a spider.
+      if (w.due()) yield;
       for (const e of [-1, 1]) {
         if (lip === 'bee') { w.set({ colour: fur, layer: 'velvet', fuzz: 0.9, gloss: 0.1, thick: 0.03 }); w.ball(P0(e * girth * 1.02, len * 0.26, 0.05), 0.085 * z, { detail: 9, axis: lipAxis.clone().addScaledVector(R, e * 0.9).addScaledVector(lipUp, 0.7), long: 2 }); }
         else for (let k = 0; k < 4; k++) {
@@ -151,6 +153,7 @@ export const orchid: Builder = (s) => {
       w.set({ layer: 'wax', grain: 0, gloss: 0.35, fuzz: 0.6, thick: 0.002 });
       const n = Math.round(b.size > 0.3 ? 620 : 260);
       for (let i = 0; i < n; i++) {
+        if (w.due()) yield;
         const v = 0.03 + 0.95 * s.u('furV', i), a = (s.u('furA', i) - 0.5) * TAU, x = Math.sin(a), h = half(v);
         const inside = Math.cos(a) > 0 && Math.abs(x) < 0.6 && v > 0.15 && v < 0.75;
         if (Math.cos(a) < -0.3) continue;
@@ -182,6 +185,7 @@ export const orchid: Builder = (s) => {
         w.ball(root.clone().addScaledVector(dir.normalize(), z * s.range('comb', 0.14, 0.34, i)).addScaledVector(lipUp, -0.12 * z), 0.013 * z, { detail: 3 });
       }
     }
+    if (w.due()) yield;
     // The column: a hooded beak over the lip, with its pollen.
     w.set({ colour: dead ? brown : sepal.clone().lerp(blush, 0.25), layer: 'wax', repeat: 0.1, grain: 0.4, gloss: 0.6, fuzz: 0.1, thick: 0.03, glow: 0, breath: 0.5, shy: 0.6, pace: 1 });
     // It goes on from the ovary: from behind, a flower is its stalk opening.
@@ -193,12 +197,12 @@ export const orchid: Builder = (s) => {
       const e = i % 2 ? 1 : -1, t = s.range('dewT', 0.4, 0.85, i + b.i * 9);
       dew(w, at(e * Math.sin(2.05) * long * t, Math.cos(2.05) * long * t, 0.1 - reflex * t * t * 0.42 * long + 0.03), F, z * s.range('dewR', 0.014, 0.034, i));
     }
-  };
+  }
 
   return {
-    draw(w, pose) {
+    *draw(w, pose) {
       if (branch && wood) {
-        w.framed = false; wood.draw(w); w.framed = true;
+        w.framed = false; yield* wood.draw(w); w.framed = true;
         // Aerial roots grip the bark: silver, with green growing tips.
         for (let i = 0; i < 11; i++) {
           const t = clamp01(0.52 + 0.3 * s.s('rootT', i)), a = s.range('rootA', -1.4, 1.9, i);
@@ -213,6 +217,7 @@ export const orchid: Builder = (s) => {
       const ovaries = new Map<Bloom, Body>();
       const brownish = oklch(0.38, 0.06, 55);
       for (const st of stems) {
+        if (w.due()) yield;
         w.set({ colour: green, layer: 'wax', repeat: 0.2, grain: 0.5, gloss: 0.45, fuzz: 0.35, thick: 0.03, breath: 0.4, shy: 0.4, worn: 0, glow: 0, sway: 0, phase: 0.4 });
         const own = st.ovary < 1, swell = (t: number) => !own ? 0 : ease(st.ovary, st.ovary + (1 - st.ovary) * 0.55, t) * ease(1.06, 0.9, t), tone = st.bloom?.dead ? brownish : sepal;
         w.tube(st.points, (t) => st.r * (1.15 - 0.45 * t) * (1 + 1.1 * swell(t)), {
@@ -243,7 +248,7 @@ export const orchid: Builder = (s) => {
           dye: (ink, u, v) => { if (mottled) ink.colour.lerp(blush, 0.7 * ease(0.1, 0.35, wob(u * 9, v * 13, i))); ink.colour.multiplyScalar(1 - 0.3 * Math.exp(-(((u - 0.5) * 16) ** 2))).lerp(oklch(0.45, 0.08, 60), ease(0.9, 1, v) * 0.8); },
         });
       }
-      for (const b of blooms) { bloom(w, b, pose, ovaries.get(b)!); w.tally++; }
+      for (const b of blooms) { if (w.due()) yield; yield* bloom(w, b, pose, ovaries.get(b)!); w.tally++; }
     },
     skin: sepal, inner: blush,
     place: habit === 'epiphyte' ? s.pick('place', ['rain', 'cave', 'glade'] as const) : s.pick('place', ['dawn', 'glade', 'overcast', 'birch', 'rain'] as const),

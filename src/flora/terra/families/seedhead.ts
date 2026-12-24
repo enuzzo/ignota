@@ -6,6 +6,7 @@ import { blade, clamp01, dew, ease, lerp, TAU, V, wob } from '../props';
 import { born, woven, type Body } from '../born';
 import type { Builder } from '../specimen';
 import { UP, type Weave } from '../weave';
+import type { Slices } from '../../../slices';
 
 /**
  * Papposa: seed heads at the moment they let go. Each seed hangs from a parachute; a head may be
@@ -102,10 +103,11 @@ export const seedhead: Builder = (s) => {
     w.set({ bone: -1 });
   };
   /** Honesty: side twigs hung with panes of paper, the seeds showing through. */
-  const coins = (w: Weave, h: Head, pts: Vector3[], pose: number, stalk: Body) => {
+  function* coins(w: Weave, h: Head, pts: Vector3[], pose: number, stalk: Body): Slices<void> {
     // Moons, lances or fat hearts, by the plant.
     const n = Math.round(lerp(9, 20, P.count)), purse = s.pick('purse', ['moon', 'lance', 'heart'] as const);
     for (let k = 0; k < n; k++) {
+      if (w.due()) yield;
       const id = h.i * 40 + k, t = 0.34 + 0.66 * (k + 0.5) / n, p = along(pts, t, new Vector3()), a = k * 2.4 + h.blown, out = V(Math.cos(a), 0.55, Math.sin(a) * 0.8).normalize(), R = h.R * s.range('coin', 0.24, 0.42, id) * (purse === 'lance' ? 0.52 : 1), j = p.clone().addScaledVector(out, h.R * 0.32), long = s.range('coinL', 1.05, 1.4, id) * (purse === 'lance' ? 2.5 : purse === 'heart' ? 0.85 : 1);
       const face = V(0.5 * s.s('cf', id), 0.2 * s.s('cg', id), 1).normalize().applyAxisAngle(UP, 0.35 * pose), down = V(out.x * 0.5, 0.8 - 1.2 * s.u('hang', id), 0.2).addScaledVector(face, 0).normalize();
       w.set({ colour: stem.clone().lerp(bract, 0.5), layer: 'wax', repeat: 0.1, grain: 0.4, gloss: 0.3, fuzz: 0.1, thick: 0.01, glow: 0, sway: 0.03 * t, worn: 0, phase: id });
@@ -124,9 +126,9 @@ export const seedhead: Builder = (s) => {
       born(w, twig, { ring: true, reach: R * 0.16, blush: 2.4 });
       w.set({ glow: 0, worn: 0 });
     }
-  };
+  }
   /** A teasel: an egg of hooked spines in a cage of long bracts. */
-  const bur = (w: Weave, h: Head, X: Vector3, Z: Vector3, pose: number, stalk: Body) => {
+  function* bur(w: Weave, h: Head, X: Vector3, Z: Vector3, pose: number, stalk: Body): Slices<void> {
     const { at, axis } = h, R = h.R * 0.5, long = s.range('burL', 1.1, 2), n = 300, hook = s.range('hook', 0.2, 0.9);
     w.set({ colour: seedTone.clone().multiplyScalar(0.8), layer: 'skin', repeat: 0.1, grain: 0.8, gloss: 0.2, fuzz: 0.4, thick: 0.05, glow: 0 });
     const c0 = at.clone().addScaledVector(axis, R * long * 0.85);
@@ -134,6 +136,7 @@ export const seedhead: Builder = (s) => {
     const egg: Body = woven(w);
     born(w, stalk, { ring: true, reach: R * 0.3, blush: 1.4 });
     for (let k = 0; k < n; k++) {
+      if (w.due()) yield;
       const y = 1 - 2 * (k + 0.5) / n, e = Math.sqrt(1 - y * y), a = k * 2.39996, d = X.clone().multiplyScalar(Math.cos(a) * e).addScaledVector(Z, Math.sin(a) * e).addScaledVector(axis, y * 0.9 + 0.25).normalize();
       const p = c0.clone().addScaledVector(X, Math.cos(a) * e * R * 0.6).addScaledVector(Z, Math.sin(a) * e * R * 0.6).addScaledVector(axis, y * R * 0.62 * long * 1.35);
       w.set({ colour: seedTone.clone().lerp(silk, 0.25 + 0.4 * s.u('spine', k)), layer: 'wax', grain: 0, gloss: 0.6, fuzz: 0.1, thick: 0.004 });
@@ -146,9 +149,9 @@ export const seedhead: Builder = (s) => {
       w.tube([root, root.clone().addScaledVector(d, l * 0.5).addScaledVector(axis, -l * 0.06), root.clone().addScaledVector(d, l * (0.72 - 0.1 * pose)).addScaledVector(axis, l * 0.38), root.clone().addScaledVector(d, l * (0.62 - 0.16 * pose)).addScaledVector(axis, l * 0.85)], (t) => R * 0.06 * (1.05 - t), { rows: 18, radial: 6 });
       born(w, stalk, { wide: 1.3, reach: R * 0.12, blush: 3 });
     }
-  };
+  }
 
-  const head = (w: Weave, h: Head, pose: number) => {
+  function* head(w: Weave, h: Head, pose: number): Slices<void> {
     const { at, axis, R } = h, X = V(1, 0, 0).addScaledVector(axis, -axis.x).normalize(), Z = new Vector3().crossVectors(X, axis);
     const base = { phase: h.i * 2.1, breath: 0.32, shy: 1, pace: 0.8, sway: 0.028, bone: -1, swell: 0, worn: 0 };
     // The stalk.
@@ -159,8 +162,8 @@ export const seedhead: Builder = (s) => {
     const stalk: Body = woven(w);
     for (let i = 0; i < 40; i++) { const t = s.u('ht', i + h.i * 50), a = s.u('ha', i) * TAU, p = along(pts, t, new Vector3()); w.set({ colour: silk, grain: 0, thick: 0.002, sway: 0.028 * t * t }); w.hair(p, V(Math.cos(a), 0.2, Math.sin(a)), R * s.range('hl', 0.06, 0.16, i), 0.0011); }
     if (kind === 'pots') { pot(w, h, X, Z, pose, stalk); return; }
-    if (kind === 'coins') { coins(w, h, pts, pose, stalk); return; }
-    if (kind === 'bur') { bur(w, h, X, Z, pose, stalk); return; }
+    if (kind === 'coins') { yield* coins(w, h, pts, pose, stalk); return; }
+    if (kind === 'bur') { yield* bur(w, h, X, Z, pose, stalk); return; }
     // The receptacle: a dome dented where each seed sat.
     const r0 = R * 0.15, dome = (e: number, a: number, r = r0) => at.clone().addScaledVector(axis, Math.cos(e) * r * 0.85 + R * 0.02).addScaledVector(X, Math.sin(e) * Math.cos(a) * r).addScaledVector(Z, Math.sin(e) * Math.sin(a) * r);
     const sites = Array.from({ length: count }, (_, i) => { const e = Math.acos(1 - 1.62 * (i + 0.5) / count), a = i * 2.39996; return { e, a }; });
@@ -181,6 +184,7 @@ export const seedhead: Builder = (s) => {
     }, true, (ink, _u, back) => { ink.colour.lerp(bract, 0.8 * ease(0.62, 0.8, 1 - back)); });
     born(w, stalk, { ring: true, reach: r0 * 0.5, blush: 1.6 });
     const cushion: Body = woven(w);
+    yield;
     // Bracts, thrown back from under the receptacle.
     const back = lerp(0.6, 1, s.u('back', h.i));
     for (let i = 0; i < 17; i++) {
@@ -192,6 +196,7 @@ export const seedhead: Builder = (s) => {
     }
     let kept = 0;
     for (let i = 0; i < sites.length; i++) {
+      if (w.due()) yield;
       const { e, a } = sites[i];
       // The wind takes them from one side.
       const gone = 0.5 + 0.5 * Math.cos(a - h.blown) * Math.sin(e) + 0.22 * s.s('gone', i + h.i * 200) > h.full * 1.12;
@@ -207,6 +212,7 @@ export const seedhead: Builder = (s) => {
     // Those on their way.
     const flying = h.full > 0.1 ? 9 : 3;
     for (let i = 0; i < flying; i++) {
+      if (w.due()) yield;
       const id = i + h.i * 20 + 700, e = 0.4 + s.u('fe', id), a = h.blown + 0.9 * s.s('fa', id), foot = dome(e, a, R * 0.5);
       const first = w.count, framed = w.framed, d = V(0.25 * s.s('fx', id), 1, 0.25 * s.s('fz', id)).normalize();
       w.framed = false;
@@ -218,11 +224,11 @@ export const seedhead: Builder = (s) => {
       w.framed = framed;
       w.set({ bone: -1 });
     }
-  };
+  }
 
   return {
-    draw(w, pose) {
-      for (const h of heads) { head(w, h, pose); w.tally++; }
+    *draw(w, pose) {
+      for (const h of heads) { yield* head(w, h, pose); w.tally++; }
       // A few toothed leaves at the foot.
       for (let i = 0, n = s.int('leaves', 3, 7); i < n; i++) {
         const a = i * 2.4 + s.u('turn') * 6, d = V(Math.cos(a), 0, Math.sin(a)), l = tall * s.range('ll', 0.3, 0.55, i);

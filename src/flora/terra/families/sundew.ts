@@ -6,6 +6,7 @@ import { blade, clamp01, ease, lerp, TAU, V } from '../props';
 import { born, woven, type Body } from '../born';
 import type { Builder } from '../specimen';
 import { type Ink, UP, type Weave } from '../weave';
+import type { Slices } from '../../../slices';
 
 /**
  * Rorifera: sundews. A leaf is a spine with a width; glands stand on it on red stalks, long at the
@@ -83,7 +84,7 @@ export const sundew: Builder = (s) => {
   };
 
   /** `from`: the stem or the forked stalk it grows from, if it does not come out of the ground. */
-  const drawLeaf = (w: Weave, l: Leaf, pose: number, from?: Body) => {
+  function* drawLeaf(w: Weave, l: Leaf, pose: number, from?: Body): Slices<void> {
     const spine = l.spine.map((p, k) => p.clone().lerp(l.fold[k], pose * 0.9 + (l.prey ? 0.35 * (1 - pose) : 0)));
     const old = l.old, tone = old ? oklch(0.36, 0.06, 45) : leaf;
     // An arm withers from its tip: where it leaves a green stalk it is still green.
@@ -103,6 +104,7 @@ export const sundew: Builder = (s) => {
     for (let k = 0; k <= 20; k++) area += l.width(lerp(l.from, 1, k / 20)) / 21;
     const n = Math.round(clamp01(area * 9 + 0.35) * 105 * plenty * (leaves.length > 9 ? 0.62 : leaves.length > 6 ? 0.8 : 1));
     for (let i = 0; i < n; i++) {
+      if (w.due()) yield;
       const id = l.i * 400 + i;
       const rim = s.u('rim', id) < 0.42;
       let t = lerp(l.from, 1, s.u('gt', id));
@@ -126,16 +128,16 @@ export const sundew: Builder = (s) => {
       w.ball(tip, r, { detail: 5, axis: dir, long: 1.12, dye: (ink, _u, v) => { ink.colour.lerp(gland, 0.6 * ease(0.45, 0.1, v)); } });
     }
     if (l.prey) { frame(lerp(l.from, 1, 0.55)); gnat(w, at.clone(), N.clone(), T.clone().applyAxisAngle(N, s.u('gnat', l.i) * 6), 0.055); }
-  };
+  }
 
   return {
-    draw(w, pose) {
+    *draw(w, pose) {
       if (habit === 'spire') {
         w.set({ colour: leaf.clone().lerp(stalk, 0.5), layer: 'velvet', repeat: 0.2, grain: 0.6, gloss: 0.4, fuzz: 0.3, thick: 0.03, breath: 0.2 });
         w.tube([V(0, -0.04, 0), V(0.035, tall * 0.35, 0.02), V(-0.03, tall * 0.7, 0), V(0.01, tall * 1.05, 0)], (t) => 0.026 * (1.1 - 0.7 * t), { rows: 40, radial: 10 });
       }
       let from: Body | undefined = habit === 'spire' ? woven(w) : undefined;
-      for (const l of leaves) { drawLeaf(w, l, pose, l.from > 1 ? undefined : from); if (l.from > 1) from = woven(w); }
+      for (const l of leaves) { yield* drawLeaf(w, l, pose, l.from > 1 ? undefined : from); if (l.from > 1) from = woven(w); }
       if (scape) {
         const pts = [V(0, 0, -0.02), V(scapeTop.x * 0.2, scapeTop.y * 0.5, -0.05), scapeTop.clone().add(V(0, -0.06, 0)), scapeTop.clone().add(V(0.09, 0, 0.02)), scapeTop.clone().add(V(0.17, -0.09, 0.03))];
         w.set({ colour: leaf.clone().lerp(stalk, 0.4), layer: 'wax', grain: 0.3, gloss: 0.4, fuzz: 0.4, thick: 0.02, worn: 0, glow: 0, breath: 0.3, shy: 0.3, phase: 2 });
