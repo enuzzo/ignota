@@ -1324,3 +1324,5 @@ Study and sources: `docs/library/nature-photography.md`.
   whatever fin or leg passed before the eye.
 - 2026-12-24: the print bends into black instead of being cut, and colour pales on the shoulder. Tanks share the print.
 - 2026-12-24: glass and flesh have different light (`MANNERS`). Colour fringing and diffraction were studied and left out: they cost sharpness.
+- 2026-12-24: bench, high tier, 1280x800 at 1.5, old and new builds interleaved on a loaded machine. Seed 14, WebGPU median 3.9 and 3.9 ms against 4.5 and 3.9;
+  WebGL2 7.0 and 4.9 against 7.3 and 4.9. Seed 1002009, WebGPU 11.7 and 11.8 against 12.8 and 14.2; WebGL2 was too noisy there to compare.
