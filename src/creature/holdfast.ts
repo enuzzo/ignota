@@ -5,6 +5,7 @@ import type { Place, ShapeOrder } from '../render/reefShape';
 import { SLICE, type Slices } from '../slices';
 import { creatureKey } from './coat';
 import type { Creature } from './creature';
+import type { Part } from './parts';
 import type { Habit } from './plans/reef';
 
 /**
@@ -24,6 +25,8 @@ interface Life {
   drape?: number;
   /** Sediment piles up against it, this high in shares of the body's size: flat sand would cut a net of glass off. */
   heap?: number;
+  /** One of a company more covered than this share is left out: only a scrap of it would show. */
+  most?: number;
   /** On a wall, how far its company is turned from the lens (radians): seen from in front, heads hide what they stand on. */
   aside?: number;
 }
@@ -34,7 +37,7 @@ const LIVES: Record<string, Life> = {
   'trumpet goblet': stone, 'trumpet trap': stone, 'trumpet gourd': stone, 'trumpet vase': stone, 'trumpet hydroid': stone, 'trumpet pipes': stone, 'trumpet horn': stone,
   'serpulid tree': stone, 'serpulid fan': stone, 'serpulid twist': stone, 'serpulid stopper': stone, 'serpulid snail': stone, 'serpulid lace': stone,
   'basket gorgon': stone, 'basket barnacle': { on: 'stone', aside: 0.98 }, 'basket net': stone, 'basket squirt': stone,
-  'basket glass': { on: ['sand'], drape: 0.06, heap: 0.045 },
+  'basket glass': { on: ['sand'], drape: 0.06, heap: 0.045, most: 0.85 },
   'frond pen': { on: ['sand'], drape: 0.09 }, 'frond harp': { on: ['sand'], drape: 0.1 },
   'frond soft': { on: ['crest', 'rubble', 'wall'] }, 'frond fan': { on: ['wall', 'crest', 'wall'] },
   'frond plume': { on: ['crest', 'wall', 'rubble'] }, 'frond wire': { on: ['wall', 'crest'] },
@@ -94,11 +97,11 @@ export function* settle(genome: Genome, creature: Creature): Slices<Hold | null>
   const p = new Vector3();
   // What may be read: the stone at every vertex, the animal at every third (an animal has a hundred thousand and
   // more, and this happens between two frames), and nothing of the small life on the stone, which the rock may cover.
-  const runs: { from: number; to: number; step: number; stone: boolean }[] = [];
+  const runs: { from: number; to: number; step: number; stone: boolean; part: Part }[] = [];
   let first = 0, read = 0;
   for (const part of creature.parts ?? []) {
     const n = (part.rows + 1) * (part.sides + 1), stone = data[(first + (n >> 1)) * stride + 25] < -0.5;
-    if (!part.lodger) runs.push({ from: first, to: Math.min(first + n, count), step: stone ? 1 : 3, stone });
+    if (!part.lodger) runs.push({ from: first, to: Math.min(first + n, count), step: stone ? 1 : 3, stone, part });
     first += n;
   }
 
@@ -124,12 +127,12 @@ export function* settle(genome: Genome, creature: Creature): Slices<Hold | null>
   // ----- the plane, in creature space -----
   const back = pose.clone().invert(), x = new Vector3(), z = new Vector3(), across = V(1, 0, 0).applyQuaternion(back);
   x.copy(across).addScaledVector(axis, -across.dot(axis)).normalize(); z.crossVectors(x, axis);
-  const heights: number[] = [], feet: number[] = [];
+  const heights: number[] = [], feet: number[] = [], company: number[][] = [];
   let half = 0;
-  for (const { from, to, step, stone } of runs) for (let i = from, k = 0; i < to; i += step, k++) {
+  for (const { from, to, step, stone, part } of runs) for (let i = from, k = 0; i < to; i += step, k++) {
     const o = i * stride, a = data[o] - base.x, b = data[o + 1] - base.y, c = data[o + 2] - base.z, u = Math.abs(a * x.x + b * x.y + c * x.z), v = Math.abs(a * z.x + b * z.y + c * z.z);
     if (++read % SLICE === 0) yield;
-    if (k % 7 === 0) (stone ? heights : feet).push(a * axis.x + b * axis.y + c * axis.z);
+    if (k % 7 === 0) { const h = a * axis.x + b * axis.y + c * axis.z; (stone ? heights : feet).push(h); if (!stone && part.who) (company[part.who] ??= []).push(h); }
     if (u > half) half = u;
     if (v > half) half = v;
   }
@@ -141,13 +144,15 @@ export function* settle(genome: Genome, creature: Creature): Slices<Hold | null>
     seat = life.drape === undefined && !habit ? top - 0.24 * (top - deep) : life.drape ? top - 0.12 * (top - deep) + life.drape * creature.reach : Math.max(deep + 0.25 * (top - deep), Math.min(top - 0.3 * (top - deep), foot - 0.02 * s));
   } else if (life.sit === 'bell') seat = feet[Math.floor(feet.length * 0.004)] + 0.13 * half; // It holds on by the middle of its bell, pressed into the sand: on the pole alone it would hover.
   const at = base.clone().addScaledVector(axis, seat);
+  // The sand would leave a scrap of these in the open: they are left out. Never the eldest, which is not counted here.
+  const allowed = life.most, sunk = allowed === undefined ? [] : company.map((h) => h.filter((y) => y - seat < 0.035 * s + 0.9 * (life.heap ?? 0) * creature.reach).length > allowed * h.length);
 
   // ----- what stands on it, seen from above -----
   half = Math.min(half * 1.04, 1.7 * creature.reach);
   const stoneTop = new Float32Array(N * N).fill(NaN), under = new Float32Array(N * N).fill(NaN), buried = life.sit && life.sit !== 'test' ? 0.12 * s : -Infinity;
   let covered = 0;
   const cell = N / (2 * half), mid = N / 2;
-  for (const { from, to, step, stone } of runs) for (let i = from; i < to; i += step) {
+  for (const { from, to, step, stone, part } of runs) if (!sunk[part.who ?? 0]) for (let i = from; i < to; i += step) {
     const o = i * stride, a = data[o] - at.x, b = data[o + 1] - at.y, c = data[o + 2] - at.z;
     const u = Math.floor((a * x.x + b * x.y + c * x.z) * cell + mid), v = Math.floor((a * z.x + b * z.y + c * z.z) * cell + mid);
     if (++read % SLICE === 0) yield;
@@ -180,6 +185,13 @@ export function* settle(genome: Genome, creature: Creature): Slices<Hold | null>
   for (let i = 0; i < 8; i++) kept.push(at.clone().addScaledVector(x, Math.cos(i * 0.785) * foot * 0.7).addScaledVector(z, Math.sin(i * 0.785) * foot * 0.7).addScaledVector(axis, -0.02 * s));
   yield;
   // Centred in the world, not in the animal: it does not turn any more. From here on the animal is changed.
+  for (const { from, to, part } of runs) if (sunk[part.who ?? 0]) {
+    part.out = true;
+    // All its vertices in one point under the sand: nothing of it is drawn.
+    p.fromArray(data, from * stride).addScaledVector(axis, seat - 0.6 * s - p.clone().sub(base).dot(axis));
+    for (let i = from; i < to; i++) { p.toArray(data, i * stride); if (++read % SLICE === 0) yield; }
+  }
+  if (sunk.some(Boolean)) (body.geometry.getAttribute('position') as InterleavedBufferAttribute).data.needsUpdate = true;
   const box = { min: V(9e9, 9e9, 9e9), max: V(-9e9, -9e9, -9e9) };
   for (const q of kept) { p.copy(q).applyQuaternion(pose); box.min.min(p); box.max.max(p); }
   const centre = box.min.clone().add(box.max).multiplyScalar(0.5).applyQuaternion(back), shift = middle.clone().sub(centre);

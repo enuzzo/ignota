@@ -322,7 +322,7 @@ export function colony<T>(P: Genome['plan'], U: Grow['U'], parts: Part[], o: Set
     // Its share of the vertices of the picture, whatever the builder spent.
     const v = own.reduce((t, q) => t + (q.rows + 1) * (q.sides + 1), 0), share = (VERTICES * age ** 1.3) / sum;
     coarse(own, Math.min(lerp(0.5, 1, Math.sqrt(D)), Math.max(share / v, 0.35) ** 0.75));
-    placed(own, turn); parts.push(...own);
+    placed(own, turn); for (const q of own) q.who = k; parts.push(...own);
   });
   parts.unshift(...R.parts);
   return { made: made!, reef: R };

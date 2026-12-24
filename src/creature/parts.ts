@@ -53,6 +53,10 @@ export type Role = 'body' | 'foot' | 'column' | 'disc' | 'bell' | 'manubrium' | 
 export interface Part {
   /** Small life on the stone under an animal, not the animal: it goes where the stone goes. */
   lodger?: boolean;
+  /** Which animal of a colony it belongs to, the eldest first (0). */
+  who?: number;
+  /** Left out when the animal was set down: the sediment covered all but a scrap of it (holdfast.ts). */
+  out?: boolean;
   /** On the first stone of a colony: how that stone lies (plans/reef.ts), for the rock around it (holdfast.ts). */
   habit?: string;
   /** On a stone: the numbers its cover was painted with, for the rock poured round it. */
