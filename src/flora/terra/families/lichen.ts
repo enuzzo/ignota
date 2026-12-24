@@ -156,7 +156,8 @@ export const lichen: Builder = (s) => {
     },
     skin: top, inner: fruit,
     place: seat === 'stone' ? s.pick('place', ['alp', 'overcast', 'dawn', 'alp', 'cave'] as const) : s.pick('place', ['rain', 'glade', 'birch', 'overcast'] as const),
-    carpet: { shoots: seat === 'stone' ? 3000 : 12000 },
+    // The moss on the bough is taken from the floor's.
+    carpet: { shoots: seat === 'stone' ? 3000 : 11400 },
     tufts: wood ? () => wood.tufts() : undefined,
     focus: seatAt(0, 0.7).p.addScaledVector(seatAt(0, 0.7).n, 0.08),
     view: V(0.25 * s.s('viewX'), s.range('view', 0.16, 0.55) * (habit === 'beard' ? 0.3 : 1), 1),
