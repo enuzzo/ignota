@@ -1476,3 +1476,5 @@ Study and figures: `docs/library/fish-behaviour.md`.
   loaded used to send the visitor on to another tank, again and again.
 - 2026-12-24: a shared link shows a picture (`public/share.jpg`, `share-how.jpg`). It is one per page and not one per animal: what follows `#` never reaches the server that
   makes the preview.
+- 2026-12-24: every page opens in English for everybody (owner's request: the site is for the world). It used to follow the browser, so an Italian one never saw the English
+  page. Italian stays complete, one button away in the guide and in the story.
