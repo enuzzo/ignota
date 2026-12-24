@@ -16,6 +16,8 @@ import { STRIDE, type Weave } from './weave';
 const HALF = 2.8, CELL = 0.02, SIDE = Math.round((2 * HALF) / CELL) + 1;
 /** Heights at the lattice points. NaN: not asked for yet. */
 const heights = new Float32Array(SIDE * SIDE).fill(NaN);
+/** 1 where something woven was laid over the lattice point. */
+const laid = new Uint8Array(SIDE * SIDE);
 
 /** Something that stands on the floor and cannot be stepped on: a circle to keep clear of, and how high it reaches. */
 export interface Obstacle { x: number; z: number; r: number; top: number }
@@ -27,6 +29,7 @@ let floor: (x: number, z: number) => number = () => 0;
 /** A new floor, bare: the carpet's numbers, and the salt its moss grows by. */
 export function layGround(o: Pick<CarpetOptions, 'shoots' | 'reach' | 'height' | 'plates'>, salt: number) {
   heights.fill(NaN);
+  laid.fill(0);
   obstacles.length = 0;
   Object.assign(cushions, { on: !o.plates && o.shoots > 0, x: 0, z: 0, turn: 0, salt, reach: o.reach, height: o.height });
   const mat = 0.4 * o.height * Math.min(1, o.shoots / 3000);
@@ -47,7 +50,11 @@ export function groundAt(x: number, z: number): number {
 }
 
 /** True where something woven lies on the floor: nothing small grows or rests there. */
-export const covered = (x: number, z: number): boolean => groundAt(x, z) > floor(x, z) + 0.004;
+export function covered(x: number, z: number): boolean {
+  const i = Math.floor((x + HALF) / CELL), j = Math.floor((z + HALF) / CELL), k = j * SIDE + i;
+  if (!(i >= 0 && j >= 0 && i < SIDE - 1 && j < SIDE - 1) || !(laid[k] || laid[k + 1] || laid[k + SIDE] || laid[k + SIDE + 1])) return false;
+  return groundAt(x, z) > floor(x, z) + 0.004;
+}
 
 /** The ground's normal there, taken over `span` either way: a claw feels less than a belly. */
 export function groundNormal(x: number, z: number, out: Vector3, span = 0.03): Vector3 {
@@ -67,7 +74,7 @@ export function groundOver(x: number, z: number, r: number): number {
  */
 export function treadOn(w: Weave, from: number) {
   const d = w.data;
-  const raise = (i: number, j: number, y: number) => { if (i >= 0 && j >= 0 && i < SIDE && j < SIDE) heights[j * SIDE + i] = Math.max(known(i, j), y); };
+  const raise = (i: number, j: number, y: number) => { if (i >= 0 && j >= 0 && i < SIDE && j < SIDE) { const k = j * SIDE + i; heights[k] = Math.max(known(i, j), y); laid[k] = 1; } };
   for (let q = from; q < w.index.length; q += 3) {
     const a = w.index[q] * STRIDE;
     if (d[a + 26] !== -1) continue;

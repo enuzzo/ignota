@@ -120,9 +120,10 @@ class Kit {
     };
     // A dry leaf is stiff. Where something under it holds it up, the blade rises round that place in
     // a gentle slope (two sweeps of a distance transform), never as a step.
-    const p = V(0, 0, 0), dx = L * broad * 2 / C * 0.42, dz = L / D * 0.42, need = new Float32Array(lift.length);
+    const p = V(0, 0, 0), dx = L * broad * 2 / C * 0.42, dz = L / D * 0.42, need = new Float32Array(lift.length), at0 = new Float32Array(lift.length * 3);
     for (let j = 0; j <= D; j++) for (let i = 0; i <= C; i++) {
       shape0(i / C, j / D, p);
+      p.toArray(at0, (j * W + i) * 3);
       // Over the crown of a twig, not only over the places where the leaf has a vertex.
       const g = 0.014, under = Math.max(groundAt(p.x, p.z), groundAt(p.x + g, p.z), groundAt(p.x - g, p.z), groundAt(p.x, p.z + g), groundAt(p.x, p.z - g));
       need[j * W + i] = lift[j * W + i] = under + 0.009 - p.y;
@@ -131,8 +132,8 @@ class Kit {
     for (let j = D; j >= 0; j--) for (let i = C; i >= 0; i--) { const q = j * W + i; if (i < C) lift[q] = Math.max(lift[q], lift[q + 1] - dx); if (j < D) lift[q] = Math.max(lift[q], lift[q + W] - dz); }
     for (let turn = 0; turn < 3; turn++) for (let j = 1; j < D; j++) for (let i = 1; i < C; i++) { const q = j * W + i; lift[q] = Math.max(need[q], (lift[q - 1] + lift[q + 1] + lift[q - W] + lift[q + W]) / 4); }
     w.grid(C, D, [L * broad * 2, L], (a, v, out) => {
-      shape0(a, v, out);
-      out.y += Math.max(0, lift[Math.round(v * D) * W + Math.round(a * C)]);
+      const q = Math.round(v * D) * W + Math.round(a * C);
+      out.fromArray(at0, q * 3).y += Math.max(0, lift[q]);
     }, false, (ink, a, v) => {
       const u = a * 2 - 1, x = Math.abs(u), n = vein(u, v), mould = ease(0.25, 0.6, wob(u * 5 + k, v * 9, k + 3));
       ink.colour.multiplyScalar(1 + 0.45 * Math.max(n.rib, n.side * 0.45) - 0.22 * ease(0.75, 1, x) - 0.4 * mould * (1 - n.rib));
@@ -177,7 +178,7 @@ class Kit {
     const flat = o.flat ?? 0.6, long = o.long ?? 1.2, from = this.w.index.length;
     this.still({ colour, layer: 'stone', repeat: 0.28, grain: 0.95, gloss: 0.25 + 0.5 * (o.wet ?? 0), thick: 0.2 });
     const y = at.y + size * flat * (0.5 - (o.sink ?? 0.3));
-    stone(this.w, V(at.x, y, at.z), V(size * long, size * flat, size), salt, size > 0.25 ? 34 : size > 0.1 ? 20 : 11, salt * 1.9);
+    stone(this.w, V(at.x, y, at.z), V(size * long, size * flat, size), salt, size > 0.25 ? 30 : size > 0.1 ? 17 : 10, salt * 1.9);
     treadOn(this.w, from);
     if (o.tread === false) this.block(at, size * long * 1.02, y + size * flat);
   }
@@ -204,7 +205,7 @@ class Kit {
     for (let i = 0; i < 2; i++) {
       const t = 0.28 + 0.4 * s.u('e.stub', i + k), p = spine[Math.floor(t * 5)].clone(), a = lerp(-0.2, 1.1, s.u('e.stubA', i + k)), d = UP.clone().multiplyScalar(Math.cos(a)).addScaledVector(side, (i ? -1 : 1) * Math.sin(a)).addScaledVector(dir, 0.5).normalize(), l = r * lerp(1.5, 2.3, s.u('e.stubL', i + k));
       const tip = p.clone().addScaledVector(d, l);
-      w.tube([p, p.clone().lerp(tip, 0.5), tip], (v) => r * (0.34 - 0.12 * v), { rows: 12, radial: 14, lump: (u, v) => 0.13 * wob(u * 8, v * 6, i + k) });
+      w.tube([p, p.clone().lerp(tip, 0.5), tip], (v) => r * (0.34 - 0.12 * v) * (1 + 0.85 * ease(1.75 * r, 0.8 * r, v * l)), { rows: 20, radial: 14, lump: (u, v) => 0.13 * wob(u * 8, v * 6, i + k) });
       this.still({ colour: oklch(0.6, 0.06, 65), layer: 'paper', repeat: 0.12, thick: 0.05 });
       w.ball(tip, r * 0.23, { detail: 7, axis: d, long: 0.4 });
       this.still({ colour: o.colour, layer: o.birch ? 'paper' : 'bark', repeat: 0.5, grain: 1.2, gloss: 0.18, thick: 0.2 });
@@ -215,7 +216,7 @@ class Kit {
       const j = Math.min(4, Math.floor(t * 5)); c.copy(spine[j]).lerp(spine[j + 1], t * 5 - j);
       const out = UP.clone().multiplyScalar(Math.cos(a)).addScaledVector(side, Math.sin(a)); c.addScaledVector(out, r * 0.8);
       const flat = V(out.x, 0, out.z).normalize(), along = V(-flat.z, 0, flat.x);
-      this.still({ colour: o.shelf, layer: 'velvet', repeat: z, grain: 0.6, gloss: 0.2, fuzz: 0.4, thick: 0.014 });
+      this.still({ colour: o.shelf, layer: 'velvet', repeat: z, grain: 0.6, gloss: 0.2, fuzz: 0.1, thick: 0.014 });
       // Out to the margin over the top, and back under it: a bracket has a body.
       w.grid(22, 16, [z * 2.6, z * 2], (u, v, p) => { const b = (u - 0.5) * Math.PI * 1.02, top = v < 0.6, f = top ? v / 0.6 : 1 - (v - 0.6) / 0.4, e = z * f * (1 + 0.07 * Math.sin(b * 7 + i)); p.copy(c).addScaledVector(along, Math.sin(b) * e).addScaledVector(flat, Math.cos(b) * e).addScaledVector(UP, z * (top ? 0.2 * (1 - f * f) - 0.06 * f + 0.02 * Math.sin(b * 9) * f : -0.06 - 0.3 * (1 - f) ** 0.8)); }, false,
         (ink, _u, v) => { if (v < 0.6) ink.colour.multiplyScalar(0.62 + 0.25 * Math.sin(v * 25) + 0.5 * ease(0.45, 0.6, v)); });
@@ -257,7 +258,7 @@ class Kit {
     this.still({ colour, layer: 'wax', repeat: r * 1.4, grain: 0.25, gloss: 0.5, thick: 0.005, glow, sway: 0.012 * h, phase: salt });
     // From the crown over the margin and up inside, where the gills are.
     w.turn(top, axis, [[0.001, r * bell * 0.78], [r * 0.34, r * bell * 0.74], [r * 0.66, r * bell * 0.46], [r * 0.9, r * bell * 0.08], [r, -r * bell * 0.24], [r * 0.95, -r * bell * 0.22], [r * 0.72, r * bell * 0.12], [r * 0.4, r * bell * 0.42], [r * 0.1, r * bell * 0.5]], {
-      rows: 40, radial: 60, lump: (u, v) => v < 0.55 ? 0.022 * Math.sin(u * TAU * 20) * ease(0.12, 0.4, v) : 0.06 * Math.sin(u * TAU * 20) * ease(0.6, 0.75, v),
+      rows: 26, radial: 60, lump: (u, v) => v < 0.55 ? 0.022 * Math.sin(u * TAU * 20) * ease(0.12, 0.4, v) : 0.06 * Math.sin(u * TAU * 20) * ease(0.6, 0.75, v),
       dye: (ink, u, v) => { ink.colour.multiplyScalar(v < 0.55 ? lerp(0.62, 1.15, ease(0, 0.42, v)) * (1 + 0.24 * Math.sin(u * TAU * 20) * ease(0.1, 0.35, v)) : 0.95).lerp(pale, v > 0.5 ? 0.5 : 0.35 * ease(0.38, 0.5, v)); ink.thick = v < 0.2 ? 0.012 : 0.004; if (glow) ink.glow = glow * (v < 0.55 ? lerp(0.35, 1, ease(0.1, 0.5, v)) : 1.5); },
     });
     this.block(at, Math.max(0.03, r * 0.2), top.y + r);

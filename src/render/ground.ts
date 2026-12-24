@@ -2,7 +2,7 @@ import { BufferAttribute, Mesh, MeshPhysicalNodeMaterial, PlaneGeometry } from '
 import { attribute, cameraViewMatrix, float, mix, mx_fractal_noise_float, normalize, normalWorldGeometry, positionLocal, positionWorld, smoothstep, vec3, vec4 } from 'three/tsl';
 import type { N } from '../tsl';
 import { mossZone, soil, zoned } from './soil';
-import { shelter, slime, trodden } from './shelter';
+import { planted, shelter, slime, trodden } from './shelter';
 import { floorColour, floorRelief, pile, type Floor } from './floor';
 import { crustRelief, cushion, cushionRise, cushions, onCarpet } from './terrain';
 import { flora } from '../flora/materials';
@@ -146,7 +146,7 @@ export function buildGround(surface: Surface, radius: number, key: number, relie
   const damp = smoothstep(0.5, 0.8, patch.add(soil.wet.mul(0.35)).sub(slope.z.mul(0.25))).mul(floor === 'silt' ? 0 : 1);
   // A faint track where something walked: the crumbs pressed flat and darker; after a slug, a film that shines.
   const trail = trodden(positionWorld).mul(floor === 'silt' ? 0.24 : 0.15), wake = trail.mul(slime).mul(4);
-  material.colorNode = mix(floorColour(p, tone, floor), green, film.mul(0.92)).mul(float(1).sub(damp.mul(0.35))).mul(float(1).sub(trail));
+  material.colorNode = mix(floorColour(p, tone, floor), green, film.mul(0.92)).mul(float(1).sub(damp.mul(0.35))).mul(float(1).sub(trail)).mul(planted(positionWorld));
   material.roughnessNode = mix(mix(float(0.92), float(0.5), damp.mul(float(1).sub(film))), float(0.22), wake);
   // The sky the subject's body hides from the ground.
   material.aoNode = shelter(positionWorld);
