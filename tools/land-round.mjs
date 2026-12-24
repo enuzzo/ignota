@@ -60,16 +60,22 @@ async function clocks(at) {
 
 mkdirSync(folder, { recursive: true });
 const servers = [];
-for (const dir of builds) servers.push(await preview({ build: { outDir: resolve(dir) }, preview: { port: 0, host: '127.0.0.1' }, logLevel: 'error' }));
-const browser = await chromium.launch({ executablePath, args: ['--enable-unsafe-webgpu', '--enable-gpu', '--use-angle=metal', '--ignore-gpu-blocklist', '--headless=new', '--use-mock-keychain'] });
+// A browser waiting for the lock keeps half a gigabyte from whoever holds it: it lives only as long as the lock does, and the servers start with it.
+let browser;
+const open = async () => {
+  await take();
+  if (!servers.length) for (const dir of builds) servers.push(await preview({ build: { outDir: resolve(dir) }, preview: { port: 0, host: '127.0.0.1' }, logLevel: 'error' }));
+  browser ??= await chromium.launch({ executablePath, args: ['--enable-unsafe-webgpu', '--enable-gpu', '--use-angle=metal', '--ignore-gpu-blocklist', '--headless=new', '--use-mock-keychain'] });
+};
+const shut = async () => { await browser?.close(); browser = undefined; release(); };
 const file = (b, seed, view) => join(folder, `${basename(builds[b])}-${seed}-${view.replaceAll(/[@/,]/g, '_')}.jpg`);
 let failed = 0;
 try {
   for (const seed of seeds) for (let b = 0; b < builds.length; b++) {
+    await open();
     const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: dpr }), errors = [];
     page.on('pageerror', (e) => errors.push(String(e)));
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-    await take();
     try {
       await page.goto(`${servers[b].resolvedUrls.local[0]}?tier=${tier}${args.includes('--webgl') ? '&webgl' : ''}#${seed}`, { waitUntil: 'commit' });
       await page.waitForSelector('#genesis', { state: 'detached', timeout: 60000 }).catch(() => errors.push('loader never left'));
@@ -86,14 +92,14 @@ try {
       }
     } catch (e) { errors.push(String(e).slice(0, 300)); } finally {
       // Waiting for the lock takes longer than a picture: keep it for up to forty seconds of them.
-      if (Date.now() - since > 40000 || errors.length) release();
-      await page.close();
+      await page.close().catch(() => {});
+      if (Date.now() - since > 40000 || errors.length) await shut();
     }
     if (errors.length) { failed++; console.log(basename(builds[b]), seed, [...new Set(errors)].join(' | ').slice(0, 700)); }
   }
-  release();
   // The sheets: one build has a row for each specimen, two stand side by side for every view.
   const rows = builds.length === 1 ? seeds.map((s) => views.map((v) => [0, s, v])) : seeds.flatMap((s) => views.map((v) => builds.map((_, b) => [b, s, v])));
+  await open();
   const page = await browser.newPage(), per = Number(opt('rows', 4));
   for (let n = 0; n * per < rows.length; n++) {
     const cells = rows.slice(n * per, n * per + per).map((row) => row.filter((c) => existsSync(file(...c))).map(([b, s, v]) => ({ label: `${builds.length > 1 ? `${basename(builds[b])} ` : ''}${s} ${v}`, src: `data:image/jpeg;base64,${readFileSync(file(b, s, v)).toString('base64')}` })));
@@ -110,8 +116,7 @@ try {
     writeFileSync(join(folder, `sheet-${n + 1}.jpg`), Buffer.from(url.split(',')[1], 'base64'));
   }
 } finally {
-  await browser.close();
-  release();
+  await shut();
   for (const s of servers) await s.close();
 }
 process.exitCode = failed ? 1 : 0;
