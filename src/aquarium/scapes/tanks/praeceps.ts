@@ -1,4 +1,6 @@
 import { Vector3 } from 'three/webgpu';
+import { noise, step } from '../../nature/field';
+import { cushions, rubble } from '../joints';
 import type { Scape } from '../kit';
 import { land, lit, looks, seas } from '../places';
 import { sand } from '../plant';
@@ -9,9 +11,16 @@ export const scape: Scape = {
   people: { anthias: 40, regal: 3, flame: 2, fire: 3, cleaner: 2 },
   build(kit) {
     // One wall on the left, all the way up, with two ledges. The right side is blue and nothing else.
-    kit.rock(looks.reef, (r) => {
+    kit.rock({ ...looks.reef, dark: [0.07, 0.05, 0.06], pale: [0.3, 0.22, 0.22], mantle: [[0.36, 0.11, 0.2], [0.09, 0.15, 0.12], [0.38, 0.2, 0.08]] }, (r) => {
       r.blobs([[-5.3, 1.5, -0.9, 1.9, 1.35, 1.4], [-4.6, 0.1, -0.8, 2.0, 1.2, 1.4], [-5.0, -1.4, -0.6, 2.3, 1.3, 1.5], [-3.3, 1.15, -1.0, 1.25, 0.5, 0.95], [-2.75, -0.55, -0.7, 1.15, 0.42, 0.95], [-3.4, -2.1, -0.2, 1.3, 0.65, 1.0], [-1.9, -2.45, 0.2, 0.6, 0.3, 0.5]], 1.15);
+      // The wall sheds. Its pieces make a slope that dies out in the sand, and the sand has the rest.
+      r.scree([[-2.2, 0.6, 1.5, 24], [-4.2, 1.2, 1.2, 14], [-0.6, 0.2, 1.2, 8]], 5595);
     });
+    const foot = kit.seam(0.7);
+    kit.rock({ dark: [0.16, 0.11, 0.12], pale: [0.52, 0.42, 0.4], relief: 'scallop', scale: 0.6, bump: 2, crust: [[0.4, 0.13, 0.22], 0.4] }, (r) => r.pebbles(rubble(110, 5590, (x, z) => 0.85 * foot(x, z) + 0.008 * step(2.5, -1, x), 0.12)), false, 5596);
+    const bare = (x: number, y: number) => (0.2 + 0.8 * step(0, 0.3, noise(x * 1.6 + 5, y * 1.6))) * step(-1, -2.2, x + 0.4 * y);
+    kit.rock({ dark: [0.36, 0.16, 0.03], pale: [0.8, 0.48, 0.12], relief: 'scallop', scale: 1.7, bump: 1.3 }, (r) => r.blobs(cushions(kit.facade, 26, 5597, bare, 0.13), 0.8), true, 5597);
+    kit.rock({ dark: [0.2, 0.06, 0.2], pale: [0.52, 0.24, 0.5], relief: 'scallop', scale: 1.7, bump: 1.3 }, (r) => r.blobs(cushions(kit.facade, 20, 5599, bare, 0.11), 0.8), true, 5599);
     // Sea fans lean out of the wall into the current, one above the other, the largest at two fifths of the height.
     kit.polyps({ form: 'star', tissue: '#7a1636', polyp: '#b8325c', tip: '#f08aa4' }, 5510, (c, rock) => {
       for (const [x, y, h, rise, turn] of [[-2.35, -0.45, 1.95, 0.5, 0.25], [-2.3, 1.05, 1.5, 0.35, -0.3], [-2.6, -1.95, 1.05, 0.7, 0.4]]) {
