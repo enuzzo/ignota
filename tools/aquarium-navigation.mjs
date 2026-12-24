@@ -126,7 +126,7 @@ async function exercise(backend, touch) {
     const plates = dialog.locator('.print');
     assert.equal(await plates.count(), n);
     await plates.evaluateAll((cards) => Promise.all(cards.map((b) => b.querySelector('img').decode())));
-    const heading = { atlas: 'Indice naturale', screens: 'Sfondi' }[pageName];
+    const heading = { atlas: 'Natural history', screens: 'Backgrounds' }[pageName];
     assert.equal(await dialog.locator('h1').textContent(), heading);
   };
   // One action, then a new page. The marker tells it from the page being left.
@@ -211,6 +211,45 @@ async function exercise(backend, touch) {
     await click('#menu [data-world=aquatic]');
     await page.waitForFunction(() => document.querySelector('#grip small').textContent === String(document.querySelectorAll('#strip .tile').length) && document.querySelector('#strip [data-id=ammonite]'));
     assert(!(await page.locator('#menu').isVisible()));
+    // The third door: every tip has its scene, Escape closes, a tip does what it says.
+    const guide = async () => {
+      await click('#doors .ask');
+      await page.locator('#guide[open]').waitFor();
+    };
+    await guide();
+    assert.equal(await page.locator('#guide [data-try]').count(), (await page.locator('#guide [data-scene]').count()) - 1);
+    await click('#guide [data-to=made]');
+    await page.waitForFunction(() => document.querySelector('#guide [data-to=made]').ariaCurrent === 'true');
+    await key('Escape');
+    await page.locator('#guide').waitFor({ state: 'detached' });
+    // Twice in a row is still one guide.
+    await page.evaluate(() => { const b = document.querySelector('#doors .ask'); b.click(); b.click(); });
+    await page.locator('#guide[open]').waitFor();
+    assert.equal(await page.locator('#guide').count(), 1);
+    await key('Escape');
+    await page.locator('#guide').waitFor({ state: 'detached' });
+    await guide();
+    const before = page.url();
+    await click('#guide [data-try=another]');
+    await page.waitForFunction((was) => location.href !== was, before);
+    // The welcome: asked for by the link, gone after one touch.
+    await go('?welcome#100405');
+    await ready('specimen');
+    await click('#welcome #enter');
+    await page.waitForFunction(() => !document.querySelector('#welcome') && localStorage.getItem('ignota.welcomed'));
+    // An address that asks for it greets at every load: on without it.
+    await go('?biome=aquatic#100405');
+    await ready('specimen');
+    // An Italian browser reads English like everybody else, until it asks for Italian.
+    const spoken = () => page.evaluate(() => [document.documentElement.lang, document.querySelector('.door span').textContent]);
+    assert.deepEqual(await spoken(), ['en', 'Creatures']);
+    await go('?biome=aquatic&lang=it#100405');
+    await ready('specimen');
+    assert.deepEqual(await spoken(), ['it', 'Creature']);
+    await go('?biome=aquatic#100405');
+    await ready('specimen');
+    await click('#strip [data-id=ammonite]');
+    await page.waitForFunction(() => document.querySelector('#strip .tile[aria-current]')?.dataset.id === 'ammonite');
     // The drawer: folded it stays folded, and the subject gets its room.
     const high = () => page.evaluate(() => document.querySelector('#strip').getBoundingClientRect().height);
     const tall = await high();
@@ -296,7 +335,6 @@ async function exercise(backend, touch) {
     assert.equal(query().get('pop'), 'discus:2,danio:16');
     // The button is there only where somebody eats.
     if (await page.locator('#feed').isVisible()) for (let i = 0; i < 3; i++) await click('#feed');
-    await click('#tune');
     const heard = await page.locator('#sound').getAttribute('aria-pressed');
     await click('#sound');
     await page.waitForFunction((was) => document.querySelector('#sound').getAttribute('aria-pressed') !== was, heard);
@@ -368,7 +406,7 @@ async function exercise(backend, touch) {
       for (const [width, height] of sizes) {
         await page.setViewportSize({ width, height });
         await wait(120);
-        await legible('#doors', '#corner', '#strip', '#tank-name', '#feed');
+        await legible('#doors', '#corner', '#strip', '#tank-name', '#feed', '#choose');
         await shelf();
         await legible('#doors', '#corner', '#shelf .cap', '#tank-name', '#feed');
         await click('#leave-shelf');

@@ -1,5 +1,5 @@
 .aquarium { background: #05070a; }
-.submerged :is(#strip, #tank-name, #feed, #shelf) { display: none; }
+.submerged :is(#strip, #tank-name, #feed, #choose, #shelf) { display: none; }
 .stocking #strip { display: none; }
 
 /* A followed animal, under the doors. */

@@ -368,6 +368,8 @@ let water: Source | undefined;
 let submerged = false;
 let resting = 0;
 const watchers = new Set<(on: boolean) => void>();
+/** Only Safari has it: the way to say what the sound is for. */
+const session = typeof navigator === 'undefined' ? undefined : (navigator as { audioSession?: { type: string } }).audioSession;
 
 /** True while the tank can be heard, not merely when it is allowed to be. */
 export const listening = () => wanted && !!water && ctx?.state === 'running';
@@ -388,9 +390,9 @@ function play(tau: number) {
   if (!wanted || !kind || document.hidden) return;
   clearTimeout(resting);
   if (!ctx) {
-    // Share the speaker with the listener's own music, and respect the silent switch of a phone.
-    const session = (navigator as { audioSession?: { type: string } }).audioSession;
-    if (session) session.type = 'ambient';
+    // An iPad or an iPhone has a silent switch that would keep the tank mute with its button lit. Whoever pressed the button
+    // wants to hear it; there it never starts by itself (pour).
+    if (session) session.type = 'playback';
     const opened = (ctx = new AudioContext({ latencyHint: 'playback' }));
     const out = (volume = opened.createGain());
     out.gain.value = 0;
@@ -432,13 +434,15 @@ export function listen(on: boolean) {
 }
 
 /**
- * Gives the tank its water. It is heard from the first touch, unless the person turned it off.
+ * Gives the tank its water. It is heard from the first touch, unless the person turned it off. On an iPad or an iPhone it
+ * waits for its button: it would speak over a silent switch.
  * A touch on an element marked `data-sound` is left to that button.
  */
 export function pour(layout: Layout, alien: boolean) {
   kind = alien || layout === 'galene' ? 'ignota' : layout === 'reef' ? 'reef' : 'planted';
   try {
-    wanted = localStorage.getItem(KEY) !== 'off';
+    const kept = localStorage.getItem(KEY);
+    wanted = kept ? kept !== 'off' : !(session && matchMedia('(pointer: coarse)').matches);
   } catch {
     /* Private window: heard by default. */
   }

@@ -118,7 +118,11 @@ export const crawler: Builder = (s) => {
       const r = girth(t) * (1 + fold * Math.sin(t * TAU * segs * 1.0 + 1.2) + fine + (jointed ? 0 : 0.1 * root(t, a))) * k + lift, belly = Math.cos(a) < 0 ? 0.72 : 1;
       return out.set(xAt(t), Math.cos(a) * r * flatten * belly, Math.sin(a) * r);
     };
-    w.grid(jointed ? 20 : 32, jointed ? 90 : Math.max(140, pairs * 11), [TAU * R, len], (u, v, out) => { at(v, u * TAU, out); }, true, (ink, u, v) => {
+    w.grid(jointed ? 20 : 32, jointed ? 90 : Math.max(140, pairs * 11), [TAU * R, len], (u, v, out) => {
+      at(v, u * TAU, out);
+      // Behind a hard head the body draws in to a neck, or it stands round it like a hood.
+      if (jointed) { const neck = lerp(0.58, 1, ease(0.02, 0.11, v)); out.y *= neck; out.z *= neck; }
+    }, true, (ink, u, v) => {
       const a = u > 0.5 ? u * TAU - TAU : u * TAU, join = root(v, a);
       ink.bone = on(v);
       if (jointed) { ink.fuzz = 0; ink.colour.copy(dark).lerp(skin, 0.5).lerp(foot, 0.12 + 0.2 * ease(0.2, 0.9, Math.sin(v * TAU * segs))); return; }
@@ -154,7 +158,7 @@ export const crawler: Builder = (s) => {
     // Plates: each rides stiff on its own segment, its hind edge over the front of the next, and slides there when the body bends.
     if (jointed) for (let j = 0; j < segs; j++) {
       const t0 = 0.032 + 0.93 * j / segs, mid = t0 + 0.465 / segs, long = 0.93 * len / segs * 1.34, broad = girth(mid), rough = s.range('boss', 0.4, 1), x0 = xAt(t0) + 0.02 * long, first = j === 0 ? 0.92 : 1;
-      w.set({ colour: skin, layer: 'wax', repeat: 0.16, grain: 0.75, gloss: 0.34, fuzz: 0.06, thick: 0.02, bone: on(mid) });
+      w.set({ colour: skin, layer: 'shell', repeat: 0.08, grain: 0.24, gloss: 0.62, fuzz: 0.05, thick: 0.02, bone: on(mid) });
       w.grid(26, 16, [R * 3, long * 1.3], (u, v, out) => {
         const e = u * 2 - 1, m = Math.abs(e), v1 = Math.min(1, v / 0.8), lip = ease(0.8, 1, v);
         // The last two draw in with the tail they close.
@@ -173,7 +177,7 @@ export const crawler: Builder = (s) => {
         ink.colour.multiplyScalar((1 - 0.2 * lines * ease(0.3, 0.8, v1)) * (0.68 + 0.32 * ease(0.05, 0.35, v1)));
         ink.colour.lerp(foot, 0.35 * Math.max(ease(0.93, 0.99, v1), ease(0.95, 1, e)));
         if (v > 0.86) ink.colour.multiplyScalar(0.45);
-        ink.gloss = 0.34 - 0.2 * ease(0.8, 1, Math.max(v1, e)) + 0.08 * (1 - lines);
+        ink.gloss = 0.66 - 0.36 * ease(0.8, 1, Math.max(v1, e)) + 0.08 * (1 - lines);
         ink.thick = lerp(0.02, 0.006, ease(0.85, 1, Math.max(v1, e)));
       });
     }
@@ -201,16 +205,32 @@ export const crawler: Builder = (s) => {
   const head = (w: Weave, at: (t: number, a: number, out: Vector3, lift?: number) => Vector3) => {
     const h = girth(jointed ? 0.05 : 0.035), eye = oklch(0.16, 0.02, 280), here = on(0.03);
     if (jointed) {
-      // A hard capsule tucked under the first plate.
-      w.set({ bone: here, colour: skin.clone().lerp(foot, 0.25), layer: 'wax', repeat: 0.14, grain: 0.7, gloss: 0.42, fuzz: 0.08, thick: 0.03 });
-      w.grid(24, 16, [TAU * h, h * 2], (u, v, out) => {
-        const b = u * TAU, r = Math.sin(v * Math.PI) ** 0.75, x = -Math.cos(v * Math.PI);
-        out.set(xAt(0.012) + x * h * 0.72, h * (0.02 - 0.1 * x) + Math.cos(b) * r * h * 0.52, Math.sin(b) * r * h * 0.86);
-      }, true, (ink, _u, v) => { ink.colour.multiplyScalar(0.75 + 0.35 * v).lerp(foot, 0.5 * ease(0.86, 0.97, v)); });
+      // A hard capsule tucked under the first plate: a flat shield with a rolled rim above, cheeks and a lip below.
+      const cx = xAt(0.012), long = h * 0.72;
+      /** The capsule at X along it (-1 the neck, 1 the lip) and angle b from the crown. */
+      const face = (X: number, b: number, out: Vector3) => {
+        const r = Math.max(0, 1 - X * X) ** 0.375, c = Math.cos(b), m = Math.abs(b);
+        // Two furrows run back from the feelers and one crosses the brow; the shield ends in a rim over the cheeks.
+        const cut = 0.05 * Math.exp(-(((m - 0.42 - 0.12 * X) / 0.09) ** 2)) * ease(0.75, 0.45, X) * ease(-0.9, -0.5, X) + 0.05 * Math.exp(-(((X + 0.42 - 0.1 * c) / 0.05) ** 2)) * ease(1.3, 0.9, m);
+        const rim = 0.05 * Math.exp(-(((m - 1.32) / 0.1) ** 2)) - 0.07 * Math.exp(-(((m - 1.56) / 0.1) ** 2)), q = r * (1 - cut + rim * ease(0.95, 0.6, X));
+        return out.set(cx + X * long, h * (0.02 - 0.1 * X) + c * q * h * (c > 0 ? 0.47 : 0.54), Math.sin(b) * q * h * 0.88);
+      };
+      const shield = skin.clone().lerp(foot, 0.45), deep = shield.clone().multiplyScalar(0.12), spot = V(0, 0, 0), eyes = [[0.3, 1.13, 0.085], [0.47, 1.02, 0.062], [0.36, 0.86, 0.06], [0.14, 0.98, 0.055]];
+      w.set({ bone: here, colour: shield, layer: 'shell', repeat: 0.036, grain: 0.13, gloss: 0.8, fuzz: 0.03, thick: 0.03 });
+      w.grid(56, 34, [TAU * h, h * 2], (u, v, out) => { face(-Math.cos(v * Math.PI), u > 0.5 ? u * TAU - TAU : u * TAU, out); }, true, (ink, u, v) => {
+        const b = Math.abs(u > 0.5 ? u * TAU - TAU : u * TAU), X = -Math.cos(v * Math.PI);
+        ink.colour.multiplyScalar(0.72 + 0.32 * ease(-0.95, -0.2, X)).lerp(skin, 0.55 * ease(1.5, 1.75, b)).lerp(deep, 0.9 * Math.exp(-(((b - 1.54) / 0.07) ** 2)) + 0.6 * Math.exp(-(((b - 0.42 - 0.12 * X) / 0.05) ** 2)) * ease(0.75, 0.45, X) * ease(-0.9, -0.5, X));
+        // The eyes stand in a field of their own pigment; the mouth is a line under the brow. Nearly black, both: the sun eats a stop.
+        ink.colour.lerp(eye, 0.97 * ease(1.25, 0.55, Math.hypot((X - 0.31) / 0.3, (b - 1) / 0.32))).lerp(deep, 0.92 * ease(0.62, 0.86, X) * Math.exp(-(((Math.cos(b) * Math.sqrt(1 - Math.min(1, X * X)) + 0.24) / 0.05) ** 2)));
+      }, (u, v) => { const down = (1 - v) * Math.PI * h * 0.8; return [Math.cos(u * TAU) * down, Math.sin(u * TAU) * down]; });
       for (const e of [-1, 1]) {
+        // Each eye is a lens let into the shield, not a ball laid on it.
         w.set({ colour: eye, grain: 0, gloss: 0.95, fuzz: 0, thick: 0.02 });
-        for (const [ox, oy, oz, or] of [[0.2, 0.16, 0.78, 0.095], [0.38, 0.13, 0.72, 0.07], [0.27, 0.31, 0.68, 0.065], [0.08, 0.27, 0.74, 0.06]]) w.ball(V(xAt(0.012) + h * ox, h * oy, e * h * oz), h * or, { detail: 9 });
-        w.set({ colour: foot.clone().lerp(dark, 0.45), grain: 0.5, gloss: 0.45, thick: 0.02 });
+        for (const [X, b, r] of eyes) { face(X, e * b, spot); w.ball(spot.lerp(V(cx + X * long, 0, 0), 0.035), h * r, { detail: 8 }); }
+        // The socket of a feeler, a dark ring in the brow.
+        w.set({ colour: deep.clone().lerp(shield, 0.2), layer: 'shell', grain: 0.13, gloss: 0.5 });
+        w.ball(V(cx + h * 0.47, h * 0.2, e * h * 0.42), feelR * 1.12, { detail: 8, axis: V(1, 0.35, e * 0.45), long: 0.55 });
+        w.set({ colour: foot.clone().lerp(dark, 0.45), grain: 0.13, gloss: 0.8, thick: 0.02 });
         // Jaws; on the hunters a pair of poison claws comes round from under the first legs.
         if (flat) w.ball(V(xAt(0.012) + h * 0.55, -h * 0.3, e * h * 0.3), h * 0.24, { detail: 7, axis: V(1, -0.5, 0), long: 1.3 });
         else w.tube([V(xAt(0.012) - h * 0.35, -h * 0.42, e * h * 0.62), V(xAt(0.012) + h * 0.3, -h * 0.46, e * h * 0.8), V(xAt(0.012) + h * 0.92, -h * 0.4, e * h * 0.42), V(xAt(0.012) + h * 1.02, -h * 0.38, e * h * 0.12)], (t) => h * 0.17 * (1 - 0.94 * t ** 1.3), { rows: 18, radial: 10, dye: (ink, _u, v) => { ink.colour.lerp(eye, ease(0.5, 0.75, v)); } });

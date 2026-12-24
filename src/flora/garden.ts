@@ -12,20 +12,24 @@ import type { Creature } from '../creature/creature';
 import { oklch, type Palette } from '../creature/palette';
 import type { Surface } from '../render/ground';
 import { LAND_RIGS, type LandRig } from '../render/land';
+import { retire } from '../render/keep';
 import type { SoilColours } from '../render/soil';
+import { castSolid } from '../render/solid';
 import forestPlate from './plates/forest.jpg';
 import nightPlate from './plates/night.jpg';
 import desertPlate from './plates/desert.jpg';
 import { landFamily } from '../genome/landFamilies';
-import { buildSpecimen, TERRA } from './terra';
+import { raiseSpecimen, TERRA } from './terra';
 import { papillaGeometry, stigma } from './stigma';
 import { corolla, rosetteGeometry, type Corolla, type Rosette } from './anemone';
 import { dress, lightOf, PLACES, type PlaceName } from './terra/places';
-import { buildCarpet, type CarpetOptions, type Root } from './carpet';
+import { layCarpet, type CarpetOptions, type Root } from './carpet';
 import { LAND_TURN, cushions } from '../render/terrain';
 import type { Sheet } from './clash';
 import { flora, floraMaterials } from './materials';
+import { stopwatch, whole, type Slices } from '../slices';
 import { channel, filament, seamNormals, sheetPoint, slab, smoothLathe, smoothTube, type SlabShape } from './shapes';
+import { shared } from '../creature/wardrobe';
 
 /**
  * A garden of alien flora (docs/ALIEN-FLORA.md): a few plants of one family rooted in a patch
@@ -61,6 +65,8 @@ interface Part {
 
 interface Built {
   focus?: Vector3;
+  /** The heads a lens may go to (creature.ts `sights`). */
+  sights?: Vector3[];
   parts: Part[];
   /** Static meshes (stems, ground). */
   still: Mesh[];
@@ -78,7 +84,7 @@ function instanced(geometry: BufferGeometry, material: Material, count: number, 
   const mesh = new InstancedMesh(geometry, material, Math.max(count, 1));
   mesh.count = count;
   mesh.frustumCulled = false;
-  mesh.castShadow = shadow;
+  if (shadow) castSolid(mesh);
   mesh.receiveShadow = true;
   return mesh;
 }
@@ -86,7 +92,7 @@ function instanced(geometry: BufferGeometry, material: Material, count: number, 
 function still(geometry: BufferGeometry, material: Material, shadow = true): Mesh {
   const mesh = new Mesh(geometry, material);
   mesh.frustumCulled = false;
-  mesh.castShadow = shadow;
+  if (shadow) castSolid(mesh);
   mesh.receiveShadow = true;
   return mesh;
 }
@@ -148,12 +154,6 @@ function groundMesh(rand: Rand, reach: number, mound: number): Mesh {
   return mesh;
 }
 
-/**
- * On land the stage brings its own ground (render/landStage.ts), level at the garden's foot:
- * the garden then draws no ground of its own and roots everything at y = 0.
- */
-let onLand = false;
-
 // ---------------------------------------------------------------------------------------
 // Shared plant pieces
 
@@ -188,7 +188,7 @@ export const gardenStage: {
   light?: Partial<LandRig>;
   soil?: Partial<SoilColours>;
   foliage?: [string, string, string, string];
-} = { rig: 'N', surface: 'soil', relief: 0.1, detail: 0.05, sink: 0.01 };
+} = shared({ rig: 'N', surface: 'soil', relief: 0.1, detail: 0.05, sink: 0.01 });
 
 /** One of a list, for one garden. */
 const pick = <T,>(u: number, list: readonly T[]): T => list[Math.min(list.length - 1, Math.floor(u * list.length))];
@@ -757,7 +757,7 @@ function tufts(rand: Rand, genome: Genome): Built {
   const sprouts = pick(rand(10, 210), [26, 0, 60, 8]), hummock = pick(rand(11, 210), [0.13, 0, 0.22, 0.06]);
   const home = pick(rand(12, 210), [null, 'rain', 'cave', 'overcast', 'night', 'dawn', 'birch', 'glade'] as const);
   const carpet: CarpetOptions = home ? { ...settle(home, rand(13, 210) - 0.5, home === 'cave' || home === 'night' ? 0.9 : 0.15), hummock: home === 'rain' || home === 'glade' ? hummock : 0, sprouts } : { shoots: 30000, reach: 1.8, height: 0.05, stones: 24, grit: 400, setae: 0, hummock, sprouts };
-  return { tally: [heads.length, rays.length], parts, still: [still(mergeGeometries(stems), mats.peduncle)], outline, palette, roots, carpet };
+  return { tally: [heads.length, rays.length], sights: heads.filter((h) => h.size > 0.7 * Math.max(...heads.map((o) => o.size))).map((h) => h.top.clone().addScaledVector(h.axis, 0.12 * h.size)), parts, still: [still(mergeGeometries(stems), mats.peduncle)], outline, palette, roots, carpet };
 }
 
 // ---------------------------------------------------------------------------------------
@@ -1108,16 +1108,21 @@ export function colonyStage(genome: Genome): Pick<typeof gardenStage, 'rig' | 'b
 
 const BUILDERS: Record<FloraFamily, (rand: Rand, genome: Genome) => Built> = { lantern: lanterns, tuft: tufts, jaw: jaws, maw: maws };
 
-export function buildGarden(genome: Genome, family: FloraFamily): Creature {
+export const buildGarden = (genome: Genome, family: FloraFamily): Creature => whole(raiseGarden(genome, family));
+
+export function* raiseGarden(genome: Genome, family: FloraFamily): Slices<Creature> {
   // The woven families keep their own slice of the form unit (genome/landFamilies.ts).
   const woven = landFamily(genome);
-  if (woven && TERRA[woven]) return buildSpecimen(genome, woven, TERRA[woven], gardenStage);
-  const started = performance.now();
+  if (woven && TERRA[woven]) return yield* raiseSpecimen(genome, woven, TERRA[woven], gardenStage);
+  const watch = stopwatch();
   const rand = gardenRand(genome);
-  onLand = genome.habitat.kind === 'terrestrial';
+  // On land the stage brings its own ground (render/landStage.ts), level at the garden's foot: the garden then
+  // draws none of its own and roots everything at y = 0.
+  const onLand = genome.habitat.kind === 'terrestrial';
   // Every family dresses the stage from scratch: nothing of the last garden's set carries over.
   Object.assign(gardenStage, { backdrop: undefined, relief: 0.1, detail: 0.05, sink: 0.01, view: undefined, light: undefined, soil: undefined, foliage: undefined });
   const built = BUILDERS[family](rand, genome);
+  yield* watch.pause();
 
   const space = new Group();
   // The ground reaches far beyond the plants, so the frame's foreground and distance are soil.
@@ -1125,7 +1130,8 @@ export function buildGarden(genome: Genome, family: FloraFamily): Creature {
   flora.groundReach.value = groundReach;
   const mound = family === 'tuft' ? 1 : family === 'maw' ? 0.3 : 0.6;
   // The ground cover: moss carpet, stones, grit, and disturbed soil round every foot (carpet.ts).
-  const carpet = built.carpet ? buildCarpet(rand, built.carpet, built.roots ?? []) : { parts: [], soil: null };
+  const carpet = built.carpet ? yield* watch.over(layCarpet(rand, built.carpet, built.roots ?? [])) : { parts: [], soil: null };
+  yield* watch.pause();
   const groundParts: Part[] = carpet.parts.map((c) => ({ mesh: c.mesh, pose() {}, thin: c.thin }));
   const meshes: Mesh[] = [...(onLand ? [] : [groundMesh(rand, groundReach, mound)]), ...built.still, ...(carpet.soil ? [carpet.soil] : [])];
   const parts = [...built.parts, ...groundParts];
@@ -1151,8 +1157,8 @@ export function buildGarden(genome: Genome, family: FloraFamily): Creature {
   sway.bodyLength.value = size * 0.85;
   const group = new Group();
   group.add(space);
-  const born = performance.now();
-  const buildMs = born - started;
+  let born = performance.now();
+  const buildMs = watch.read();
   let share = 1;
   const counts = parts.map((p) => p.mesh.count);
   const landmarks: Vector3[] = built.focus ? [built.focus.clone().sub(middle)] : [];
@@ -1175,6 +1181,7 @@ export function buildGarden(genome: Genome, family: FloraFamily): Creature {
     space,
     plan: 'flora',
     landmarks,
+    sights: built.sights?.map((p) => p.clone().sub(middle)),
     family,
     mode: 'rooted',
     bounds,
@@ -1188,6 +1195,7 @@ export function buildGarden(genome: Genome, family: FloraFamily): Creature {
     timings: {},
     get instances() { return parts.reduce((sum, p) => sum + p.mesh.count, 0); },
     bakedMs: 0,
+    wake() { born = performance.now(); },
     work() {
       const t = (performance.now() - born) / 1000;
       flora.time.value = t;
@@ -1211,16 +1219,7 @@ export function buildGarden(genome: Genome, family: FloraFamily): Creature {
       });
     },
     dispose() {
-      for (const mesh of meshes) {
-        mesh.geometry.dispose();
-        mesh.dispose();
-      }
-      for (const p of parts) {
-        for (const mesh of [p.mesh, ...(p.extra ?? [])]) {
-          mesh.geometry.dispose();
-          mesh.dispose();
-        }
-      }
+      retire([...meshes, ...parts.flatMap((p) => [p.mesh, ...(p.extra ?? [])])]);
     },
   };
 }

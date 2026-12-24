@@ -76,7 +76,7 @@ export function sporangia(genome: Genome, pk: number): Plan {
     maxY = Math.max(maxY, p.y + r * 1.6);
   }
   // Heads: a ball, or an egg drawn out along the stalk, sitting over the stalk's end.
-  const headParts: number[] = [];
+  const headParts: number[] = [], sights: Vector3[] = [];
   for (const h of heads) {
     const lobes: Lobe[] = [{ c: h.at.clone().addScaledVector(h.dir, h.r * 0.7), r: h.r, pole: h.dir.clone() }];
     const side = V(-h.dir.y, h.dir.x, 0.001).normalize(), other = side.clone().cross(h.dir);
@@ -95,6 +95,7 @@ export function sporangia(genome: Genome, pk: number): Plan {
     if (egg) lobes.push({ c: h.at.clone().addScaledVector(h.dir, h.r * (0.7 + 0.55 * h.egg)), r: h.r * 0.78, pole: h.dir.clone() });
     const centre = h.at.clone().addScaledVector(h.dir, h.r * (0.75 + 0.25 * (egg ? h.egg : 0) + (fruit === 'club' ? 1 : fruit === 'mitre' ? 0.15 : 0)));
     headParts.push(parts.length);
+    if (h.r > 0.7 * Math.max(...heads.map((o) => o.r))) sights.push(centre);
     const head = lobesPart({ role: 'bulbs', centre, lobes, lumps: 0.05, lumpSeed: (pk + headParts.length * 97) & 1023, free: () => 1, rows: 32, sides: 48 });
     head.selfRoom = true;
     parts.push(head);
@@ -140,5 +141,5 @@ export function sporangia(genome: Genome, pk: number): Plan {
     const patch = smooth(-0.2, 0.3, Math.sin(5.3 * s.px + sp) * Math.sin(4.1 * s.pz - sp) + 0.2);
     out[3] = patch; out[4] = 1 - patch;
   };
-  return { kind: 'sporangia', mode: 'rooted', body, zones, zoneAt, rings: [], frills: [], budget: 1300 + 900 * o.density, room: true, family: 'sporangia', oddity: 'true' };
+  return { kind: 'sporangia', mode: 'rooted', body, zones, zoneAt, rings: [], frills: [], budget: 1300 + 900 * o.density, room: true, family: 'sporangia', oddity: 'true', sights };
 }

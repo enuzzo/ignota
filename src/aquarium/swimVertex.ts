@@ -126,18 +126,13 @@ export function swimVertex({ phase, breath, swim, batch, tetra, waveShape, speci
     const flutter=sway.mul(.7).sub(sweep.mul(1.2)).add(phase.z.mul(.37))
       .mul(aux.w).mul(web).mul(tail.mul(-.68).add(1));
     const pumps = ventilation({ phase, breath, batch, tetra: !!tetra }), mouth = pumps.x, gill = pumps.y;
-    const jaw = below(0.068, 0.009, u)
-      .mul(mouth)
-      .mul(0.0043)
-      .mul(below(0.002, -0.003, organ.y))
-      .mul(body);
+    const jaw = aux.y.mul(mouth).mul(0.0052).mul(body);
     const lift = jaw.negate().sub(tail.mul(film).mul(p.y).mul(sweep.pow2()).mul(.38));
     const trail = flutter.add(side.mul(aux.w).mul(body).mul(gill).mul(.008));
     const lean = n.y.mul(flutter).mul(3.8);
-    const lip = below(0.039, 0.005, u).mul(body).mul(mouth).mul(0.28);
     const adult:N = tetra ? attribute('individual','vec4').x.sub(.5) : float(0);
     const abdomen = smoothstep(.135,.309,u).mul(below(.759,.435,u)).mul(adult);
-    const shape = vec3(lip.mul(-.009),p.y.mul(abdomen).mul(h.mul(-.21).add(.245)).add(lift),
+    const shape = vec3(jaw.mul(-.3),p.y.mul(abdomen).mul(h.mul(-.21).add(.245)).add(lift),
       p.z.mul(abdomen).mul(.29).add(trail));
     const local=localPoint.add(shape);
 

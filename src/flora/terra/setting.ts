@@ -3,6 +3,7 @@ import { oklch } from '../../creature/palette';
 import { onCarpet, cushions, LAND_TURN } from '../../render/terrain';
 import type { Tuft } from '../carpet';
 import { groundAt, obstacles, treadOn } from './footing';
+import { stands } from './lane';
 import type { PlaceName } from './places';
 import { blade, clamp01, ease, lerp, logSkin, stone, TAU, V, wob } from './props';
 import type { Seed } from './seed';
@@ -37,6 +38,8 @@ const BEND = 0.035;
 class Kit {
   /** Radius the animal needs, and the way it goes. */
   readonly tufts: Tuft[] = [];
+  /** The branch that carries them, by its number in the lane (lane.ts). */
+  ridden = 0;
   /** 1 or -1: the side of the frame the large thing stands on. */
   readonly side: number;
   private toward: Vector3;
@@ -116,6 +119,9 @@ class Kit {
     return hi - lo < most;
   }
 
+  /** What was woven since `from` is one thing that may have to make way for the lens (lane.ts). */
+  stands(from: number, ...feet: Vector3[]): number { return stands(this.w, from, feet.flatMap((p) => [p.x, p.z])); }
+
   block(at: Vector3, r: number, top: number) { obstacles.push({ x: at.x, z: at.z, r, top }); }
 
   still(layer: Parameters<Weave['set']>[0]) {
@@ -129,7 +135,7 @@ class Kit {
   leaf(at: Vector3, yaw: number, L: number, o: { colour: Color; shape?: 'beech' | 'oak' | 'birch'; curl?: number; bow?: number; lace?: number; wet?: number; salt: number; tread?: boolean; stand?: number }) {
     // On a branch it is only ever seen from its edge: a bright broken line along the bark.
     if (at.y > 0.17 || !this.level(at, L * 0.52, (o.curl ?? 0.05) > 0.02 ? 0.085 : 0.12)) return;
-    const { w } = this, from = w.index.length, k = o.salt, curl = o.curl ?? 0.05, bow = o.bow ?? 0.05, shape = o.shape ?? 'beech', veins = shape === 'oak' ? 7 : shape === 'birch' ? 8 : 12;
+    const { w } = this, from = w.index.length, first = w.count, k = o.salt, curl = o.curl ?? 0.05, bow = o.bow ?? 0.05, shape = o.shape ?? 'beech', veins = shape === 'oak' ? 7 : shape === 'birch' ? 8 : 12;
     const dir = V(Math.cos(yaw), 0, Math.sin(yaw)), across = V(-dir.z, 0, dir.x), broad = shape === 'oak' ? 0.27 : shape === 'birch' ? 0.36 : 0.3, stand = o.stand ?? 0;
     const half = (v: number) => {
       const body = Math.sin(Math.PI * clamp01(0.02 + 0.97 * v ** (shape === 'birch' ? 0.72 : 0.9))) ** 0.8;
@@ -173,6 +179,7 @@ class Kit {
     tail.y = Math.max(groundAt(tail.x, tail.z) + 0.007, at.y + 0.008 + bow * L); tip.y = groundAt(tip.x, tip.z) + 0.012;
     this.still({ colour: o.colour.clone().multiplyScalar(0.7), layer: 'bark', repeat: 0.1, thick: 0.02 });
     w.tube([tail, tail.clone().lerp(tip, 0.5), tip], (t) => L * 0.009 * (1 + 0.8 * t * t), { rows: 8, radial: 6 });
+    this.stands(first, at);
     if (o.tread !== false) treadOn(w, from);
   }
 
@@ -205,17 +212,18 @@ class Kit {
   rock(at: Vector3, size: number, colour: Color, salt: number, o: { flat?: number; wet?: number; long?: number; tread?: boolean; sink?: number } = {}) {
     // No stone stays on the flank of another, or on a branch.
     if (at.y > 0.12) return;
-    const flat = o.flat ?? 0.6, long = o.long ?? 1.2, from = this.w.index.length;
+    const flat = o.flat ?? 0.6, long = o.long ?? 1.2, from = this.w.index.length, first = this.w.count;
     this.still({ colour, layer: 'stone', repeat: 0.28, grain: 0.95, gloss: 0.25 + 0.5 * (o.wet ?? 0), thick: 0.2 });
     const y = at.y + size * flat * (0.5 - (o.sink ?? 0.3));
     stone(this.w, V(at.x, y, at.z), V(size * long, size * flat, size), salt, size > 0.25 ? 30 : size > 0.1 ? 17 : 10, salt * 1.9);
+    this.stands(first, at);
     treadOn(this.w, from);
     if (o.tread === false) this.block(at, size * long * 1.02, y + size * flat);
   }
 
   /** A fallen branch, its bark, what grows on it: `moss` 0 to 1, `birch` for pale bark with dark pores. */
   branch(at: Vector3, yaw: number, L: number, r: number, o: { colour: Color; moss?: number; birch?: boolean; shelf?: Color; salt: number; rise?: number }) {
-    const { w, s } = this, from = w.index.length, k = o.salt, dir = V(Math.cos(yaw), 0, Math.sin(yaw)), side = V(-dir.z, 0, dir.x);
+    const { w, s } = this, from = w.index.length, first = w.count, k = o.salt, dir = V(Math.cos(yaw), 0, Math.sin(yaw)), side = V(-dir.z, 0, dir.x);
     const spine = Array.from({ length: 6 }, (_, i) => { const t = i / 5 - 0.5, p = at.clone().addScaledVector(dir, t * L).addScaledVector(side, L * BEND * Math.sin(i * 1.9 + k)); p.y = at.y + r * 0.66 + (o.rise ?? 0) * t * L; return p; });
     this.still({ colour: o.colour, layer: o.birch ? 'paper' : 'bark', repeat: o.birch ? 0.5 : 0.62, grain: o.birch ? 0.8 : 1.35, gloss: 0.18, thick: 0.2 });
     // Old bark: long ridges that part and meet, with dark furrows between them.
@@ -281,12 +289,13 @@ class Kit {
       this.tufts.push({ at: c.addScaledVector(out, r * (1.06 - 0.2 * t) * 0.95), up: out.clone().multiplyScalar(0.7).add(UP.clone().multiplyScalar(0.3)).normalize(), h: cushions.height * lerp(1, 2, clamp01(full)) * lerp(0.75, 1.25, s.u('e.mossH', i + k * 5000)) });
     }
     treadOn(w, from);
+    this.ridden = this.stands(first, ...Array.from({ length: 21 }, (_, i) => { const t = i / 20, j = Math.min(4, Math.floor(t * 5)); return spine[j].clone().lerp(spine[j + 1], t * 5 - j); }));
     for (let i = 0; i <= 12; i++) { const t = i / 12, j = Math.min(4, Math.floor(t * 5)), c = spine[j].clone().lerp(spine[j + 1], t * 5 - j); this.block(c, r * 1.1, c.y + r); }
   }
 
   /** A plate of bark, dished as it dried, its papery underside towards the ground. */
   bark(at: Vector3, yaw: number, L: number, wide: number, colour: Color, salt: number, tread = true) {
-    const { w } = this, from = w.index.length, dir = V(Math.cos(yaw), 0, Math.sin(yaw)), side = V(-dir.z, 0, dir.x);
+    const { w } = this, from = w.index.length, first = w.count, dir = V(Math.cos(yaw), 0, Math.sin(yaw)), side = V(-dir.z, 0, dir.x);
     if (!this.level(at, L * 0.5, 0.13)) return;
     this.still({ colour, layer: 'bark', repeat: 0.5, grain: 1.3, gloss: 0.15, thick: 0.1 });
     w.grid(40, 46, [wide * 4, L], (u, v, out) => {
@@ -296,12 +305,13 @@ class Kit {
       const arch = wide * 0.24 * (1 - x * x), ridge = 0.075 * wide * Math.abs(Math.sin(x * 9 + 1.5 * Math.sin(v * 7 + salt))) + 0.03 * wide * wob(x * 14, v * 22, salt);
       out.y = Math.max(groundAt(out.x, out.z) + (over ? 0.012 : 0.002), at.y + arch + (over ? 0.05 * wide + ridge : 0) * (1 - x ** 8) * Math.min(1, end * 1.5));
     }, true, (ink, u, v) => { if (u > 0.5) ink.colour.multiplyScalar(1.25); else ink.colour.multiplyScalar(1 + 0.45 * wob(u * 30, v * 16, salt)); });
+    this.stands(first, ...[-0.4, 0, 0.4].map((t) => at.clone().addScaledVector(dir, t * L)));
     if (tread) treadOn(w, from); else this.block(at, wide, at.y + wide * 0.35);
   }
 
   /** A small bonnet mushroom: a hair of a stem, a striped bell the light comes through. */
   bonnet(at: Vector3, h: number, r: number, lean: Vector3, colour: Color, salt: number, glow = 0) {
-    const { w } = this, top = at.clone().addScaledVector(UP, h).addScaledVector(lean, h), mid = at.clone().addScaledVector(UP, h * 0.55).addScaledVector(lean, h * 0.22);
+    const { w } = this, first = w.count, top = at.clone().addScaledVector(UP, h).addScaledVector(lean, h), mid = at.clone().addScaledVector(UP, h * 0.55).addScaledVector(lean, h * 0.22);
     const axis = UP.clone().addScaledVector(lean, 0.8).normalize(), pale = colour.clone().lerp(new Color(1, 1, 1), 0.35);
     this.still({ colour: pale, layer: 'wax', repeat: 0.1, grain: 0.3, gloss: 0.55, thick: 0.006, sway: 0.012 * h, phase: salt });
     w.tube([at.clone().addScaledVector(UP, -0.02), mid, top], (t) => r * (0.13 - 0.045 * t) * (1 + 0.5 * ease(0.08, 0, t)), { rows: 22, radial: 9, dye: (ink, _u, t) => { ink.sway = 0.012 * h * t * t; ink.colour.lerp(colour, 0.7 * (1 - t)); } });
@@ -312,6 +322,7 @@ class Kit {
       rows: 26, radial: 60, lump: (u, v) => v < 0.55 ? 0.022 * Math.sin(u * TAU * 20) * ease(0.12, 0.4, v) : 0.06 * Math.sin(u * TAU * 20) * ease(0.6, 0.75, v),
       dye: (ink, u, v) => { ink.colour.multiplyScalar(v < 0.55 ? lerp(0.62, 1.15, ease(0, 0.42, v)) * (1 + 0.24 * Math.sin(u * TAU * 20) * ease(0.1, 0.35, v)) : 0.95).lerp(pale, v > 0.5 ? 0.5 : 0.35 * ease(0.38, 0.5, v)); ink.thick = v < 0.2 ? 0.012 : 0.004; if (glow) ink.glow = glow * (v < 0.55 ? lerp(0.35, 1, ease(0.1, 0.5, v)) : 1.5); },
     });
+    this.stands(first, at, top);
     this.block(at, Math.max(0.03, r * 0.2), top.y + r);
   }
 
@@ -336,9 +347,11 @@ class Kit {
       // A blade that would hang into the reach of the feelers arches the other way; or is not there.
       const hangs = () => [0.55, 1.25].some((v) => this.clear(p.x + d.x * out * v, p.z + d.z * out * v) < Math.min(this.feel, this.clear(at.x, at.z)));
       if (hangs()) { d.negate(); if (hangs()) continue; }
+      const first = this.w.count;
       this.still({ colour, layer: 'vein', repeat: 0.2, grain: 0.7, gloss: 0.5, thick: 0.006, sway: 0.03 * l, phase: k, fuzz: 0.15 });
       blade(this.w, [p, p.clone().addScaledVector(d, out * 0.18).addScaledVector(UP, l * 0.45), p.clone().addScaledVector(d, out * 0.55).addScaledVector(UP, l * 0.8), p.clone().addScaledVector(d, out * 1.25).addScaledVector(UP, l * 0.86)], d.clone().multiplyScalar(-1).add(UP), (t) => l * 0.019 * (0.45 + 0.55 * ease(0, 0.25, t)) * (1 - t ** 2.4) + 0.0008, {
         columns: 4, rows: 22, cup: () => 0.45, dye: (ink, _u, t) => { ink.colour.multiplyScalar(lerp(0.55, 1.05, t)).lerp(tip, ease(0.72, 1, t)); ink.sway = 0.03 * l * t * t; } });
+      this.stands(first, p, p.clone().addScaledVector(d, out * 0.55), p.clone().addScaledVector(d, out * 1.25));
     }
     this.block(at, h * 0.3, at.y + h);
   }
@@ -385,7 +398,7 @@ class Kit {
 
   /** A mat of tiny rosettes grown into a dome, starred with flowers: a cushion plant. */
   dome(at: Vector3, R: number, colour: Color, flower: Color, salt: number) {
-    const { w, s } = this, high = R * 0.5, from = w.index.length, lump = (x: number, z: number) => 1 + 0.12 * wob(x * 5 / R, z * 5 / R, salt);
+    const { w, s } = this, high = R * 0.5, from = w.index.length, first = w.count, lump = (x: number, z: number) => 1 + 0.12 * wob(x * 5 / R, z * 5 / R, salt);
     const skin = (x: number, z: number) => { const d = Math.hypot(x, z) / R; return high * Math.sqrt(Math.max(0, 1 - d * d)) * lump(x, z); };
     this.still({ colour: colour.clone().multiplyScalar(0.28), layer: 'velvet', repeat: 0.2, thick: 0.2, gloss: 0.1 });
     w.grid(36, 14, [R * 6, R], (u, v, out) => { const a = u * TAU, x = Math.cos(a) * R * v, z = Math.sin(a) * R * v; out.set(at.x + x, at.y - 0.02 + skin(x, z), at.z + z); }, true);
@@ -408,6 +421,7 @@ class Kit {
       }
       if (bloom) { this.still({ colour: oklch(0.82, 0.15, 95), layer: 'wax', grain: 0, gloss: 0.3, thick: 0.01 }); w.ball(c.addScaledVector(n, z0 * 0.1), z0 * 0.17, { detail: 3 }); }
     }
+    this.stands(first, at);
     this.block(at, R, at.y + high);
   }
 
@@ -596,8 +610,8 @@ const SCENES: Record<PlaceName, (k: Kit) => void> = {
   },
 };
 
-/** Weaves the place round the animal. Returns the moss that grows on what was laid. */
-export function furnish(w: Weave, s: Seed, place: PlaceName, outline: Vector3[], way: Way | undefined, view: Vector3, meal = false): Tuft[] {
+/** Weaves the place round the animal. Returns the moss that grows on its fallen branch, and which thing that is. */
+export function furnish(w: Weave, s: Seed, place: PlaceName, outline: Vector3[], way: Way | undefined, view: Vector3, meal = false): { tufts: Tuft[]; ridden: number } {
   let E = 0.5;
   for (const p of outline) E = Math.max(E, Math.hypot(p.x, p.z));
   const k = new Kit(w, s, E, way, view);
@@ -607,5 +621,5 @@ export function furnish(w: Weave, s: Seed, place: PlaceName, outline: Vector3[],
     k.leaf(at, s.u('e.mealY', i) * TAU, L, { colour: oklch(0.5, 0.1, 118), shape: 'beech', curl: 0.09, bow: 0.05, lace: 0.55, salt: 31 + i * 7 });
   }
   SCENES[place](k);
-  return k.tufts;
+  return { tufts: k.tufts, ridden: k.ridden };
 }

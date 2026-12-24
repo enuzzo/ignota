@@ -1,9 +1,11 @@
 import { Group, IcosahedronGeometry, InstancedMesh, Matrix4, MeshPhysicalNodeMaterial, Quaternion, Vector3, type BufferGeometry } from 'three/webgpu';
 import { float, mx_noise_float, positionGeometry, vec3 } from 'three/tsl';
-import { buildCarpet, type CarpetOptions } from '../flora/carpet';
+import { layCarpet, type CarpetOptions } from '../flora/carpet';
 import { flora } from '../flora/materials';
 import { oklch } from '../creature/palette';
+import { retire } from './keep';
 import { unitAt } from '../genome/hash';
+import type { Slices } from '../slices';
 import type { N } from '../tsl';
 
 /**
@@ -53,7 +55,7 @@ function dew(): MeshPhysicalNodeMaterial {
  * Grows the moss round a subject whose foot spans `footRadius` about the origin, in a group the
  * caller sets on the ground. `scale` is the subject's reach: the moss is sized against it.
  */
-export function growMoss(seed: number, scale: number, footRadius: number): Moss {
+export function* growMoss(seed: number, scale: number, footRadius: number): Slices<Moss> {
   mossColours();
   const key = (seed ^ 0x51ed270b) >>> 0;
   const rand = (i: number, slot = 0) => unitAt(key, i, slot);
@@ -63,7 +65,7 @@ export function growMoss(seed: number, scale: number, footRadius: number): Moss 
   const shoots = Math.min(7000, Math.round((Math.PI * reach * reach) / (0.6 * height) ** 2));
   const o: CarpetOptions = { shoots, reach, height, stones: 26, grit: 400, setae: 22, stoneSize: scale * 0.5 };
   // No roots: the subject's own foot lies over the moss, with no collar of soil pushed up.
-  const carpet = buildCarpet(rand, o, []);
+  const carpet = yield* layCarpet(rand, o, []);
   void footRadius;
   const group = new Group();
   const meshes: InstancedMesh[] = [];
@@ -74,6 +76,7 @@ export function growMoss(seed: number, scale: number, footRadius: number): Moss 
   }
   if (carpet.soil) group.add(carpet.soil);
 
+  yield;
   // Dew: one drop on a share of the shoots' tips, a few larger ones resting in the cushions.
   const m = new Matrix4(), tip = new Vector3(), q = new Quaternion(), s = new Vector3();
   const tips: Vector3[] = [];
@@ -109,12 +112,7 @@ export function growMoss(seed: number, scale: number, footRadius: number): Moss 
       meshes.forEach((x, i) => { x.count = Math.max(0, Math.round(counts[i] * share)); });
     },
     dispose() {
-      for (const x of meshes) {
-        x.geometry.dispose();
-        x.dispose();
-      }
-      carpet.soil?.geometry.dispose();
-      carpet.soil?.dispose();
+      retire(carpet.soil ? [...meshes, carpet.soil] : meshes);
     },
   };
 }

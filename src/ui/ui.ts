@@ -3,9 +3,9 @@ import type { Observation } from './observation';
 import type { specimenLabel } from '../genome/names';
 import { LENSES, STOPS, lens, lensState, workingStop } from '../render/lens';
 import { glyph } from './icons';
-import { corner, section, slider, tool } from './panel';
+import { corner, section, slider, tongues, tool } from './panel';
 import { strip } from './strip';
-import { italian, tr, type Item } from './worlds';
+import { italian, photo as picture, tankItem, tr, type Item } from './worlds';
 
 /**
  * The controls over a creature: its name, one big button that draws another, the doors at the top, the drawer at the
@@ -24,6 +24,9 @@ export interface Actions {
   backdrop(id: string): void;
   /** Puts the animal in the visitor's tank. */
   stock(): void;
+  /** The tank the visitor left to look at an animal by itself, and the way back to it. */
+  home?: URL;
+  back(): void;
   /** A tap on the picture at (x, y) in CSS pixels. */
   tap(x: number, y: number): void;
 }
@@ -129,6 +132,18 @@ export function initUi(actions: Actions, waters: Record<string, string>) {
   const dice = $('new');
   dice.innerHTML = glyph('dice') + '<span>' + tr('Surprise me', 'Sorprendimi') + '</span>';
   dice.title = tr('Another creature (Space)', 'Un\u2019altra creatura (Spazio)');
+  // Whoever is on the screen lives on while the next one is made (main.ts `change`): the die rolls and the button fills.
+  let patience = 0;
+  window.addEventListener('coming', (e) => {
+    const share = (e as CustomEvent<number>).detail;
+    dice.style.setProperty('--share', String(share));
+    if (!share) { clearTimeout(patience); patience = window.setTimeout(() => dice.setAttribute('aria-busy', 'true'), 120); }
+  });
+  window.addEventListener('arrived', () => {
+    clearTimeout(patience);
+    dice.removeAttribute('aria-busy');
+    dice.style.removeProperty('--share');
+  });
 
   // The waters.
   const swatches = section(panel, 'swatches', tr('Background', 'Sfondo'));
@@ -188,7 +203,27 @@ export function initUi(actions: Actions, waters: Record<string, string>) {
   const link = tool(tools, 'link', 'link', 'Link', tr('Copy the link (L)', 'Copia il link (L)'), () => void copy());
   const stock = tool(tools, 'stock-tank', 'tank', tr('To the tank', 'In vasca'), '', () => actions.stock());
   tool(tools, 'hide', 'hide', tr('Hide', 'Nascondi'), tr('Only the picture (H)', 'Solo l\u2019immagine (H)'), () => hide());
+  tongues(panel);
+  // From a tank to one animal and back, with it or without.
+  const home = actions.home && tankItem(actions.home.searchParams.get('scape') ?? '', actions.home.searchParams.has('alien'));
+  let put: HTMLButtonElement | undefined;
+  if (home) {
+    const from = document.createElement('div');
+    from.id = 'from';
+    from.className = 'chrome';
+    from.innerHTML = `<button class="back">${glyph('back')}<img src="${picture(home)}" alt=""><span></span></button><button class="put">${glyph('plus')}<span>${tr('Put it in', 'Mettila qui')}</span></button>`;
+    const back = from.querySelector<HTMLButtonElement>('.back')!;
+    back.querySelector('span')!.textContent = home.name;
+    back.title = tr('Back to ', 'Torna a ') + home.name;
+    back.setAttribute('aria-label', back.title);
+    back.onclick = () => actions.back();
+    put = from.querySelector<HTMLButtonElement>('.put')!;
+    put.title = tr('Take it to live in ', 'Portala a vivere in ') + home.name;
+    put.onclick = () => actions.stock();
+    body.append(from);
+  }
   reflect = (s) => {
+    if (put) put.hidden = s.tank !== 'open';
     chosen.place(s.id);
     swatches.hidden = s.habitat !== 'aquatic';
     glass.hidden = s.habitat === 'micro';
@@ -241,7 +276,12 @@ export function initUi(actions: Actions, waters: Record<string, string>) {
       tabs[next].focus({ preventScroll: true });
     };
   });
+  // Until somebody has opened one the tag stirs now and then.
+  const READ = 'ignota.read';
+  try { label.classList.toggle('unread', !localStorage.getItem(READ)); } catch { /* Not remembered: it hangs still. */ }
   tag.onclick = () => {
+    label.classList.remove('unread');
+    try { localStorage.setItem(READ, '1'); } catch { /* As above. */ }
     if (record.hidden) selectTab(0);
     openRecord(!!record.hidden);
   };

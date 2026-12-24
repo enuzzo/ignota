@@ -8,18 +8,22 @@ import { drawWaves, setWaves } from '../../motion/field';
 import { sway } from '../../motion/sway';
 import { LAND_RIGS } from '../../render/land';
 import { LAND_TURN, cushions } from '../../render/terrain';
-import { buildCarpet, type CarpetOptions, type Laid, type Root } from '../carpet';
+import { layCarpet, type CarpetOptions, type Laid, type Root } from '../carpet';
 import { cutout } from '../../render/cutout';
+import { retire } from '../../render/keep';
 import { slime } from '../../render/shelter';
+import { castSolid } from '../../render/solid';
 import { flora } from '../materials';
 import { covered, layGround, treadOn } from './footing';
 import type { Gauge } from './gauge';
+import { clearLane, downOf, makeWay } from './lane';
 import { boneRows, living, livingMaterial } from './living';
 import { dress, lightOf, PLACES, type PlaceName } from './places';
 import { scatterLitter } from './props';
 import { Seed } from './seed';
 import { furnish } from './setting';
 import { Weave } from './weave';
+import { stopwatch, type Slices } from '../../slices';
 import type { gardenStage as Stage } from '../garden';
 
 /** What a family builder hands back. */
@@ -69,8 +73,8 @@ export function placeBody(subject: Subject, rings: number, len: number, lift: nu
 }
 export type Builder = (seed: Seed) => Species;
 
-export function buildSpecimen(genome: Genome, family: LandFamily, builder: Builder, stage: typeof Stage): Creature {
-  const started = performance.now();
+export function* raiseSpecimen(genome: Genome, family: LandFamily, builder: Builder, stage: typeof Stage): Slices<Creature> {
+  const watch = stopwatch();
   const seed = new Seed(genome);
   const species = builder(seed);
   const place = PLACES[species.place];
@@ -97,6 +101,7 @@ export function buildSpecimen(genome: Genome, family: LandFamily, builder: Build
     if (species.animate && w === rest) treadOn(w, 0);
     // An animal's place is furnished at its own scale (setting.ts).
     if (place.litter && !species.animate && !cutout) scatterLitter(w, seed, place.litter.share, place.litter.colours, species.roots ?? []);
+    yield* watch.pause();
   }
   // Sized against the specimen itself: a small sundew and a tall crozier carry the same fine down.
   const span = new Box3().setFromPoints(rest.outline).getSize(new Vector3()).length() / 2;
@@ -106,28 +111,34 @@ export function buildSpecimen(genome: Genome, family: LandFamily, builder: Build
   mesh.userData.tread = species.animate ? 1 : 0;
   slime.value = species.slime ? 1 : 0;
   mesh.frustumCulled = false;
-  mesh.castShadow = true;
+  castSolid(mesh);
   mesh.receiveShadow = true;
+  yield* watch.pause();
 
   const space = new Group();
   space.add(mesh);
   // The things round an animal: a mesh of their own, that never moves.
-  let set: Mesh | null = null, laid: Laid | undefined;
+  let set: Mesh | null = null, laid: Laid | undefined, ridden = 0;
+  clearLane();
   if (species.animate) {
     const w = new Weave();
     w.room(48000);
-    const tufts = furnish(w, seed, species.place, rest.outline, species.way, view!, species.meal);
+    const grown = furnish(w, seed, species.place, rest.outline, species.way, view!, species.meal);
+    ridden = grown.ridden;
     set = new Mesh(w.dress(seed.u('e.dew'), (place.dew ?? 0) * 0.8, span / 1.2).geometry(true), livingMaterial('set'));
-    set.castShadow = set.receiveShadow = true;
+    castSolid(set);
+    set.receiveShadow = true;
     space.add(set);
-    laid = { tufts, covered };
+    laid = { tufts: grown.tufts, covered };
+    yield* watch.pause();
   }
   flora.groundReach.value = 7;
-  const carpet = buildCarpet((i, slot = 0) => unitAt(seed.key, i, slot), options, species.roots ?? [], laid);
+  const carpet = yield* watch.over(layCarpet((i, slot = 0) => unitAt(seed.key, i, slot), options, species.roots ?? [], laid));
+  yield* watch.pause();
   for (const part of carpet.parts) space.add(part.mesh);
   if (carpet.soil) space.add(carpet.soil);
   for (const o of [set, carpet.soil, ...carpet.parts.map((p) => p.mesh)]) if (o) o.name = 'bedding';
-  const counts = carpet.parts.map((p) => p.mesh.count);
+  const counts = carpet.parts.map((p) => p.mesh.count), riders = carpet.parts.find((p) => p.mesh.userData.rides)?.mesh, lens = new Vector3();
 
   const points = rest.outline.map((p) => new Vector3(p.x, Math.max(0, p.y), p.z));
   points.push(new Vector3());
@@ -151,8 +162,8 @@ export function buildSpecimen(genome: Genome, family: LandFamily, builder: Build
 
   const group = new Group();
   group.add(space);
-  const born = performance.now();
-  const buildMs = born - started;
+  let born = performance.now();
+  const buildMs = watch.read();
   let last = 0;
   const focus = species.focus ? species.focus.clone().sub(middle) : null;
   species.animate?.(0, 0);
@@ -164,6 +175,7 @@ export function buildSpecimen(genome: Genome, family: LandFamily, builder: Build
   return {
     genome, group, space, plan: 'flora', landmarks: focus ? [focus] : [], subject, family, mode: 'rooted', bounds, size, outline: points, palette, waves, reach,
     meanLength: size * 0.2, buildMs, timings: {}, instances: rest.count, bakedMs: 0,
+    wake() { born = performance.now(); },
     work() {
       const t = (performance.now() - born) / 1000;
       flora.time.value = t;
@@ -175,6 +187,10 @@ export function buildSpecimen(genome: Genome, family: LandFamily, builder: Build
       }
       last = t;
     },
+    parting: species.subject && ((eye) => {
+      makeWay(species.subject!, space.worldToLocal(lens.copy(eye)), species.subject!.wide * (family === 'walker' ? 0.35 : 0.2));
+      if (riders) riders.userData.sunk = downOf(ridden);
+    }),
     setDensity(share) {
       // Fewer shoots, stones and grit on lower tiers; the specimen stays whole, and what lies round it has fewer facets.
       if (set) {
@@ -197,14 +213,8 @@ export function buildSpecimen(genome: Genome, family: LandFamily, builder: Build
       });
     },
     dispose() {
-      geometry.dispose();
       // The renderer lets go of a mesh only when told: its arrays are megabytes.
-      mesh.dispose();
-      set?.geometry.dispose();
-      set?.dispose();
-      for (const part of carpet.parts) { part.mesh.geometry.dispose(); part.mesh.dispose(); }
-      carpet.soil?.geometry.dispose();
-      carpet.soil?.dispose();
+      retire([mesh, set, carpet.soil, ...carpet.parts.map((p) => p.mesh)].filter((o): o is Mesh => !!o));
     },
   };
 }

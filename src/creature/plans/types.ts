@@ -1,3 +1,4 @@
+import type { Vector3 } from 'three/webgpu';
 import type { LiveryKind, PlanKind } from '../../genome/genome';
 import type { Rigging } from '../../motion/rig';
 import type { MotionSpec } from '../../motion/sway';
@@ -85,5 +86,7 @@ export interface Plan {
   tissue?: TissueSpec;
   /** The real family drawn on, and how it is altered ('true' when it is not), for the review. */
   family?: string;
+  /** What a lens goes to on a plan without eyes (creature.ts `sights`), in the plan's own space. */
+  sights?: Vector3[];
   oddity?: string;
 }
