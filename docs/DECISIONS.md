@@ -1491,3 +1491,13 @@ Study and figures: `docs/library/fish-behaviour.md`.
 - 2026-12-24: a phone held upright is invited to turn, once, on a tank only (owner's request). It is the one line of the page that says what to do with the device.
 - 2026-12-24: two quick taps on a button are two taps. iOS took the second one for a zoom, so "All" sometimes enlarged the page (`ui/touch.ts`).
 - 2026-12-24: on the older engine the rows of a picture read back from the GPU come from the bottom. The loader's lines stood upside down on every device without WebGPU.
+- 2026-12-24: whatever hangs in a tank hangs from something one can see (owner, Izumi: "some roots seem to float in nothing"). In Izumi the tree that stood over the hole has come down
+  across it, in Kohaku a bough dips under the surface and comes out again: the roots begin inside them (`across()` in `scapes/joints.ts`). The other 34 tanks were looked at one by one.
+- 2026-12-24: the bright place of the wall takes the colour of the chosen background. Left as it was, midnight blue stayed pale in every tank with a sun of its own.
+- 2026-12-24: a kind of fish that is not ready yet is announced, by name, for as long as its body is being made; the water stirs meanwhile. Under 150 ms nothing is said.
+- 2026-12-24: "Animals" stands beside "Food": that the company of a tank is the visitor's to choose could only be found inside the panel (owner).
+- 2026-12-24: from a tank to one creature and back. The tank left behind stays in sight on the creature's page, with its photograph, and takes in the animal found there
+  (`leave`, `comeBack`, `homecoming` in `aquarium/catalog.ts`). It lasts as long as the window.
+- 2026-12-24: the drawer shows a family as a drawing in the hand of the loader that turns from one specimen into the next, not as a photograph: people took the photograph for one
+  animal, and "Surprise me" for a change inside it. Touched again, the present one gives another of its family (the die in its corner); the big button changes family and animal.
+  What is stored is relief, not lines, so the body itself changes. One tile at a time, every other frame.

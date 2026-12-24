@@ -1,6 +1,7 @@
 import { doors } from './doors';
 import { drag, pull } from './drag';
 import { drawer } from './drawer';
+import { another, form } from './forms';
 import { glyph } from './icons';
 import { itemOf, items, meet, tile, tr, worlds, type Item, type World } from './worlds';
 
@@ -68,12 +69,15 @@ export function strip(go: (item: Item) => void, opening?: () => void) {
     if (fresh) {
       const kin = items.filter((i) => i.world === world);
       grip.innerHTML = `<span>${worlds[world]}</span><small>${kin.length}</small>${glyph('up')}`;
-      row.replaceChildren(...kin.map((i) => tile(i, go)));
+      // A tank is one place, and has its photograph. A family is many animals, and has a drawing that changes.
+      row.replaceChildren(...kin.map((i) => (i.tank ? tile : form)(i, go)));
       row.scrollLeft = 0;
     }
     for (const b of row.children) {
-      if ((b as HTMLElement).dataset.id === here?.id) b.setAttribute('aria-current', 'true');
+      const present = (b as HTMLElement).dataset.id === here?.id;
+      if (present) b.setAttribute('aria-current', 'true');
       else b.removeAttribute('aria-current');
+      if (b.matches('.form')) (b as HTMLElement).title = present ? another(here!.name) : '';
     }
     reach(fresh);
   }
