@@ -22,7 +22,7 @@ const browser = await chromium.launch({ executablePath: found, args: ['--enable-
 try {
   for (const a of args.filter((a) => !a.startsWith('--'))) {
     const cut = a.lastIndexOf(':'), dir = a.slice(0, cut);
-    const server = await preview({ build: { outDir: resolve(dir) }, preview: { port: 4300 + servers.length, host: '127.0.0.1' }, logLevel: 'error' });
+    const server = await preview({ build: { outDir: resolve(dir) }, preview: { port: 0, host: '127.0.0.1' }, logLevel: 'error' });
     servers.push(server);
     for (const seed of a.slice(cut + 1).split(',')) views.push({ name: `${dir.split('/').pop()} ${seed}`, url: `${server.resolvedUrls.local[0]}?tier=${tier}${webgl ? '&webgl' : ''}#${seed}`, ms: [] });
   }

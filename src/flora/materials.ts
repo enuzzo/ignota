@@ -71,6 +71,8 @@ export const flora = {
   /** Glow the plants pour on the ground round their foot: strength and reach (garden units). */
   pool: uniform(0),
   poolReach: uniform(0.4),
+  /** Height of the moss mat, world units: how far a shoot goes down under a foot. */
+  mat: uniform(0.05),
   /** Glassiness of stalks: their core darkens and their edges carry the light. */
   glass: uniform(0),
   /** Light gathered at the far end of a gel blade (a tuft's strap tips), in the rim colour. */

@@ -38,6 +38,9 @@ export class Rail {
     tangent.set(dx(a, 'x') * (1 - k) + dx(b, 'x') * k, 0, dx(a, 'z') * (1 - k) + dx(b, 'z') * k).normalize();
   }
 
+  /** Places along the path, close enough to keep clear of it. */
+  places(): Vector3[] { return this.points.filter((_, i) => i % 8 === 0).map((p) => p.clone()); }
+
   outline(rise: number, wide: number): Vector3[] {
     const out: Vector3[] = [];
     for (let i = 0; i < this.n; i += 16) { const p = this.points[i], k = 1 + wide / Math.max(p.length(), 0.01); out.push(new Vector3(p.x * k, 0, p.z * k), new Vector3(p.x * k, rise, p.z * k)); }

@@ -46,6 +46,9 @@ export function groundAt(x: number, z: number): number {
   return (known(i, j) * (1 - f) + known(i + 1, j) * f) * (1 - g) + (known(i, j + 1) * (1 - f) + known(i + 1, j + 1) * f) * g;
 }
 
+/** True where something woven lies on the floor: nothing small grows or rests there. */
+export const covered = (x: number, z: number): boolean => groundAt(x, z) > floor(x, z) + 0.004;
+
 /** The ground's normal there, taken over `span` either way: a claw feels less than a belly. */
 export function groundNormal(x: number, z: number, out: Vector3, span = 0.03): Vector3 {
   return out.set(groundAt(x - span, z) - groundAt(x + span, z), 2 * span, groundAt(x, z - span) - groundAt(x, z + span)).normalize();
