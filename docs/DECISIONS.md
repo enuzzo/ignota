@@ -1297,6 +1297,10 @@ archive checksum. Any scan failure or finding stops the deployment.
   picture and not on the sand. A claw is a texel or two of the map, so the steps start low.
 - 2026-12-24: the stub of a branch is woven on the trunk's own skin and turns away from it. A tube pushed into the trunk, even flared,
   read as a cone hung in front of it.
+- 2026-12-24: things with a stem keep out of the reach of the feelers (`Species.way.feel`, `Kit.stand`): the ground function knows only
+  what can be stood on, so nothing tells a feeler that a stem is there. A branch stub that would lean over the way leans back, or is not there.
+- 2026-12-24: a woven mesh carries a second, thrifty set of triangles behind the full one (`Weave.geometry(true)`: every second row and column,
+  no down, no dew). The low tier draws the places with it, its shadow maps the animal too, and the shelter map always. No vertex is added.
 - 2026-12-24: moss bends where an animal stands and a track stays for about half a minute. Both read the map from above (`shelter.ts`, now 256
   px, and only for what has `userData.tread`), never the bones, so any animal that casts a shadow has them for free.
 
@@ -1407,5 +1411,7 @@ Study and figures: `docs/library/fish-behaviour.md`.
 - 2026-12-24: the roof of izumi is one sheet with its wall. Two slabs on posts were tried first and read as mushrooms.
 - 2026-12-24: a slow event may tint the flesh it passes (`Moment.flush`) and say how much of its light shows at noon (`Moment.day`). In pale water added
   light cannot be seen: white plus blue is white. Tanks that name neither field look as before.
+- 2026-12-24: the front of themis has a colour of its own (`Moment.tint`, coral). Its flowers glow violet in violet water: brighter or wider, the front stayed
+  unseen until the hue changed.
 - 2026-12-24: the floor of galene is a nursery, crowded in the two lit corners and empty in the middle: the dark water under the great bell is what makes it large.
 - 2026-12-24: litter is three ages in three layers and lies in drifts, thick against roots, thin on the run where the current keeps the sand clean.

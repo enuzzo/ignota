@@ -255,15 +255,21 @@ export function perform(f: Mind, all: Mind[], wish: Vector3, time: number, dt: n
     if (o.act !== POSE) { f.nod = 0; return true; }
     const c = cos(o.yaw), h = -sin(o.yaw), way = cos(0.5 * t + f.course), sweep = sin(0.5 * t + f.course);
     // Nose to the scales, body slanting away from them.
-    const slant = 0.75, out = o.length * o.build.wide + L * (0.12 + 0.45 * sin(slant)), along = 0.3 * o.length * sweep - 0.4 * L * cos(slant) * (way >= 0 ? 1 : -1);
+    const slant = 0.75, turning = max(0, 1 - 2.5 * abs(way));
+    // It backs off a little to turn about, or its nose would swing into the flank.
+    const out = o.length * o.build.wide + L * (0.12 + 0.45 * sin(slant) + 0.2 * turning), along = 0.3 * o.length * sweep - 0.4 * L * cos(slant) * (way >= 0 ? 1 : -1);
     const height = 0.5 * o.build.deep * o.length * sin(0.83 * t + 2 * f.course) + along * Math.tan(o.pitch);
     // Seen from above, the side is to the right of the heading for +1.
     wish.set(p.x, p.y, p.z);
     wish.x = o.position.x + c * along - h * out * f.side - p.x;
     wish.y = o.position.y + height - p.y;
     wish.z = o.position.z + h * along + c * out * f.side - p.z;
-    // On the wrong side of its client: over the back, not through it.
-    if (((p.z - o.position.z) * c - (p.x - o.position.x) * h) * f.side < o.length * o.build.wide + 0.2 * L) wish.y += (o.build.deep + o.build.keel) * o.length + 0.3 * L;
+    // On the wrong side of its client: first up, and only then across its back.
+    if (((p.z - o.position.z) * c - (p.x - o.position.x) * h) * f.side < o.length * o.build.wide + 0.2 * L) {
+      const over = (o.build.deep + o.build.keel) * o.length + 0.35 * L + o.position.y - p.y;
+      wish.y = over;
+      if (over > 0.2 * L) { wish.x *= 0.1; wish.z *= 0.1; }
+    }
     const d = wish.length() + 1e-4;
     f.gaze = Math.atan2(-(h * (way >= 0 ? 1 : -1) * cos(slant) - c * f.side * sin(slant)), c * (way >= 0 ? 1 : -1) * cos(slant) + h * f.side * sin(slant));
     if (d > 0.7 * L) {

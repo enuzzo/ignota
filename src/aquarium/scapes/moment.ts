@@ -20,6 +20,12 @@ export interface Moment {
   rest?: number;
   /** Seconds that what has opened stays open. */
   stay?: number;
+  /** Share of its light that shows at noon, where it is more than the share of the light that is always there. */
+  day?: number;
+  /** In pale water light adds nothing to white: there the flesh flushes with its colour as the front goes by, 0 to 1. */
+  flush?: number;
+  /** The colour of the front, where the light of the flesh itself is too near the colour of the water. */
+  tint?: [number, number, number];
 }
 
 /** Seconds since the last one started. Before the first it is a whole period old. */
