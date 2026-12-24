@@ -1,7 +1,7 @@
 import { Vector3 } from 'three/webgpu';
 import { cos, hill, max, noise, sin, step } from '../../nature/field';
 import type { Limb } from '../../nature/wood';
-import { root, rubble, sown, spray } from '../joints';
+import { across, root, rubble, sown, spray } from '../joints';
 import type { Scape } from '../kit';
 import { land, lit, waters } from '../places';
 import { ink, ridge } from '../silhouettes';
@@ -55,11 +55,13 @@ export const scape: Scape = {
       [[5.85, y(5.85, -1.5) + 0.1, -1.5, 0.2], [4.9, -1.72, -1.2, 0.17], [4.0, -1.86, -0.75, 0.12], [3.25, y(3.25, -0.3) + 0.05, -0.3, 0.07], [2.7, y(2.7, 0) - 0.05, 0, 0.03]],
       stump, ...spray(stump, 3500, 1, 4),
     ] });
-    // Roots let down from the bank above, where the light comes in.
+    // A tree of the bank leans over the water, where the light comes in: its bough dips under, comes out again, and lets its roots down.
+    const lean: Limb = [[5.8, 2.74, -1.75, 0.25], [5.35, 2.44, -1.6, 0.25], [4.75, 2.2, -1.4, 0.22], [4.1, 2.12, -1.25, 0.17], [3.5, 2.22, -1.1, 0.11], [3.05, 2.46, -1.0, 0.06], [2.8, 2.7, -0.95, 0.03]];
+    kit.wood({ twigs: 0, bark: 0.6, hanging: true, key: 3600, tone: brown, limbs: [lean] });
     kit.blades((b) => {
       for (let i = 0; i < 26; i++) {
-        const q = (k: number) => b.random(700 + i, k), x = 3.7 + 2.1 * q(0) ** 0.8, z = -2.1 + 1.5 * q(1), long = (0.9 + 2.6 * q(2) ** 1.6) * step(3.2, 5, x + 0.5), phase = 6.3 * q(3);
-        const line = Array.from({ length: 19 }, (_, k) => { const t = k / 18; return new Vector3(x - 0.35 * t * t + 0.07 * sin(phase + t * 7) * t + 0.06 * noise(t * 5, phase), 2.6 - long * t, z + 0.08 * cos(phase + t * 6) * t); });
+        const q = (k: number) => b.random(700 + i, k), [x, top, z] = across(lean, 3.7 + 2.1 * q(0) ** 0.8).map((v, k, all) => (k === 1 ? v - 0.4 * all[3] : k === 2 ? v + all[3] * (1.3 * q(1) - 0.75) : v)), long = (0.9 + 2.6 * q(2) ** 1.6) * step(3.2, 5, x + 0.5), phase = 6.3 * q(3);
+        const line = Array.from({ length: 19 }, (_, k) => { const t = k / 18; return new Vector3(x - 0.35 * t * t + 0.07 * sin(phase + t * 7) * t + 0.06 * noise(t * 5, phase), top - long * t, z + 0.08 * cos(phase + t * 6) * t); });
         b.cord(line, (t) => (0.012 + 0.026 * q(4) ** 2) * (1 - 0.7 * t), () => [0.1, 0.05, 0.022], 0.12, 6);
         for (let k = 0; k < 5; k++) { const j = 6 + Math.floor(12 * q(10 + k)), from = line[j]; b.cord(b.line(from, 0.2 + 0.3 * q(20 + k), 6.3 * q(30 + k), 0.7, 9, 7, -0.6), (t) => 0.007 * (1 - 0.6 * t), () => [0.13, 0.07, 0.03], 0.2, 4, line[0]); }
       }
