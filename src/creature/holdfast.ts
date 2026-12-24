@@ -178,7 +178,7 @@ export function settle(genome: Genome, creature: Creature): Hold | null {
       place, key, s, foot, ...plane, n: N, half, stone: stoneTop, under, drape: life.drape !== undefined,
       light: [KEY.dot(wx), KEY.dot(out), KEY.dot(wz)],
       crust, into: [...[V(1, 0, 0), V(0, 1, 0), V(0, 0, 1)].flatMap((e) => world(e).toArray()), ...centre.toArray()],
-      spines: life.sit === 'test', stem: creature.family === 'frond pen' ? 0.2 * s : 0,
+      spines: life.sit === 'test', stem: creature.family === 'frond pen' ? 0.2 * s : 0, sheet: /^(frond (fan|soft)|knot serpent)$/.test(creature.family ?? '') ? 0.62 * s : 0,
     },
     pose, at: o, out,
     station: place === 'roof' ? V(0.2, -0.05, 1) : V(0.25, 0.12, 1),

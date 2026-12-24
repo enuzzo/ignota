@@ -563,7 +563,7 @@ function step(frameDt: number) {
     camera.far = distance + creature.reach * 14;
     // On its rock the whole animal is held sharp and the ground melts within its own length, before it and behind. Close up the lens is a macro lens again.
     const whole = Math.min(1, Math.max(0, (zoom - .35) / .35));
-    applyLens(camera, distance, frameHeight(), { depth: walking() ? walking()!.wide * .6 : creature.reach * (hold ? MathUtils.lerp(1, .13, whole) : creature.family === 'umbra' ? 1.52 : 1), framing: framingDistance(frameReach) });
+    applyLens(camera, distance, frameHeight(), { depth: walking() ? walking()!.wide * .6 : creature.reach * (hold ? MathUtils.lerp(1, .07, whole) : creature.family === 'umbra' ? 1.52 : 1), framing: framingDistance(frameReach) });
     // The animal turned, or the visitor walked round it: the frame is composed again, in its own time.
     post.trackedDepth.value = 0;
     let sharp = 0;
@@ -616,7 +616,7 @@ function step(frameDt: number) {
       toCentre.subVectors(camera.position, controls.target).normalize();
       post.trackedDepth.value = -corner.copy(creature.group.position).applyMatrix4(camera.matrixWorldInverse).z + post.focusPull.value;
       post.trackedMix.value = whole;
-      sharp = .8 * whole * Math.hypot(toCentre.x * hold.size.x, toCentre.y * hold.size.y, toCentre.z * hold.size.z);
+      sharp = .75 * whole * Math.hypot(toCentre.x * hold.size.x, toCentre.y * hold.size.y, toCentre.z * hold.size.z);
     }
     post.slab.value += (sharp - post.slab.value) * (1 - Math.exp(-frameDt / .25));
     // At distances beyond framing the film no longer follows the eye, which then lies at anchor / zoom.

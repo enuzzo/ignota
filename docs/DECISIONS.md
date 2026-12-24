@@ -1563,10 +1563,10 @@ becomes a crest or a rubble bed, a wall a wall, a roof an overhang.
 - The rock is poured round the stone an animal came with and stays under the animal, from two maps seen along the way out
   of the rock. It climbs to that stone in one flank, and both ask one function for their cover at the same place
   (`coverAt`, plans/stonecover.ts), so no crust stops where one passes into the other; sediment and turf lie on the joint.
-- The ground is quieter than the animal: 28 % less colour and light at the foot, half of both a body length away, on the
+- The ground is quieter than the animal: 28 % less colour and 18 % less light at the foot, about half of both a body length away, on the
   stone it came with too (`water.hush`). Fewer loose stones, in drifts, and the water begins half a body behind the foot.
-- The lens holds the whole animal (`post.slab`, 0.8 of its depth as seen from where the lens stands) and lets the ground go
-  about eight times faster than behind an animal in open water. From 0.7 to 0.35 of the framing distance it turns back
+- The lens holds the whole animal (`post.slab`, 0.75 of its depth as seen from where the lens stands) and lets the ground go
+  about fourteen times faster than behind an animal in open water. From 0.7 to 0.35 of the framing distance it turns back
   into the macro lens it was.
 - How each holds: a sea fan, a soft coral and a sea whip widen into a lobed sheet that follows the stone, bushes add
   rootlets, tube feet are born from the test with `born` (plans/kit.ts), a sea pen stands half its bulb deep in sand with

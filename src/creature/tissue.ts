@@ -295,7 +295,7 @@ export function tissueMaterial(clear: boolean): FleshMaterial {
     bed.mulAssign(smoothstep(0, 0.55, facing).mul(0.75).add(0.25));
     bed.mulAssign(float(1).sub(groove.mul(0.5)));
     // On a rock of its own the stone keeps quieter than the animal (render/reefRock.ts).
-    bed.assign(mix(vec3(dot(bed, vec3(0.3, 0.59, 0.11))), bed, float(1).sub(water.hush.mul(0.28))).mul(float(1).sub(water.hush.mul(0.28))));
+    bed.assign(mix(vec3(dot(bed, vec3(0.3, 0.59, 0.11))), bed, float(1).sub(water.hush.mul(0.28))).mul(float(1).sub(water.hush.mul(0.18))));
     // Living white is cream and water, not paint: over about half, a skin sends back less and less of the light, and
     // what bounces in its folds comes out in its own colour, not in grey.
     const bright = dot(l, vec3(0.3, 0.55, 0.15)) as N;

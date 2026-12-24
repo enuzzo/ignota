@@ -82,17 +82,23 @@ export async function grip(hold: Hold, creature: Creature, ground: (u: number, v
       if (look.grow < -0.5) continue;
       const at = over(new Vector3(s.cx, s.cy, s.cz)), r = s.r;
       if (Math.hypot(at.u, at.v) > 0.45 || at.h > top(at.u, at.v) + 0.22 * order.s || r < 0.012) continue;
-      const tone = { ...look }, id = 64 * k++, thick = Math.max(r, 0.03 * order.s), wide = thick + (bush ? Math.min(thick * (family === 'frond plume' ? 0.8 : 1.7), 0.17 * order.s) : Math.min(Math.max(thick * 2.4, 0.2 * order.s), 0.42 * order.s)), lobes = (bush ? 3 : 5) + Math.floor(4 * U(10, id)), turn = U(11, id) * TAU;
+      const id = 64 * k++, thick = Math.max(r, 0.03 * order.s), wide = thick + (bush ? Math.min(thick * (family === 'frond plume' ? 0.8 : 1.7), 0.17 * order.s) : Math.min(Math.max(thick * 2.4, 0.2 * order.s), 0.42 * order.s)), lobes = (bush ? 3 : 5) + Math.floor(4 * U(10, id)), turn = U(11, id) * TAU;
       // Round lobes of unequal length with narrow bays between, as a sheet of living crust grows.
       const edge = (a: number) => wide * (0.78 + 0.26 * Math.sin(2 * a + turn) + 0.34 * Math.abs(Math.sin(0.5 * lobes * a + turn + 0.5 * Math.sin(a - turn))) ** 0.7);
+      // Where the stem comes out of the sheet, and its flesh there: the one passes into the other.
+      let join = 0.03;
+      const rise = 2.6 * thick, there = { u: at.u, v: at.v };
+      if (!bush) while (join < 0.4) { stem.sample(join, 0, s); const q = over(new Vector3(s.cx, s.cy, s.cz)); there.u = q.u; there.v = q.v; if (q.h > top(at.u, at.v) + rise * 0.8) break; join += 0.01; }
+      const neck = bush ? r : s.r; Object.assign(look, newPaint()); stem.paint?.(join, 0.6, s, look);
+      const tone = { ...look };
       // It lies over the grain of the stone, and does not repeat it.
       const lie = (u: number, v: number) => { const e = 0.07 * order.s; return 0.25 * (top(u + e, v) + top(u - e, v) + top(u, v + e) + top(u, v - e)); };
       // The sheet: a soft round margin, rising into the stem in one curve.
       plates.push(() => skinPart({
         rows: bush ? 14 : 24, sides: bush ? 36 : 72, free: 0, g: 1, balls: [], thick: () => thick * 0.4,
         core: (_u, _a, q) => into(at.u, top(at.u, at.v), at.v, w).toArray(q),
-        at: (t, a, q) => { const d = lerp(edge(a), r * 0.8, t ** 0.8), u = at.u + Math.cos(a) * d, v = at.v - Math.sin(a) * d; into(u, lerp(top(u, v), lie(u, v), ease(0.02, 0.2, t)) + thick * (-0.14 + 0.36 * Math.sqrt(clamp01(t / 0.16)) * (1 - 0.25 * ease(0.16, 0.6, t)) + 2.2 * t ** (bush ? 3.2 : 4)), v, w).toArray(q); },
-        paint: (t, a, _s, p) => { p.mark = tone.mark; p.deep = tone.deep; p.shell = tone.shell; p.thin = 0.6 * tone.thin; p.pale = lerp(0.5, tone.pale, ease(0, 0.4, t)); p.hollow = 0.3 * (1 - Math.abs(Math.sin(0.5 * lobes * a + turn + 0.5 * Math.sin(a - turn)))) * (1 - t); },
+        at: (t, a, q) => { const d = bush ? lerp(edge(a), r * 0.8, t ** 0.8) : neck * 0.93 + (edge(a) - neck * 0.93) * (1 - t) ** 1.7, c = t ** 2.6, u = lerp(at.u, there.u, c) + Math.cos(a) * d, v = lerp(at.v, there.v, c) - Math.sin(a) * d; into(u, lerp(top(u, v), lie(u, v), ease(0.02, 0.2, t)) + thick * (-0.14 + 0.36 * Math.sqrt(clamp01(t / 0.16)) * (1 - 0.25 * ease(0.16, 0.6, t)) + (bush ? 2.2 * t ** 3.2 : 2.6 * t ** 2.6)), v, w).toArray(q); },
+        paint: (t, a, _s, p) => { Object.assign(p, tone); p.pale = lerp(Math.min(tone.pale + 0.25, 1), tone.pale, ease(0, 0.4, t)); p.hollow = 0.3 * (1 - Math.abs(Math.sin(0.5 * lobes * a + turn + 0.5 * Math.sin(a - turn)))) * (1 - t); },
       }));
       if (bush) for (let i = 0; i < threads; i++) {
         const j = id + i, a0 = ((i + 0.6 * U(12, j)) / threads) * TAU, long = wide * (0.8 + 1.5 * U(13, j)) + 0.08 * order.s, bend = (U(14, j) - 0.5) * 1.6, wag = U(15, j) * TAU, own = 0.34 * thick * (0.7 + 0.6 * U(16, j));

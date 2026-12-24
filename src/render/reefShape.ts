@@ -36,6 +36,8 @@ export interface ShapeOrder {
   spines: boolean;
   /** Radius of a stem that comes out of sediment: a low collar lies round it. 0 for none. */
   stem: number;
+  /** Radius round the foot that the animal's own sheet covers: nothing else grows there. */
+  sheet: number;
   /** Towards the key light, in the axes of the plane. */
   light: number[];
 }
@@ -86,9 +88,12 @@ function slabs(x: number, y: number, k: number, lean: number, step: number) {
   slab.crack = ease(0.97, 0.52, most / all);
 }
 
-/** Loose stones on a bed: the height of the highest one at a point over the bed (negative where there is none). */
+/**
+ * Loose stones on a bed: the height of the highest one at a point over the bed (negative where there is none).
+ * `gap` is the distance between two vertices there: a side rises over a few of them, or its foot shows teeth.
+ */
 const pebble = { h: -9, id: 0, long: 1 };
-function pebbles(x: number, y: number, k: number, size: number, chance: number, flat: number, long: number) {
+function pebbles(x: number, y: number, k: number, size: number, chance: number, flat: number, long: number, gap: number) {
   const u = x / size, v = y / size, i = Math.floor(u), j = Math.floor(v);
   for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
     const ci = i + a, cj = j + b;
@@ -100,7 +105,7 @@ function pebbles(x: number, y: number, k: number, size: number, chance: number, 
     // Between an egg and a brick, tipped a little.
     const q = (Math.abs(px) ** 2.6 + Math.abs(py) ** 2.6) * lump;
     if (q >= 1) continue;
-    const h = size * r * (flat * (0.6 + 0.8 * id) * (1 - q) ** 0.62 / Math.sqrt(l) + 0.35 * (dice(ci, cj, 8, k) - 0.5) * px - 0.26);
+    const h = size * r * (flat * (0.6 + 0.8 * id) * (1 - q) ** 0.62 * ease(0, Math.min(6.5 * gap / (size * r), 1), 1 - q) / Math.sqrt(l) + 0.35 * (dice(ci, cj, 8, k) - 0.5) * px - 0.26);
     if (h > pebble.h) { pebble.h = h; pebble.id = id; pebble.long = l; }
   }
 }
@@ -194,13 +199,13 @@ export function shapePlace(o: ShapeOrder): Shape {
       const wave = turn < 0.68 ? ease(0, 0.68, turn) : 1 - ease(0.68, 1, turn), alive = 0.35 + 0.65 * ease(0.3, 0.62, noise2(u / (1.9 * s) + 4, v / (1.9 * s), key + 18));
       h += s * (soft ? 0.075 * ripple * wave * alive * shows(1.6 * s, r) * ease(0.8 * foot, 2 * foot + 0.4 * s, r) + 0.09 * (noise2(u * 0.9 / s, v * 0.9 / s, key + 13) - 0.5) : 0.16 * (noise2(u / s, v / s, key + 13) - 0.5)) + 0.016 * s * (noise2(u * 6 / s, v * 6 / s, key + 14) - 0.5);
       pebble.h = -9;
-      if (r > foot * 0.8) pebbles(u, v, key + 20, 1.9 * s, stony * 0.8, 0.85, 0.6);
-      pebbles(u + 3, v, key + 21, 0.9 * s, stony * (soft ? 0.4 : 0.62), 0.95, 1.2);
+      if (r > foot * 0.8) pebbles(u, v, key + 20, 1.9 * s, stony * 0.8, 0.85, 0.6, step * r);
+      pebbles(u + 3, v, key + 21, 0.9 * s, stony * (soft ? 0.4 : 0.62), 0.95, 1.2, step * r);
       // Small ones lie in drifts, with clean bed between.
       const drift = ease(0.45, 0.68, noise2(u / (1.1 * s) + 9, v / (1.1 * s), key + 16));
-      if (r < 2.6 * R && drift > 0) pebbles(u, v + 5, key + 22, 0.33 * s, stony * drift * (soft ? 0.4 : 0.6), 1, soft ? 1 : 3);
-      if (r < 1.5 * R && step * r < 0.05 * s && drift > 0) pebbles(u + 1, v + 9, key + 23, 0.14 * s, (soft ? 0.3 : 0.5) * drift, 0.9, 3);
-      if (pebble.h > 0) { h += pebble.h; skin.silt = ease(0.03 * s, 0, pebble.h) * 0.8; skin.id = pebble.id; h += 0.03 * s * (noise2(u * 7 / s, v * 7 / s, key + 15) - 0.5) * ease(0, 0.05 * s, pebble.h); }
+      if (r < 2.6 * R && drift > 0) pebbles(u, v + 5, key + 22, 0.33 * s, stony * drift * (soft ? 0.4 : 0.6), 1, soft ? 1 : 3, step * r);
+      if (r < 1.5 * R && step * r < 0.05 * s && drift > 0) pebbles(u + 1, v + 9, key + 23, 0.14 * s, (soft ? 0.3 : 0.5) * drift, 0.9, 3, step * r);
+      if (pebble.h > 0) { h += pebble.h; skin.silt = ease(Math.max(0.05 * s, 1.5 * step * r), 0, pebble.h) * 0.9; skin.id = pebble.id; h += 0.03 * s * (noise2(u * 7 / s, v * 7 / s, key + 15) - 0.5) * ease(0, 0.05 * s, pebble.h); }
       else skin.crack = 0;
     }
     // The rock gathers round the stone the animal came with, and leaves the animal free.
@@ -367,7 +372,7 @@ function critters(o: ShapeOrder, g: { H: Float32Array; rad: Float32Array; cos: F
   for (let q = 0; q < many; q++) {
     // Even over the area, not over the rings.
     const r = Math.sqrt(lerp(rad[lo] ** 2, rad[hi] ** 2, dice(q, 1, 9, key) ** 1.5)), i = Math.min(hi, Math.max(lo + 1, ringAt(r))), j = Math.floor(dice(q, 2, 9, key) * sides), k = 1 + i * sides + j;
-    if (silt[k] > 0.25 || ao[k] < 0.3) continue;
+    if (silt[k] > 0.25 || ao[k] < 0.3 || rad[i] < o.sheet) continue;
     const u = rad[i] * cos[j], v = rad[i] * sin[j], dr = (H[k + sides] - H[k - sides]) / (rad[i + 1] - rad[i - 1]), dt = (H[1 + i * sides + ((j + 1) % sides)] - H[1 + i * sides + ((j - 1 + sides) % sides)]) / (2 * step * rad[i]);
     if (Math.abs(dr) + Math.abs(dt) > 2.2) continue;
     let nn = [-(dr * cos[j] - dt * sin[j]), 1, -(dr * sin[j] + dt * cos[j])];

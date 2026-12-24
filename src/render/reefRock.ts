@@ -60,23 +60,26 @@ function rock(): MeshPhysicalNodeMaterial {
   bed = mix(bed, vec3(0.44, 0.27, 0.3), lip.mul(0.35)) as N;
   bed = mix(bed, own.sponge.mul(h.mul(0.35).add(slow.mul(0.25)).add(0.85)), sponge.mul(0.92)) as N;
   // Sediment: grains of every shade, some shell among them.
-  const grain = tap(p.xz.div(0.085)) as N, dust = own.sand.mul(slow.mul(0.18).add(h.mul(0.22)).add(0.82)).mul(grain.x.mul(0.9).add(0.55)) as N;
-  bed = mix(bed, mix(dust, vec3(0.6, 0.55, 0.47), smoothstep(0.66, 0.8, grain.w.add(grain.x.mul(0.2))).mul(0.45)), silt.mul(0.95)) as N;
+  // Two layers at sizes that never fall in step, or the tile would show as a grid.
+  const s0 = vec2(p.x.mul(0.8).sub(p.z.mul(0.6)), p.x.mul(0.6).add(p.z.mul(0.8))), coarse = tap(s0.div(0.237)) as N, grain = tap(p.xz.div(0.091)).mul(0.5).add(coarse.mul(0.5)) as N, dust = own.sand.mul(slow.mul(0.18).add(h.mul(0.22)).add(0.82)).mul(grain.x.mul(0.9).add(0.55)) as N;
+  bed = mix(bed, mix(dust, vec3(0.6, 0.55, 0.47), smoothstep(0.62, 0.78, grain.w.add(grain.x.mul(0.2))).mul(0.35)), silt.mul(0.95)) as N;
   bed = mix(bed, bed.mul(1.25).add(vec3(0.03, 0.028, 0.022)), crest(fine.x).mul(0.7)) as N;
   bed = bed.mul(float(1).sub(hollow(fine.x).mul(0.45))) as N;
   bed = bed.mul(smoothstep(0, 0.5, facing).mul(0.5).add(0.5)) as N;
   // The ground is quieter than the animal, and the further from it the quieter: less colour, less light.
   const out = smoothstep(0.35, 1.9, length(p).div(own.reach)) as N, grey = dot(bed, vec3(0.3, 0.59, 0.11)) as N;
-  bed = mix(vec3(grey, grey, grey), bed, float(0.72).sub(out.mul(0.3))).mul(float(0.72).sub(out.mul(0.26))) as N;
+  bed = mix(vec3(grey, grey, grey), bed, float(0.72).sub(out.mul(0.28))).mul(float(0.82).sub(out.mul(0.3))) as N;
   // Its own shadow, and the dark where things meet.
-  bed = bed.mul(bake.y.mul(0.5).add(0.5)) as N;
-  bed = bed.mul(bake.x.mul(0.75).add(0.25)) as N;
+  bed = bed.mul(bake.y.mul(0.35).add(0.65)) as N;
+  bed = bed.mul(bake.x.mul(0.62).add(0.38)) as N;
   bed = bed.toVar();
   m.colorNode = bed;
   m.roughnessNode = float(0.93);
   m.specularIntensityNode = underwater(float(0.35)).mul(0.12);
   m.aoNode = bake.x.mul(0.94).add(0.06);
-  m.emissiveNode = bed.mul(vec3(0.7, 1.5, 2.3)).add(vec3(0.004, 0.016, 0.034)).mul(float(0.5).sub(n.y.mul(0.5)).pow(1.5)).mul(float(1.3).sub(facing.mul(0.6))).mul(bake.x);
+  m.emissiveNode = bed.mul(vec3(0.7, 1.5, 2.3)).add(vec3(0.004, 0.016, 0.034)).mul(float(0.5).sub(n.y.mul(0.5)).pow(1.5)).mul(float(1.3).sub(facing.mul(0.6))).mul(bake.x)
+    // And what the water sends into every shade: no rock under the sea is black, least of all in the pale one.
+    .add(bed.mul(vec3(0.34, 0.72, 1)).mul(bake.x.mul(0.8).add(0.2)).mul(underwater(float(2)).mul(0.22)));
 
   // The water between: nothing near the subject, all there is where the rock ends.
   const behind = (cameraViewMatrix as N).mul(vec4(own.foot, 1)).z.sub((positionView as N).z).div(own.reach) as N, away = length(p).div(own.reach) as N;
