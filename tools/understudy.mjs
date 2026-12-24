@@ -15,7 +15,7 @@ globalThis.location ??= { search: '' };
 globalThis.fetch = () => new Promise(() => {});
 const blank = new Proxy(function () {}, { get: (_, key) => (key === Symbol.toPrimitive ? () => 0 : key === 'data' ? new Uint8ClampedArray(4 * 512 * 512) : blank), set: () => true, apply: () => blank });
 const sheet = () => ({ width: 1, height: 1, style: {}, getContext: () => blank, addEventListener() {}, removeEventListener() {} });
-globalThis.document ??= { createElement: sheet, createElementNS: sheet };
+globalThis.document ??= { createElement: sheet, createElementNS: sheet, documentElement: { lang: '', classList: { contains: () => false, add() {}, remove() {} } } };
 let dice = 20261224;
 Math.random = () => { dice = (dice + 0x6d2b79f5) | 0; let t = Math.imul(dice ^ (dice >>> 15), 1 | dice); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
