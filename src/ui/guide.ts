@@ -50,7 +50,7 @@ export async function welcome(around: Around) {
     <h2 id="hello">${tank ? tr('A living tank with no water in it', 'Una vasca viva, senza acqua') : tr('Animals that do not exist live here', 'Qui vivono animali che non esistono')}</h2>
     <p>${tank
       ? tr('Nobody filmed it: it is happening now. Come closer, feed them, make night fall.', 'Nessuno l’ha filmata: succede adesso. Avvicinati, dai da mangiare, fai scendere la notte.')
-      : tr('Every number brings one to life, and it is alive now. Drag to go round it, touch it and it feels you.', 'Ogni numero ne fa nascere uno, ed è vivo adesso. Trascina per girargli intorno, toccalo e ti sente.')}</p>
+      : tr('Every number brings one to life, and this one is alive now. Drag to look around it. Touch it and it feels you.', 'Ogni numero ne fa nascere uno, ed è vivo adesso. Trascina per girargli intorno, toccalo e ti sente.')}</p>
     <div class="goes"><button class="solid" id="enter">${tr('Come in', 'Entra')}</button><button class="plain" id="learn">${tr('What can I do here?', 'Che cosa posso fare?')}</button></div></div>`;
   document.body.append(box);
   document.body.classList.add('welcoming');
@@ -96,20 +96,20 @@ const again = tr('Try it now', 'Prova subito'), where = tr('Show me where', 'Mos
 const chapters: { id: string; name: string; sheet?: Sheet; tips: Tip[] }[] = [
   {
     id: 'creatures', name: tr('Creatures', 'Creature'), tips: [
-      { name: tr('Go round it', 'Girale intorno'), text: tr('Drag with a finger or the mouse. From behind and from above it is just as complete.', 'Trascina con un dito o con il mouse. Dietro e sopra è completa come davanti.'), go: 'turn' },
-      { name: tr('Come close', 'Avvicinati'), text: tr('With two fingers or the wheel, down to the pores. A real macro lens would stop earlier.', 'Con due dita o con la rotella, fino ai pori della pelle. Un vero obiettivo macro si fermerebbe prima.'), go: 'near' },
-      { name: tr('Touch it', 'Toccala'), text: tr('It feels it: some close, some draw back, some look at you. The focus moves there too.', 'Lo sente: c’è chi si chiude, chi si ritrae, chi ti guarda. E la messa a fuoco si sposta lì.'), go: 'touch' },
-      { name: tr('Call another', 'Chiamane un’altra'), text: tr('The big button brings one nobody has seen. You will hardly meet it again, unless you keep its number.', 'Il pulsante grande ne chiama una mai vista. Difficile che ricapiti, se non tieni il suo numero.'), go: 'another' },
+      { name: tr('Look all around it', 'Girale intorno'), text: tr('Drag with a finger or the mouse. It is just as complete from behind and from above.', 'Trascina con un dito o con il mouse. Dietro e sopra è completa come davanti.'), go: 'turn' },
+      { name: tr('Come close', 'Avvicinati'), text: tr('With two fingers or the wheel, down to the pores. A real macro lens would have stopped long before.', 'Con due dita o con la rotella, fino ai pori della pelle. Un vero obiettivo macro si fermerebbe prima.'), go: 'near' },
+      { name: tr('Touch it', 'Toccala'), text: tr('It notices: some close up, some draw back, some look at you. The focus moves there too.', 'Lo sente: c’è chi si chiude, chi si ritrae, chi ti guarda. E la messa a fuoco si sposta lì.'), go: 'touch' },
+      { name: tr('Call another', 'Chiamane un’altra'), text: tr('The big button brings one nobody has seen. You are unlikely to meet it again, unless you keep its number.', 'Il pulsante grande ne chiama una mai vista. Difficile che ricapiti, se non tieni il suo numero.'), go: 'another' },
       { name: tr('Cross two', 'Incrociane due'), text: tr('The one you see and the one before it have a child, with something of both.', 'Quella che vedi e quella di prima fanno un figlio, con qualcosa di tutte e due.'), go: 'cross' },
       { name: tr('Open the lens', 'Apri l’obiettivo'), text: tr('Focal length and aperture work as on a camera: the wider it is, the more the background melts.', 'Focale e diaframma lavorano come su una macchina fotografica: più apri, più lo sfondo si scioglie.'), go: 'lens' },
-      { name: tr('Read who it is', 'Leggi chi è'), text: tr('Touch its name: family, habitat, how it moves and how it was drawn.', 'Tocca il suo nome: famiglia, ambiente, come si muove e come è stata disegnata.'), go: 'record' },
+      { name: tr('Find out who it is', 'Leggi chi è'), text: tr('Touch its name: family, habitat, how it moves and how it was drawn.', 'Tocca il suo nome: famiglia, ambiente, come si muove e come è stata disegnata.'), go: 'record' },
       { name: tr('Go smaller', 'Scendi di scala'), text: tr('There is a microscope too, with diatoms and plankton. Drag up and down to move through the drop.', 'C’è anche un microscopio, con diatomee e plancton. Trascina su e giù per attraversare la goccia.'), go: 'micro', press: tr('Look into it', 'Guardaci dentro') },
     ],
   },
   {
     id: 'tanks', name: tr('Tanks', 'Vasche'), sheet: { page: '#0f3d6b', ink: '#ff8a68' }, tips: [
       { name: tr('Look into one', 'Guardane una'), text: tr('Rivers, reefs, and seas that exist nowhere. Each has its water, its light and its own inhabitants.', 'Fiumi, barriere e mari che non esistono. Ognuna ha la sua acqua, la sua luce e i suoi abitanti.'), go: 'tank' },
-      { name: tr('Feed them', 'Dai da mangiare'), text: tr('Watch who comes at once and who waits below for what falls.', 'Guarda chi arriva subito e chi aspetta sotto quello che cade.'), go: 'feed' },
+      { name: tr('Feed them', 'Dai da mangiare'), text: tr('Watch who rushes up and who waits below for the crumbs.', 'Guarda chi arriva subito e chi aspetta sotto quello che cade.'), go: 'feed' },
       { name: tr('Follow one', 'Seguine uno'), text: tr('Touch an animal and the camera goes with it. With the eye beside its name you see what it sees.', 'Tocca un animale e la camera va con lui. Con l’occhio accanto al nome vedi quello che vede lui.'), go: 'eyes', press: tr('Become a fish', 'Diventa un pesce') },
       { name: tr('Change the hour', 'Cambia l’ora'), text: tr('Day, dusk and night are three different tanks: at night some sleep and others wake.', 'Giorno, tramonto e notte sono tre vasche diverse: di notte c’è chi dorme e chi si sveglia.'), go: 'dusk' },
       { name: tr('Choose who lives there', 'Scegli chi ci vive'), text: tr('Add, remove, invite one of your creatures. The tank remembers.', 'Aggiungi, togli, invita una delle tue creature. La vasca se lo ricorda.'), go: 'shelf' },
@@ -120,10 +120,10 @@ const chapters: { id: string; name: string; sheet?: Sheet; tips: Tip[] }[] = [
   {
     id: 'tricks', name: tr('Tricks', 'Trucchi'), sheet: { page: '#ffb3cf', ink: '#86202f' }, tips: [
       { name: tr('Night in an Ignota tank', 'Notte in una vasca Ignota'), text: tr('The creatures light up by themselves, and so does the sand they walk on.', 'Le creature si accendono da sole, e con loro la sabbia su cui passano.'), go: 'night' },
-      { name: tr('Give one away', 'Regalane una'), text: tr('Send its link: on any screen, even ten years from now, that very animal opens.', 'Manda il suo link: su qualsiasi schermo, anche fra dieci anni, si apre proprio quella.'), go: 'link', press: tr('Copy the link', 'Copia il link') },
+      { name: tr('Give one away', 'Regalane una'), text: tr('Send its link: the very same animal opens on any screen, even ten years from now.', 'Manda il suo link: su qualsiasi schermo, anche fra dieci anni, si apre proprio quella.'), go: 'link', press: tr('Copy the link', 'Copia il link') },
       { name: tr('Only the picture', 'Solo l’immagine'), text: tr('Every control goes away. One touch and they are back.', 'Spariscono tutti i comandi. Un tocco e tornano.'), go: 'bare' },
-      { name: tr('Take its picture', 'Falle una foto'), text: tr('Come close, choose the light, wait for the moment. The photo is saved without controls.', 'Avvicinati, scegli la luce, aspetta il momento. La foto si salva senza comandi.'), go: 'photo', press: where },
-      { name: tr('Move it into a tank', 'Portala in vasca'), text: tr('A creature of the sea can go and live in your tank, among the others.', 'Una creatura di mare può andare a vivere nella tua vasca, in mezzo alle altre.'), go: 'stock', press: where },
+      { name: tr('Take its picture', 'Falle una foto'), text: tr('Get close, choose the light, wait for the moment. The photo is saved without controls.', 'Avvicinati, scegli la luce, aspetta il momento. La foto si salva senza comandi.'), go: 'photo', press: where },
+      { name: tr('Move it into a tank', 'Portala in vasca'), text: tr('A sea creature can go and live in your tank, among the others.', 'Una creatura di mare può andare a vivere nella tua vasca, in mezzo alle altre.'), go: 'stock', press: where },
     ],
   },
 ];
@@ -132,7 +132,7 @@ const questions: [string, string][] = [
   ['dials', tr('Why are shells so beautiful?', 'Perché le conchiglie sono così belle?')],
   ['swim', tr('How did we make the fish swim?', 'Come abbiamo animato i pesci?')],
   ['school', tr('Who decides, in a school?', 'Chi decide, in un branco?')],
-  ['pulse', tr('How does a medusa swim?', 'Come nuota una medusa?')],
+  ['pulse', tr('How does a jellyfish swim?', 'Come nuota una medusa?')],
   ['light', tr('Where does this light come from?', 'Da dove viene questa luce?')],
 ];
 const keys: [string, string][] = [
