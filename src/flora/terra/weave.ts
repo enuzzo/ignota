@@ -57,6 +57,12 @@ export const ink = (): Ink => ({
   phase: 0, sway: 0, bone: -1, breath: 0.2, swell: 0, along: 0, shy: 1, pace: 1,
 });
 
+/**
+ * Tissue y of what is too thin to have a tissue (living.ts): a hair of the down, whose place in the queue is taken off it
+ * (0 to 1), and a bristle drawn as a tube. Tissue x is half their width.
+ */
+export const HAIR = -99, BRISTLE = -109;
+
 /** Copies an ink field by field: this runs once per vertex. */
 function refill(to: Ink, from: Ink) {
   to.colour.copy(from.colour);
@@ -257,6 +263,7 @@ export class Weave {
       out.copy(root).addScaledVector(d, length * v).addScaledVector(x, Math.cos(angle) * w).addScaledVector(z, Math.sin(angle) * w);
       if (bend) out.addScaledVector(bend, v * v);
     }, true);
+    for (let k = this.count - 4 * (rows + 1), j = 0; j <= rows; j++) for (let i = 0; i < 4; i++, k++) { this.data[k * STRIDE + 12] = r * (1 - 0.82 * j / rows); this.data[k * STRIDE + 13] = BRISTLE; }
   }
 
   /**
@@ -323,22 +330,25 @@ export class Weave {
       return this.count - 1;
     };
     const bead = (from: number, r: number, lying: boolean) => {
-      const sink = lying ? 0.45 : 0;
+      // On a skin water spreads into a dome, the flatter the larger; a ball there would be an eye.
+      const low = lying ? 0.7 - 0.22 * Math.min(1, r / (0.022 * scale)) : 0.84, sink = lying ? 0.3 * low : 0;
       const c0 = p0.clone().addScaledVector(n0, r * sink), c1 = p1.clone().addScaledVector(n1, r * sink), rows = r > 0.012 * scale ? 7 : 4, around = rows + 3;
       const e = n0.clone(), y0 = new Vector3(Math.abs(e.y) > 0.9 ? 1 : 0, Math.abs(e.y) > 0.9 ? 0 : 1, 0).cross(e).normalize(), z0 = new Vector3().crossVectors(e, y0), first = this.count;
       for (let j = 0; j <= rows; j++) for (let i = 0; i <= around; i++) {
         const b = j / rows * Math.PI, q = i / around * TAU;
         n0.copy(e).multiplyScalar(Math.cos(b)).addScaledVector(y0, Math.sin(b) * Math.cos(q)).addScaledVector(z0, Math.sin(b) * Math.sin(q));
         n1.copy(n0);
-        x.copy(n0).multiplyScalar(r).addScaledVector(e, -0.16 * r * Math.cos(b));
+        x.copy(n0).multiplyScalar(r).addScaledVector(e, (low - 1) * r * Math.cos(b));
+        if (lying) { n0.addScaledVector(e, (1 / low - 1) * Math.cos(b)).normalize(); n1.copy(n0); }
         vertex(from, a.copy(c0).add(x), b1.copy(c1).add(x), (d, o) => {
-          for (let c = 16; c < 19; c++) d[o + c] = lying ? d[o + c] : 1;
+          for (let c = 16; c < 19; c++) d[o + c] = lying ? d[o + c] * 0.9 + 0.025 : 1;
           d[o + 15] = 0; d[o + 19] = r; d[o + 20] = 1; d[o + 21] = lying ? 11 : 10; d[o + 22] = 0; d[o + 23] = 0; d[o + 28] = 0;
         });
         if (i && j) { const k = first + j * (around + 1) + i; this.index.push(k - around - 2, k - 1, k, k - around - 2, k, k - around - 1); }
       }
     };
     const total = Math.min(room, Math.round(woolly / scale ** 2 * 5200));
+    let hairs = 0;
     if (woolly > 0) live.forEach((k, at) => {
       const share = Math.round(total * wool[at] / woolly);
       for (let q = 0; q < share; q++) {
@@ -348,12 +358,13 @@ export class Weave {
         const thin = !k.wrap && rand() < 0.5 ? -1 : 1;
         m.set(rand() - 0.5, rand() - 0.62, rand() - 0.5).multiplyScalar(1.1);
         const tip = (p: Vector3, e: Vector3) => p.clone().addScaledVector(out.copy(e).multiplyScalar(thin).add(m).normalize(), l);
-        const t0 = tip(p0, n0), t1 = tip(p1, n1), pale = (d: Float32Array, o: number) => {
+        // Both feet stand on the root: the vertex stage opens them across the line of sight, by half the width in tissue x.
+        const t0 = tip(p0, n0), t1 = tip(p1, n1), turn = (++hairs * 0.618034) % 1, pale = (side: number) => (d: Float32Array, o: number) => {
           for (let c = 16; c < 19; c++) d[o + c] = d[o + c] * 0.75 + 0.2;
+          d[o + 12] = side * r; d[o + 13] = HAIR - turn;
           d[o + 15] = 0; d[o + 19] = 0.002; d[o + 20] = 0.35; d[o + 21] = 0; d[o + 22] = 0; d[o + 23] = 0;
         };
-        x.crossVectors(n0, m).normalize().multiplyScalar(r);
-        const i0 = vertex(from, a.copy(p0).add(x), b1.copy(p1).add(x), pale), i1 = vertex(from, a.copy(p0).sub(x), b1.copy(p1).sub(x), pale), i2 = vertex(from, t0, t1, pale);
+        const i0 = vertex(from, a.copy(p0), b1.copy(p1), pale(1)), i1 = vertex(from, a.copy(p0), b1.copy(p1), pale(-1)), i2 = vertex(from, t0, t1, pale(0));
         this.index.push(i0, i1, i2);
         if (rand() < 0.035 * wet) { p0.copy(t0); p1.copy(t1); bead(from, scale * (0.004 + 0.005 * rand()), false); }
       }
