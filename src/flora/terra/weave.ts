@@ -95,7 +95,8 @@ export class Weave {
     return this;
   }
 
-  private room(vertices: number) {
+  /** Room for that many vertices to come: growing by doubling copies megabytes. */
+  room(vertices: number) {
     const need = (this.count + vertices) * STRIDE;
     if (need <= this.data.length) return;
     const next = new Float32Array(Math.max(need, this.data.length * 2));
@@ -182,10 +183,10 @@ export class Weave {
       sides.push(new Vector3().crossVectors(m, t));
       last = m;
     }
-    const flat = o.flat ?? 1;
+    const flat = o.flat ?? 1, radii = points.map((_, j) => Math.max(radius(j / rows), 1e-5));
     this.grid(radial, rows, [TAU * wide, length], (u, v, out) => {
       const j = Math.round(v * rows), angle = u * TAU;
-      const r = Math.max(radius(v), 1e-5) * (o.lump ? 1 + o.lump(u, v) : 1);
+      const r = radii[j] * (o.lump ? 1 + o.lump(u, v) : 1);
       out.copy(points[j]).addScaledVector(normals[j], Math.cos(angle) * r * flat).addScaledVector(sides[j], Math.sin(angle) * r);
     }, true, o.dye);
   }
@@ -200,9 +201,9 @@ export class Weave {
     const ctrl = profile.map(([r, h]) => new Vector3(r, h, 0));
     let wide = 0, tall = 0;
     profile.forEach(([r, h], i) => { wide = Math.max(wide, r); if (i) tall += Math.hypot(r - profile[i - 1][0], h - profile[i - 1][1]); });
-    const q = new Vector3();
+    const line = Array.from({ length: rows + 1 }, (_, j) => along(ctrl, j / rows, new Vector3()));
     this.grid(radial, rows, [TAU * wide, tall], (u, v, out) => {
-      along(ctrl, v, q);
+      const q = line[Math.round(v * rows)];
       const angle = u * TAU + (o.spin ?? 0), r = Math.max(q.x, 1e-5) * (o.lump ? 1 + o.lump(u, v) : 1);
       out.copy(at).addScaledVector(x, Math.cos(angle) * r).addScaledVector(z, Math.sin(angle) * r).addScaledVector(y, q.y + (o.lift ? o.lift(u, v) : 0));
     }, true, o.dye);

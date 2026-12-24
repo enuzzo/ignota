@@ -107,7 +107,9 @@ export function buildSpecimen(genome: Genome, family: LandFamily, builder: Build
   // The things round an animal: a mesh of their own, that never moves.
   let set: Mesh | null = null, laid: Laid | undefined;
   if (species.animate) {
-    const w = new Weave(), tufts = furnish(w, seed, species.place, rest.outline, species.way, view!, species.meal);
+    const w = new Weave();
+    w.room(48000);
+    const tufts = furnish(w, seed, species.place, rest.outline, species.way, view!, species.meal);
     set = new Mesh(w.dress(seed.u('e.dew'), (place.dew ?? 0) * 0.8, span / 1.2).geometry(), livingMaterial('set'));
     set.castShadow = set.receiveShadow = true;
     space.add(set);

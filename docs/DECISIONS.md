@@ -1293,6 +1293,10 @@ archive checksum. Any scan failure or finding stops the deployment.
   Plants keep theirs.
 - 2026-12-24: `Place.beast` changes the light when the subject is an animal: more light from behind in the dark places, and more fill. Under an
   animal the sky lost is held at 0.26 (`bounce` in `shelter.ts`): the dark patch under a long belly had gone black.
+- 2026-12-24: feet and bellies also take some of the sun (`planted` in `shelter.ts`): with the sky's share alone a leg stood on the
+  picture and not on the sand. A claw is a texel or two of the map, so the steps start low.
+- 2026-12-24: the stub of a branch is woven on the trunk's own skin and turns away from it. A tube pushed into the trunk, even flared,
+  read as a cone hung in front of it.
 - 2026-12-24: moss bends where an animal stands and a track stays for about half a minute. Both read the map from above (`shelter.ts`, now 256
   px, and only for what has `userData.tread`), never the bones, so any animal that casts a shadow has them for free.
 
