@@ -1451,3 +1451,4 @@ Study and figures: `docs/library/fish-behaviour.md`.
 - 2026-12-24: feelers climb what the land counts as ground (logs and stones too), link by link, instead of being kept away from it: the furniture stays where the picture wants it.
 - 2026-12-24: a touch while an animal is still drawn in never opens it first: the pose is the larger of the old and the new flinch until the new one has closed.
 - 2026-12-24: `warm()` first draws an empty scene into the target it compiles for, without clearing: three r187 does not give the context of a compilation its render target, and materials that read the picture behind them (glass, water) failed on WebGL2 and stopped the rest of the warm-up. To try again without it at the next three.
+- 2026-12-24: in the tanks a tube worm hides when an animal brushes past its crown, then not again for 45 s: about once in five minutes, so the crowns are open whenever one looks.

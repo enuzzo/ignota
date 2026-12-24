@@ -160,6 +160,8 @@ export async function inhabit(realm: Realm, seed: number, company?: Company) {
   const matrix = new Matrix4(), at = new Vector3(), q = new Quaternion(), scale = new Vector3(), spin = new Vector3();
   let time = 0, woken = 0, tempo = 0.6;
   const ray = new Raycaster(), finger = new Vector2(), felt = colonies.map(() => 99), closing = colonies.map(() => 0);
+  /** A worm hides from whoever brushes past its crown, then trusts the water again for a good while. */
+  const wary: number[] = colonies.map((a) => (a.cast.plan.family?.startsWith('serpulid') ? 20 : -1)), passer = new Vector3();
   let last: Group | undefined, supper: ReturnType<typeof table> | undefined;
   return {
     garden, water, shade, colonies, drifters, current, birth, casts: library,
@@ -196,6 +198,16 @@ export async function inhabit(realm: Realm, seed: number, company?: Company) {
       colonies.forEach((a, i) => {
         a.pose.time += dt;
         a.pose.wave = 1;
+        if (wary[i] >= 0 && (wary[i] -= real) <= 0) {
+          const near = 0.45 * a.group.scale.x;
+          passer.set(0, 0.35, 0).applyMatrix4(a.group.matrixWorld);
+          const who = drifters.find((d) => d.group.visible && d.group.position.distanceTo(passer) < near + 0.4 * d.group.scale.x);
+          wary[i] = who ? 45 : 0.25;
+          if (who) {
+            felt[i] = 0;
+            a.mesh.worldToLocal(a.pose.tapPoint.copy(who.group.position));
+          }
+        }
         const shy = (felt[i] += real) < 1.8;
         // Round a mouthful it closes by half, at leisure. At a finger it closes whole, in about a second.
         const meal = shy ? undefined : supper?.closing(i), shut = !a.pose.fold ? 0 : shy ? 1 : meal ? 0.5 : 0;
