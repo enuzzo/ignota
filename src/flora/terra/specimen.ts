@@ -40,8 +40,9 @@ export interface Species {
   /**
    * Animals: where the body and the feet pass, a line of places in weave space (or one place), and
    * how far to each side they need. What stands there can be stepped on; the rest is kept out of it.
+   * `feel` is how far to each side the feelers reach: stems and blades stay out of that too.
    */
-  way?: { points: Vector3[]; wide: number };
+  way?: { points: Vector3[]; wide: number; feel?: number };
   /** Share of the place's dew it carries, 1 if not given: whoever walks shakes it off. */
   dew?: number;
   /** Animals: a foot that leaves a film of slime. */
