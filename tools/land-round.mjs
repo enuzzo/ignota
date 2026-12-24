@@ -9,7 +9,7 @@
 // of the picture (shares), which is tapped. --at is the second of its life, and of its walk, it is caught at.
 //
 // Writes <folder>/<build>-<seed>-<view>.jpg, and <folder>/sheet-<n>.jpg: a row for each seed, or, with two builds, a row
-// for each view with the builds beside one another. Every seed takes the GPU lock for itself and lets it go again.
+// for each view with the builds beside one another. The GPU lock is let go after every seed, or after a few quick ones.
 import { chromium } from 'playwright-core';
 import { preview } from 'vite';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmdirSync, writeFileSync } from 'node:fs';
@@ -25,8 +25,8 @@ const executablePath = [chromium.executablePath(), ...(existsSync(cache) ? readd
   .map((n) => join(cache, n, 'chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing'))].find((p) => existsSync(p));
 
 const LOCK = '/tmp/ignota-bench.lock';
-let held = false;
-const take = async () => { for (;;) { try { mkdirSync(LOCK); held = true; return; } catch { await new Promise((r) => setTimeout(r, 30)); } } };
+let held = false, since = 0;
+const take = async () => { while (!held) { try { mkdirSync(LOCK); held = true; since = Date.now(); } catch { await new Promise((r) => setTimeout(r, 30)); } } };
 const release = () => { if (held) rmdirSync(LOCK); held = false; };
 process.on('exit', release);
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => process.exit(1));
@@ -84,9 +84,14 @@ try {
         // A tap holds the picture until another specimen comes.
         if (spot) await page.evaluate(() => window.__start());
       }
-    } catch (e) { errors.push(String(e).slice(0, 300)); } finally { release(); await page.close(); }
+    } catch (e) { errors.push(String(e).slice(0, 300)); } finally {
+      // Waiting for the lock takes longer than a picture: keep it for up to forty seconds of them.
+      if (Date.now() - since > 40000 || errors.length) release();
+      await page.close();
+    }
     if (errors.length) { failed++; console.log(basename(builds[b]), seed, [...new Set(errors)].join(' | ').slice(0, 700)); }
   }
+  release();
   // The sheets: one build has a row for each specimen, two stand side by side for every view.
   const rows = builds.length === 1 ? seeds.map((s) => views.map((v) => [0, s, v])) : seeds.flatMap((s) => views.map((v) => builds.map((_, b) => [b, s, v])));
   const page = await browser.newPage(), per = Number(opt('rows', 4));
