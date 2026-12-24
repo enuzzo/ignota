@@ -20,12 +20,16 @@ number from it lands in code.
 | [incidental-life.md](incidental-life.md) | Surface wear, attached grains, gusts and occasional visitors (proposal) | flora/materials.ts, creature/micro.ts, main.ts |
 | [micro-motion.md](micro-motion.md) | SEM valve and low Reynolds number motion for live preparations | micro/sem.ts, micro/valve.ts |
 | [jellyfish-swimming.md](jellyfish-swimming.md) | Bell pulsation, rowing vs jetting, vortex rings, tentacle drag | motion (Fable fauna session) |
+| [soft-bodies.md](soft-bodies.md) | How polyps and tube worms withdraw, how chained bells beat, anatomy of the moon jelly | motion/den.ts, motion/organ.ts, colonies.ts, medusae.ts |
 | [marine-locomotion.md](marine-locomotion.md) | Body waves (anguilliform to thunniform), ribbon fins, flatworm margins, ctenophore comb rows, secondary motion | motion, plans.ts, frill.ts |
+| [fish-behaviour.md](fish-behaviour.md) | Contact between bodies, night, cleaning, air breathing, territories, about-turns, the fountain | aquarium/nature (stream, manners, rites, bodies) |
+| [fish-close-up.md](fish-close-up.md) | Eye, lips, gill cover, structural colour, scales and fins of a fish that fills the picture | aquarium/cast.ts, aquarium/pelt.ts |
 | [terrestrial-gaits.md](terrestrial-gaits.md) | Hexapod gaits, Cruse's rules, IK, myriapods, caterpillars, snails, worms, antennae | motion, plans.ts (new legs.ts) |
 | [underwater-look.md](underwater-look.md) | Image formation (Akkaynak and Treibitz), absorption by wavelength, strobes, backscatter, rays, caustics, the abyssal look | water.ts, stage.ts, pipeline.ts |
 | [background-water.md](background-water.md) | The water behind the subject: gradient, haze, analytic scattering, why not froxels, slow motion | stage.ts, pipeline.ts |
 | [suspended-particles.md](suspended-particles.md) | Marine snow: sizes, sinking, divergence-free drift, displacement by the animal, defocused discs | render/motes.ts (this library's session) |
 | [small-terrain.md](small-terrain.md) | Pebbles that are not primitives, sand glints, ripples, macro moss, litter, wetness | ground.ts, soil.ts, moss.ts, land.ts, carpet.ts |
+| [nature-photography.md](nature-photography.md) | How macro, jellyfish, insect and aquarium photographers place camera, light and focus, and print; what was wrong in ours | main.ts (camera), stage.ts, pipeline.ts |
 | [layout-seams.md](layout-seams.md) | The joints of a layout: rubble and small plants at every foot, litter in three ages, dead wood that branches, cover of a cliff and of a cave, an event that shows in pale water | aquarium/scapes (joints.ts, moment.ts, tanks) |
 
 ## Highest-value findings (2026-12-11)

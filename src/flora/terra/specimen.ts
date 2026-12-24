@@ -1,5 +1,5 @@
 import { Box3, Color, Group, Mesh, Vector3 } from 'three/webgpu';
-import type { Creature } from '../../creature/creature';
+import type { Creature, Subject } from '../../creature/creature';
 import type { Palette } from '../../creature/palette';
 import type { Genome } from '../../genome/genome';
 import { unitAt } from '../../genome/hash';
@@ -13,7 +13,7 @@ import { slime } from '../../render/shelter';
 import { flora } from '../materials';
 import { covered, layGround, treadOn } from './footing';
 import type { Gauge } from './gauge';
-import { living, livingMaterial } from './living';
+import { boneRows, living, livingMaterial } from './living';
 import { dress, lightOf, PLACES, type PlaceName } from './places';
 import { scatterLitter } from './props';
 import { Seed } from './seed';
@@ -33,6 +33,8 @@ export interface Species {
   carpet?: Partial<CarpetOptions>;
   /** Where the lens looks (weave space). Animals move it. */
   focus?: Vector3;
+  /** Animals: the body the lens goes along with (creature.ts), in weave space. */
+  subject?: Subject;
   /** The camera's offset direction. */
   view?: Vector3;
   /**
@@ -50,6 +52,13 @@ export interface Species {
   animate?(t: number, dt: number): void;
   /** Animals: the live state of the legs, for tools/gait-check.mjs. */
   gauge?: Gauge;
+}
+/** Reads where a body woven along x now lies from its first, middle and last ring; `lift` goes from its bones to its middle. */
+export function placeBody(subject: Subject, rings: number, len: number, lift: number) {
+  const on = (i: number, axis: number) => { const row = boneRows[i * 3 + axis]; return row.x * len * (0.5 - i / rings) + row.w; };
+  const mid = rings >> 1, axis = (k: number) => 0.5 * on(mid, k) + 0.25 * (on(0, k) + on(rings, k));
+  subject.at.set(axis(0), on(mid, 1) + lift, axis(2));
+  subject.ahead.set(boneRows[0].x, 0, boneRows[2].x).normalize();
 }
 export type Builder = (seed: Seed) => Species;
 
@@ -98,7 +107,9 @@ export function buildSpecimen(genome: Genome, family: LandFamily, builder: Build
   // The things round an animal: a mesh of their own, that never moves.
   let set: Mesh | null = null, laid: Laid | undefined;
   if (species.animate) {
-    const w = new Weave(), tufts = furnish(w, seed, species.place, rest.outline, species.way, view!, species.meal);
+    const w = new Weave();
+    w.room(48000);
+    const tufts = furnish(w, seed, species.place, rest.outline, species.way, view!, species.meal);
     set = new Mesh(w.dress(seed.u('e.dew'), (place.dew ?? 0) * 0.8, span / 1.2).geometry(), livingMaterial('set'));
     set.castShadow = set.receiveShadow = true;
     space.add(set);
@@ -137,12 +148,13 @@ export function buildSpecimen(genome: Genome, family: LandFamily, builder: Build
   let last = 0;
   const focus = species.focus ? species.focus.clone().sub(middle) : null;
   species.animate?.(0, 0);
+  const subject = species.subject && { ...species.subject, at: species.subject.at.clone().sub(middle) };
   const palette: Palette = {
     skin: species.skin.clone(), mark: species.inner.clone(), tip: species.inner.clone(), pale: species.skin.clone().lerp(new Color(1, 1, 1), 0.4), inner: species.inner.clone(),
     backdrop: new Color(place.floor), backdropEdge: new Color(place.floor).multiplyScalar(0.4), night: place.dark,
   };
   return {
-    genome, group, space, plan: 'flora', landmarks: focus ? [focus] : [], family, mode: 'rooted', bounds, size, outline: points, palette, waves, reach,
+    genome, group, space, plan: 'flora', landmarks: focus ? [focus] : [], subject, family, mode: 'rooted', bounds, size, outline: points, palette, waves, reach,
     meanLength: size * 0.2, buildMs, timings: {}, instances: rest.count, bakedMs: 0,
     work() {
       const t = (performance.now() - born) / 1000;
@@ -151,6 +163,7 @@ export function buildSpecimen(genome: Genome, family: LandFamily, builder: Build
       if (species.animate) {
         species.animate(t, Math.min(t - last, 0.1));
         if (focus && species.focus) focus.copy(species.focus).sub(middle);
+        if (subject) subject.at.copy(species.subject!.at).sub(middle);
       }
       last = t;
     },

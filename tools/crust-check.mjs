@@ -8,7 +8,7 @@
  * With `barnacle` it rolls the cirri of the goose barnacles: one that goes through the shell beside the slit,
  * or into the shell of a neighbour, and one left outside when the animal is shut. Shares of the shell's height.
  *
- *   node tools/crust-check.mjs [isopod|radiodont|all|shrimp|barnacle] [--count=30] [--seconds=60] [--every=8] [--jobs=3] [--root=path] [--worst=8]
+ *   node tools/crust-check.mjs [isopod|radiodont|all|shrimp|barnacle] [--count=30] [--seconds=60] [--every=8] [--jobs=3] [--root=path] [--worst=8] [--seeds=1,2]
  *
  * Depths are shares of the body length, in percent. A leg is left out only inside its socket. With --root the
  * same measure is taken on another checkout; one from before the joints is posed with the sine it had.
@@ -53,8 +53,9 @@ async function work(job) {
   const rigged = creature.animateJoints ? await load('/src/motion/rig.ts') : null;
   const want = what === 'all' ? ['isopod', 'radiodont'] : [what], left = Object.fromEntries(want.map((w) => [w, 0]));
   // Every job walks the same seeds and takes the ones that are its own.
-  for (let i = 0; i < 400000 && want.some((w) => left[w] < count); i++) {
-    const seed = 1000003 + 17 * i, genome = fromSeed(seed);
+  const only = flag('seeds')?.split(',').map(Number);
+  for (let i = 0; i < (only?.length ?? 400000) && want.some((w) => left[w] < count); i++) {
+    const seed = only ? only[i] : 1000003 + 17 * i, genome = fromSeed(seed);
     if (genome.habitat.kind !== 'aquatic' || category(genome) !== 'swimmer') continue;
     const key = creatureKey(genome), found = quick(genome, key);
     if (!found || !want.includes(found) || left[found] >= count) continue;
@@ -165,13 +166,13 @@ async function work(job) {
       }
       for (let i = 0; i < legs.length; i++) for (let k = i + 1; k < legs.length; k++) {
         const a = legs[i], b = legs[k]; if (a.z === b.z && Math.abs(a.row - b.row) > 2) continue;
-        let deep = 0;
+        let deep = 0, at = '';
         for (let x = 0; x + 1 < a.rings.length; x += 1) for (let y = 0; y + 1 < b.rings.length; y += 1) {
           const A = a.rings[x], B = b.rings[y], dx = A.at[0] - B.at[0], dy = A.at[1] - B.at[1], dz = A.at[2] - B.at[2];
           if (dx * dx + dy * dy + dz * dz > 0.36) continue;
-          deep = Math.max(deep, Math.max(A.r, a.rings[x + 1].r) + Math.max(B.r, b.rings[y + 1].r) - segments(A.at, a.rings[x + 1].at, B.at, b.rings[y + 1].at));
+          const d = Math.max(A.r, a.rings[x + 1].r) + Math.max(B.r, b.rings[y + 1].r) - segments(A.at, a.rings[x + 1].at, B.at, b.rings[y + 1].at); if (d > deep) { deep = d; at = `ring${x}/${y} of ${a.rings.length}`; }
         }
-        if (deep > 0) note('leg in leg %', (100 * deep) / size, `${a.row}${a.z > 0 ? '+' : '-'}/${b.row}${b.z > 0 ? '+' : '-'} t${time.toFixed(1)}`);
+        if (deep > 0) note('leg in leg %', (100 * deep) / size, `${a.row}${a.z > 0 ? '+' : '-'}/${b.row}${b.z > 0 ? '+' : '-'} t${time.toFixed(1)} ${at}`);
       }
       for (const p of pairs) {
         const found = crossing(p.a, p.b); if (!found.length) continue;
@@ -274,8 +275,9 @@ async function barnacles(load, job) {
   const [{ fromSeed }, { buildPlan }, { creatureKey }, { category }, rigged] = await Promise.all(['/src/genome/genome.ts', '/src/creature/plans.ts', '/src/creature/coat.ts', '/src/genome/collection.ts', '/src/motion/rig.ts'].map(load));
   const TAU = Math.PI * 2;
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a) => { const l = Math.hypot(...a) || 1; return a.map((v) => v / l); };
-  for (let i = 0, k = 0; i < 400000 && k < count; i++) {
-    const seed = 1000003 + 17 * i, genome = fromSeed(seed);
+  const only = flag('seeds')?.split(',').map(Number);
+  for (let i = 0, k = 0; i < (only?.length ?? 400000) && k < count; i++) {
+    const seed = only ? only[i] : 1000003 + 17 * i, genome = fromSeed(seed);
     if (genome.habitat.kind !== 'aquatic' || category(genome) !== 'basket') continue;
     let plan; try { plan = buildPlan(genome, creatureKey(genome)); } catch { continue; }
     if (!/^basket barnacle/.test(plan.family ?? '') || k++ % jobs !== job) continue;
@@ -322,6 +324,8 @@ async function barnacles(load, job) {
         for (let u = 0; u <= 1; u += 0.125) {
           const v = bend(s, u); if (prev) through('cirrus through the shell %', home, prev, v, `p${s.row % 6} u${u} y${row(s.row).y.toFixed(2)}`); prev = v;
           if (shut) note('left out when shut %', (100 * Math.max(-home.place(v).inside, 0)) / home.high, t);
+          // Inside its own shell nothing shows, and shells of one clump may press into each other.
+          if (home.place(v).inside > 0) continue;
           for (const other of shells) if (other !== home && Math.hypot(...sub(v, other.foot)) < other.high * 1.3) note('cirrus in a neighbour %', (100 * Math.max(other.place(v).inside, 0)) / home.high, `${t} p${s.row % 6} u${u} ${s.one}/${shells.indexOf(other)} apart ${(Math.hypot(...sub(home.foot, other.foot)) / home.high).toFixed(2)}`);
           stalks.forEach((line, k) => { if (k !== s.one) for (const c of line) note('cirrus in a stalk %', (100 * Math.max(c.r - Math.hypot(...sub(v, c.c)), 0)) / home.high, `${t} p${s.row % 6} u${u} ${s.one}/${k}`); });
         }

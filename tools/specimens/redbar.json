@@ -8,7 +8,7 @@
 "tail": 369,
 "axis": 501,
 "eye": [1382, 468, 34],
-"gill": 1201,
+"gill": 1201,"cover":[0.215,-0.0122,0.1083],
 "pectoral": {"sheet": "pectorals-d",
 "key": "blue",
 "cell": [1, 1],

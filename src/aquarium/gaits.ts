@@ -91,6 +91,8 @@ export interface Manner {
   spread: number; // looseness of the shoal
   nerves: number; // startles per minute and pod
   pause?: number; // rests this many times longer, swims as much shorter
+  guard?: number; // keeps others of its kind this many lengths away from a place of its own
+  owl?: number; // 0 sleeps in the dark, 0.5 does not care, 1 wakes up in it
 }
 
 const base: Record<Mode, Omit<Manner, 'mode'>> = {
@@ -112,7 +114,7 @@ const own: Record<string, [Mode, Partial<Manner>?]> = {
   danio: ['tail', { heed: 0.5, hover: 0.06, roam: 1.9, travel: 3, chase: 0.13, turn: 6.4, beat: 2.34 }],
   rasbora: ['tail', { heed: 0.42, hover: 0.26 }],
   barb: ['tail', { heed: 0.35, chase: 0.18, roam: 1.3 }],
-  guppy: ['tail', { heed: 0.1, chase: 0.16, roam: 0.85, stride: 0.54, beat: 2.11 }],
+  guppy: ['tail', { heed: 0.1, chase: 0.1, roam: 0.85, stride: 0.54, beat: 2.11 }],
   molly: ['tail', { heed: 0.12, peck: 0.3, roam: 0.8, beat: 1.4 }],
   platy: ['tail', { heed: 0.1, peck: 0.3, roam: 0.8, beat: 1.56 }],
   sword: ['tail', { heed: 0.12, chase: 0.15, roam: 1 }],
@@ -122,7 +124,7 @@ const own: Record<string, [Mode, Partial<Manner>?]> = {
   discus: ['disc', { roam: 0.4, turn: 1.8 }],
   honey: ['disc', { roam: 0.55, turn: 2.6, beat: 1.17 }],
   betta: ['disc', { roam: 0.5, stray: 0.3, turn: 2.8, beat: 1.09 }],
-  ram: ['disc', { roam: 0.65, turn: 3.2, beat: 1.33, chase: 0.12 }],
+  ram: ['disc', { guard: 3, roam: 0.65, turn: 3.2, beat: 1.33, chase: 0.12 }],
   banggai: ['disc', { roam: 0.4, hover: 0.62, turn: 2.6, beat: 1.09 }],
   cory: ['hop'],
   loach: ['hop', { roam: 1.2, travel: 1.9, beat: 1.64, chase: 0.12, hover: 0.34 }],
@@ -131,11 +133,11 @@ const own: Record<string, [Mode, Partial<Manner>?]> = {
   kuhli: ['hop', { roam: 1.2, travel: 1.5, turn: 5.6, hover: 0.55, spread: 0.7, pause: 1.4 }],
   pearl: ['disc', { roam: 0.5, turn: 2.4, beat: 1.09 }],
   killi: ['hang', { roam: 0.6, chase: 0.12, hover: 0.5 }],
-  apisto: ['hop', { roam: 0.7, travel: 1.4, turn: 3.8, chase: 0.14, hover: 0.5 }],
+  apisto: ['hop', { guard: 3.4, roam: 0.7, travel: 1.4, turn: 3.8, chase: 0.14, hover: 0.5 }],
   twig: ['cling', { roam: 0.6, travel: 0.8, turn: 1.8, hover: 0.86, pause: 2 }],
   congo: ['tail', { heed: 0.4, roam: 1.25, beat: 1.4, chase: 0.08 }],
   galaxy: ['tail', { heed: 0.2, roam: 0.9, hover: 0.36, chase: 0.1 }],
-  flame: ['row', { roam: 0.8, stray: 0.25, peck: 0.38 }],
+  flame: ['row', { guard: 3, roam: 0.8, stray: 0.25, peck: 0.38 }],
   copper: ['disc', { roam: 0.6, turn: 2.6, peck: 0.3, beat: 1.09 }],
   goby: ['hop', { roam: 0.5, travel: 1.2, hover: 0.7, turn: 4, pause: 2.2 }],
   anthias: ['row', { heed: 0.3, hover: 0.3, nerves: 1, turn: 4.6, chase: 0.1 }],
@@ -155,11 +157,11 @@ const own: Record<string, [Mode, Partial<Manner>?]> = {
   redbar: ['row', { heed: 0.28, hover: 0.34, nerves: 0.9, turn: 4.2, chase: 0.1 }],
   snapper: ['tail', { heed: 0.1, roam: 0.6, travel: 1.4, turn: 2.2, hover: 0.18, peck: 0.42, chase: 0.02, beat: 1.05, nerves: 0.2 }],
   mandarin: ['crawl'],
-  clown: ['waddle'],
+  clown: ['waddle', { guard: 2, chase: 0.04 }],
   fire: ['perch'],
-  gramma: ['perch', { hover: 0.5, chase: 0.12 }],
+  gramma: ['perch', { guard: 3.4, hover: 0.5, chase: 0.12 }],
   chromis: ['row', { heed: 0.34, hover: 0.26, peck: 0.24, nerves: 1, spread: 1.05, turn: 4.4 }],
-  damsel: ['row', { chase: 0.22, turn: 4.8, heed: 0.06 }],
+  damsel: ['row', { guard: 3.2, chase: 0.03, turn: 4.8, heed: 0.06 }],
   regal: ['row', { roam: 1.3 }],
   yellow: ['row', { roam: 0.95 }],
   purple: ['row', { roam: 0.95 }],
@@ -167,11 +169,15 @@ const own: Record<string, [Mode, Partial<Manner>?]> = {
   sixline: ['row', { stray: 0.25, turn: 4.4 }],
 };
 
+// Who does not go to sleep with the lamp. Armoured and coolie catfishes and loaches feed in the dark,
+// so do cardinalfishes and snappers; the small clingers do a little of everything at any hour.
+const owls: Record<string, number> = { kuhli: 1, bristle: 1, loach: 1, twig: 0.85, cory: 0.7, oto: 0.4, banggai: 0.9, snapper: 0.9 };
+
 // The nocturnal lineages share the bodies of the tetras but not their
 // manners: longer pauses, long glides, wide slow turns, few alarms.
 export function mannerOf(id: string, night: boolean): Manner {
   const [mode, change] = own[id] ?? own.rummy;
-  const m = { mode, ...base[mode], ...change };
+  const m: Manner = { mode, owl: owls[id] ?? 0, ...base[mode], ...change };
   if (!night) return m;
   return {
     ...m, roam: m.roam * 0.62, travel: m.travel * 0.66, turn: m.turn * 0.55, stride: m.stride * 1.12,

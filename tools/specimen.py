@@ -268,7 +268,7 @@ for name in ids:
     rib = lambda v: [f(c) for i, c in enumerate(v) for f in [(X, Y)[i % 2]]]
     ex, ey, er = spec['eye']
     data = {
-        'unit': R(unit), 'snout': [sx, axis], 'eye': [X(ex), Y(ey), R(er / unit)], 'gill': X(spec['gill']), **{k: spec[k] for k in ('matte', 'vary', 'neon', 'clear', 'dense') if k in spec},
+        'unit': R(unit), 'snout': [sx, axis], 'eye': [X(ex), Y(ey), R(er / unit)], 'gill': X(spec['gill']), **{k: spec[k] for k in ('cover', 'matte', 'vary', 'neon', 'clear', 'dense') if k in spec},
         'at': [R(v) for v in stations], 'upper': [Y(v) for v in upper], 'lower': [Y(v) for v in lower],
         'dorsal': [[rib(v) for v in ribs] for ribs in spec['dorsal']],
         **{k: [rib(v) for v in ribs] for k, ribs in fins.items()},

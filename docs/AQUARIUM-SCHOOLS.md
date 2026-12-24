@@ -45,6 +45,10 @@ A nine-second stretch of [neon tetras in an aquarium](https://commons.wikimedia.
 shows the same picture by eye: most fish hold their spot for seconds, each with its own heading and a slight
 head-down tilt, while single fish cross at speed. Hovering tetras now keep such a tilt.
 
+- **Business between two, and the night** (2026-12-24): cleaning, breathing at the surface, parades, borders, about-turns that run
+  through a shoal and water that opens round something large are in `nature/rites.ts`; contact is in `nature/bodies.ts`. Sources in
+  `docs/library/fish-behaviour.md`, checks in `tools/aquarium-contact.mjs` and `tools/aquarium-habits.mjs`.
+
 ## Who lives where, 2026-12-22
 
 The owner asked for more realism in the tank as a whole. Measured over a minute, in seven tanks with five seeds each:

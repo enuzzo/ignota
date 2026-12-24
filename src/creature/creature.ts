@@ -24,6 +24,16 @@ import { bodyMesh, type Body } from './parts';
 import { setTissue, tissueMaterial } from './tissue';
 import { buildPlan, type MotionMode } from './plans';
 
+/** The body of a walking animal, live, in `group` space. */
+export interface Subject {
+  /** Middle of the body and its legs, and the way the head points (a unit vector). */
+  at: Vector3;
+  ahead: Vector3;
+  /** Its length from the flank, legs included and feelers not; its height from the ground to the top of what it carries. */
+  wide: number;
+  tall: number;
+}
+
 /**
  * A creature: a body mesh and a coat of several kinds of instanced elements, built from a
  * genome (creature/coat.ts). The coat is sown, sized and fitted at birth in a few tens of
@@ -51,6 +61,8 @@ export interface Creature {
   outline: Vector3[];
   /** Rest-space focus candidates in centred group coordinates. */
   landmarks?: Vector3[];
+  /** An animal that walks: where it is now and how much room it takes, for framing. */
+  subject?: Subject;
   palette: Palette;
   waves: Wave[];
   /** Total time spent on birth work (carpet, occlusion), ms, once it is done. */

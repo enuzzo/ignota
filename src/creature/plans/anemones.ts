@@ -4,7 +4,8 @@ import { unitAt } from '../../genome/hash';
 import { Body, type Paint, type Part, type SurfaceSample } from '../parts';
 import type { ArmsSpec } from '../../motion/arms';
 import type { TissueSpec } from '../tissue';
-import { BARE, bare, bump, clamp01, dyed, ease, held, lerp, loose, oared, rooted, thicket, tilted, turned, type Dye, type Stem } from './kit';
+import type { Den } from '../../motion/den';
+import { BARE, bare, bump, clamp01, denned, dyed, ease, housed, held, lerp, loose, oared, rooted, thicket, tilted, turned, type Dye, type Stem } from './kit';
 import { alone, colony, type Grow, type Settle } from './reef';
 import { TAU, V } from './shared';
 import type { Plan } from './types';
@@ -72,6 +73,8 @@ interface Column {
   skin(h: number, a: number, p: Paint): void; face(t: number, a: number, p: Paint): void;
   relief?(h: number, a: number): number; collar?: number; rows?: number; sides?: number; bow?: number; spread?: number;
 }
+/** What closes at a touch: everything from the column on, round the middle of the disc. */
+const CLOSING = new WeakMap<Part[], { from: number; home: Den }>();
 /** Foot, column and oral disc in one skin, with the lips and throat in the middle. */
 function column(parts: Part[], o: Column) {
   const b = o.base ?? V(0, -0.04, 0), bow = o.bow ?? 0, bend = (y: number) => bow * (y / o.H) ** 2;
@@ -91,6 +94,7 @@ function column(parts: Part[], o: Column) {
     paint: (u, a, _s, p) => { if (u < 0.55) o.skin(u / 0.55, a, p); else { const t = 1 - (u - 0.55) / 0.45; o.face(t, a, p); p.deep = Math.max(p.deep, 0.85 * (1 - ease(0.03, 0.09, t))); p.hollow = Math.max(p.hollow, 1 - ease(0.02, 0.1, t)); } },
   });
   if (bow) { const own = part.at!, site = part.site!, sample = part.sample; part.at = (u, a, x) => { own(u, a, x); x[0] += bend(x[1] - b.y); }; part.site = (u, a, s) => { site(u, a, s); s.cx += bend(s.cy - b.y); }; part.sample = (u, a, s) => { sample(u, a, s); s.px += bend(s.py - b.y); s.cx += bend(s.cy - b.y); return s; }; }
+  CLOSING.set(parts, { from: parts.length, home: { at: b.clone().add(V(bow, o.H, 0)), dir: V(0, 1, 0), bore: o.disc * 0.95, deep: 8 * Math.min(o.disc * 0.36, o.H * 0.3) } });
   parts.push(part);
   const q = [0, 0];
   /** A place on the disc, and which way is up there. */
@@ -240,13 +244,16 @@ const MAKE: Record<Form, (m: Make) => Made> = { plumose, bubble, felt, dahlia, c
 /** One of each kind, without a stone (see `alone` in reef.ts). */
 export const ANEMONES = MAKE;
 
+const closing = (make: (m: Make) => Made) => (m: Make): Made => { const made = make(m), { from, home } = CLOSING.get(m.parts)!; denned(m.parts.slice(from), home); return made; };
+
 export function anemone(genome: Genome, pk: number): Plan {
   const U = (i: number, j = 0) => unitAt(pk, 2200 + i, j), form = FORMS[Math.floor(U(0) * FORMS.length)], parts: Part[] = [];
   const V0 = (i: number, j?: number) => U(10 + i, j), free = form === 'pompom';
-  const { arms, ...made } = form === 'pompom' ? MAKE.pompom(alone(genome.plan, V0, parts)) : colony(genome.plan, V0, parts, LIFE[form], MAKE[form]).made;
+  const { arms, ...made } = form === 'pompom' ? MAKE.pompom(alone(genome.plan, V0, parts)) : colony(genome.plan, V0, parts, LIFE[form], closing(MAKE[form])).made;
+  if (form !== 'pompom') housed(parts);
   return {
     kind: 'tube', mode: free ? 'drift' : 'rooted', body: new Body(parts, { origin: V(0, 2, 0), dir: V(0, -1, 0), length: 2.2 }), zones: BARE, zoneAt: bare, rings: [], frills: [], budget: 200, room: false,
-    motion: arms ? { arms: { ...arms, seed: pk } } : { fold: 0.6 },
+    motion: arms ? { arms: { ...arms, seed: pk } } : { fold: 0.6, den: 'polyp' },
     family: `anemone ${form}`, oddity: form, tissue: { ...made, dye: dyed(DYES[form], U(1), [U(2), U(3)], 0.15) },
   };
 }

@@ -3,7 +3,7 @@ import * as TSL from 'three/tsl';
 import { FleshMaterial } from '../../creature/flesh';
 import { sway } from '../../motion/sway';
 import { farWorld } from '../../render/distance';
-import { slime, treadShade, trodden } from '../../render/shelter';
+import { planted, slime, treadShade, trodden } from '../../render/shelter';
 import type { N } from '../../tsl';
 import { tissueTexture } from './tissue';
 
@@ -170,7 +170,7 @@ function build(kind: Kind): FleshMaterial {
   // No living skin sends back all the light: pale and vivid tissue is held under the sun, so it keeps its relief.
   colour = colour.div(max(colour.r, max(colour.g, colour.b)).mul(0.65).add(1));
   const glazed: N = mix(colour, vec3(0.01), clear.mul(float(0.85).sub(lying.mul(0.6))));
-  m.colorNode = set ? mix(glazed, colour.mul(0.7), water) : glazed;
+  m.colorNode = set ? mix(glazed, colour.mul(0.7), water).mul(planted(positionWorld)) : glazed;
   m.maskNode = lost.greaterThan(0).or(T.w.lessThan(0.02));
   m.roughnessNode = mix(float(0.86), float(0.16), gloss).add(h0.sub(0.5).mul(-0.35).mul(grain)).clamp(0.04, 1).mul(mix(float(1), float(0.3), clear));
   m.specularIntensityNode = mix(float(0.35), float(1), gloss);

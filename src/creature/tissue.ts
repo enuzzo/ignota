@@ -1,5 +1,6 @@
 import { DataArrayTexture, Vector3, Vector4, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RGBAFormat, RepeatWrapping, type Texture, UnsignedByteType } from 'three/webgpu';
 import { Fn, If, abs, attribute, cos, cross, dFdx, dFdy, dot, exp, float, fwidth, length, max, mix, normalLocal, normalView, positionGeometry, positionView, positionViewDirection, pow, select, sin, smoothstep, texture, uniform, vec2, vec3 } from 'three/tsl';
+import { organ } from '../motion/organ';
 import { bonePoint, curlPoint2, rig } from '../motion/rig';
 import { bodyPoint, sway } from '../motion/sway';
 import { underwater, water } from '../render/water';
@@ -160,8 +161,7 @@ export function tissueMaterial(clear: boolean): FleshMaterial {
       const { point, normal: turned } = curlPoint2(positionGeometry as N, normal, centre, flex, along.x, part.x);
       moved.assign(point.add(bodyPoint(centre, flex.w.fract(), centre, part.x.fract())).sub(centre)); normalLocal.assign(turned);
     }).Else(() => {
-    const now = (sway.time as N).mul(own.rate).add(flex.w);
-    const own3 = (flex.xyz as N).mul(sin(now).mul(0.85).add(sin(now.mul(0.53).add(1.7)).mul(0.25)));
+    const own3 = (flex.xyz as N).mul(organ(flex.w, (sway.time as N).mul(own.rate)));
     // A thread is never drawn thinner than a pixel: it pales instead (opacity below).
     const pad = clear ? (sway.pixel as N).mul(0.7).sub(part.y).max(0) : float(0);
     moved.assign(bodyPoint((positionGeometry as N).add(own3).add((normal as N).mul(pad)), along.x, centre, part.x));

@@ -9,7 +9,7 @@ import { oklch } from './creature/palette';
 import { travel } from './ui/travel';
 import { Quaternion, Vector2, Vector3 } from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { buildCreature, type Creature } from './creature/creature';
+import { buildCreature, type Creature, type Subject } from './creature/creature';
 import { category, crossing } from './genome/collection';
 import { fromHash, label, toHash, type Genome } from './genome/genome';
 import { Pupil } from './motion/pupil';
@@ -18,7 +18,7 @@ import { setCurrent, sway } from './motion/sway';
 import { applyLens, depthOfField, framingDistance, lens, lensUniforms } from './render/lens';
 import { Pacer, TIERS, type Tier } from './render/pacer';
 import { FOCUS_RANGE, frameHeight, moteField, post, renderFrame, shapeAperture } from './render/pipeline';
-import { camera, fitShadow, initStage, isWebGPU, renderer, scene, setKeyTransmission, setStudio, stageLit } from './render/stage';
+import { camera, fitShadow, initStage, isWebGPU, lightSubject, renderer, scene, setKeyTransmission, setStudio, stageLit } from './render/stage';
 import { rehearse } from './render/rehearse';
 import { survey } from './render/survey';
 import { etch } from './ui/etch';
@@ -49,7 +49,8 @@ const QUALITY: Record<Tier, { taps: number; blur: number; shadow: number; densit
 let micro: ReturnType<typeof microscope> | null = null;
 let current: Genome;
 let specimen: Specimen;
-let focusAge = 2;
+/** How far the focus trails behind the travel of the lens, and the zoom it was last read at. */
+let trail = 0;
 let focusZoom = 1;
 const crop = new Vector2();
 /** Where the subject stands on the film, from the middle of the window: the middle of the room the controls leave. */
@@ -198,7 +199,7 @@ function showMacro(genome: Genome) {
   manualFocus = false;
   camera.clearViewOffset();
   zoom = focusZoom = 1;
-  focusAge = 2;
+  trail = 0;
   placeCamera();
   stageHabitat(genome);
   specimen = { ...specimenLabel(genome, creature.plan, creature.family), ...underLens(creature),
@@ -267,12 +268,62 @@ const corner = new Vector3(), right = new Vector3(), up = new Vector3();
  * Half the width and half the height of the subject as it was first seen through this lens. It turns and walks: measured
  * again in another pose, it would change size whenever its name gets its typeface or the drawer moves.
  */
-const firstSight = { of: null as typeof creature, focal: 0, wide: 0, tall: 0 };
+const firstSight = { of: null as typeof creature, focal: 0, soil: null as number | null, wide: 0, tall: 0 };
+/** Where the subject stands without the room before its gaze, and how much of that room there is (shares of the window). */
+const home = new Vector2();
+const lead = { most: 0, now: 0 };
+/** Which way its head points at rest, in its own frame. Nothing for what has no front. */
+const facing = new Vector3();
+/** Where the lens usually stands, and how far from its flank it goes to find the face of an animal that has one. */
+const STATION = new Vector3(.25, .12, 1), TOWARD_FACE = 17 * Math.PI / 180;
+const WALKS = new Set(['walker', 'slug', 'crawler']);
+const GLASS = /^(sea angel|veiled|velifer|siphonophore|radiolarian|medusa|umbra)/;
+
+/** The body of an animal that walks over its ground (creature.ts `subject`). */
+const walking = () => creature?.subject;
+const aim = new Vector3();
+/** The middle of a walking animal, in the world. */
+const middleOf = (w: Subject) => aim.copy(w.at).applyQuaternion(creature!.group.quaternion).add(creature!.group.position);
+
+/** Reads the front of a new subject and walks the camera to where a photographer would kneel for it. */
+function takeStation(direction: Vector3) {
+  if (!creature || !behaviour) return;
+  facing.set(0, 0, 0);
+  controls.target.set(0, 0, 0);
+  if (!onLand(creature.genome) || WALKS.has(creature.family ?? '')) {
+    for (const eye of creature.landmarks ?? []) facing.add(eye);
+    if (facing.lengthSq() === 0 && !creature.arms && !creature.bell && (creature.mode === 'swim' || creature.family === 'sea angel')) facing.x = 1;
+  }
+  direction.copy(STATION);
+  let turn = 0;
+  if (facing.lengthSq() > 0) {
+    corner.copy(facing).applyQuaternion(behaviour.quaternion).setY(0);
+    // Its flank stays parallel to the film, or nearly: the head comes a little nearer than the tail.
+    // On land the place itself has a front (stageHabitat): there it only keeps room before its gaze.
+    if (!onLand(creature.genome) && corner.length() > .3 * facing.length()) {
+      const usual = Math.atan2(STATION.x, STATION.z), head = Math.atan2(corner.x, corner.z);
+      const from = [1, -1].map((side) => head + side * (Math.PI / 2 - TOWARD_FACE) - usual)
+        .map((a) => Math.atan2(Math.sin(a), Math.cos(a)));
+      turn = Math.abs(from[0]) < Math.abs(from[1]) ? from[0] : from[1];
+      if (Math.abs(turn) < .12) turn = 0;
+      direction.applyAxisAngle(corner.set(0, 1, 0), turn);
+    }
+    facing.normalize();
+  }
+  lightSubject(creature.bell || GLASS.test(creature.family ?? '') ? 'glass' : 'solid', turn);
+}
+
+/** How much of its gaze runs across the picture: -1 to the left, 1 to the right. */
+function gazeAcross() {
+  if (!creature || facing.lengthSq() === 0) return 0;
+  return corner.copy(walking()?.ahead ?? facing).applyQuaternion(creature.group.quaternion).dot(right.setFromMatrixColumn(camera.matrixWorld, 0));
+}
 function measureFraming(direction: Vector3) {
   if (!creature || !behaviour) return;
   right.crossVectors(camera.up, direction).normalize();
   up.crossVectors(direction, right).normalize();
-  if (firstSight.of !== creature || firstSight.focal !== lens.focal) {
+  // Again on land, once it stands on its ground: before that it was measured as it lies in water.
+  if (firstSight.of !== creature || firstSight.focal !== lens.focal || firstSight.soil !== soil) {
     let across = 0, high = 0;
     const afar = framingDistance(creature.size * .6);
     for (const p of creature.outline) {
@@ -282,19 +333,23 @@ function measureFraming(direction: Vector3) {
       across = Math.max(across, Math.abs(corner.dot(right)) * near);
       high = Math.max(high, Math.abs(corner.dot(up)) * near);
     }
-    Object.assign(firstSight, { of: creature, focal: lens.focal, wide: across, tall: high });
+    Object.assign(firstSight, { of: creature, focal: lens.focal, soil, wide: across, tall: high });
   }
-  // Both sides of the optical axis alike: the animal turns, and so does the camera.
-  const wide = 2 * firstSight.wide, tall = 2 * firstSight.tall;
+  // Both sides of the optical axis alike: the animal turns, and so does the camera. One that walks fills the
+  // frame itself, not the ground it may walk on: the camera goes along with it.
+  const live = walking();
+  const wide = live ? live.wide : 2 * firstSight.wide, tall = live ? live.tall : 2 * firstSight.tall;
   // Pixels of one unit of the frame. A portrait sensor is 36 mm high, a landscape one 24 mm.
   const portrait = innerWidth < innerHeight;
   const unit = portrait ? innerHeight / 1.5 : innerHeight;
   // The rest outline misses the moving fin crest, the swing of an arm and the tips of the leaves: leave room for them.
   const fish = creature.family === 'pisces', umbra = creature.family === 'umbra';
   const high = fish ? .76 : umbra ? .8 : creature.family === 'veiled' ? .77 : creature.bell ? .79 : creature.arms ? .77 : .86;
-  const most = Math.min(1.23 * unit / wide, Math.min(1.21 * unit, high * innerHeight) / tall, unit / (creature.size * 0.5));
-  const give = creature.family === 'maw' || creature.family === 'walker' ? 1.45 : creature.plan === 'flora' ? 1.22 : creature.plan === 'bell' ? 1.22 : fish ? 1.18 : umbra ? 1.14 : 1.12;
-  const place = placeInRoom(wide * give, tall * 1.1, most, 8);
+  const most = Math.min(1.23 * unit / wide, Math.min(1.21 * unit, high * innerHeight) / tall, unit / ((live ? live.wide : creature.size) * 0.5));
+  const give = live ? 1.3 : creature.family === 'maw' || creature.family === 'walker' ? 1.45 : creature.plan === 'flora' ? 1.22 : creature.plan === 'bell' ? 1.22 : fish ? 1.18 : umbra ? 1.14 : 1.12;
+  // Room before its gaze: asked for with the frame, so no control ever stands in it. A tall screen has little to give.
+  const ahead = facing.lengthSq() > 0 ? portrait ? .05 : .26 : 0;
+  const place = placeInRoom(wide * give * (1 + ahead), tall * 1.1, most, 8);
   if (soil !== null) {
     // A small subject on a tall window is shot from beyond the near edge of its ground (seven reaches
     // away, render/landStage.ts): it stands lower in its room, so the edge falls below the window.
@@ -303,10 +358,14 @@ function measureFraming(direction: Vector3) {
     const depth = far - corner.dot(direction);
     if (depth > 0) {
       const edge = place.y - corner.dot(up) * place.scale * far / depth;
-      place.y = Math.min(Math.max(place.y, place.low), place.y + Math.max(0, innerHeight + 12 - edge));
+      // An animal keeps a strip of its ground between its feet and the name.
+      const low = place.low - (live ? .035 * innerHeight : 0);
+      place.y = Math.min(Math.max(place.y, low), place.y + Math.max(0, innerHeight + 12 - edge));
     }
   }
-  stand.set(place.x / innerWidth - .5, place.y / innerHeight - .5);
+  home.set(place.x / innerWidth - .5, place.y / innerHeight - .5);
+  lead.most = ahead * wide * give * place.scale / 2 / innerWidth;
+  stand.set(home.x - lead.most * lead.now, home.y);
   if (lift) anchor.y = -lift * place.scale / Math.min(most, .89 * innerWidth / wide);
   frameReach = (unit / place.scale * lens.fill) / 2;
 }
@@ -314,14 +373,25 @@ function measureFraming(direction: Vector3) {
 /** Puts the camera where the current lens frames the subject, keeping the viewing direction and zoom. */
 function placeCamera() {
   if (!creature) return;
-  const direction = camera.position.clone().sub(controls.target);
-  if (direction.lengthSq() < 1e-6) direction.set(0.25, 0.12, 1);
+  const direction = camera.position.clone().sub(controls.target), fresh = firstSight.of !== creature, posed = fresh || firstSight.soil !== soil;
+  // The eye level of an animal on the ground is the ground, near enough: from there it stands against the distance.
+  if (posed && soil !== null && WALKS.has(creature.family ?? '')) direction.setY(Math.min(direction.y, .13 * Math.hypot(direction.x, direction.z)));
+  if (fresh) takeStation(direction);
   measureFraming(direction.clone().normalize());
   const framing = framingDistance(frameReach);
   camera.position.copy(controls.target).addScaledVector(direction.normalize(), lens.focal / 10 + (framing - lens.focal / 10) * zoom);
   const closeLimit = creature.family === 'umbra' && camera.aspect < .8 ? .071 : .092;
   controls.minDistance = lens.focal / 10 + Math.max(lens.focal * 0.005, (framing - lens.focal / 10) * closeLimit);
   controls.maxDistance = framing * 2.4;
+  if (posed) {
+    camera.lookAt(controls.target);
+    camera.updateMatrixWorld();
+    if (behaviour) creature.group.quaternion.copy(behaviour.quaternion);
+    const live = walking();
+    if (live) { corner.subVectors(middleOf(live), controls.target); controls.target.add(corner); camera.position.add(corner); }
+    lead.now = gazeAcross();
+    stand.x = home.x - lead.most * lead.now;
+  }
 }
 
 const ray = new Vector3(), toCentre = new Vector3(), hit = new Vector3();
@@ -337,7 +407,6 @@ function tap(x: number, y: number) {
   tapCrop.copy(crop);
   tapOffset.copy(post.focusPoint.value).subScalar(.5);
   showReticle(x, y);
-  focusAge = 0;
   if (!creature || !behaviour) return;
   notice(x, y);
   // Where the tap's ray passes closest to the animal's centre.
@@ -424,6 +493,13 @@ function step(frameDt: number) {
     }
     motePrevious.copy(behaviour.position);
     moteField.uniforms.centre.value.copy(creature.group.position);
+    const live = walking();
+    if (live) {
+      // The operator walks beside it: late, evenly, and never so late that it leaves the frame.
+      corner.subVectors(middleOf(live), controls.target).multiplyScalar(1 - Math.exp(-dt / .9));
+      controls.target.add(corner);
+      camera.position.add(corner);
+    }
     const distance = camera.position.distanceTo(controls.target);
     zoom = (distance - lens.focal / 10) / (framingDistance(frameReach) - lens.focal / 10);
     surface.close.value = Math.min(1, Math.max(0, (.54 - zoom) / .32));
@@ -432,7 +508,11 @@ function step(frameDt: number) {
     if (land.active) updateLand(distance, controls.getAzimuthalAngle(), controls.getPolarAngle());
     camera.near = Math.max(0.5, land.active ? Math.min(distance * 0.4, distance - creature.reach * 5) : distance - creature.reach * 5);
     camera.far = distance + creature.reach * 14;
-    applyLens(camera, distance, frameHeight(), { depth: creature.reach * (creature.family === 'umbra' ? 1.52 : 1), framing: framingDistance(frameReach) });
+    applyLens(camera, distance, frameHeight(), { depth: walking() ? walking()!.wide * .6 : creature.reach * (creature.family === 'umbra' ? 1.52 : 1), framing: framingDistance(frameReach) });
+    // The animal turned, or the visitor walked round it: the frame is composed again, in its own time.
+    post.trackedDepth.value = 0;
+    lead.now += (gazeAcross() - lead.now) * (1 - Math.exp(-dt / 1.8));
+    stand.x = home.x - lead.most * lead.now;
     // Select the near eye or lip once per approach. Project the feature before
     // applying a film shift, so previous shifts never feed back into tracking.
     const candidates = creature.landmarks;
@@ -448,6 +528,10 @@ function step(frameDt: number) {
       if (tracked) {
         feature.copy(tracked).applyQuaternion(creature.group.quaternion)
           .add(creature.group.position).applyMatrix4(camera.matrixWorldInverse);
+        // At the opening frame the plane of focus lies on the eye itself, whatever fin or leg passes before it.
+        // Close up the surface is what counts, and the autofocus reads it under the same point.
+        if (facing.lengthSq() > 0) post.trackedDepth.value = -feature.z + post.focusPull.value;
+        post.trackedMix.value = Math.min(1, Math.max(0, (zoom - .35) / .35));
         const scale = -0.5 / (feature.z * Math.tan(camera.fov * Math.PI / 360));
         anchor.set(feature.x * scale / camera.aspect, -feature.y * scale).multiplyScalar(zoom);
       }
@@ -467,19 +551,15 @@ function step(frameDt: number) {
       }
     } else crop.copy(anchor).multiplyScalar(shift).sub(stand);
     // A plate has no controls round it: its subject stands in the middle.
-    if (wantStill) { crop.add(stand); post.focusPoint.value.sub(stand); }
+    if (wantStill) { crop.add(home); post.focusPoint.value.sub(home); }
     if (crop.lengthSq() > 0 || camera.view?.enabled) {
       camera.setViewOffset(innerWidth, innerHeight, crop.x * innerWidth, crop.y * innerHeight, innerWidth, innerHeight);
     }
-    // One short pull with a damped overshoot. Trigger on a meaningful change
-    // in field width, never on every tick of the wheel or on the animal's motion.
-    if (Math.abs(Math.log(zoom / focusZoom)) > 0.18) {
-      focusZoom = zoom;
-      if (focusAge > 1.3) focusAge = 0;
-    }
-    focusAge += frameDt;
-    const pull = !reducedMotion.matches && focusAge < 1.3 ? Math.sin(6.4 * focusAge) * (1 - focusAge / 1.3) ** 2 : 0;
-    post.focusPull.value = pull * Math.min(creature.reach * 0.85, depthOfField(distance) * 9);
+    // A hand pulls focus once. While the lens travels its plane of focus trails a little behind the
+    // subject, and lands on it as the travel ends: no hunting back and forth, which is a motor's habit.
+    trail = (trail + Math.log(focusZoom / zoom) * 2.2) * Math.exp(-frameDt / .3);
+    focusZoom = zoom;
+    post.focusPull.value = reducedMotion.matches ? 0 : Math.tanh(trail) * Math.min(creature.reach * .5, depthOfField(distance) * 2.4);
     post.focusStep.value = Math.max(0.002, Math.min(tracked || manualFocus ? 0.014 : 0.05, zoom * 0.03));
     showLens();
     // The autofocus ignores changes smaller than a fifth of the depth of field: never a

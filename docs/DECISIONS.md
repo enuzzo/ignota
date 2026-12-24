@@ -1247,6 +1247,11 @@ archive checksum. Any scan failure or finding stops the deployment.
   legs of the label.
 - 2026-12-24: `tools/gait-check.mjs` is the judge of a walking animal: 1% of the body's length for a leg in a body, the socket apart, 1.5% in
   the ground. It reads both poses, three touches and every joint. Feet ask `groundAt` at every step and keep no height.
+- 2026-12-24: on leaves, twigs and bark a foot lies on the highest thing under its whole length, hooks and heel alike (`Walk.settle`, `bed`), chooses the
+  most even of thirteen places, and is lifted by whatever it meets in the air. The walker's `way` is every place it may
+  make for, as wide as its feet reach: a log closer than that would push a knee through the leaf.
+- 2026-12-24: the walker turns about its feet, so its patch is measured there and not from the middle of the body, and at the edge it turns on
+  the spot. Before, long twigs strayed three times farther than their patch, out of the frame and into the logs.
 
 ### 2026-12-23 | Crawlers
 
@@ -1266,6 +1271,12 @@ archive checksum. Any scan failure or finding stops the deployment.
 - 2026-12-23: what drives the body (load, search, crouch, curl) goes through two filters in a row. With one, every start was a jump of 2% of the body in a frame.
 - 2026-12-23: a species may refuse dew (`dew`). Beads on a walking animal showed the dark floor through them and read as holes.
 - 2026-12-23: `tools/crawl-check.mjs` measures the forms part by part (skin, plates, frills, wool, feelers); `tools/gait-check.mjs` judges legs on the real mesh.
+- 2026-12-24: the height of a crawler's flight is settled when the foot leaves: it is as high as what lies between its two footholds asks for, and
+  a foot comes down where its neighbours let it. The height used to follow the ground right under the moving foot, so on the furnished floor a
+  foot that crossed a twig jumped by 5% of the body in a frame. For the same reason the body rises before what it is about to pass, a
+  feeler looks half a joint ahead, a soft sole drapes over what lies under all of it, and a jointed leg nears its full reach little by little.
+- 2026-12-24: a claw may land up to a sixth of a step before or after its turn asks, where its shin stands free of a leaf's raised edge. Soft legs reach no
+  further out than the sharpest bend leaves room for: the long legs of a few spined seeds shared one spot on the inner side, which 24 seeds had not shown and 200 did.
 
 ### 2026-12-24 | V2, the ground under the animals
 
@@ -1282,8 +1293,14 @@ archive checksum. Any scan failure or finding stops the deployment.
   Plants keep theirs.
 - 2026-12-24: `Place.beast` changes the light when the subject is an animal: more light from behind in the dark places, and more fill. Under an
   animal the sky lost is held at 0.26 (`bounce` in `shelter.ts`): the dark patch under a long belly had gone black.
+- 2026-12-24: feet and bellies also take some of the sun (`planted` in `shelter.ts`): with the sky's share alone a leg stood on the
+  picture and not on the sand. A claw is a texel or two of the map, so the steps start low.
+- 2026-12-24: the stub of a branch is woven on the trunk's own skin and turns away from it. A tube pushed into the trunk, even flared,
+  read as a cone hung in front of it.
 - 2026-12-24: moss bends where an animal stands and a track stays for about half a minute. Both read the map from above (`shelter.ts`, now 256
   px, and only for what has `userData.tread`), never the bones, so any animal that casts a shadow has them for free.
+
+
 
 ### 2026-12-24 | V3, the arthropods of the water
 
@@ -1298,6 +1315,9 @@ archive checksum. Any scan failure or finding stops the deployment.
   broad plates stand closer than they are long (the swimmerets of an isopod) the lag is 9%: a longer one drove each through the next.
 - 2026-12-24: the lobes of a radiodont carry one travelling wave, with the lag along each lobe as well (Usami et al. 2003 swam
   a model of Anomalocaris with such a wave). The hind edge of every lobe lies under the front edge of the next, on both sides alike.
+- 2026-12-24: a rolled trunk turns the legs of its two ends against each other, so every leg swings back by as much as its plate has turned.
+  Found by the check over 60 s: in 96 of 200 animals two legs met by more than 1% of the body, mostly just after a touch.
+  Samples shorter than 20 s end before the touch and do not see it.
 - 2026-12-24: the plates are rigid and slide. Only the soft body under them bends, and hardly at all backwards, where hind edges would meet.
 - 2026-12-24: the cirri of a goose barnacle are curls (way 2): each lies on a circle, one row of the array says how far it is rolled, and its
   hairs turn with the place they stand on. They uncurl slowly and snap shut (Crisp and Southward 1961); Lepas holds them open, Pollicipes beats.
@@ -1309,6 +1329,73 @@ archive checksum. Any scan failure or finding stops the deployment.
 - 2026-12-24: the shrimps of the tanks plant their feet (`grazers/limbs.ts`). A foot stays where it is on the real stone or sand, lifts when it is
   stretched if the legs beside it stand (the rules Cruse found in crayfish and stick insects), and takes the same short time at any speed. Before, the feet followed a wave and slid.
 
+### 2026-12-24 | V2, the photographer's eye
+
+Study and sources: `docs/library/nature-photography.md`.
+
+- 2026-12-24: the camera goes round a sea animal until its head is 17 degrees toward the lens, and the lamps go with it. Turning the animal
+  instead would have changed its behaviour; leaving the lamps would have put half the seeds in their own shade.
+- 2026-12-24: land animals are not walked round: a land scene is composed from one side. There the lens only comes down to the animal's level.
+- 2026-12-24: room before the gaze is asked of `placeInRoom` as part of the subject's width, so no control can ever stand in it. Upright phones get
+  5% instead of 26%: there the width is what limits the size of the animal.
+- 2026-12-24: a walking animal is framed by its body (`Creature.subject`), not by the ground it may walk on, and the camera follows its middle
+  with a delay of 0.9 s. The bones move only in the shader, so the family writes the hint; nothing it draws changes, and no seed does.
+- 2026-12-24: at the opening frame the plane of focus is computed from the eye, close up it is read from the picture. The autofocus alone settled on
+  whatever fin or leg passed before the eye.
+- 2026-12-24: the print bends into black instead of being cut, and colour pales on the shoulder. Tanks share the print.
+- 2026-12-24: glass and flesh have different light (`MANNERS`). Colour fringing and diffraction were studied and left out: they cost sharpness.
+- 2026-12-24: bench, high tier, 1280x800 at 1.5, old and new builds interleaved on a loaded machine. Seed 14, WebGPU median 3.9 and 3.9 ms against 4.5 and 3.9;
+  WebGL2 7.0 and 4.9 against 7.3 and 4.9. Seed 1002009, WebGPU 11.7 and 11.8 against 12.8 and 14.2; WebGL2 was too noisy there to compare.
+## How the fish behave (2026-12-24)
+
+Study and figures: `docs/library/fish-behaviour.md`.
+
+- 2026-12-24: fish keep apart by the shape of their bodies (`nature/bodies.ts`), not by a ball round the middle. The ball let long fish
+  cross nose to flank 17 to 37 times a minute in the four first tanks; `tools/aquarium-contact.mjs` now counts none to four.
+- 2026-12-24: the solver reads the hour from the lamp (`dusk()` in `stream.ts`) instead of being told by the tank: whoever turns the lamp
+  down gets a night, in every tank, and nothing had to be passed around.
+- 2026-12-24: in the dark kicks become slower and rarer. Rummy-noses measured at 0.5 lx kick more often and shorter; on screen that read
+  as nerves, and a tank at night has to rest the eye.
+- 2026-12-24: breaths, cleanings and parades come two to four times as often as in nature. At the true rate a visitor of five minutes
+  would see one, and never the same twice.
+- 2026-12-24: apistogramma, ram, damsel, royal gramma and flame angel have a place of their own and no longer travel with a pod.
+- 2026-12-24: two fish in parade stand at an angle to the glass and half a length out of step. Square and level, the near one hid the far one.
+- 2026-12-24: only a cleaner with its client and two in parade may stand closer than the old ball allows. A chaser may not: without
+  its ball it brushed through its quarry. `aquarium-stream.mjs` and `aquarium-feeding.mjs` judge those two kinds of pair by their bodies,
+  because their middles are close on purpose; every limit is as it was.
+- 2026-12-24: every fish keeps a berth of its own when it steers past another. One margin for all spaced a crowd like a lattice.
+## Fish under the macro lens
+
+- 2026-12-24: a fish starts where its lips have a third of their height, closed by a parabola (`cast.ts`). The plate's outline ends in
+  the cleft of the mouth, and the loft drew that as a thorn on every snout.
+- 2026-12-24: the edge of the gill cover is read by eye on each plate (`cover`). An automatic fit chose bars and stripes instead.
+  Eight plates show no edge: they keep the common curve and get no dark slit.
+- 2026-12-24: the eye turns by moving the picture of the iris inside its rim, not the mesh. The two lines on it are the tubes of the
+  lamp, mirrored by a dome that is the same at every mesh level, so nothing pops when the lens comes near.
+- 2026-12-24: structural blue goes to violet only with the angle. Side on, the hue is the one that was approved.
+- 2026-12-24: a lattice of scales over every species was tried and taken away: it fought the scales already in the relief of the
+  plates and looked like tiles. Only the clownfish, whose plate is smooth, has one, in its light alone.
+
+### 2026-12-24 | V4, the soft animals of the sea
+
+- 2026-12-24: a touched tube worm goes into its tube (`motion/den.ts`). Before, the crown shrank where it stood, and came out for all worms at
+  the same moment. Each vertex carries the direction, bore and depth of its own tube in one number, so no attribute and no texture was added.
+- 2026-12-24: the number stands above 1000 in the slot that says where along the body a vertex is, because the tanks fold whatever is at or below
+  zero there: written negative, as first tried, it would have pulled the feet of their anemones off the rock. The stage is told apart by
+  `sway.armsAxis.w` below zero (-1 a tube, -2 a polyp). In a tank an anemone closes by its own `retract`, and tube worms stay out as before.
+- 2026-12-24: an anemone closes as a whole: disc down, tentacles in over the mouth, top of the column drawn shut. The depth is written eight times
+  over, because the code holds nothing shallower than the bore is wide.
+- 2026-12-24: animals stay hidden for seconds, not for the minutes of the literature: a visitor would leave. Shy and bold ones differ, as in life.
+- 2026-12-24: the bells of a siphonophore are pressed flat by the plane half way to each neighbour, rather than pushed apart: that is how they pack.
+  Points of
+  one bell inside another: 21% before, 0.3% in a rocket and none in a skirt; 29 to 16% in a twin, whose two bells nest in life as well.
+  They beat in turn, and together for two seconds after a touch. The turn is written in `flex.w` from 1000 up (`motion/organ.ts`).
+- 2026-12-24: each oral arm of the moon jelly has a quarter of the space under the bell and may not leave it. Four free arms wound through each other.
+- 2026-12-24: a closing crinoid keeps each arm on its own side of the axis. The far-side hair is gone, but the bundle is tighter: `soft-check`
+  counts slightly more pinnules inside others than before.
+- 2026-12-24: `tools/soft-check.mjs` measures one animal passing through itself by running the page's own TSL in Node (`tools/tsl-cpu.mjs`): no
+  browser, no GPU, and no second copy of the motion that could drift from the first.
+- 2026-12-24: rejected: pushing apart the free ends under a man o' war. It took 15.5% of the points inside a neighbour to 13.7%, which nobody sees.
 ### 2026-12-24 | V4, the layouts of the tanks
 
 - 2026-12-24: all 36 tanks were judged at the front view and the weakest rebuilt: kohaku, izumi, spelunca, gorgonia, nagare, keikoku, praeceps,

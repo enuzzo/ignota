@@ -23,6 +23,7 @@ async function tank(layout, wish, seed = 4821) {
     cacheDir: cache, optimizeDeps: { noDiscovery: true } });
   try {
     const { stream } = await vite.ssrLoadModule('/src/aquarium/nature/stream.ts');
+    const { contact } = await vite.ssrLoadModule('/src/aquarium/nature/bodies.ts');
     const { feeder } = await vite.ssrLoadModule('/src/aquarium/feed.ts');
     const { mouthOf } = await vite.ssrLoadModule('/src/aquarium/nature/appetite.ts');
     const { communities, fit } = await vite.ssrLoadModule('/src/aquarium/species.ts');
@@ -87,7 +88,9 @@ async function tank(layout, wish, seed = 4821) {
       if (i % 6 === 0 && t > T[0]) for (let a = 0; a < n; a++) for (let b = 0; b < a; b++) {
         const d = fish[a].position.distanceTo(fish[b].position);
         seen++;
-        if (d < 0.2 * (fish[a].length + fish[b].length)) contacts++;
+        // A cleaner and its client, or two that show each other their flanks, stand closer on purpose: there the bodies count, and a cleaner may brush its client.
+        const f = fish[a], o = fish[b], close = (f.mark === o.id || o.mark === f.id) && [f.act, o.act].some((act) => act >= 9 && act <= 11);
+        if (close ? contact(f, o, 0, 0) > 0.01 * (f.length + o.length) : d < 0.2 * (f.length + o.length)) contacts++;
       }
       if (t > T[0] && t < T[1] && (bites > before)) quiet = t - T[0];
       if (i === (T[1] - 1) * 60) left = food.flakes.length;
