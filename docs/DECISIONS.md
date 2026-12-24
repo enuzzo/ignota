@@ -1323,6 +1323,8 @@ archive checksum. Any scan failure or finding stops the deployment.
   over, because the code holds nothing shallower than the bore is wide.
 - 2026-12-24: animals stay hidden for seconds, not for the minutes of the literature: a visitor would leave. Shy and bold ones differ, as in life.
 - 2026-12-24: the bells of a siphonophore are pressed flat by the plane half way to each neighbour, rather than pushed apart: that is how they pack.
+  Points of
+  one bell inside another: 21% before, 0.3% in a rocket and none in a skirt; 29 to 16% in a twin, whose two bells nest in life as well.
   They beat in turn, and together for two seconds after a touch. The turn is written in `flex.w` from 1000 up (`motion/organ.ts`).
 - 2026-12-24: each oral arm of the moon jelly has a quarter of the space under the bell and may not leave it. Four free arms wound through each other.
 - 2026-12-24: a closing crinoid keeps each arm on its own side of the axis. The far-side hair is gone, but the bundle is tighter: `soft-check`
