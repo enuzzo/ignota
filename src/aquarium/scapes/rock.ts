@@ -50,7 +50,7 @@ export class Rock {
   private point(x: number, y: number, z: number, phase: number, light: number) {
     // Rock that meets a pane the lid or the bottom is cut there, as if it had been scribed to the glass.
     x = max(-5.92, min(5.92, x));
-    y = max(-2.86, min(this.lid, y));
+    y = max(-2.69, min(this.lid, y));
     z = max(-2.42, min(2.42, z));
     this.surface.position.push(x, y, z);
     this.surface.traits.push(phase, y, light, 1);

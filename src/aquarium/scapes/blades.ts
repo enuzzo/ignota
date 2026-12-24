@@ -129,7 +129,7 @@ export class Blades {
       if (y - rest(0, 0) > 0.09) continue;
       y += 0.006 + 0.02 * r(6);
       const c = colours[Math.floor(r(7) * colours.length)], phase = r(8) * 6.283, root = new Vector3(at[0], y, at[1]), shade = 0.6 + 0.7 * r(9);
-      this.body.grid(6, 12, (s, t) => {
+      this.body.grid(size < 0.3 ? 2 : 6, size < 0.3 ? 7 : 12, (s, t) => {
         // The first part is the stalk.
         const q = s * 2 - 1, l = (t - 0.5) * length, f = max(0, (t - 0.1) / 0.9), w = q * width * (t < 0.1 ? 0.045 : 0.045 + 0.955 * sin(PI * min(1, f * 1.005)) ** 0.75 * (1 - 0.25 * f));
         p.set(at[0] + c0 * l - s0 * w, y + lift(l, w), at[1] + s0 * l + c0 * w);

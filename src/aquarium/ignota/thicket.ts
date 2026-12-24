@@ -23,7 +23,27 @@ export function thicket(height: (x: number, z: number) => number, seats: { x: nu
     { habit: 'plume', count: 900, where: (x, z) => rock(x, z) * step(0.1, -0.7, z) * step(0.45, 0.6, wide(x * 1.6 + 88, z * 1.4)), height: (x) => 0.34 + 0.3 * wide(x * 2, 8), width: 0.32, low: [0.03, 0.04, 0.12], high: [0.32, 0.3, 0.78], glow: [0.3, 0.35, 1.3], day: 0.4, soft: 0.8, lean: 0.55 },
     { habit: 'globe', count: 210, where: (x, z) => (1 - rock(x, z)) * step(0.55, 0.7, wide(x * 1.2 + 13, z * 1.5)), height: (x) => 0.2 + 0.2 * wide(x * 3, 2), width: 0.36, low: [0.04, 0.06, 0.12], high: [0.4, 0.62, 0.95], glow: [0.2, 0.9, 1.4], day: 0.5, soft: 0.6, lean: 0.35 },
   ];
-  const group = new Group(), carpets = specs.map((spec, i) => sward({ ...(spec as Sward), key: 9510 + i, climb: true, light, moment, where: (x, z) => spec.where!(x, z) * free(x, z) }, () => -2.72, { top: height, access })).filter((c) => c.mesh.count);
+  return meadow(specs, light, moment, 9510, (x, z) => free(x, z), () => -2.72, { top: height, access });
+}
+
+/** The floor of the drum. The great bells began here: a goblet the size of a pea, a bell still on its thread, and one day it lets go.
+ * It crowds in the two lit corners, in the colour of the lamp that stands there, and leaves the middle to the dark. */
+export function nursery(light: Lighting, moment: Moment) {
+  const wide = (x: number, z: number) => 0.5 + 0.5 * noise(x * 0.9 + 43, z * 1.2 + 5);
+  const isle = (x: number, z: number, u: number, v: number, r: number) => step(1.15, 0.55, Math.hypot(x - u, (z - v) * 1.35) / r + 0.55 * noise(x * 1.5 + u, z * 1.9));
+  const crowd = (x: number, z: number) => max(step(-2.7, -4.7, x + 0.5 * z + 1.1 * noise(z * 0.9, 3)), step(3.0, 4.9, x - 0.45 * z - 1.1 * noise(z * 0.9, 8)), isle(x, z, -1.9, -1.1, 1.0), isle(x, z, 2.35, -1.5, 1.05));
+  const core = (x: number, z: number) => step(0.45, 0.95, crowd(x, z));
+  const specs: Partial<Sward>[] = [
+    { habit: 'cup', count: 17000, where: (x, z) => crowd(x, z) * (0.3 + 0.7 * step(0.3, 0.55, wide(x * 1.7, z * 1.6))), height: (x, z) => 0.075 + 0.1 * core(x, z) * wide(x * 2.3, z * 2), width: 0.62, low: [0.02, 0.035, 0.08], high: [0.17, 0.24, 0.38], other: [0.36, 0.14, 0.27], patch: (x, z) => step(0.55, 0.72, wide(x * 1.6 + 9, z * 1.8)), glow: [0.05, 0.42, 0.8], day: 0.4, soft: 0.25, lean: 0.35 },
+    { habit: 'parasol', count: 620, where: (x, z) => core(x, z) * step(0.4, 0.62, wide(x * 2 + 21, z * 1.9)), height: (x, z) => 0.26 + 0.42 * wide(x * 3.1, z * 2.7), width: 0.27, low: [0.03, 0.05, 0.1], high: [0.62, 0.7, 0.86], other: [0.85, 0.42, 0.56], patch: (x) => step(0.4, 0.6, wide(x * 2.4 + 2, 3)), glow: [0.12, 0.62, 1.15], day: 0.5, soft: 0.7, lean: 0.35 },
+    { habit: 'lash', count: 2600, where: (x, z) => crowd(x, z) * step(0.55, 0.4, wide(x * 1.7, z * 1.6)), height: (x, z) => 0.2 + 0.24 * wide(x * 2.6 + 4, z * 2), width: 0.09, low: [0.02, 0.04, 0.08], high: [0.4, 0.62, 0.85], glow: [0.16, 0.9, 1.5], day: 0.45, soft: 0.8, lean: 0.55 },
+    { habit: 'globe', count: 54, where: (x, z) => core(x, z) * step(0.1, -0.9, z), height: (x) => 0.55 + 0.45 * wide(x * 3, 2), width: 0.26, low: [0.04, 0.06, 0.12], high: [0.3, 0.42, 0.62], glow: [0.2, 0.9, 1.5], day: 0.6, soft: 0.6, lean: 0.25 },
+  ];
+  return { ...meadow(specs, light, moment, 9560, () => 1, () => -2.7, { top: () => -3, access: () => 1 }), crowd: core };
+}
+
+function meadow(specs: Partial<Sward>[], light: Lighting, moment: Moment, key: number, free: (x: number, z: number) => number, bed: (x: number, z: number) => number, relief: Parameters<typeof sward>[2]) {
+  const group = new Group(), carpets = specs.map((spec, i) => sward({ ...(spec as Sward), key: key + i, climb: true, light, moment, where: (x, z) => spec.where!(x, z) * free(x, z) }, bed, relief)).filter((c) => c.mesh.count);
   for (const c of carpets) group.add(c.mesh, c.lens);
   let tier: Tier | undefined;
   return {
