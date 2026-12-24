@@ -73,7 +73,10 @@ export function garden(layout: Fresh) {
     floor: sediment.surface,
     rock: stones.geometry,
     front,
-    quality: plants.quality,
+    quality(tier: Tier) {
+      plants.quality(tier);
+      for (const l of moss?.layers ?? []) l.density(tier);
+    },
     focus(zoom: number, tier: Tier, eye?: Vector3) {
       plants.focus(zoom, tier, eye);
       for (const l of moss?.layers ?? []) l.focus(zoom, tier, eye);

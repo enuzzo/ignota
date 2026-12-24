@@ -24,6 +24,20 @@ export function withinPanes(p: N): N {
     .mul(p.sign());
 }
 
+/**
+ * The same records in an order whose every beginning is an even sample of the whole. Growth on wood and stone is
+ * written limb by limb: thinning the end of that list would strip whole branches.
+ */
+function scattered(records: number[]) {
+  const n = records.length / 12, out = new Array<number>(records.length);
+  // Steps of the golden section never crowd. It must share no divisor with n to reach every record once.
+  const shared = (a: number, b: number): number => (b ? shared(b, a % b) : a);
+  let stride = Math.max(1, Math.round(n * 0.618034));
+  while (shared(stride, n) > 1) stride++;
+  for (let i = 0; i < n; i++) { const from = ((i * stride) % n) * 12; for (let k = 0; k < 12; k++) out[i * 12 + k] = records[from + k]; }
+  return out;
+}
+
 // Use a single draw from the gallery. Under a close lens the same anchors
 // occupy bounded cells. Only cells visible in this camera need full blades.
 export function planting(
@@ -44,7 +58,7 @@ export function planting(
     return g;
   }
   const buffer = (values: number[]) => new InstancedInterleavedBuffer(new Float32Array(values), 12, 1);
-  const mesh = new Mesh(instance(distant, buffer(records)), material);
+  const mesh = new Mesh(instance(distant, buffer(vertical ? scattered(records) : records)), material);
   const n = records.length / 12;
   mesh.frustumCulled = false;
   mesh.name = name;
@@ -86,9 +100,7 @@ export function planting(
     mesh,
     lens,
     density(tier: Tier) {
-      // Bark growth is ordered by limb. Thinning the start of that list
-      // would leave some branches bare.
-      mesh.count = Math.floor(n * (vertical || tier === 'high' ? 1 : tier === 'medium' ? 0.76 : 0.47));
+      mesh.count = Math.floor(n * (tier === 'high' ? 1 : tier === 'medium' ? 0.76 : 0.47));
     },
     focus(zoom: number, tier: Tier, eye?: Vector3) {
       const close = zoom > (tier === 'high' ? 4.18 : 6.2) - (lens.visible ? 0.63 : 0);

@@ -223,7 +223,7 @@ export class Kit {
       group, gap, bed: scape.bed, terrain: this.height, floor: sediment.surface, front: edge,
       quality: (tier: Tier) => {
         plants?.quality(tier);
-        for (const c of this.carpets) c.density(tier);
+        for (const l of this.layers) l.density?.(tier);
       },
       /** `close` is how many times the tank is taller than the picture, on any screen and from any side. */
       focus: (zoom: number, tier: Tier, eye?: Vector3, close = zoom) => {
