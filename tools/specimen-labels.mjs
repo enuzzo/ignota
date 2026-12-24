@@ -27,13 +27,15 @@ try {
   const { TERRA } = await vite.ssrLoadModule('/src/flora/terra/index.ts');
   const { Seed } = await vite.ssrLoadModule('/src/flora/terra/seed.ts');
   const { Weave } = await vite.ssrLoadModule('/src/flora/terra/weave.ts');
+  const { whole } = await vite.ssrLoadModule('/src/slices.ts');
   const { gardenTally } = await vite.ssrLoadModule('/src/flora/garden.ts');
   // The parts of a land specimen that its note counts, as really built.
   function landParts(g, id) {
     if (id === 'sporangia') return [buildPlan(g, creatureKey(g)).body.parts.filter(p => p.role === 'stalk').length];
     if (!TERRA[id]) return gardenTally(g, id);
     const weave = new Weave();
-    TERRA[id](new Seed(g)).draw(weave, 0);
+    const work = TERRA[id](new Seed(g)).draw(weave, 0);
+    if (work) whole(work);
     return [weave.tally];
   }
   let measured = 0;

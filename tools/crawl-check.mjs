@@ -42,9 +42,9 @@ async function work(job) {
   const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, optimizeDeps: { noDiscovery: true }, appType: 'custom', logLevel: 'error' });
   try {
     const load = (p) => vite.ssrLoadModule(p);
-    const [{ fromSeed }, { category }, { Seed }, { crawlerCount }, { unitAt }, family, { PLACES }, { Weave, STRIDE }, { boneRows }, footing, { sway }] = await Promise.all([
+    const [{ fromSeed }, { category }, { Seed }, { crawlerCount }, { unitAt }, family, { PLACES }, { Weave, STRIDE }, { boneRows }, footing, { sway }, { whole }] = await Promise.all([
       '/src/genome/genome.ts', '/src/genome/collection.ts', '/src/flora/terra/seed.ts', '/src/genome/landCounts.ts', '/src/genome/hash.ts', '/src/flora/terra/families/crawler.ts',
-      '/src/flora/terra/places.ts', '/src/flora/terra/weave.ts', '/src/flora/terra/living.ts', '/src/flora/terra/footing.ts', '/src/motion/sway.ts'].map(load));
+      '/src/flora/terra/places.ts', '/src/flora/terra/weave.ts', '/src/flora/terra/living.ts', '/src/flora/terra/footing.ts', '/src/motion/sway.ts', '/src/slices.ts'].map(load));
     const PER_LEG = family.LEG_BONES ?? 2, LEGS = 25, listed = flag('seeds')?.split(',').map(Number);
     let hits = 0;
     for (let i = 0; i < 400000; i++) {
@@ -67,7 +67,7 @@ async function work(job) {
         grid(c, r, ...rest) { const start = this.count; super.grid(c, r, ...rest); this.grids.push({ start, c, r, leg: this.tally > 0, bone: this.data[(start + Math.floor((this.count - start) / 2)) * STRIDE + 26] }); }
       }
       const w = new Record_(), shut = new Record_();
-      species.draw(w, 0); footing.treadOn(w, 0); species.draw(shut, 1);
+      whole(species.draw(w, 0)); footing.treadOn(w, 0); whole(species.draw(shut, 1));
       const D = w.data, legEnd = LEGS + pairs * 2 * PER_LEG;
       const vert = (k, from = D) => [from[k * STRIDE], from[k * STRIDE + 1], from[k * STRIDE + 2], D[k * STRIDE + 26]];
       /** Rows of round things: four vertices each, a quarter apart. */

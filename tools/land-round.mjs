@@ -9,7 +9,7 @@
 // of the picture (shares), which is tapped. --at is the second of its life, and of its walk, it is caught at.
 //
 // Writes <folder>/<build>-<seed>-<view>.jpg, and <folder>/sheet-<n>.jpg: a row for each seed, or, with two builds, a row
-// for each view with the builds beside one another. Every seed takes the GPU lock for itself and lets it go again.
+// for each view with the builds beside one another. The GPU lock is let go after every seed, or after a few quick ones.
 import { chromium } from 'playwright-core';
 import { preview } from 'vite';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmdirSync, writeFileSync } from 'node:fs';
@@ -25,9 +25,11 @@ const executablePath = [chromium.executablePath(), ...(existsSync(cache) ? readd
   .map((n) => join(cache, n, 'chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing'))].find((p) => existsSync(p));
 
 const LOCK = '/tmp/ignota-bench.lock';
-let held = false;
-const take = async () => { for (;;) { try { mkdirSync(LOCK); held = true; return; } catch { await new Promise((r) => setTimeout(r, 30)); } } };
-const release = () => { if (held) rmdirSync(LOCK); held = false; };
+let held = false, since = 0;
+// Whoever has just given it back lets the others try first.
+let freed = 0;
+const take = async () => { while (!held) { try { if (Date.now() - freed < 150) throw 0; mkdirSync(LOCK); held = true; since = Date.now(); } catch { await new Promise((r) => setTimeout(r, 1)); } } };
+const release = () => { if (held) { rmdirSync(LOCK); freed = Date.now(); } held = false; };
 process.on('exit', release);
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => process.exit(1));
 
@@ -42,7 +44,8 @@ async function clocks(at) {
   const middle = () => { const c = ig.creature(), P = ig.camera().position.constructor; return c.subject ? c.subject.at.clone().applyQuaternion(c.group.quaternion).add(c.group.position) : new P(); };
   window.__start = async () => {
     ig.hold(true);
-    ig.show(ig.genome());
+    // It arrives some frames later, and brings the opening view with it.
+    await ig.show(ig.genome());
     for (let t = 0; t < at; t += 1 / 60) { life += 1000 / 60; ig.creature().work(4); }
     await window.__frames(20);
     const d = ig.camera().position.clone().sub(middle());
@@ -60,16 +63,22 @@ async function clocks(at) {
 
 mkdirSync(folder, { recursive: true });
 const servers = [];
-for (const dir of builds) servers.push(await preview({ build: { outDir: resolve(dir) }, preview: { port: 0, host: '127.0.0.1' }, logLevel: 'error' }));
-const browser = await chromium.launch({ executablePath, args: ['--enable-unsafe-webgpu', '--enable-gpu', '--use-angle=metal', '--ignore-gpu-blocklist', '--headless=new', '--use-mock-keychain'] });
+// A browser waiting for the lock keeps half a gigabyte from whoever holds it: it lives only as long as the lock does, and the servers start with it.
+let browser;
+const open = async () => {
+  await take();
+  if (!servers.length) for (const dir of builds) servers.push(await preview({ build: { outDir: resolve(dir) }, preview: { port: 0, host: '127.0.0.1' }, logLevel: 'error' }));
+  browser ??= await chromium.launch({ executablePath, args: ['--enable-unsafe-webgpu', '--enable-gpu', '--use-angle=metal', '--ignore-gpu-blocklist', '--headless=new', '--use-mock-keychain'] });
+};
+const shut = async () => { await browser?.close(); browser = undefined; release(); };
 const file = (b, seed, view) => join(folder, `${basename(builds[b])}-${seed}-${view.replaceAll(/[@/,]/g, '_')}.jpg`);
 let failed = 0;
 try {
   for (const seed of seeds) for (let b = 0; b < builds.length; b++) {
+    await open();
     const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: dpr }), errors = [];
     page.on('pageerror', (e) => errors.push(String(e)));
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-    await take();
     try {
       await page.goto(`${servers[b].resolvedUrls.local[0]}?tier=${tier}${args.includes('--webgl') ? '&webgl' : ''}#${seed}`, { waitUntil: 'commit' });
       await page.waitForSelector('#genesis', { state: 'detached', timeout: 60000 }).catch(() => errors.push('loader never left'));
@@ -84,11 +93,16 @@ try {
         // A tap holds the picture until another specimen comes.
         if (spot) await page.evaluate(() => window.__start());
       }
-    } catch (e) { errors.push(String(e).slice(0, 300)); } finally { release(); await page.close(); }
+    } catch (e) { errors.push(String(e).slice(0, 300)); } finally {
+      // Waiting for the lock takes longer than a picture: keep it for up to forty seconds of them.
+      await page.close().catch(() => {});
+      if (Date.now() - since > 40000 || errors.length) await shut();
+    }
     if (errors.length) { failed++; console.log(basename(builds[b]), seed, [...new Set(errors)].join(' | ').slice(0, 700)); }
   }
   // The sheets: one build has a row for each specimen, two stand side by side for every view.
   const rows = builds.length === 1 ? seeds.map((s) => views.map((v) => [0, s, v])) : seeds.flatMap((s) => views.map((v) => builds.map((_, b) => [b, s, v])));
+  await open();
   const page = await browser.newPage(), per = Number(opt('rows', 4));
   for (let n = 0; n * per < rows.length; n++) {
     const cells = rows.slice(n * per, n * per + per).map((row) => row.filter((c) => existsSync(file(...c))).map(([b, s, v]) => ({ label: `${builds.length > 1 ? `${basename(builds[b])} ` : ''}${s} ${v}`, src: `data:image/jpeg;base64,${readFileSync(file(b, s, v)).toString('base64')}` })));
@@ -105,8 +119,7 @@ try {
     writeFileSync(join(folder, `sheet-${n + 1}.jpg`), Buffer.from(url.split(',')[1], 'base64'));
   }
 } finally {
-  await browser.close();
-  release();
+  await shut();
   for (const s of servers) await s.close();
 }
 process.exitCode = failed ? 1 : 0;

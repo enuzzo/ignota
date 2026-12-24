@@ -1,0 +1,208 @@
+import { Vector3 } from 'three/webgpu';
+import { HAIR, STRIDE, type Weave } from './weave';
+
+/**
+ * Where a part comes out of a body.
+ *
+ * A stalk drawn into a stem is two shapes that cross: a hard line, two colours, and a gap as soon as they move
+ * differently. In a living thing the skin of the one is the skin of the other. So the part, once drawn, is given a foot:
+ * its first rows open along the skin of the body and lie down on it, take its normals there, and over a little more than
+ * that length its colour and its way of moving pass from the body's to its own. No triangle is added: the rows nearest to
+ * the foot are only moved closer to it.
+ *
+ * Both poses call it at the same place, after the surface it is about.
+ */
+
+/** A stretch of the weave a part can be born from: first vertex, and the one after the last. */
+export type Body = [number, number];
+
+export interface Foot {
+  /** Width of the foot, as a multiple of the part's own just above it. */
+  wide?: number;
+  /** Length of the foot, world units. Two widths of the part if left out. */
+  reach?: number;
+  /** Length over which the colour passes, as a multiple of `reach`. */
+  blush?: number;
+  /** Share of the body's colour at the very foot. */
+  stain?: number;
+  /** The part goes on from a whole ring of the body (a flower from its stalk, a twig from the twig before), instead of leaving its flank. */
+  ring?: boolean;
+}
+
+const p = new Vector3(), q = new Vector3(), m = new Vector3(), a = new Vector3(), b = new Vector3(), away = new Vector3();
+
+/** Middle and half width of one row of a net. */
+function row(d: Float32Array, start: number, columns: number, j: number): { at: Vector3; girth: number } {
+  const at = new Vector3(), w = columns + 1, o = (start + j * w) * STRIDE;
+  // The seam of a closed shape is there twice.
+  const shut = p.fromArray(d, o).distanceToSquared(q.fromArray(d, o + columns * STRIDE)) < 1e-14, n = shut ? columns : w;
+  for (let i = 0; i < n; i++) at.addScaledVector(p.fromArray(d, o + i * STRIDE), 1 / n);
+  let girth = 0;
+  for (let i = 0; i < n; i++) girth = Math.max(girth, p.fromArray(d, o + i * STRIDE).distanceTo(at));
+  return { at, girth };
+}
+
+type Row = ReturnType<typeof row>;
+
+/**
+ * The rows of every body asked so far, by its first vertex. Hundreds of hairs ask the same stem where they stand: with
+ * the middle and the girth of each row, nearly all of its vertices need no look.
+ */
+const known = new WeakMap<Weave, Map<number, Row[]>>();
+function rowsOf(w: Weave, net: number): Row[] {
+  let nets = known.get(w);
+  if (!nets) known.set(w, nets = new Map());
+  const [start, columns, rows] = [w.nets[net], w.nets[net + 1], w.nets[net + 2]];
+  let lines = nets.get(start);
+  if (!lines) nets.set(start, lines = Array.from({ length: rows + 1 }, (_, j) => row(w.data, start, columns, j)));
+  return lines;
+}
+
+/** Everything woven since vertex `first` as a body, or the surface drawn last. */
+export const woven = (w: Weave, first = w.nets.at(-3)!): Body => [first, w.count];
+
+/** Gives the surface drawn last a foot on `body`. */
+export function born(w: Weave, body: Body, o: Foot = {}) {
+  const d = w.data, [start, columns, rows] = w.nets.slice(-3), W = columns + 1;
+  const lines = Array.from({ length: rows + 1 }, (_, j) => row(d, start, columns, j));
+  const far = [0];
+  for (let j = 1; j <= rows; j++) far.push(far[j - 1] + lines[j].at.distanceTo(lines[j - 1].at));
+  const own = Math.max(lines[Math.min(1, rows)].girth, lines[Math.min(2, rows)].girth), whole = far[rows];
+  if (whole < 1e-6 || own < 1e-7) return;
+
+  // The place on the body.
+  let near = -1, best = Infinity, net = 0;
+  const { x: footX, y: footY, z: footZ } = lines[0].at;
+  for (let n = 0; n < w.nets.length && w.nets[n] < body[1]; n += 3) {
+    if (w.nets[n] < body[0]) continue;
+    const wide = w.nets[n + 1] + 1, all = rowsOf(w, n);
+    // From the row whose middle is nearest outwards, a row that cannot hold a nearer vertex is passed over.
+    let first = 0, low = Infinity;
+    for (let j = 0; j < all.length; j++) { const gap = all[j].at.distanceToSquared(lines[0].at); if (gap < low) { low = gap; first = j; } }
+    for (let i = -1; i < all.length; i++) {
+      const j = i < 0 ? first : i;
+      if (i === first || Math.max(0, all[j].at.distanceTo(lines[0].at) - all[j].girth * 1.0001) ** 2 > best) continue;
+      for (let k = w.nets[n] + j * wide, end = k + wide; k < end; k++) {
+        const at = k * STRIDE;
+        if (d[at + 13] < HAIR + 0.5 || d[at + 26] < -1.5) continue;
+        const far2 = (d[at] - footX) ** 2 + (d[at + 1] - footY) ** 2 + (d[at + 2] - footZ) ** 2;
+        if (far2 < best) { best = far2; near = k; net = n; }
+      }
+    }
+  }
+  if (near < 0) return;
+  const [bodyStart, bodyColumns, bodyRows] = [w.nets[net], w.nets[net + 1], w.nets[net + 2]], line = Math.floor((near - bodyStart) / (bodyColumns + 1));
+  const hull = rowsOf(w, net), ring = hull[line];
+  if (o.ring && ring.at.distanceTo(lines[0].at) > (ring.girth + own) * 1.5) return;
+  const first = (bodyStart + line * (bodyColumns + 1)) * STRIDE, shut = p.fromArray(d, first).distanceToSquared(q.fromArray(d, first + bodyColumns * STRIDE)) < 1e-14;
+  const out = new Vector3().fromArray(d, near * STRIDE + 6);
+  p.fromArray(d, near * STRIDE);
+  if ((shut ? a.copy(p).sub(ring.at).dot(out) : a.copy(lines[Math.min(rows, Math.ceil(rows / 3))].at).sub(p).dot(out)) < 0) out.negate();
+  const sign = Math.sign(out.dot(a.fromArray(d, near * STRIDE + 6))) || 1;
+
+  // The skin round it, as a smooth sheet: every vertex near by says how high a point is over it, the nearest the loudest.
+  const step = Math.max(p.distanceTo(q.fromArray(d, (near + (line < bodyRows ? bodyColumns + 1 : -bodyColumns - 1)) * STRIDE)), p.distanceTo(q.fromArray(d, ((near - bodyStart) % (bodyColumns + 1) < bodyColumns ? near + 1 : near - 1) * STRIDE)));
+  let wide = (o.wide ?? 1.7) * own;
+  if (shut && !o.ring) wide = Math.min(wide, Math.max(ring.girth * 0.92, own * 0.4));
+  const about = (wide * 1.6 + step * 2.2) ** 2, skin: number[] = [];
+  if (!o.ring) for (let j = 0; j <= bodyRows; j++) if (Math.max(0, hull[j].at.distanceTo(p) - hull[j].girth * 1.0001) ** 2 < about) for (let k = bodyStart + j * (bodyColumns + 1), i = 0; i <= bodyColumns; i++, k++) {
+    const at = k * STRIDE;
+    if ((d[at] - p.x) ** 2 + (d[at + 1] - p.y) ** 2 + (d[at + 2] - p.z) ** 2 < about && (d[at + 6] * out.x + d[at + 7] * out.y + d[at + 8] * out.z) * sign > -0.2) skin.push(at);
+  }
+  const soft = (step * 0.35) ** 2 + 1e-12;
+  /** Height over the skin; `m` gets the way out of it there. */
+  const over = (x: Vector3): number => {
+    let sum = 0, high = 0;
+    m.set(0, 0, 0);
+    for (const at of skin) {
+      const dx = x.x - d[at], dy = x.y - d[at + 1], dz = x.z - d[at + 2], near2 = dx * dx + dy * dy + dz * dz + soft, much = 1 / (near2 * near2);
+      sum += much; high += much * sign * (dx * d[at + 6] + dy * d[at + 7] + dz * d[at + 8]);
+      m.x += much * d[at + 6]; m.y += much * d[at + 7]; m.z += much * d[at + 8];
+    }
+    m.multiplyScalar(sign).normalize();
+    return high / sum;
+  };
+
+  // A part drawn from the heart of the body begins where it comes out of it.
+  let from = 0, gap = 0;
+  if (!o.ring) {
+    gap = over(lines[0].at);
+    for (let j = 0, low = gap; low < 0 && j < rows >> 1; j++) {
+      const high = over(lines[j + 1].at);
+      if (high >= 0) { from = far[j] + (far[j + 1] - far[j]) * (low / (low - high)); gap = 0; break; }
+      low = high;
+    }
+  }
+  const reach = Math.min(Math.max(o.reach ?? own * 2.2, gap * 1.5), (whole - from) * 0.7), end = from + reach;
+  let last = 1;
+  while (last < rows && far[last] < end) last++;
+  last = Math.min(Math.max(last, Math.min(4, rows - 1)), rows);
+
+  // The rows up to there are drawn together towards the foot.
+  const size = W * STRIDE, old = d.slice(start * STRIDE, start * STRIDE + size * (last + 1)), stand: number[] = [];
+  for (let j = 0; j <= last; j++) {
+    const go = from + (far[last] - from) * (j / last) ** 1.7;
+    let k = 0;
+    while (k < last - 1 && far[k + 1] < go) k++;
+    const f = Math.min(1, Math.max(0, (go - far[k]) / Math.max(1e-9, far[k + 1] - far[k])));
+    stand.push(go - from);
+    const lower = k * size, upper = lower + size, to = start * STRIDE + j * size, g = 1 - f, nearer = f < 0.5 ? lower : upper;
+    for (let c = 0; c < size; c++) d[to + c] = old[lower + c] * g + old[upper + c] * f;
+    // A layer and a bone are numbers of things: there is nothing between two of them.
+    for (let c = 0; c < size; c += STRIDE) { d[to + c + 14] = old[nearer + c + 14]; d[to + c + 26] = old[nearer + c + 26]; }
+  }
+  const lead = lines[last], round = Math.max(lead.girth, 1e-7);
+  const spread = Array.from({ length: W }, (_, i) => new Vector3().fromArray(d, (start + last * W + i) * STRIDE).sub(lead.at).divideScalar(round));
+  // Is its own skin turned out or in?
+  let turned = 0;
+  const closed = spread[0].distanceToSquared(spread[columns]) < 1e-10;
+  for (let i = 0; i < columns; i++) turned += closed ? a.fromArray(d, (start + last * W + i) * STRIDE + 6).dot(spread[i]) : a.fromArray(d, (start + last * W + i) * STRIDE + 6).dot(out);
+  turned = turned < 0 ? -1 : 1;
+
+  // It opens, and lies down on the skin.
+  const lies = Array.from({ length: W }, () => new Vector3()), stop = o.ring ? ring.girth * 1.02 : wide, at0 = lines[0].at.clone();
+  for (let j = 0; j < last; j++) {
+    const x = Math.min(1, stand[j] / reach), k = (1 - x) ** 2, down = (1 - x) ** 3, now = row(d, start, columns, j);
+    for (let i = 0; i < W; i++) {
+      const c = (start + j * W + i) * STRIDE;
+      p.fromArray(d, c).addScaledVector(spread[i], (stop - now.girth) * k);
+      if (o.ring) p.addScaledVector(a.copy(ring.at).sub(at0), k);
+      else {
+        const high = over(p);
+        p.addScaledVector(m, (-high - 0.1 * Math.min(wide, step)) * down);
+        if (j === 0) lies[i].copy(m);
+      }
+      p.toArray(d, c);
+    }
+  }
+  // Normals of the new shape, and on the skin the skin's own.
+  for (let j = 0; j < last; j++) {
+    const k = Math.max(0, 1 - stand[j] / reach) ** 2;
+    for (let i = 0; i < W; i++) {
+      const c = (start + j * W + i) * STRIDE, l = closed && i === 0 ? columns - 1 : Math.max(0, i - 1), r = closed && i === columns ? 1 : Math.min(columns, i + 1);
+      a.fromArray(d, (start + j * W + r) * STRIDE).sub(p.fromArray(d, (start + j * W + l) * STRIDE));
+      b.fromArray(d, (start + (j + 1) * W + i) * STRIDE).sub(p.fromArray(d, (start + Math.max(0, j - 1) * W + i) * STRIDE));
+      m.crossVectors(a, b);
+      if (m.lengthSq() < 1e-22) m.fromArray(d, c + 6);
+      m.normalize();
+      if (!o.ring) m.lerp(away.copy(lies[i]).multiplyScalar(turned), j === 0 ? 1 : k * 0.7).normalize();
+      m.toArray(d, c + 6); m.toArray(d, c + 9);
+      d[c + 3] = d[c]; d[c + 4] = d[c + 1]; d[c + 5] = d[c + 2];
+      if (d[c + 13] < HAIR - 5) d[c + 12] = Math.max(d[c + 12], stop * k);
+    }
+  }
+  known.get(w)?.delete(start);
+  // Colour and movement come up from the body. Glass and water keep their own.
+  const n = near * STRIDE, long = reach * (o.blush ?? 2.4), stain = o.stain ?? 0.92;
+  for (let j = 0; j <= rows; j++) {
+    const s = j <= last ? stand[j] : far[j] - from;
+    if (s >= long) break;
+    const c1 = stain * (1 - s / long) ** 1.6, c2 = Math.max(0, 1 - s / reach) ** 2;
+    for (let i = 0; i < W; i++) {
+      const c = (start + j * W + i) * STRIDE, to = (at: number, k: number) => { d[c + at] += (d[n + at] - d[c + at]) * k; };
+      if (d[c + 21] < 8 && d[n + 21] < 8) { for (let e = 16; e < 19; e++) to(e, c1); for (let e = 20; e < 24; e++) to(e, c1); }
+      d[c + 15] *= 1 - c2;
+      to(24, c2); to(25, c2); for (let e = 27; e < 32; e++) to(e, c2);
+    }
+  }
+}

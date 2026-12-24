@@ -213,6 +213,23 @@ export function smoothTube(control: Vector3[], radius: (t: number) => number, ro
   return sweep(pts, radii, radial);
 }
 
+/**
+ * A twig out of a stem: `from` is on the stem's heart and `bark` is its radius there. Where the twig comes through the
+ * skin it is twice its own width, and narrows along a curve, so it is born from the stem instead of leaning on it
+ * (terra/born.ts does the same for woven parts). Its first rings are gathered there.
+ */
+export function twig(control: Vector3[], radius: (t: number) => number, bark: number, rows = 18, radial = 10): BufferGeometry {
+  const at = control[0], p = new Vector3(), pts: Vector3[] = [], radii: number[] = [];
+  let out = 0;
+  while (out < 0.6 && along(control, out, p).distanceTo(at) < bark * 0.8) out += 0.01;
+  for (let j = 0; j <= rows; j++) {
+    const t = out + (1 - out) * (j / rows) ** 1.6, own = Math.max(radius(t), 1e-5);
+    pts.push(along(control, t, new Vector3()));
+    radii.push(own * (1 + 1.1 * Math.max(0, 1 - (pts[j].distanceTo(at) - bark * 0.8) / (own * 3.2)) ** 2));
+  }
+  return sweep(pts, radii, radial);
+}
+
 /** Extra shape of a second-generation sheet: an irregular margin and a lopsided outline. */
 export interface SlabShape extends SheetShape {
   /** Thickness at the middle, world units at scale 1. */
@@ -340,22 +357,23 @@ export function channel(control: Vector3[], up: Vector3, width: (n: number) => n
   const positions = new Float32Array(count * 3), uvs = new Float32Array(count * 2), face = new Float32Array(count);
   const c = new Vector3(), t = new Vector3(), a = new Vector3(), b = new Vector3(), side = new Vector3(), nrm = new Vector3(), p = new Vector3();
   for (let j = 0; j <= rows; j++) {
-    const n = j / rows;
+    // A quarter of the rows go to the last fifth, spaced as round a circle.
+    const late = Math.round(rows / 4), n = j <= rows - late ? 0.8 * j / (rows - late) : 0.8 + 0.2 * Math.sin(Math.PI / 2 * (j - rows + late) / late);
     along(control, n, c);
     along(control, Math.min(n + 0.01, 1), a);
     along(control, Math.max(n - 0.01, 0), b);
     t.subVectors(a, b).normalize();
     nrm.copy(up).addScaledVector(t, -up.dot(t)).normalize();
     side.crossVectors(t, nrm).normalize();
-    // The end closes in two rounded shoulders: the width falls as a quarter ellipse over the last 12%.
-    const end = n > 0.88 ? Math.sqrt(Math.max(0, 1 - ((n - 0.88) / 0.12) ** 2)) : 1;
+    // The end closes in two rounded shoulders: the width falls as a quarter ellipse over the last fifth.
+    const end = n > 0.8 ? Math.sqrt(Math.max(0, 1 - ((n - 0.8) / 0.2) ** 2)) : 1;
     const w = width(n) * Math.max(end, 0.05);
     for (let i = 0; i <= ring; i++) {
       const top = i <= across;
       const k = top ? i : ring - i;
       const u = -Math.cos((k / across) * Math.PI);
-      // A U: the sides rise with the square of the distance from the floor.
-      const lift = rise(n) * width(n) * u * u;
+      // A U: the sides rise with the square of the distance from the floor, and come down where the end closes, or it folds into a beak.
+      const lift = rise(n) * w * u * u;
       const h = thick(n) * 0.5 * Math.sqrt(Math.max(0, 1 - u * u)) * Math.max(Math.sqrt(end), 0.3) + 1e-5;
       p.copy(c).addScaledVector(side, u * w * 0.5).addScaledVector(nrm, lift + (top ? h : -h));
       const q = j * (ring + 1) + i;
