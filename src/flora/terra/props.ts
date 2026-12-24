@@ -151,16 +151,6 @@ export function log(w: Weave, spine: Vector3[], radius: number, salt: number, o:
   w.set({ layer, grain, repeat, gloss, colour: bark });
 }
 
-/** What a rising branch rests on: a stone under each end that is off the ground, as tall as it must be. */
-export function rest(w: Weave, spine: Vector3[], radius: number, salt: number) {
-  for (const t of [0.16, 0.84]) {
-    const p = along(spine, t, new Vector3()), under = p.y - 0.9 * radius, tall = Math.max(0.62 * under, 0.6 * radius);
-    if (under < 0.05) continue;
-    w.set({ colour: new Color(0.16, 0.15, 0.13), layer: 'stone', repeat: 0.28, grain: 0.95, gloss: 0.2, thick: 0.2, fuzz: 0 });
-    stone(w, V(p.x, under - 0.9 * tall, p.z), V(Math.max(1.3 * tall, 1.9 * radius), tall, Math.max(1.05 * tall, 1.6 * radius)), salt + t, 22, salt);
-  }
-}
-
 /** Fallen leaves lying about on the floor. */
 export function scatterLitter(w: Weave, seed: Seed, share: number, colours: string[], roots: Root[]) {
   const n = Math.round(130 * share);

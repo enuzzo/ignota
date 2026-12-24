@@ -1,8 +1,9 @@
 import { lichenCount } from '../../../genome/landCounts';
 import { Color, Vector3 } from 'three/webgpu';
 import { oklch } from '../../../creature/palette';
-import { along } from '../../shapes';
-import { blade, clamp01, ease, lerp, log, rest, logSkin, stone, stoneSkin, TAU, V, wob } from '../props';
+import { blade, clamp01, ease, lerp, stone, stoneSkin, TAU, V, wob } from '../props';
+import { born, woven, type Body } from '../born';
+import { bough } from '../bough';
 import type { Builder } from '../specimen';
 import type { Weave } from '../weave';
 import { spore } from './plasmodium';
@@ -29,17 +30,18 @@ export const lichen: Builder = (s) => {
   const seat = habit === 'beard' ? 'branch' : s.pick('seat', ['stone', 'branch', 'stone', 'branch'] as const);
   const squat = s.pick('squat', [1, 0.38, 1, 0.65]);
   const rise = s.range('rise', 0.1, 0.45) * s.pick('slope', [-1, 1]), thickB = s.range('thickB', 0.1, 0.19), high = habit === 'beard' ? 0.95 : 0.36;
-  const spine = [V(-1.7, high - rise * 1.5, -0.2), V(-0.5, high - rise * 0.35, 0.05), V(0.45, high + rise * 0.4, 0), V(1.7, high + rise * 1.5, -0.25)];
+  // The bough slants up to one side and dives into the moss on the other.
+  const up = rise > 0 ? 1 : 0, slant = lerp(0.2, 0.42, (Math.abs(rise) - 0.1) / 0.35), dive = high + thickB * 1.2;
+  const line = [-1, -0.62, -0.3, 0, 0.35, 0.7, 1].map((x, i) => V(1.75 * x, high + 1.75 * x * slant + [-(dive - 1.75 * slant), -0.3 * (dive - 1.75 * slant), -0.03, 0, 0.02, 0.03, -0.02][i], 0.07 * s.s('crook', i) - 0.2 * x * x));
+  if (!up) { line.reverse(); for (const p of line) p.x = -p.x; }
   const dome = V(s.range('sx', 0.55, 0.8), s.range('sy', 0.3, 0.6), s.range('sz', 0.5, 0.65));
   const bend = s.range('bend', 0.2, 0.75), lobesPer = s.range('lobes', 0.75, 1.3);
 
-  const rockSalt = s.u('rockShape') * 9, rock = stoneSkin(rockSalt), bark = logSkin(thickB, 7);
+  const rockSalt = s.u('rockShape') * 9, rock = stoneSkin(rockSalt);
+  const wood = seat === 'branch' ? bough(s, { line, radius: thickB, up, colour: s.pick('bark', [oklch(0.4, 0.03, 60), oklch(0.55, 0.015, 90), oklch(0.3, 0.04, 40)]), home: [0.22, 0.78] }) : null;
   /** A place on the seat: t across (-1..1), a round it (0 top, positive to the lens). */
   const seatAt = (t: number, a: number) => {
-    if (seat === 'branch') {
-      const p = along(spine, 0.5 + t * 0.3, new Vector3()), d = along(spine, 0.52 + t * 0.3, new Vector3()).sub(p).normalize(), n = V(0, Math.cos(a), Math.sin(a));
-      return { p: p.addScaledVector(n, bark(((1 - a / TAU) % 1 + 1) % 1, 0.5 + t * 0.3)), n, d };
-    }
+    if (wood) return wood.at(0.5 + t * 0.3, a);
     const lat = Math.PI / 2 - Math.abs(a), az = Math.PI / 2 - t * 1.3 + (a < 0 ? Math.PI : 0);
     const n = V(Math.cos(az) * Math.cos(lat), Math.sin(lat), Math.sin(az) * Math.cos(lat)), p = n.clone().multiplyScalar(rock(n) * 0.99).multiply(dome);
     return { p, n: n.divide(dome).normalize(), d: V(1, 0, 0).addScaledVector(n, -n.x).normalize() };
@@ -62,6 +64,8 @@ export const lichen: Builder = (s) => {
       },
     });
   };
+  /** What is there already when a cup or a branch comes up: the seat, then the crust on it. */
+  let crust: Body = [0, 0];
   const disc = (w: Weave, at: Vector3, n: Vector3, r: number, i: number) => {
     w.set({ colour: rim, layer: 'thallus', repeat: 0.2, grain: 0.6, gloss: 0.25, thick: 0.02, worn: 0, phase: i, breath: 0.35, shy: 0.6, sway: 0, fuzz: 0.1 });
     const cup = s.range('cup', 0.15, 0.6, i);
@@ -78,23 +82,28 @@ export const lichen: Builder = (s) => {
       rows: 34, radial: 24, lump: (u, v) => 0.07 * wob(u * TAU * 1, v * 9, i) + (v > 0.5 && v < 0.75 ? 0.1 * Math.sin(u * TAU * 5 + i) : 0),
       dye: (ink, _u, v) => { ink.colour.lerp(under, 0.4 * ease(0.2, 0, v)); },
     });
+    born(w, crust, { wide: 1.6, reach: Math.max(r * 1.1, h * 0.3), blush: 1.2, stain: 0.35 });
+    const cup = woven(w);
     // Red fruit beaded round the lip.
     if (s.chance('red', 0.75, i)) for (let k = 0, m = s.int('beads', 5, 13, i); k < m; k++) {
       const q = (k + 0.4 * s.u('bk', i * 20 + k)) / m * TAU, x = V(1, 0, 0).addScaledVector(dir, -dir.x).normalize(), z = new Vector3().crossVectors(x, dir);
       w.set({ colour: fruit, layer: 'skin', repeat: 0.07, grain: 0.3, gloss: 0.75, fuzz: 0, thick: 0.012 });
       w.ball(at.clone().addScaledVector(dir, h * (1.0 + 0.01 * s.s('by', k))).addScaledVector(x, Math.cos(q) * R * 1.02).addScaledVector(z, Math.sin(q) * R * 1.02), r * s.range('bead', 0.14, 0.3, i * 20 + k), { detail: 6, long: 0.8, axis: dir });
+      born(w, cup, { wide: 0.95, reach: r * 0.2, blush: 1.7 });
     }
   };
-  const antler = (w: Weave, at: Vector3, dir: Vector3, len: number, r: number, depth: number, id: number, hang: number) => {
+  const antler = (w: Weave, at: Vector3, dir: Vector3, len: number, r: number, depth: number, id: number, hang: number, from?: Body) => {
     const d = dir.clone().add(V(0.35 * s.s('ax', id), 0.12 - hang, 0.35 * s.s('az', id))).normalize(), mid = at.clone().addScaledVector(d, len * 0.5).add(V(0.12 * len * s.s('am', id), 0, 0.12 * len * s.s('an', id))), end = at.clone().addScaledVector(d, len).add(V(0, -hang * len * 0.35, 0));
     const tip = depth === 0;
     w.set({ colour: top, layer: 'thallus', repeat: 0.14, grain: 0.75, gloss: 0.14, fuzz: 0.4, thick: r, worn: 0, glow: 0, phase: at.x * 4, breath: 0.3, shy: 0.8, sway: hang > 0 ? 0.05 * (high - at.y) : 0.004 });
     w.tube([at, mid, end], (t) => r * lerp(1, tip ? 0.25 : 0.72, t), { rows: 9, radial: 7, flat: 0.75, dye: (ink, _u, v) => { ink.colour.lerp(tip ? rim : top, v).lerp(under, 0.35 * (depth > 2 ? 1 - v : 0)); } });
-    if (tip) { if (s.chance('tipFruit', 0.3, id) && hang === 0) { w.set({ colour: fruit, gloss: 0.5, layer: 'velvet' }); w.ball(end, r * 0.75, { detail: 5 }); } return; }
+    born(w, from ?? crust, from ? { ring: true, reach: r * 2 } : { wide: 1.9, reach: r * 2.4, stain: 0.35 });
+    const twig: Body = woven(w);
+    if (tip) { if (s.chance('tipFruit', 0.3, id) && hang === 0) { w.set({ colour: fruit, gloss: 0.5, layer: 'velvet' }); w.ball(end, r * s.range('tipR', 0.6, 0.95, id), { detail: 6 }); born(w, twig, { ring: true, reach: r * 0.5 }); } return; }
     const n = s.chance('three', 0.25, id) ? 3 : 2;
     for (let k = 0; k < n; k++) {
       const a = (k / n) * TAU + s.u('fork', id) * TAU, wide = 0.55 * lobesPer;
-      antler(w, end, d.clone().add(V(Math.cos(a) * wide, 0.1, Math.sin(a) * wide)).normalize(), len * s.range('fall', 0.62, 0.9, id * 3 + k), r * 0.68, depth - 1, id * 3 + k + 1, hang);
+      antler(w, end, d.clone().add(V(Math.cos(a) * wide, 0.1, Math.sin(a) * wide)).normalize(), len * s.range('fall', 0.62, 0.9, id * 3 + k), r * 0.68, depth - 1, id * 3 + k + 1, hang, twig);
     }
   };
 
@@ -103,7 +112,7 @@ export const lichen: Builder = (s) => {
     draw(w, pose) {
       w.framed = habit === 'beard' ? false : false;
       w.set({ breath: 0, shy: 0, sway: 0, worn: 0, glow: 0, fuzz: 0.05, thick: 0.2 });
-      if (seat === 'branch') { w.set({ colour: s.pick('bark', [oklch(0.4, 0.03, 60), oklch(0.55, 0.015, 90), oklch(0.3, 0.04, 40)]), layer: 'bark', repeat: 0.5, grain: 1.1, gloss: 0.15 }); log(w, spine, thickB, 7, { rows: 100, radial: 40 }); rest(w, spine, thickB, 5); }
+      if (wood) wood.draw(w);
       else { w.set({ colour: s.pick('rock', [oklch(0.5, 0.012, 250), oklch(0.44, 0.04, 45), oklch(0.62, 0.02, 80)]), layer: 'stone', repeat: 0.6, grain: 1, gloss: 0.15 }); stone(w, V(0, 0, 0), dome, rockSalt, 56); }
       w.framed = true;
       const leafy = habit === 'leafy' ? 3 : habit === 'discs' ? 2 : habit === 'garden' ? 2 : habit === 'goblets' ? 1 : 0;
@@ -127,6 +136,7 @@ export const lichen: Builder = (s) => {
           disc(w, seatOf.p.clone().addScaledVector(x, Math.cos(a) * r).addScaledVector(y, Math.sin(a) * r).addScaledVector(seatOf.n, 0.065 + 0.03 * s.u('dh', i + k * 20)), seatOf.n.clone().addScaledVector(x, 0.35 * s.s('dx', i)).addScaledVector(y, 0.35 * s.s('dy', i)).normalize(), R * s.range('dr', 0.075, 0.2, i + k * 20) * (habit === 'discs' ? 1.15 : 1), i);
         }
       }
+      crust = [0, w.count];
       if (habit === 'goblets' || habit === 'garden') for (let i = 0; i < many; i++) {
         w.tally++;
         const q = seatAt(0.75 * s.s('gt', i), s.range('gA', -0.25, 0.85, i));
@@ -140,13 +150,14 @@ export const lichen: Builder = (s) => {
       if (habit === 'beard') for (let i = 0; i < many; i++) {
         w.tally++;
         const q = seatAt(0.85 * s.s('bt', i), s.range('bA', 0.5, 2.4, i));
-        antler(w, q.p, V(0.3 * s.s('bx', i), -0.5, 0.35), s.range('bl', 0.16, 0.27, i), 0.0095, 4, i * 1000 + 5, 0.75);
+        antler(w, q.p, V(0.3 * s.s('bx', i), -0.5, 0.35), Math.min(s.range('bl', 0.16, 0.27, i), Math.max(0.05, (q.p.y - 0.06) / 3.6)), 0.0095, 4, i * 1000 + 5, 0.75);
       }
       for (let i = 0; i < 26; i++) { const q = seatAt(0.6 * s.s('st', i), 0.5); spore(w, q.p.clone().addScaledVector(q.n, 0.09), V(0.4 + 0.5 * s.u('sx', i), 0.3 + 0.6 * s.u('sy', i), 0.3 * s.s('sz', i)), 0.0032, s.u('sp', i), rim.clone().lerp(new Color(1, 1, 1), 0.3)); }
     },
     skin: top, inner: fruit,
     place: seat === 'stone' ? s.pick('place', ['alp', 'overcast', 'dawn', 'alp', 'cave'] as const) : s.pick('place', ['rain', 'glade', 'birch', 'overcast'] as const),
     carpet: { shoots: seat === 'stone' ? 3000 : 12000 },
+    tufts: wood ? () => wood.tufts() : undefined,
     focus: seatAt(0, 0.7).p.addScaledVector(seatAt(0, 0.7).n, 0.08),
     view: V(0.25 * s.s('viewX'), s.range('view', 0.16, 0.55) * (habit === 'beard' ? 0.3 : 1), 1),
   };

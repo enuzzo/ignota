@@ -8,7 +8,7 @@ import { drawWaves, setWaves } from '../../motion/field';
 import { sway } from '../../motion/sway';
 import { LAND_RIGS } from '../../render/land';
 import { LAND_TURN, cushions } from '../../render/terrain';
-import { buildCarpet, type CarpetOptions, type Laid, type Root } from '../carpet';
+import { buildCarpet, type CarpetOptions, type Laid, type Root, type Tuft } from '../carpet';
 import { cutout } from '../../render/cutout';
 import { slime } from '../../render/shelter';
 import { flora } from '../materials';
@@ -33,6 +33,8 @@ export interface Species {
   place: PlaceName;
   roots?: Root[];
   carpet?: Partial<CarpetOptions>;
+  /** Moss on what it grows on (bough.ts), asked once the floor is laid. */
+  tufts?(): Tuft[];
   /** Where the lens looks (weave space). Animals move it. */
   focus?: Vector3;
   /** Animals: the body the lens goes along with (creature.ts), in weave space. */
@@ -124,7 +126,7 @@ export function buildSpecimen(genome: Genome, family: LandFamily, builder: Build
     set.castShadow = set.receiveShadow = true;
     space.add(set);
     laid = { tufts: grown.tufts, covered };
-  }
+  } else if (species.tufts) laid = { tufts: species.tufts(), covered: () => false };
   flora.groundReach.value = 7;
   const carpet = buildCarpet((i, slot = 0) => unitAt(seed.key, i, slot), options, species.roots ?? [], laid);
   for (const part of carpet.parts) space.add(part.mesh);
