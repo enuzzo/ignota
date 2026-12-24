@@ -4,7 +4,7 @@
  * bell, a bead) and every organ of their coat.
  *
  *   node tools/joined.mjs [aquatic|micro|terrestrial|all] [family,family...] [--count=300] [--jobs=3]
- *                         [--seeds=1,2,3] [--rest] [--top=40] [--save=rows.jsonl] [--parts]
+ *                         [--seeds=1,2,3] [--rest] [--top=40] [--save=rows.jsonl] [--parts] [--pieces]
  *
  * A shell is joined where one end of it, a whole ring of its skin, lies on or inside the skin of another shell; the
  * ring may stand off by a twelfth of its own width (and an edge of it by half a pixel, while the other half is in the
@@ -14,7 +14,8 @@
  * hangs together with the largest skin is the animal; the rest is reported with the width of the gap in the pixels of
  * a phone that shows the whole animal (390 x 844), widest first. The same is asked again while it swims and after a
  * touch: the behaviour that drives the page drives it here, and the points move by the very nodes of the shader
- * (tools/tsl-cpu.mjs). --parts also names the parts that hold by less than a pixel there and are much wider than that; --save writes each specimen as it is done.
+ * (tools/tsl-cpu.mjs). --parts also names the parts that hold by less than a pixel there and are much wider than that;
+ * --pieces lists what each loose piece is made of; --save writes each specimen as it is done.
  *
  * What is apart in nature stands in APART, with the reason. Exit code 1 when something floats.
  */
@@ -212,6 +213,11 @@ function look(creature, genome, plan, move, { Behaviour, Vector3 }) {
     let main = [...weight].sort((a, c) => c[1] - a[1])[0][0];
     // Bars of a lattice hold each other two by two; the knots they share make one cage of them.
     for (const s of all) if (!s.skip && top(s.id) !== top(main)) for (const e of ends(s)) { const a = knot(e); if (a) for (const b of knots(s.part)) if (b.id !== s.id && Math.min(a.w, b.w) > 0.5 * Math.max(a.w, b.w) && Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) < EASE * Math.min(a.w, b.w)) tie(s.id, b.id); }
+    // A stalk has two ends, and was tied by the first that holds: a float at one, the animal at the other.
+    for (let again = true; again;) {
+      again = false;
+      for (const s of all) if (!s.skip && top(s.id) !== top(main)) for (const r of ends(s)) { const seat = joints.seated(now, r, s.id); if (seat && [...seat.on].some((o) => top(o) === top(main))) { tie(s.id, main); again = true; break; } }
+    }
     // A large part may hang from a small one: a bell that sits on the end of its stalk. Ask the other way round.
     for (let again = true; again;) {
       again = false;
@@ -239,7 +245,8 @@ function look(creature, genome, plan, move, { Behaviour, Vector3 }) {
       const of = {}; for (const s of apart) if (top(s.id) === t) (of[label(s.part)] ??= []).push(Math.floor(s.rings[0].row / (parts[s.part]?.run ?? 1e9)));
       console.log(`  ${when}, a piece ${(best.gap * px).toFixed(2)} px off: ${Object.entries(of).map(([l, k]) => `${l} no. ${k.slice(0, 6).join(' ')}${k.length > 6 ? ' ...' : ''}`).join('; ')}`);
     }
-    for (const { s, best } of pieces.values()) report(`${s.part}`, label(s.part), best.gap / Math.max(best.wide, 1e-9), best.gap, all.filter((o) => o.part === s.part).length, when, Math.ceil(many.get(s.part) / 40), s.rings[0]);
+    // It may hang in a hollow without a gap to measure, a body loose in the mouth of its shell: that is apart too.
+    for (const { s, best } of pieces.values()) report(`${s.part}`, label(s.part), best.gap / Math.max(best.wide, 1e-9), Math.max(best.gap, 0.2 / px), all.filter((o) => o.part === s.part).length, when, Math.ceil(many.get(s.part) / 40), s.rings[0]);
     return stands;
   };
   const organs = (coat, roots, stands, when) => {
