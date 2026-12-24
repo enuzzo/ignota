@@ -67,6 +67,12 @@ body.immersed:not(.alone, .bare) #doors .door, body.immersed:not(.alone, .bare) 
   .door.ask span { display: none; }
 }
 @media (max-width: 379px) { .door { padding: 0 9px; font-size: 13px; } }
+/* The narrowest phones: three doors and two round buttons on 320 pixels. */
+@media (max-width: 349px) {
+  #doors { gap: 3px; }
+  .door { padding: 0 7px; }
+  .door.ask { width: 42px; height: 42px; }
+}
 @media (max-height: 560px) and (min-width: 700px) {
   .card { height: calc(100dvh - var(--top) - 62px); max-height: 300px; padding: 12px 14px; }
   .card b { font-size: 27px; }

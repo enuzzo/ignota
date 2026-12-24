@@ -237,6 +237,17 @@ async function exercise(backend, touch) {
     await ready('specimen');
     await click('#welcome #enter');
     await page.waitForFunction(() => !document.querySelector('#welcome') && localStorage.getItem('ignota.welcomed'));
+    // An address that asks for it greets at every load: on without it.
+    await go('?biome=aquatic#100405');
+    await ready('specimen');
+    // An Italian browser reads English like everybody else, until it asks for Italian.
+    const spoken = () => page.evaluate(() => [document.documentElement.lang, document.querySelector('.door span').textContent]);
+    assert.deepEqual(await spoken(), ['en', 'Creatures']);
+    await go('?biome=aquatic&lang=it#100405');
+    await ready('specimen');
+    assert.deepEqual(await spoken(), ['it', 'Creature']);
+    await go('?biome=aquatic#100405');
+    await ready('specimen');
     await click('#strip [data-id=ammonite]');
     await page.waitForFunction(() => document.querySelector('#strip .tile[aria-current]')?.dataset.id === 'ammonite');
     // The drawer: folded it stays folded, and the subject gets its room.
