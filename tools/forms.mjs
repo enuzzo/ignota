@@ -56,7 +56,7 @@ function alone(depth, share, company) {
 }
 /** Something floats above the ground: a cup whose stalk was too clear to be seen. */
 function floats(body) {
-  const rows = body.reduce((r, v, i) => (v ? [Math.min(r[0], Math.floor(i / side)), Math.floor(i / side)] : r), [side, 0]), floor = rows[1] - (rows[1] - rows[0]) * .22;
+  const rows = body.reduce((r, v, i) => (v ? [Math.min(r[0], Math.floor(i / side)), Math.floor(i / side)] : r), [side, 0]), floor = rows[1] - (rows[1] - rows[0]) * .13;
   const seen = new Uint8Array(body.length), todo = [];
   body.forEach((v, i) => { if (v && i / side > floor) { seen[i] = 1; todo.push(i); } });
   for (let i; (i = todo.pop()) !== undefined;) for (const j of [i - 1, i + 1, i - side, i + side]) if (body[j] && !seen[j]) { seen[j] = 1; todo.push(j); }
