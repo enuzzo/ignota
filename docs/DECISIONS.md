@@ -1230,3 +1230,20 @@ archive checksum. Any scan failure or finding stops the deployment.
 - 2026-12-23: animals that settle on a plant (`lodger`) are taken off before the plant is planted in a tank: they pulled its foot off the ground.
 - 2026-12-24: the glass as seen from inside and from the side is built and warmed right after a tank opens. Built at the first dive,
   it could stop the picture for half a second on a busy machine.
+
+### 2026-12-24 | V2, the leaf walker
+
+- 2026-12-24: a leg is six bones (coxa, femur, tibia, three of the tarsus) woven by `terra/legs.ts`, and it is cut to its own body
+  before the first step: `Roof` samples the underside of the disguise in both poses, `fitLeg` keeps the lengths whose whole leg stays
+  under it, or beyond its rim, over all the ground the foot may use. Correcting a leg on the way, frame by frame, always
+  found a pose that jumped; a leg that cannot reach the leaf needs no correction.
+- 2026-12-24: when no leg fits, the disguise is lifted by steps of 0.03 on a neck of the insect's own skin, no more than needed. The bloom
+  now opens upwards with its gap over the head: facing ahead, its lower petals hung exactly where the hind legs walk. The clod sits on a broad
+  body. Colours, petals, leaves, cups and every earlier draw are the same, seed for seed.
+- 2026-12-24: legs step by rules, not by a clock (`Walk`): a foot lifts when it is far from home, never beside a neighbour in the air, sooner
+  when the one behind has landed. A swing always lasts about the same, so slow walks come out as a wave and quick ones as
+  alternating halves. The feet in reach hold the body back, never the other way: that is why nothing slips.
+- 2026-12-24: the winged seed is a harvestman, so its second pair of legs feels the ground instead of carrying weight. It still counts among the
+  legs of the label.
+- 2026-12-24: `tools/gait-check.mjs` is the judge of a walking animal: 1% of the body's length for a leg in a body, the socket apart, 1.5% in
+  the ground. It reads both poses, three touches and every joint. Feet ask `groundAt` at every step and keep no height.

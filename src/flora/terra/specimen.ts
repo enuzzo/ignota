@@ -11,6 +11,7 @@ import { LAND_TURN, cushions } from '../../render/terrain';
 import { buildCarpet, type CarpetOptions, type Root } from '../carpet';
 import { flora } from '../materials';
 import { layGround, treadOn } from './footing';
+import type { Gauge } from './gauge';
 import { living, livingMaterial } from './living';
 import { dress, lightOf, PLACES, type PlaceName } from './places';
 import { scatterLitter } from './props';
@@ -39,6 +40,8 @@ export interface Species {
   way?: { points: Vector3[]; wide: number };
   /** Animals: writes the bones for time t. The ground they stand on is `groundAt` (footing.ts). */
   animate?(t: number, dt: number): void;
+  /** Animals: the live state of the legs, for tools/gait-check.mjs. */
+  gauge?: Gauge;
 }
 export type Builder = (seed: Seed) => Species;
 
