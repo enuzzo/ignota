@@ -10,7 +10,8 @@ import { night } from './nocturne';
 import { levels, species } from '../school';
 import { freshwater, linesOf, marine } from '../species';
 import { capacity, type Population } from '../population';
-import { plateId } from '../anatomy';
+import { plateId, proportions } from '../anatomy';
+import { apart, buildOf, contact, yields, type Build } from './bodies';
 import { skinReady } from '../specimen';
 import type { Pilot } from '../pilot';
 import type { Bed } from './stone';
@@ -27,6 +28,15 @@ const positive = (x:number) => max(0,x);
 const wrap = (x:number) => atan2(sin(x),cos(x));
 const tau = 2*PI;
 
+// Every fish of a kind has the same outline. It is read once.
+const builds=new WeakMap<object,Build>();
+function shapeOf(genome:ReturnType<typeof species>['genome'],kind:Tetra,specimen?:Species) {
+  const key=specimen ?? genome;
+  let build=builds.get(key);
+  if(!build) builds.set(key,build=buildOf(proportions(genome,kind,specimen).form));
+  return build;
+}
+
 function member(seed: number, id: number, strain: Pick<ReturnType<typeof species>,'genome'>, kind: Tetra, rank:number, swarm:number, specimen?:Species, group = new Group()) {
   const r = (j:number) => unitAt(seed + 524,id,j);
   const size = night ? {ember:.35,cardinal:.48,rummy:.57} : {ember:.271,cardinal:.361,rummy:.412};
@@ -36,6 +46,7 @@ function member(seed: number, id: number, strain: Pick<ReturnType<typeof species
   group.visible = false;
   return {
     group, position:group.position, genome:strain.genome, specimen, kind, length, rank, swarm, id,
+    build:shapeOf(strain.genome,kind,specimen), steered:false,
     manner:mannerOf(specimen?.id ?? kind,!!night), zone:specimen?.zone ?? 'open',
     velocity:new Vector3(), desire:new Vector3(), pressure:new Vector3(), slip:new Vector3(),
     // The mind: see manners.ts.
@@ -87,11 +98,33 @@ function touch(f:Member, other:Member, time:number) {
   const d = sqrt(d2);
   // Pectorals can push sideways without turning the whole fish. Keep
   // this near-contact response separate from the steering command.
-  const space=.6*max(f.length,other.length);
+  // Two who have business with each other come as close as their bodies allow.
+  const engaged=f.mark===other.id || other.mark===f.id;
+  const space=engaged ? 0 : .6*max(f.length,other.length);
   if(d<space) {
     const impulse=(11+13*step(.95,.76,d/space))*(space-d)/(d+.001);
     f.slip.x+=x*impulse; f.slip.y+=y*impulse; f.slip.z+=z*impulse;
     other.slip.x-=x*impulse; other.slip.y-=y*impulse; other.slip.z-=z*impulse;
+  }
+  if(d<.62*(f.length+other.length)) {
+    const rests=f.act===REST, idle=other.act===REST;
+    const give=other.steered ? 1 : f.steered ? 0 : yields(f,other,rests,idle), take=f.steered ? 1 : other.steered ? 0 : 1-give;
+    const deep=contact(f,other,0,engaged ? .004 : .022);
+    if(deep>0) {
+      // Out of each other's way at once, and no further in.
+      const {x:nx,y:ny,z:nz}=apart, n=nx*nx+ny*ny+nz*nz;
+      const closing=((f.velocity.x-other.velocity.x)*nx+(f.velocity.y-other.velocity.y)*ny+(f.velocity.z-other.velocity.z)*nz)/n;
+      const rate=min(3.2,24*deep)-min(0,closing)*min(1,deep*30);
+      f.slip.x+=nx*rate*give; f.slip.y+=ny*rate*give; f.slip.z+=nz*rate*give;
+      other.slip.x-=nx*rate*take; other.slip.y-=ny*rate*take; other.slip.z-=nz*rate*take;
+    }
+    // A quarter of a second ahead there is still time to steer past.
+    const soon=engaged ? 0 : contact(f,other,.26,.05);
+    if(soon>0) {
+      const push=11*soon;
+      f.pressure.x+=apart.x*push*give; f.pressure.y+=apart.y*push*give; f.pressure.z+=apart.z*push*give;
+      other.pressure.x-=apart.x*push*take; other.pressure.y-=apart.y*push*take; other.pressure.z-=apart.z*push*take;
+    }
   }
   notice(f,other,-x,-z,d);
   notice(other,f,x,z,d);
@@ -100,7 +133,7 @@ function touch(f:Member, other:Member, time:number) {
   if (f.act===FEED) tell(f,other,d,time);
   if (other.act===FEED) tell(other,f,d,time);
   // Personal space is small and uneven. A chaser ignores its quarry's.
-  if (f.mark===other.id || other.mark===f.id) return;
+  if (engaged) return;
   const reach = f.room+other.room;
   if (d > reach+.42) return;
   // Closest approach over the next fraction of a kick. A narrow lateral
@@ -594,6 +627,7 @@ export function stream(seed: number, kind:Tetra, bed:Bed, front:Bed, specimen?:S
     for (const f of roster){
       const p=f.group.position, i=f.id;
       f.hx=cos(f.yaw); f.hz=-sin(f.yaw);
+      f.steered=!!pilot?.controls(f.group);
       f.slip.setScalar(0); f.pressure.setScalar(0); f.first=f.second=-1; f.score=f.runnerUp=0;
       const cell = floor(p.x+8);
       for (let k=cell-2;k<=cell+2;k++) for(let j=head[k];j>=0;j=next[j]) touch(f,fish[j],age);

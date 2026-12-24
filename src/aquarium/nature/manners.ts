@@ -400,8 +400,12 @@ export function pursue(f: Mind, all: Mind[], wish: Vector3, time: number, dt: nu
     case CHASE: {
       const other = all[f.mark];
       if (!other || time > f.until) return true;
+      // At its tail and no further: a nip, not a ramming.
       wish.subVectors(other.position, p).addScaledVector(other.velocity, 0.12);
-      wish.multiplyScalar((f.urge * L) / (wish.length() + 1e-4));
+      wish.x -= 0.4 * other.length * cos(other.yaw);
+      wish.z += 0.4 * other.length * sin(other.yaw);
+      const gap = wish.length() + 1e-4;
+      wish.multiplyScalar((f.urge * L * min(1, max(0.12, gap / L - 0.5))) / gap);
       return false;
     }
     case FLEE: {
