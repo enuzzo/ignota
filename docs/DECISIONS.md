@@ -1284,3 +1284,19 @@ archive checksum. Any scan failure or finding stops the deployment.
   animal the sky lost is held at 0.26 (`bounce` in `shelter.ts`): the dark patch under a long belly had gone black.
 - 2026-12-24: moss bends where an animal stands and a track stays for about half a minute. Both read the map from above (`shelter.ts`, now 256
   px, and only for what has `userData.tread`), never the bones, so any animal that casts a shadow has them for free.
+
+### 2026-12-24 | V2, the photographer's eye
+
+Study and sources: `docs/library/nature-photography.md`.
+
+- 2026-12-24: the camera goes round a sea animal until its head is 17 degrees toward the lens, and the lamps go with it. Turning the animal
+  instead would have changed its behaviour; leaving the lamps would have put half the seeds in their own shade.
+- 2026-12-24: land animals are not walked round: a land scene is composed from one side. There the lens only comes down to the animal's level.
+- 2026-12-24: room before the gaze is asked of `placeInRoom` as part of the subject's width, so no control can ever stand in it. Upright phones get
+  5% instead of 26%: there the width is what limits the size of the animal.
+- 2026-12-24: a walking animal is framed by its body (`Creature.subject`), not by the ground it may walk on, and the camera follows its middle
+  with a delay of 0.9 s. The bones move only in the shader, so the family writes the hint; nothing it draws changes, and no seed does.
+- 2026-12-24: at the opening frame the plane of focus is computed from the eye, close up it is read from the picture. The autofocus alone settled on
+  whatever fin or leg passed before the eye.
+- 2026-12-24: the print bends into black instead of being cut, and colour pales on the shoulder. Tanks share the print.
+- 2026-12-24: glass and flesh have different light (`MANNERS`). Colour fringing and diffraction were studied and left out: they cost sharpness.
