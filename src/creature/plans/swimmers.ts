@@ -299,7 +299,7 @@ function comb({ parts, P, U }: Make): Made {
     parts.push(main);
     for (let k = 0; k < 22; k++) { const u = 0.22 + 0.76 * (k / 22), fr = main.frame(u), l = 0.28 * (0.5 + U(60 + k, z + 1)) * (1.1 - 0.5 * u); parts.push(limb({ points: curve([fr.point, fr.point.clone().add(V(-0.3 * l, -0.6 * l, 0.1 * l)), fr.point.clone().add(V(-0.75 * l, -1.1 * l, -0.1 * l))], 8), rows: 12, sides: 5, g: 0.7, r: (q) => 0.011 * (1 - 0.6 * q), paint: (q, _a, _s, p) => { p.pale = 0.6; p.tip = 0.8 * q; p.thin = 0.4; p.fy = 0.2 * u * u + 0.05 * q; p.phase = z - u * 3; } })); }
   }
-  return { mode: 'swim', tissue: { soft: 'jelly', hard: 'nacre', scale: 0.9, print: 0, stain: 0.25, clear: 0.85, rate: 4.2, nacre: 1, relief: 0.5 } };
+  return { mode: 'swim', tissue: { soft: 'jelly', hard: 'nacre', scale: 0.9, print: 0, stain: 0.25, clear: 1.2, rate: 4.2, nacre: 1, relief: 0.5 } };
 }
 
 function cucumber({ parts, P, U }: Make): Made {
