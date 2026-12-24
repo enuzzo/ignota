@@ -498,7 +498,7 @@ function lanterns(rand: Rand, genome: Genome): Built {
   // The floor of the throat: the petals' claws fused into a shallow funnel just under their roots,
   // so no gap opens to the dark between them (spec: claws overlap like folded fabric). It is one of
   // the gel sheets tools/petals.mjs tests against every petal.
-  const floorGeo = smoothLathe([[0.028 * D, -0.06 * D], [0.046 * D, -0.046 * D], [0.08 * D, -0.034 * D], [0.12 * D, -0.02 * D], [0.15 * D, -0.01 * D]], 10, 42);
+  const floorGeo = smoothLathe([[0.028 * D, -0.06 * D], [0.046 * D, -0.046 * D], [0.08 * D, -0.034 * D], [0.12 * D, -0.02 * D], [0.15 * D, -0.01 * D]], 10, petals * Math.round(84 / petals));
   // A lobe under every petal and a notch between two: a round rim made a plate the petals lay on. Only ever smaller, so it still crosses none.
   const floorAt = floorGeo.getAttribute('position');
   for (let i = 0; i < floorAt.count; i++) {
