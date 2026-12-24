@@ -37,6 +37,11 @@ export async function dress(item: Item) {
   const root = document.documentElement, [dark, pale] = light(sheet.page) < light(sheet.ink) ? [sheet.page, sheet.ink] : [sheet.ink, sheet.page];
   root.dataset.look = look;
   for (const [k, v] of Object.entries({ page: sheet.page, 'sheet-ink': sheet.ink, dark, pale })) root.style.setProperty('--' + k, v);
+  // The tiles have another size now: the chosen one goes back to the middle.
+  requestAnimationFrame(() => {
+    const row = document.querySelector<HTMLElement>('#strip .row'), b = row?.querySelector<HTMLElement>('[aria-current]');
+    if (row && b) row.scrollLeft = b.offsetLeft - row.offsetLeft + (b.offsetWidth - row.clientWidth) / 2;
+  });
   // The voice of the guide comes along.
   void import('./guide').then((m) => m.voice()).then(() => { if (look === 'c') fit(); window.dispatchEvent(new Event('room')); });
 }
