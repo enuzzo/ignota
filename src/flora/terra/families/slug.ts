@@ -173,7 +173,8 @@ export const slug: Builder = (s) => {
     w.outline.push(...rail.outline(R * (kind === 'shell' ? 3.2 : 2), R));
   };
 
-  const subject = { at: V(0, 0, 0), ahead: V(1, 0, 0), wide: Math.min(len, 2.4 * turnR) + 2 * R, tall: R * (kind === 'shell' ? 3.2 : 2) };
+  // It always lies along its bend: from the flank it is three quarters of its length.
+  const subject = { at: V(0, 0, 0), ahead: V(1, 0, 0), wide: 0.75 * len + R, tall: R * (kind === 'shell' ? 3.2 : 2) };
   const focus = V(0, R, 0), salt = s.u('salt') * 20, lazy = s.range('lazy', 0.12, 0.4), quick = s.range('quick', 0.035, 0.06);
   let gone = s.u('start') * rail.length, going = 1;
   const p = V(0, 0, 0), t = V(0, 0, 0), y = V(0, 0, 0), z = V(0, 0, 0), r = V(0, 0, 0), x = V(0, 0, 0), f = V(0, 0, 0);
