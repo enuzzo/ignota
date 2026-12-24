@@ -3,7 +3,7 @@ import type { Genome } from '../../genome/genome';
 import { unitAt } from '../../genome/hash';
 import { Body, type Paint, type Part, type SurfaceSample } from '../parts';
 import type { TissueSpec } from '../tissue';
-import { BARE, bare, bump, clamp01, curve, dyed, ease, held, lerp, limb, loose, oared, thicket, tilted, turned, type Dye, type Grip, type Stem } from './kit';
+import { BARE, along, bare, bump, clamp01, curve, dyed, ease, held, lerp, limb, loose, oared, slivers, thicket, tilted, turned, type Dye, type Grip, type Hair, type Stem } from './kit';
 import { TAU, V, walk } from './shared';
 import type { Plan } from './types';
 
@@ -54,13 +54,34 @@ interface Make { P: Genome['plan']; U(i: number, j?: number): number; parts: Par
 interface Oars { axis: Vector3; heart: Vector3; span: number; swims: number }
 type Made = Omit<TissueSpec, 'dye'> & { oars: Oars };
 
+/** Key of the small differences between one pinnule and the next: the same for every seed, so it draws nothing from a genome. */
+const PIN = 0x51ab7e;
+/**
+ * The tube feet of pinnules. A crinoid eats with these: a groove runs along the side that faces the mouth, and from
+ * both its edges stand short clear feet, `n` a side, leaning to the tip. None on the first joints, short ones on the last.
+ */
+function podia(stems: Stem[], o: { n: number; long: number; w: number; run?(k: number): number; paint(k: number, q: number, tip: number, p: Paint): void }): Part {
+  const hairs: Hair[] = [], p = new Vector3(), t = new Vector3(), up = new Vector3(), side = new Vector3();
+  stems.forEach((s, k) => {
+    for (let j = 0; j < 2 * o.n; j++) {
+      const z = j % 2 ? 1 : -1, odd = (i: number) => unitAt(PIN + 1, k, j * 4 + i) - 0.5, q = 0.12 + (0.86 * (j + 0.5 + 0.5 * odd(0))) / (2 * o.n);
+      along(s, q, p, t);
+      up.copy(s.dorsal!).negate(); up.addScaledVector(t, -up.dot(t)).normalize(); side.crossVectors(t, up).multiplyScalar(z);
+      const l = o.long * (0.75 + 0.6 * (odd(1) + 0.5)) * ease(-0.15, 0.3, q) * (1 - 0.55 * ease(0.6, 1, q)), to = side.clone().addScaledVector(t, 0.65 + 0.5 * odd(2)).addScaledVector(up, 0.35 + 0.7 * odd(3)).normalize().multiplyScalar(l);
+      hairs.push({ at: p.clone().addScaledVector(side, s.r * 0.6 * (1 - 0.6 * q)), to, k, q });
+    }
+  });
+  const tangent = new Vector3();
+  return slivers(hairs, { w: o.w, across: (h, out) => { along(stems[h.k], h.q, tangent, out); }, run: (h) => h.q * (o.run?.(h.k) ?? 1), paint: (h, tip, out) => o.paint(h.k, h.q, tip, out) });
+}
+
 /** Arms and the pinnules that go with them: a pinnule moves with the joint it stands on. */
 class Crown {
   private pins: Stem[] = [];
   private own: { u: number; phase: number; move: Vector3; band: number; root: Vector3; i: number; far: number }[] = [];
   private count = 0;
   readonly grips = new Map<Part, Grip>();
-  constructor(private parts: Part[], private look: { bands: number; pinR: number; pinRows?: number; stiff?: number }) {}
+  constructor(private parts: Part[], private look: { bands: number; pinR: number; feet?: number }) {}
   arm(points: Vector3[], face: Vector3, o: { r: number; pinnules: number; long: number; phase: number; move: Vector3; joints: number; from?: number; taper?: number; lift?: number; sides?: number; end?: boolean }) {
     const swing = (u: number, p: Paint) => { const k = u * u; p.fx = o.move.x * k; p.fy = o.move.y * k; p.fz = o.move.z * k; p.phase = o.phase - u * 1.6; };
     const arm = limb({
@@ -74,20 +95,31 @@ class Crown {
     // Set close as the barbs of a feather: the crown is a net.
     const many = Math.round(o.pinnules * 1.6);
     for (let k = 0; k < many; k++) {
-      const t = (k + 0.5) / many, u = from + (0.99 - from) * t, f = arm.frame(u), z = k % 2 ? 1 : -1, l = o.long * Math.min(1, 0.45 + 2.2 * t) * (1 - 0.62 * ease(0.55, 1, t)), d = f.side.clone().multiplyScalar(z).addScaledVector(f.dorsal, o.lift ?? 0.3).addScaledVector(f.tangent, 0.45).normalize();
-      this.pins.push({ from: f.point, via: f.point.clone().addScaledVector(d, l * 0.55), to: f.point.clone().addScaledVector(d, l * 0.9).addScaledVector(f.tangent, l * 0.28), r: this.look.pinR * 0.8, dorsal: f.dorsal });
+      // No two are alike: each has its own length and bow, neighbours stand in two ranks, and a few were bitten off and grow back.
+      const odd = (j: number) => unitAt(PIN, i * 512 + k, j) - 0.5, t = (k + 0.5) / many, u = from + (0.99 - from) * t, f = arm.frame(u), z = k % 2 ? 1 : -1;
+      const l = o.long * Math.min(1, 0.45 + 2.2 * t) * (1 - 0.62 * ease(0.55, 1, t)) * (1.04 + 0.2 * odd(0)) * (odd(1) < -0.465 ? 0.5 : 1), d = f.side.clone().multiplyScalar(z).addScaledVector(f.dorsal, (o.lift ?? 0.3) + (k & 2 ? 0.1 : -0.1) + 0.2 * odd(2)).addScaledVector(f.tangent, 0.45 + 0.22 * odd(3)).normalize();
+      this.pins.push({ from: f.point, via: f.point.clone().addScaledVector(d, l * 0.55).addScaledVector(f.tangent, -l * (0.04 + 0.08 * odd(4))), to: f.point.clone().addScaledVector(d, l * 0.88).addScaledVector(f.tangent, l * (0.3 + 0.2 * odd(5))).addScaledVector(f.dorsal, l * (0.1 + 0.16 * odd(6))), r: this.look.pinR * 0.8, dorsal: f.dorsal.clone().negate() });
       this.own.push({ u, phase: o.phase, move: o.move, band: ease(-0.1, 0.15, Math.sin(u * TAU * this.look.bands)), root, i, far: 0.5 / arm.length });
     }
     return arm;
   }
   finish() {
     if (!this.pins.length) return;
-    const own = this.own, q = [0, 0, 0, 0, 0], pins = (thicket(this.pins, {
-      rows: this.look.pinRows ?? 3, sides: 4, r: (q) => 1.25 - 0.85 * q,
-      paint: (q, _a, k, p) => { const o = own[k], w = o.u * o.u + 0.12 * q * q; p.thin = 0.8; p.mark = 0.7 * o.band * (1 - 0.6 * q); p.tip = (1 - o.band) * (0.35 + 0.5 * q); p.pale = 0.3 * (1 - o.band) * (1 - q); p.fx = o.move.x * w; p.fy = o.move.y * w; p.fz = o.move.z * w; p.phase = o.phase - o.u * 1.6 - q * 0.6; },
-    }));
-    this.parts.push(pins);
-    this.grips.set(pins, (u, out) => { pins.hold!(u, q); const o = own[q[4]]; held(o.root, 1 + (o.i % 3), o.u + q[3] * o.far, out); });
+    const own = this.own, q = [0, 0, 0, 0, 0], length = this.pins.map((s) => s.from.distanceTo(s.to) * 1.03);
+    const swing = (o: (typeof own)[number], q: number, p: Paint) => { const w = o.u * o.u + 0.12 * q * q; p.fx = o.move.x * w; p.fy = o.move.y * w; p.fz = o.move.z * w; p.phase = o.phase - o.u * 1.6 - q * 0.6; };
+    // A wedge, flat on the grooved side, so three sides are enough.
+    const pins = thicket(this.pins, {
+      rows: 4, sides: 3, r: (q) => 1.35 - 1.05 * q,
+      paint: (q, _a, k, p) => { const o = own[k]; p.thin = 0.75 + 0.2 * q; p.mark = 0.7 * o.band * (1 - 0.6 * q); p.tip = (1 - o.band) * (0.35 + 0.5 * q); p.pale = 0.3 * (1 - o.band) * (1 - q); swing(o, q, p); },
+    });
+    const feet = podia(this.pins, {
+      n: this.look.feet ?? 5, long: this.look.pinR * 3.3, w: this.look.pinR * 0.32, run: (k) => length[k],
+      paint: (k, q, tip, p) => { const o = own[k]; p.thin = 1; p.mark = 0.45 * o.band * (1 - tip); p.tip = 0.6 * (1 - o.band) + 0.2 * tip; p.pale = 0.15 + 0.35 * tip; swing(o, q, p); },
+    });
+    for (const part of [pins, feet]) {
+      this.parts.push(part);
+      this.grips.set(part, (u, out) => { part.hold!(u, q); const o = own[q[4]]; held(o.root, 1 + (o.i % 3), o.u + q[3] * o.far, out); });
+    }
   }
 }
 
@@ -204,20 +236,30 @@ function bud({ P, U, parts }: Make): Made {
       paint: (u, a, _s, p) => { const e = petal(u, a); p.shell = 1; p.pale = 0.8 * e.edge; p.tip = 0.75 * e.in * (0.55 + 0.45 * Math.sin(u * 150)); p.mark = 0.65 * (1 - e.in) * (0.4 + 0.6 * ease(-0.4, 0.8, Math.sin(u * 34))); p.hollow = 0.4 * e.in + 0.4 * bump(Math.abs(e.f) - 0.5, 0.02); p.deep = 0.7 * ease(0.96, 1, u); },
     }));
     const m = 34, l = (0.5 + 0.55 * P.reach) * s, body = parts[parts.length - 1];
-    for (let f = 0; f < 5; f++) for (const z of [-1, 1]) for (let j = 0; j < m; j++) { const u = 0.32 + 0.64 * (j / m), w = 0.16 * ease(0.2, 0.75, u) * (1 - 0.45 * ease(0.8, 1, u)), a = ((f + z * w) / 5) * TAU, q = body.sample(u, a, { ...EMPTY }), p = V(q.px, q.py, q.pz), nn = V(q.nx, q.ny, q.nz), ll = l * (0.7 + 0.45 * U(20 + f, j)); brush.push({ from: p, via: p.clone().addScaledVector(nn, ll * (0.25 + 0.4 * open)).addScaledVector(T, ll * (0.45 - 0.1 * open)), to: p.clone().addScaledVector(nn, ll * (0.2 + 0.85 * open)).addScaledVector(T, ll * (1 - 0.75 * open * open)), r: 0.0088 * s, phase: turnOf(f) + u * 4 }); }
+    for (let f = 0; f < 5; f++) for (const z of [-1, 1]) for (let j = 0; j < m; j++) { const u = 0.32 + 0.64 * (j / m), w = 0.16 * ease(0.2, 0.75, u) * (1 - 0.45 * ease(0.8, 1, u)), a = ((f + z * w) / 5) * TAU, q = body.sample(u, a, { ...EMPTY }), p = V(q.px, q.py, q.pz), nn = V(q.nx, q.ny, q.nz), ll = l * (0.7 + 0.45 * U(20 + f, j)); brush.push({ from: p, via: p.clone().addScaledVector(nn, ll * (0.25 + 0.4 * open)).addScaledVector(T, ll * (0.45 - 0.1 * open)), to: p.clone().addScaledVector(nn, ll * (0.2 + 0.85 * open)).addScaledVector(T, ll * (1 - 0.75 * open * open)), r: 0.0078 * s, dorsal: nn.clone().negate(), phase: turnOf(f) + u * 4, path: waver(brush.length, ll) }); }
   }
-  parts.push(thicket(brush, { rows: 6, sides: 4, sway: 0.09, r: (q) => (1.15 - 0.6 * q) * (0.9 + 0.2 * Math.sin(q * 50)), paint: (q, _a, _k, p) => { p.shell = 1; p.pale = 0.6 * (1 - q); p.tip = 0.7 * q; p.thin = 0.5; } }));
-  const hairs = parts[parts.length - 1], q = [0, 0, 0, 0, 0];
-  grips.set(hairs, (u, out) => { hairs.hold!(u, q); const b = brush[q[4]]; held(b.from, 1 + (q[4] % 3), q[3] / Math.max(b.from.distanceTo(b.to), 1e-3), out); });
+  const sweep = brush.map((b) => { const t = b.to.clone().sub(b.from).normalize(); return V(1, 0, 0).addScaledVector(t, -t.x).normalize().multiplyScalar(0.09 * b.from.distanceTo(b.to)); }), q = [0, 0, 0, 0, 0];
+  const blow = (k: number, q: number, p: Paint) => { const h = q * q, s = sweep[k]; p.fx = s.x * h; p.fy = s.y * h; p.fz = s.z * h; p.phase = brush[k].phase!; };
+  const hairs = [
+    thicket(brush, { rows: 9, sides: 4, r: (q) => 1.25 - q, paint: (q, _a, k, p) => { p.shell = 1; p.pale = 0.35 * (1 - q); p.tip = 0.75 * q; p.thin = 0.4 + 0.4 * q; blow(k, q, p); } }),
+    podia(brush, { n: 12, long: 0.028 * 1.35, w: 0.0026 * 1.35, paint: (k, q, tip, p) => { p.thin = 1; p.tip = 0.35 + 0.4 * q; p.pale = 0.2 + 0.3 * tip; blow(k, q, p); } }),
+  ];
+  parts.push(...hairs);
+  hairs.forEach((part, i) => grips.set(part, (u, out) => { part.hold!(u, q); const b = brush[q[4]]; held(b.from, 1 + (q[4] % 3), i ? q[3] : q[3] / Math.max(b.from.distanceTo(b.to), 1e-3), out); }));
   loose(parts, V(0, 0.2, 0), 0.25, 1.5);
   const oars = drift(parts, U, 0.4, grips, { axis: up, heart: up.clone().multiplyScalar(0.1), span: 1.6, swims: 0 });
   return { oars, soft: 'mantle', hard: 'stereom', scale: 0.4, hardScale: 0.28, print: 0.05, stain: 0.45, relief: 0.9, rate: 0.9 };
+}
+/** A slack line instead of a straw: hair `k`, of length `l`, wanders a little from its bow, most past the middle. */
+function waver(k: number, l: number): NonNullable<Stem['path']> {
+  const a = TAU * unitAt(PIN, k, 7), w = 3.2 + 2.6 * unitAt(PIN, k, 8), h = l * (0.02 + 0.035 * unitAt(PIN, k, 9)), x = V(Math.cos(a), 0, Math.sin(a));
+  return (q, p, t) => { const s = h * q * Math.sin(w * q + a), c = h * (Math.sin(w * q + a) + q * w * Math.cos(w * q + a)); p.addScaledVector(x, s); t.multiplyScalar(l).addScaledVector(x, c).normalize(); };
 }
 const EMPTY = { px: 0, py: 0, pz: 0, nx: 0, ny: 0, nz: 0, cx: 0, cy: 0, cz: 0, tx: 0, ty: 0, tz: 0, ax: 0, ay: 0, az: 0, r: 0, lu: 0, la: 0, f: 0, k: 0, g: 0, part: 0, free: 0 } as unknown as SurfaceSample;
 
 function fist({ P, U, parts }: Make): Made {
   // The fingers of Holopus on the winged cup of Roveacrinus, a crinoid that lived in open water.
-  const wings = 0.12 + 0.5 * U(12), keel = 5 * (U(13) < 0.3 ? 2 : 1), crown = new Crown(parts, { bands: 0.001, pinR: 0.017, pinRows: 4 });
+  const wings = 0.12 + 0.5 * U(12), keel = 5 * (U(13) < 0.3 ? 2 : 1), crown = new Crown(parts, { bands: 0.001, pinR: 0.017, feet: 7 });
   {
     const s = 1.1 * (0.85 + 0.3 * P.size), b = V(0, 0, 0), T = V(0, 1, 0), R = 0.34 * s, H = (0.45 + 0.5 * P.tall) * s, grip = 0.2 + 0.8 * U(11);
     const x = V(1, 0, 0).addScaledVector(T, -T.x).normalize(), y = new Vector3().crossVectors(T, x);
