@@ -299,10 +299,14 @@ export function colony<T>(P: Genome['plan'], U: Grow['U'], parts: Part[], o: Set
     // The front of an animal looks at the lens; where it grows towards the lens, its front looks up.
     const front = V(0, y.z ** 2, 1 - y.z ** 2 * 0.9).applyAxisAngle(V(0, 1, 0), (U(17, k) - 0.5) * 1.5), z = front.addScaledVector(y, -front.dot(y)).normalize(), x = new Vector3().crossVectors(y, z);
     const turn = { p: seat.p.clone(), x, y, z, s }, w = new Vector3();
+    let roofed = 0.5;
     const ground: Grow['ground'] = (gx: number, gz: number) => {
-      let h = 0.5; for (let i = 0; i < 9; i++) { w.copy(seat.p).addScaledVector(x, gx * s).addScaledVector(z, gz * s).addScaledVector(y, h * s); h -= (0.85 * R.drawn(w)) / s; if (h < -0.7) return -0.7; } return h;
+      let h = roofed; for (let i = 0; i < 9; i++) { w.copy(seat.p).addScaledVector(x, gx * s).addScaledVector(z, gz * s).addScaledVector(y, h * s); h -= (0.85 * R.drawn(w)) / s; if (h < -0.7) return -0.7; } return h;
     };
     ground.off = (gx, gz) => { const h = ground(gx, gz); return Math.abs(R.drawn(w.copy(seat.p).addScaledVector(x, gx * s).addScaledVector(z, gz * s).addScaledVector(y, h * s))) / s; };
+    // Under a ledge the search must start below the ledge, or the animal stands on that, or on nothing.
+    const astray = () => Math.max(Math.abs(ground(0, 0)) - 0.12, 0) + Math.max(ground.off!(0, 0) - 0.03, 0);
+    if (astray()) { let best = roofed, least = astray(); for (const t of [0.35, 0.24, 0.16, 0.1, 0.05]) { roofed = t; const e = astray(); if (e < least) { least = e; best = t; } if (!e) break; } roofed = best; }
     const holds = (gx: number, gz: number, h: number) => R.drawn(w.copy(seat.p).addScaledVector(x, gx * s).addScaledVector(z, gz * s).addScaledVector(y, h * s)) < 0.02 * s;
     const own: Part[] = [], D = Math.min((o.budget ?? 1.3) * (age ** 1.3 / sum), 0.95), i0 = k * 4096;
     const vary = (key: 'tall' | 'flare' | 'reach' | 'size', at: number) => clamp01(P[key] * lerp(0.6, 1.2, U(at, k)) * lerp(0.75, 1, age));
