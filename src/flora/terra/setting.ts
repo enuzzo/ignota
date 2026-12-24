@@ -204,8 +204,21 @@ class Kit {
     // A broken stub, and the heartwood where it tore.
     for (let i = 0; i < 2; i++) {
       const t = 0.28 + 0.4 * s.u('e.stub', i + k), p = spine[Math.floor(t * 5)].clone(), a = lerp(-0.2, 1.1, s.u('e.stubA', i + k)), d = UP.clone().multiplyScalar(Math.cos(a)).addScaledVector(side, (i ? -1 : 1) * Math.sin(a)).addScaledVector(dir, 0.5).normalize(), l = r * lerp(1.5, 2.3, s.u('e.stubL', i + k));
-      const tip = p.clone().addScaledVector(d, l);
-      w.tube([p, p.clone().lerp(tip, 0.5), tip], (v) => r * (0.34 - 0.12 * v) * (1 + 0.85 * ease(1.75 * r, 0.8 * r, v * l)), { rows: 20, radial: 14, lump: (u, v) => 0.13 * wob(u * 8, v * 6, i + k) });
+      const tip = p.clone().addScaledVector(d, l), t0 = Math.floor(t * 5) / 5;
+      // The bark of the trunk runs up into the stub: the foot lies on the trunk's own skin and turns away from it.
+      const lean = Math.atan2(d.dot(side), d.y), x = dir.clone().addScaledVector(d, -dir.dot(d)).normalize(), z = V(0, 0, 0).crossVectors(x, d), on = V(0, 0, 0), bend = V(0, 0, 0);
+      const skinAt = (out: Vector3, far: number, q: number) => {
+        const g = clamp01(t0 + (far * Math.cos(q)) / L), j = Math.min(4, Math.floor(g * 5)), b = lean + (far * Math.sin(q)) / r;
+        return out.copy(spine[j]).lerp(spine[j + 1], g * 5 - j).addScaledVector(UP, Math.cos(b) * r * (1.05 - 0.2 * g)).addScaledVector(side, Math.sin(b) * r * (1.05 - 0.2 * g));
+      };
+      w.grid(20, 22, [TAU * r * 0.4, l], (u, v, out) => {
+        const q = u * TAU, h = lerp(1.5 * r, l, clamp01((v - 0.5) * 2)), thin = r * (0.34 - 0.12 * h / l) * (1 + 0.13 * wob(u * 8, v * 6, i + k));
+        out.copy(p).addScaledVector(d, h).addScaledVector(x, Math.cos(q) * thin).addScaledVector(z, Math.sin(q) * thin);
+        if (v >= 0.5) return;
+        const f = v * 2;
+        skinAt(on, r * 0.95, q); skinAt(bend, r * 0.4, q);
+        out.multiplyScalar(f * f).addScaledVector(bend, 2 * f * (1 - f)).addScaledVector(on, (1 - f) * (1 - f)).addScaledVector(d, -0.06 * r * (1 - f) ** 4);
+      }, true, (ink, u, v) => { if (o.birch) ink.colour.multiplyScalar(1 - 0.7 * ease(0.05, 0.2, v) * ease(0.42, 0.26, v) * (0.75 + 0.25 * wob(u * 7, v * 9, k))); });
       this.still({ colour: oklch(0.6, 0.06, 65), layer: 'paper', repeat: 0.12, thick: 0.05 });
       w.ball(tip, r * 0.23, { detail: 7, axis: d, long: 0.4 });
       this.still({ colour: o.colour, layer: o.birch ? 'paper' : 'bark', repeat: 0.5, grain: 1.2, gloss: 0.18, thick: 0.2 });
