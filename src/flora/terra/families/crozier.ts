@@ -2,8 +2,10 @@ import { crozierCount } from '../../../genome/landCounts';
 import { Color, Vector3 } from 'three/webgpu';
 import { oklch } from '../../../creature/palette';
 import { blade, clamp01, dew, ease, lerp, TAU, V, wob } from '../props';
+import { born, woven } from '../born';
 import type { Builder } from '../specimen';
 import { UP, type Weave } from '../weave';
+import type { Slices } from '../../../slices';
 
 /**
  * Circinata: ferns that uncoil. The rachis is a curve of given curvature, straight at the foot
@@ -76,7 +78,7 @@ export const crozier: Builder = (s) => {
     return { points, tangents, normals, side, start };
   };
 
-  const frond = (w: Weave, f: Frond, pose: number, index: number) => {
+  function* frond(w: Weave, f: Frond, pose: number, index: number): Slices<void> {
     const steps = 130, g = wind(f, pose, steps);
     const phase = index * 1.9;
     const brown = oklch(0.42, 0.07, 58);
@@ -91,6 +93,7 @@ export const crozier: Builder = (s) => {
         ink.sway = 0.05 * v * v * f.open;
       },
     });
+    const stalk = woven(w);
     const spot = (t: number) => {
       const i = Math.min(steps, Math.max(0, Math.round(t * steps)));
       return { p: g.points[i], T: g.tangents[i], N: g.normals[i], r: radius(t) };
@@ -99,6 +102,7 @@ export const crozier: Builder = (s) => {
     // Leaflets, in pairs, from a third of the way up into the coil. Those the coil has let go are flat.
     const from = lerp(0.42, 0.24, f.open);
     for (let i = 0; i < pairs; i++) for (const side of [-1, 1]) {
+      if (w.due()) yield;
       const x = (i + 0.25 * (side + 1) * 0.5) / pairs, t = from + (0.985 - from) * x ** 0.9;
       const { p, T, N, r } = spot(t);
       const ripe = f.dead ? 0.55 : clamp01(ease(g.start + 0.16, g.start - 0.34, t) * (0.35 + 0.75 * f.open) + 0.05 * s.s('ripe', i));
@@ -122,7 +126,7 @@ export const crozier: Builder = (s) => {
       const pale = leaf.clone().lerp(edge, 0.25 + 0.55 * (1 - ripe) * s.range('blush', 0.4, 1, i));
       if (f.dead) pale.copy(brown).multiplyScalar(0.7 + 0.5 * s.u('deadTone', i));
       w.set({ phase: phase + x * 1.4, sway: 0.02 * ripe, breath: 0.75, shy: 1, layer: 'vein', repeat: size * 0.8, grain: 0.75, gloss: f.dead ? 0.15 : 0.5, fuzz: 0.25, thick: 0.008, worn: f.dead ? 0.6 : ripe > 0.5 && s.chance('eaten', 0.16, i * 2 + side) ? 0.5 : 0 });
-      blade(w, spine, N.clone().multiplyScalar(-1).addScaledVector(T, 0.35), (v) => wid * Math.sin(Math.PI * clamp01(0.1 + 0.89 * v ** 0.85)) ** 0.65, {
+      blade(w, spine, N.clone().multiplyScalar(-1).addScaledVector(T, 0.35), (v) => wid * Math.sin(Math.PI * clamp01(0.1 + 0.9 * v ** 0.85)) ** 0.65 * lerp(0.62, 1, ease(0, 0.22, v)), {
         columns: 8, rows: 26, cup: () => lerp(0.75, 0.2, ripe), ruffle: 0.16 * ripe, waves: 9, salt: i + side,
         // Pinnules: the margin cut into rounded lobes, deeper as it opens.
         margin: (e, v) => 1 - Math.abs(e) ** 2 * lerp(0.16, 0.42, ripe) * Math.abs(Math.cos(v * Math.PI * lobes)) ** 1.4,
@@ -132,6 +136,7 @@ export const crozier: Builder = (s) => {
           ink.thick = 0.006 + 0.02 * rib;
         },
       });
+      born(w, stalk, { wide: 1.5, reach: wid * 1.1, blush: 3 });
       // A few drops caught in the crooks.
       if (!f.dead && s.chance('dew', 0.2, i * 2 + (side + 1) / 2 + index * 60)) { const e = spine[Math.floor(lerp(4, 11, s.u('dewAt', i)))]; dew(w, e, N.clone().negate(), size * s.range('dewR', 0.03, 0.075, i)); }
     }
@@ -139,15 +144,19 @@ export const crozier: Builder = (s) => {
     // Chaffy scales: overlapping, papery, pressed to the stem and thick on the back of the coil.
     const n = Math.round(lerp(150, 430, s.u('chaff')) * clamp01(f.length));
     for (let i = 0; i < n; i++) {
+      if (w.due()) yield;
       const t = 0.02 + 0.93 * ((i + s.u('scaleT', i)) / n) ** 1.05;
       const { p, T, N, r } = spot(t);
       const a = lerp(0.25, 0.75, s.u('scaleA', i)) * TAU - Math.PI, dir = N.clone().multiplyScalar(Math.cos(a)).addScaledVector(g.side, Math.sin(a));
       const L = f.thick * s.range('scaleL', 1.2, 3.1, i), loose = 0.25 + 0.65 * s.u('scaleO', i) ** 2;
       const base = p.clone().addScaledVector(dir, r * 0.95);
-      const e1 = base.clone().addScaledVector(T, L * 0.5).addScaledVector(dir, L * 0.22 * loose), e2 = base.clone().addScaledVector(T, L * 0.95).addScaledVector(dir, L * loose * 0.75 + 0.002);
+      // Chaff dries as it likes: each scale leans to a side and turns its point over a little.
+      const aside = new Vector3().crossVectors(T, dir), lean = s.s('scaleLean', i), curl = s.s('scaleCurl', i);
+      const e1 = base.clone().addScaledVector(T, L * 0.5).addScaledVector(dir, L * 0.22 * loose).addScaledVector(aside, L * 0.1 * lean), e2 = base.clone().addScaledVector(T, L * 0.95).addScaledVector(dir, L * (loose * 0.75 + 0.16 * curl) + 0.002).addScaledVector(aside, L * (0.3 * lean + 0.12 * curl));
       const tone = scale.clone().multiplyScalar(s.range('scaleC', 0.6, 1.25, i));
       w.set({ phase, sway: 0, breath: 0.6, layer: 'paper', repeat: 0.08, grain: 0.8, gloss: 0.42, fuzz: 0.1, thick: 0.003, worn: 0 });
-      blade(w, [base, e1, e2], dir, (v) => L * 0.2 * (1 - v) ** 0.6 * (0.55 + v), { columns: 2, rows: 4, cup: () => -0.5, dye: (ink, u, v) => { ink.colour.copy(tone).lerp(scale, v).multiplyScalar(1 + 0.3 * Math.abs(u - 0.5)); } });
+      blade(w, [base, e1, e2], dir, (v) => L * 0.2 * (0.5 + 1.9 * v) * (1 - v) ** 1.15, { columns: 2, rows: 4, cup: () => -0.5, dye: (ink, u, v) => { ink.colour.copy(tone).lerp(scale, v).multiplyScalar(1 + 0.3 * Math.abs(u - 0.5)); } });
+      born(w, stalk, { wide: 1.2, reach: L * 0.16, blush: 1.6, stain: 0.7 });
     }
     // Wool.
     const hairs = Math.round(420 * woolly);
@@ -157,13 +166,13 @@ export const crozier: Builder = (s) => {
       const a = s.u('woolA', i) * TAU, dir = N.clone().multiplyScalar(Math.cos(a)).addScaledVector(g.side, Math.sin(a));
       w.hair(p.clone().addScaledVector(dir, r * 0.9), dir.clone().addScaledVector(T, 0.8 * s.s('woolD', i)), f.thick * s.range('woolL', 0.5, 1.3, i), 0.0011, T.clone().multiplyScalar(f.thick * 0.6 * s.s('woolB', i)));
     }
-  };
+  }
 
   const hero = fronds.reduce((a, b) => (b.length * (b.dead ? 0 : 1) > a.length * (a.dead ? 0 : 1) ? b : a));
   const eye = wind(hero, 0, 60);
   void wob;
   return {
-    draw(w, pose) { fronds.forEach((f, i) => { frond(w, f, pose, i); w.tally++; }); },
+    *draw(w, pose) { for (const [i, f] of fronds.entries()) { yield* frond(w, f, pose, i); w.tally++; } },
     skin: leaf, inner: edge, place: s.pick('place', ['glade', 'rain', 'birch', 'dawn', 'overcast', 'rain'] as const),
     roots: fronds.map((f) => ({ at: f.root.clone().setY(0), radius: f.thick * 1.3 })),
     focus: eye.points[Math.round(60 * Math.max(eye.start + 0.1, 0.55))].clone(),

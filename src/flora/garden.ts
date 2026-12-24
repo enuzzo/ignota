@@ -28,7 +28,7 @@ import { LAND_TURN, cushions } from '../render/terrain';
 import type { Sheet } from './clash';
 import { flora, floraMaterials } from './materials';
 import { stopwatch, whole, type Slices } from '../slices';
-import { channel, filament, seamNormals, sheetPoint, slab, smoothLathe, smoothTube, type SlabShape } from './shapes';
+import { along, channel, filament, seamNormals, sheetPoint, slab, smoothLathe, smoothTube, type SlabShape, twig } from './shapes';
 import { shared } from '../creature/wardrobe';
 
 /**
@@ -253,12 +253,12 @@ function companions(rand: Rand, count: number, salt: number): { at: Vector3; sca
 }
 
 /** Fleshy stem from the ground to a head, bowing, thick at the foot. */
-function stemTo(root: Vector3, top: Vector3, bow: Vector3, r0: number, r1: number, radial = 14): BufferGeometry {
+function stemTo(root: Vector3, top: Vector3, bow: Vector3, r0: number, r1: number, radial = 14, neck?: Vector3): BufferGeometry {
   const mid1 = root.clone().lerp(top, 0.35).addScaledVector(bow, 0.8);
   const mid2 = root.clone().lerp(top, 0.7).addScaledVector(bow, 0.6);
   // The tip closes in a rounded cap (no open ring where a head sits on it).
   // The foot swells where it enters the soil, as a living stem does (no pipe stuck in the ground).
-  return smoothTube([root.clone().setY(root.y - r0 * 2), root, mid1, mid2, top], (t) => (r0 + (r1 - r0) * Math.sqrt(t)) * (1 + 0.6 * Math.exp(-t * 22)) * (t > 0.94 ? Math.sqrt(Math.max(0, 1 - ((t - 0.94) / 0.06) ** 2)) : 1), 30, radial);
+  return smoothTube([root.clone().setY(root.y - r0 * 2), root, mid1, mid2, ...(neck ? [neck] : []), top], (t) => (r0 + (r1 - r0) * Math.sqrt(t)) * (1 + 0.6 * Math.exp(-t * 22)) * (t > 0.94 ? Math.sqrt(Math.max(0, 1 - ((t - 0.94) / 0.06) ** 2)) : 1), 30, radial);
 }
 
 // ---------------------------------------------------------------------------------------
@@ -375,7 +375,7 @@ function lanterns(rand: Rand, genome: Genome): Built {
   // Broad entire leaves on petioles, dark blue-green, one strong midrib.
   const leafLong = 0.7 + 0.6 * rand(8, 200), leafWide = 0.55 + 0.9 * rand(9, 200);
   const leafShape: SlabShape = { length: 0.42 * D * leafLong, width: 0.19 * D * leafWide, cup: -0.18, curl: 0.45, ruffle: 0.018, waves: 1.6, belly: 0.5, root: 0.12, point: 0.6, thick: 0.008 * D, jitter: 0.45 };
-  const sepalShape: SlabShape = { length: 0.08 * D, width: 0.035 * D, cup: -0.3, curl: 0.6, ruffle: 0, waves: 1, belly: 0.46, root: 0.4, point: 0.8, thick: 0.004 * D, jitter: 0.3 };
+  const sepalShape: SlabShape = { length: 0.115 * D, width: 0.046 * D, cup: -0.3, curl: 0.3, ruffle: 0, waves: 1, belly: 0.46, root: 0.4, point: 0.8, thick: 0.004 * D, jitter: 0.3 };
 
   interface Bloom { top: Vector3; axis: Vector3; scale: number; spin: number; phase: number }
   const blooms: Bloom[] = [];
@@ -398,7 +398,8 @@ function lanterns(rand: Rand, genome: Genome): Built {
     // The peduncle ends inside the receptacle cup under the petals.
     const stemTop = top.clone().addScaledVector(axis, -0.06 * D * sp.scale);
     const bow = axis.clone().setY(0).multiplyScalar(-0.06 * sp.scale);
-    stems.push(stemTo(root, stemTop, bow, 0.02 * sp.scale, 0.014 * sp.scale));
+    // It arrives along the flower's own axis, as wide as the neck of the cup.
+    stems.push(stemTo(root, stemTop, bow, 0.02 * sp.scale, 0.014 * sp.scale * (habit === 'spray' ? 0.62 : 1), 14, stemTop.clone().addScaledVector(axis, -0.15 * D * sp.scale * (habit === 'spray' ? 0.56 : 1))));
     // bed: the basal leaves' outer reach (0.42 D long, up to 1.2x), so the moss under them lies
     // pressed flat instead of growing through them (carpet.ts Root.bed, soils round 3).
     roots.push({ at: root.clone(), radius: 0.02 * sp.scale, bed: 0.45 * sp.scale });
@@ -419,7 +420,7 @@ function lanterns(rand: Rand, genome: Genome): Built {
         const look = UP.clone().multiplyScalar(face * 0.8 + 0.3 * (rand(k, 201) - 0.5)).addScaledVector(LENS, 0.8).addScaledVector(across, 0.5 * Math.sign(x) * turn).normalize();
         const from = root.clone().lerp(stemTop, order === 'umbel' ? 0.3 : Math.max(0.12, y * (order === 'aside' ? 0.4 : 0.62)));
         const tip = end.clone().addScaledVector(look, -0.06 * D * size);
-        stems.push(smoothTube([from, from.clone().lerp(tip, 0.45).add(new Vector3(0, -0.02, 0)), tip.clone().addScaledVector(look, -0.06), tip], (s) => 0.012 - 0.004 * s, 18, 10));
+        stems.push(twig([from, from.clone().lerp(tip, 0.45).add(new Vector3(0, -0.02, 0)), tip.clone().addScaledVector(look, -0.06), tip], (s) => 0.012 - 0.004 * s, 0.016 * sp.scale, 18, 10));
         blooms.push({ top: end, axis: look, scale: size, spin: rand(k, 202) * TAU, phase: rand(k, 203) * TAU });
       }
     } else blooms.push({ top, axis, scale: sp.scale, spin: sp.yaw, phase: rand(i, 47) * TAU });
@@ -441,7 +442,7 @@ function lanterns(rand: Rand, genome: Genome): Built {
       const out = new Vector3(Math.sin(yaw), 0, Math.cos(yaw));
       const pl = (0.07 + 0.08 * rand(k, 53 + i)) * D * sp.scale;
       const end = on.clone().addScaledVector(out, pl * 0.85).add(new Vector3(0, pl * 0.5, 0));
-      stems.push(smoothTube([on.clone().addScaledVector(out, -0.004), on.clone().addScaledVector(out, pl * 0.4).add(new Vector3(0, pl * 0.35, 0)), end], (s) => (0.0055 - 0.002 * s) * sp.scale, 10, 7));
+      stems.push(twig([on.clone().addScaledVector(out, -0.004), on.clone().addScaledVector(out, pl * 0.4).add(new Vector3(0, pl * 0.35, 0)), end], (s) => (0.0055 - 0.002 * s) * sp.scale, 0.018 * sp.scale, 10, 7));
       leaves.push({ at: end, yaw, tilt: 1.0 + 0.35 * rand(k, 54 + i), scale: sp.scale * (0.85 + 0.3 * rand(k, 55 + i)) });
     }
     // A few broad leaves at the foot, lying low behind and beside the stem, never under the soil.
@@ -485,14 +486,23 @@ function lanterns(rand: Rand, genome: Genome): Built {
   // The centre. Bloom space: y along the axis, 0 at the bottom of the throat.
   const { crownGeo, papillae, grainsM } = stigma(rand, D);
   const styleGeo = smoothLathe([[0.019, 0.0], [0.027, 0.045], [0.04, 0.105], [0.047, 0.165], [0.059, 0.224], [0.055, 0.253], [0.035, 0.278]].map(([r, y]) => [r * D, y * D] as [number, number]), 18, 32, 10, 0.08);
-  const receptacleGeo = smoothLathe([[0.004, -0.09], [0.018, -0.078], [0.033, -0.06], [0.053, -0.037], [0.065, -0.014], [0.05, 0.004]].map(([r, y]) => [r * D, y * D] as [number, number]), 12, 24);
+  // From the back a flower is a stem that opens: the cup leaves the stem at the stem's own width and runs up under the
+  // claws to where the petals take over.
+  const neck = 0.0145 / D;
+  const receptacleGeo = smoothLathe([[neck * 0.9, -0.21], [neck * 1.06, -0.17], [neck * 1.25, -0.13], [0.037, -0.092], [0.053, -0.062], [0.065, -0.034], [0.069, -0.014], [0.052, 0.003], [0.01, 0.006]].map(([r, y]) => [r * D, y * D] as [number, number]), 18, 28);
   const crown = instanced(crownGeo, mats.crown, blooms.length);
   const style = instanced(styleGeo, mats.style, blooms.length);
   const receptacle = instanced(receptacleGeo, mats.wax, blooms.length);
   // The floor of the throat: the petals' claws fused into a shallow funnel just under their roots,
   // so no gap opens to the dark between them (spec: claws overlap like folded fabric). It is one of
   // the gel sheets tools/petals.mjs tests against every petal.
-  const floorGeo = smoothLathe([[0.028 * D, -0.06 * D], [0.046 * D, -0.046 * D], [0.08 * D, -0.034 * D], [0.12 * D, -0.02 * D], [0.15 * D, -0.01 * D]], 10, 42);
+  const floorGeo = smoothLathe([[0.028 * D, -0.06 * D], [0.046 * D, -0.046 * D], [0.08 * D, -0.034 * D], [0.12 * D, -0.02 * D], [0.15 * D, -0.01 * D]], 10, petals * Math.round(84 / petals));
+  // A lobe under every petal and a notch between two: a round rim made a plate the petals lay on. Only ever smaller, so it still crosses none.
+  const floorAt = floorGeo.getAttribute('position');
+  for (let i = 0; i < floorAt.count; i++) {
+    const x = floorAt.getX(i), z = floorAt.getZ(i), far = smoothstep01((Math.hypot(x, z) / D - 0.06) / 0.09), k = 1 - 0.24 * far * (0.5 - 0.5 * Math.cos(petals * Math.atan2(x, z))) ** 1.5;
+    floorAt.setX(i, x * k); floorAt.setZ(i, z * k);
+  }
   const throatFloor = instanced(floorGeo, mats.gel, blooms.length);
   const bead = papillaGeometry();
   const papilla = instanced(bead, mats.papilla, blooms.length * papillae.length, false);
@@ -521,7 +531,7 @@ function lanterns(rand: Rand, genome: Genome): Built {
     tips.forEach((tip, k) => anther.setMatrixAt(j * stamenCount + k, m.multiplyMatrices(bloomM, tip)));
     for (let k = 0; k < sepalCount; k++) {
       const yaw = (k / sepalCount) * TAU + 0.4 + 0.2 * rand(k + j * 7, 68);
-      sepalW.set(j * sepalCount + k, m.multiplyMatrices(bloomM, poseMatrix(local, at.set(Math.sin(yaw) * 0.05 * D, -0.03 * D, Math.cos(yaw) * 0.05 * D), yaw, 2.0 + 0.3 * rand(k + j * 7, 69), 0.9 + 0.3 * rand(k + j * 7, 70))));
+      sepalW.set(j * sepalCount + k, m.multiplyMatrices(bloomM, poseMatrix(local, at.set(Math.sin(yaw) * 0.046 * D, -0.07 * D, Math.cos(yaw) * 0.046 * D), yaw, 1.75 + 0.5 * rand(k + j * 7, 69), 0.8 + 0.6 * rand(k + j * 7, 70))));
     }
   });
   sepalW.done();
@@ -655,18 +665,25 @@ function tufts(rand: Rand, genome: Genome): Built {
       root.clone().lerp(top, 0.3).add(sway).setY(jh * D * 0.3),
       root.clone().lerp(top, 0.62).sub(sway.clone().multiplyScalar(0.7)).setY(jh * D * 0.62),
       top.clone().addScaledVector(axis, -0.16 * D * size),
-      top.clone().addScaledVector(axis, 0.01 * D * size),
+      top.clone().addScaledVector(axis, 0.043 * D * size),
     ];
-    const rad = 0.014 * D * (0.7 + 0.3 * size) * thick;
-    stems.push(smoothTube(ctrl, (t) => rad * (1.15 - 0.4 * t + 0.25 * smoothstep01((t - 0.85) / 0.15)) * (1 + 0.8 * Math.exp(-t * 26)), 30, 10));
+    const rad = 0.014 * D * (0.7 + 0.3 * size) * thick, here = new Vector3();
+    // The stalk opens into the head: over its last stretch it widens to the collar's own width and takes the collar over.
+    const opens = (t: number) => {
+      const own = rad * (1.15 - 0.4 * t) * (1 + 0.8 * Math.exp(-t * 26)), high = along(ctrl, t, here).sub(top).dot(axis) / (D * size);
+      if (t < 0.5 || high < -0.16) return own;
+      const wide = D * size * (high < 0.012 ? 0.0185 : 0.0185 + 0.021 * ((high - 0.012) / 0.031) ** 1.5);
+      return own + (Math.max(wide, own) - own) * smoothstep01((high + 0.16) / 0.17);
+    };
+    stems.push(smoothTube(ctrl, opens, 34, 12));
     roots.push({ at: root.clone(), radius: rad * 1.4 });
     heads.push({ top, axis, size: size * D, phase: rand(i, 69) * TAU, turn: 0.025 + 0.03 * rand(i, 70), spin: rand(i, 71) * TAU });
     outline.push(top.clone().add(new Vector3(0, 0.4 * D * size, 0)), top.clone().addScaledVector(right, 0.5 * D * size), top.clone().addScaledVector(right, -0.5 * D * size));
   });
 
   // One head, in head space (unit D, y up the axis, 0 at the junction).
-  // Collar: the spec's profile, a narrow neck flaring to a rolled, scalloped lip.
-  const collarGeo = smoothLathe([[0.013, -0.04], [0.016, -0.011], [0.017, 0.012], [0.027, 0.033], [0.052, 0.05], [0.084, 0.068], [0.117, 0.087], [0.112, 0.1], [0.1, 0.098]], 22, 40);
+  // Collar: the spec's profile, a narrow neck flaring to a rolled, scalloped lip. The neck is the stalk's own (`opens`).
+  const collarGeo = smoothLathe([[0.006, 0.008], [0.011, 0.01], [0.0165, 0.015], [0.027, 0.033], [0.052, 0.05], [0.084, 0.068], [0.117, 0.087], [0.112, 0.1], [0.1, 0.098]], 22, 40);
   {
     const pos = collarGeo.getAttribute('position') as BufferAttribute;
     for (let n = 0; n < pos.count; n++) {

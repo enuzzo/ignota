@@ -1514,6 +1514,7 @@ Study and figures: `docs/library/fish-behaviour.md`.
 - 2026-12-24: the grain of a stone is laid from its crown down. Wrapped like a globe, every large stone wore a navel.
 - 2026-12-24: pigment meant to be seen on a pale animal in full sun is drawn nearly black: the print's shoulder eats a stop, and at half the brightness it was invisible.
 - 2026-12-24: a crawler's claw is lifted over what stands right beside its foothold (`vault` in `crawlerGait.ts`). The arc of a step is slow at its ends, and the claw went through the edge of the next slab.
+- 2026-12-24: the floor of the land is a disc that slides out under the lens. Its rim stood in the picture as soon as the camera went round: a wider disc costs moss everywhere, one that follows costs nothing.
 - 2026-12-24: the tube feet of a crinoid pinnule are single triangles (`slivers` in `plans/kit.ts`), not small stems. Rings webbed them together and read as scales; one triangle per foot reads as a feather, and a feather star went from 163 to 168 thousand triangles. In a tank they are drawn only on the nearest mesh.
 - 2026-12-24: small stems end in a dome by default and their rings gather where the outline turns, so a bead gets its roundness from the rows it already had. Open mouths, tiles and suckers ask for the flat end by name. Animals that stand small keep 8 sides on what has 8 or more: corners are the first thing one sees in a bead.
 - 2026-12-24: a pale skin never reaches white. Above 0.4 of luminance the pigment climbs slowly, red light travels further in it than blue and its folds darken in their own colour: plaster is flesh whose shade is grey. White stays for hard parts and for wet light.
@@ -1530,6 +1531,18 @@ Study and figures: `docs/library/fish-behaviour.md`.
 - 2026-12-24: a build writes its colours and its stroke into uniforms that all creatures share. They hang in `src/creature/wardrobe.ts` and change hands around every slice. A new shared uniform has to hang there too: `node tools/understudy.mjs` says which one does not.
 - 2026-12-24: while the next creature is made, the big button fills and its die rolls; nothing else moves on the page. The one on the screen is still worth looking at.
 - 2026-12-24: a creature is tried mesh by mesh, one step deeper in three's `_callDepth`: three r187 keeps what it knows of a mesh by the depth of the pass, and at any other depth the live picture would build everything again. To check at the next three.
+
+### 2026-12-24 | Born, not stuck on
+
+- 2026-12-24: a part that leaves a body is born from it, in one way for every woven family (`terra/born.ts`): its first rows open along the skin, lie down on it, take its normals there, and colour and movement pass from the body's to its own over a little more than that. The rows are moved, none is added, so a foot costs no triangle. A shape blended in the shader was the other way: it cannot give two surfaces one outline.
+- 2026-12-24: a part that goes on from the end of another (a flower from its stalk, a twig from the twig before) starts from the whole ring of it (`ring`). If the ring is too far, nothing is done: a foot stretched over a gap is worse than a joint.
+- 2026-12-24: what turns on a bone (legs, feelers, the horns of a slug) has no such foot: it is drawn round its own joint and would tear open there. It swells at the root instead, inside a socket or a sleeve of the body.
+- 2026-12-24: nothing alive ends in a cut. A blade that is still broad at its tip closes in a half round drawn by its last rows, and a tube tapers to a point: `1.004 - t` left a hole at the end of every feeler. Flower tubes and pods are one shape, `trumpet`, with a lip that turns back inside.
+- 2026-12-24: crystals keep their straight edges and hard joints. They are minerals, and the only things on land that may look assembled; what lives in them does not.
+- 2026-12-24: an arm of a sundew withers from its tip. Dead from end to end, it left a green stalk as a red stick.
+- 2026-12-24: what lives on wood off the ground lives on a broken bough (`terra/bough.ts`): one end sunk in the moss, the other torn and leaning on one thing, a mossy stone or a snapped trunk, always at a slant. A log level across two stones is something somebody built: seed 1020199 read as a dolmen.
+- 2026-12-24: where flesh meets bark the fillet is measured on the bark as woven, not on the cylinder it was made from, and its unevenness runs along the wood, not round the fan: all the angles of a fan meet in its middle, and there the foot stood up in spikes.
+- 2026-12-24: the feet made the weaving of a plant two to three times as long (up to 60 ms without a pause), so a family may now weave in slices: `draw` returns a generator and rests wherever `Weave.due()` says some milliseconds' worth of skin is done. The longest stretch is 6 to 14 ms, shorter than before the feet. The animals and what lies round them (`furnish`) rest in the same way: 30 to 36 ms became 10 to 19.
 
 ### 2026-12-24 | Who lives anchored, and to what
 

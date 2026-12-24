@@ -2,7 +2,7 @@ import { Color, Quaternion, Vector3 } from 'three/webgpu';
 import type { Root } from '../carpet';
 import { along } from '../shapes';
 import type { Seed } from './seed';
-import { type Dye, UP, type Weave } from './weave';
+import { type Dye, type Ink, UP, type Weave } from './weave';
 
 /** Shapes the families share: blades, dew, twigs, logs, stones, fallen leaves. */
 export const TAU = Math.PI * 2;
@@ -35,35 +35,64 @@ export function blade(w: Weave, spine: Vector3[], face: Vector3, width: (t: numb
   // Broad blades are woven finer than asked: a petal's outline is a curve, never a row of steps.
   const broad = (o.columns ?? 8) >= 10 ? 1.7 : 1, rows = Math.round((o.rows ?? 18) * broad), columns = Math.round((o.columns ?? 8) * (broad > 1 ? 1.4 : 1)), k = o.salt ?? 0;
   const at: Vector3[] = [], across: Vector3[] = [], normal: Vector3[] = [];
-  let length = 0, wide = 0;
+  let length = 0, wide = 0, straight = 0;
   const t = new Vector3();
   let n = face.clone().normalize();
+  for (let j = 0; j <= rows; j++) wide = Math.max(wide, width(j / rows));
+  for (let j = 0, p = along(spine, 0, new Vector3()); j < 12; j++) { const q = along(spine, (j + 1) / 12, new Vector3()); straight += q.distanceTo(p); p = q; }
+  // Nothing that grows ends in a straight cut: a blade still broad at its tip closes in a half round, drawn by its last rows.
+  const blunt = width(1), cut = blunt > wide * 0.1 ? Math.min(0.3, blunt * 1.2 / Math.max(straight, 1e-6)) : 0, tip = cut ? Math.max(2, Math.min(5, Math.round(rows * 0.3))) : 0;
+  const when = Array.from({ length: rows + 1 }, (_, j) => (j <= rows - tip ? (1 - cut) * j / Math.max(1, rows - tip) : 1 - cut + cut * Math.sin(Math.PI / 2 * (j - rows + tip) / tip)));
+  const closes = (v: number) => (v <= 1 - cut || !cut ? 1 : Math.sqrt(Math.max(0, 1 - ((v - 1 + cut) / cut) ** 2)));
   for (let j = 0; j <= rows; j++) {
-    at.push(along(spine, j / rows, new Vector3()));
+    at.push(along(spine, when[j], new Vector3()));
     if (j) length += at[j].distanceTo(at[j - 1]);
-    wide = Math.max(wide, width(j / rows));
   }
   for (let j = 0; j <= rows; j++) {
     t.subVectors(at[Math.min(j + 1, rows)], at[Math.max(j - 1, 0)]).normalize();
     n = n.clone().addScaledVector(t, -n.dot(t)).normalize();
     const side = new Vector3().crossVectors(t, n);
-    const turn = o.twist?.(j / rows) ?? 0;
+    const turn = o.twist?.(when[j]) ?? 0;
     normal.push(n.clone().multiplyScalar(Math.cos(turn)).addScaledVector(side, Math.sin(turn)));
     across.push(side.multiplyScalar(Math.cos(turn)).addScaledVector(n, -Math.sin(turn)));
   }
-  w.grid(columns, rows, [2 * wide, length], (u, v, out) => {
-    const j = Math.round(v * rows), s = u * 2 - 1;
-    const half = Math.max(width(v), 1e-5) * (o.margin ? o.margin(s, v) : 1);
+  const dye = o.dye, inked: Dye | undefined = dye && cut ? (ink, u, v, p) => dye(ink, u, when[Math.round(v * rows)], p) : dye;
+  w.grid(columns, rows, [2 * wide, length], (u, row, out) => {
+    const j = Math.round(row * rows), v = when[j], s = u * 2 - 1;
+    const half = Math.max(width(v) * closes(v), 1e-5) * (o.margin ? o.margin(s, v) : 1);
     const lift = (o.cup ? o.cup(v) * s * s : 0) + (o.ruffle ?? 0) * Math.abs(s) ** 2.5 * wob(v * (o.waves ?? 6) + s, s * 0.8, k);
     out.copy(at[j]).addScaledVector(across[j], s * half).addScaledVector(normal[j], lift * half);
-  }, false, o.dye);
+  }, false, inked);
+}
+
+/**
+ * The tube of a flower, or a pod that has opened: its wall runs out to a lobed lip, turns over it and goes back inside.
+ * `radius` runs over t, 0 the foot and 1 the lip. A tube that simply stops has the edge of a cut pipe.
+ */
+export function trumpet(w: Weave, path: Vector3[], radius: (t: number) => number, o: { columns?: number; rows?: number; lobes?: number; deep?: number; pinch?: number; salt?: number; dye?: (ink: Ink, u: number, t: number, inside: boolean) => void } = {}) {
+  const columns = o.columns ?? 12, rows = o.rows ?? 10, lip = Math.round(rows * 0.7), lobes = o.lobes ?? 5, deep = o.deep ?? 0.25, salt = o.salt ?? 0;
+  const at: Vector3[] = [], ahead: Vector3[] = [], up: Vector3[] = [], side: Vector3[] = [], when: number[] = [];
+  let length = 0, wide = 0, last = Math.abs(path[1].y - path[0].y) < 0.9 * path[1].distanceTo(path[0]) ? V(0, 1, 0) : V(1, 0, 0);
+  for (let j = 0; j <= rows; j++) {
+    const t = j <= lip ? j / lip : 1 - 0.5 * (j - lip) / (rows - lip), way = along(path, Math.min(1, t + 0.02), new Vector3()).sub(along(path, Math.max(0, t - 0.02), new Vector3())).normalize();
+    when.push(t); at.push(along(path, t, new Vector3())); ahead.push(way);
+    last = last.clone().addScaledVector(way, -last.dot(way)).normalize();
+    up.push(last); side.push(new Vector3().crossVectors(last, way));
+    if (j) length += at[j].distanceTo(at[j - 1]);
+    wide = Math.max(wide, radius(t));
+  }
+  w.grid(columns, rows, [TAU * wide, length], (u, v, out) => {
+    const j = Math.round(v * rows), t = when[j], a = u * TAU, late = ease(0.55, 1, t), wave = Math.cos(a * lobes + salt) + 0.35 * Math.sin(a * 2 + salt * 1.7);
+    const r = radius(t) * (j > lip ? 0.84 : 1) * (1 + 0.14 * late * wave);
+    out.copy(at[j]).addScaledVector(up[j], Math.cos(a) * r * (1 - (o.pinch ?? 0) * late)).addScaledVector(side[j], Math.sin(a) * r).addScaledVector(ahead[j], deep * radius(1) * late * wave);
+  }, true, o.dye && ((ink, u, v) => { const j = Math.round(v * rows); o.dye!(ink, u, when[j], j > lip); }));
 }
 
 /** A drop of clear water lying on a surface, or hanging from it. */
-export function dew(w: Weave, at: Vector3, normal: Vector3, r: number, tint = new Color(1, 1, 1)) {
+export function dew(w: Weave, at: Vector3, normal: Vector3, r: number, tint = new Color(1, 1, 1), detail = 6) {
   const keep = { ...w.ink, colour: w.ink.colour.clone() };
   w.set({ colour: tint, glow: 10, gloss: 1, grain: 0, fuzz: 0, thick: r, layer: 'wax', worn: 0, swell: 0 });
-  w.ball(at.clone().addScaledVector(normal, r * 0.55), r, { detail: 6, axis: normal, long: 0.86 });
+  w.ball(at.clone().addScaledVector(normal, r * 0.55), r, { detail, axis: normal, long: 0.86 });
   w.set(keep);
 }
 
@@ -120,16 +149,6 @@ export function log(w: Weave, spine: Vector3[], radius: number, salt: number, o:
     },
   });
   w.set({ layer, grain, repeat, gloss, colour: bark });
-}
-
-/** What a rising branch rests on: a stone under each end that is off the ground, as tall as it must be. */
-export function rest(w: Weave, spine: Vector3[], radius: number, salt: number) {
-  for (const t of [0.16, 0.84]) {
-    const p = along(spine, t, new Vector3()), under = p.y - 0.9 * radius, tall = Math.max(0.62 * under, 0.6 * radius);
-    if (under < 0.05) continue;
-    w.set({ colour: new Color(0.16, 0.15, 0.13), layer: 'stone', repeat: 0.28, grain: 0.95, gloss: 0.2, thick: 0.2, fuzz: 0 });
-    stone(w, V(p.x, under - 0.9 * tall, p.z), V(Math.max(1.3 * tall, 1.9 * radius), tall, Math.max(1.05 * tall, 1.6 * radius)), salt + t, 22, salt);
-  }
 }
 
 /** Fallen leaves lying about on the floor. */
