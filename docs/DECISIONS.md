@@ -1368,6 +1368,11 @@ Study and figures: `docs/library/fish-behaviour.md`.
   its ball it brushed through its quarry. `aquarium-stream.mjs` and `aquarium-feeding.mjs` judge those two kinds of pair by their bodies,
   because their middles are close on purpose; every limit is as it was.
 - 2026-12-24: every fish keeps a berth of its own when it steers past another. One margin for all spaced a crowd like a lattice.
+- 2026-12-24: a school that leaves goes as it stands, each with its place in it, and stays in order a while after it arrives (`order` in
+  `rites.ts`). Fish that each chose a spot at the new home crossed on the way and never lined up. Rest and food keep the loose shoal.
+- 2026-12-24: the room between two fish depends on the pair (`temperament`): friends stand close, others do not, and 14 discus stop
+  standing like a grid.
+- 2026-12-24: a fish called out of the tank drops its partner on every step of its fade, not once at the call: pairs still formed in between.
 ## Fish under the macro lens
 
 - 2026-12-24: a fish starts where its lips have a third of their height, closed by a parabola (`cast.ts`). The plate's outline ends in
@@ -1420,3 +1425,6 @@ Study and figures: `docs/library/fish-behaviour.md`.
   unseen until the hue changed.
 - 2026-12-24: the floor of galene is a nursery, crowded in the two lit corners and empty in the middle: the dark water under the great bell is what makes it large.
 - 2026-12-24: litter is three ages in three layers and lies in drifts, thick against roots, thin on the run where the current keeps the sand clean.
+- 2026-12-24: a phase whose rate changes is gathered frame by frame, never written as time by the rate: `time * (0.9 + 0.25 * sin(...))` runs wild on a page left open, and `time * (moving ? 1.5 : 1.05)` skips at every change of mind.
+- 2026-12-24: feelers climb what the land counts as ground (logs and stones too), link by link, instead of being kept away from it: the furniture stays where the picture wants it.
+- 2026-12-24: a touch while an animal is still drawn in never opens it first: the pose is the larger of the old and the new flinch until the new one has closed.

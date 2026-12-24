@@ -1,7 +1,7 @@
 // Do the fish pass through one another, or through what the tank is made of? Each tank is swum on the CPU,
 // and ten times a second every body is laid over its neighbours and over the scenery.
 //
-//   node tools/aquarium-contact.mjs [tank,tank|all] [seconds] [--light 0|1|2] [--seed 4821] [--json file] [--lure]
+//   node tools/aquarium-contact.mjs [tank,tank|all] [seconds] [--light 0|1|2] [--seed 4821] [--json file] [--lure] [--leave]
 //
 // A body is the measured outline of its species: sixty points on both flanks, from the snout to the root of the tail.
 //   touch    a point of one flank is inside another body
@@ -10,6 +10,8 @@
 //   leaf     the axis inside a leaf, a stem or a coral that the ground map does not hold
 // All in seconds per fish and minute, with the number of separate meetings.
 // --lure drives one fish through the thick of the largest shoal, as a visitor at the controls would.
+// --leave takes the larger fish out again and again, whenever somebody has business with one: `ghost` is the
+//   longest time in seconds that a fish went on with a partner no longer there. It has to stay near nothing.
 import { writeFileSync } from 'node:fs';
 import { createServer } from 'vite';
 import { Vector3 } from 'three/webgpu';
@@ -85,7 +87,8 @@ try {
       return bodies.get(key);
     };
     const nameOf = (f) => f.specimen?.id ?? f.kind;
-    const v = new Vector3(), meets = new Map(), last = new Map();
+    const v = new Vector3(), meets = new Map(), last = new Map(), haunted = new Map();
+    let ghost = 0;
     const sum = { touch: 0, through: 0, solid: 0, leaf: 0, meetings: 0, crossings: 0 }, who = {};
     let looks = 0, cpu = 0;
     const probe = (a, b) => {
@@ -121,6 +124,18 @@ try {
       const t = performance.now();
       school.update(1 / 30, n, 'high', 1, undefined, [], pilot.active ? pilot : undefined);
       cpu += performance.now() - t;
+      if (args.includes('--leave')) {
+        for (const f of fish) {
+          const o = f.group.visible && f.act >= 9 && f.act <= 11 ? fish[f.mark] : undefined;
+          const alone = o && !o.group.visible;
+          haunted.set(f, alone ? (haunted.get(f) ?? 0) + 1 / 30 : 0);
+          ghost = max(ghost, haunted.get(f));
+        }
+        // Out one second, back four later, at a beat that falls at every point of a cleaning.
+        const beat = i % 217;
+        if (i > 300 && beat === 0) school.stock(Object.fromEntries(Object.entries(people).map(([id, k]) => [id, id === 'cleaner' ? k : 0])));
+        if (i > 300 && beat === 100) school.stock(people);
+      }
       if (i % 3 || i < 90) continue;
       const here = fish.filter((f) => f.group.visible);
       looks += here.length;
@@ -152,6 +167,7 @@ try {
     }
     // Each look stands for a tenth of a second.
     const rate = (x) => +((x / looks) * 60).toFixed(3), count = (x) => +((x / looks) * 600).toFixed(3);
+    if (args.includes('--leave')) console.log(id.padEnd(10), 'ghost', ghost.toFixed(2), 's');
     const row = { id, fish: n, touch: rate(sum.touch), through: rate(sum.through), solid: rate(sum.solid), leaf: rate(sum.leaf),
       meetings: count(sum.meetings), crossings: count(sum.crossings), step: +(cpu / seconds / 60).toFixed(2),
       who: Object.fromEntries(Object.entries(who).sort((a, b) => b[1] - a[1]).slice(0, 7)) };
