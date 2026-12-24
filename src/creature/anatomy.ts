@@ -208,7 +208,7 @@ export function tissueMesh(body: Body, rigged = false): BufferGeometry {
         const around = (j / S) * TAU, o = v * STRIDE;
         if (!p.at || !p.site) body.sample(pi, u, around, s);
         if (p.at) {
-          const k = (i * row + j) * 3, a = (Math.min(i + 1, R) * row + j) * 3, b = (Math.max(i - 1, 0) * row + j) * 3;
+          const k = (i * row + j) * 3, a = (Math.min(i + 1, R) * row + j) * 3, b = (Math.max(p.born && i % p.run! === 1 ? i : i - 1, 0) * row + j) * 3;
           if (ring(i, j, da) < 1e-5) ring(i === 0 ? 1 : i === R ? R - 1 : i, j, da);
           const tx = pos[a] - pos[b], ty = pos[a + 1] - pos[b + 1], tz = pos[a + 2] - pos[b + 2];
           const nx = da[1] * tz - da[2] * ty, ny = da[2] * tx - da[0] * tz, nz = da[0] * ty - da[1] * tx, l = hyp(nx, ny, nz);
@@ -251,6 +251,8 @@ export function tissueMesh(body: Body, rigged = false): BufferGeometry {
     };
     for (let i = 0, shut = point(0); i < R; i++) {
       const next = point(i + 1);
+      // What closes the foot of a stem lies inside the body it is born from.
+      if (p.born && i % p.run! === 0) { shut = next; continue; }
       if (!shut || !next) for (let j = 0; j < S; j++) {
         const a = base + i * row + j, b = a + row;
         if (!shut) { index[w++] = a; index[w++] = a + 1; index[w++] = b; }
@@ -271,7 +273,7 @@ export function tissueMesh(body: Body, rigged = false): BufferGeometry {
  */
 export function skyPast(body: Body, own: number, reach: number): (x: number, y: number, z: number, nx: number, ny: number, nz: number) => number {
   const me = body.parts[own], far = reach * 1.05;
-  const near = body.parts.filter((p, i) => !p.sliver && (i === own ? p.selfRoom : hyp(p.bound.x - me.bound.x, p.bound.y - me.bound.y, p.bound.z - me.bound.z) < p.bound.r + me.bound.r + far));
+  const near = body.parts.filter((p, i) => !p.sliver && !(p.glass && i !== own) && (i === own ? p.selfRoom : hyp(p.bound.x - me.bound.x, p.bound.y - me.bound.y, p.bound.z - me.bound.z) < p.bound.r + me.bound.r + far));
   return (x, y, z, nx, ny, nz) => {
     let shut = 0;
     for (let s = 1; s <= 3; s++) {

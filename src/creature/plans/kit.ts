@@ -2,7 +2,7 @@ import { CatmullRomCurve3, Vector3 } from 'three/webgpu';
 import { unitAt } from '../../genome/hash';
 import { denCode, type Den } from '../../motion/den';
 import { round, skinPart, sweep, type SkinSpec, type Sweep } from '../anatomy';
-import { basis, newSample, type Paint, type Part, type SurfaceSample } from '../parts';
+import { basis, newPaint, newSample, type Paint, type Part, type SurfaceSample } from '../parts';
 import { oklch, type Palette } from '../palette';
 import type { Ring, Zone } from './types';
 
@@ -176,7 +176,8 @@ export function waver(k: number, l: number, much = 1): NonNullable<Stem['path']>
 /** Place and direction (unit) at q along the line of a stem, as `thicket` draws it. */
 export function along(s: Stem, q: number, point: Vector3, tangent: Vector3): void {
   const w = 1 - q, v = s.via, a = s.from, b = s.to;
-  if (v) { point.copy(a).multiplyScalar(w * w).addScaledVector(v, 2 * q * w).addScaledVector(b, q * q); tangent.subVectors(v, a).multiplyScalar(w).addScaledVector(b, q).addScaledVector(v, -q).normalize(); }
+  if (s.n) bow(s, q, point, tangent);
+  else if (v) { point.copy(a).multiplyScalar(w * w).addScaledVector(v, 2 * q * w).addScaledVector(b, q * q); tangent.subVectors(v, a).multiplyScalar(w).addScaledVector(b, q).addScaledVector(v, -q).normalize(); }
   else { point.lerpVectors(a, b, q); tangent.subVectors(b, a).normalize(); }
   s.path?.(q, point, tangent);
 }
@@ -195,8 +196,120 @@ function rings(rows: number, r: (q: number) => number): number[] {
   return Array.from({ length: rows + 1 }, (_, j) => { const s = (j / rows) * sum[N]; while (i < N - 1 && sum[i + 1] < s) i++; return Math.min((i + (s - sum[i]) / (sum[i + 1] - sum[i])) / N, 1); });
 }
 
+/** The line of a stem that is born from a skin: it leaves along the skin's normal, then goes its way. */
+function bow(s: Stem, q: number, point: Vector3, tangent: Vector3): void {
+  const w = 1 - q, { from: a, to: b } = s, n = s.n!, c = s.lift!, vx = s.via?.x ?? (a.x + b.x) / 2, vy = s.via?.y ?? (a.y + b.y) / 2, vz = s.via?.z ?? (a.z + b.z) / 2;
+  const x = a.x + n.x * c, y = a.y + n.y * c, z = a.z + n.z * c, k0 = w * w * w, k1 = 3 * w * w * q, k2 = 3 * w * q * q, k3 = q * q * q, d0 = w * w, d1 = 2 * w * q, d2 = q * q;
+  point.set(a.x * k0 + x * k1 + vx * k2 + b.x * k3, a.y * k0 + y * k1 + vy * k2 + b.y * k3, a.z * k0 + z * k1 + vz * k2 + b.z * k3);
+  tangent.set((x - a.x) * d0 + (vx - x) * d1 + (b.x - vx) * d2, (y - a.y) * d0 + (vy - y) * d1 + (b.y - vy) * d2, (z - a.z) * d0 + (vz - z) * d1 + (b.z - vz) * d2).normalize();
+}
+
+// ---------------------------------------------------------------------------------------
+// Birth: how one part grows out of another
+
+/** A place on the skin of a part, where another part is born. */
+export interface Place { host: Part; u: number; a: number }
+
+/** The place on a part's skin nearest to a point. */
+export function nearest(host: Part, p: Vector3): Place {
+  const q = [0, 0, 0], far = (u: number, a: number) => { host.at!(u, a, q); return (q[0] - p.x) ** 2 + (q[1] - p.y) ** 2 + (q[2] - p.z) ** 2; };
+  let u = 0.5, a = 0, d = Infinity, du = 1 / 48, da = TAU / 16;
+  for (let i = 1; i < 48; i++) for (let j = 0; j < 16; j++) { const e = far(i * du, j * da); if (e < d) { d = e; u = i * du; a = j * da; } }
+  for (let k = 0; k < 7; k++) { const u0 = u, a0 = a; for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) { const v = clamp01(u0 + x * du), b = a0 + y * da, e = far(v, b); if (e < d) { d = e; u = v; a = b; } } du *= 0.55; da *= 0.55; }
+  return { host, u, a };
+}
+
+/**
+ * The skin round a place, as whatever is born there needs it: where a step sideways from the place lands on the
+ * mesh that will be drawn (its flat faces, not the round form behind them, or the foot of a small organ hangs over
+ * a corner), and what the flesh is there. The host is read as it is now, before the animal is turned or set down.
+ */
+function socket({ host, u, a }: Place) {
+  const at = host.at!, site = host.site!, paint = host.paint, sample = host.sample, s = sample(u, a, newSample());
+  const o = new Vector3(s.px, s.py, s.pz), n = new Vector3(s.nx, s.ny, s.nz), T = new Vector3(s.tx, s.ty, s.tz).multiplyScalar(s.lu), A = new Vector3(s.ax, s.ay, s.az).multiplyScalar(s.la);
+  const tt = T.dot(T), aa = A.dot(A), ta = T.dot(A), det = tt * aa - ta * ta || 1e-12, x = [0, 0, 0], here = newSample(), R0 = host.rows, k0 = host.run ? Math.floor(Math.round(u * R0) / host.run) : 0;
+  const low = host.run ? (k0 * host.run + 1) / R0 : 0, high = host.run ? ((k0 + 1) * host.run - 2) / R0 : 1;
+  return {
+    o, n, thick: s.r,
+    /** Where a step along the skin ends, as (u, a). A step longer than a quarter turn stops there: a wide foot clasps a thin host, it does not run round it. */
+    step(ex: number, ey: number, ez: number, to: number[]) {
+      const d1 = ex * T.x + ey * T.y + ez * T.z, d2 = ex * A.x + ey * A.y + ez * A.z, dv = (d1 * aa - d2 * ta) / det, da = (d2 * tt - d1 * ta) / det;
+      to[0] = Math.min(Math.max(u + dv, low), high); to[1] = a + Math.min(Math.max(da, -1.35), 1.35);
+    },
+    skin(v: number, b: number, out: number[]) {
+      const R = host.rows, S = host.sides, rowU = host.rowU;
+      let f = v * R;
+      if (rowU) { let lo = 0, hi = R; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (rowU(m, R) <= v) lo = m; else hi = m; } const e = rowU(lo, R); f = lo + clamp01((v - e) / Math.max(rowU(hi, R) - e, 1e-9)); }
+      const i = Math.min(Math.floor(f), R - 1), y = f - i, g = (((b / TAU) % 1) + 1) % 1 * S, j = Math.floor(g) % S, w = g - Math.floor(g), up = y + w > 1;
+      const u0 = rowU ? rowU(i, R) : i / R, u1 = rowU ? rowU(i + 1, R) : (i + 1) / R, a0 = (j / S) * TAU, a1 = (((j + 1) % S) / S) * TAU;
+      // The two triangles of a square, split as `tissueMesh` splits them.
+      const k00 = up ? 0 : 1 - y - w, k01 = up ? 1 - y : w, k10 = up ? 1 - w : y, k11 = up ? y + w - 1 : 0;
+      out[0] = out[1] = out[2] = 0;
+      const add = (p: number, q: number, k: number) => { if (k > 1e-9) { at(p, q, x); out[0] += x[0] * k; out[1] += x[1] * k; out[2] += x[2] * k; } };
+      add(u0, a0, k00); add(u0, a1, k01); add(u1, a0, k10); add(u1, a1, k11);
+    },
+    site(v: number, b: number, out: SurfaceSample) { site(v, b, out); },
+    /** The pigments and the movement of the host at a place. */
+    flesh(v: number, b: number): Paint { const p = newPaint(); if (paint) { sample(v, b, here); paint(v, b, here, p); } return p; },
+  };
+}
+type Socket = ReturnType<typeof socket>;
+const PIGMENT = ['mark', 'deep', 'pale', 'tip', 'thin', 'shell', 'hollow', 'glow'] as const;
+
+/** The flesh of the host passes into the part's own: `k` is the host's share. It also moves as the host does there. */
+function inherit(host: Paint, k: number, p: Paint): void {
+  for (const key of PIGMENT) p[key] = lerp(p[key], host[key], k);
+  if (Math.hypot(host.fx, host.fy, host.fz) * k > Math.hypot(p.fx, p.fy, p.fz) * (1 - k)) p.phase = host.phase;
+  p.fx = lerp(p.fx, host.fx, k); p.fy = lerp(p.fy, host.fy, k); p.fz = lerp(p.fz, host.fz, k);
+}
+
+/**
+ * What one line of a fillet hangs on, from the neck down to the skin: the point of the neck ring (L), the point of
+ * the skin straight below it (C), the outer edge of the foot (S), the place of S on the host, and the flesh there.
+ */
+interface Rib { L: number[]; C: number[]; S: number[]; at: number[]; core: SurfaceSample; flesh?: Paint }
+function rib(at: Socket, L: number[], K: number[], flare: number): Rib {
+  const { n } = at, C = [0, 0, 0], S = [0, 0, 0], place = [0, 0], core = newSample();
+  let x = L[0] - K[0], y = L[1] - K[1], z = L[2] - K[2];
+  const d = x * n.x + y * n.y + z * n.z; x -= n.x * d; y -= n.y * d; z -= n.z * d;
+  const l = Math.hypot(x, y, z) || 1e-9, m = (l + flare) / l;
+  at.step(x, y, z, place); at.skin(place[0], place[1], C);
+  at.step(x * m, y * m, z * m, place); at.skin(place[0], place[1], S);
+  // The outermost ring goes a hair under the skin: it must never show an edge of its own.
+  S[0] -= n.x * 0.05 * flare; S[1] -= n.y * 0.05 * flare; S[2] -= n.z * 0.05 * flare;
+  at.site(place[0], place[1], core);
+  return { L: [L[0], L[1], L[2]], C, S, at: place, core };
+}
+/** A point of a rib, `s` of the way up: the curve leaves along the skin and arrives along the neck, so neither end shows an edge. */
+function onRib({ L, C, S }: Rib, s: number, out: number[]): void {
+  const w = 1 - s;
+  for (let j = 0; j < 3; j++) out[j] = S[j] * w * w + 2 * w * s * C[j] + s * s * L[j];
+}
+/** The ribs of a foot, worked out once for every column of the mesh: every ring of the fillet asks for the same ones. */
+function ribs(make: (k: number, a: number) => Rib, sides: () => number) {
+  const kept = new Map<number, Rib>();
+  return (k: number, a: number): Rib => {
+    const j = (a / TAU) * sides(), i = Math.round(j);
+    if (Math.abs(j - i) > 1e-6) return make(k, a);
+    const key = k * 4096 + i; let q = kept.get(key);
+    if (!q) kept.set(key, (q = make(k, a)));
+    return q;
+  };
+}
+
+/** Stem born at a place of a skin, going to `to` by way of `via`. */
+export const born = (on: Place, r: number, to: (o: Vector3, n: Vector3) => [via: Vector3, to: Vector3], rest: Partial<Stem> = {}): Stem => {
+  const { p, n } = spot(on.host, on.u, on.a), [via, end] = to(p, n);
+  return { from: p, via, to: end, r, on, ...rest };
+};
+
 /** One stem of a thicket: a bent line from its root to its tip. */
-export interface Stem { from: Vector3; via?: Vector3; to: Vector3; r: number; g?: number; phase?: number; dorsal?: Vector3; /** A line of its own instead of the plain bow. */ path?(q: number, point: Vector3, tangent: Vector3): void }
+export interface Stem {
+  /** The skin it grows from. Its root is then that place, it leaves along the normal there, and its first rings are the fillet. */
+  on?: Place;
+  /** Set for a stem with `on`: the normal at its root, and how far it keeps to it. */
+  n?: Vector3; lift?: number;
+  from: Vector3; via?: Vector3; to: Vector3; r: number; g?: number; phase?: number; dorsal?: Vector3; /** A line of its own instead of the plain bow. */ path?(q: number, point: Vector3, tangent: Vector3): void }
 
 /**
  * Many small stems (spines, bristles, polyps, scales) in one part. Each is a run of rings that
@@ -220,44 +333,90 @@ export function thicket(stems: Stem[], o: {
    * 0 cuts it flat, as a sucker or a worn tile is; below 0 it is the bottom of an open mouth.
    */
   tip?: number;
+  /** Outlines that turn back on themselves (a cup with a pouch): place along the stem and radius (as `r`), for t = 0..1 over the rows. `r` and `spread` are not asked. */
+  profile?(t: number, k: number, out: number[]): void;
+  /** How far a point is pushed along the stem, in radii of the stem: a slanted mouth, a lip that waves. */
+  shift?(q: number, a: number, k: number): number;
+  /** For stems born from a skin: rings of the fillet (default 3), its width and height in radii of the neck, and the share of the stem over which the host's colour fades. */
+  foot?: { rings?: number; flare?: number; rise?: number; blend?: number };
 }): Part {
-  const m = o.rows + 3, R = stems.length * m - 1, dome = o.tip ?? 0.7, F: number[] = [], run: number[] = [], [ox, oy] = o.oval ?? [1, 1], balls: number[] = [];
+  const B = stems.some((s) => s.on) ? o.foot?.rings ?? 3 : 0, flare = o.foot?.flare ?? 0.9, rise = o.foot?.rise ?? 1.3, blend = o.foot?.blend ?? 0.3, sockets = stems.map((s) => s.on && socket(s.on));
+  const m = o.rows + 3 + B, neck = B + 1, R = stems.length * m - 1, dome = o.tip ?? 0.7, F: number[] = [], Q: number[] = [], run: number[] = [], share: number[] = [], [ox, oy] = o.oval ?? [1, 1], balls: number[] = [], z = [0, 0];
   const p = new Vector3(), t = new Vector3(), y = new Vector3();
-  const seat = o.spread || o.rows < 4 ? undefined : rings(o.rows, (q) => o.r(q, 0));
-  const place = (j: number) => { const q = clamp01((j - 1) / o.rows); return o.spread ? o.spread(q) : seat ? seat[Math.round(q * o.rows)] : q; };
+  const seat = o.spread || o.profile || o.rows < 4 ? undefined : rings(o.rows, (q) => o.r(q, 0));
+  const place = (j: number) => { const q = clamp01((j - 1) / o.rows); return o.profile ? q : o.spread ? o.spread(q) : seat ? seat[Math.round(q * o.rows)] : q; };
   stems.forEach((s, k) => {
-    let far = 0;
-    const via = s.via ?? s.from.clone().lerp(s.to, 0.5), x = s.dorsal ? s.dorsal.clone() : basis(t.subVectors(via, s.from).normalize())[0].clone();
-    for (let j = 0; j < m; j++) {
-      const q = place(j), w = 1 - q;
-      p.copy(s.from).multiplyScalar(w * w).addScaledVector(via, 2 * q * w).addScaledVector(s.to, q * q);
-      t.subVectors(via, s.from).multiplyScalar(w).addScaledVector(s.to, q).addScaledVector(via, -q).normalize();
-      s.path?.(q, p, t);
-      if (j === m - 1) p.addScaledVector(t, dome * s.r * o.r(q, k));
-      x.addScaledVector(t, -x.dot(t)).normalize(); y.crossVectors(t, x);
-      if (j > 0) far += Math.hypot(p.x - F[F.length - 10], p.y - F[F.length - 9], p.z - F[F.length - 8]);
-      run.push(far);
-      F.push(p.x, p.y, p.z, x.x, x.y, x.z, y.x, y.y, y.z, j === 0 || j === m - 1 ? 0 : s.r * o.r(q, k));
-      if (o.solid && j > 1 && j % 2 === 0 && j < m - 1) balls.push(p.x, p.y, p.z, s.r * o.r(q, k));
+    let far = 0, q0 = 0;
+    const via = s.via ?? s.from.clone().lerp(s.to, 0.5), root = sockets[k];
+    const girth = (q: number) => { if (o.profile) { o.profile(q, k, z); return z[1]; } return o.r(q, k); };
+    if (root) {
+      // The neck stands on its fillet: the stem proper begins there.
+      const high = rise * s.r * girth(0), reach = s.from.distanceTo(s.to);
+      s.from = root.o.clone(); s.n = root.n; s.lift = s.lift ?? Math.max(0.34 * via.distanceTo(root.o), Math.min(high, reach * 0.4));
+      do { q0 += 0.01; along(s, q0, p, t); } while (q0 < 0.4 && p.distanceTo(root.o) < high);
     }
+    const x = s.dorsal ? s.dorsal.clone() : basis(root ? root.n : t.subVectors(via, s.from).normalize())[0].clone();
+    for (let i = 0; i < m; i++) {
+      const j = Math.max(i - B, 0), q = place(j), w = 1 - q, foot = i <= B;
+      if (root) { let l = q; if (o.profile) { o.profile(q, k, z); l = z[0]; } along(s, i === 0 ? 0 : q0 + (1 - q0) * l, p, t); if (i === 0) p.addScaledVector(root.n, -0.2 * s.r * girth(0)); }
+      else {
+        let l = q, v = w; if (o.profile) { o.profile(q, k, z); l = z[0]; v = 1 - l; }
+        p.copy(s.from).multiplyScalar(v * v).addScaledVector(via, 2 * l * v).addScaledVector(s.to, l * l);
+        t.subVectors(via, s.from).multiplyScalar(v).addScaledVector(s.to, l).addScaledVector(via, -l).normalize();
+        s.path?.(l, p, t);
+      }
+      if (i === m - 1) p.addScaledVector(t, dome * s.r * girth(q));
+      x.addScaledVector(t, -x.dot(t)).normalize(); y.crossVectors(t, x);
+      Q.push(q);
+      if (i > 0) far += Math.hypot(p.x - F[F.length - 10], p.y - F[F.length - 9], p.z - F[F.length - 8]);
+      run.push(far);
+      // The rings of the fillet are drawn from the neck and the skin (`at`); a stem without a skin has none.
+      F.push(p.x, p.y, p.z, x.x, x.y, x.z, y.x, y.y, y.z, (foot && !(root && i > 0)) || i === m - 1 ? 0 : s.r * girth(q));
+      if (o.solid && j > 1 && j % 2 === 0 && i < m - 1) balls.push(p.x, p.y, p.z, s.r * girth(q));
+    }
+    const first = run.length - m, end = run[first + m - 1] || 1, reach = blend * end + run[first + neck];
+    for (let i = 0; i < m; i++) share.push(root ? 1 - ease(0, reach, i <= B ? run[first + neck] * (Math.max(i - 1, 0) / Math.max(B, 1)) ** 2 : run[first + i]) : 0);
   });
   const row = (u: number) => Math.min(Math.max(Math.round(u * R), 0), R);
   const len = stems.map((s) => s.from.distanceTo(s.to)), side = stems.map((s) => basis(t.subVectors(s.to, s.from).normalize())[0].clone());
-  const part = skinPart({
+  /** A point of ring `i`, that of the stem proper. */
+  const ring = (i: number, k: number, a: number, out: number[]) => {
+    const f = i * 10, w = F[f + 9] * (o.form && F[f + 9] > 0 ? o.form(Q[i], a, k) : 1), c = Math.cos(a) * w * ox, s = Math.sin(a) * w * oy;
+    for (let j = 0; j < 3; j++) out[j] = F[f + j] + F[f + 3 + j] * c + F[f + 6 + j] * s;
+    if (o.shift && F[f + 9] > 0) { const h = o.shift(Q[i], a, k) * stems[k].r, [x0, x1, x2, y0, y1, y2] = [F[f + 3], F[f + 4], F[f + 5], F[f + 6], F[f + 7], F[f + 8]]; out[0] += (x1 * y2 - x2 * y1) * h; out[1] += (x2 * y0 - x0 * y2) * h; out[2] += (x0 * y1 - x1 * y0) * h; }
+  };
+  const L = [0, 0, 0], K = [0, 0, 0], roots: Paint[] = [];
+  const foot = ribs((k, a) => {
+    const i = k * m + neck, f = i * 10;
+    ring(i, k, a, L); K[0] = F[f]; K[1] = F[f + 1]; K[2] = F[f + 2];
+    // No root is a circle drawn with a compass.
+    return rib(sockets[k]!, L, K, F[f + 9] * flare * (1 + 0.2 * Math.sin(2 * a + k * 1.7) + 0.12 * Math.sin(3 * a + k)));
+  }, () => part.sides);
+  const part: Part = skinPart({
     rows: R, sides: o.sides, balls, g: stems[0]?.g === undefined ? undefined : (u) => stems[Math.floor(row(u) / m)].g!,
     at: (u, a, out) => {
-      const i = row(u), k = Math.floor(i / m), f = i * 10, w = F[f + 9] * (o.form && F[f + 9] > 0 ? o.form(place(i % m), a, k) : 1), c = Math.cos(a) * w * ox, s = Math.sin(a) * w * oy;
-      for (let j = 0; j < 3; j++) out[j] = F[f + j] + F[f + 3 + j] * c + F[f + 6 + j] * s;
+      const i = row(u), k = Math.floor(i / m), j = i % m;
+      if (j > 0 && j <= B && sockets[k]) onRib(foot(k, a), (j - 1) / B, out); else ring(i, k, a, out);
     },
-    core: (u, _a, out) => { const f = row(u) * 10; out[0] = F[f]; out[1] = F[f + 1]; out[2] = F[f + 2]; },
-    thick: (u) => stems[Math.floor(row(u) / m)].r,
+    core: (u, a, out) => {
+      const i = row(u), f = i * 10, k = Math.floor(i / m), j = i % m;
+      out[0] = F[f]; out[1] = F[f + 1]; out[2] = F[f + 2];
+      // The fillet draws towards the middle of the host, as the skin it lies on does.
+      if (j > 0 && j <= B && sockets[k]) { const there = foot(k, a).core, s = (j - 1) / B; out[0] = lerp(there.cx, out[0], s); out[1] = lerp(there.cy, out[1], s); out[2] = lerp(there.cz, out[2], s); }
+    },
+    thick: (u) => { const i = row(u), k = Math.floor(i / m); return share[i] ? lerp(stems[k].r, sockets[k]!.thick, share[i]) : stems[k].r; },
     paint: (u, a, _s, out) => {
-      const i = row(u), k = Math.floor(i / m), q = place(i % m);
+      const i = row(u), k = Math.floor(i / m), q = Q[i];
       if (o.sway) { const n = side[k], h = o.sway * len[k] * q * q; out.fx = n.x * h; out.fy = n.y * h; out.fz = n.z * h; out.phase = stems[k].phase ?? k * 2.4; }
       o.paint?.(q, a, k, out);
+      if (share[i] > 0.002) {
+        const at = sockets[k]!, on = stems[k].on!, r = i % m > B ? undefined : foot(k, a);
+        inherit(r ? (r.flesh ??= at.flesh(r.at[0], r.at[1])) : (roots[k] ??= at.flesh(on.u, on.a)), share[i], out);
+      }
     },
   });
   RUNS.add(part);
+  part.run = m; part.born = B > 0;
   part.hold = (u, out) => { const i = row(u), s = stems[Math.floor(i / m)].from; out[0] = s.x; out[1] = s.y; out[2] = s.z; out[3] = run[i]; out[4] = Math.floor(i / m); };
   return part;
 }
@@ -297,6 +456,32 @@ export function slivers(hairs: Hair[], o: { w: number; across(hair: Hair, out: V
 }
 /** Parts whose rows are stations of many stems: their number is not a matter of taste. */
 const RUNS = new WeakSet<Part>();
+
+/**
+ * A finished part (a turned bell, a limb) born from the skin of another: its first ring, at `from`, becomes the neck
+ * of a fillet. `u` of the result runs over the fillet first: places on it are not those of the part it was.
+ */
+export function grafted(part: Part, on: Place, o: { rings?: number; flare?: number; blend?: number; from?: number } = {}): Part {
+  const B = o.rings ?? 4, from = o.from ?? 0, blend = o.blend ?? 0.25, c = 0.04, root = socket(on), { at, site, sample, paint, rowU, rows } = part;
+  const own = (u: number) => from + (1 - from) * clamp01((u - c) / (1 - c)), L = [0, 0, 0], K = [0, 0, 0], s0 = newSample();
+  let flesh: Paint | undefined;
+  let neck = 0;
+  for (let j = 0; j < 8; j++) { at!(from, (j / 8) * TAU, L); site!(from, 0, s0); neck += Math.hypot(L[0] - s0.cx, L[1] - s0.cy, L[2] - s0.cz) / 8; }
+  const foot = ribs((_k, a) => { at!(from, a, L); site!(from, a, s0); K[0] = s0.cx; K[1] = s0.cy; K[2] = s0.cz; return rib(root, L, K, neck * (o.flare ?? 0.9) * (1 + 0.14 * Math.sin(2 * a + 1))); }, () => part.sides);
+  const share = (u: number) => 1 - ease(0, c + blend, u < c ? c * (u / c) ** 2 : u);
+  part.rows = rows + B;
+  part.rowU = (i, R) => (i < B ? (c * i) / B : c + (1 - c) * (((rowU ? rowU(i - B, R - B) : (i - B) / (R - B)))));
+  part.at = (u, a, out) => { if (u < c) onRib(foot(0, a), u / c, out); else at!(own(u), a, out); };
+  part.site = (u, a, s) => {
+    site!(own(u), a, s);
+    const k = share(u); if (k < 0.002) return;
+    if (u < c) { const there = foot(0, a).core, w = 1 - u / c; s.cx = lerp(s.cx, there.cx, w); s.cy = lerp(s.cy, there.cy, w); s.cz = lerp(s.cz, there.cz, w); }
+    s.r = lerp(s.r, root.thick, k);
+  };
+  part.sample = (u, a, s) => { sample(own(u), a, s); part.at!(u, a, L); s.px = L[0]; s.py = L[1]; s.pz = L[2]; return s; };
+  part.paint = (u, a, s, p) => { paint?.(own(u), a, s, p); const k = share(u); if (k < 0.002) return; const r = u < c ? foot(0, a) : undefined; inherit(r ? (r.flesh ??= root.flesh(r.at[0], r.at[1])) : (flesh ??= root.flesh(on.u, on.a)), k, p); };
+  return part;
+}
 
 /** Fewer rows and sides for animals that stand small in the picture. What is round enough to show corners (a bead has 8 sides or more) keeps 8. */
 export function coarse(parts: Part[], k: number): void {
@@ -411,10 +596,10 @@ export function housed(parts: Part[]): void {
 }
 
 /** Long threads with waves that travel down them: tentacles that trail in the water. */
-export function trails(stems: Stem[], o: { rows?: number; sides?: number; oval?: [number, number]; waves?: number; swing?: number; r?(q: number, k: number): number; paint(q: number, a: number, k: number, p: Paint): void }): Part {
+export function trails(stems: Stem[], o: { foot?: { rings?: number; flare?: number; rise?: number; blend?: number }; tip?: number; rows?: number; sides?: number; oval?: [number, number]; waves?: number; swing?: number; r?(q: number, k: number): number; paint(q: number, a: number, k: number, p: Paint): void }): Part {
   const side = stems.map((s, k) => { const [x, y] = basis(new Vector3().subVectors(s.to, s.from).normalize()); return x.clone().multiplyScalar(Math.cos(k * 2.4)).addScaledVector(y, Math.sin(k * 2.4)).multiplyScalar((o.swing ?? 0.05) * s.from.distanceTo(s.to)); });
   return thicket(stems, {
-    rows: o.rows ?? 22, sides: o.sides ?? 5, oval: o.oval, r: o.r ?? ((q) => 1.15 - 0.85 * q),
+    foot: o.foot, tip: o.tip, rows: o.rows ?? 22, sides: o.sides ?? 5, oval: o.oval, r: o.r ?? ((q) => 1.15 - 0.85 * q),
     paint: (q, a, k, p) => { const w = q ** 0.8; p.fx = side[k].x * w; p.fy = side[k].y * w; p.fz = side[k].z * w; p.phase = (stems[k].phase ?? k * 1.7) - q * (o.waves ?? 1.3) * TAU; o.paint(q, a, k, p); },
   });
 }

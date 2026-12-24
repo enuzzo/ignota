@@ -79,7 +79,7 @@ function sheet(data: Uint8Array<ArrayBuffer>, n: number): DataArrayTexture {
 const empty = sheet(new Uint8Array(8 * 4).fill(128).map((v, i) => (i % 4 === 3 ? 0 : v)), 1);
 const skins = texture(empty as unknown as Texture) as N;
 
-const own = {
+export const own = {
   layer: uniform(0), hardLayer: uniform(0), scale: uniform(0.7), hardScale: uniform(0.7),
   relief: uniform(1), hardRelief: uniform(1), stain: uniform(0.5), print: uniform(0.6), clear: uniform(0), nacre: uniform(0),
   rate: uniform(0.9), turns: uniform(2), suture: uniform(new Vector3()), canals: uniform(new Vector4()),
