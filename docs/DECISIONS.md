@@ -1234,6 +1234,9 @@ archive checksum. Any scan failure or finding stops the deployment.
   broad plates stand closer than they are long (the swimmerets of an isopod) the lag is 9%: a longer one drove each through the next.
 - 2026-12-24: the lobes of a radiodont carry one travelling wave, with the lag along each lobe as well (Usami et al. 2003 swam
   a model of Anomalocaris with such a wave). The hind edge of every lobe lies under the front edge of the next, on both sides alike.
+- 2026-12-24: a rolled trunk turns the legs of its two ends against each other, so every leg swings back by as much as its plate has turned.
+  Found by the check over 60 s: in 96 of 200 animals two legs met by more than 1% of the body, mostly just after a touch.
+  Samples shorter than 20 s end before the touch and do not see it.
 - 2026-12-24: the plates are rigid and slide. Only the soft body under them bends, and hardly at all backwards, where hind edges would meet.
 - 2026-12-24: the cirri of a goose barnacle are curls (way 2): each lies on a circle, one row of the array says how far it is rolled, and its
   hairs turn with the place they stand on. They uncurl slowly and snap shut (Crisp and Southward 1961); Lepas holds them open, Pollicipes beats.

@@ -89,6 +89,7 @@ export function crust(o: CrustSpec): Rigging {
   const joints = o.trunk.hinges.length, late = new Trail(joints, 0.13), veered = new Trail(joints, 0.1);
   let stride = o.seed * 7, row = o.seed * 3, eager = 0.4;
   let b: Bones | null = null;
+  const aside = new Vector3(), middle = o.walkers.reduce((n, w) => Math.max(n, w.row), 0) / 2;
   return {
     way: 1, rows: o.count * 3, eyeBone: o.eyeBone,
     pose({ time: t, dt, effort, turn, touched }: Drive, out) {
@@ -100,8 +101,8 @@ export function crust(o: CrustSpec): Rigging {
       row += dt * (0.42 + 0.75 * go);
       late.step(turn, dt); veered.step(sin(row * PI + 0.6) * go, dt);
 
-      const roll = ((o.tri ? 1.5 : 0.85) * balled) / joints, tide = 0.45 * wander(t * 0.4, o.seed);
-      const steer = (i: number) => min(max(-late.at(i) * 0.5, -0.45), 0.45) / joints;
+      const roll = ((o.tri ? 0.9 : 0.85) * balled) / joints, tide = 0.45 * wander(t * 0.4, o.seed);
+      const steer = (i: number) => min(max(-late.at(i) * 0.4, -0.35), 0.35) / joints;
       // Bent under it may go a long way, bent back hardly at all: the hind edges would meet the next plates.
       const bow = (i: number) => { const x = 0.02 * go * sin(row * TAU * 0.5 - i * 0.55) + 0.008 * tide + 0.01 * veered.at(i); return (x > -0.006 ? x : -0.006 + 0.012 * tanh((x + 0.006) / 0.012)) + roll; };
       bendTrunk(b, o.trunk, bow, steer);
@@ -110,15 +111,17 @@ export function crust(o: CrustSpec): Rigging {
       for (const w of o.walkers) {
         // The hindmost beats first. An isopod treads left and right in turn, a trilobite rows with both.
         const x = stride + w.row * o.lag + (o.tri || w.z > 0 ? 0 : 0.5), s = beat(x, power), r = recovery(x, power);
-        const own = 1 + 0.22 * wander(t * 0.5, w.row * 1.7 + w.z), wide = w.swing * open * (o.tri ? mix(0.55, 1, min(go, 1)) : mix(1, 0.6, min(go, 1))) * own / 1.22;
+        const own = 1 + 0.15 * wander(t * 0.5, w.row * 0.3 + w.z), wide = w.swing * open * (o.tri ? mix(0.5, 0.88, min(go, 1)) : mix(1, 0.6, min(go, 1))) * own / 1.22;
         // Under way an isopod trails its legs; at rest they hang and grope.
         const trail = o.tri ? 0 : 0.2 * min(go, 1.2);
-        const yaw = wide * s + trail, press = o.tri ? 0.34 : 0.26;
+        const yaw = wide * s + trail, press = 0.26;
         const lift = w.ceiling - 0.05 - press * (1 - r) * own * mix(0.5, 1, open) - 0.12 * balled;
         // On the way back the knees draw in, on the stroke they straighten.
-        const fold = (o.tri ? 0.5 : 0.42) * r * open + 0.75 * balled + 0.08 * (1 + wander(t * 0.7, w.row + w.z * 3));
+        const fold = (o.tri ? 0.2 : 0.42) * r * open + (o.tri ? 0.1 : 0.75) * balled + 0.08 * (1 + wander(t * 0.7, w.row * 0.3 + w.z * 3));
+        // Rolled up, the plates turn the legs of the two ends against each other: each swings back by as much. The planes of
+        // a trilobite's legs meet under the belly, so it hardly folds them.
         const [root, knee, shin, claw] = w.bones;
-        b.turn(root, w.plate, w.at[0], w.up, w.z * yaw).also(root, w.at[0], w.across, lift);
+        b.turn(root, w.plate, w.at[0], w.up, w.z * yaw).also(root, w.at[0], w.across, lift).also(root, w.at[0], aside.crossVectors(w.across, w.up).multiplyScalar(w.z), roll * (middle - w.row));
         b.turn(knee, root, w.at[1], w.across, -0.3 * fold);
         b.turn(shin, knee, w.at[2], w.across, 0.12 * (1 - r) * open - 0.9 * fold);
         if (claw !== undefined) b.turn(claw, shin, w.at[3], w.across, 0.1 * (1 - r) - 0.55 * fold);
@@ -171,16 +174,16 @@ export function radiodontRig(o: RadiodontSpec): Rigging {
       phase += dt * TAU * (0.24 + 0.34 * go);
       late.step(turn, dt);
       const lag = LOBE_LAG, amp = 0.25 + 0.15 * min(go, 1.2);
-      bendTrunk(b, o.trunk, (i) => 0.022 * mix(0.4, 1, i / joints) * go * sin(phase - i * lag - 0.9) + (0.25 * shock) / joints, (i) => min(max(-late.at(i) * 0.9, -0.7), 0.7) / joints);
+      bendTrunk(b, o.trunk, (i) => 0.022 * mix(0.4, 1, i / joints) * min(go, 1) * sin(phase - i * lag - 0.9) + (0.25 * shock) / joints, (i) => min(max(-late.at(i) * 0.5, -0.28), 0.28) / joints);
       for (const f of o.lobes) {
         // The side on the inside of a turn rows less.
-        const a = amp * (1 + min(max(f.z * turn * 0.5, -0.45), 0.25)) * (1 - 0.6 * shock), x = phase - f.row * lag;
+        const a = min(amp * (1 + min(max(f.z * turn * 0.5, -0.45), 0.25)), 0.31) * (1 - 0.6 * shock), x = phase - f.row * lag;
         const up1 = a * swell(x), x2 = x - 0.75, up2 = a * swell(x2);
         // The lobe lies along the wave: its hind edge is where the next lobe will be, and trails behind the water on the way up.
         const slope = -cos(x - 0.4) * a * lag * f.steep, rise = max(0, cos(x - 0.3)), yields = 0.15 * rise * min(a / 0.4, 1);
         const twist = atan(slope) - yields;
         b.turn(f.bones[0], f.body, f.at[0], f.back, -f.z * (0.62 * up1 + 0.05 - 0.35 * shock)).also(f.bones[0], f.at[0], f.out[0], f.z * 0.35 * twist);
-        b.turn(f.bones[1], f.bones[0], f.at[1], f.back, -f.z * (0.95 * up2 - 0.3 * up1)).also(f.bones[1], f.at[1], f.out[1], f.z * 0.65 * twist);
+        b.turn(f.bones[1], f.bones[0], f.at[1], f.back, -f.z * (0.82 * up2 - 0.26 * up1)).also(f.bones[1], f.at[1], f.out[1], f.z * 0.65 * twist);
       }
       for (const a of o.arms) {
         // One gropes while the other waits, and now and then an arm closes at once and opens slowly.
@@ -228,7 +231,7 @@ export function cirriRig(all: Netter[]): Rigging {
           // Wiped at the mouth in turn, the short pairs more often.
           const wipe = open * max(0, sin(t * 0.8 + a.k * 3 + j * 2.1)) ** 12 * mix(0.08, 0.45, far);
           const water = wander(t * 0.7 - 0.25 * j, a.k);
-          out[o] = mix(0.8 + 0.12 * water, 4.2, ease(0.25, 1, shut)) + wipe;
+          out[o] = mix(mix(0.48, 0.8, min(1, 2 * far)) + 0.12 * water, 4.2, ease(0.25, 1, shut)) + wipe;
           out[o + 1] = mix(a.kept?.[j] ?? 0, 1, ease(0, 0.7, shut));
           out[o + 2] = open * 0.07 * wander(t * 0.55, a.k + 7);
           out[o + 3] = open * (0.04 * water + 0.1 * sin(TAU * 0.16 * t - 0.35 * j + a.k)) - 0.1 * shut;
