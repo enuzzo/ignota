@@ -7,12 +7,13 @@
  *                         [--seeds=1,2,3] [--rest] [--top=40] [--save=rows.jsonl] [--parts]
  *
  * A shell is joined where one end of it, a whole ring of its skin, lies on or inside the skin of another shell; the
- * ring may stand off by a twelfth of its own width; or where one of its sides lies in that skin for half its length (a
+ * ring may stand off by a twelfth of its own width (and an edge of it by half a pixel, while the other half is in the
+ * flesh); or where one of its sides lies in that skin for half its length (a
  * comb along a flank, a veil along its hem). A touch of tips or a crossing of two threads does not count. What
  * hangs together with the largest skin is the animal; the rest is reported with the width of the gap in the pixels of
  * a phone that shows the whole animal (390 x 844), widest first. The same is asked again while it swims and after a
  * touch: the behaviour that drives the page drives it here, and the points move by the very nodes of the shader
- * (tools/tsl-cpu.mjs). --parts also names the joins that hold but are thinner than a pixel there; --save writes each specimen as it is done.
+ * (tools/tsl-cpu.mjs). --parts also names the parts that hold by less than a pixel there and are much wider than that; --save writes each specimen as it is done.
  *
  * What is apart in nature stands in APART, with the reason. Exit code 1 when something floats.
  */
@@ -35,6 +36,8 @@ const RANGES = [[1000003, 17], [2000000011, 977], [2020000011, 977], [1000004821
 const MOMENTS = args.includes('--rest') ? [] : [2.4, 4.7, 6.15, 6.6, 7.6], TOUCH = 6;
 /** How far a ring may stand off the skin, in shares of its width; and how far of the animal's length whatever its width. */
 const EASE = 1 / 12, HAIR = 0.0004;
+/** An edge of a foot may lift by this much of a pixel while the other half of it sits in the flesh; so may the root of a hair, which has no other half. */
+const LIFT = 0.5;
 
 async function lead() {
   const rows = [], self = fileURLToPath(import.meta.url), errors = [], save = flag('save');
@@ -170,7 +173,7 @@ function look(creature, genome, plan, move, { Behaviour, Vector3 }) {
   const P = (a, i, out) => { out[0] = a[i * 3]; out[1] = a[i * 3 + 1]; out[2] = a[i * 3 + 2]; };
   for (let i = 0; i < index.length; i += 3) if (shellOf[index[i]] >= 0) all[shellOf[index[i]]].area += area(rest, index[i], index[i + 1], index[i + 2]);
 
-  const joints = new Joints(index, shellOf, size), tests = { shells: all.length, organs: 0 };
+  const joints = new Joints(index, shellOf, size, LIFT / px), tests = { shells: all.length, organs: 0 };
   const loose = new Map(), thin = new Map();
   const kinds = plan ? (plan.tissue ? 'tissue' : plan.family === 'pisces' ? 'fish' : plan.family === 'curler' ? 'curler' : 'body') : undefined;
   const report = (key, part, share, gap, of, when, n = 1, ring) => {
@@ -255,7 +258,9 @@ function look(creature, genome, plan, move, { Behaviour, Vector3 }) {
   const stands = check(rest, 'at rest');
   for (const c of coats) organs(c, flat(c.geometry, 'iRoot'), stands, 'at rest');
   if (frill) hems(flat(frill.geometry, 'position'), 'at rest');
-  for (const s of all) if (s.neck !== undefined && s.neck * px < 1) { const t = thin.get(s.part); if (!t || s.neck * px < t.px) thin.set(s.part, { part: label(s.part), px: s.neck * px }); }
+  // A hair is as thin as its root; what looks loose is a part much wider than what holds it.
+  const widest = (s) => s.rings.reduce((m, r) => (r.sliver ? m : Math.max(m, joints.width(rest, r))), 0);
+  for (const s of all) if (s.neck !== undefined && s.neck * px < 1 && widest(s) > 2.5 * s.neck) { const t = thin.get(s.part); if (!t || s.neck * px < t.px) thin.set(s.part, { part: label(s.part), px: s.neck * px }); }
 
   if (kinds && MOMENTS.length) {
     let seed = genome.seeds[0]; const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -304,7 +309,7 @@ function wide(p, { from, n }) {
 
 /** Distances to the skin of a specimen as it stands at one moment, by a grid of its triangles. */
 class Joints {
-  constructor(index, shellOf, size) { this.index = index; this.shellOf = shellOf; this.size = size; this.stamp = new Int32Array(index.length / 3); this.turn = 0; this.found = new Map(); }
+  constructor(index, shellOf, size, lift) { this.lift = lift; this.index = index; this.shellOf = shellOf; this.size = size; this.stamp = new Int32Array(index.length / 3); this.turn = 0; this.found = new Map(); }
 
   set(p) {
     const { index, shellOf } = this, T = index.length / 3; this.p = p;
@@ -386,17 +391,19 @@ class Joints {
   /** Is a whole ring on or inside other shells (or one of them)? Which, and how wide is it there. */
   seated(p, r, own, only = -1) {
     const w = this.width(p, r), tol = w * EASE + HAIR * this.size, on = new Set(), points = r.sliver ? [r.from, r.from + 1, r.from + 2] : spread(r);
-    let held = 0;
+    let held = 0, lifted = 0;
     // What lies in one shell lies in the box round it.
     if (only >= 0) { const b = this.box(only); for (const i of points) for (let k = 0; k < 3; k++) if (p[i * 3 + k] < b[k] - tol || p[i * 3 + k] > b[k + 3] + tol) return null; }
     for (const i of points) {
       const x = p[i * 3], y = p[i * 3 + 1], z = p[i * 3 + 2], skin = this.around(x, y, z, tol, own, only), had = skin.size;
       for (const s of skin.keys()) on.add(s);
       const deep = had && i !== points[0] ? [] : this.within(x, y, z, own, only); for (const s of deep) on.add(s);
-      if (had || deep.length) held++; else if (!r.sliver) return null;
+      if (had || deep.length) held++;
+      else if (!r.sliver) { if (++lifted * 2 > points.length || !this.around(x, y, z, Math.max(tol, this.lift), own, only).size) return null; }
+      else { const close = this.around(x, y, z, Math.max(tol, this.lift), own, only); if (close.size) { held++; for (const s of close.keys()) on.add(s); } }
     }
     // A hair is one long triangle: its root is one side of it, or one corner.
-    return held >= (r.sliver ? 1 : points.length) ? { on, wide: w } : null;
+    return r.sliver && !held ? null : { on, wide: w };
   }
 
   /** Does one side of a shell, a line from end to end, lie on or in other shells for half its length or more? Which side, and in which shells. */

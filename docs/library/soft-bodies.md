@@ -46,6 +46,12 @@ No measured lag of trailing tentacles was found for Chrysaora or Cyanea.
 | Each bell is fed through the stem, and no two are alike | `bells()`: a stalk born from the stem runs through the jelly to the top of the sac; each bulges to a side of its own, its mouth is cut aslant | the stalk is thicker, to be seen on a phone [E] |
 | Bodies bud from the stem, small and shut near the bells, open and coloured further on | `garlands()`, `FLASK`: one outline from the foot to the lip and back into the pouch, between shut and open | about one in fifteen is a stump [E] |
 | An organ grows out of the skin it stands on | `plans/kit.ts`, `Place`, `born`, `grafted`: its first rings lie on the drawn skin of the host, leave along it and arrive along the neck; they take the host's pigment and movement and lose them on the way up | |
+| A salp of a chain holds its neighbours by pegs of its own tunic | `plans/knots.ts` | from memory [M], two pegs a side drawn |
+| The bristles of a fireworm stand in lobes of the flank, gills behind them | `plans/knots.ts`, lobes before bristles | from memory [M] |
+| The cork of a tube worm is a radiole of its crown that changed: it shares the collar and goes down with it | `plans/tubeworms.ts`, `stalked` | from memory [M] |
+| The mucus threads of a worm snail start at the edge of its tube | `plans/tubeworms.ts` | from memory [M]; drawn thicker, to be seen on a phone [E] |
+| The capsule of a radiolarian is slung in its lattice by strands of flesh, and beams run through knots, not pores | `plans/radiolaria.ts`, `slings`, `webs` | from memory [M] |
+| Tentacles leave the margin of a medusa, mouth arms the corners of its throat | `plans/medusae.ts`, `lip`, `throat`, `moor` | pedalia and throat from memory [M] |
 | Rhopalia, gastric filaments, two frills an arm | `plans/medusae.ts`, `moon()` | sense organs are drawn larger |
 | A sea angel sculls: up and down, the back edge late, so the blade turns over and the tip writes an eight | `motion/wings.ts`, `wingPoint`; skin turned with it in `tissue.ts` and in the tanks' `flesh.ts` | about 0.4 to 0.8 beats a second cruising, up to 1.5 in haste [E] |
 | No wing can enter the trunk | each point keeps its distance from a straight hinge along the flank and never swings past 58 degrees | |

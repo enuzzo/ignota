@@ -1,7 +1,7 @@
 import { Vector3 } from 'three/webgpu';
 import type { Genome } from '../../genome/genome';
 import { unitAt } from '../../genome/hash';
-import { Body, type Paint, type Part, type SurfaceSample } from '../parts';
+import { Body, newSample, type Paint, type Part, type SurfaceSample } from '../parts';
 import type { TissueSpec } from '../tissue';
 import { BARE, bare, blooms, bump, clamp01, curve, dyed, ease, flank, grafted, lerp, limb, nearest, ruffle, spot, thicket, trails, turned, turnTo, type Dye, type Place, type Seat, type Stem } from './kit';
 import { TAU, V } from './shared';
@@ -138,8 +138,8 @@ function nettle({ P, U, parts, H }: Make): Made {
       p.mark = plain ? 0.35 * ease(0.5, 1, t) : 1.2 * v + 0.75 * bump(t, 0.1); p.tip = (0.5 * ease(0.93, 1, t)); p.pale = 0.25 * (i ? 0 : 1) * (0.5 + 0.5 * Math.sin(40 * t + 9 * Math.sin(7 * a))) ** 6; p.thin = 0.85 * (1 - (plain ? 0 : Math.min(1, v)));
     },
   });
-  for (let k = 0; k < 4; k++) { const o = out((k / 4) * TAU + 0.5), p = [0, 0.25, 0.5, 0.75, 1].map((t, i) => o.clone().multiplyScalar(R * (0.13 + 0.16 * Math.sin(t * 4 + k * 1.9) * t)).add(V(R * 0.2 * Math.sin(t * 3 + k) * t, -H * 0.42 - long * t, R * 0.2 * Math.cos(i + k) * t))); arms.push(curve(p, 50)); }
-  arms.forEach((points, k) => parts.push(ruffle({ points, width: (u) => R * (0.12 + 0.3 * Math.sin(Math.PI * clamp01(0.08 + 0.8 * u)) * (0.6 + 0.6 * P.fringe)) * (1 - 0.75 * u), folds: 9 + 5 * P.fringe, deep: 0.55, phase: k * 1.6, rows: 130, sway: R * 0.16, paint: (u, e, p) => { p.pale = 0.75 * (1 - e * 0.5); p.tip = 0.55 * ease(0.75, 1, e); p.mark = 0.25 * u; p.thin = 0.5; } })));
+  for (let k = 0; k < 4; k++) { const o = out((k / 4) * TAU + 0.5), p = [0, 0.25, 0.5, 0.75, 1].map((t, i) => o.clone().multiplyScalar(R * (0.1 + 0.03 * ease(0, 0.25, t) + 0.16 * Math.sin(t * 4 + k * 1.9) * t)).add(V(R * 0.2 * Math.sin(t * 3 + k) * t, -H * 0.42 - long * t, R * 0.2 * Math.cos(i + k) * t))); arms.push(curve(p, 50)); }
+  arms.forEach((points, k) => parts.push(ruffle({ points, width: (u) => R * (0.12 + 0.3 * Math.sin(Math.PI * clamp01(0.08 + 0.8 * u)) * (0.6 + 0.6 * P.fringe)) * (1 - 0.75 * u) * lerp(0.4, 1, ease(0, 0.1, u)), folds: 9 + 5 * P.fringe, deep: 0.55, phase: k * 1.6, rows: 130, sway: R * 0.16, paint: (u, e, p) => { p.pale = 0.75 * (1 - e * 0.5); p.tip = 0.55 * ease(0.75, 1, e); p.mark = 0.25 * u; p.thin = 0.5; } })));
   parts.push(throat(-H * 0.24, -H * 0.5, R * 0.15, 4, 0.5, (_u, p) => { p.pale = 0.6; p.thin = 0.5; }));
   const stems: Stem[] = [];
   for (let k = 0; k < n; k++) { const a = ((k + 0.5) / n) * TAU, o = out(a), L = R * (2.4 + 1.8 * P.reach) * (0.6 + 0.6 * U(20, k)), b = o.clone().multiplyScalar(R * 0.96).setY(-H * 0.98); stems.push({ on: lip(bell, a), from: b, via: b.clone().addScaledVector(o, 0.18 * L).add(V(0, -L * 0.45, 0)), to: b.clone().addScaledVector(o, (U(21, k) - 0.35) * 0.3 * L).add(V(0, -L, 0)), r: R * 0.017 }); }
@@ -205,8 +205,8 @@ function moon({ P, U, parts, H }: Make): Made {
     for (let i = 0; i < 34; i++) { const b = lerp(-2.2, 2.2, i / 33), n = o.clone().multiplyScalar(Math.cos(b)).addScaledVector(s, Math.sin(b)), q = c.clone().addScaledVector(n, w - R * 0.035).setY(-H * (0.37 + 0.05 * Math.cos(b))), l = R * 0.05 * (0.6 + 0.8 * U(40 + k, i)); filaments.push({ on: flank(shoe, (b + 2.35) / 4.7, n.clone().negate()), from: q, via: q.clone().addScaledVector(n, -l * 0.6).add(V(0, -l * 0.1, 0)), to: q.clone().addScaledVector(n, -l).addScaledVector(s, l * 0.3 * (U(50 + k, i) - 0.5)).add(V(0, -l * 0.3, 0)), r: R * 0.0042, phase: i * 0.7 }); }
     // Four corners of the mouth, four arms: gutters with their keels to the middle and two frilled edges
     // each. An arm keeps to its own quarter, so the wider it is the further out it hangs.
-    const b = a + Math.PI / g, d = out(b), L = R * (0.35 + 1.1 * P.reach), open = Math.tan(Math.PI / g), wide = (u: number) => R * (0.045 + 0.13 * Math.sin(Math.PI * clamp01(0.08 + 0.8 * u))) * (1 - 0.45 * u) * Math.sqrt(1 - 0.97 * ease(0.62, 1, u));
-    const path: Vector3[] = []; for (let i = 0; i <= 40; i++) { const u = i / 40; path.push(d.clone().multiplyScalar((1.18 * wide(u)) / open + R * (0.015 + 0.16 * U(3) * u * u + 0.05 * u * (1 + Math.sin(u * 5 + k * 1.9)))).setY(-H * 0.62 - u * (H * 0.38 + L * (0.7 + 0.5 * U(4))))); }
+    const b = a + Math.PI / g, d = out(b), L = R * (0.35 + 1.1 * P.reach), open = Math.tan(Math.PI / g), wide = (u: number) => R * (0.045 + 0.13 * Math.sin(Math.PI * clamp01(0.08 + 0.8 * u))) * (1 - 0.45 * u) * Math.sqrt(1 - 0.97 * ease(0.62, 1, u)) * lerp(0.3, 1, ease(0, 0.16, u));
+    const path: Vector3[] = []; for (let i = 0; i <= 40; i++) { const u = i / 40; path.push(d.clone().multiplyScalar(lerp(R * 0.055, (1.18 * wide(u)) / open, ease(0, 0.12, u)) + R * (0.015 + 0.16 * U(3) * u * u + 0.05 * u * (1 + Math.sin(u * 5 + k * 1.9)))).setY(-H * 0.62 - u * (H * 0.38 + L * (0.7 + 0.5 * U(4))))); }
     parts.push(ruffle({ points: path, width: wide, dorsal: d, folds: 19 + 9 * P.reach, deep: 0.21, fold: 0.6, loose: 0.4, phase: k * 2, rows: 340, sway: R * 0.03, paint: (u, e, p) => { p.pale = 0.1 + 0.5 * bump(e, 0.12) + 0.5 * ease(0.86, 1, e); p.tip = 0.35 * ease(0.8, 1, e) + 0.25 * bump(e, 0.1); p.thin = 0.94 - 0.12 * bump(e, 0.2) - 0.1 * (1 - u); } }));
   }
   parts.push(throat(-H * 0.37, -H * 0.72, R * 0.085, g, 0.4 + Math.PI / g, (u, p) => { p.pale = 0.12 + 0.2 * u; p.thin = 0.92; }));
@@ -299,7 +299,7 @@ function hat({ P, U, parts, H }: Make): Made {
   // and long ones that wind up like springs at its margin.
   const R = H / (0.56 + 0.2 * U(1)), n = 40 + 8 * Math.round(4 * P.ribs), short: Stem[] = [], long: Stem[] = [], tm = Math.PI / 2;
   const bell = umbrella({ R, H, sides: n * 4, full: 1, hollow: 0.35, paint: (t, a, i, p) => { const s = line(n, a, 0.34) * ease(0.3, 0.42, t) * (1 - ease(0.93, 0.98, t)); p.mark = i ? 0.15 : 0.9 * s; p.pale = 0.5 * line(n, a + Math.PI / n, 0.3) * ease(0.5, 0.7, t); p.tip = 0.6 * ease(0.95, 1, t); p.thin = 0.95; } });
-  for (let k = 0; k < 4; k++) { const at = (k / 4) * TAU + 0.6; parts.push(ruffle({ points: curve([0.05, 0.25, 0.42, 0.58].map((t) => { const s = wall(bell, t, at); return s.p.addScaledVector(s.n, R * 0.006); })), width: (u) => R * 0.16 * Math.sin(Math.PI * clamp01(0.1 + 0.85 * u)), folds: 5, deep: 0.5, dorsal: V(0, -1, 0), rows: 60, sway: 0.01, paint: (_u, e, p) => { p.mark = 0.85; p.tip = 0.35 * e; } })); }
+  for (let k = 0; k < 4; k++) { const at = (k / 4) * TAU + 0.6; parts.push(ruffle({ points: Array.from({ length: 15 }, (_v, i) => { const s = wall(bell, 0.05 + 0.53 * (i / 14), at); return s.p.addScaledVector(s.n, -R * 0.004); }), width: (u) => R * 0.16 * Math.sin(Math.PI * clamp01(0.1 + 0.85 * u)), folds: 5, deep: 0.5, dorsal: V(0, -1, 0), rows: 60, sway: 0.01, paint: (_u, e, p) => { p.mark = 0.85; p.tip = 0.35 * e; } })); }
   parts.push(limb({ points: [V(0, -H * 0.3, 0), V(0.02, -H * 0.75, 0), V(0, -H * 1.12, 0.03)], rows: 24, sides: 16, r: (u) => R * (0.09 + 0.05 * u), form: (u, a) => 1 + 0.25 * u * Math.cos(4 * a), paint: (u, _a, _s, p) => { p.pale = 0.6; p.tip = 0.6 * u; } }));
   const m = 46 + Math.round(40 * P.count); for (let i = 0; i < m; i++) { const t = 0.35 + 0.6 * Math.sqrt(U(20, i)), a = i * 2.399, o = out(a), b = o.clone().multiplyScalar(R * Math.sin(t * tm)).setY(-H * (1 - Math.cos(t * tm))), N = o.clone().multiplyScalar(Math.sin(t * tm)).add(V(0, Math.cos(t * tm), 0)).normalize(), L = R * (0.16 + 0.3 * P.reach) * (0.6 + 0.7 * U(21, i)); short.push({ on: top(bell, t, a), from: b.clone().addScaledVector(N, -0.02), via: b.clone().addScaledVector(N, L * 0.7), to: b.clone().addScaledVector(N, L * 0.85).addScaledVector(V(0, 1, 0), L * 0.35 * (U(22, i) - 0.2)).addScaledVector(V(-o.z, 0, o.x), (U(23, i) - 0.5) * L), r: R * 0.016 }); }
   parts.push(trails(short, { rows: 12, sides: 7, waves: 0.4, swing: 0.1, r: (q) => (0.9 - 0.25 * q + 1 * bump(q - 0.93, 0.07)) * (1 - 0.8 * ease(0.97, 1, q)), paint: (q, _a, _k, p) => { p.pale = 0.6 * (1 - q); p.tip = ease(0.8, 0.9, q); p.glow = 0.4 * ease(0.85, 0.95, q); p.mark = 0.6 * bump(q - 0.8, 0.05); } }));
@@ -347,7 +347,9 @@ const SWIM: Record<Form, { cm: number; velum?: number; limp: number; hub?: boole
  * the edge of its inner wall is the velum.
  */
 function moor(parts: Part[], R: number, H: number, hub = false): void {
-  const up = Math.sign(H), tall = Math.abs(H), q = [0, 0, 0, 0], p = [0, 0, 0], e = [0, 0, 0];
+  const up = Math.sign(H), tall = Math.abs(H), q = [0, 0, 0, 0], p = [0, 0, 0], e = [0, 0, 0], there = newSample();
+  /** What hangs from itself: the umbrella and what lies in it. */
+  const still = new Set<Part>();
   // The place of the bell nearest to a point outside it; arms of a rhizostome all go to the middle.
   const seat = (x: number, y: number, z: number, s: SurfaceSample, far: number) => {
     const r = Math.hypot(x, z), most = (hub ? 0.2 : 1) * R, k = r > most ? most / r : 1, low = (hub ? 0.55 : 1) * tall;
@@ -360,10 +362,18 @@ function moor(parts: Part[], R: number, H: number, hub = false): void {
     const outside = Math.abs(p[1]) > tall * 1.02 || Math.hypot(p[0], p[2]) > R * 1.02;
     const skin = i === parts.length - 1;
     const thread = part.hold && (outside || !('frame' in part)), limb = !skin && !part.hold && 'frame' in part;
+    if (!thread && !limb) still.add(part);
     const tie = (u: number, a: number, s: SurfaceSample) => {
-      if (thread) { part.hold!(u, q); seat(q[0], q[1], q[2], s, q[3]); }
+      const root = part.root?.(u);
+      // An organ with a host hangs where its host does, and its foot goes over from the skin of that to the organ.
+      if (root) { root.on.host.site!(root.on.u, root.on.a, there); }
+      if (thread) { part.hold!(u, q); if (root) { s.cx = there.cx; s.cy = there.cy; s.cz = there.cz; s.g = Math.max(there.g, 0) + q[3] / R; } else seat(q[0], q[1], q[2], s, q[3]); }
       else if (limb) { part.at!(u, 0, p); part.at!(u, Math.PI, e); seat((p[0] + e[0]) / 2, (p[1] + e[1]) / 2, (p[2] + e[2]) / 2, s, 0); }
       else { part.at!(u, a, p); s.cx = p[0]; s.cy = p[1]; s.cz = p[2]; s.g = skin && u > 0.6 ? -bump((u - 0.6) / 0.4 - 0.08, 0.07) * ease(0.6, 0.615, u) : 0; }
+      if (root && root.w > 0) {
+        const self = still.has(root.on.host); if (self) part.at!(u, a, p); else { p[0] = there.cx; p[1] = there.cy; p[2] = there.cz; }
+        s.cx = lerp(s.cx, p[0], root.w); s.cy = lerp(s.cy, p[1], root.w); s.cz = lerp(s.cz, p[2], root.w); s.g = lerp(s.g, there.g, root.w);
+      }
     };
     part.ownG = true;
     part.site = (u, a, s) => { site!(u, a, s); tie(u, a, s); };

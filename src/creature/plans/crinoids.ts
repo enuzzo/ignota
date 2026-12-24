@@ -3,7 +3,7 @@ import type { Genome } from '../../genome/genome';
 import { unitAt } from '../../genome/hash';
 import { Body, type Paint, type Part, type SurfaceSample } from '../parts';
 import type { TissueSpec } from '../tissue';
-import { BARE, ODD, along, bare, bump, clamp01, curve, dyed, ease, flank, held, lerp, limb, loose, nearest, oared, slivers, sprung, thicket, tilted, turned, waver, type Dye, type Grip, type Hair, type Stem } from './kit';
+import { BARE, ODD, along, bare, bump, clamp01, curve, drawnLine, dyed, ease, flank, held, lerp, limb, loose, nearest, oared, slivers, sprung, thicket, tilted, turned, waver, type Dye, type Grip, type Hair, type Stem } from './kit';
 import { TAU, V, walk } from './shared';
 import type { Plan } from './types';
 
@@ -58,19 +58,19 @@ type Made = Omit<TissueSpec, 'dye'> & { oars: Oars };
  * The tube feet of pinnules. A crinoid eats with these: a groove runs along the side that faces the mouth, and from
  * both its edges stand short clear feet, `n` a side, leaning to the tip. None on the first joints, short ones on the last.
  */
-function podia(stems: Stem[], o: { n: number; long: number; w: number; run?(k: number): number; paint(k: number, q: number, tip: number, p: Paint): void }): Part {
+function podia(stems: Stem[], on: Part, o: { n: number; long: number; w: number; run?(k: number, q: number): number; paint(k: number, q: number, tip: number, p: Paint): void }): Part {
   const hairs: Hair[] = [], p = new Vector3(), t = new Vector3(), up = new Vector3(), side = new Vector3();
   stems.forEach((s, k) => {
     for (let j = 0; j < 2 * o.n; j++) {
-      const z = j % 2 ? 1 : -1, odd = (i: number) => unitAt(ODD + 1, k, j * 4 + i) - 0.5, q = 0.12 + (0.86 * (j + 0.5 + 0.5 * odd(0))) / (2 * o.n);
-      along(s, q, p, t);
+      const z = j % 2 ? 1 : -1, odd = (i: number) => unitAt(ODD + 1, k, j * 4 + i) - 0.5, q = 0.12 + (0.82 * (j + 0.5 + 0.5 * odd(0))) / (2 * o.n);
+      along(s, q, p, t); on.line!(k, q, p);
       up.copy(s.dorsal!).negate(); up.addScaledVector(t, -up.dot(t)).normalize(); side.crossVectors(t, up).multiplyScalar(z);
       const l = o.long * (0.75 + 0.6 * (odd(1) + 0.5)) * ease(-0.15, 0.3, q) * (1 - 0.55 * ease(0.6, 1, q)), to = side.clone().addScaledVector(t, 0.65 + 0.5 * odd(2)).addScaledVector(up, 0.35 + 0.7 * odd(3)).normalize().multiplyScalar(l);
-      hairs.push({ at: p.clone().addScaledVector(side, s.r * 0.6 * (1 - 0.6 * q)), to, k, q });
+      hairs.push({ at: p.clone().addScaledVector(side, s.r * 0.3 * (1 - 0.7 * q)), to, k, q });
     }
   });
   const tangent = new Vector3();
-  return slivers(hairs, { w: o.w, across: (h, out) => { along(stems[h.k], h.q, tangent, out); }, run: (h) => h.q * (o.run?.(h.k) ?? 1), paint: (h, tip, out) => o.paint(h.k, h.q, tip, out) });
+  return slivers(hairs, { w: o.w, across: (h, out) => { along(stems[h.k], h.q, tangent, out); }, run: (h) => o.run?.(h.k, h.q) ?? h.q, paint: (h, tip, out) => o.paint(h.k, h.q, tip, out) });
 }
 
 /** Arms and the pinnules that go with them: a pinnule moves with the joint it stands on. */
@@ -83,36 +83,36 @@ class Crown {
   arm(points: Vector3[], face: Vector3, o: { r: number; pinnules: number; long: number; phase: number; move: Vector3; joints: number; from?: number; taper?: number; lift?: number; sides?: number; end?: boolean; /** The cup it is born from. */ on?: Part }) {
     const swing = (u: number, p: Paint) => { const k = u * u; p.fx = o.move.x * k; p.fy = o.move.y * k; p.fz = o.move.z * k; p.phase = o.phase - u * 1.6; };
     const arm = limb({
-      points, dorsal: face, rows: Math.min(o.joints * 2, 56), sides: o.sides ?? 8, close: o.end === false ? 'none' : 'end', balls: 7, r: (u) => o.r * (1 - (o.taper ?? 0.72) * u), form: (u, a) => 0.9 + 0.18 * Math.abs(Math.sin(u * o.joints * Math.PI)) + 0.06 * Math.cos(2 * a),
+      points, dorsal: face, rows: Math.min(o.joints * 2, 64), sides: o.sides ?? 8, close: o.end === false ? 'none' : 'end', balls: 7, r: (u) => o.r * (1 - (o.taper ?? 0.72) * u), form: (u, a) => 0.9 + 0.18 * Math.abs(Math.sin(u * o.joints * Math.PI)) + 0.06 * Math.cos(2 * a),
       paint: (u, a, _s, p) => { const b = ease(-0.1, 0.15, Math.sin(u * TAU * this.look.bands)); p.shell = 1; p.mark = 0.8 * b; p.pale = 0.35 * (1 - b) * ease(0, 1, -Math.cos(a)); p.hollow = 0.45 * (1 - ease(0, 0.4, Math.abs(Math.sin(u * o.joints * Math.PI)))); swing(u, p); },
     });
     if (o.on) sprung(arm, o.on, { flare: 0.4, blend: 0.12, most: 0.3 });
     this.parts.push(arm);
     const root = points[0].clone(), i = this.count++;
     this.grips.set(arm, (u, out) => held(root, 1 + (i % 3), arm.was?.(u) ?? u, out));
-    const from = o.from ?? 0.08;
+    const from = o.from ?? 0.08, line = drawnLine(arm), seat = new Vector3();
     // Set close as the barbs of a feather: the crown is a net.
     const many = Math.round(o.pinnules * 1.6);
     for (let k = 0; k < many; k++) {
       // No two are alike: each has its own length and bow, neighbours stand in two ranks, and a few were bitten off and grow back.
-      const odd = (j: number) => unitAt(ODD, i * 512 + k, j) - 0.5, t = (k + 0.5) / many, u = from + (0.99 - from) * t, f = arm.frame(u), z = k % 2 ? 1 : -1;
+      const odd = (j: number) => unitAt(ODD, i * 512 + k, j) - 0.5, t = (k + 0.5) / many, u = from + (0.99 - from) * t, f = arm.frame(u), z = k % 2 ? 1 : -1; f.point.copy(line(u, seat));
       const l = o.long * Math.min(1, 0.45 + 2.2 * t) * (1 - 0.62 * ease(0.55, 1, t)) * (1.04 + 0.2 * odd(0)) * (odd(1) < -0.465 ? 0.5 : 1), d = f.side.clone().multiplyScalar(z).addScaledVector(f.dorsal, (o.lift ?? 0.3) + (k & 2 ? 0.1 : -0.1) + 0.2 * odd(2)).addScaledVector(f.tangent, 0.45 + 0.22 * odd(3)).normalize();
-      this.pins.push({ from: f.point, via: f.point.clone().addScaledVector(d, l * 0.55).addScaledVector(f.tangent, -l * (0.04 + 0.08 * odd(4))), to: f.point.clone().addScaledVector(d, l * 0.88).addScaledVector(f.tangent, l * (0.3 + 0.2 * odd(5))).addScaledVector(f.dorsal, l * (0.1 + 0.16 * odd(6))), r: Math.min(this.look.pinR * 0.8, 0.58 * o.r * (1 - (o.taper ?? 0.72) * u)), dorsal: f.dorsal.clone().negate() });
+      this.pins.push({ from: f.point, via: f.point.clone().addScaledVector(d, l * 0.55).addScaledVector(f.tangent, -l * (0.04 + 0.08 * odd(4))), to: f.point.clone().addScaledVector(d, l * 0.88).addScaledVector(f.tangent, l * (0.3 + 0.2 * odd(5))).addScaledVector(f.dorsal, l * (0.1 + 0.16 * odd(6))), r: Math.min(this.look.pinR * 0.8, 0.42 * o.r * (1 - (o.taper ?? 0.72) * u)), dorsal: f.dorsal.clone().negate() });
       this.own.push({ u, phase: o.phase, move: o.move, band: ease(-0.1, 0.15, Math.sin(u * TAU * this.look.bands)), root, i, far: 0.5 / arm.length });
     }
     return arm;
   }
   finish() {
     if (!this.pins.length) return;
-    const own = this.own, q = [0, 0, 0, 0, 0], length = this.pins.map((s) => s.from.distanceTo(s.to) * 1.03);
+    const own = this.own, q = [0, 0, 0, 0, 0];
     const swing = (o: (typeof own)[number], q: number, p: Paint) => { const w = o.u * o.u + 0.12 * q * q; p.fx = o.move.x * w; p.fy = o.move.y * w; p.fz = o.move.z * w; p.phase = o.phase - o.u * 1.6 - q * 0.6; };
     // A wedge, flat on the grooved side, so three sides are enough.
     const pins = thicket(this.pins, {
       rows: 4, sides: 3, r: (q) => 1.35 - 1.05 * q,
       paint: (q, _a, k, p) => { const o = own[k]; p.thin = 0.75 + 0.2 * q; p.mark = 0.7 * o.band * (1 - 0.6 * q); p.tip = (1 - o.band) * (0.35 + 0.5 * q); p.pale = 0.3 * (1 - o.band) * (1 - q); swing(o, q, p); },
     });
-    const feet = podia(this.pins, {
-      n: this.look.feet ?? 5, long: this.look.pinR * 3.3, w: this.look.pinR * 0.32, run: (k) => length[k],
+    const feet = podia(this.pins, pins, {
+      n: this.look.feet ?? 5, long: this.look.pinR * 3.3, w: this.look.pinR * 0.32, run: (k, q) => pins.far!(k, q),
       paint: (k, q, tip, p) => { const o = own[k]; p.thin = 1; p.mark = 0.45 * o.band * (1 - tip); p.tip = 0.6 * (1 - o.band) + 0.2 * tip; p.pale = 0.15 + 0.35 * tip; swing(o, q, p); },
     });
     for (const part of [pins, feet]) {
@@ -239,15 +239,12 @@ function bud({ P, U, parts }: Make): Made {
   }
   const sweep = brush.map((b) => { const t = b.to.clone().sub(b.from).normalize(); return V(1, 0, 0).addScaledVector(t, -t.x).normalize().multiplyScalar(0.09 * b.from.distanceTo(b.to)); }), q = [0, 0, 0, 0, 0];
   const blow = (k: number, q: number, p: Paint) => { const h = q * q, s = sweep[k]; p.fx = s.x * h; p.fy = s.y * h; p.fz = s.z * h; p.phase = brush[k].phase!; };
-  const hairs = [
-    thicket(brush, { rows: 9, sides: 4, foot: { rings: 1, flare: 0.8, rise: 0.8, blend: 0.08 }, r: (q) => 1.25 - q, paint: (q, _a, k, p) => { p.shell = 1; p.pale = 0.35 * (1 - q); p.tip = 0.75 * q; p.thin = 0.4 + 0.4 * q; blow(k, q, p); } }),
-    podia(brush, { n: 12, long: 0.028 * 1.35, w: 0.0026 * 1.35, paint: (k, q, tip, p) => { p.thin = 1; p.tip = 0.35 + 0.4 * q; p.pale = 0.2 + 0.3 * tip; blow(k, q, p); } }),
-  ];
+  const arms = thicket(brush, { rows: 9, sides: 4, foot: { rings: 1, flare: 0.8, rise: 0.8, blend: 0.08 }, r: (q) => 1.25 - q, paint: (q, _a, k, p) => { p.shell = 1; p.pale = 0.35 * (1 - q); p.tip = 0.75 * q; p.thin = 0.4 + 0.4 * q; blow(k, q, p); } });
+  const hairs = [arms, podia(brush, arms, { n: 12, long: 0.028 * 1.35, w: 0.0026 * 1.35, paint: (k, q, tip, p) => { p.thin = 1; p.tip = 0.35 + 0.4 * q; p.pale = 0.2 + 0.3 * tip; blow(k, q, p); } })];
   parts.push(...hairs);
   // A tube foot goes with the point of the arm it stands on: both say how far that is along the bent line, not along a straight one.
-  const line = brush.map((b) => { const at = [0], here = new Vector3(), last = b.from.clone(), t = new Vector3(); for (let i = 1; i <= 12; i++) { along(b, i / 12, here, t); at.push(at[i - 1] + here.distanceTo(last)); last.copy(here); } return at; });
-  const run = (k: number, q: number) => { const x = q * 12, i = Math.min(Math.floor(x), 11); return lerp(line[k][i], line[k][i + 1], x - i); };
-  hairs.forEach((part, i) => grips.set(part, (u, out) => { part.hold!(u, q); const b = brush[q[4]]; held(b.from, 1 + (q[4] % 3), (i ? run(q[4], q[3]) : q[3]) / line[q[4]][12], out); }));
+  const line = brush.map((b) => { let all = 0; const here = new Vector3(), last = b.from.clone(), t = new Vector3(); for (let i = 1; i <= 12; i++) { along(b, i / 12, here, t); all += here.distanceTo(last); last.copy(here); } return all; });
+  hairs.forEach((part, i) => grips.set(part, (u, out) => { part.hold!(u, q); const b = brush[q[4]]; held(b.from, 1 + (q[4] % 3), (i ? arms.far!(q[4], q[3]) : q[3]) / line[q[4]], out); }));
   loose(parts, V(0, 0.2, 0), 0.25, 1.5);
   const oars = drift(parts, U, 0.4, grips, { axis: up, heart: up.clone().multiplyScalar(0.1), span: 1.6, swims: 0 });
   return { oars, soft: 'mantle', hard: 'stereom', scale: 0.4, hardScale: 0.28, print: 0.05, stain: 0.45, relief: 0.9, rate: 0.9 };

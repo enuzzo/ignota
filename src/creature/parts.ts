@@ -97,6 +97,12 @@ export interface Part {
   site?(u: number, around: number, out: SurfaceSample): void;
   /** Threads and arms: the point the organ at u is attached at (x, y, z), and how far along it u is, world units. */
   hold?(u: number, out: number[]): void;
+  /** Of a thicket: the point of stem `k` at `q` of its line, on the straight way from ring to ring as it is drawn. What stands on the true curve stands beside a stem that bends hard. */
+  line?(k: number, q: number, out: Vector3): Vector3;
+  /** How far along stem `k` that point is, counted as `hold` counts. */
+  far?(k: number, q: number): number;
+  /** Of an organ born from a skin: that place, and how far this ring still lies in it (1 on the skin, 0 from the neck on). */
+  root?(u: number): { on: { host: Part; u: number; a: number }; w: number } | undefined;
   /** The tube the organ at u shoots into at a touch (motion/den.ts): one object for each tube. */
   den?(u: number): Den;
   /** Of an animal with joints (motion/rig.ts, way 1): the two bones that carry the skin here, and the share of the second. */

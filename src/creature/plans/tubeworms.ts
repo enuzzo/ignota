@@ -68,11 +68,11 @@ class Radioles {
     const k = this.rods.length;
     this.rods.push({ on, from, via, to, r, phase, dorsal: face }); this.band.push(offset); this.feathers.push({ k, face, pins, long });
   }
-  private comb({ k, face, pins, long }: { k: number; face: Vector3; pins: number; long: number }) {
+  private comb(rods: Part, { k, face, pins, long }: { k: number; face: Vector3; pins: number; long: number }) {
     const t = new Vector3(), side = new Vector3(), rod = this.rods[k], r = rod.r;
     for (let i = 0; i < pins; i++) {
       const q = 0.12 + 0.86 * ((i + 0.5) / pins), p = new Vector3();
-      along(rod, q, p, t); side.crossVectors(t, face).normalize();
+      along(rod, q, p, t); rods.line!(k, q, p); side.crossVectors(t, face).normalize();
       const n = new Vector3().crossVectors(side, t), l = long * Math.min(1, 0.55 + 1.5 * q) * (1 - 0.75 * ease(0.6, 1, q));
       // Each curls in over the groove at its own pace: a comb of equal teeth is not a feather.
       for (const z of [-1, 1]) {
@@ -84,8 +84,9 @@ class Radioles {
   private colour(q: number, k: number, p: Paint) { const b = this.bands ? ease(-this.edge, this.edge, Math.sin(q * TAU * this.bands + this.band[k])) : 0; p.mark = 0.95 * b; p.pale = 0.5 * (1 - b); return b; }
   private move(q: number, k: number, p: Paint) { const s = this.rods[k], m = 0.07 * q * q; p.fx = (s.to.x - s.from.x) * m; p.fy = m * 0.3; p.fz = (s.to.z - s.from.z) * m; p.phase = s.phase! - q * 1.2; }
   finish(parts: Part[]) {
-    parts.push(thicket(this.rods, { rows: this.rows, sides: 5, foot: { rings: 2, flare: 0.7, rise: 1.1, blend: 0.12 }, r: (q) => 1.25 - 0.9 * q, paint: (q, _a, k, p) => { const b = this.colour(q, k, p); p.tip = 0.35 * (1 - b) * q; p.thin = 0.3; this.move(q, k, p); } }));
-    for (const f of this.feathers) this.comb(f);
+    const rods = thicket(this.rods, { rows: this.rows, sides: 5, foot: { rings: 2, flare: 0.7, rise: 1.1, blend: 0.12 }, r: (q) => 1.25 - 0.9 * q, paint: (q, _a, k, p) => { const b = this.colour(q, k, p); p.tip = 0.35 * (1 - b) * q; p.thin = 0.3; this.move(q, k, p); } });
+    parts.push(rods);
+    for (const f of this.feathers) this.comb(rods, f);
     parts.push(thicket(this.pins, { rows: 3, sides: 3, r: (q) => 1.25 - 0.9 * q, paint: (q, _a, i, p) => { const [k, w] = this.at[i], b = this.colour(w, k, p); p.pale *= 1 - q; p.tip = 0.45 * q * (1 - b); p.thin = 0.65; this.move(w, k, p); } }));
   }
 }
@@ -218,11 +219,12 @@ function snail({ P, U, parts, ground }: Make): Made {
     parts.push(turned({ base: top.clone().addScaledVector(d, -rt * 0.5), axis: d.clone().addScaledVector(x, 0.25), rows: 30, sides: 44, ring: (u, a, q) => { const v = Math.min(u / 0.7, 1), i = clamp01((u - 0.7) / 0.3); q[0] = rt * (0.55 + 0.27 * Math.sin(v * Math.PI * 0.7)) * (1 - i) ** 0.8 * (1 + 0.03 * Math.cos(5 * a)); q[1] = rt * (1.35 * v - 0.18 * Math.sin((i * Math.PI) / 2)); }, paint: (u, a, _s, p) => { const i = clamp01((u - 0.7) / 0.3); p.shell = i > 0 ? 1 : 0; p.tip = i > 0 ? 0.85 * (0.5 + 0.5 * Math.sin(i * 40 + a)) : 0.8 * bump(u - 0.64, 0.05); p.mark = 0.75 * (i > 0 ? 0.3 : ease(0.1, 0.6, Math.sin(a * 9 + u * 20))); p.hollow = i > 0 ? 0.3 * (0.5 - 0.5 * Math.sin(i * 40 + a)) : 0; } }));
     for (const z of [-1, 1]) for (const q of [0, 1]) { const o = x.clone().multiplyScalar(q ? -0.35 : 0.55).addScaledVector(y, z).normalize(), b = top.clone().addScaledVector(o, rt * 0.62), l = rt * (q ? 1.1 : 2.1); parts.push(sprung(limb({ points: curve([b, b.clone().addScaledVector(d, l * 0.55).addScaledVector(o, l * (q ? 0.5 : 0.25)), b.clone().addScaledVector(d, l * 0.7).addScaledVector(o, l * (q ? 0.95 : 0.7))], 8), rows: 20, sides: 10, r: (u) => rt * 0.14 * (1.2 - 0.7 * u), form: (u) => 1 + 0.05 * Math.sin(u * 60), paint: (u, _a, _s, p) => { p.mark = 0.5; p.tip = 0.85 * ease(0.6, 1, u); p.fy = 0.03 * u * u; p.phase = z + q; } }), parts[head], { blend: 0.25, most: 0.6 })); }
     denned([parts[head]], home); denned(parts.slice(head + 1), { ...home, deep: rt * 2.4, lid: false });
-    const m = 11; for (let i = 0; i < m; i++) { const a = (i / m) * TAU + w, o = x.clone().multiplyScalar(Math.cos(a)).addScaledVector(y, Math.sin(a)), l = (0.5 + 0.55 * U(20 + w, i)) * s, on = nearest(parts[head - 1], top.clone().addScaledVector(o, rt * 1.2).addScaledVector(d, rt * 0.1)), b = spot(on.host, on.u, on.a).p, e = b.clone().addScaledVector(o, l).addScaledVector(d, l * 0.25), v = b.clone().lerp(e, 0.5).add(V(0, l * 0.3, 0)); threads.push({ on, from: b, via: v, to: e, r: 0.0055, phase: i }); }
+    const m = 11; for (let i = 0; i < m; i++) { const a = (i / m) * TAU + w, o = x.clone().multiplyScalar(Math.cos(a)).addScaledVector(y, Math.sin(a)), l = (0.5 + 0.55 * U(20 + w, i)) * s, on = nearest(parts[head - 1], top.clone().addScaledVector(o, rt * 1.2).addScaledVector(d, rt * 0.1)), b = spot(on.host, on.u, on.a).p, e = b.clone().addScaledVector(o, l).addScaledVector(d, l * 0.25), v = b.clone().lerp(e, 0.5).add(V(0, l * 0.3, 0)); threads.push({ on, from: b, via: v, to: e, r: 0.008, phase: i }); }
   }
-  parts.push(thicket(threads, { rows: 16, sides: 4, foot: { rings: 2, flare: 1.4, rise: 1.5, blend: 0.03 }, r: () => 1, paint: (_q, _a, _k, p) => { p.pale = 0.9; p.thin = 0.8; } }));
+  const mucus = thicket(threads, { rows: 16, sides: 4, foot: { rings: 2, flare: 1.4, rise: 1.5, blend: 0.03 }, r: () => 1, paint: (_q, _a, _k, p) => { p.pale = 0.9; p.thin = 0.8; } });
+  parts.push(mucus);
   const c = V(0, 0, 0), t = V(0, 0, 0);
-  threads.forEach((s, i) => { for (let j = 1; j < 7; j++) { along(s, j / 7, c, t); beads.push({ from: c.clone().addScaledVector(t, -0.014), to: c.clone().addScaledVector(t, 0.014), r: 0.0085 + 0.007 * U(30, i * 9 + j) }); } });
+  threads.forEach((s, i) => { for (let j = 1; j < 7; j++) { along(s, j / 7, c, t); mucus.line!(i, j / 7, c); beads.push({ from: c.clone().addScaledVector(t, -0.014), to: c.clone().addScaledVector(t, 0.014), r: 0.012 + 0.008 * U(30, i * 9 + j) }); } });
   parts.push(thicket(beads, { rows: 6, sides: 9, r: (q) => Math.sin(Math.PI * clamp01(0.1 + 0.8 * q)), paint: (_q, _a, _k, p) => { p.pale = 0.9; p.thin = 0.7; } }));
   rooted(parts, 0.35, 2, 0.4);
   return { soft: 'mantle', hard: 'stereom', scale: 0.4, hardScale: 0.4, print: 0.1, stain: 0.6, relief: 1.4, rate: 0.8 };

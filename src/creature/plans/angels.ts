@@ -6,7 +6,7 @@ import { LEAN, WING } from '../../motion/wings';
 import { skinPart } from '../anatomy';
 import { oklch } from '../palette';
 import { Body, type Paint, type Part } from '../parts';
-import { BARE, bare, bump, clamp01, curve, ease, lerp, limb, sprung } from './kit';
+import { BARE, bare, bump, clamp01, curve, ease, laid, lerp, limb, sprung } from './kit';
 import { type Oddity, TAU, V, light } from './shared';
 import type { Plan } from './types';
 
@@ -126,7 +126,9 @@ export function seaAngel(genome: Genome, pk: number, oddity: Oddity): Plan {
   // What is left of the foot it crept on: a small tongue between the wings, underneath.
   {
     const b = axis(0.2).addScaledVector(above, -girth(0.2) * 0.86);
-    parts.push(sprung(limb({ points: curve([b, b.clone().addScaledVector(ahead, -R * 0.3).addScaledVector(above, -R * 0.26), b.clone().addScaledVector(ahead, -R * 0.72).addScaledVector(above, -R * 0.42)]), dorsal: above, oval: [0.3, 1], rows: 22, sides: 18, g: 0.2, r: (u) => R * 0.2 * (1 - 0.7 * u) * (0.7 + 0.6 * Math.sin(Math.PI * clamp01(u * 1.1))), paint: (u, _a, _s, p) => { p.thin = 0.7; p.pale = 0.25 + 0.25 * u; } }), skin));
+    const tongue = sprung(limb({ points: curve([b, b.clone().addScaledVector(ahead, -R * 0.3).addScaledVector(above, -R * 0.26), b.clone().addScaledVector(ahead, -R * 0.72).addScaledVector(above, -R * 0.42)]), dorsal: above, oval: [0.3, 1], rows: 22, sides: 18, g: 0.2, r: (u) => R * 0.2 * (1 - 0.7 * u) * (0.7 + 0.6 * Math.sin(Math.PI * clamp01(u * 1.1))), paint: (u, _a, _s, p) => { p.thin = 0.7; p.pale = 0.25 + 0.25 * u; } }), skin);
+    // Where it never rises from the belly it lies along it, and draws in with it.
+    parts.push(tongue.grown ? tongue : laid(tongue, skin));
   }
 
   // ----- the wings, last: each a closed blade on a short hinge along the shoulder

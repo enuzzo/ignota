@@ -116,7 +116,7 @@ export interface Sweep extends Part {
 export function sweep(o: SweepSpec): Sweep {
   const n = o.points.length;
   const F = new Float64Array(n * 12), arc = new Float64Array(n);
-  const t = new Vector3(), d = new Vector3(), b = new Vector3();
+  const t = new Vector3(), d = new Vector3(), b = new Vector3(), back = new Vector3();
   for (let i = 0; i < n; i++) {
     const p = o.points[i];
     if (i > 0) arc[i] = arc[i - 1] + p.distanceTo(o.points[i - 1]);
@@ -126,6 +126,9 @@ export function sweep(o: SweepSpec): Sweep {
     d.addScaledVector(t, -d.dot(t));
     if (d.lengthSq() < 1e-8) d.copy(basis(t)[0]);
     d.normalize();
+    // A line that curls past the direction of its back would turn over there, and pinch to a thread between two points.
+    if (i > 0 && typeof o.dorsal !== 'function' && d.dot(back) < 0) d.negate();
+    back.copy(d);
     b.crossVectors(t, d);
     F.set([p.x, p.y, p.z, t.x, t.y, t.z, d.x, d.y, d.z, b.x, b.y, b.z], i * 12);
   }

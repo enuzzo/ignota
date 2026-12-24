@@ -111,7 +111,7 @@ function drawn(part: Part): Part {
 }
 /** Tentacles: they sway in a slow wave that crosses the crown, tips most. Each grows out of the disc, and none is as thick as the next. */
 const crown = (stems: Stem[], o: { fillet?: number; rows?: number; sides?: number; swing?: number; r(q: number, k: number): number; paint(q: number, a: number, k: number, p: Paint): void }): Part => drawn(thicket(stems.map((s, k) => ({ path: waver(k, s.from.distanceTo(s.to), 1.5), ...s, r: s.r * (0.86 + 0.28 * unitAt(ODD, k, 40)) })), {
-  rows: o.rows ?? 11, sides: o.sides ?? 8, r: o.r, foot: { rings: o.fillet ?? 2, flare: 0.75, rise: 1, blend: 0.16, sink: 0.4 },
+  rows: o.rows ?? 11, sides: o.sides ?? 8, r: o.r, foot: { rings: o.fillet ?? 2, flare: 0.75, rise: 1, blend: 0.16, sink: 0.55 },
   paint: (q, a, k, p) => { const s = stems[k], l = s.from.distanceTo(s.to) * (o.swing ?? 0.13) * q ** 1.5; p.fx = l * 0.8; p.fz = l * 0.6; p.fy = l * 0.25; p.phase = s.from.x * 1.9 + s.from.z * 1.3 - q * 1.1 + (k % 5) * 0.12; o.paint(q, a, k, p); },
 }));
 const arch = (s: { p: Vector3; n: Vector3; o: Vector3; on: Place }, l: number, lean: number, r: number, droop = 0, phase?: number): Stem => { const d = s.n.clone().addScaledVector(s.o, lean).normalize(); return { on: s.on, from: s.p.clone().addScaledVector(d, -r), via: s.p.clone().addScaledVector(d, l * 0.6), to: s.p.clone().addScaledVector(d, l * 0.85).addScaledVector(s.o, l * (0.25 * lean + droop)).add(V(0, l * (0.12 - droop), 0)), r, phase }; };

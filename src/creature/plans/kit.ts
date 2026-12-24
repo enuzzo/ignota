@@ -386,7 +386,7 @@ export function thicket(stems: Stem[], o: {
   foot?: Foot;
 }): Part {
   const B = stems.some((s) => s.on) ? o.foot?.rings ?? 3 : 0, flare = o.foot?.flare ?? 0.9, rise = o.foot?.rise ?? 1.3, blend = o.foot?.blend ?? 0.3, sockets = stems.map((s) => s.on && socket(s.on));
-  const m = o.rows + 3 + B, neck = B + 1, R = stems.length * m - 1, dome = o.tip ?? 0.7, F: number[] = [], Q: number[] = [], run: number[] = [], share: number[] = [], [ox, oy] = o.oval ?? [1, 1], balls: number[] = [], z = [0, 0];
+  const m = o.rows + 3 + B, neck = B + 1, R = stems.length * m - 1, dome = o.tip ?? 0.7, F: number[] = [], Q: number[] = [], T: number[] = [], run: number[] = [], share: number[] = [], [ox, oy] = o.oval ?? [1, 1], balls: number[] = [], z = [0, 0];
   const p = new Vector3(), t = new Vector3(), y = new Vector3();
   const seat = o.spread || o.profile || o.rows < 4 ? undefined : rings(o.rows, (q) => o.r(q, 0));
   const place = (j: number) => { const q = clamp01((j - 1) / o.rows); return o.profile ? q : o.spread ? o.spread(q) : seat ? seat[Math.round(q * o.rows)] : q; };
@@ -403,9 +403,10 @@ export function thicket(stems: Stem[], o: {
     const x = s.dorsal ? s.dorsal.clone() : basis(root ? root.n : t.subVectors(via, s.from).normalize())[0].clone();
     for (let i = 0; i < m; i++) {
       const j = Math.max(i - B, 0), q = place(j), w = 1 - q, foot = i <= B;
-      if (root) { let l = q; if (o.profile) { o.profile(q, k, z); l = z[0]; } along(s, i === 0 ? 0 : q0 + (1 - q0) * l, p, t); if (i === 0) p.addScaledVector(root.n, -0.2 * s.r * girth(0)); }
+      if (root) { let l = q; if (o.profile) { o.profile(q, k, z); l = z[0]; } T.push(i === 0 ? 0 : q0 + (1 - q0) * l); along(s, i === 0 ? 0 : q0 + (1 - q0) * l, p, t); if (i === 0) p.addScaledVector(root.n, -0.2 * s.r * girth(0)); }
       else {
         let l = q, v = w; if (o.profile) { o.profile(q, k, z); l = z[0]; v = 1 - l; }
+        T.push(l);
         p.copy(s.from).multiplyScalar(v * v).addScaledVector(via, 2 * l * v).addScaledVector(s.to, l * l);
         t.subVectors(via, s.from).multiplyScalar(v).addScaledVector(s.to, l).addScaledVector(via, -l).normalize();
         s.path?.(l, p, t);
@@ -471,8 +472,17 @@ export function thicket(stems: Stem[], o: {
   };
   RUNS.add(part);
   part.run = m; part.born = B > 0;
+  /** The rings before and after a place on stem `k`, and the share of the second. */
+  const between = (k: number, q: number): [number, number, number] => {
+    let i = k * m + (sockets[k] ? 0 : neck); const last = k * m + m - 2; let next = sockets[k] ? k * m + neck : i + 1;
+    while (next < last && T[next] < q) { i = next; next++; }
+    return [i, next, clamp01((q - T[i]) / Math.max(T[next] - T[i], 1e-6))];
+  };
+  part.line = (k, q, out) => { const [i, j, w] = between(k, q); return out.set(lerp(F[i * 10], F[j * 10], w), lerp(F[i * 10 + 1], F[j * 10 + 1], w), lerp(F[i * 10 + 2], F[j * 10 + 2], w)); };
+  part.far = (k, q) => { const [i, j, w] = between(k, q); return lerp(run[i], run[j], w); };
   part.along = (k, q) => { let j = 1; while (j <= o.rows && place(j) < q) j++; return (k * m + B + j) / R; };
   part.hold = (u, out) => { const i = row(u), s = stems[Math.floor(i / m)].from; out[0] = s.x; out[1] = s.y; out[2] = s.z; out[3] = run[i]; out[4] = Math.floor(i / m); };
+  if (B) part.root = (u) => { const i = row(u), on = stems[Math.floor(i / m)].on; return on && { on, w: 1 - clamp01(((i % m) - 1) / B) }; };
   return part;
 }
 
@@ -524,7 +534,7 @@ export function grafted(part: Part, on: Place, o: { rings?: number; flare?: numb
   for (let j = 0; j < 8; j++) { at!(from, (j / 8) * TAU, L); site!(from, 0, s0); neck += Math.hypot(L[0] - s0.cx, L[1] - s0.cy, L[2] - s0.cz) / 8; }
   const foot = ribs((_k, a) => { at!(from, a, L); site!(from, a, s0); K[0] = s0.cx; K[1] = s0.cy; K[2] = s0.cz; return rib(root, L, K, neck * (o.flare ?? 0.9) * (1 + 0.14 * Math.sin(2 * a + 1))); }, () => part.sides);
   const share = (u: number) => 1 - ease(0, c + blend, u < c ? c * (u / c) ** 2 : u);
-  part.rows = rows + B; part.grown = (q) => c + (1 - c) * clamp01((q - from) / (1 - from)); part.was = (u) => (u < c ? 0 : own(u));
+  part.rows = rows + B; part.grown = (q) => c + (1 - c) * clamp01((q - from) / (1 - from)); part.was = (u) => (u < c ? 0 : own(u)); part.root = (u) => ({ on, w: 1 - clamp01(u / c) });
   part.rowU = (i, R) => (i < B ? (c * i) / B : c + (1 - c) * (((rowU ? rowU(i - B, R - B) : (i - B) / (R - B)))));
   part.at = (u, a, out) => { if (u < c) onRib(foot(0, a), u / c, out); else at!(own(u), a, out); };
   part.site = (u, a, s) => {
@@ -554,6 +564,12 @@ export function sprung<S extends Sweep>(part: S, host: Part, o: { rings?: number
     grafted(part, on, { rings: o.rings ?? 3, flare: o.flare ?? 0.6, blend: o.blend, from }); break;
   }
   return part;
+}
+
+/** The line of a limb as it is drawn, from ring to ring: where it bends hard, what stands on the true curve stands beside it. */
+export function drawnLine(part: Sweep): (u: number, out: Vector3) => Vector3 {
+  const at = Array.from({ length: part.rows + 1 }, (_v, i) => { const w = part.rowU ? part.rowU(i, part.rows) : i / part.rows, u = part.was?.(w) ?? w; return { u, p: part.frame(u).point.clone() }; });
+  return (u, out) => { let i = 1; while (i < at.length - 1 && at[i].u < u) i++; const a = at[i - 1], b = at[i]; return out.lerpVectors(a.p, b.p, clamp01((u - a.u) / Math.max(b.u - a.u, 1e-6))); };
 }
 /** Fewer rows and sides for animals that stand small in the picture. What is round enough to show corners (a bead has 8 sides or more) keeps 8. */
 export function coarse(parts: Part[], k: number): void {

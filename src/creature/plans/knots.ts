@@ -175,17 +175,21 @@ function fireworm({ parts, P, U }: Make): Made {
   parts.push(body);
   const glass: Stem[] = [], gills: Stem[] = [], lobes: Stem[] = [];
   for (let k = 2; k < n - 1; k++) for (const z of [-1, 1]) {
-    const u = (k + 0.5) / n, f = body.frame(u), R = r * wide(u), l = R * long * (1 - 0.35 * ease(0.8, 1, u));
+    const u = (k + 0.5) / n, f = body.frame(u), R = r * wide(u);
     // The foot of the ring (parapodium): the bristles come out of its end, not out of the flank.
     lobes.push({ on: flank(body, u, f.side.clone().multiplyScalar(z)), from: f.point, to: f.point.clone().addScaledVector(f.side, z * R * 1.42).addScaledVector(f.dorsal, R * 0.1).addScaledVector(f.tangent, R * 0.1), dorsal: f.dorsal, r: R * 0.3 * (0.9 + 0.2 * U(19, k * 2 + (z > 0 ? 1 : 0))), g: u, phase: u * 60 + z });
-    for (let i = 0; i < 8; i++) {
-      const an = -0.5 + 1.15 * (i / 7) + 0.12 * (U(20 + i, k * 2 + (z > 0 ? 1 : 0)) - 0.5), lean = 0.5 * (U(30 + i, k * 2 + (z > 0 ? 1 : 0)) - 0.5), d = f.side.clone().multiplyScalar(z * Math.cos(an)).addScaledVector(f.dorsal, Math.sin(an) + 0.12).addScaledVector(f.tangent, 0.28 + lean).normalize(), b = f.point.clone().addScaledVector(f.side, z * R * 1.16).addScaledVector(f.dorsal, R * (0.08 + 0.13 * Math.sin(an)));
-      glass.push({ from: b, to: b.clone().addScaledVector(d, l * (0.8 + 0.35 * U(40 + i, k))), r: R * 0.034, g: u, phase: u * 60 + z, haul: f.side.clone().multiplyScalar(-z * R) });
-    }
     const g0 = f.point.clone().addScaledVector(f.side, z * R * 0.74).addScaledVector(f.dorsal, R * 0.5), root = nearest(body, g0);
     for (let i = 0; i < 5; i++) { const w = (i - 2) * 0.42, d = f.dorsal.clone().addScaledVector(f.side, z * (0.75 + 0.25 * Math.cos(i * 2.6))).addScaledVector(f.tangent, w).normalize(), gl = R * (0.62 - 0.07 * Math.abs(i - 2)); gills.push({ on: root, from: g0, via: g0.clone().addScaledVector(d, gl * 0.6), to: g0.clone().addScaledVector(d, gl).addScaledVector(f.dorsal, gl * 0.2), r: R * 0.085, g: u, phase: u * 60 + i }); }
   }
-  parts.push(thicket(lobes, { rows: 3, sides: 8, oval: [1.25, 0.8], foot: { rings: 2, flare: 0.6, rise: 0.5, blend: 0.6 }, r: (q) => 1 - 0.35 * q, paint: (q, _a, _k, p) => { p.pale = 0.35; p.tip = 0.35 * q; p.thin = 0.25; } }));
+  const held = thicket(lobes, { rows: 3, sides: 8, oval: [1.25, 0.8], foot: { rings: 2, flare: 0.6, rise: 0.5, blend: 0.6 }, r: (q) => 1 - 0.35 * q, paint: (q, _a, _k, p) => { p.pale = 0.35; p.tip = 0.35 * q; p.thin = 0.25; } });
+  parts.push(held);
+  for (let k = 2; k < n - 1; k++) for (const z of [-1, 1]) {
+    const u = (k + 0.5) / n, f = body.frame(u), R = r * wide(u), l = R * long * (1 - 0.35 * ease(0.8, 1, u));
+    for (let i = 0; i < 8; i++) {
+      const an = -0.5 + 1.15 * (i / 7) + 0.12 * (U(20 + i, k * 2 + (z > 0 ? 1 : 0)) - 0.5), lean = 0.5 * (U(30 + i, k * 2 + (z > 0 ? 1 : 0)) - 0.5), d = f.side.clone().multiplyScalar(z * Math.cos(an)).addScaledVector(f.dorsal, Math.sin(an) + 0.12).addScaledVector(f.tangent, 0.28 + lean).normalize(), b = held.line!(2 * (k - 2) + (z > 0 ? 1 : 0), 0.7, new Vector3()).addScaledVector(f.dorsal, R * 0.11 * Math.sin(an));
+      glass.push({ from: b, to: b.clone().addScaledVector(d, l * (0.8 + 0.35 * U(40 + i, k))), r: R * 0.034, g: u, phase: u * 60 + z, haul: f.side.clone().multiplyScalar(-z * R) });
+    }
+  }
   parts.push(thicket(gills, { rows: 3, sides: 5, sway: 0.12, foot: { rings: 1, flare: 0.6, rise: 0.8, blend: 0.15 }, r: (q) => 1.15 - 0.7 * q, form: (q, _a, k) => 1 + 0.25 * Math.sin(q * 20 + k), paint: (q, _a, _k, p) => { p.tip = 0.95; p.deep = 0.35 * (1 - q); p.thin = 0.35; } }));
   parts.push(thicket(glass, { rows: 2, sides: 3, sway: 0.07, r: (q) => 1.1 - 0.75 * q, paint: (q, _a, _k, p) => { p.pale = 1; p.thin = 0.5 + 0.3 * q; } }));
   // The crest (caruncle) and five feelers.
