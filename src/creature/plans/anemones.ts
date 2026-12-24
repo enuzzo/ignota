@@ -5,7 +5,7 @@ import { Body, type Paint, type Part, type SurfaceSample } from '../parts';
 import type { ArmsSpec } from '../../motion/arms';
 import type { TissueSpec } from '../tissue';
 import type { Den } from '../../motion/den';
-import { BARE, bare, bump, clamp01, denned, dyed, ease, housed, held, lerp, loose, oared, rooted, thicket, tilted, turned, type Dye, type Stem } from './kit';
+import { BARE, bare, bump, clamp01, denned, dyed, ease, housed, held, lerp, loose, oared, rooted, thicket, tilted, turned, waver, type Dye, type Stem } from './kit';
 import { alone, colony, type Grow, type Settle } from './reef';
 import { TAU, V } from './shared';
 import type { Plan } from './types';
@@ -110,7 +110,7 @@ function drawn(part: Part): Part {
   return part;
 }
 /** Tentacles: they sway in a slow wave that crosses the crown, tips most. */
-const crown = (stems: Stem[], o: { rows?: number; sides?: number; swing?: number; r(q: number, k: number): number; paint(q: number, a: number, k: number, p: Paint): void }): Part => drawn(thicket(stems, {
+const crown = (stems: Stem[], o: { rows?: number; sides?: number; swing?: number; r(q: number, k: number): number; paint(q: number, a: number, k: number, p: Paint): void }): Part => drawn(thicket(stems.map((s, k) => ({ path: waver(k, s.from.distanceTo(s.to), 1.5), ...s })), {
   rows: o.rows ?? 11, sides: o.sides ?? 8, r: o.r,
   paint: (q, a, k, p) => { const s = stems[k], l = s.from.distanceTo(s.to) * (o.swing ?? 0.13) * q ** 1.5; p.fx = l * 0.8; p.fz = l * 0.6; p.fy = l * 0.25; p.phase = s.from.x * 1.9 + s.from.z * 1.3 - q * 1.1 + (k % 5) * 0.12; o.paint(q, a, k, p); },
 }));
@@ -122,10 +122,10 @@ function plumose(m: Make): Made {
   const at = column(parts, {
     H, foot: W * 1.6, waist: W, disc: D, collar: 0.05, spread: 0.76, bow: (U(10) - 0.5) * 0.5, sides: 180,
     fold: (t, a) => 0.3 * Math.cos(lobes * a + ph) * t ** 2 + 0.09 * Math.cos((2 * lobes + 1) * a) * t ** 3, dish: (t, a) => -0.12 * D * t * t + 0.22 * D * Math.sin(lobes * a + ph + 0.8) * t ** 2.5,
-    relief: (h, a) => 0.02 * Math.cos(24 * a) + 0.012 * Math.sin(h * 90 + 2 * Math.sin(4 * a)), skin: (h, a, p) => { p.mark = 0.35 * (1 - h) + 0.2 * ease(0.4, 1, Math.cos(24 * a)); p.pale = 0.3 * bump(h - 0.76, 0.03); p.thin = 0.3; }, face: (t, a, p) => { p.pale = 0.45 * ease(0.8, 1, Math.cos(24 * a)); p.tip = 0.7 * (1 - ease(0.14, 0.26, t)); p.thin = 0.35; },
+    relief: (h, a) => 0.02 * Math.cos(24 * a) + 0.012 * Math.sin(h * 90 + 2 * Math.sin(4 * a)), skin: (h, a, p) => { p.mark = 0.35 * (1 - h) + 0.2 * ease(0.4, 1, Math.cos(24 * a)); p.pale = 0.3 * bump(h - 0.76, 0.03); p.thin = 0.3; }, face: (t, a, p) => { p.pale = 0.45 * ease(0.8, 1, Math.cos(24 * a)); p.mark = 0.4 * ease(0.2, 0.5, t); p.hollow = 0.3 * ease(0.3, 0.6, t); p.tip = 0.7 * (1 - ease(0.14, 0.26, t)); p.thin = 0.55; },
   });
-  const n = Math.round(800 * m.D ** 0.8); for (let i = 0; i < n; i++) { const t = 0.42 + 0.58 * Math.sqrt((i + 0.5) / n), a = i * 2.39996, l = D * (0.13 + 0.16 * P.reach) * (1.3 - 0.6 * t) * (0.7 + 0.6 * U(20, i)); stems.push(arch(at(t, a), l, 0.25 + 0.7 * t, D * 0.012 * m.D ** -0.3)); }
-  parts.push(crown(stems, { rows: 5, sides: 5, r: (q) => 1.2 - 0.85 * q, paint: (q, _a, _k, p) => { p.pale = 0.65 * q; p.tip = 0.35; p.thin = 0.6; } })); rooted(parts, 0.15, H, 0.8);
+  const n = Math.round(900 * m.D ** 0.8); for (let i = 0; i < n; i++) { const t = 0.42 + 0.58 * Math.sqrt((i + 0.5) / n), a = i * 2.39996, l = D * (0.2 + 0.16 * P.reach) * (1.25 - 0.5 * t) * (0.6 + 0.7 * U(20, i)); stems.push(arch(at(t, a), l, 0.25 + 0.7 * t, D * 0.011 * m.D ** -0.3, 0.12 * U(20, i))); }
+  parts.push(crown(stems, { rows: 7, sides: 5, r: (q) => 1.3 - 1.05 * q, paint: (q, _a, _k, p) => { p.pale = 0.2 + 0.45 * q; p.tip = 0.35; p.thin = 0.7 + 0.3 * q; } })); rooted(parts, 0.15, H, 0.8);
   return { soft: 'mantle', scale: 0.4, print: 0.03, stain: 0.25, relief: 0.6, rate: 0.7 };
 }
 
@@ -157,7 +157,7 @@ function dahlia(m: Make): Made {
   const { P, U, parts } = m, H = 0.45 + 0.4 * P.tall, W = 0.5 + 0.14 * P.size, D = W * (1.12 + 0.35 * P.flare), warts: Stem[] = [], stems: Stem[] = [], rows = 20;
   const at = column(parts, { H, foot: W * 1.12, waist: W, disc: D, spread: 0.7, dish: (t) => 0.1 * D * (1 - t * t), relief: (h, a) => 0.03 * Math.cos(rows * a) * ease(0.05, 0.2, h), skin: (h, a, p) => { p.mark = 0.75 * ease(0.1, 0.7, Math.sin(3 * a + 5 * h) * Math.sin(7 * a - 3 * h)); p.pale = 0.2 * ease(0.8, 1, h); }, face: (t, a, p) => { const ray = Math.cos(10 * a); p.mark = 0.7 * ease(0.2, 0.7, Math.cos(20 * a)) * ease(0.2, 0.35, t); p.pale = 0.75 * ease(0.9, 0.98, ray) * ease(0.2, 0.3, t); p.tip = 0.6 * (1 - ease(0.14, 0.26, t)); } });
   for (let r = 0; r < rows * 2; r++) for (let j = 0; j < 6; j += m.D > 0.45 ? 1 : 2) { const a = ((r + 0.5 * (j % 2)) / (rows * 2)) * TAU, h = 0.14 + 0.1 * j, o = out(a), rad = (h < 0.2 ? W * 1.05 : W * (1 + 0.1 * ease(0.6, 0.8, h))); warts.push({ from: o.clone().multiplyScalar(rad * 0.985).setY(0.1 + H * h * 1.1), to: o.clone().multiplyScalar(rad * 1.04).setY(0.1 + H * h * 1.1 + 0.005), r: 0.026 * (0.8 + 0.4 * U(20, r * 8 + j)) }); }
-  parts.push(thicket(warts, { rows: 4, sides: 7, r: (q) => Math.sqrt(1 - 0.9 * q * q), paint: (q, _a, _k, p) => { p.pale = 0.8 * ease(0.3, 1, q); } }));
+  parts.push(thicket(warts, { rows: 5, sides: 9, r: (q) => Math.sqrt(1 - 0.9 * q * q), paint: (q, _a, _k, p) => { p.pale = 0.8 * ease(0.3, 1, q); } }));
   const blunt = U(2) < 0.5, bands = 1 + Math.floor(3 * U(3)); for (const [ring, c] of [[0.5, 10], [0.62, 10], [0.74, 20], [0.86, 40], [0.96, 40]]) for (let i = 0; i < c; i++) stems.push(arch(at(ring, ((i + (ring === 0.62 || ring === 0.96 ? 0.5 : 0)) / c) * TAU), D * (0.45 + 0.5 * P.reach) * (1.15 - 0.45 * ring) * (0.9 + 0.2 * U(21, i)), 0.25 + 1.1 * ring ** 2, D * 0.056, 0.15 * ring));
   parts.push(crown(stems, { rows: 14, sides: 11, swing: 0.08, r: (q) => (blunt ? 1.2 - 0.25 * q : 1.35 - 0.95 * q) * Math.sqrt(Math.max(0.03, 1 - ease(0.86, 1, q) ** 2)), paint: (q, _a, _k, p) => { const b = ease(0.2, 0.7, Math.sin(q * bands * TAU - 0.6)); p.pale = 0.85 * b; p.tip = 0.75 * (1 - b) * ease(0.1, 0.9, q); p.thin = 0.45; } })); rooted(parts, 0.15, H + D, 0.7);
   return { soft: 'leather', scale: 0.35, print: 0.05, stain: 0.35, relief: 0.9, rate: 0.6 };
@@ -193,7 +193,7 @@ function jewel(m: Make): Made {
   const { P, U, parts } = m, D = 0.44 + 0.12 * P.flare, H = 0.24 + 0.4 * P.tall, tone = U(10), stems: Stem[] = [];
   const at = column(parts, { H, foot: D * 0.72, waist: D * 0.52, disc: D, spread: 0.4, rows: 60, sides: 48, dish: (t) => 0.1 * D * (1 - t * t), skin: (h, q, p) => { p.mark = 0.5 * (1 - h) + 0.35 * tone; p.pale = 0.35 * ease(0.8, 1, Math.cos(12 * q)); }, face: (t, q, p) => { p.pale = 0.5 * ease(0.6, 1, Math.cos(16 * q)) * ease(0.2, 0.4, t) + 0.8 * bump(t - 0.2, 0.06); p.mark = 0.4 * tone; p.tip = 0.3 * bump(t - 0.55, 0.12); } });
   for (const [t, c] of [[0.45, 7], [0.66, 12], [0.84, 16], [0.99, 20]]) for (let j = 0; j < c; j++) stems.push(arch(at(t, ((j + t * 3) / c) * TAU), D * (0.2 + 0.3 * P.reach) * (0.6 + 0.6 * t), 0.1 + 1.2 * t ** 3, D * 0.032, 0, tone * 9 + j * 0.1));
-  parts.push(crown(stems, { rows: 7, sides: 9, swing: 0.1, r: (q) => (0.8 + 1.5 * bump(q - 0.88, 0.09)) * (q > 0.96 ? 0.7 : 1), paint: (q, _a, _k, p) => { p.tip = ease(0.72, 0.84, q); p.mark = 0.3 * tone * (1 - q); p.thin = 0.4; } })); rooted(parts, 0.1, 0.9, 0.4);
+  parts.push(crown(stems, { rows: 11, sides: 10, swing: 0.1, r: (q) => Math.max(0.95 - 0.2 * q, 2.25 * Math.sqrt(Math.max(0, 1 - ((q - 0.885) / 0.12) ** 2))) * (q > 0.99 ? 0.8 : 1), paint: (q, _a, _k, p) => { p.tip = ease(0.72, 0.84, q); p.mark = 0.3 * tone * (1 - q); p.thin = 0.4; } })); rooted(parts, 0.1, 0.9, 0.4);
   return { soft: 'mantle', scale: 0.25, print: 0.03, stain: 0.25, relief: 0.6, rate: 0.9 };
 }
 

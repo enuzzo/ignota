@@ -1,10 +1,10 @@
 // Sea specimens without the interface, at the same instant of their life every time, from a Vite that already runs.
 //
 //   node tools/sea-look.mjs <base-url> <out-dir> <seed>[:zoom[:yaw[:x,y]]] ... [--webgl] [--tier=high] [--size=1440x900]
-//       [--ratio=1] [--frames=44] [--sheet=name.jpg] [--cols=3] [--cell=640] [--ui] [--water=pale]
+//       [--ratio=1] [--frames=44] [--sheet=name.jpg] [--cols=3] [--cell=640] [--ui] [--water=pale] [--touch]
 //
 // zoom 1 is the opening frame, 0.3 a macro (of the eye, or of the point x,y of the frame), yaw turns the camera round
-// the animal, in degrees. The page runs on a clock of its own, 50 ms a frame, held at zero until the loader has gone:
+// the animal, in degrees. The animal does not feel the point it is looked at, unless --touch. The page runs on a clock of its own, 50 ms a frame, held at zero until the loader has gone:
 // two runs of the same code give the same picture, so a before and an after differ only by the change.
 // Writes <out-dir>/<seed>[-zoom][-yaw].jpg, or one contact sheet with --sheet.
 import { chromium } from 'playwright-core';
@@ -64,7 +64,13 @@ try {
         p.x = x * c + z * n; p.z = z * c - x * n;
       }, s.yaw * Math.PI / 180);
       await page.evaluate((n) => window.__run(n, 50), Math.ceil(frames / 2));
-      if (s.at) { await page.mouse.click(s.at[0] * width, s.at[1] * height); await page.evaluate(() => window.__run(4, 50)); }
+      if (s.at) {
+        // The lens looks there and the animal is not touched: a crown that felt the finger would close before the picture.
+        const feel = args.includes('--touch');
+        const reach = await page.evaluate((f) => { const c = window.__ignota.creature(), r = c.reach; if (!f) c.reach = 0; return r; }, feel);
+        await page.mouse.click(s.at[0] * width, s.at[1] * height);
+        await page.evaluate((r) => { window.__ignota.creature().reach = r; return window.__run(4, 50); }, reach);
+      }
       if (s.zoom !== 1) await page.evaluate((z) => window.__ignota.zoomTo(z), s.zoom);
       await page.evaluate((n) => window.__run(n, 50), Math.ceil(frames / 2));
       s.jpg = await page.screenshot({ type: 'jpeg', quality: 93 });

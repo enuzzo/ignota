@@ -109,7 +109,7 @@ function dancer({ parts, P, U }: Make): Made {
   const turn = 0.6, rim = 0.99, sweepBack = (p: import('../parts').Paint, q: number, a: number) => { const h = 0.06 + 0.17 * q ** 2; p.fx = Q.up.x * h; p.fy = Q.up.y * h; p.fz = Q.up.z * h; p.phase = -Math.cos(a) * q * 2.4 - 0.7 * q * q; };
   const balls: number[] = []; for (let i = -4; i <= 4; i++) { const c = Q.put(-i * 0.21 * A, wave(i * 0.21), 0); balls.push(c.x, c.y, c.z, 0.16); }
   parts.push(skinPart({
-    rows: 84, sides: 200, selfRoom: true, balls, g: 0.4, thick: (u) => (u < turn ? 0.2 - 0.17 * (u / turn) : 0.1),
+    rows: 84, sides: 340, selfRoom: true, balls, g: 0.4, thick: (u) => (u < turn ? 0.2 - 0.17 * (u / turn) : 0.1),
     at: (u, a, o) => { const v = u < turn ? skin(rim * (u / turn) ** 0.85, a, 1) : skin(rim * (1 - (u - turn) / (1 - turn)) ** 0.85, a, -1); o[0] = v.x; o[1] = v.y; o[2] = v.z; },
     core: (u, a, o) => { const q = u < turn ? rim * (u / turn) ** 0.85 : rim * (1 - (u - turn) / (1 - turn)) ** 0.85, v = Q.put(-q * Math.cos(a) * A * 0.94, wave(q * Math.cos(a)), q * Math.sin(a) * B * 0.9); o[0] = v.x; o[1] = v.y; o[2] = v.z; },
     paint: (u, a, _s, p) => {
@@ -232,7 +232,7 @@ function glassworm({ parts, rings, P, U }: Make): Made {
   const n = 19 + Math.round(8 * P.count), L = 2.5 + 0.4 * P.size, swing = 0.14 + 0.26 * P.curve, Q = lie(0.15 + 0.3 * U(10), 0.95 + 0.25 * U(11));
   const w = (u: number) => 0.17 * (0.8 + 0.5 * P.tall) * (0.6 + 0.5 * Math.sin(Math.PI * clamp01(0.1 + 0.75 * u))) * (1 - 0.86 * ease(0.62, 1, u));
   const s = spineOf([Q.put(L / 2, 0.1, 0), Q.put(L / 4, 0.08, -swing), Q.put(0, 0, 0), Q.put(-L / 4, 0, swing), Q.put(-L / 2, 0.08, -swing * 0.8)], w, w, Q.up);
-  parts.push(limb({ points: s.line, rows: 120, sides: 14, g: (u) => u, r: (u) => w(u) * 0.36, form: (u) => 1 + 0.28 * Math.sin(u * n * TAU), paint: (u, _a, _s, p) => { p.mark = 0.75; p.deep = 0.4 * Math.max(0, Math.sin(u * n * TAU)); p.glow = 0.05; } }));
+  parts.push(limb({ points: s.line, rows: n * 10, sides: 16, g: (u) => u, r: (u) => w(u) * 0.36, form: (u) => 1 + 0.28 * Math.sin(u * n * TAU), paint: (u, _a, _s, p) => { p.mark = 0.75; p.deep = 0.4 * Math.max(0, Math.sin(u * n * TAU)); p.glow = 0.05; } }));
   parts.push(trunk(s, { rows: 130, sides: 28, form: (u) => 0.93 + 0.1 * Math.abs(Math.sin(u * n * Math.PI)), paint: (u, a, _s, p) => { p.thin = 0.97; p.pale = 0.05; p.tip = 0.5 * bump(Math.abs(turnTo(a, 0)), 0.12); p.hollow = 0.3 * (1 - Math.abs(Math.sin(u * n * Math.PI))) ** 4; } }));
   const reach = 0.55 + 0.5 * P.reach;
   for (let j = 0; j < n; j++) for (const z of [-1, 1]) {
@@ -273,7 +273,7 @@ function comb({ parts, P, U }: Make): Made {
   }
   const lobeAt = (u: number, a: number) => (kind === 1 ? ease(0.45, 0.95, u) * ease(0.1, 0.85, Math.cos(a) ** 2) : 0);
   parts.push(turned({
-    base, axis, dorsal: up, rows: 70, sides: 64, g: 0.4, thick: R * 0.4,
+    base, axis, dorsal: up, rows: 150, sides: 64, g: 0.4, thick: R * 0.4,
     ring: (u, a, q) => {
       const t = Math.min(u / 0.86, 1), inn = clamp01((u - 0.86) / 0.14), r = R * prof(t) * (1 - 0.035 * (0.5 - 0.5 * groove(a - TAU / 16)) * 2) * Math.sqrt(Math.cos(a) ** 2 + (Math.sin(a) * flat) ** 2);
       // The mouth end turns in; the lobes of a Bolinopsis run on past it and flare.
@@ -299,7 +299,7 @@ function comb({ parts, P, U }: Make): Made {
     parts.push(main);
     for (let k = 0; k < 22; k++) { const u = 0.22 + 0.76 * (k / 22), fr = main.frame(u), l = 0.28 * (0.5 + U(60 + k, z + 1)) * (1.1 - 0.5 * u); parts.push(limb({ points: curve([fr.point, fr.point.clone().add(V(-0.3 * l, -0.6 * l, 0.1 * l)), fr.point.clone().add(V(-0.75 * l, -1.1 * l, -0.1 * l))], 8), rows: 12, sides: 5, g: 0.7, r: (q) => 0.011 * (1 - 0.6 * q), paint: (q, _a, _s, p) => { p.pale = 0.6; p.tip = 0.8 * q; p.thin = 0.4; p.fy = 0.2 * u * u + 0.05 * q; p.phase = z - u * 3; } })); }
   }
-  return { mode: 'swim', tissue: { soft: 'jelly', hard: 'nacre', scale: 0.9, print: 0, stain: 0.25, clear: 0.85, rate: 4.2, nacre: 1, relief: 0.5 } };
+  return { mode: 'swim', tissue: { soft: 'jelly', hard: 'nacre', scale: 0.9, print: 0, stain: 0.25, clear: 1.2, rate: 4.2, nacre: 1, relief: 0.5 } };
 }
 
 function cucumber({ parts, P, U }: Make): Made {

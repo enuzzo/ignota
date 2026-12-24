@@ -97,7 +97,7 @@ function feet(m: Make, test: Part, n: number, long: number) {
     const bend = V(m.U(303, i) - 0.5, m.U(304, i) - 0.65, m.U(305, i) - 0.5).multiplyScalar(l * 0.7);
     stems.push({ from: s.p.clone().addScaledVector(s.n, -0.02), via: s.p.clone().addScaledVector(s.n, l * 0.6), to: s.p.clone().addScaledVector(s.n, l).add(bend), r: 0.011, phase: i });
   }
-  m.parts.push(thicket(stems, { rows: 7, sides: 6, sway: 0.16, r: (q) => 1.1 - 0.45 * q + 1.5 * ease(0.9, 0.97, q), paint: (q, _a, _k, p) => { p.pale = 0.5 * (1 - q); p.tip = 0.8 * ease(0.85, 0.95, q); p.thin = 0.5; } }));
+  m.parts.push(thicket(stems, { rows: 7, sides: 6, sway: 0.16, tip: 0.15, r: (q) => 1.1 - 0.45 * q + 1.5 * ease(0.9, 0.97, q), paint: (q, _a, _k, p) => { p.pale = 0.5 * (1 - q); p.tip = 0.8 * ease(0.85, 0.95, q); p.thin = 0.5; } }));
 }
 
 type Made = Omit<TissueSpec, 'dye'>;
@@ -117,7 +117,7 @@ function pencil(m: Make): Made {
   const bands = 3 + Math.floor(U(3) * 5), ridges = kind === 0 ? 3 : 9;
   parts.push(thicket(guards, { rows: 2, sides: 6, oval: [0.4, 1], r: (q) => 1.1 - 0.8 * q * q, paint: (q, _a, k, p) => { p.shell = 1; p.pale = 0.65 * q; p.mark = k % 2 ? 0.5 : 0.2; } }));
   parts.push(thicket(stems, {
-    rows: 20, sides: 14, solid: true, sway: 0.035,
+    rows: 20, sides: 14, solid: true, sway: 0.035, tip: kind === 2 ? 0.15 : 0.7,
     r: (q) => {
       // The ball joint, the milled ring, the neck; then a shaft of one of four fashions.
       const foot = 0.75 * bump(q - 0.03, 0.03) + 0.55, on = ease(0.05, 0.16, q);
@@ -219,7 +219,7 @@ function shingle(m: Make): Made {
   const tiles: Stem[] = [], n = 230 + Math.round(190 * P.count), step = Math.sqrt((2 * Math.PI * R * R * 1.15) / n);
   spiralSeats(n, 0.56, 0.995).forEach((s, i) => { const q = spot(test, s.u, s.a), h = 0.05 + 0.025 * U(20, i); tiles.push({ from: q.p.clone().addScaledVector(q.n, -0.02), to: q.p.clone().addScaledVector(q.n, h), r: step * 0.56, dorsal: q.a, phase: i }); });
   parts.push(thicket(tiles, {
-    rows: 5, sides: 12, sway: 0, spread: (q) => 1 - (1 - q) ** 1.6,
+    rows: 5, sides: 12, sway: 0, tip: 0.1, spread: (q) => 1 - (1 - q) ** 1.6,
     r: (q) => q < 0.3 ? 0.55 + 0.4 * ease(0, 0.3, q) : q < 0.86 ? 0.98 + 0.03 * Math.sin(q * 5) : lerp(0.92, 0.35, (q - 0.86) / 0.14),
     form: (_q, a, k) => 1 + 0.06 * Math.cos(6 * a + k) + 0.03 * Math.cos(5 * a + k * 1.7), paint: (q, _a, k, p) => { const tone = U(30, k); p.shell = 1; p.hollow = 0.9 * (1 - ease(0.15, 0.6, q)); p.mark = 0.75 * ease(0.55, 1, tone); p.pale = 0.5 * bump(q - 0.88, 0.06) + 0.3 * (tone < 0.25 ? 1 : 0); p.tip = 0.35 * ease(0.9, 1, q) * tone; },
   }));
@@ -244,7 +244,7 @@ function flower(m: Make): Made {
   parts.push(thicket(spines, { rows: 3, sides: 5, sway: 0.06, r: (q) => 1.1 - 0.5 * q, paint: (q, _a, _k, p) => { p.shell = 1; p.mark = 0.7 * ease(-0.2, 0.2, Math.sin(q * 14)); p.pale = 0.6 * (1 - p.mark); } }));
   // The open faces: a disc with a pale rim, a coloured field, three grooves, a deep centre.
   const faces: Stem[] = stems.map((s) => { const d = s.to.clone().sub(s.via!).normalize(); return { from: s.to.clone().addScaledVector(d, -0.012), to: s.to.clone().addScaledVector(d, 0.012), r: s.r, phase: s.phase }; });
-  parts.push(thicket(stems, { rows: 5, sides: 6, sway: 0.1, r: (q) => 0.17 + 0.5 * ease(0.72, 1, q), paint: (q, _a, _k, p) => { p.thin = 0.4; p.pale = 0.6 * q; } }));
+  parts.push(thicket(stems, { rows: 5, sides: 6, sway: 0.1, tip: 0, r: (q) => 0.17 + 0.5 * ease(0.72, 1, q), paint: (q, _a, _k, p) => { p.thin = 0.4; p.pale = 0.6 * q; } }));
   const swing = stems.map((_f, k) => { const s = stems[k], t = s.to.clone().sub(s.from).normalize(), x = Math.abs(t.y) < 0.9 ? V(0, 1, 0) : V(1, 0, 0); return x.addScaledVector(t, -x.dot(t)).normalize().multiplyScalar(0.1 * s.to.distanceTo(s.from)); });
   parts.push(discs(faces, open, swing, stems));
   return { soft: 'mantle', hard: 'stereom', scale: 0.28, hardScale: 0.3, print: 0.1, stain: 0.25, relief: 0.7, rate: 0.8 };
@@ -263,7 +263,7 @@ function fire(m: Make): Made {
   seats(13, 0.2, 0.95, [-0.3, -0.18, -0.07, 0.07, 0.18, 0.3], U).forEach((s, i) => { if (U(19, i) < 0.12) return; const q = spot(test, s.u, s.a), l = long * (0.5 + 0.7 * U(20, i)) * (0.6 + 0.5 * Math.sin(Math.PI * s.u)), d = q.n.clone().add(V(U(21, i) - 0.5, U(22, i) - 0.5, U(23, i) - 0.5).multiplyScalar(0.6)).normalize(); stems.push({ from: q.p, to: q.p.clone().addScaledVector(d, l), r: 0.017, phase: s.a * 3 + U(24, i) }); });
   for (let i = 0; i < 90; i++) { const a = (i / 90) * TAU, q = spot(test, 0.4, a), l = long * 0.8; skirt.push({ from: q.p, to: q.p.clone().addScaledVector(q.n, l), r: 0.017, phase: i }); }
   parts.push(thicket([...stems, ...skirt], {
-    rows: 11, sides: 7, sway: 0.09, r: (q) => { let v = 0.95 - 0.35 * q; for (let k = 0; k < sacs; k++) v = Math.max(v, 2.7 * (1 - 0.18 * k) * Math.sqrt(Math.max(0, 1 - ((q - 0.9 + k * 0.17) / 0.085) ** 2))); return q > 0.985 ? 0.4 : v; },
+    rows: 11 + 2 * sacs, sides: 11, sway: 0.09, r: (q) => { let v = 0.95 - 0.35 * q; for (let k = 0; k < sacs; k++) v = Math.max(v, 2.7 * (1 - 0.18 * k) * Math.sqrt(Math.max(0, 1 - ((q - 0.9 + k * 0.17) / 0.085) ** 2))); return q > 0.985 ? 0.4 : v; },
     paint: (q, _a, _k, p) => { let on = 0; for (let k = 0; k < sacs; k++) on = Math.max(on, bump(q - 0.9 + k * 0.17, 0.07)); p.shell = on > 0.4 ? 0 : 1; p.tip = 0.95 * on; p.thin = 0.6 * on; p.glow = 0.12 * on; p.mark = (1 - on) * 0.6 * ease(-0.2, 0.2, Math.sin(q * 26)); p.pale = (1 - on) * 0.7 * (1 - p.mark); },
   }));
   feet(m, test, 50, 0.4);
