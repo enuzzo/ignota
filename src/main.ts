@@ -19,7 +19,7 @@ import { applyLens, depthOfField, framingDistance, lens, lensUniforms } from './
 import { Pacer, TIERS, type Tier } from './render/pacer';
 import { FOCUS_RANGE, frameHeight, moteField, post, renderFrame, shapeAperture } from './render/pipeline';
 import { camera, fitShadow, initStage, isWebGPU, lightSubject, renderer, scene, setKeyTransmission, setStudio, stageLit } from './render/stage';
-import { rehearse } from './render/rehearse';
+import { offstage, rehearse } from './render/rehearse';
 import { cutout, sheet } from './render/cutout';
 import { pulseAt } from './motion/bell';
 import { survey } from './render/survey';
@@ -169,6 +169,8 @@ function show(genome: Genome, record = true) {
     if (genome.seeds.length === 1 && seen[seen.length - 1] !== genome.seeds[0]) seen.push(genome.seeds[0]);
   }
   pacer?.grace();
+  // The page that tells how a creature is made asks for its next frame at once.
+  if (running && !cutout) void make();
 }
 
 function showMacro(genome: Genome) {
@@ -630,9 +632,13 @@ function step(frameDt: number) {
   renderFrame(frameDt);
 }
 
+/** The next creature is rehearsed out of sight: its shaders are built aside, the last picture stands and the page stays alive. */
+let making: Promise<void> | null = null, running = false;
+const make = () => (making ??= offstage(() => step(0)).finally(() => { making = null; pacer.grace(); }));
+
 function frame(now: number) {
   requestAnimationFrame(frame);
-  if (resting) return;
+  if (resting || making) return;
   const dt = pacer.tick(now);
   step(dt);
   if (retired) {
@@ -772,6 +778,7 @@ export async function start() {
   if (creature) void sketch().catch(() => {});
   await Promise.all([stageLit(), picture]);
   pacer.grace();
+  running = true;
   frame(performance.now());
   document.getElementById('stage')!.classList.add('live');
   reveal();
@@ -812,8 +819,8 @@ export async function start() {
       }
       return { left, top, right, bottom, points: seen };
     },
-    /** Any genome, for the page that shows how it is made. */
-    show: (g: Genome) => show(g, false),
+    /** Any genome, for the page that shows how it is made. Resolves when it is on the screen. */
+    show: (g: Genome) => { show(g, false); return making; },
     genome: () => structuredClone(current),
     creature: () => creature,
     story: cutout ? await presenter() : undefined,

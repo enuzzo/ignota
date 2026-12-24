@@ -13,7 +13,10 @@ import { isWebGPU, renderer } from './stage';
  */
 type Order = { pipeline: object };
 type Build = (object: Order, promises: Promise<unknown>[] | null) => void;
-type Backend = { createRenderPipeline: Build; get(pipeline: object): { pipeline?: unknown }; gl?: WebGL2RenderingContext };
+type Backend = {
+  createRenderPipeline: Build; get(pipeline: object): { pipeline?: unknown };
+  gl?: WebGL2RenderingContext; device: GPUDevice; context: GPUCanvasContext;
+};
 
 let missing: number | undefined;
 /** False while a picture may have parts missing: what is drawn once and kept must be drawn again. */
@@ -91,4 +94,57 @@ export async function rehearse(draw: () => void, step?: (share: number) => void,
     for (const debut of debuts.splice(0, few)) debut();
   }
   for (const debut of debuts) debut();
+}
+
+/**
+ * A rehearsal behind the curtain: what is meant for the canvas lands on a spare surface, and the picture on the
+ * screen stands until the next one is whole. Only the surface is changed, under the renderer's feet: told of
+ * another target, it would build the lens and all that follows it again.
+ */
+export async function offstage(draw: () => void) {
+  const { gl, device, context } = renderer.backend as unknown as Backend;
+  if (gl) {
+    const spare = gl.createFramebuffer(), dot = gl.createRenderbuffer(), at = gl.FRAMEBUFFER;
+    const bound = () => gl.getParameter(gl.FRAMEBUFFER_BINDING) as WebGLFramebuffer | null, was = bound();
+    gl.bindFramebuffer(at, spare);
+    gl.bindRenderbuffer(gl.RENDERBUFFER, dot);
+    gl.renderbufferStorage(gl.RENDERBUFFER, gl.RGBA8, 1, 1);
+    gl.framebufferRenderbuffer(at, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, dot);
+    gl.bindRenderbuffer(gl.RENDERBUFFER, null);
+    gl.bindFramebuffer(at, was);
+    const bind = gl.bindFramebuffer;
+    try {
+      await rehearse(() => {
+        gl.bindFramebuffer = (target, buffer) => bind.call(gl, target, buffer ?? spare);
+        // The renderer does not ask again for what it knows to be bound.
+        if (!bound()) bind.call(gl, at, spare);
+        try { draw(); } finally {
+          gl.bindFramebuffer = bind;
+          if (bound() === spare) gl.bindFramebuffer(at, null);
+        }
+      });
+    } finally {
+      gl.deleteFramebuffer(spare);
+      gl.deleteRenderbuffer(dot);
+    }
+    return;
+  }
+  // GPUTextureUsage, whose values the DOM types leave out.
+  const RENDER_ATTACHMENT = 0x10;
+  let spare: GPUTexture | undefined;
+  const surface = () => {
+    const { width, height } = renderer.domElement;
+    if (spare?.width !== width || spare.height !== height) {
+      spare?.destroy();
+      spare = device.createTexture({ size: [width, height], format: navigator.gpu.getPreferredCanvasFormat(), usage: RENDER_ATTACHMENT });
+    }
+    return spare;
+  };
+  const real = context.getCurrentTexture;
+  try {
+    await rehearse(() => {
+      context.getCurrentTexture = surface;
+      try { draw(); } finally { context.getCurrentTexture = real; }
+    });
+  } finally { spare?.destroy(); }
 }
