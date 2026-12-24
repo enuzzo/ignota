@@ -3,15 +3,21 @@ import { drag, pull } from './drag';
 import { drawer } from './drawer';
 import { another, form } from './forms';
 import { glyph } from './icons';
+import { dress } from './inks';
 import { itemOf, items, meet, tile, tr, worlds, type Item, type World } from './worlds';
 
 /**
- * The way around, the same on every screen: the two doors at the top (doors.ts) and, along the bottom, a drawer with the
- * photographs of the present kind. A photograph goes there. The line above them, or a pull, folds the drawer away and
- * brings it back; a pull upwards when it is open, or the word at its end, opens the wall.
+ * The way around, the same on every screen: a sheet with a window on the picture, the doors at the top (doors.ts) and, along
+ * the bottom, a drawer with the pictures of the present kind. A picture goes there. The first of the big buttons folds the
+ * drawer away and brings it back, and so do its title and a pull; a pull upwards when it is open, or the button at its end,
+ * opens the wall. The page puts its own big buttons beside the first, in `acts`.
  */
 export function strip(go: (item: Item) => void, opening?: () => void) {
   const root = document.createElement('nav'), bar = document.createElement('div'), row = document.createElement('div');
+  const pane = document.createElement('div'), acts = document.createElement('div');
+  pane.id = 'pane';
+  acts.id = 'acts';
+  acts.className = 'chrome';
   root.id = 'strip';
   root.className = 'chrome';
   bar.className = 'bar';
@@ -23,26 +29,39 @@ export function strip(go: (item: Item) => void, opening?: () => void) {
   const grip = document.createElement('button');
   grip.id = 'grip';
   grip.setAttribute('aria-controls', row.id);
-  grip.onclick = () => {
-    if (!grip.matches(':focus-visible')) grip.blur();
-    drawer.open(drawer.shut);
+  const fold = document.createElement('button');
+  fold.id = 'fold';
+  fold.className = 'act line';
+  fold.setAttribute('aria-controls', row.id);
+  /** Something else that stands in the drawer's place, and closes with it. */
+  const guest = { open: false, close() {} };
+  for (const b of [grip, fold]) b.onclick = () => {
+    if (!b.matches(':focus-visible')) b.blur();
+    if (!guest.open) return drawer.open(drawer.shut);
+    guest.close();
+    drawer.open(false);
   };
   const all = document.createElement('button');
   all.id = 'all';
-  all.innerHTML = `${glyph('album')}<span>${tr('All', 'Tutto')}</span>`;
-  all.setAttribute('aria-label', tr('All', 'Tutto'));
+  all.innerHTML = `${glyph('album')}<span>${tr('All', 'Tutti')} <small>${items.length}</small></span>`;
+  all.title = tr('Every creature and every tank', 'Tutte le creature e tutte le vasche');
   const rise = () => void import('./wall').then((m) => m.wall({ here, go }));
   all.onclick = rise;
   // On its way before the finger is up: an answer that comes late is asked for twice.
   all.addEventListener('pointerdown', () => void import('./wall'), { once: true });
   bar.append(grip, all);
   root.append(bar, row);
-  document.body.append(root);
+  acts.append(fold);
+  document.body.append(pane, root, acts);
   drag(row);
   pull(root, () => (drawer.shut ? drawer.open(true) : rise()), () => drawer.open(false));
   const reflect = () => {
-    grip.setAttribute('aria-expanded', String(!drawer.shut));
-    // Folded, only the tops of the photographs show: they are a handle, not a choice.
+    const on = guest.open || !drawer.shut;
+    grip.setAttribute('aria-expanded', String(on));
+    fold.setAttribute('aria-expanded', String(on));
+    // On a phone there is room for the first word only.
+    fold.innerHTML = `${glyph('up')}<span>${on ? tr('Close', 'Chiudi') : tr('Open', 'Apri')}<b> ${tr('drawer', 'cassetto')}</b></span>`;
+    fold.setAttribute('aria-label', fold.textContent!);
     row.inert = drawer.shut;
   };
   window.addEventListener('drawer', reflect);
@@ -68,7 +87,7 @@ export function strip(go: (item: Item) => void, opening?: () => void) {
     shown = world;
     if (fresh) {
       const kin = items.filter((i) => i.world === world);
-      grip.innerHTML = `<span>${worlds[world]}</span><small>${kin.length}</small>${glyph('up')}`;
+      grip.innerHTML = `<span>${worlds[world]}</span><small>${kin.length}</small>`;
       // A tank is one place, and has its photograph. A family is many animals, and has a drawing that changes.
       row.replaceChildren(...kin.map((i) => (i.tank ? tile : form)(i, go)));
       row.scrollLeft = 0;
@@ -90,6 +109,8 @@ export function strip(go: (item: Item) => void, opening?: () => void) {
 
   return {
     root,
+    acts,
+    guest,
     /** Closes the menu of the doors. */
     close: () => top.open(''),
     /** Says what is on the screen now. */
@@ -98,6 +119,7 @@ export function strip(go: (item: Item) => void, opening?: () => void) {
       if (!here) return;
       if (!document.documentElement.classList.contains('cutout')) meet(id);
       top.place(here);
+      void dress(here);
       open(here.world);
     },
   };

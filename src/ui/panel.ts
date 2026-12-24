@@ -1,5 +1,7 @@
 import { glyph, type Icon } from './icons';
 import { canFill, fill, filled, onFill } from './travel';
+import { slide } from './drawer';
+import type { strip } from './strip';
 import { speak } from './tongue';
 import { italian, tr } from './worlds';
 
@@ -57,24 +59,18 @@ export function section(parent: HTMLElement, className: string, name = '') {
   return box;
 }
 
-/** The last line of the panel: the language of every word. */
-export function tongues(panel: HTMLElement) {
-  const line = section(panel, 'tongues', tr('Language', 'Lingua'));
-  for (const [id, name] of [['en', 'English'], ['it', 'Italiano']] as const) {
-    const b = document.createElement('button'), on = italian === (id === 'it');
-    b.lang = id;
-    b.textContent = name;
-    b.setAttribute('aria-pressed', String(on));
-    b.onclick = () => { if (!on) speak(id); };
-    line.append(b);
-  }
+/** The other language, by its own name. */
+export function tongue(tools: HTMLElement) {
+  const b = tool(tools, 'tongue', 'globe', italian ? 'English' : 'Italiano', italian ? 'English' : 'Italiano', () => speak(italian ? 'en' : 'it'));
+  b.lang = italian ? 'en' : 'it';
 }
 
 /**
- * The two round buttons at the top right and the one panel behind the first. The page fills the panel.
+ * The two round buttons at the top right and the one panel behind the first, which the page fills. It stands where the drawer
+ * was, as high as it needs: what it sets is seen in the window while a finger is on it.
  * `refused` runs where the browser does not give the whole screen.
  */
-export function corner(refused: () => void = () => {}, opening: () => void = () => {}) {
+export function corner({ guest }: ReturnType<typeof strip>, refused: () => void = () => {}, opening: () => void = () => {}) {
   const box = document.createElement('nav'), panel = document.createElement('section');
   box.id = 'corner';
   box.className = 'chrome';
@@ -94,12 +90,24 @@ export function corner(refused: () => void = () => {}, opening: () => void = () 
   const tune = button('tune', tr('Tune', 'Regola'), () => open(!!panel.hidden));
   tune.innerHTML = glyph('tune');
   tune.setAttribute('aria-controls', panel.id);
+  tune.setAttribute('aria-expanded', 'false');
   function open(on: boolean) {
+    if (on === !panel.hidden) return;
     if (on) opening();
     panel.hidden = !on;
     tune.setAttribute('aria-expanded', String(on));
+    document.body.classList.toggle('tuning', on);
+    guest.open = on;
+    guest.close = () => open(false);
+    fit();
+    window.dispatchEvent(new Event('drawer'));
   }
-  open(false);
+  /** The window ends where the panel begins, also when a fold of it opens. */
+  function fit() {
+    if (panel.hidden) document.body.style.removeProperty('--strip');
+    else document.body.style.setProperty('--strip', panel.offsetHeight + 'px');
+    slide();
+  }
   // Where the browser has none (iPhone) the button is not shown at all.
   const fullscreen = () => void fill(!filled()).catch(refused);
   if (canFill()) {
@@ -109,13 +117,17 @@ export function corner(refused: () => void = () => {}, opening: () => void = () 
     reflect();
   }
   document.body.append(box, panel);
-  // A touch outside closes the panel. On the picture it does nothing else.
-  window.addEventListener('pointerdown', (e) => {
-    const at = e.target as Element;
-    if (panel.hidden || at.closest('#tuning, #tune, dialog')) return;
+  window.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || panel.hidden || document.querySelector('dialog[open]')) return;
+    e.stopImmediatePropagation();
     open(false);
-    if (at.matches('canvas')) e.stopPropagation();
   }, true);
+  let high = 0;
+  new ResizeObserver(() => {
+    if (panel.offsetHeight === high) return;
+    high = panel.offsetHeight;
+    if (high) requestAnimationFrame(fit);
+  }).observe(panel);
   return { box, panel, open, button, fullscreen: () => canFill() && fullscreen() };
 }
 

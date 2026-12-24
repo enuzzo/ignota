@@ -1,6 +1,5 @@
 import { italian as it } from '../ui/tongue';
 import { drag } from '../ui/drag';
-import { glyph as svg } from '../ui/icons';
 import './shelf.css';
 import type { Population } from './population';
 
@@ -47,9 +46,10 @@ export function shelf(options: {
   own: () => Population;
   /** One more animal nobody has seen before, already waiting to be let in. */
   stranger: () => Card | undefined;
+  /** Whether one more would find a place. */
+  welcome: () => boolean;
   /** Swimming places left for a card, whatever its own limit. */
   room: (card: Card) => number;
-  close: () => void;
 }) {
   const { read, write, own, room } = options;
   const root = document.createElement('section');
@@ -109,12 +109,6 @@ export function shelf(options: {
   const clear = wholesale('empty-tank', 'empty', tr('Empty', 'Svuota'), tr('Empty the tank', 'Svuota la vasca'), () => ({}));
   const home = wholesale('own-community', 'own', tr('Original', 'Originale'), tr("The tank's own animals", 'Gli animali di questa vasca'), own);
 
-  // The shelf stands where the strip was: its cross brings the strip back.
-  const leave = button('minus', tr('Close', 'Chiudi'), options.close);
-  leave.id = 'leave-shelf';
-  leave.innerHTML = svg('close');
-  cap.append(leave);
-
   function change(card: Card, by: number) {
     const now = { ...read() }, n = now[card.id] ?? 0;
     const next = Math.max(0, Math.min(n + by, card.most, n + Math.max(0, room(card))));
@@ -155,7 +149,8 @@ export function shelf(options: {
     add.addEventListener('pointerdown', () => options.ready(card.id));
     const frame = document.createElement('i');
     add.innerHTML = '<em></em>';
-    add.querySelector('em')!.textContent = card.name;
+    // They all bear the same first name: on a shelf the second is enough.
+    add.querySelector('em')!.textContent = card.name.replace(/^Ignota (?=.)/, '');
     add.prepend(frame);
     picture(card, frame);
     const line = document.createElement('div'), tally = document.createElement('output');
@@ -178,7 +173,7 @@ export function shelf(options: {
     change(card, 1);
   });
   summon.className = 'portrait';
-  summon.innerHTML = '<i>' + glyph(icons.plus) + '</i><em>Ignota sp. nov.</em>';
+  summon.innerHTML = '<i>' + glyph(icons.plus) + '</i><em>sp. nov.</em>';
   unknown.append(summon);
 
   /** Those wanted in the water whose body is still being made. A new kind takes a few seconds, and the visitor is told. */
@@ -210,6 +205,7 @@ export function shelf(options: {
       less.disabled = !n;
       for (const b of add) b.disabled = n >= card.most || room(card) < 1;
     }
+    summon.disabled = !options.welcome();
     root.classList.toggle('vacant', !present);
     clear.show(present > 0);
     const mine = own(), ids = new Set([...Object.keys(mine), ...Object.keys(now)]);

@@ -3,8 +3,10 @@ import type { Observation } from './observation';
 import type { specimenLabel } from '../genome/names';
 import { LENSES, STOPS, lens, lensState, workingStop } from '../render/lens';
 import { glyph } from './icons';
-import { corner, section, slider, tongues, tool } from './panel';
+import { corner, section, slider, tongue, tool } from './panel';
 import { strip } from './strip';
+import { clear } from './room';
+import { title } from './title';
 import { italian, photo as picture, tankItem, tr, type Item } from './worlds';
 
 /**
@@ -94,14 +96,8 @@ function recordSpecimen(s: Specimen) {
 /** Set once the controls exist. */
 let reflect: (s: Specimen) => void = () => {};
 
-const ruler = document.createElement('canvas').getContext('2d')!;
-/** How wide the longest word of the epithet is, in ems: letters differ, and a word that breaks in two is no name. */
-function measure() {
-  const name = $('name'), words = name.lastElementChild?.textContent?.split(' ') ?? [];
-  ruler.font = `italic 100px ${getComputedStyle(name).fontFamily}`;
-  name.style.setProperty('--longest', String(Math.max(0, ...words.map((w) => ruler.measureText(w).width)) / 100 + .08));
-}
-void document.fonts.ready.then(measure);
+/** Set by the buttons, once they stand there. */
+let fit = () => {};
 
 export function setSpecimen(s: Specimen) {
   $('kind').textContent = s.seeds.length > 1 ? kindOf(s.seeds) : '';
@@ -111,17 +107,12 @@ export function setSpecimen(s: Specimen) {
   const name = $('name');
   document.title = s.name + " · " + kindOf(s.seeds) + " · Vita Ignota";
   if (name.textContent === s.name) return;
-  // On a phone the epithet has a line of its own, and letters small enough for the longest word to stay whole.
-  const [series, ...epithet] = s.name.split(' ');
-  const line = document.createElement('span');
-  line.textContent = epithet.join(' ');
-  name.replaceChildren(series + ' ', line);
-  measure();
+  name.textContent = s.name;
+  fit();
   const label = $('label');
   label.classList.remove('fresh');
   void label.offsetWidth;
   label.classList.add('fresh');
-
 }
 
 export function showReticle(x: number, y: number) {
@@ -137,8 +128,10 @@ export function showReticle(x: number, y: number) {
 export function initUi(actions: Actions, waters: Record<string, string>) {
   const body = document.body;
   const chosen = strip(actions.go, () => { openRecord(false); open(false); });
-  const { panel, open, fullscreen } = corner(undefined, () => { openRecord(false); chosen.close(); });
+  const { panel, open, fullscreen } = corner(chosen, undefined, () => { openRecord(false); chosen.close(); });
   const dice = $('new');
+  chosen.acts.append(dice);
+  fit = title($('label'), $('name'), chosen.acts);
   dice.innerHTML = glyph('dice') + '<span>' + tr('Surprise me', 'Sorprendimi') + '</span>';
   dice.title = tr('Another creature (Space)', 'Un\u2019altra creatura (Spazio)');
   // Whoever is on the screen lives on while the next one is made (main.ts `change`): the die rolls and the button fills.
@@ -210,9 +203,9 @@ export function initUi(actions: Actions, waters: Record<string, string>) {
   tool(tools, 'cross', 'cross', tr('Cross', 'Incrocia'), tr('Cross with another (X)', 'Incrocia con un altro (X)'), () => actions.cross());
   const photo = tool(tools, 'still', 'camera', tr('Photo', 'Foto'), tr('Save a photo (S)', 'Salva una foto (S)'), () => still());
   const link = tool(tools, 'link', 'link', 'Link', tr('Copy the link (L)', 'Copia il link (L)'), () => void copy());
-  const stock = tool(tools, 'stock-tank', 'tank', tr('To the tank', 'In vasca'), '', () => actions.stock());
+  const stock = tool(tools, 'stock-tank', 'tank', tr('To tank', 'In vasca'), '', () => actions.stock());
   tool(tools, 'hide', 'hide', tr('Hide', 'Nascondi'), tr('Only the picture (H)', 'Solo l\u2019immagine (H)'), () => hide());
-  tongues(panel);
+  tongue(tools);
   // From a tank to one animal and back, with it or without.
   const home = actions.home && tankItem(actions.home.searchParams.get('scape') ?? '', actions.home.searchParams.has('alien'));
   let put: HTMLButtonElement | undefined;
@@ -246,7 +239,7 @@ export function initUi(actions: Actions, waters: Record<string, string>) {
     chosen.close();
     openRecord(false);
     open(false);
-    body.classList.toggle('bare');
+    clear(!body.classList.contains('bare'));
   };
 
   const tag = $('tag'), record = $('record'), label = $('label');
@@ -339,7 +332,7 @@ export function initUi(actions: Actions, waters: Record<string, string>) {
   const up = (e: PointerEvent) => {
     fingers = Math.max(0, fingers - 1);
     if (down && e.pointerId === down.id && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 7 && performance.now() - down.t < 450) {
-      if (body.classList.contains('bare')) body.classList.remove('bare');
+      if (body.classList.contains('bare')) clear(false);
       else actions.tap(e.clientX, e.clientY);
     }
     down = null;

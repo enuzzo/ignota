@@ -23,7 +23,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Newsreader:ital,opsz,wght@1,6..72,400&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <link href="https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@50..150,100..900&family=Newsreader:ital,opsz,wght@1,6..72,400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
   <script>
     {
       const query = new URLSearchParams(location.search), page = document.documentElement;
@@ -53,7 +53,7 @@
     }
     #genesis::before { content: ''; position: absolute; inset: 0; background: #04070b; }
     #genesis canvas { position: absolute; inset: 0; width: 100%; height: 100%; transform-origin: 0 0; transition: transform .4s ease; }
-    #genesis p { position: relative; margin: 0; font: italic 28px/1.2 'Instrument Serif', Georgia, serif; }
+    #genesis p { position: relative; margin: 0; font: 700 26px/1.2 Anybody, system-ui, sans-serif; }
     #genesis button { position: relative; min-height: 44px; padding: 0 26px; font: 14px system-ui, sans-serif; color: inherit; background: none; border: 1px solid #eef0ea66; cursor: pointer; }
     #genesis.failed canvas { opacity: .3; }
     #genesis.ready { pointer-events: none; animation: settle 1.2s both; }
@@ -69,7 +69,7 @@
     }
     .version {
       position: fixed; z-index: 1001; right: max(6px, env(safe-area-inset-right)); bottom: max(4px, env(safe-area-inset-bottom));
-      font: 10px/1 'Space Mono', ui-monospace, Menlo, monospace; letter-spacing: .04em; color: #f3f5f2; padding: 3px 5px;
+      font: 10px/1 ui-monospace, Menlo, monospace; letter-spacing: .04em; color: #f3f5f2; padding: 3px 5px;
       background: #0b0f14c7; pointer-events: none;
     }
     @media (max-width: 680px) { .version { font-size: 9px; padding: 2px 4px; bottom: max(1px, calc(env(safe-area-inset-bottom) - 12px)); } }
@@ -283,7 +283,8 @@
       window.addEventListener('resize', sync);
       sync();
       function failed(event) {
-        if (finished || (event.target !== window && event.target?.tagName !== 'SCRIPT')) return;
+        // A size measured twice in one frame is reported as an error, and is none.
+        if (finished || (event.target !== window && event.target?.tagName !== 'SCRIPT') || /^ResizeObserver/.test(event.message ?? '')) return;
         finished = true;
         stop();
         for (const part of loader.querySelectorAll('[hidden]')) part.hidden = false;

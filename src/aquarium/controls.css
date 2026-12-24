@@ -1,38 +1,32 @@
-.aquarium { background: #05070a; }
-.submerged :is(#strip, #tank-name, #feed, #choose, #shelf) { display: none; }
+.submerged :is(#strip, #tank-name, #acts, #shelf) { display: none; }
 .stocking #strip { display: none; }
 
 /* A followed animal, under the doors. */
 #animal {
-  left: 50%; top: calc(var(--top) + env(safe-area-inset-top) + 4px); transform: translateX(-50%); z-index: 5; display: flex; align-items: center;
-  height: 48px; padding: 0 8px; border-radius: 24px; white-space: nowrap; background: var(--glass);
+  left: 50%; top: calc(var(--head) + 10px); transform: translateX(-50%); z-index: 5; display: flex; align-items: center;
+  height: 48px; padding: 0 8px; border-radius: 24px; white-space: nowrap; background: var(--page);
 }
 #animal button { display: flex; align-items: center; justify-content: center; gap: 10px; min-width: 48px; height: 48px; padding: 0 10px; }
-#animal button:not([hidden]) ~ button { border-left: 1px solid #ffffff2e; }
-#animal em { overflow: hidden; text-overflow: ellipsis; font: italic 23px var(--serif); }
-#animal button[aria-pressed=true] { color: var(--sig); }
-@media (hover: hover) { #animal button:hover { color: var(--sig); } }
-@media (max-width: 860px) { #animal { left: var(--m); transform: none; max-width: calc(100vw - 2 * var(--m)); } #animal em { max-width: 100%; } #animal button:first-child { min-width: 0; } }
+#animal button:not([hidden]) ~ button { border-left: 2px solid var(--faint); }
+#animal em { overflow: hidden; text-overflow: ellipsis; font-style: normal; font-size: 18px; font-weight: 750; }
+#animal button[aria-pressed=true] svg { stroke-width: 3; }
+@media (hover: hover) { #animal button:hover em { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; } }
+@media (max-width: 860px) { #animal { left: calc(var(--m) + 10px); transform: none; max-width: calc(100vw - 2 * var(--m) - 76px); } #animal em { max-width: 100%; } #animal button:first-child { min-width: 0; } }
 /* A phone on its side: the name of the tank stands on the left. */
-@media (max-height: 560px) { #animal { left: auto; right: max(var(--m), env(safe-area-inset-right)); transform: none; max-width: 56vw; } }
-
-/* Eight papers in two full rows: wide enough to show how each one fades. */
-.aquarium .swatches { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0 8px; margin: -5px 0; }
-.aquarium .swatches button { width: auto; }
-.aquarium .swatches button:not(:has(svg))::before { width: 100%; height: 34px; border-radius: 6px; }
+@media (max-height: 560px) { #animal { left: auto; right: calc(var(--m) + 10px); transform: none; max-width: 56vw; } }
 
 /* The folds of the panel. */
-.fold { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid #ffffff26; }
-.modes { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0 -8px; }
-.modes button { display: grid; place-items: center; align-content: center; gap: 7px; min-height: 60px; border-radius: 8px; font-size: 12px; color: var(--soft); }
-.modes button[aria-pressed=true] { color: var(--sig); }
+#tuning > .fold { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 40px; padding-top: 12px; border-top: 2px solid var(--faint); }
+.fold > * { flex: 1 1 260px; max-width: 460px; }
+.modes { display: grid; grid-template-columns: repeat(4, 1fr); }
+.modes button { display: grid; place-items: center; align-content: center; gap: 7px; min-height: 64px; border-radius: 14px; font-size: 13px; }
+:is(.modes, #tiers) button[aria-pressed=true] { color: var(--page); background: var(--ink); }
 .modes button:disabled { opacity: .4; cursor: default; }
-#quality > div:first-child { display: flex; justify-content: space-between; font-size: 13px; color: var(--soft); }
+#quality > div:first-child { display: flex; justify-content: space-between; font-size: 14px; }
 #tiers { display: flex; margin-top: 6px; }
-#tiers button { flex: 1; height: 44px; font-size: 13px; }
-#tiers button[aria-pressed=true] { color: var(--sig); }
-#arrangement { display: flex; align-items: center; gap: 12px; height: 44px; font-size: 13px; }
-@media (hover: hover) { :is(.modes, #tiers) button:not(:disabled):hover, #arrangement:hover { color: var(--sig); } }
+#tiers button { flex: 1; height: 44px; border-radius: 22px; font-size: 14px; }
+#arrangement { flex: 0 0 auto; display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 12px; border-radius: 22px; font-size: 14px; }
+@media (hover: hover) { :is(.modes, #tiers) button:not(:disabled, [aria-pressed=true]):hover, #arrangement:hover { background: var(--faint); } }
 
 #swim-pad { display: none; }
 #swim-pad.active { display: block; position: fixed; pointer-events: none; width: 99px; height: 99px; border-radius: 50%; border: 1px solid #fff9; background: #09161739; transform: translate(-50%,-50%); box-shadow: 0 0 32px #0002; }

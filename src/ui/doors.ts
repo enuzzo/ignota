@@ -1,6 +1,7 @@
 import './doors.css';
 import { drawer } from './drawer';
-import { glyph, type Icon } from './icons';
+import { glyph } from './icons';
+import { many } from './forms';
 import { linesOf, sketch } from './lines';
 import { sheetBefore } from './tongue';
 import { pending, type Around } from './tries';
@@ -8,13 +9,13 @@ import { items, met, tr, worlds, type Item, type World } from './worlds';
 
 /**
  * The way around, at the top of every screen: a door to the creatures and one to the tanks. Each opens on four cards: a
- * surprise, or one of its three kinds, drawn with the lines of the loader as a group, so that nobody takes it for one
- * animal. A card goes somewhere at once; the photographs of that kind then wait in the drawer below. The third door is
+ * surprise, or one of its three kinds, drawn with the lines of the loader: a tank's as a group, a creature's as one large
+ * drawing that becomes the next family, so that nobody takes it for one animal. A card goes somewhere at once; the photographs of that kind then wait in the drawer below. The third door is
  * the guide (guide.ts), which also greets whoever comes for the first time.
  */
-const sides: Record<string, { name: string; icon: Icon; kinds: World[] }> = {
-  creatures: { name: tr('Creatures', 'Creature'), icon: 'jelly', kinds: ['aquatic', 'terrestrial', 'micro'] },
-  tanks: { name: tr('Tanks', 'Vasche'), icon: 'vat', kinds: ['fresh', 'sea', 'ignota'] },
+const sides: Record<string, { name: string; kinds: World[] }> = {
+  creatures: { name: tr('Creatures', 'Creature'), kinds: ['aquatic', 'terrestrial', 'micro'] },
+  tanks: { name: tr('Tanks', 'Vasche'), kinds: ['fresh', 'sea', 'ignota'] },
 };
 
 export function doors(go: (item: Item) => void, opening: () => void = () => {}) {
@@ -50,7 +51,7 @@ export function doors(go: (item: Item) => void, opening: () => void = () => {}) 
   const file = (kind: World, canvas: HTMLElement) =>
     `${import.meta.env.BASE_URL}wall/kind-${kind}${canvas.clientWidth > canvas.clientHeight * 1.7 ? '-wide' : ''}.bin`;
   function etch(ms: number) {
-    menu.querySelectorAll('canvas').forEach((canvas, i) => {
+    menu.querySelectorAll<HTMLCanvasElement>('canvas:not(.one)').forEach((canvas, i) => {
       void linesOf(file(canvas.dataset.kind as World, canvas)).then((d) => sketch(canvas, d, ms && ms + i * 120), () => {});
     });
   }
@@ -72,16 +73,21 @@ export function doors(go: (item: Item) => void, opening: () => void = () => {}) 
         choose([kind]);
       });
       b.dataset.world = kind;
+      if (side === 'creatures') {
+        const canvas = b.querySelector('canvas')!;
+        canvas.className = 'one';
+        many(canvas, kind);
+      }
       if (kind === here?.world) b.setAttribute('aria-current', 'true');
     }
     etch(still.matches ? 0 : 900);
   }
 
-  for (const [id, { name, icon }] of Object.entries(sides)) {
+  for (const [id, { name }] of Object.entries(sides)) {
     const b = document.createElement('button');
     b.className = 'door';
     b.dataset.side = id;
-    b.innerHTML = `<i>${glyph(icon)}</i><span>${name}</span>${glyph('up')}`;
+    b.innerHTML = `<span>${name}</span>${glyph('up')}`;
     b.setAttribute('aria-controls', menu.id);
     b.setAttribute('aria-expanded', 'false');
     b.onclick = () => {

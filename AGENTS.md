@@ -20,6 +20,8 @@ Every creature comes from a deterministic genome and has a shareable link.
 
 - `src/genome/`: genes, seed hashing, crossing, link encoding. No three.js imports here.
 - `src/creature/`: turns a genome into geometry, instances and materials.
+  `holdfast.ts` says who lives anchored and to what, `grip.ts` is the foot; `src/render/anchorage.ts` stands them on their rock
+  (`reefShape.ts` draws it in a worker, `reefRock.ts` lights it).
 - `src/motion/`: wave field (one definition, compiled to TSL and CPU), gaits, behaviour. `rig.ts` gives real bones to the armoured
   swimmers (`crust.ts`, bodies in `creature/plans/crust.ts` and `spine.ts`); `den.ts` and `organ.ts` are what a touch closes or beats.
 - `src/render/`: lens (physical camera), pipeline (passes), depth of field, grade, pacer. `understudy.ts` makes the next creature
@@ -43,7 +45,10 @@ Every creature comes from a deterministic genome and has a shareable link.
   `lane.ts` sinks what stands between the lens and an animal; `tools/land-round.mjs` photographs seeds from every side, two builds side by side.
 - `src/entry.ts` opens one of three doors (creatures `main.ts`, tanks `aquarium/tank.ts`, gallery). A static import from one world into another puts it on everybody's first load: use `import()`.
 - The loader is inline in `index.html`; `src/render/rehearse.ts` keeps the screen moving, `src/ui/etch.ts` makes its lines.
-- `src/ui/`: hand-written HTML and CSS controls. lil-gui only behind `?debug`. `doors.ts` is the menu at the top (its drawings:
+- `src/ui/`: hand-written HTML and CSS controls. lil-gui only behind `?debug`. The interface is one flat sheet with a window on the
+  picture (`#pane`), printed in the two inks of the animal or the tank (`inks.ts`; `--page` and `--ink` are the only colours, and nothing
+  else sets one). Everything stands on one margin, `--m`; sizes are the tokens at the head of `ui.css`. The big buttons live in `#acts`:
+  filled is what one comes for, outlined opens and closes. `doors.ts` is the menu at the top (its drawings:
   `tools/etch-kinds.mjs`), `strip.ts` the drawer: tanks are photographs, families are drawings that change (`forms.ts`, reliefs by
   `tools/forms.mjs`: run it for a family whose looks change), `wall.ts` everything at once. `guide.ts` is the welcome and the
   guide, `vignettes.ts` its small scenes, `tries.ts` what "try it now" does. `tongue.ts` alone decides the language:

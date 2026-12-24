@@ -21,18 +21,18 @@
 #welcome .goes { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; }
 #welcome .plain { min-height: 52px; font-size: 18px; font-weight: 650; text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 2px; }
 .welcoming .chrome { visibility: hidden; }
-.welcoming .version { color: #fff; mix-blend-mode: difference; z-index: 21; }
+.welcoming .version { background: none; color: #fff; mix-blend-mode: difference; z-index: 21; }
 
 /* The guide */
-#guide { width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; color: #000; background: #000; overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y; --edge: max(clamp(18px, 2.6vw, 40px), env(safe-area-inset-left)); animation: rise .45s cubic-bezier(.2,.8,.2,1); }
+#guide { width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; color: #000; background: #000; overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y; --edge: var(--m); animation: rise .45s cubic-bezier(.2,.8,.2,1); }
 @keyframes rise { from { clip-path: circle(0 at 50% 0); } to { clip-path: circle(150% at 50% 0); } }
-#guide header { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 22px; padding: calc(10px + env(safe-area-inset-top)) var(--edge) 10px; background: var(--page); color: var(--sheet-ink); }
+#guide header { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 22px; height: var(--head); padding: env(safe-area-inset-top) var(--edge) 0; background: var(--page); color: var(--sheet-ink); }
 #guide nav { flex: 1; min-width: 0; display: flex; gap: 6px; overflow: auto hidden; scrollbar-width: none; touch-action: pan-x; }
-#guide nav button, #guide .tongue { min-height: 46px; padding: 0 18px; border-radius: 23px; font-size: 17px; font-weight: 650; white-space: nowrap; }
-#guide nav button:first-child { margin-left: -18px; }
+#guide nav button, #guide .tongue { min-height: 44px; padding: 0 16px; border-radius: 23px; font-size: 17px; font-weight: 650; white-space: nowrap; }
+#guide nav button:first-child { margin-left: -16px; }
 #guide nav button[aria-current] { background: var(--sheet-ink); color: var(--page); }
 #guide nav button:first-child[aria-current] { margin-left: 0; }
-#guide .shut { flex: none; width: 46px; height: 46px; display: grid; place-items: center; border-radius: 50%; background: var(--sheet-ink); color: var(--page); }
+#guide .shut { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; background: var(--sheet-ink); color: var(--page); }
 #guide .shut svg { stroke-width: 2.4; }
 #guide section { position: relative; padding: clamp(30px, 6svh, 70px) var(--edge) clamp(60px, 11svh, 120px); background: var(--page); color: var(--sheet-ink); }
 #guide h2 { font-size: clamp(56px, 11vw, 168px); margin-bottom: clamp(30px, 6svh, 64px); }
@@ -55,10 +55,10 @@
 #guide ul { position: relative; margin: 0; padding: 0; list-style: none; }
 #guide ul a { display: inline-block; padding: .16em 0; color: inherit; font-size: clamp(27px, 4.3vw, 62px); line-height: 1.02; font-weight: 750; font-variation-settings: 'wdth' 78; text-decoration: none; transition: font-variation-settings .3s; }
 @media (hover: hover) { #guide ul a:hover { font-variation-settings: 'wdth' 104; } }
-#guide .stamp { position: fixed; right: 6px; bottom: 4px; padding: 1px 6px; border-radius: 8px; font-size: 11px; background: var(--page); color: var(--sheet-ink); pointer-events: none; }
+#guide .stamp { position: fixed; z-index: 2; inset: auto 0 0; padding: 3px var(--m) max(4px, env(safe-area-inset-bottom)); text-align: right; font-size: 11px; background: var(--page); color: var(--sheet-ink); pointer-events: none; }
 
 /* What a tip has just pressed. */
-.ring { position: fixed; z-index: 30; pointer-events: none; border: 4px solid var(--sig); border-radius: 40px; animation: ring 1s ease-in-out 3 both; }
+.ring { position: fixed; z-index: 30; pointer-events: none; border: 4px solid var(--ink); border-radius: 40px; animation: ring 1s ease-in-out 3 both; }
 @keyframes ring { 0%, 100% { opacity: 0; transform: scale(1.25); } 35%, 65% { opacity: 1; transform: none; } }
 
 @media (max-width: 760px) {

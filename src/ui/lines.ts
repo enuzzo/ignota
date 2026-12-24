@@ -1,3 +1,5 @@
+import { shade } from './inks';
+
 /** Draws what src/ui/etch.ts packed on a canvas of the interface. The loader has its own copy, in index.html. */
 interface Line { width: number; alpha: number; away: number; from: number; p: Float32Array }
 interface Drawing { w: number; h: number; lines: Line[] }
@@ -36,9 +38,6 @@ function unpack(buffer: ArrayBuffer): Drawing {
   return { w: d.getInt16(0, true), h: d.getInt16(2, true), lines };
 }
 
-/** Pale in front, deep blue behind. */
-const ink = (away: number) => `hsl(${186 + away * 28} ${24 + away * 46}% ${90 - away * 34}%)`;
-
 const latest = new WeakMap<HTMLCanvasElement, number>();
 /** Covers the canvas with the drawing, line after line, in `ms`. Another call on the same canvas takes its place. */
 export function sketch(canvas: HTMLCanvasElement, { w, h, lines }: Drawing, ms: number) {
@@ -48,7 +47,7 @@ export function sketch(canvas: HTMLCanvasElement, { w, h, lines }: Drawing, ms: 
   if (!W || !H) return;
   canvas.width = W;
   canvas.height = H;
-  const c = canvas.getContext('2d')!, s = Math.max(W / w, H / h), left = (W - w * s) / 2, top = (H - h * s) / 2;
+  const c = canvas.getContext('2d')!, s = Math.min(W / w, H / h), left = (W - w * s) / 2, top = (H - h * s) / 2;
   c.lineCap = c.lineJoin = 'round';
   const done = new Uint16Array(lines.length);
   let start = 0;
@@ -60,7 +59,7 @@ export function sketch(canvas: HTMLCanvasElement, { w, h, lines }: Drawing, ms: 
     lines.forEach(({ p, width, alpha, away, from }, k) => {
       const n = p.length / 2 - 1, at = done[k], to = Math.min(n, Math.ceil(((t - from) / 0.3) * n));
       if (to <= at) return;
-      c.strokeStyle = ink(away);
+      c.strokeStyle = shade(away * 0.5);
       c.globalAlpha = alpha * (1 - away * 0.35);
       c.lineWidth = Math.max(0.7, width * s * 1.25);
       c.beginPath();

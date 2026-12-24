@@ -8,6 +8,7 @@ import { cover } from './cover';
 import { room } from './room';
 import { acts, atOnce, perform, type Around, type Trial } from './tries';
 import { travel } from './travel';
+import { voice } from './voice';
 import { BOX, POSE, scenes } from './vignettes';
 
 /**
@@ -20,18 +21,6 @@ const sheets: Record<string, Sheet> = {
   fresh: { page: '#14505e', ink: '#ffb07c' }, sea: { page: '#9fd3ff', ink: '#1b2a8c' }, ignota: { page: '#43207a', ink: '#ffd23f' }, micro: { page: '#cfe06a', ink: '#3d1466' },
 };
 
-let type: Promise<unknown> | undefined;
-/** The voice comes with the first sheet; a slow line does not hold it back. */
-export function voice() {
-  return (type ??= (() => {
-    const link = document.createElement('link');
-    link.rel = 'stylesheet';
-    link.href = 'https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@50..150,100..900&display=swap';
-    const loaded = new Promise((done) => { link.onload = link.onerror = done; }).then(() => document.fonts.load('850 80px Anybody'));
-    document.head.append(link);
-    return Promise.race([loaded, new Promise((done) => setTimeout(done, 1500))]).catch(() => {});
-  })());
-}
 function own(around: Around): Sheet {
   const coat = acts.coat?.(), world = around.here()?.world ?? 'sea';
   return coat ? sheetFor(coat, coat.seed) : sheets[world] ?? sheets.sea;

@@ -1,7 +1,8 @@
 import { filled, travel } from '../ui/travel';
 import { draw } from '../genome/collection';
 import { glyph as svg, type Icon } from '../ui/icons';
-import { corner, save, section, slider, tongues, tool } from '../ui/panel';
+import { corner, save, section, slider, tongue, tool } from '../ui/panel';
+import { title } from '../ui/title';
 import { strip } from '../ui/strip';
 import { italian as it, photo, tankItem, tr } from '../ui/worlds';
 import './controls.css';
@@ -45,7 +46,9 @@ export function controls(
   const sign = document.createElement('h1');
   sign.id = 'tank-name';
   sign.className = 'chrome';
-  sign.textContent = tankName(scape, alien);
+  const words = document.createElement('span');
+  words.textContent = tankName(scape, alien);
+  sign.append(words);
   document.body.append(sign);
   turn();
   // The doors, the drawer, the wall: another tank is a journey, the open one is seen whole again, a family draws a creature.
@@ -65,7 +68,6 @@ export function controls(
   news.setAttribute('role', 'status');
   const animals = shelf({
     ...stocking,
-    close: () => open(false),
     coming(names) {
       stocking.coming(names);
       if (!names.length) return news.remove();
@@ -83,6 +85,7 @@ export function controls(
   });
   const panel = animals.root;
   const { box: buttons, panel: tuning, open: tune, button, fullscreen } = corner(
+    around,
     () => document.body.classList.add('immersed', 'alone'),
     () => {
       around.close();
@@ -118,7 +121,12 @@ export function controls(
   }
   function open(on: boolean) {
     if (on) tune(false);
+    if (on === !panel.hidden) return;
+    around.guest.open = on;
+    around.guest.close = () => open(false);
     animals.show(on);
+    choose.setAttribute('aria-pressed', String(on));
+    window.dispatchEvent(new Event('drawer'));
   }
   const enter = () => {
     toggle(false);
@@ -186,7 +194,6 @@ export function controls(
   lens.input.addEventListener('change', () => (asked = 0));
 
   const tools = section(tuning, 'tools');
-  tool(tools, 'fish-control', 'fish', tr('Fish', 'Pesci'), tr('Choose the animals', 'Scegli gli animali'), () => open(true));
   const looks = tool(tools, 'camera-menu', 'cube', tr('View', 'Vista'), tr('Views', 'Viste'), () => unfold(optics.hidden ? optics : undefined));
   const shot = tool(tools, 'still', 'camera', tr('Photo', 'Foto'), tr('Save a photo', 'Salva una foto'), () => {
     // Asked for after the scene asked for its own frame: the picture is still in the buffer.
@@ -223,6 +230,7 @@ export function controls(
       open(false);
     }
   }
+  tongue(tools);
   const more = tool(tools, 'more', 'more', tr('More', 'Altro'), tr('More', 'Altro'), () => unfold(extras.hidden ? extras : undefined));
   // Two folds under the tools, one open at a time.
   const optics = section(tuning, 'fold');
@@ -237,11 +245,10 @@ export function controls(
     fold?.scrollIntoView({ block: 'nearest' });
   }
   unfold();
-  tongues(tuning);
 
   const resetLabel = tr('Whole tank (R)', 'Vasca intera (R)');
   const whole = button('whole', resetLabel, () => switchTo('front'));
-  whole.innerHTML = svg('frame');
+  whole.innerHTML = svg('vat');
   whole.setAttribute('aria-keyshortcuts', 'R 0');
   // The voice of the tank stands in sight: a tank that says nothing does not say that it could.
   const speaker = button('sound', tr('Sound', 'Suono'), () => listen(speaker.getAttribute('aria-pressed') !== 'true'));
@@ -254,20 +261,21 @@ export function controls(
   const pinch = action('feed', tr('Feed', 'Dai da mangiare'), () => {
     if (!pinch.matches(':focus-visible')) pinch.blur();
     feed();
-  }, document.body);
+  }, around.acts);
   pinch.id = 'feed';
-  pinch.className = 'chrome act';
+  pinch.className = 'act';
   pinch.title = tr('Feed (Space)', 'Dai da mangiare (Spazio)');
   pinch.innerHTML += '<span>' + tr('Food', 'Cibo') + '</span>';
   // Who lives here is the visitor's to decide, and that has to be seen without opening anything.
   const choose = action('stock', tr('Choose the animals', 'Scegli gli animali'), () => {
     if (!choose.matches(':focus-visible')) choose.blur();
-    open(true);
-  }, document.body);
+    open(!!panel.hidden);
+  }, around.acts);
   choose.id = 'choose';
-  choose.className = 'chrome act';
+  choose.className = 'act line';
   choose.innerHTML += '<span>' + tr('Animals', 'Animali') + '</span>';
-  new ResizeObserver(() => document.body.style.setProperty('--food', pinch.offsetWidth + 'px')).observe(pinch);
+  pinch.before(choose);
+  title(sign, words, around.acts);
   const tag = document.createElement('div');
   document.body.append(tag);
   const caption = action(
@@ -338,7 +346,7 @@ export function controls(
       el.setAttribute('aria-pressed', String(el.dataset.mode === view.mode));
       if (el.dataset.mode === 'pov') el.disabled = shoalless();
     }
-    lens.show(Math.log(power()) / Math.log(12), power().toFixed(1) + '×');
+    lens.show(Math.log(power()) / Math.log(12), power().toFixed(1) + 'x');
   }
   open(false);
   const reflectHome = () => (whole.hidden = view.home);
@@ -460,10 +468,6 @@ export function controls(
   );
   window.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
-    if (e.key === 'Escape' && !tuning.hidden) {
-      tune(false);
-      return;
-    }
     if ((e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) && e.key !== 'Escape') return;
     if (e.code === 'Space' && e.target instanceof HTMLButtonElement && e.target.matches(':focus-visible')) return;
     if (e.code === 'KeyR') {

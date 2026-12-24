@@ -1,6 +1,7 @@
 import { drawer } from './drawer';
 import { glyph } from './icons';
-import { tile, tr, type Item } from './worlds';
+import { shade } from './inks';
+import { items, tile, tr, type Item, type World } from './worlds';
 
 /**
  * A family in the drawer is not one animal: it is a way of growing, and no two of its children are alike. So its tile
@@ -33,6 +34,8 @@ function contour(canvas: HTMLCanvasElement, field: Float32Array) {
   if (!w || !h) return;
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
   const c = canvas.getContext('2d')!, s = Math.min(w / W, h / H), left = (w - W * s) / 2, top = (h - H * s) / 2;
+  // A large drawing has a thicker pen, but not in proportion.
+  const bold = ratio * Math.max(1, Math.sqrt(canvas.clientWidth / 150));
   const paths = levels.map(() => new Path2D());
   for (let y = 0; y < H - 1; y++) for (let x = 0; x < W - 1; x++) {
     const i = y * W + x, a = field[i], b = field[i + 1], d = field[i + W], e = field[i + W + 1];
@@ -57,11 +60,11 @@ function contour(canvas: HTMLCanvasElement, field: Float32Array) {
   c.clearRect(0, 0, w, h);
   c.lineCap = 'round';
   paths.forEach((path, k) => {
-    // Pale in front, deep blue behind, as the loader draws.
+    // The ink itself in front, nearer the page behind.
     const away = 1 - k / (levels.length - 1);
-    c.strokeStyle = `hsl(${186 + away * 28} ${24 + away * 46}% ${92 - away * 30}%)`;
+    c.strokeStyle = shade(0.42 * away);
     c.globalAlpha = k ? 0.95 - 0.25 * away : 1;
-    c.lineWidth = ratio * (k ? 0.8 : 1.25);
+    c.lineWidth = bold * (k ? 0.8 : 1.25);
     c.stroke(path);
   });
 }
@@ -71,12 +74,12 @@ class Form {
   private at = 0;
   private turning = 0;
   seen = false;
-  /** `photograph` stands in for a family that has not been drawn yet. */
-  constructor(readonly canvas: HTMLCanvasElement, private id: string, private photograph: Element) {}
+  /** `photograph` stands in for a family that has not been drawn yet. One that is `free` does not live in the drawer. */
+  constructor(readonly canvas: HTMLCanvasElement, private load: () => Promise<Float32Array[]>, private photograph?: Element, readonly free = false) {}
   async show() {
     if (!this.maps) {
-      this.maps = await reliefs(this.id).catch(() => undefined);
-      if (!this.maps) this.canvas.replaceWith(this.photograph);
+      this.maps = await this.load().catch(() => undefined);
+      if (!this.maps && this.photograph) this.canvas.replaceWith(this.photograph);
       // The first to be seen is not always the same one either.
       if (this.maps) this.at = Math.floor(Math.random() * this.maps.length);
     }
@@ -114,8 +117,9 @@ let clock = 0;
 function live() {
   clock ||= window.setInterval(() => {
     for (const f of forms) if (!f.canvas.isConnected) forms.delete(f);
-    if (document.hidden || drawer.shut || still.matches) return;
-    const seen = [...forms].filter((f) => f.seen);
+    const free = document.body.classList.contains('choosing');
+    if (document.hidden || (drawer.shut && !free) || still.matches) return;
+    const seen = [...forms].filter((f) => f.seen && f.free === free);
     seen[Math.floor(Math.random() * seen.length)]?.turn();
   }, 1700);
 }
@@ -133,15 +137,27 @@ export function form(item: Item, go: (item: Item) => void) {
     go(i);
   });
   b.classList.add('form');
-  const canvas = document.createElement('canvas'), photograph = b.querySelector('img')!, shape = new Form(canvas, item.id, photograph);
+  const canvas = document.createElement('canvas'), photograph = b.querySelector('img')!, shape = new Form(canvas, () => reliefs(item.id), photograph);
   photograph.replaceWith(canvas);
   b.insertAdjacentHTML('beforeend', `<i>${glyph('dice')}</i>`);
+  watch(shape);
+  b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') shape.turn(900); });
+  return b;
+}
+/** Draws it while it is in view, in the inks and at the size of the moment. */
+function watch(shape: Form) {
+  const { canvas } = shape;
   forms.add(shape);
   new IntersectionObserver(([e]) => { if ((shape.seen = e.isIntersecting)) void shape.show(); }).observe(canvas);
   new ResizeObserver(() => { if (shape.seen) void shape.show(); }).observe(canvas);
-  b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') shape.turn(900); });
+  window.addEventListener('inks', () => { if (shape.seen) void shape.show(); });
   live();
-  return b;
+}
+/** A whole world in one drawing: five of its families, one becoming the other. */
+export function many(canvas: HTMLCanvasElement, world: World) {
+  const kin = items.filter((i) => i.world === world).sort(() => Math.random() - 0.5).slice(0, 5);
+  const shape = new Form(canvas, () => Promise.all(kin.map(async ({ id }) => (await reliefs(id))[0])), undefined, true);
+  watch(shape);
 }
 /** What a touch does depends on whether the family is already on the screen. */
 export const another = (name: string) => tr('Another ' + name, 'Un altro esemplare di ' + name);
