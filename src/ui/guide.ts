@@ -222,7 +222,14 @@ export async function guide(around: Around, chapter?: string) {
     const line = head.offsetHeight, at = Math.max(0, parts.filter((s) => s.getBoundingClientRect().top <= line + 1).length - 1);
     dress(head, colours[parts[at].id.slice(2)]);
     dress(el, colours[parts[at].id.slice(2)]);
-    tabs.forEach((t, i) => { if (i === at && t.ariaCurrent !== 'true') { t.ariaCurrent = 'true'; t.scrollIntoView({ block: 'nearest', inline: 'center' }); } else if (i !== at) t.removeAttribute('aria-current'); });
+    tabs.forEach((t, i) => {
+      if (i !== at) return t.removeAttribute('aria-current');
+      if (t.ariaCurrent === 'true') return;
+      t.ariaCurrent = 'true';
+      // Only the line of the chapters moves: scrollIntoView would also stop the page on its way to a far chapter.
+      const line = t.parentElement!, a = line.getBoundingClientRect(), b = t.getBoundingClientRect();
+      line.scrollTo({ left: line.scrollLeft + b.left - a.left - (a.width - b.width) / 2 });
+    });
   };
   el.addEventListener('scroll', reflect, { passive: true });
   const to = (id: string, smooth = true) => { const s = el.querySelector<HTMLElement>('#g-' + id)!; el.scrollTo({ top: s.offsetTop - head.offsetHeight + 1, behavior: smooth && !still ? 'smooth' : 'auto' }); };
