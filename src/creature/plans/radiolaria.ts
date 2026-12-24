@@ -122,7 +122,8 @@ function arms({ P, U, parts }: Make): Made {
   for (let k = 0; k < n; k++) {
     const a0 = (k / n) * TAU, place = (t: number, x: number, y: number) => { const a = a0 + bend * t, r = 0.34 + (L - 0.34) * t; return pt(r * Math.cos(a) - x * Math.sin(a), y, r * Math.sin(a) + x * Math.cos(a)); }, cells = 10;
     for (let i = 0; i <= cells; i++) { const t = i / cells, m = 4; for (const y of [-1, 1]) for (let j = -m; j <= m; j++) { const x = (j / m) * wide(t), h = y * flat * Math.sqrt(1 - 0.85 * (j / m) ** 2), p = place(t, x, h); if (j < m) hoops.push({ from: p, to: place(t, ((j + 1) / m) * wide(t), y * flat * Math.sqrt(1 - 0.85 * ((j + 1) / m) ** 2)), r: 0.019 }); if (i < cells) { const q = (i + 1) / cells, z = j + ((i + j) % 2 ? 0 : j < m ? 1 : 0); bars.push({ from: p, to: place(q, (z / m) * wide(q), y * flat * Math.sqrt(1 - 0.85 * (z / m) ** 2)), r: 0.013 }); } if (Math.abs(j) === m && y > 0 && i > 1) spines.push({ from: p, to: place(t + 0.02, x * (1 + (0.35 + 0.5 * P.fringe) * (0.6 + 0.6 * U(20 + k, i * 2 + (j > 0 ? 1 : 0)))), 0), r: 0.012 }); } }
-    spines.push({ from: place(0.97, 0, 0), to: place(1.3 + 0.2 * P.fringe, 0, 0), r: 0.035 });
+    // A bar from lid to lid closes the end of the arm, and the last spine stands on it.
+    hoops.push({ from: place(1, 0, -flat), to: place(1, 0, flat), r: 0.085 }); spines.push({ from: place(1, 0, 0), to: place(1.3 + 0.2 * P.fringe, 0, 0), r: 0.029 });
   }
   parts.push(lattice(hoops, 0.5, 4), lattice(bars, 0.6, 4), needles(spines, 5)); cell(parts, 0.13);
   // The web between the arms.

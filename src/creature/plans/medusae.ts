@@ -3,7 +3,7 @@ import type { Genome } from '../../genome/genome';
 import { unitAt } from '../../genome/hash';
 import { Body, newSample, type Paint, type Part, type SurfaceSample } from '../parts';
 import type { TissueSpec } from '../tissue';
-import { BARE, bare, blooms, bump, clamp01, curve, dyed, ease, flank, grafted, lerp, limb, nearest, ruffle, spot, thicket, trails, turned, turnTo, type Dye, type Place, type Seat, type Stem } from './kit';
+import { BARE, bare, blooms, bump, clamp01, curve, dyed, ease, flank, grafted, lerp, limb, nearest, ruffle, spot, sprung, thicket, trails, turned, turnTo, type Dye, type Place, type Seat, type Stem } from './kit';
 import { TAU, V } from './shared';
 import type { Plan } from './types';
 
@@ -262,9 +262,10 @@ function egg({ P, U, parts, H }: Make): Made {
     paint: (t, a, i, p) => { const yolk = 1 - ease(0.24, 0.36, t); p.tip = i ? 0 : 0.9 * yolk * (warts ? 0.5 : 1); p.thin = 0.8 * (1 - yolk); p.mark = 0.45 * line(32, a, 0.8) * ease(0.6, 0.9, t) + 0.35 * bump(t - 0.4, 0.04); p.pale = 0.8 * ease(0.95, 1, t) + 0.55 * ease(0.8, 0.95, Math.sin(23 * a + 4 * t) * Math.sin(29 * t)) * (1 - yolk); },
   });
   for (let k = 0; k < arms; k++) {
-    const a = (k / arms) * TAU, o = out(a), s = V(-o.z, 0, o.x), L = R * (0.55 + 0.3 * P.reach), b = o.clone().multiplyScalar(R * 0.24).setY(-H * 0.55), mid = o.clone().multiplyScalar(R * 0.42).setY(-H * 0.8 - L * 0.3), e = o.clone().multiplyScalar(R * 0.52).setY(-H * 0.8 - L);
-    const part = limb({ points: curve([b, mid, e]), rows: 26, sides: 12, r: (u) => R * (0.12 - 0.05 * u), paint: (u, _a, _s, p) => { p.pale = 0.5; p.mark = 0.4 * u; } }); parts.push(part);
-    for (let i = 0; i < 22; i++) { const u = 0.3 + 0.7 * U(20 + k, i), b2 = U(30 + k, i) * TAU, f = part.frame(u), n = f.dorsal.clone().multiplyScalar(Math.cos(b2)).addScaledVector(f.side, Math.sin(b2)).addScaledVector(f.tangent, 0.4).normalize(); seats.push({ on: flank(part, u, n), p: f.point.clone().addScaledVector(n, R * 0.075), n, r: R * (0.07 + 0.05 * U(40 + k, i)), phase: k + i * 0.3 }); }
+    const a = (k / arms) * TAU, o = out(a), s = V(-o.z, 0, o.x), L = R * (0.55 + 0.3 * P.reach), b = o.clone().multiplyScalar(R * 0.24).setY(-H * 0.55), mid = o.clone().multiplyScalar(R * 0.42).setY(-H * 0.8 - L * 0.3), e = o.clone().multiplyScalar(R * 0.52).setY(-H * 0.8 - L), root = o.clone().multiplyScalar(R * 0.19).setY(-H * 0.34);
+    // Out of the roof of the bell, not from under it.
+    const part = limb({ points: curve([root, b, mid, e]), rows: 30, sides: 12, r: (u) => R * (0.12 - 0.05 * u), paint: (u, _a, _s, p) => { p.pale = 0.5; p.mark = 0.4 * u; } }); parts.push(sprung(part, bell, { most: 0.35 }));
+    for (let i = 0; i < 22; i++) { const u = 0.4 + 0.6 * U(20 + k, i), b2 = U(30 + k, i) * TAU, f = part.frame(u), n = f.dorsal.clone().multiplyScalar(Math.cos(b2)).addScaledVector(f.side, Math.sin(b2)).addScaledVector(f.tangent, 0.4).normalize(); seats.push({ on: flank(part, u, n), p: f.point.clone().addScaledVector(n, R * 0.075), n, r: R * (0.07 + 0.05 * U(40 + k, i)), phase: k + i * 0.3 }); }
     const nc = 5 + Math.round(7 * P.fringe); for (let i = 0; i < nc; i++) { const v = Math.min(0.4 + 0.6 * U(50 + k, i), 0.96), f = part.frame(v), l = R * (0.3 + 0.75 * U(60 + k, i) ** 2), d = o.clone().multiplyScalar(0.35).addScaledVector(s, (U(70 + k, i) - 0.5) * 1.1).add(V(0, -0.8, 0)).normalize(); clubs.push({ on: flank(part, v, d), from: f.point, via: f.point.clone().addScaledVector(d, l * 0.5).addScaledVector(o, l * 0.18), to: f.point.clone().addScaledVector(d, l), r: R * 0.02, phase: k + i }); }
   }
   parts.push(blooms(seats, { lobes: 9, sides: 18, lift: 1, cut: 0.24, curl: 0.05, deep: -0.12, paint: (row, _a, _k, p) => { p.pale = row > 3 ? 0.6 : 0.3; p.tip = row > 2 ? 0.6 : 0.3; p.glow = row > 2 ? 0.14 : 0.04; } }));

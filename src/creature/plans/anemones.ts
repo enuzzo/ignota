@@ -110,8 +110,8 @@ function drawn(part: Part): Part {
   return part;
 }
 /** Tentacles: they sway in a slow wave that crosses the crown, tips most. Each grows out of the disc, and none is as thick as the next. */
-const crown = (stems: Stem[], o: { fillet?: number; rows?: number; sides?: number; swing?: number; r(q: number, k: number): number; paint(q: number, a: number, k: number, p: Paint): void }): Part => drawn(thicket(stems.map((s, k) => ({ path: waver(k, s.from.distanceTo(s.to), 1.5), ...s, r: s.r * (0.86 + 0.28 * unitAt(ODD, k, 40)) })), {
-  rows: o.rows ?? 11, sides: o.sides ?? 8, r: o.r, foot: { rings: o.fillet ?? 2, flare: 0.75, rise: 1, blend: 0.16, sink: 0.55 },
+const crown = (stems: Stem[], o: { fillet?: number; sink?: number; rows?: number; sides?: number; swing?: number; r(q: number, k: number): number; paint(q: number, a: number, k: number, p: Paint): void }): Part => drawn(thicket(stems.map((s, k) => ({ path: waver(k, s.from.distanceTo(s.to), 1.5), ...s, r: s.r * (0.86 + 0.28 * unitAt(ODD, k, 40)) })), {
+  rows: o.rows ?? 11, sides: o.sides ?? 8, r: o.r, foot: { rings: o.fillet ?? 2, flare: 0.75, rise: 1, blend: 0.16, sink: o.sink ?? 0.4 },
   paint: (q, a, k, p) => { const s = stems[k], l = s.from.distanceTo(s.to) * (o.swing ?? 0.13) * q ** 1.5; p.fx = l * 0.8; p.fz = l * 0.6; p.fy = l * 0.25; p.phase = s.from.x * 1.9 + s.from.z * 1.3 - q * 1.1 + (k % 5) * 0.12; o.paint(q, a, k, p); },
 }));
 const arch = (s: { p: Vector3; n: Vector3; o: Vector3; on: Place }, l: number, lean: number, r: number, droop = 0, phase?: number): Stem => { const d = s.n.clone().addScaledVector(s.o, lean).normalize(); return { on: s.on, from: s.p.clone().addScaledVector(d, -r), via: s.p.clone().addScaledVector(d, l * 0.6), to: s.p.clone().addScaledVector(d, l * 0.85).addScaledVector(s.o, l * (0.25 * lean + droop)).add(V(0, l * (0.12 - droop), 0)), r, phase }; };
@@ -133,7 +133,7 @@ function bubble(m: Make): Made {
   // Entacmaea: every tentacle blown up below its tip, like a crowd of light bulbs.
   const { P, U, parts } = m, H = 0.5 + 0.5 * P.tall, D = 0.62 + 0.2 * P.flare, n = Math.round((84 + 60 * P.count) * m.D ** 0.6), blow = 0.6 + 0.9 * U(2), stems: Stem[] = [], big: number[] = [];
   const at = column(parts, { H, foot: 0.4, waist: 0.3, disc: D, spread: 0.45, dish: (t, a) => 0.08 * D * Math.sin(3 * a) * t * t, relief: (h, a) => 0.025 * Math.sin(20 * h + 3 * Math.sin(2 * a)), skin: (h, a, p) => { p.mark = 0.5 * (1 - h); p.pale = 0.6 * ease(0.85, 0.97, Math.sin(19 * a) * Math.sin(30 * h)); }, face: (t, a, p) => { p.mark = 0.45; p.pale = 0.6 * ease(0.86, 1, Math.cos(24 * a)) * t; p.tip = 0.6 * (1 - ease(0.12, 0.24, t)); } });
-  for (let i = 0; i < n; i++) { const t = 0.3 + 0.68 * Math.sqrt((i + 0.5) / n), l = D * (0.65 + 0.6 * P.reach) * (0.75 + 0.5 * U(20, i)); stems.push(arch(at(t, i * 2.39996), l, 0.2 + 1.1 * t * t, D * 0.052 * m.D ** -0.2, 0.12 * t)); big.push(blow * (0.5 + 0.8 * U(21, i))); }
+  for (let i = 0; i < n; i++) { const t = 0.3 + 0.64 * Math.sqrt((i + 0.5) / n), l = D * (0.65 + 0.6 * P.reach) * (0.75 + 0.5 * U(20, i)); stems.push(arch(at(t, i * 2.39996), l, 0.2 + 1.1 * t * t, D * 0.052 * m.D ** -0.2, 0.12 * t)); big.push(blow * (0.5 + 0.8 * U(21, i))); }
   parts.push(crown(stems, { rows: 16, sides: 11, swing: 0.1, r: (q, k) => (1 + big[k] * bump(q - 0.76, 0.17)) * Math.sqrt(Math.max(0.03, 1 - ease(0.88, 1, q) ** 2)), paint: (q, _a, _k, p) => { p.pale = 0.65 * bump(q - 0.72, 0.09); p.tip = 0.95 * ease(0.86, 0.95, q); p.mark = 0.35 * (1 - q); p.thin = 0.4 + 0.3 * bump(q - 0.76, 0.2); } })); rooted(parts, 0.15, H + D, 0.85);
   return { soft: 'mantle', scale: 0.35, print: 0.03, stain: 0.25, relief: 0.6, rate: 0.7 };
 }
@@ -169,7 +169,8 @@ function carpet(m: Make): Made {
   const wave = (t: number, a: number) => fold * (0.24 * D * t ** 2 * Math.sin(f * a + ph + 1.4 * t) + 0.07 * D * t ** 3 * Math.sin((2 * f + 1) * a - ph)) + (lie < 0.35 ? 0.62 * t ** 2.2 : lie < 0.65 ? 0.12 * t : -0.42 * t ** 2.4) * D;
   const at = column(parts, { H, foot: 0.45, waist: 0.36, disc: D, spread: 0.25, sides: 160, rows: 96, fold: (t, a) => 0.12 * t * t * Math.cos(f * a + ph) + oval * Math.cos(2 * a + ph) * t - (lie < 0.35 ? 0.3 * t * t : 0), dish: wave, skin: (h, a, p) => { p.mark = 0.5 * (1 - h); p.pale = 0.5 * ease(0.8, 0.97, Math.sin(26 * a) * Math.sin(24 * h)); }, face: (t, a, p) => { p.mark = 0.55; p.tip = 0.75 * (1 - ease(0.1, 0.2, t)); p.pale = 0.3 * ease(0.8, 1, Math.cos(30 * a)); } });
   for (let i = 0; i < n; i++) { const t = 0.2 + 0.79 * Math.sqrt((i + 0.5) / n), a = i * 2.39996, l = D * (long ? 0.09 + 0.07 * P.reach : 0.045 + 0.03 * P.reach) * (0.8 + 0.4 * U(20, i)); stems.push(arch(at(t, a), l, 0.15 + 0.35 * t, D * 0.0165 * m.D ** -0.3)); patch.push(spots < 0.35 ? ease(0, 0.5, Math.sin(3 * a + 5 * t + ph) * Math.sin(5 * t - 2 * a)) : spots < 0.65 ? ease(0.2, 0.7, Math.cos(6 * a + 2 * t)) : ease(0.75, 0.95, t)); }
-  parts.push(crown(stems, { fillet: 1, rows: 6, sides: 6, swing: 0.16, r: (q) => (long ? 1 - 0.35 * q : 0.85 + 0.3 * q) * Math.sqrt(1 - 0.62 * ease(0.62, 1, q) ** 2), paint: (q, _a, k, p) => { p.tip = 0.85 * ease(0.4, 0.9, q) * (1 - patch[k]); p.pale = 0.75 * ease(0.4, 0.9, q) * patch[k]; p.mark = 0.45 * (1 - q); } })); rooted(parts, 0.15, H + 0.5, 0.75);
+  // The sheet is thin where it folds: a deep foot would come out of its underside.
+  parts.push(crown(stems, { fillet: 1, sink: 0.08, rows: 6, sides: 6, swing: 0.16, r: (q) => (long ? 1 - 0.35 * q : 0.85 + 0.3 * q) * Math.sqrt(1 - 0.62 * ease(0.62, 1, q) ** 2), paint: (q, _a, k, p) => { p.tip = 0.85 * ease(0.4, 0.9, q) * (1 - patch[k]); p.pale = 0.75 * ease(0.4, 0.9, q) * patch[k]; p.mark = 0.45 * (1 - q); } })); rooted(parts, 0.15, H + 0.5, 0.75);
   return { soft: 'mantle', scale: 0.3, print: 0.04, stain: 0.35, relief: 0.8, rate: 0.7 };
 }
 
@@ -183,7 +184,7 @@ function flytrap(m: Make): Made {
     relief: (h, a) => 0.05 * Math.sin(h * 40 + Math.sin(3 * a)) * (1 - h), skin: (h, a, p) => { p.mark = 0.55 * (1 - ease(0.1, 0.7, h)) + 0.45 * ease(0.5, 1, Math.cos(24 * a)) * ease(0.4, 0.8, h); p.pale = 0.25 * ease(0.5, 1, -Math.cos(24 * a)) * h; p.thin = 0.5 * h; }, face: (t, a, p) => { p.pale = 0.45 * ease(0.6, 1, Math.cos(24 * a)); p.mark = 0.6 * bump(t - 0.2, 0.08); p.tip = 0.55 * ease(0.8, 1, t) + 0.6 * (1 - ease(0.1, 0.18, t)); p.thin = 0.45; },
   });
   for (let i = 0; i < n; i++) { const a = (i / n) * TAU, row = i % 2, s = at(row ? 0.95 : 0.995, a), l = D * (0.22 + 0.24 * P.reach) * (0.85 + 0.3 * U(20, i)); const d = row ? s.n.clone().multiplyScalar(0.9).addScaledVector(s.o, 0.25).normalize() : s.o.clone().multiplyScalar(0.8).add(V(0, 0.55, 0)).normalize(); stems.push({ on: s.on, from: s.p.clone().addScaledVector(d, -0.01), via: s.p.clone().addScaledVector(d, l * 0.6), to: s.p.clone().addScaledVector(d, l).add(V(0, row ? 0 : -l * 0.12, 0)), r: D * 0.017 }); }
-  parts.push(crown(stems, { rows: 9, sides: 7, swing: 0.12, r: (q) => 1.25 - 0.9 * q, paint: (q, _a, _k, p) => { p.tip = 0.85 * (1 - 0.4 * q); p.pale = 0.5 * q; p.thin = 0.5; } })); rooted(parts, 0.15, H + D, 0.8);
+  parts.push(crown(stems, { sink: 0.55, rows: 9, sides: 7, swing: 0.12, r: (q) => 1.25 - 0.9 * q, paint: (q, _a, _k, p) => { p.tip = 0.85 * (1 - 0.4 * q); p.pale = 0.5 * q; p.thin = 0.5; } })); rooted(parts, 0.15, H + D, 0.8);
   return { soft: 'mantle', scale: 0.4, print: 0.03, stain: 0.35, relief: 0.8, clear: 0, rate: 0.6 };
 }
 

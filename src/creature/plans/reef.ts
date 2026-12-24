@@ -260,6 +260,12 @@ export interface Settle {
   crust?(u: number, a: number, p: Paint): void;
 }
 
+/** Where the stone falls away under a member of the bunch it stands further in. A broad foot (`r`) stands on the lowest ground under it. */
+export const standing = (ground: Grow['ground']) => (x: number, z: number, r = 0) => {
+  const low = () => { let h = ground(x, z); if (r) for (let k = 0; k < 8; k++) h = Math.min(h, ground(x + r * Math.cos(k * 0.785), z + r * Math.sin(k * 0.785))); return h; };
+  let h = low(); for (let i = 0; i < 12 && h < (r ? -0.5 : -0.25); i++) { x *= 0.8; z *= 0.8; h = low(); } return V(x, h, z);
+};
+
 export function colony<T>(P: Genome['plan'], U: Grow['U'], parts: Part[], o: Settle, grow: (g: Grow) => T): { made: T; reef: Reef } {
   const n = Math.round(lerp(o.n[0], o.n[1], U(3, 1))), big = o.size ?? 0.8, young = o.young ?? 0.4;
   // Many young, few old, one eldest.

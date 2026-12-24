@@ -5,7 +5,7 @@ import type { Den } from '../../motion/den';
 import { Body, type Paint, type Part } from '../parts';
 import type { TissueSpec } from '../tissue';
 import { BARE, ODD, along, bare, blooms, bump, clamp01, curve, denned, dyed, ease, flank, grafted, housed, lerp, limb, nearest, rooted, spot, sprung, thicket, turned, type Dye, type Place, type Seat, type Stem } from './kit';
-import { bed, colony, type Grow, type Reef, type Settle } from './reef';
+import { bed, colony, type Grow, type Reef, standing, type Settle } from './reef';
 import { TAU, V } from './shared';
 import type { Plan } from './types';
 
@@ -234,7 +234,7 @@ function lace({ P, U, parts, D, ground }: Make): Made {
   // Filograna implexa: hundreds of threads of lime that lean on each other, a tiny crown on each.
   const n = Math.round((84 + 44 * P.count) * D ** 0.9), H = 0.75 + 0.75 * P.tall, wide = 0.55 + 0.55 * P.flare, seats: Seat[] = [], habit = Math.floor(U(2) * 3), r = (0.021 + 0.01 * P.size) * (1.25 - 0.3 * D);
   // Every thread starts on the stone: past the rim it starts further in.
-  const foot = (x: number, z: number) => { for (let i = 0; i < 12 && ground(x, z) < -0.18; i++) { x *= 0.82; z *= 0.82; } return V(x, ground(x, z) - 0.07, z); };
+  const on = standing(ground), foot = (x: number, z: number) => on(x, z, 2 * r).add(V(0, -0.05, 0));
   for (let i = 0; i < n; i++) {
     const a = i * 2.39996, k = Math.sqrt((i + 0.5) / n), o = V(Math.cos(a), 0, Math.sin(a) * 0.8), h = H * (habit === 0 ? 1.1 - 0.55 * k * k : habit === 1 ? 0.6 + 0.5 * U(10, i) : 0.45 + 0.75 * Math.abs(Math.sin(a * 1.5))), b = foot(o.x * 0.42 * k, o.z * 0.42 * k), kink = () => V(U(11, i) - 0.5, 0, U(12, i) - 0.5).multiplyScalar(0.5), t = o.clone().multiplyScalar(wide * k).setY(h);
     const s = i % 2 ? 1 : -1, m1 = b.clone().lerp(t, 0.35).addScaledVector(V(-o.z, 0, o.x), 0.16 * s).add(kink().multiplyScalar(0.4)), m2 = b.clone().lerp(t, 0.7).addScaledVector(V(-o.z, 0, o.x), -0.13 * s);

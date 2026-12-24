@@ -299,10 +299,13 @@ function onRib({ L, C, S }: Rib, s: number, out: number[]): void {
   const w = 1 - s;
   for (let j = 0; j < 3; j++) out[j] = S[j] * w * w + 2 * w * s * C[j] + s * s * L[j];
 }
+/** How often meshes were made coarser: a rib worked out before that lies on faces that are no longer drawn. */
+let cuts = 0;
 /** The ribs of a foot, worked out once for every column of the mesh: every ring of the fillet asks for the same ones. */
 function ribs(make: (k: number, a: number) => Rib, sides: () => number) {
-  const kept = new Map<number, Rib>();
+  const kept = new Map<number, Rib>(); let then = cuts;
   return (k: number, a: number): Rib => {
+    if (then !== cuts) { kept.clear(); then = cuts; }
     const j = (a / TAU) * sides(), i = Math.round(j);
     if (Math.abs(j - i) > 1e-6) return make(k, a);
     const key = k * 4096 + i; let q = kept.get(key);
@@ -317,8 +320,8 @@ export const born = (on: Place, r: number, to: (o: Vector3, n: Vector3) => [via:
   return { from: p, via, to: end, r, on, ...rest };
 };
 
-/** The place on the skin of a limb, `u` along it, on the side that looks along `d`. */
-export const flank = (host: Sweep, u: number, d: Vector3): Place => { const f = host.frame(u); return { host, u, a: Math.atan2(d.dot(f.side), d.dot(f.dorsal)) }; };
+/** The place on the skin of a limb, `u` along its own line (its foot, if it has one, comes before that), on the side that looks along `d`. */
+export const flank = (host: Sweep, u: number, d: Vector3): Place => { const f = host.frame(u); return { host, u: host.grown?.(u) ?? u, a: Math.atan2(d.dot(f.side), d.dot(f.dorsal)) }; };
 
 /** Stems drawn near a skin are born from it, each at the place nearest to its root. */
 export const planted = (host: Part, stems: Stem[]): Stem[] => { for (const s of stems) s.on ??= nearest(host, s.from); return stems; };
@@ -573,6 +576,7 @@ export function drawnLine(part: Sweep): (u: number, out: Vector3) => Vector3 {
 }
 /** Fewer rows and sides for animals that stand small in the picture. What is round enough to show corners (a bead has 8 sides or more) keeps 8. */
 export function coarse(parts: Part[], k: number): void {
+  cuts++;
   for (const p of parts) { if (!RUNS.has(p)) p.rows = Math.max(Math.round(p.rows * k), Math.min(p.rows, 8)); p.sides = Math.max(Math.round(p.sides * k), Math.min(p.sides, RUNS.has(p) ? (p.sides > 7 ? 8 : 4) : 7)); }
 }
 

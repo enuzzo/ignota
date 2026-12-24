@@ -164,7 +164,7 @@ function lily({ P, U, parts }: Make): Made {
   // A sea lily that has let go of the bottom, as isocrinids do: the stalk trails and winds up.
   const L = 0.9 + 1.3 * P.tall, r = 0.045 + 0.016 * P.size, h = U(2) * TAU, wind = (0.6 + 4.6 * U(7) ** 1.3) / 30, about = V(Math.sin(h) * 0.35, 0.1, 1).normalize(), line = walk(V(0, 0, 0), V(0, -1, 0), L, 30, (i, d) => { d.applyAxisAngle(about, wind * (i / 15) ** 1.4 * (U(8) < 0.5 ? 1 : -1)); d.z += 0.012 * Math.sin(i * 0.4 + h); }).reverse();
   const st = stalk(parts, line, { r, joints: 44 + Math.round(16 * U(3)), star: 0.13, node: 6 + Math.round(3 * U(4)), cirri: 5, long: 0.24 + 0.2 * P.fringe, flare: 0.6, tail: true }), top = st.frame(1), n = 2 + Math.floor(P.count * 1.999);
-  const cup = calyx(top.point.clone().addScaledVector(top.tangent, -0.02), top.tangent, r * 2.4, r * 4, 2, 0.12, 40); parts.push(cup);
+  const cup = calyx(top.point.clone().addScaledVector(top.tangent, -0.02 - 0.6 * r), top.tangent, r * 2.4, r * 4.6, 2, 0.12, 40); parts.push(cup);
   const crown = new Crown(parts, { bands: 3 + Math.floor(5 * U(5)), pinR: 0.0095 }), arms = 5 * n + (U(6) < 0.4 ? 5 : 0), l = 0.95 + 0.55 * P.reach, open = 0.5 + 0.9 * P.flare, back = P.lean > 0.55 ? 1 : 0;
   for (let i = 0; i < arms; i++) {
     const a = (i / arms) * TAU + 0.1 * Math.sin(i * 7), o = top.dorsal.clone().multiplyScalar(Math.cos(a)).addScaledVector(top.side, Math.sin(a)), b = top.point.clone().addScaledVector(top.tangent, r * 3.4).addScaledVector(o, r * 1.9), ll = l * (0.88 + 0.24 * U(10, i));

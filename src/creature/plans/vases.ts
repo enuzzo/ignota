@@ -4,7 +4,7 @@ import { unitAt } from '../../genome/hash';
 import { Body, type Part } from '../parts';
 import type { TissueSpec } from '../tissue';
 import { BARE, bare, blooms, born, bump, clamp01, curve, dyed, ease, grafted, limb, nearest, rooted, spot, thicket, trails, turned, turnTo, type Dye, type Seat, type Stem } from './kit';
-import { colony, type Grow, type Settle } from './reef';
+import { colony, standing, type Grow, type Settle } from './reef';
 import { TAU, V } from './shared';
 import type { Plan } from './types';
 
@@ -75,11 +75,11 @@ function goblet(m: Make): Made {
   for (let k = 0; k < 8; k++) { const s = spot(bowl, 0.5, armAt(k)), d = bx.clone().multiplyScalar(Math.cos(armAt(k))).addScaledVector(bz, Math.sin(armAt(k))); seats.push({ p: s.p, d }); }
   const n = Math.round((36 + 24 * P.fringe) * m.D ** 0.7), size = R * (0.2 + 0.1 * P.reach);
   seats.forEach(({ p, d }, k) => { for (let i = 0; i < n; i++) { const z = 1 - (1.35 * (i + 0.5)) / n, a = i * 2.4, e = d.clone().multiplyScalar(z).addScaledVector(axis, Math.sqrt(1 - z * z) * Math.cos(a)).addScaledVector(new Vector3().crossVectors(d, axis), Math.sqrt(1 - z * z) * Math.sin(a)).normalize(); const w = 0.55 * Math.sqrt((i + 0.5) / n), s = spot(bowl, 0.5 + 0.045 * w * Math.cos(a), armAt(k) + 0.2 * w * Math.sin(a)); pom.push({ on: s.on, from: s.p, to: p.clone().addScaledVector(e, size * (0.75 + 0.4 * U(20 + k, i))), r: size * 0.055, phase: k + i * 0.2 }); } });
-  parts.push(trails(pom, { rows: 9, sides: 9, foot: { rings: 1, flare: 0.5, rise: 0.8, blend: 0.2 }, waves: 0.2, swing: 0.08, r: (q) => Math.max(0.75, 1.9 * Math.sqrt(Math.max(0, 1 - ((q - 0.86) / 0.145) ** 2))) * (q > 0.99 ? 0.8 : 1), paint: (q, _a, _k, p) => { p.pale = 0.6 * (1 - ease(0.7, 0.8, q)); p.tip = ease(0.72, 0.8, q); } }));
+  parts.push(trails(pom, { rows: 9, sides: 9, foot: { rings: 1, flare: 0.5, rise: 0.8, blend: 0.2, sink: 0.5 }, waves: 0.2, swing: 0.08, r: (q) => Math.max(0.75, 1.9 * Math.sqrt(Math.max(0, 1 - ((q - 0.86) / 0.145) ** 2))) * (q > 0.99 ? 0.8 : 1), paint: (q, _a, _k, p) => { p.pale = 0.6 * (1 - ease(0.7, 0.8, q)); p.tip = ease(0.72, 0.8, q); } }));
   const anchors: Stem[] = []; for (let k = 0; k < 8; k++) { const s = spot(bowl, 0.5, (k / 8) * TAU); anchors.push({ on: s.on, from: s.p, to: s.p.clone().addScaledVector(axis, 0.06 + 0.02 * U(29, k)), r: 0.045 * (0.85 + 0.3 * U(30, k)) }); }
   parts.push(thicket(anchors, { rows: 7, sides: 10, r: (q) => Math.sqrt(Math.max(0, 1 - (1.7 * q - 0.75) ** 2)), paint: (_q, _a, _k, p) => { p.mark = 0.9; } }));
   // Four ruffled lips round the mouth.
-  parts.push(turned({ base: top.clone().addScaledVector(axis, 0.1), axis, rows: 22, sides: 48, ring: (u, a, q) => { const back = u > 0.5, t = back ? 2 - 2 * u : 2 * u; q[0] = R * (0.1 + 0.09 * t + 0.04 * t * Math.cos(4 * a) + 0.012 * t * Math.sin(20 * a)) * (back ? 0.12 + 0.76 * t : 1); q[1] = D * (0.42 * t + (back ? 0.05 * (1 - t) : 0)); }, paint: (u, _a, _s, p) => { const t = u > 0.5 ? 2 - 2 * u : 2 * u; p.tip = 0.7 * t; p.pale = 0.5 * t; p.deep = u > 0.5 ? 0.7 * (1 - t) : 0; } }));
+  parts.push(turned({ base: top.clone().addScaledVector(axis, 0.06), axis, rows: 22, sides: 48, ring: (u, a, q) => { const back = u > 0.5, t = back ? 2 - 2 * u : 2 * u; q[0] = R * (0.1 + 0.09 * t + 0.04 * t * Math.cos(4 * a) + 0.012 * t * Math.sin(20 * a)) * (back ? 0.12 + 0.76 * t : 1); q[1] = D * (0.42 * t + (back ? 0.05 * (1 - t) : 0)); }, paint: (u, _a, _s, p) => { const t = u > 0.5 ? 2 - 2 * u : 2 * u; p.tip = 0.7 * t; p.pale = 0.5 * t; p.deep = u > 0.5 ? 0.7 * (1 - t) : 0; } }));
   rooted(parts, 0.15, S + D, 0.8);
   return { soft: 'mantle', scale: 0.4, print: 0.05, stain: 0.35, clear: 0.55, relief: 0.8, rate: 0.9 };
 }
@@ -103,7 +103,8 @@ function trap(m: Make): Made {
     outer[outer.length - 1].sd = () => 1e3;
     // Short feelers inside the lips and the small rear spout.
     for (let k = 0; k < 22; k++) { const q = (k / 22) * TAU, e = spot(outer[outer.length - 1], 0.64, q); whisk.push({ on: e.on, from: e.p, to: e.p.clone().addScaledVector(e.n, R * 0.16).addScaledVector(axis, R * 0.08), r: R * 0.018 }); }
-    const back = c.clone().addScaledVector(face, -R * 0.35).add(V(0, R * 0.75, 0)); outer.push(turned({ base: back, axis: V(0, 1, 0).addScaledVector(face, -0.5).normalize(), rows: 18, sides: 20, ring: (u, _q, w) => { const t = Math.min(u / 0.7, 1), k = clamp01((u - 0.7) / 0.3); w[0] = R * (0.3 - 0.12 * t) * (1 - 0.3 * k); w[1] = R * (0.55 * t - 0.25 * k); }, paint: (u, _q, _s, p) => { p.thin = 0.9; p.pale = 0.8 * bump(u - 0.7, 0.08); } }));
+    const nape = spot(outer[outer.length - 1], 0.19, 0), way = V(0, 1, 0).addScaledVector(face, -0.5).normalize().lerp(nape.n, 0.4).normalize();
+    outer.push(grafted(turned({ base: nape.p.clone().addScaledVector(way, R * 0.14), axis: way, rows: 18, sides: 20, ring: (u, _q, w) => { const t = Math.min(u / 0.7, 1), k = clamp01((u - 0.7) / 0.3); w[0] = R * (0.3 - 0.12 * t) * (1 - 0.3 * k); w[1] = R * (0.55 * t - 0.25 * k); }, paint: (u, _q, _s, p) => { p.thin = 0.9; p.pale = 0.8 * bump(u - 0.7, 0.08); } }), nape.on, { flare: 0.5, blend: 0.35 }));
   }
   parts.push(...inner, thicket(whisk, { rows: 4, sides: 5, foot: { rings: 2 }, r: (q) => 1.1 - 0.6 * q, paint: (_q, _a, _k, p) => { p.pale = 0.8; } }), ...outer); rooted(parts, 0.15, 1.8, 0.7);
   return { soft: 'jelly', scale: 0.5, print: 0, stain: 0.08, clear: 1.25, relief: 0.4, rate: 0.5 };
@@ -177,9 +178,9 @@ function hydroid(m: Make): Made {
 
 function pipes(m: Make): Made {
   // Aplysina, Kallypilidion: tall tubes in a bunch, cratered or combed, each with its dark mouth.
-  const { P, U, parts, D, ground } = m, n = Math.max(Math.round((6 + 7 * P.count) * D), 2), skin = Math.floor(U(2) * 3);
+  const { P, U, parts, D, ground } = m, foot = standing(ground), n = Math.max(Math.round((6 + 7 * P.count) * D), 2), skin = Math.floor(U(2) * 3);
   for (let i = 0; i < n; i++) {
-    const k = Math.sqrt((i + 0.1) / n), a = i * 2.399 + U(3) * 5, o = out(a), H = (0.9 + 1.2 * P.tall) * (1.1 - 0.5 * k) * (0.7 + 0.5 * U(10, i)), r = (0.12 + 0.07 * P.flare) * (0.8 + 0.4 * U(11, i)), b = V(o.x * 0.34 * k, ground(o.x * 0.34 * k, o.z * 0.34 * k) - 0.05, o.z * 0.34 * k), top = o.clone().multiplyScalar(0.34 * k + 0.42 * k * (0.4 + P.lean)).setY(0.1 + H), bow = V(Math.sin(i * 7), 0, Math.cos(i * 4)).multiplyScalar(0.1), ph = i * 1.9;
+    const k = Math.sqrt((i + 0.1) / n), a = i * 2.399 + U(3) * 5, o = out(a), H = (0.9 + 1.2 * P.tall) * (1.1 - 0.5 * k) * (0.7 + 0.5 * U(10, i)), r = (0.12 + 0.07 * P.flare) * (0.8 + 0.4 * U(11, i)), b = foot(o.x * 0.34 * k, o.z * 0.34 * k, r).add(V(0, -0.03, 0)), top = b.clone().setY(0).addScaledVector(o, 0.42 * k * (0.4 + P.lean)).setY(0.1 + H), bow = V(Math.sin(i * 7), 0, Math.cos(i * 4)).multiplyScalar(0.1), ph = i * 1.9;
     const d = top.clone().sub(b).normalize();
     parts.push(limb({
       points: curve([b, b.clone().lerp(top, 0.5).add(bow), top, top.clone().addScaledVector(d, 0.001)]), rows: 78, sides: 36, spread: 'even', close: 'none', balls: 10,

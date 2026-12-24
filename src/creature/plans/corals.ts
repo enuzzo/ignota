@@ -161,7 +161,7 @@ function fan({ P, U, parts }: Make): Made {
   };
   chain(0, 1);
   // From the trunk outwards: a branch leaves the skin of its stock, then its polyps find their places on it.
-  for (const { twig, own, stock } of woods.reverse()) { if (stock?.twig) sprung(twig, stock.twig, { rings: 2, flare: 0.5, blend: 0.2 }); for (const i of own) seats[i].on = nearest(twig, seats[i].p); }
+  for (const { twig, own, stock } of woods.reverse()) { if (stock?.twig) sprung(twig, stock.twig, { rings: 2, flare: 0.5, blend: 0.2, most: 0.8 }); for (const i of own) seats[i].on = nearest(twig, seats[i].p); }
   const kept = seats.length > 440 ? seats.filter((_x, i) => (i * 440) % seats.length < 440) : seats;
   parts.push(blooms(kept, { lobes: 8, sides: 16, fillet: 1, cut: 0.62, curl: -0.08, lift: whip ? 2 : 1.7, paint: (row, a, _k, p) => { p.tip = row === 3 || row === 4 ? 0.35 : row === 6 ? 0.8 : 0; p.pale = row >= 2 ? 0.6 + 0.3 * Math.cos(8 * a) : 0.35; p.thin = row >= 2 ? 0.92 : 0.6; }, move: (k, p) => { p.fx = 0.006 * flat.x; p.fz = 0.006 * flat.z; p.phase = kept[k].phase!; } }));
   rooted(parts, 0.25, H, 0.55);
