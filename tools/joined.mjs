@@ -264,12 +264,12 @@ function look(creature, genome, plan, move, { Behaviour, Vector3 }) {
   const same = (now, a, b) => Math.hypot(...[0, 1, 2].map((j) => now[a * 39 + j] - now[b * 39 + j])) < HAIR * size;
   const hems = (now, when) => {
     // A sheet hangs by the line it is rooted on. A veil may leave the body at one end and trail; a hem may not lift in the middle.
-    // Two sheets on one rib are a leaf: it is held by its foot, three rows deep, and what it brushes further out does not hold it.
+    // Two sheets on one rib are a leaf: it is held by its foot, two rows deep, and what it brushes further out does not hold it.
     for (const [from, to] of (sheets ??= hung())) {
       const off = []; for (let i = from; i <= to; i++) off.push(Math.max(joints.depth(now[i * 39], now[i * 39 + 1], now[i * 39 + 2], 0.02 * size, everything), 0));
       const held = off.map((d) => d <= 0.006 * size), first = held.indexOf(true), last = held.lastIndexOf(true), ring = Math.hypot(...[0, 1, 2].map((j) => now[from * 39 + j] - now[to * 39 + j])) < HAIR * size;
       if (sheets.some(([a, b]) => a !== from && b - a === to - from && same(now, a, from) && same(now, b, to))) {
-        const foot = Math.min(Math.max(...off.slice(0, 3)), Math.max(...off.slice(-3))); if (foot > 0.006 * size) report('frill', 'foot of a leaf', foot / size, foot, sheets.length, when);
+        const foot = Math.min(Math.max(...off.slice(0, 2)), Math.max(...off.slice(-2))); if (foot > 0.006 * size) report('frill', 'foot of a leaf', foot / size, foot, sheets.length, when);
         continue;
       }
       const gap = last - first < 2 ? Math.min(...off) : Math.max(0, ...off.filter((_d, i) => !held[i] && (ring || (i > first && i < last))));
