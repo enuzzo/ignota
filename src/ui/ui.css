@@ -207,7 +207,7 @@ body:not(.aquarium) .tools { grid: auto / auto-flow 1fr; }
   #label h1 { font-size: 40px; }
   #tag { position: relative; display: block; }
   #tag svg { position: absolute; left: 106px; top: -11px; width: 34px; height: 50px; margin: 0; }
-  #name span { display: block; font-size: min(1em, calc((100vw - 2 * var(--m) - 178px) / var(--wide, 4))); }
+  #name span { display: block; font-size: min(1em, calc((100vw - 2 * var(--m) - 178px) / var(--longest, 4))); }
   #label, #tank-name { max-width: calc(100vw - 2 * var(--m) - 176px); bottom: calc(var(--strip) + 16px); }
   .act { height: 58px; padding: 0 20px 0 16px; gap: 9px; bottom: calc(var(--strip) + 12px); }
   /* On a phone the two stand one over the other. */

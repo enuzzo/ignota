@@ -35,8 +35,8 @@ const base = `http://127.0.0.1:${server.httpServer.address().port}${server.confi
 const { draw, groups } = await server.ssrLoadModule('/src/genome/collection.ts');
 const { toHash } = await server.ssrLoadModule('/src/genome/genome.ts');
 
-/** Only the subject: its largest piece, and those not under `share` of it. */
-function alone(depth, share) {
+/** Only the subject: its largest piece, and those not under `share` of it. `company`: whoever the frame cuts is a neighbour. */
+function alone(depth, share, company) {
   const piece = new Int32Array(depth.length), sizes = [0];
   depth.forEach((v, start) => {
     if (!v || piece[start]) return;
@@ -46,6 +46,11 @@ function alone(depth, share) {
     for (let i; (i = todo.pop()) !== undefined; size++) for (const j of [i - 1, i + 1, i - side, i + side]) if (depth[j] && !piece[j]) { piece[j] = n; todo.push(j); }
     sizes.push(size);
   });
+  if (company) {
+    const cut = new Set();
+    for (let k = 0; k < side; k++) for (const i of [k, k + side * (side - 1), k * side, k * side + side - 1]) cut.add(piece[i]);
+    if (sizes.some((n, p) => n > 2500 && !cut.has(p))) for (const p of cut) sizes[p] = 0;
+  }
   const least = Math.max(...sizes) * share;
   return depth.map((v, i) => (sizes[piece[i]] > least ? v : 0));
 }
@@ -135,7 +140,15 @@ try {
             const all = det(m);
             light = v.map((y) => [0, 1, 2].map((c) => det(m.map((row, p) => row.map((n, q) => (q === c ? y[p] : n)))) / all));
           }
-          for (let i = 0; i < s * s; i++) { const d = off(i, at(i)); far.push(d < 24 ? 0 : 400 - Math.min(230, d)); }
+          // A thin clear stalk hardly differs from the field: what is faint counts where it leads on from what is plain.
+          const d = Array.from({ length: s * s }, (_, i) => off(i, at(i))), rest = d.filter((v) => v < 16).sort((a, b) => a - b);
+          const faint = Math.min(20, Math.max(8, 3.2 * (rest[rest.length >> 1] ?? 4))), trail = [];
+          for (let i = 0; i < s * s; i++) { far.push(0); if (d[i] >= 24) trail.push(i); }
+          for (let i; (i = trail.pop()) !== undefined;) {
+            if (far[i]) continue;
+            far[i] = 400 - Math.min(230, d[i]);
+            for (const j of [i - 1, i + 1, i - s, i + s]) if (d[j] >= faint && !far[j]) trail.push(j);
+          }
           // What an outline closes belongs to the body, clear as it may be.
           const out = new Uint8Array(s * s), todo = [];
           const reach = (i) => { if (!far[i] && !out[i]) { out[i] = 1; todo.push(i); } };
@@ -152,7 +165,7 @@ try {
         return [...await survey(s, s, (o) => own.has(o))];
       }, side);
       // Beside a plant lie its pebbles.
-      const body = alone(Float32Array.from(depth), world === 'terrestrial' ? .22 : .04), map = relief(body);
+      const body = alone(Float32Array.from(depth), world === 'terrestrial' ? .22 : world === 'micro' ? .1 : .04, ['capsid', 'rod'].includes(id)), map = relief(body);
       const cut = body.some((v, i) => v && (i % side === 0 || i % side === side - 1 || i < side || i >= side * (side - 1)));
       if (map) found.push({ seed, map, cut }); else console.log(id, seed, 'left nothing to draw');
     }

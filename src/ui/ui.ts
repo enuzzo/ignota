@@ -99,7 +99,7 @@ const ruler = document.createElement('canvas').getContext('2d')!;
 function measure() {
   const name = $('name'), words = name.lastElementChild?.textContent?.split(' ') ?? [];
   ruler.font = `italic 100px ${getComputedStyle(name).fontFamily}`;
-  name.style.setProperty('--wide', String(Math.max(0, ...words.map((w) => ruler.measureText(w).width)) / 100 + .08));
+  name.style.setProperty('--longest', String(Math.max(0, ...words.map((w) => ruler.measureText(w).width)) / 100 + .08));
 }
 void document.fonts.ready.then(measure);
 
