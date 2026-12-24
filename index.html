@@ -5,12 +5,41 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
   <meta name="theme-color" content="#0b0d10">
   <meta name="description" content="Vita Ignota: impossible creatures, shot like macro photography. Every seed is a species.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Vita Ignota">
+  <meta property="og:description" content="Animals that do not exist, alive in your browser. Every number is a species.">
+  <meta property="og:url" content="https://enuzzo.github.io/ignota/">
+  <meta property="og:image" content="https://enuzzo.github.io/ignota/share.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
   <title>Vita Ignota</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%230b0d10'/%3E%3Ccircle cx='16' cy='16' r='6' fill='none' stroke='%23e9e4d8' stroke-width='1.5'/%3E%3Ccircle cx='16' cy='16' r='1.6' fill='%23e9e4d8'/%3E%3C/svg%3E">
+  <link rel="icon" href="/mark.svg">
+  <link rel="apple-touch-icon" href="/icon-180.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="format-detection" content="telephone=no">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Vita Ignota">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Newsreader:ital,opsz,wght@1,6..72,400&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-  <script>if (new URLSearchParams(location.search).has('cutout')) document.documentElement.classList.add('cutout');</script>
+  <script>
+    {
+      const query = new URLSearchParams(location.search), page = document.documentElement;
+      if (query.has('cutout')) page.classList.add('cutout');
+      // Opened from the home screen: a splash, once for each launch, and a creature nobody has seen. An icon saved
+      // before the manifest was there still carries the number of the one it was saved on.
+      else if (self === top && !query.has('aquarium')) try {
+        const app = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+        if (query.has('splash') || app && !sessionStorage.getItem('ignota.launched')) {
+          page.classList.add('splash');
+          if (navigator.standalone) history.replaceState(null, '', location.pathname);
+        }
+        sessionStorage.setItem('ignota.launched', '1');
+      } catch { /* No memory, no splash: it would come back at every page. */ }
+    }
+  </script>
   <style>
     html { background: #04070b; }
     /* The animal alone, over the page that holds this one in a frame (render/cutout.ts). */
@@ -30,6 +59,14 @@
     #genesis.ready { pointer-events: none; animation: settle 1.2s both; }
     #genesis.ready::before { opacity: 0; transition: opacity .7s .12s ease; }
     @keyframes settle { 45% { opacity: 1; } to { opacity: 0; } }
+    /* The splash: the letter of the mark is a door. It opens on the animal, that has been coming to life behind it. */
+    html.splash, .splash #genesis::before { background: #103c69; }
+    .splash #genesis.ready { animation: open .85s .75s cubic-bezier(.75,0,.2,1) forwards; }
+    .splash #genesis.ready::before { opacity: 1; transition: none; }
+    @keyframes open {
+      from { clip-path: polygon(0 0, 0 100%, calc(50% - 4.72vmin) 100%, calc(50% - 4.72vmin) calc(50% - 16.2vmin), calc(50% + 4.72vmin) calc(50% - 16.2vmin), calc(50% + 4.72vmin) calc(50% + 16.2vmin), calc(50% - 4.72vmin) calc(50% + 16.2vmin), calc(50% - 4.72vmin) 100%, 100% 100%, 100% 0); }
+      to { clip-path: polygon(0 0, 0 100%, 0 100%, 0 0, 100% 0, 100% 100%, 0 100%, 0 100%, 100% 100%, 100% 0); }
+    }
     .version {
       position: fixed; z-index: 1001; right: max(6px, env(safe-area-inset-right)); bottom: max(4px, env(safe-area-inset-bottom));
       font: 10px/1 'Space Mono', ui-monospace, Menlo, monospace; letter-spacing: .04em; color: #f3f5f2; padding: 3px 5px;
@@ -53,6 +90,7 @@
       const bar = loader.firstElementChild;
       const reduce = matchMedia('(prefers-reduced-motion: reduce)');
       let canvas = loader.querySelector('canvas');
+      const splash = document.documentElement.classList.contains('splash');
       let progress = 6, look = 0, drawing, plate, worker, source, local, finished = false;
       // The tanks are drawn beforehand (tools/etch-tanks.mjs), an animal as soon as its shape is known.
       const query = new URLSearchParams(location.search), tank = query.has('aquarium');
@@ -73,7 +111,33 @@
         // Pale in front, deep blue behind.
         const tint = away => `hsl(${186 + away * 28} ${24 + away * 46}% ${90 - away * 34}%)`;
         const start = performance.now();
-        let now = start, value = 0, done = 0, lead = 0, lines = [], guides = [], size = '', frame, source;
+        let now = start, value = 0, done = 0, lead = 0, lines = [], guides = [], size = '', angle = 0, goal, frame, source;
+        // The mark of Vita Ignota, also in public/ (tools/mark.mjs reads it from here): the letter, and two strands round it
+        // that rise to the right in front, as in real DNA. The phone shows the letter alone before this page is there.
+        function mark(c, w, h, square, grown, turned, bare) {
+          const { PI, sin, cos } = Math, u = square / 100, x = w / 2, y = h / 2;
+          const strands = front => {
+            c.beginPath();
+            for (const k of [0, PI]) {
+              let on = false;
+              for (let i = 0, n = 96 * grown; n > 0 && i <= n + 1; i++) {
+                const s = Math.min(i, n) / 96, a = s * 2 * PI + turned + k;
+                if (sin(a) * (front ? 1 : -1) < -.02) { on = false; continue; }
+                c[on ? 'lineTo' : 'moveTo'](x - 24 * u * cos(a), y + (28 - 56 * s) * u);
+                on = true;
+              }
+            }
+            c.stroke();
+          };
+          if (!bare) { c.fillStyle = '#103c69'; c.fillRect(0, 0, w, h); }
+          c.lineCap = c.lineJoin = 'round';
+          c.lineWidth = 7 * u;
+          c.strokeStyle = '#ffdccb';
+          c.fillStyle = '#ff8c69';
+          strands(false);
+          c.fillRect(x - 10.5 * u, y - 36 * u, 21 * u, 72 * u);
+          strands(true);
+        }
         // Height of the front pane's plane that the screen shows (aquarium/view.ts).
         const pane = (w, h) => w < h ? 6.8 : max(6.36, 12.78 * h / w);
         // What is known before anything is loaded: the front pane of a tank, the axes of a plate.
@@ -133,7 +197,9 @@
         function draw(t) {
           const { w, h, reduce: still, ready, drawing } = state, dt = max(0, min(100, t - now));
           now = t;
-          if (size !== w + 'x' + h || source !== drawing) {
+          if (state.splash) {
+            if (size !== w + 'x' + h) { canvas.width = w; canvas.height = h; size = w + 'x' + h; }
+          } else if (size !== w + 'x' + h || source !== drawing) {
             if (source !== drawing) value = 0;
             if (size !== w + 'x' + h) { canvas.width = w; canvas.height = h; guides = guide(); }
             size = w + 'x' + h;
@@ -149,6 +215,14 @@
           lead = known > done ? max(0, lead - known + done) : lead + (.08 - lead) * dt / 2600;
           done = known;
           value = still ? 1 : max(value, value + ((ready ? 1 : min(.985, known + lead)) - value) * (1 - Math.exp(-dt / (ready ? 90 : 300))));
+          if (state.splash) {
+            // It turns while there is work to do, then stops where the two strands draw the mark.
+            if (!ready) angle += dt * .0019;
+            else { goal ??= Math.PI * ceil(angle / Math.PI + .25); angle += (goal - angle) * (1 - Math.exp(-dt / 130)); }
+            mark(c, w, h, min(w, h) * .45, value > .995 ? 1 : value, still ? 0 : angle);
+            frame = still ? 0 : requestAnimationFrame(draw);
+            return;
+          }
           paint(guides, still ? 1 : (t - start) / 700);
           // The outline comes first and fast: what is coming can be told from the first steps.
           paint(lines, ready && value > .97 ? 1 : value ** .65);
@@ -169,7 +243,7 @@
 
       function view() {
         const scale = Math.min(devicePixelRatio, 2);
-        return { progress, tank, look, plate, ready: finished, reduce: reduce.matches, w: Math.round(innerWidth * scale), h: Math.round(innerHeight * scale) };
+        return { progress, tank, look, plate, splash, ready: finished, reduce: reduce.matches, w: Math.round(innerWidth * scale), h: Math.round(innerHeight * scale) };
       }
       function sync() {
         bar.setAttribute('aria-valuenow', String(progress));
@@ -233,7 +307,16 @@
         if (finished) return;
         finished = true;
         progress = 100;
-        if (reduce.matches) { stop(); loader.remove(); return; }
+        // Cut out, the loader is not shown: no animation would ever say that it has ended.
+        const leave = () => { stop(); loader.remove(); document.documentElement.classList.remove('splash'); };
+        if (reduce.matches || document.documentElement.classList.contains('cutout')) { leave(); return; }
+        // The strands close, then the letter opens.
+        if (splash) {
+          sync();
+          loader.classList.add('ready');
+          setTimeout(leave, 1700);
+          return;
+        }
         // The gallery is a modal dialog, above any z-index. Join it, with the version stamp on top.
         if (document.querySelector('dialog[open]') && loader.showPopover) {
           loader.append(document.querySelector('.version').cloneNode(true));
@@ -243,7 +326,7 @@
         // The last lines close, the picture comes up under them, and they leave it.
         loader.addEventListener('animationstart', () => {
           sync();
-          setTimeout(() => { stop(); loader.remove(); }, 1250);
+          setTimeout(leave, 1250);
         }, { once: true });
         loader.classList.add('ready');
       }, { once: true });
@@ -256,7 +339,7 @@
     <small id="kind"></small>
     <h1><button id="tag" aria-expanded="false" aria-controls="record">
       <span id="name">Ignota</span>
-      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h9l9 9-8 8-10-10z"/><circle cx="8" cy="8.5" r="1.5"/></svg>
+      <svg aria-hidden="true" viewBox="0 0 34 50"><path class="string" d="M17 1C13.6 6 14.4 11 17 16C19.6 11 20.4 6 17 1"/><path class="paper" fill-rule="evenodd" d="M11.5 10h11L30 18v27.5a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V18zM17 13.6a2.6 2.6 0 1 0 0 5.2a2.6 2.6 0 0 0 0-5.2z"/><path class="ink" d="M9.5 26.5h15M9.5 32.5h15M9.5 38.5h9"/></svg>
     </button></h1>
     <section id="record" aria-labelledby="name" hidden>
       <div id="record-tabs" role="tablist" aria-label="Specimen details">
