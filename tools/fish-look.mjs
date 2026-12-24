@@ -2,6 +2,7 @@
 //   npm run dev, then  node tools/fish-look.mjs <url> <folder> <shot,...> [--webgl] [--size 960x640] [--night sanzon] [--tag -after]
 // A shot is <id>[/key=value...]: yaw pitch roll look tilt (radians), span u y (body lengths), time, level, flip, name.
 //   angel/span=.3/yaw=.4   the head of an angelfish, turned
+// Crossed fish: #<seed>x<seed>, shoal-0 to 5 (large), school-0 to 2 (small).
 // Takes the GPU lock for its whole run, so batch the shots.
 import { existsSync, mkdirSync, readdirSync, rmdirSync } from 'node:fs';
 import { homedir } from 'node:os';

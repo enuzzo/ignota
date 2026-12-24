@@ -88,7 +88,7 @@ uv run --with numpy --with scipy --with pillow python tools/specimen.py refs/pes
 
 `pectoral.tone` (r, g, b) multiplies the borrowed pectoral, so one pale fin also serves a dark fish.
 
-`hem` is how much of a pale fin hem stays visible: clear in life, it reads as an outline at tank distance when it is opaque. `vary` (1 by default) widens the spread of tone between animals, for plain species that live in shoals.
+`hem` is how much of a pale fin hem stays visible: clear in life, it reads as an outline at tank distance when it is opaque. `bare` lists polygons where stray strands between two fins are cleared, and `stalk` the station from which the outline of the body keeps its height (0.765). `vary` (1 by default) widens the spread of tone between animals, for plain species that live in shoals.
 
 A fin can also be written ray by ray, `[root, bend, tip]`: that is how the long threads of `snapper` and `threadfin` clear the fin below them.
 

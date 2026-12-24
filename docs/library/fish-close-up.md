@@ -33,8 +33,8 @@ tubes of the lamp (`tubes`).
 where the outline has a third of the height it has a little further back, and closes it with a parabola. `mouth()` is the line
 of the cleft: below it the jaw drops with the breath. Between the lips one sees the dark inside.
 
-**Gill cover.** Breathing is a cycle of mouth and gill pumps slightly out of step (C8). We keep one phase for both, as
-`swimVertex.ts` has it. The free edge is on the plate as `cover`, read by eye for 65 plates: u = aft + tilt h - bow h h, in body lengths.
+**Gill cover.** Breathing is a cycle of mouth and gill pumps slightly out of step (C8). `breath.ts` gives both to the mesh and
+to the skin: the gill cover follows the mouth by 0.7 radians, a ninth of the cycle (our estimate: C8 gives no figure). The free edge is on the plate as `cover`, read by eye for 65 plates: u = aft + tilt h - bow h h, in body lengths.
 Behind it a soft slit widens and darkens as the cover lifts. Eight plates show no edge and get no slit.
 
 **Structural colour.** The blue of a neon tetra is a stack of crystals 22 nm thick in cytoplasm: 155 nm apart by day, 125 nm by
@@ -42,7 +42,8 @@ night (C1). First order: 2 (1.83 x 22 + 1.33 x 155) = 493 nm, and it falls with 
 violet. `shorter` in `pelt.ts` turns the hue that way, scale by scale, and leaves the side view as it was approved.
 
 **Scales.** Each lies in its pocket at an angle of its own. The relief of the plate gives those angles; the clownfish, whose
-plate is smooth, gets a lattice (50 along the flank, estimate) that touches the light only and fades below about three pixels.
+plate is smooth, gets a lattice (50 along the flank, estimate) and fades below about three pixels: the free
+edge a little paler, the start of the next scale in its shade. No gloss: the animal stays matte.
 
 **Fins and thin flesh.** Light that crosses a fin has met the pigment twice: deeper and warmer (`crossed`). The membrane between
 rays lets a fifth more of the tank through. An open pectoral shades the flank, and fins are darker at the root.
@@ -55,6 +56,4 @@ rays lets a fifth more of the tank through. An open pectoral shades the flank, a
 
 ## Apply next
 
-- Mouth and gill a quarter of a cycle apart, in one function shared by `swimVertex.ts` and `pelt.ts`: today the beat is written
-  in both.
 - The pigment of a snout seen from the front is stretched, because the plate is a side view. A small front plate would mend it.
