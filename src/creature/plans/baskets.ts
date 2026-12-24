@@ -245,7 +245,7 @@ function elbowRoom(parts: Part[], flock: Netter[]): void {
     for (let k = 0; k < stems; k++) {
       const spots = [0.3, 0.45, 0.6, 0.75, 0.88, 1].map((q) => { const u = (k * each + 1 + Math.round(q * (each - 3))) / part.rows, { c } = ring(part, u); part.furl!(u, 0, f); return { p: [c.x, c.y, c.z], f: [...f] }; });
       const row = Math.floor(spots[0].f[7]), own = Math.floor(row / PAIRS), kept = (flock[own].kept ??= new Array(PAIRS).fill(0)), j = row % PAIRS;
-      const free = (drawn: number) => { for (const roll of [0.65, 0.95, 1.3, 2]) for (const over of [-0.12, 0.12]) for (const s of spots) { curlAt(s.p, s.f, roll, drawn, 0, over, v); if (meets(own)) return false; } return true; };
+      const free = (drawn: number) => { for (const roll of [j < 3 ? 0.4 : 0.65, 0.9, 1.25, 1.6, 2.4]) for (const over of [-0.14, 0.14]) for (const s of spots) { curlAt(s.p, s.f, roll, drawn, over / 2, over, v); if (meets(own)) return false; } return true; };
       while (kept[j] < 1 && !free(kept[j])) kept[j] = Math.min(kept[j] + 0.125, 1);
     }
   }
