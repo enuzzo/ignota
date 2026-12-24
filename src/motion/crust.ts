@@ -227,7 +227,7 @@ export function cirriRig(all: Netter[]): Rigging {
         const hold = span * mix(0.66, 0.84, hash(i, a.k)), scared = flinch(touched, 0.8 + 1.8 * hash(3, a.k), 1.3, 0.32);
         for (let j = 0; j < PAIRS; j++) {
           const far = j / (PAIRS - 1), wait = 0.45 * (1 - far);
-          const open = ease(0.05 + wait, 1.25 + wait, s) * (1 - ease(hold + 0.05 * far, hold + 0.3 + 0.05 * far, s)) * (1 - scared) * ((a.kept?.[j] ?? 0) > 0.95 ? 0 : 1), shut = 1 - open, o = (a.row + j) * 4;
+          const open = ease(0.05 + wait, 1.25 + wait, s) * (1 - ease(hold + 0.05 * far, hold + 0.3 + 0.05 * far, s)) * (1 - scared) * ((a.kept?.[j] ?? 0) > 0.8 ? 0 : 1), shut = 1 - open, o = (a.row + j) * 4;
           // Wiped at the mouth in turn, the short pairs more often.
           const wipe = open * max(0, sin(t * 0.8 + a.k * 3 + j * 2.1)) ** 12 * mix(0.08, 0.45, far);
           const water = wander(t * 0.7 - 0.25 * j, a.k);
