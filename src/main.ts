@@ -24,7 +24,7 @@ import { survey } from './render/survey';
 import { etch } from './ui/etch';
 import { SURFACES } from './render/ground';
 import { LAND_TURN } from './render/terrain';
-import { enterLand, land, LAND_VIEW, layMoss, leaveLand, refreshLand, setMossShare, updateLand } from './render/landStage';
+import { enterLand, holdCard, land, LAND_VIEW, layMoss, leaveLand, refreshLand, setMossShare, updateLand } from './render/landStage';
 import { colonyStage, gardenStage } from './flora/garden';
 import { initUi, setSpecimen, showLens, showReticle, type Specimen } from './ui/ui';
 import { underLens, underScope } from './ui/observation';
@@ -285,6 +285,9 @@ const aim = new Vector3();
 /** The middle of a walking animal, in the world. */
 const middleOf = (w: Subject) => aim.copy(w.at).applyQuaternion(creature!.group.quaternion).add(creature!.group.position);
 
+/** How far a walking animal reaches to each side of its length: its legs, or the swing of its bend. */
+const spreadOf = (w: Subject) => w.wide * (creature!.family === 'walker' ? .35 : .2);
+
 /** Reads the front of a new subject and walks the camera to where a photographer would kneel for it. */
 function takeStation(direction: Vector3) {
   if (!creature || !behaviour) return;
@@ -338,7 +341,9 @@ function measureFraming(direction: Vector3) {
   // Both sides of the optical axis alike: the animal turns, and so does the camera. One that walks fills the
   // frame itself, not the ground it may walk on: the camera goes along with it.
   const live = walking();
-  const wide = live ? live.wide : 2 * firstSight.wide, tall = live ? live.tall : 2 * firstSight.tall;
+  // Seen from a little above, its near feet stand lower in the picture and its far ones higher.
+  const wide = live ? live.wide : 2 * firstSight.wide;
+  const tall = live ? live.tall + 2 * spreadOf(live) * direction.y : 2 * firstSight.tall;
   // Pixels of one unit of the frame. A portrait sensor is 36 mm high, a landscape one 24 mm.
   const portrait = innerWidth < innerHeight;
   const unit = portrait ? innerHeight / 1.5 : innerHeight;
@@ -499,6 +504,7 @@ function step(frameDt: number) {
       corner.subVectors(middleOf(live), controls.target).multiplyScalar(1 - Math.exp(-dt / .9));
       controls.target.add(corner);
       camera.position.add(corner);
+      if (creature.landmarks?.[0]) holdCard(corner.copy(creature.landmarks[0]).applyQuaternion(creature.group.quaternion).add(creature.group.position), camera.position, live.wide * .5);
     }
     const distance = camera.position.distanceTo(controls.target);
     zoom = (distance - lens.focal / 10) / (framingDistance(frameReach) - lens.focal / 10);
@@ -511,6 +517,7 @@ function step(frameDt: number) {
     applyLens(camera, distance, frameHeight(), { depth: walking() ? walking()!.wide * .6 : creature.reach * (creature.family === 'umbra' ? 1.52 : 1), framing: framingDistance(frameReach) });
     // The animal turned, or the visitor walked round it: the frame is composed again, in its own time.
     post.trackedDepth.value = 0;
+    let sharp = 0;
     lead.now += (gazeAcross() - lead.now) * (1 - Math.exp(-dt / 1.8));
     stand.x = home.x - lead.most * lead.now;
     // Select the near eye or lip once per approach. Project the feature before
@@ -532,10 +539,18 @@ function step(frameDt: number) {
         // Close up the surface is what counts, and the autofocus reads it under the same point.
         if (facing.lengthSq() > 0) post.trackedDepth.value = -feature.z + post.focusPull.value;
         post.trackedMix.value = Math.min(1, Math.max(0, (zoom - .35) / .35));
+        if (live) {
+          // One that walks turns under the lens, and an eye in focus leaves its tail or its near legs soft. The
+          // plane lies through the middle of the body and the whole body is held, less and less towards the eye.
+          // Half its length each way: a bent body, or a spread of legs, may point anywhere.
+          post.trackedDepth.value = -middleOf(live).applyMatrix4(camera.matrixWorldInverse).z + post.focusPull.value;
+          sharp = live.wide * .5 * post.trackedMix.value;
+        }
         const scale = -0.5 / (feature.z * Math.tan(camera.fov * Math.PI / 360));
         anchor.set(feature.x * scale / camera.aspect, -feature.y * scale).multiplyScalar(zoom);
       }
     }
+    post.slab.value += (sharp - post.slab.value) * (1 - Math.exp(-frameDt / .25));
     // At distances beyond framing the film no longer follows the eye, which then lies at anchor / zoom.
     if (!manualFocus) post.focusPoint.value.copy(anchor).multiplyScalar(zoom < 1 ? zoom * zoom : 1 / zoom).add(stand).addScalar(.5);
     const shift = Math.max(0, 1 / zoom - zoom * zoom);
@@ -736,12 +751,24 @@ async function start() {
     outline: () => {
       if (!creature) return null;
       let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
-      for (const p of creature.outline) {
+      const seen: [number, number][] = [];
+      // One that walks is where its body is now, not anywhere on the ground it may walk over.
+      const w = creature.subject, eye = creature.landmarks?.[0];
+      // A bent body lies along the line from its middle to its head, not the way the head points.
+      const along = w && (eye ? eye.clone().sub(w.at).setY(0) : w.ahead.clone());
+      if (w && along!.length() < .1 * w.wide) along!.copy(w.ahead);
+      along?.normalize();
+      const points = !w ? creature.outline : Array.from({ length: 24 }, (_, i) => {
+        const a = (i >> 1) * Math.PI / 6, u = Math.cos(a) * w.wide * .5, v = Math.sin(a) * spreadOf(w);
+        return new Vector3(w.at.x + along!.x * u - along!.z * v, w.at.y + (i % 2 - .5) * w.tall, w.at.z + along!.z * u + along!.x * v);
+      });
+      for (const p of points) {
         const q = corner.copy(p).applyQuaternion(creature.group.quaternion).add(creature.group.position).project(camera);
         const x = (q.x + 1) / 2 * innerWidth, y = (1 - q.y) / 2 * innerHeight;
         left = Math.min(left, x); right = Math.max(right, x); top = Math.min(top, y); bottom = Math.max(bottom, y);
+        if (w) seen.push([x, y]);
       }
-      return { left, top, right, bottom };
+      return { left, top, right, bottom, points: seen };
     },
     /** The scene and camera, for inspection by tools. */
     scene: () => micro?.scene ?? scene,

@@ -53,7 +53,21 @@ function inspect() {
   const px = (a, b, n) => faults.push(`${a} under ${b} by ${Math.round(n)} px`);
   const body = window.__ignota.outline?.();
   if (body) {
-    for (const [k, r] of Object.entries({ ...controls, name: words.name })) if (seen(r) && over(body, r) > 1) px('specimen', k, over(body, r));
+    // An animal on legs gives the points of its body: the shape between them counts, not the box round it.
+    const inside = r => {
+      if (!body.points?.length) return over(body, r);
+      const turn = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+      const half = list => list.reduce((h, p) => { while (h.length > 1 && turn(h.at(-2), h.at(-1), p) <= 0) h.pop(); return [...h, p]; }, []).slice(0, -1);
+      const sorted = [...body.points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+      let shape = [...half(sorted), ...half(sorted.reverse())];
+      for (const [i, edge, sign] of [[0, r.left, 1], [0, r.right, -1], [1, r.top, 1], [1, r.bottom, -1]]) shape = shape.flatMap((p, n) => {
+        const q = shape[(n + 1) % shape.length], a = (p[i] - edge) * sign, b = (q[i] - edge) * sign, cut = p.map((v, k) => v + (q[k] - v) * a / (a - b));
+        return a >= 0 ? b >= 0 ? [p] : [p, cut] : b >= 0 ? [cut] : [];
+      });
+      const span = i => Math.max(...shape.map(p => p[i])) - Math.min(...shape.map(p => p[i]));
+      return shape.length ? Math.min(span(0), span(1)) : 0;
+    };
+    for (const [k, r] of Object.entries({ ...controls, name: words.name })) if (seen(r) && inside(r) > 1) px('specimen', k, inside(r));
     const cut = Math.max(-body.left, -body.top, body.right - innerWidth, body.bottom - innerHeight);
     if (cut > 1) faults.push(`specimen cut by ${Math.round(cut)} px`);
   }

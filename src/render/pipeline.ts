@@ -43,6 +43,8 @@ export const post = {
   trackedDepth: uniform(0),
   /** How far the focus has gone from the autofocus (0) to `trackedDepth` (1). */
   trackedMix: uniform(1),
+  /** Half the depth kept wholly sharp on either side of the focus, world units: an animal's own body, as a stack of frames would hold it. */
+  slab: uniform(0),
   /** Focus limiter: the autofocus ignores what stands outside this range. */
   focusNear: uniform(0),
   focusFar: uniform(1e6),
@@ -158,7 +160,8 @@ const focusDistance = (): N => {
  * lens's shape, blur (d - s) / d, with the amplitude the lens sets (see lens.ts).
  */
 export const cocRadius = (d: N): N => {
-  const radius = lensUniforms.blur.mul(d.sub(focusDistance())).div(d);
+  const off = d.sub(focusDistance());
+  const radius = lensUniforms.blur.mul(max(abs(off).sub(post.slab), 0)).mul(off.sign()).div(d);
   // A shallow focus stack around the selected surface. Keep the full
   // optical disc at depth so distant highlights retain their shape.
   const keep = smoothstep(1, 13, abs(radius));
