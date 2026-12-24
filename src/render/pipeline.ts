@@ -438,7 +438,12 @@ const focused = Fn(() => {
   const around = max(reach.sample(at).r, ownBlur);
   const radius = max(around, 1);
   const cell = radius.mul(radius).div(float(post.taps));
-  const weightHere = cell.div(max(here.mul(here), cell));
+  // The area of a disc, as far as the kernel sees it. The kernel leaves the open water out of its
+  // size, so the water's disc is wider than the kernel: weighed over its full area it counted for
+  // nothing, and a blurred thread took every pixel it could reach, whole: a fat cut-out with a
+  // speckled edge where a photograph shows a veil.
+  const area = (r: N): N => { const seen = min(r, radius); return max(seen.mul(seen), cell); };
+  const weightHere = cell.div(area(here));
   const sum = vec3(centre.rgb.mul(weightHere)).toVar();
   const total = float(weightHere).toVar();
   // How much of the gather the pixel takes: none under half a pixel of blur (it stays exactly
@@ -475,7 +480,7 @@ const focused = Fn(() => {
     const edge = max(radius.mul(0.1), 0.75);
     // This pixel seen from the tap, against the barrel's clip.
     const clipped = smoothstep(edge.negate(), edge, spread.sub(length(offset.add(pinch.mul(spread)))));
-    const weight = smoothstep(far.sub(edge), far.add(edge), spread).mul(clipped).mul(cell.div(max(spread.mul(spread), cell)));
+    const weight = smoothstep(far.sub(edge), far.add(edge), spread).mul(clipped).mul(cell.div(area(spread)));
     sum.addAssign(tap.rgb.mul(weight));
     total.addAssign(weight);
   });
@@ -514,7 +519,8 @@ const covered = cutout ? intermediate(Fn(() => {
   const pixel = at.div(post.texel);
   const turn = fract(fract(pixel.x.mul(0.06711056).add(pixel.y.mul(0.00583715))).mul(52.9829189)).mul(Math.PI * 2);
   const ct = cos(turn), st = sin(turn);
-  const first = cell.div(max(here.mul(here), cell));
+  const area = (r: N): N => { const seen = min(r, radius); return max(seen.mul(seen), cell); };
+  const first = cell.div(area(abs(here)));
   const sum = own.mul(first).toVar(), total = first.toVar();
   Loop({ start: int(0), end: int(24), type: 'int', condition: '<' }, ({ i }: { i: N }) => {
     const r = float(i).add(0.5).div(24).sqrt().mul(radius), a = float(i).mul(2.39996323);
@@ -523,7 +529,7 @@ const covered = cutout ? intermediate(Fn(() => {
     const q = at.add(offset.mul(post.texel)), tap = prepared.sample(q).a;
     const spread = max(select(tap.greaterThan(here), min(abs(tap), abs(here)), abs(tap)), 0.8);
     const edge = max(radius.mul(0.1), 0.75);
-    const w = smoothstep(r.sub(edge), r.add(edge), spread).mul(cell.div(max(spread.mul(spread), cell)));
+    const w = smoothstep(r.sub(edge), r.add(edge), spread).mul(cell.div(area(spread)));
     sum.addAssign(solid(q).mul(w));
     total.addAssign(w);
   });
