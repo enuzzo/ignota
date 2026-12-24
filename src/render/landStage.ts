@@ -1,6 +1,6 @@
-import { type Color, Vector3 } from 'three/webgpu';
+import { Color, Vector3 } from 'three/webgpu';
 import { lensUniforms } from './lens';
-import { fog, rangeFogFactor, uniform } from 'three/tsl';
+import { Fn, distance, dot, fog, normalWorld, positionWorld, rangeFogFactor, saturate, smoothstep, uniform } from 'three/tsl';
 import type { Palette } from '../creature/palette';
 import { growMoss, type Moss } from './moss';
 import { buildGround, SURFACES, type Ground, type Surface } from './ground';
@@ -34,6 +34,29 @@ let moss: Moss | null = null;
 let mossShare = 1;
 const fogRange = { near: uniform(10), far: uniform(40) };
 let reach = 2.2;
+
+/**
+ * The card a photographer holds beside the lens when the sun stands behind the animal: it sends a little of
+ * that sun back into the face, and only there. It is part of the sky's fill, so it costs no lamp and no shadow.
+ */
+const card = { at: uniform(new Vector3()), toward: uniform(new Vector3(0, 0, 1)), wide: uniform(1), light: uniform(new Color(0, 0, 0)) };
+/** Share of the sun a card gives back when the sun is right behind the animal. */
+const CARD = 0.55;
+const sky = (uniform(new Color()) as N).onRenderUpdate((_: unknown, self: N) => { self.value.copy(fill.color).multiplyScalar(fill.intensity); });
+(fill as unknown as { colorNode: N }).colorNode = Fn(() => {
+  const turned = saturate(dot(normalWorld as N, card.toward as N).mul(0.6).add(0.4));
+  return sky.add((card.light as N).mul(turned.mul(turned)).mul(smoothstep(card.wide, (card.wide as N).mul(0.25), distance(positionWorld as N, card.at as N))));
+})();
+
+/** Holds the card to a face at `face`, seen from `eye`; it lights a ball `wide` across round it. */
+export function holdCard(face: Vector3, eye: Vector3, wide: number) {
+  const toward = card.toward.value.subVectors(eye, face).normalize();
+  card.at.value.copy(face);
+  card.wide.value = wide;
+  // Nothing to give back when the sun already stands on the lens's side.
+  const from = key.position, behind = -(from.x * toward.x + from.z * toward.z) / Math.max(1e-3, Math.hypot(from.x, from.z));
+  card.light.value.copy(key.color).multiplyScalar(CARD * rig().keyLight * Math.min(1, Math.max(0, 0.5 + behind)));
+}
 
 export const land = {
   get active() { return ground !== null; },
@@ -71,6 +94,7 @@ export function refreshLand() {
 export function enterLand(palette: Palette, radius: number, lowest: number, surfaceUnit: number, seed: number, shadowSize: number, rigFor?: keyof typeof LAND_RIGS, own?: { view?: Vector3; backdrop?: Partial<LandRig>; relief?: number; detail?: number; sink?: number; surface?: Surface; light?: Partial<LandRig>; soil?: Partial<SoilColours>; foliage?: [string, string, string, string] }): Surface {
   if (savedKeyColour === null) savedKeyColour = key.color.getHex();
   dropMoss();
+  card.light.value.setScalar(0);
   // A subject may ask for its own light (glowing flora at night, desert maws in low sun).
   rigName = forced ?? rigFor ?? 'B';
   ownLight = own?.light;
@@ -109,6 +133,7 @@ export function enterLand(palette: Palette, radius: number, lowest: number, surf
 
 /** Back to water: the studio puts its own rig and backdrop back. */
 export function leaveLand(palette: Palette, radius: number, shadowSize: number) {
+  card.light.value.setScalar(0);
   dropMoss();
   lensUniforms.inverseLandRadius.value = 0;
   if (ground) { scene.remove(ground.mesh); ground.dispose(); ground = null; }

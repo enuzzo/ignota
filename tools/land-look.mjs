@@ -52,6 +52,8 @@ try {
       await page.goto('about:blank');
       await page.goto(`${base}?${args.includes('--webgl') ? 'webgl&' : ''}${tier ? `tier=${tier}` : ''}#${s.seed}`, { waitUntil: 'commit' });
       await page.waitForSelector('#genesis', { state: 'detached', timeout: 25000 }).catch(() => errors.push('loader never left'));
+      // A still is judged at full resolution: on a busy machine the pacer would cut it to 0.6.
+      await page.evaluate(() => { const p = window.__ignota?.pacer; if (p) { p.judge = () => {}; p.apply(p.state.tier, 1); } });
       const x = s.at[0] * width, y = s.at[1] * height;
       if (turn) {
         await page.mouse.move(width / 2, height / 2);

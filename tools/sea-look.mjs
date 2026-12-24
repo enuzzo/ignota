@@ -54,6 +54,8 @@ try {
       await page.goto('about:blank');
       await page.goto(`${base}/?${query}#${s.seed}`, { waitUntil: 'commit' });
       await page.waitForFunction(() => window.__ignota, null, { timeout: 40000 }).catch(() => errors.push('never ready'));
+      // A still is judged at full resolution: on a clock of 50 ms, or a busy machine, the pacer would cut it to 0.6.
+      await page.evaluate(() => { const p = window.__ignota?.pacer; if (p) { p.judge = () => {}; p.apply(p.state.tier, 1); } });
       await page.addStyleTag({ content: '#genesis{display:none!important}' + (args.includes('--ui') ? '' : 'body > *:not(#stage){visibility:hidden!important} #stage > *:not(canvas){visibility:hidden!important}') });
       const water = opt('water', '');
       if (water) await page.evaluate((w) => document.querySelector(`[data-water="${w}"]`)?.click(), water);
