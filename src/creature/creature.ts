@@ -61,6 +61,8 @@ export interface Creature {
   outline: Vector3[];
   /** Rest-space focus candidates in centred group coordinates. */
   landmarks?: Vector3[];
+  /** What a lens goes to on something without eyes, the heads of a colony, in centred group coordinates. */
+  sights?: Vector3[];
   /** An animal that walks: where it is now and how much room it takes, for framing. */
   subject?: Subject;
   palette: Palette;
@@ -326,6 +328,7 @@ export function buildCreature(genome: Genome): Creature {
     ribbonFins: plan.frills.some(f => f.ruling),
     pose: isUmbra ? animateUmbra(body.geometry, genome) : plan.rig ? animateJoints(plan.rig, genome, meshes, landmarks, middle) : undefined,
     landmarks,
+    sights: plan.sights?.map((p) => p.clone().sub(middle)),
     mode: plan.mode,
     bell: plan.motion?.bell,
     arms: plan.motion?.arms,

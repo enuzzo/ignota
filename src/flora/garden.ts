@@ -61,6 +61,8 @@ interface Part {
 
 interface Built {
   focus?: Vector3;
+  /** The heads a lens may go to (creature.ts `sights`). */
+  sights?: Vector3[];
   parts: Part[];
   /** Static meshes (stems, ground). */
   still: Mesh[];
@@ -757,7 +759,7 @@ function tufts(rand: Rand, genome: Genome): Built {
   const sprouts = pick(rand(10, 210), [26, 0, 60, 8]), hummock = pick(rand(11, 210), [0.13, 0, 0.22, 0.06]);
   const home = pick(rand(12, 210), [null, 'rain', 'cave', 'overcast', 'night', 'dawn', 'birch', 'glade'] as const);
   const carpet: CarpetOptions = home ? { ...settle(home, rand(13, 210) - 0.5, home === 'cave' || home === 'night' ? 0.9 : 0.15), hummock: home === 'rain' || home === 'glade' ? hummock : 0, sprouts } : { shoots: 30000, reach: 1.8, height: 0.05, stones: 24, grit: 400, setae: 0, hummock, sprouts };
-  return { tally: [heads.length, rays.length], parts, still: [still(mergeGeometries(stems), mats.peduncle)], outline, palette, roots, carpet };
+  return { tally: [heads.length, rays.length], sights: heads.filter((h) => h.size > 0.7 * Math.max(...heads.map((o) => o.size))).map((h) => h.top.clone().addScaledVector(h.axis, 0.12 * h.size)), parts, still: [still(mergeGeometries(stems), mats.peduncle)], outline, palette, roots, carpet };
 }
 
 // ---------------------------------------------------------------------------------------
@@ -1175,6 +1177,7 @@ export function buildGarden(genome: Genome, family: FloraFamily): Creature {
     space,
     plan: 'flora',
     landmarks,
+    sights: built.sights?.map((p) => p.clone().sub(middle)),
     family,
     mode: 'rooted',
     bounds,

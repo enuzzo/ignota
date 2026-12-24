@@ -550,7 +550,7 @@ function step(frameDt: number) {
     }
     // Select the near eye or lip once per approach. Project the feature before
     // applying a film shift, so previous shifts never feed back into tracking.
-    const candidates = creature.landmarks;
+    const candidates = creature.landmarks?.length ? creature.landmarks : creature.sights;
     if (!manualFocus && candidates?.length) {
       if (!tracked || zoom >= 1) {
         let best = Infinity;
@@ -577,8 +577,12 @@ function step(frameDt: number) {
           // One that walks turns under the lens, and an eye in focus leaves its tail or its near legs soft. The
           // plane lies through the middle of the body and the whole body is held, less and less towards the eye.
           // Half its length each way: a bent body, or a spread of legs, may point anywhere.
-          post.trackedDepth.value = -middleOf(live).applyMatrix4(camera.matrixWorldInverse).z + post.focusPull.value;
-          sharp = live.wide * .5 * post.trackedMix.value;
+          // Close up it lies through the head, and holds the head. The autofocus has no part in it: beside a thin
+          // neck it reads the moss behind, and the animal goes soft.
+          const whole = post.trackedMix.value;
+          post.trackedDepth.value = MathUtils.lerp(-feature.z, -middleOf(live).applyMatrix4(camera.matrixWorldInverse).z, whole) + post.focusPull.value;
+          post.trackedMix.value = 1;
+          sharp = MathUtils.lerp(live.tall * .3, live.wide * .5, whole);
         }
         const scale = -0.5 / (feature.z * Math.tan(camera.fov * Math.PI / 360));
         anchor.set(feature.x * scale / camera.aspect, -feature.y * scale).multiplyScalar(zoom);
