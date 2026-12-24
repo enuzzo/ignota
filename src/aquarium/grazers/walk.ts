@@ -22,6 +22,8 @@ export class Grazer implements GrazerPose, Target {
   readonly up = new Vector3();
   readonly right = new Vector3();
   readonly point = new Vector3();
+  /** Where it stands, or would stand: the ground under it in a flick. */
+  readonly foot = new Vector3();
   readonly position = new Vector3();
   readonly head = new Vector3();
   readonly variant: number;
@@ -177,6 +179,7 @@ export class Grazer implements GrazerPose, Target {
     }
     this.right.crossVectors(this.forward, this.up).normalize();
     this.point.addScaledVector(this.up, this.shrimp ? 0.00063 : 0.00037);
+    this.foot.copy(this.point);
     // It breathes, sinks a little on its legs as it walks, and leaves the ground in a flick.
     if (this.shrimp) this.point.addScaledVector(this.up, this.length * (0.006 * sin(t * 1.3 + this.phase) - 0.007 * this.pace + 0.62 * hop(this.flight)));
     this.position
