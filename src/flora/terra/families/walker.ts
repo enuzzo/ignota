@@ -246,17 +246,21 @@ export const walker: Builder = (s) => {
   return {
     draw, subject,
     gauge: walk.gauge,
-    way: { points: [V(0, 0, 0)], wide: roam * 1.75 + len * 0.6 },
+    // Every place it may make for (`next`), and the reach of its feet, or of its tail, around it.
+    way: { points: Array.from({ length: 9 }, (_, i) => { const w = i * TAU / 8, e = +(i < 8), u = e * Math.cos(w) * roam * 1.75, v = e * Math.sin(w) * roam * 0.8; return V(Math.cos(yaw0) * u - Math.sin(yaw0) * v, 0, Math.sin(yaw0) * u + Math.cos(yaw0) * v); }), wide: Math.max(walk.reach(), len * 0.52 + walk.pivot) },
     animate(time, dt) {
       const t0 = sway.tap.value.x;
       if (t0 < age - 0.05 && t0 < 0.5) { mood = 'fright'; left = lerp(1.5, 3, s.u('fright', turns)); turns++; }
       age = t0;
       if (dt > 0 && (left -= dt) < 0) next();
-      const moving = mood === 'go' || mood === 'flee', dx = gx - walk.px, dz = gz - walk.pz, far = Math.hypot(dx, dz);
+      const moving = mood === 'go' || mood === 'flee', ox = walk.px + Math.cos(walk.yaw) * walk.pivot, oz = walk.pz + Math.sin(walk.yaw) * walk.pivot, dx = gx - ox, dz = gz - oz, far = Math.hypot(dx, dz);
       if (moving && far < 0.06 && left > 0.4) left = 0.4;
       // It walks to the place it has in mind, turning first when that is behind it, with small doubts on the way.
       const off = moving && far > 0.05 ? wrap(Math.atan2(dz, dx) - walk.yaw) : 0, doubt = ease(-0.86, -0.6, Math.sin(time * 0.83 + salt) * 0.6 + Math.sin(time * 1.9 + salt * 2.1) * 0.4);
-      will.ahead = moving ? top * (mood === 'flee' ? 1.9 : 1) * ease(1.35, 0.35, Math.abs(off)) * ease(0, 0.12, far) * doubt : 0;
+      // At the edge of its patch it turns where it stands: it never walks out of the picture.
+      const pc = Math.cos(yaw0), ps = Math.sin(yaw0), pu = (pc * ox + ps * oz) / (roam * 1.75), pv = (pc * oz - ps * ox) / (roam * 0.8), hu = Math.cos(walk.yaw - yaw0) / 1.75, hv = Math.sin(walk.yaw - yaw0) / 0.8;
+      const edge = pu * hu + pv * hv > 0 ? ease(1.2, 0.75, Math.hypot(pu, pv)) : 1;
+      will.ahead = moving ? top * (mood === 'flee' ? 1.9 : 1) * ease(1.35, 0.35, Math.abs(off)) * ease(0, 0.12, far) * doubt * edge : 0;
       will.turn = moving ? Math.max(-1, Math.min(1, off * 1.6)) * (night ? 0.3 : 0.42) * (mood === 'flee' ? 1.5 : 1) * doubt : 0;
       const fright = mood === 'fright' ? 1 : 0;
       if (mood === 'stay' && pausing > 0) pausing -= dt;
@@ -288,7 +292,7 @@ export const walker: Builder = (s) => {
       }
       // The head turns before the body does.
       const search = Math.sin(time * 0.71 + salt * 3) * 0.6 + Math.sin(time * 1.37 + salt) * 0.4;
-      lookYaw = soft(lookYaw, fright ? 0 : hand >= 0 ? (hand ? 0.08 : -0.08) : Math.max(-0.26, Math.min(0.26, off * 0.5)) + 0.16 * search * (moving ? 0.5 : 1), dt, fright ? 0.05 : 0.22);
+      lookYaw = soft(lookYaw, fright ? 0 : hand >= 0 ? (hand ? 0.08 : -0.08) : Math.max(-0.3, Math.min(0.3, off * 0.5 + 0.16 * search * (moving ? 0.5 : 1))), dt, fright ? 0.05 : 0.22);
       lookPitch = soft(lookPitch, fright ? -0.12 : hand >= 0 ? -0.2 : 0.07 * Math.sin(time * 0.93 + salt), dt, 0.2);
       hx.copy(X).multiplyScalar(Math.cos(lookYaw) * Math.cos(lookPitch)).addScaledVector(Z, Math.sin(lookYaw) * Math.cos(lookPitch)).addScaledVector(Y, Math.sin(lookPitch));
       hz.crossVectors(hx, Y).normalize(); hy.crossVectors(hz, hx);
