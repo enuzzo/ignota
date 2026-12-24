@@ -235,6 +235,10 @@ function look(creature, genome, plan, move, { Behaviour, Vector3 }) {
       for (const [, r] of close.slice(0, 3)) { const q = joints.stand(now, r, stands); if (q.gap < best.gap) best = q; }
       const t = top(s.id), old = pieces.get(t); if (!old || best.gap < old.best.gap) pieces.set(t, { s, best });
     }
+    if (args.includes('--pieces')) for (const [t, { best }] of pieces) {
+      const of = {}; for (const s of apart) if (top(s.id) === t) (of[label(s.part)] ??= []).push(Math.floor(s.rings[0].row / (parts[s.part]?.run ?? 1e9)));
+      console.log(`  ${when}, a piece ${(best.gap * px).toFixed(2)} px off: ${Object.entries(of).map(([l, k]) => `${l} no. ${k.slice(0, 6).join(' ')}${k.length > 6 ? ' ...' : ''}`).join('; ')}`);
+    }
     for (const { s, best } of pieces.values()) report(`${s.part}`, label(s.part), best.gap / Math.max(best.wide, 1e-9), best.gap, all.filter((o) => o.part === s.part).length, when, Math.ceil(many.get(s.part) / 40), s.rings[0]);
     return stands;
   };
