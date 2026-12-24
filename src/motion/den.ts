@@ -27,11 +27,12 @@ export interface Den {
 const TAU = Math.PI * 2, STAY = 2.2, SPREAD = 6;
 const level = (x: number) => Math.min(Math.max(x, 0), 15);
 
-/** Way out (8 bits round, 7 up), bore and depth (4 each, by octave), and the lid, in 24 bits: what a float holds exactly. */
+/** Way out (8 bits round, 7 up), bore and depth (4 each, by octave), and the lid, in 24 bits: what a float holds exactly. Above 1000, where no place along a body is. */
+export const DEN = 1000;
 export function denCode({ dir, bore, deep, lid }: Den): number {
   const l = dir.length() || 1, round = Math.round((((Math.atan2(dir.z, dir.x) / TAU) % 1) + 1) * 256) % 256, up = Math.round((dir.y / l * 0.5 + 0.5) * 127);
-  const wide = level(Math.round(4 * Math.log2(bore / 0.02))), far = level(Math.ceil(3 * Math.log2(Math.max(deep / bore, 1))));
-  return -1 - (round + 256 * (up + 128 * (wide + 16 * (far + 16 * (lid ? 1 : 0)))));
+  const wide = Math.max(1, level(Math.round(4 * Math.log2(bore / 0.02)))), far = level(Math.ceil(3 * Math.log2(Math.max(deep / bore, 1))));
+  return 1 + (round + 256 * (up + 128 * (wide + 16 * (far + 16 * (lid ? 1 : 0)))));
 }
 
 /** How far in: (slid down, folded), 0..1, `t` seconds after a touch, for one that stays `stay` seconds. */
@@ -43,7 +44,7 @@ const shut = (t: N, stay: N): { slid: N; closed: N } => {
 interface Nest { d: N; lid: N; bore: N; deep: N; own: N; late: N; stay: N }
 /** Unpacks `denCode`, with the habits of the animal that lives there. */
 function nest(u: N, mouth: N, finger: N): Nest {
-  const code = u.negate().sub(1) as N, digit = (from: number, many: number): N => { const q = floor(code.div(from)) as N; return q.sub(floor(q.div(many)).mul(many)) as N; };
+  const code = u.sub(1) as N, digit = (from: number, many: number): N => { const q = floor(code.div(from)) as N; return q.sub(floor(q.div(many)).mul(many)) as N; };
   const y = digit(256, 128).div(127).mul(2).sub(1) as N, r = sqrt(max(float(1).sub(y.mul(y)), 0)) as N, a = digit(1, 256).mul(TAU / 256) as N;
   const east = cos(a).mul(r) as N, south = sin(a).mul(r) as N, d = vec3(east, y, south).toVar() as N, lid = digit(1 << 23, 2) as N;
   const bore = pow(2, digit(1 << 15, 16).div(4)).mul(0.02).toVar() as N, deep = pow(2, digit(1 << 19, 16).div(3)).mul(bore) as N;
@@ -72,15 +73,17 @@ export function denPoint(p: N, u: N, mouth: N, tap: N, finger: N): N {
  * Where a point of an anemone is. It has no tube: touched, the muscles along the column pull the disc
  * down, the tentacles empty and bend in over the mouth, and the ring muscle draws the top of the column
  * shut around them. It opens again in its own time, the column first, the tentacles last to fill.
- * `mouth` is the middle of the disc; what is below it moves the less the nearer the foot.
+ * `mouth` is the middle of the disc; what is below it moves the less the nearer the foot. In a tank each animal
+ * has a spring of its own that says how far it is `drawn` in (0..1); on the stage that is below 0 and the touch says it.
  */
-export function polypPoint(p: N, u: N, mouth: N, tap: N, finger: N): N {
+export function polypPoint(p: N, u: N, mouth: N, tap: N, finger: N, drawn: N): N {
   // A polyp sinks by less than its own breadth: `deep` is written eight times over, to stay within the code.
   const { d, bore, deep: eight, own, late, stay } = nest(u, mouth, finger), deep = eight.div(8) as N;
   const at = (t: N): N => smoothstep(0, own.mul(0.35).add(0.45), t).mul(float(1).sub(smoothstep(stay, stay.add(own.mul(3)).add(5), t))) as N;
   // A light touch far off only makes it flinch.
   const much = float(1).sub(smoothstep(0.6, 3.5, mouth.sub(finger).length()).mul(0.45)) as N;
-  const closed = max(at(tap.x.sub(late.mul(3))), at(tap.x.add(tap.z).sub(late.mul(3)))).mul(much).toVar() as N;
+  const touched = max(at(tap.x.sub(late.mul(3))), at(tap.x.add(tap.z).sub(late.mul(3)))) as N;
+  const closed = select(drawn.lessThan(0), touched, drawn.clamp(0, 1)).mul(much).toVar() as N;
   const v = p.sub(mouth).toVar() as N, h = dot(v, d).toVar() as N, out = v.sub(d.mul(h)).toVar() as N, wide = max(out.length(), 1e-5).toVar() as N;
   const share = closed.mul(smoothstep(deep.mul(-3), 0, h)).toVar() as N;
   const w = mix(wide, wide.div(wide.div(bore).add(1)), share) as N;

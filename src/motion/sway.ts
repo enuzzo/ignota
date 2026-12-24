@@ -4,7 +4,7 @@ import { fieldNode } from './field';
 import type { N } from '../tsl';
 import { armPoint, type ArmsSpec } from './arms';
 import { bellPoint, type BellSpec } from './bell';
-import { denPoint, polypPoint } from './den';
+import { DEN, denPoint, polypPoint } from './den';
 import { fanMotion } from './veil';
 
 /**
@@ -208,9 +208,10 @@ export const azimuth = (p: N): N =>
  */
 export const bodyPoint = Fn(([p0, u0, centre, free]: N[]) => {
   const moved = vec3(0).toVar(), rest = vec3(p0).toVar() as N, u = float(u0).toVar() as N;
-  If(sway.armsAxis.w.lessThan(-1.5), () => {
-    const closes = u0.lessThan(-0.5);
-    rest.assign(select(closes, polypPoint(p0, u0, centre, sway.tap, sway.tapPoint), p0)); u.assign(select(closes, -0.5, u0));
+  // Polyps, on the stage (where the touch closes them) or in a tank (where each has a `retract` of its own).
+  If(sway.fold.greaterThan(0), () => {
+    const closes = u0.greaterThan(DEN), drawn = select(sway.armsAxis.w.lessThan(-1.5), -1, sway.retract);
+    rest.assign(select(closes, polypPoint(p0, u0, centre, sway.tap, sway.tapPoint, drawn), p0)); u.assign(select(closes, 0.5, u0));
   });
   // One path per build, so that no animal pays for the motion of another. The mesh of a medusa,
   // or of an animal that rows with its arms, says in `centre` and `u` where each organ hangs from
@@ -223,7 +224,7 @@ export const bodyPoint = Fn(([p0, u0, centre, free]: N[]) => {
   }).ElseIf(sway.armsAxis.w.equal(-1), () => {
     const drift = fieldNode(rest, sway.time).mul(sway.fieldAmp).mul(free);
     // The drift goes in with the crown: folded, it has no room to sway.
-    moved.assign(select(u.lessThan(-0.5), denPoint(rest.add(drift), u, centre, sway.tap, sway.tapPoint), rest.add(drift)));
+    moved.assign(select(u0.greaterThan(DEN), denPoint(rest.add(drift), u0, centre, sway.tap, sway.tapPoint), rest.add(drift)));
   }).Else(() => {
     // Coil breathing: the coil winds and unwinds about its axis, more towards its far end, like
     // a spring that tightens (a logarithmic spiral whose turn grows with arc length).
