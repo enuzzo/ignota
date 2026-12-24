@@ -120,7 +120,29 @@ export const fill = new HemisphereLight(0x000000, 0xd8d0c4, 0);
 export const studioDark = uniform(0);
 
 const backdrop = { centre: uniform(new Color()), edge: uniform(new Color()), x: uniform(0.1) };
-const subject = { reach: 2.2, night: false, cover: 1.12 };
+const subject = { reach: 2.2, night: false, cover: 1.12, turn: 0, manner: 'solid' as Manner };
+
+/**
+ * How a subject wants to be lit in water. `solid` flesh takes a large soft key and a rim that parts it
+ * from dark water. `glass` (bells, veils, wings, siphons) shows its form by what comes through it: less
+ * light on the face, more from behind, and a key further to the side.
+ */
+export type Manner = 'solid' | 'glass';
+const MANNERS: Record<Manner, { key: number; back: number; side: number }> = {
+  solid: { key: 1, back: 1.3, side: 1 },
+  glass: { key: 0.86, back: 1.75, side: 1.35 },
+};
+
+/**
+ * Lights a new subject. `turn` is how far round it the photographer went to find its face (radians from the
+ * usual place): the lamps stand on the same bracket and go along, then stay where they are.
+ */
+export function lightSubject(manner: Manner, turn: number) {
+  if (subject.manner === manner && subject.turn === turn) return;
+  Object.assign(subject, { manner, turn });
+  placeRig();
+}
+const UP = new Vector3(0, 1, 0);
 
 export async function initStage(container: HTMLElement) {
   await renderer.init();
@@ -205,9 +227,12 @@ function column(paper: N): N {
     .add(sin(ray.mul(21.1).add(t.mul(0.061)).sub(turn).add(4.1)).mul(0.18)) as N;
   const breath = sin(t.mul(0.11)).mul(0.5).add(sin(t.mul(0.067).add(2)).mul(0.5)) as N;
   const beam = smoothstep(-0.35, 0.95, beams).mul(exp(y.mul(-1.7))).mul(breath.mul(0.18).add(1));
-  const pool = exp(x.mul(x).add(y.sub(0.5).mul(y.sub(0.5)).mul(1.5)).mul(-4.2)) as N;
+  // Set to the side away from the key: the shaded flank stands against the lighter water and the lit one
+  // against the darker, so the outline reads all the way round without any line drawn on it.
+  const px = x.sub(0.17), py = y.sub(0.56);
+  const pool = exp(px.mul(px).add(py.mul(py).mul(1.6)).mul(-3.4)) as N;
   const light = (vec3 as N)(backdrop.centre) as N;
-  const dark = light.mul(beam.mul(0.5).add(pool.mul(0.2))).add(light.mul(vec3(0.45, 0.8, 1.1)).mul(smoothstep(0.2, 1.1, y).mul(0.05).add(0.045)));
+  const dark = light.mul(beam.mul(0.5).add(pool.mul(0.36))).add(light.mul(vec3(0.45, 0.8, 1.1)).mul(smoothstep(0.2, 1.1, y).mul(0.05).add(0.045)));
   // By day the beams take light as much as they give it, and the water deepens and turns bluer below.
   const day = paper.mul(beam.sub(0.26).mul(0.36).add(1)).mul(mix(vec3(1.05), vec3(0.6, 0.78, 0.9), smoothstep(0.15, 1.15, y)))
     .add(light.mul(pool.mul(0.07))) as N;
@@ -301,19 +326,24 @@ export function setKeyTransmission(transmission: number) {
 function placeRig() {
   const s = subject.reach / 2.2;
   const dark = subject.night ? studio.dark : null;
+  const sea = habitat === 'aquatic', manner = MANNERS[sea ? subject.manner : 'solid'], turn = sea ? subject.turn : 0;
   const from = AIM.copy(studio.keyFrom);
   if (dark) from.x *= dark.side;
+  if (sea) from.x *= manner.side;
+  from.applyAxisAngle(UP, turn);
   const distance = studio.keyDistance * s;
   key.position.copy(from).setLength(distance);
   key.target.position.set(0, 0, 0);
   // Same illuminance at the centre whatever the distance: the falloff is what changes.
-  const shallow = !dark && habitat === 'aquatic';
-  basePower = studio.keyLight * (dark ? dark.key : 1) * (shallow ? water.key : 1) * distance * distance;
+  const shallow = !dark && sea;
+  basePower = studio.keyLight * (sea ? manner.key : 1) * (dark ? dark.key : 1) * (shallow ? water.key : 1) * distance * distance;
   setKeyTransmission(1);
   key.angle = studio.keyAngle;
-  rim.position.copy(studio.backFrom).setLength(8 * s + subject.reach);
+  rim.position.copy(studio.backFrom).applyAxisAngle(UP, turn).setLength(8 * s + subject.reach);
   rim.target.position.set(0, 0, 0);
-  rim.intensity = studio.backLight * (dark ? dark.back : 1);
+  rim.intensity = studio.backLight * (sea ? manner.back : 1) * (dark ? dark.back : 1);
+  // The soft box in the reflections stands where the key stands.
+  scene.environmentRotation.set(0, turn, 0);
   fill.intensity = dark ? dark.floor : 0;
   scene.environmentIntensity = studio.environment * (dark ? dark.environment : 1);
   water.shallow.value = shallow ? 1 : 0;
