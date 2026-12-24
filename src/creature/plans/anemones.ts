@@ -5,7 +5,7 @@ import { Body, type Paint, type Part, type SurfaceSample } from '../parts';
 import type { ArmsSpec } from '../../motion/arms';
 import type { TissueSpec } from '../tissue';
 import type { Den } from '../../motion/den';
-import { BARE, bare, bump, clamp01, denned, dyed, ease, housed, held, lerp, loose, oared, rooted, thicket, tilted, turned, waver, type Dye, type Stem } from './kit';
+import { BARE, bare, bump, clamp01, denned, dyed, ease, housed, held, lerp, loose, oared, ODD, planted, rooted, thicket, tilted, turned, waver, type Dye, type Place, type Stem } from './kit';
 import { alone, colony, type Grow, type Settle } from './reef';
 import { TAU, V } from './shared';
 import type { Plan } from './types';
@@ -97,8 +97,8 @@ function column(parts: Part[], o: Column) {
   CLOSING.set(parts, { from: parts.length, home: { at: b.clone().add(V(bow, o.H, 0)), dir: V(0, 1, 0), bore: o.disc * 0.95, deep: 8 * Math.min(o.disc * 0.36, o.H * 0.3) } });
   parts.push(part);
   const q = [0, 0];
-  /** A place on the disc, and which way is up there. */
-  return (t: number, a: number) => { at(t, a, q); const [r, y] = q; at(Math.min(t + 0.03, 1), a, q); const slope = (q[1] - y) / Math.max(q[0] - r, 1e-3), o2 = out(-a); return { p: V(r * Math.cos(a), y, -r * Math.sin(a)).add(b).add(V(bend(y), 0, 0)), n: o2.clone().multiplyScalar(-slope).add(V(0, 1, 0)).normalize(), o: o2 }; };
+  /** A place on the disc, which way is up there, and the skin a tentacle is born from. */
+  return Object.assign((t: number, a: number) => { at(t, a, q); const [r, y] = q; at(Math.min(t + 0.03, 1), a, q); const slope = (q[1] - y) / Math.max(q[0] - r, 1e-3), o2 = out(-a); return { p: V(r * Math.cos(a), y, -r * Math.sin(a)).add(b).add(V(bend(y), 0, 0)), n: o2.clone().multiplyScalar(-slope).add(V(0, 1, 0)).normalize(), o: o2, on: { host: part, u: 0.55 + 0.45 * (1 - t), a } }; }, { skin: part });
 }
 /** Every tentacle knows its root, so that it can draw in at a touch (motion/sway.ts, `fold`). */
 function drawn(part: Part): Part {
@@ -109,12 +109,12 @@ function drawn(part: Part): Part {
   part.sample = (u, a, s) => { sample(u, a, s); tie(u, s); return s; };
   return part;
 }
-/** Tentacles: they sway in a slow wave that crosses the crown, tips most. */
-const crown = (stems: Stem[], o: { rows?: number; sides?: number; swing?: number; r(q: number, k: number): number; paint(q: number, a: number, k: number, p: Paint): void }): Part => drawn(thicket(stems.map((s, k) => ({ path: waver(k, s.from.distanceTo(s.to), 1.5), ...s })), {
-  rows: o.rows ?? 11, sides: o.sides ?? 8, r: o.r,
+/** Tentacles: they sway in a slow wave that crosses the crown, tips most. Each grows out of the disc, and none is as thick as the next. */
+const crown = (stems: Stem[], o: { fillet?: number; rows?: number; sides?: number; swing?: number; r(q: number, k: number): number; paint(q: number, a: number, k: number, p: Paint): void }): Part => drawn(thicket(stems.map((s, k) => ({ path: waver(k, s.from.distanceTo(s.to), 1.5), ...s, r: s.r * (0.86 + 0.28 * unitAt(ODD, k, 40)) })), {
+  rows: o.rows ?? 11, sides: o.sides ?? 8, r: o.r, foot: { rings: o.fillet ?? 2, flare: 0.75, rise: 1, blend: 0.16, sink: 0.4 },
   paint: (q, a, k, p) => { const s = stems[k], l = s.from.distanceTo(s.to) * (o.swing ?? 0.13) * q ** 1.5; p.fx = l * 0.8; p.fz = l * 0.6; p.fy = l * 0.25; p.phase = s.from.x * 1.9 + s.from.z * 1.3 - q * 1.1 + (k % 5) * 0.12; o.paint(q, a, k, p); },
 }));
-const arch = (s: { p: Vector3; n: Vector3; o: Vector3 }, l: number, lean: number, r: number, droop = 0, phase?: number): Stem => { const d = s.n.clone().addScaledVector(s.o, lean).normalize(); return { from: s.p.clone().addScaledVector(d, -r), via: s.p.clone().addScaledVector(d, l * 0.6), to: s.p.clone().addScaledVector(d, l * 0.85).addScaledVector(s.o, l * (0.25 * lean + droop)).add(V(0, l * (0.12 - droop), 0)), r, phase }; };
+const arch = (s: { p: Vector3; n: Vector3; o: Vector3; on: Place }, l: number, lean: number, r: number, droop = 0, phase?: number): Stem => { const d = s.n.clone().addScaledVector(s.o, lean).normalize(); return { on: s.on, from: s.p.clone().addScaledVector(d, -r), via: s.p.clone().addScaledVector(d, l * 0.6), to: s.p.clone().addScaledVector(d, l * 0.85).addScaledVector(s.o, l * (0.25 * lean + droop)).add(V(0, l * (0.12 - droop), 0)), r, phase }; };
 
 function plumose(m: Make): Made {
   // Metridium: a smooth pillar, a collar, and a disc so folded that the fine tentacles make a cloud.
@@ -125,7 +125,7 @@ function plumose(m: Make): Made {
     relief: (h, a) => 0.02 * Math.cos(24 * a) + 0.012 * Math.sin(h * 90 + 2 * Math.sin(4 * a)), skin: (h, a, p) => { p.mark = 0.35 * (1 - h) + 0.2 * ease(0.4, 1, Math.cos(24 * a)); p.pale = 0.3 * bump(h - 0.76, 0.03); p.thin = 0.3; }, face: (t, a, p) => { p.pale = 0.45 * ease(0.8, 1, Math.cos(24 * a)); p.mark = 0.4 * ease(0.2, 0.5, t); p.hollow = 0.3 * ease(0.3, 0.6, t); p.tip = 0.7 * (1 - ease(0.14, 0.26, t)); p.thin = 0.55; },
   });
   const n = Math.round(900 * m.D ** 0.8); for (let i = 0; i < n; i++) { const t = 0.42 + 0.58 * Math.sqrt((i + 0.5) / n), a = i * 2.39996, l = D * (0.2 + 0.16 * P.reach) * (1.25 - 0.5 * t) * (0.6 + 0.7 * U(20, i)); stems.push(arch(at(t, a), l, 0.25 + 0.7 * t, D * 0.011 * m.D ** -0.3, 0.12 * U(20, i))); }
-  parts.push(crown(stems, { rows: 7, sides: 5, r: (q) => 1.3 - 1.05 * q, paint: (q, _a, _k, p) => { p.pale = 0.2 + 0.45 * q; p.tip = 0.35; p.thin = 0.7 + 0.3 * q; } })); rooted(parts, 0.15, H, 0.8);
+  parts.push(crown(stems, { fillet: 1, rows: 7, sides: 5, r: (q) => 1.3 - 1.05 * q, paint: (q, _a, _k, p) => { p.pale = 0.2 + 0.45 * q; p.tip = 0.35; p.thin = 0.7 + 0.3 * q; } })); rooted(parts, 0.15, H, 0.8);
   return { soft: 'mantle', scale: 0.4, print: 0.03, stain: 0.25, relief: 0.6, rate: 0.7 };
 }
 
@@ -143,7 +143,7 @@ function felt(m: Make): Made {
   const { P, U, parts } = m, H = 0.9 + 0.9 * P.tall, D = 0.34 + 0.12 * P.flare, outer: Stem[] = [], inner: Stem[] = [], fluff: Stem[] = [];
   parts.push(turned({ base: V(0, -0.1, 0), axis: V(0, 1, 0), rows: 70, sides: 54, thick: 0.2, ring: (u, a, q) => { const t = Math.min(u / 0.9, 1), k = clamp01((u - 0.9) / 0.1); q[0] = D * (0.95 - 0.1 * t + 0.07 * Math.sin(t * 17 + 2 * Math.sin(2 * a)) + 0.05 * Math.sin(5 * a + t * 9) + 0.12 * ease(0.92, 1, t) * Math.sin(4 * a) ** 2) * (1 - 0.2 * k); q[1] = H * (0.86 * t - 0.12 * k) + 0.05 * Math.sin(3 * a) * t ** 5; }, paint: (u, a, _s, p) => { const g = Math.sin(23 * a + 40 * u) * Math.sin(61 * u - 9 * a); p.mark = 0.6 * ease(0, 0.6, Math.sin(u * 17 + 2 * Math.sin(2 * a))); p.pale = 0.7 * ease(0.75, 0.95, g); p.hollow = ease(0.9, 1, u); p.deep = 0.6 * ease(0.93, 1, u); } }));
   for (let i = 0; i < 260 * m.D; i++) { const a = U(20, i) * TAU, y = 0.1 + 0.8 * H * U(21, i), o = out(a); fluff.push({ from: o.clone().multiplyScalar(D * 0.86).setY(y), to: o.clone().multiplyScalar(D * (1.06 + 0.14 * U(22, i))).setY(y - 0.05), r: 0.008 }); }
-  parts.push(thicket(fluff, { rows: 2, sides: 4, r: (q) => 1.2 - 0.8 * q, paint: (_q, _a, k, p) => { p.pale = k % 3 ? 0.1 : 0.8; p.mark = 0.4; } }));
+  parts.push(thicket(planted(parts[0], fluff), { rows: 2, sides: 4, foot: { rings: 1 }, r: (q) => 1.2 - 0.8 * q, paint: (_q, _a, k, p) => { p.pale = k % 3 ? 0.1 : 0.8; p.mark = 0.4; } }));
   const at = column(parts, { base: V(0, 0.15, 0), H: H, foot: D * 0.62, waist: D * 0.66, disc: D, spread: 0.7, dish: (t) => 0.14 * D * t, skin: (h, _a, p) => { p.tip = 0.6 * ease(0.5, 1, h); }, face: (t, a, p) => { p.tip = 0.6; p.pale = 0.6 * ease(0.8, 1, Math.cos(30 * a)); p.mark = 0.4 * (1 - t); } });
   const n = 6 * Math.round((8 + 6 * P.fringe) * m.D ** 0.4), bands = U(3) < 0.5 ? 7 + Math.floor(7 * U(4)) : 0, L = 0.8 + 0.9 * P.reach, droop = 0.05 + 0.5 * P.lean;
   for (let i = 0; i < n; i++) { const row = i % 3; outer.push(arch(at(0.97 - 0.08 * row, (i / n) * TAU), L * (1 - 0.15 * row) * (0.85 + 0.3 * U(23, i)), 0.9 - 0.25 * row, D * 0.05, droop * (1 - 0.3 * row))); }
@@ -157,7 +157,7 @@ function dahlia(m: Make): Made {
   const { P, U, parts } = m, H = 0.45 + 0.4 * P.tall, W = 0.5 + 0.14 * P.size, D = W * (1.12 + 0.35 * P.flare), warts: Stem[] = [], stems: Stem[] = [], rows = 20;
   const at = column(parts, { H, foot: W * 1.12, waist: W, disc: D, spread: 0.7, dish: (t) => 0.1 * D * (1 - t * t), relief: (h, a) => 0.03 * Math.cos(rows * a) * ease(0.05, 0.2, h), skin: (h, a, p) => { p.mark = 0.75 * ease(0.1, 0.7, Math.sin(3 * a + 5 * h) * Math.sin(7 * a - 3 * h)); p.pale = 0.2 * ease(0.8, 1, h); }, face: (t, a, p) => { const ray = Math.cos(10 * a); p.mark = 0.7 * ease(0.2, 0.7, Math.cos(20 * a)) * ease(0.2, 0.35, t); p.pale = 0.75 * ease(0.9, 0.98, ray) * ease(0.2, 0.3, t); p.tip = 0.6 * (1 - ease(0.14, 0.26, t)); } });
   for (let r = 0; r < rows * 2; r++) for (let j = 0; j < 6; j += m.D > 0.45 ? 1 : 2) { const a = ((r + 0.5 * (j % 2)) / (rows * 2)) * TAU, h = 0.14 + 0.1 * j, o = out(a), rad = (h < 0.2 ? W * 1.05 : W * (1 + 0.1 * ease(0.6, 0.8, h))); warts.push({ from: o.clone().multiplyScalar(rad * 0.985).setY(0.1 + H * h * 1.1), to: o.clone().multiplyScalar(rad * 1.04).setY(0.1 + H * h * 1.1 + 0.005), r: 0.026 * (0.8 + 0.4 * U(20, r * 8 + j)) }); }
-  parts.push(thicket(warts, { rows: 5, sides: 9, r: (q) => Math.sqrt(1 - 0.9 * q * q), paint: (q, _a, _k, p) => { p.pale = 0.8 * ease(0.3, 1, q); } }));
+  parts.push(thicket(planted(at.skin, warts), { rows: 5, sides: 9, foot: { rings: 2, flare: 0.5, rise: 0.15 }, r: (q) => Math.sqrt(1 - 0.9 * q * q), paint: (q, _a, _k, p) => { p.pale = 0.8 * ease(0.3, 1, q); } }));
   const blunt = U(2) < 0.5, bands = 1 + Math.floor(3 * U(3)); for (const [ring, c] of [[0.5, 10], [0.62, 10], [0.74, 20], [0.86, 40], [0.96, 40]]) for (let i = 0; i < c; i++) stems.push(arch(at(ring, ((i + (ring === 0.62 || ring === 0.96 ? 0.5 : 0)) / c) * TAU), D * (0.45 + 0.5 * P.reach) * (1.15 - 0.45 * ring) * (0.9 + 0.2 * U(21, i)), 0.25 + 1.1 * ring ** 2, D * 0.056, 0.15 * ring));
   parts.push(crown(stems, { rows: 14, sides: 11, swing: 0.08, r: (q) => (blunt ? 1.2 - 0.25 * q : 1.35 - 0.95 * q) * Math.sqrt(Math.max(0.03, 1 - ease(0.86, 1, q) ** 2)), paint: (q, _a, _k, p) => { const b = ease(0.2, 0.7, Math.sin(q * bands * TAU - 0.6)); p.pale = 0.85 * b; p.tip = 0.75 * (1 - b) * ease(0.1, 0.9, q); p.thin = 0.45; } })); rooted(parts, 0.15, H + D, 0.7);
   return { soft: 'leather', scale: 0.35, print: 0.05, stain: 0.35, relief: 0.9, rate: 0.6 };
@@ -169,7 +169,7 @@ function carpet(m: Make): Made {
   const wave = (t: number, a: number) => fold * (0.24 * D * t ** 2 * Math.sin(f * a + ph + 1.4 * t) + 0.07 * D * t ** 3 * Math.sin((2 * f + 1) * a - ph)) + (lie < 0.35 ? 0.62 * t ** 2.2 : lie < 0.65 ? 0.12 * t : -0.42 * t ** 2.4) * D;
   const at = column(parts, { H, foot: 0.45, waist: 0.36, disc: D, spread: 0.25, sides: 160, rows: 96, fold: (t, a) => 0.12 * t * t * Math.cos(f * a + ph) + oval * Math.cos(2 * a + ph) * t - (lie < 0.35 ? 0.3 * t * t : 0), dish: wave, skin: (h, a, p) => { p.mark = 0.5 * (1 - h); p.pale = 0.5 * ease(0.8, 0.97, Math.sin(26 * a) * Math.sin(24 * h)); }, face: (t, a, p) => { p.mark = 0.55; p.tip = 0.75 * (1 - ease(0.1, 0.2, t)); p.pale = 0.3 * ease(0.8, 1, Math.cos(30 * a)); } });
   for (let i = 0; i < n; i++) { const t = 0.2 + 0.79 * Math.sqrt((i + 0.5) / n), a = i * 2.39996, l = D * (long ? 0.09 + 0.07 * P.reach : 0.045 + 0.03 * P.reach) * (0.8 + 0.4 * U(20, i)); stems.push(arch(at(t, a), l, 0.15 + 0.35 * t, D * 0.0165 * m.D ** -0.3)); patch.push(spots < 0.35 ? ease(0, 0.5, Math.sin(3 * a + 5 * t + ph) * Math.sin(5 * t - 2 * a)) : spots < 0.65 ? ease(0.2, 0.7, Math.cos(6 * a + 2 * t)) : ease(0.75, 0.95, t)); }
-  parts.push(crown(stems, { rows: 5, sides: 5, swing: 0.16, r: (q) => (long ? 1 - 0.35 * q : 0.85 + 0.3 * q) * (q > 0.92 ? 0.55 : 1), paint: (q, _a, k, p) => { p.tip = 0.85 * ease(0.4, 0.9, q) * (1 - patch[k]); p.pale = 0.75 * ease(0.4, 0.9, q) * patch[k]; p.mark = 0.45 * (1 - q); } })); rooted(parts, 0.15, H + 0.5, 0.75);
+  parts.push(crown(stems, { fillet: 1, rows: 6, sides: 6, swing: 0.16, r: (q) => (long ? 1 - 0.35 * q : 0.85 + 0.3 * q) * Math.sqrt(1 - 0.62 * ease(0.62, 1, q) ** 2), paint: (q, _a, k, p) => { p.tip = 0.85 * ease(0.4, 0.9, q) * (1 - patch[k]); p.pale = 0.75 * ease(0.4, 0.9, q) * patch[k]; p.mark = 0.45 * (1 - q); } })); rooted(parts, 0.15, H + 0.5, 0.75);
   return { soft: 'mantle', scale: 0.3, print: 0.04, stain: 0.35, relief: 0.8, rate: 0.7 };
 }
 
@@ -182,7 +182,7 @@ function flytrap(m: Make): Made {
     dish: (t, a) => D * (0.95 * shut * Math.cos(a) ** 2 * t ** 1.7 - 0.35 * Math.sin(a) ** 2 * t * t + 0.02 * Math.sin(9 * a) * t ** 3),
     relief: (h, a) => 0.05 * Math.sin(h * 40 + Math.sin(3 * a)) * (1 - h), skin: (h, a, p) => { p.mark = 0.55 * (1 - ease(0.1, 0.7, h)) + 0.45 * ease(0.5, 1, Math.cos(24 * a)) * ease(0.4, 0.8, h); p.pale = 0.25 * ease(0.5, 1, -Math.cos(24 * a)) * h; p.thin = 0.5 * h; }, face: (t, a, p) => { p.pale = 0.45 * ease(0.6, 1, Math.cos(24 * a)); p.mark = 0.6 * bump(t - 0.2, 0.08); p.tip = 0.55 * ease(0.8, 1, t) + 0.6 * (1 - ease(0.1, 0.18, t)); p.thin = 0.45; },
   });
-  for (let i = 0; i < n; i++) { const a = (i / n) * TAU, row = i % 2, s = at(row ? 0.95 : 0.995, a), l = D * (0.22 + 0.24 * P.reach) * (0.85 + 0.3 * U(20, i)); const d = row ? s.n.clone().multiplyScalar(0.9).addScaledVector(s.o, 0.25).normalize() : s.o.clone().multiplyScalar(0.8).add(V(0, 0.55, 0)).normalize(); stems.push({ from: s.p.clone().addScaledVector(d, -0.01), via: s.p.clone().addScaledVector(d, l * 0.6), to: s.p.clone().addScaledVector(d, l).add(V(0, row ? 0 : -l * 0.12, 0)), r: D * 0.017 }); }
+  for (let i = 0; i < n; i++) { const a = (i / n) * TAU, row = i % 2, s = at(row ? 0.95 : 0.995, a), l = D * (0.22 + 0.24 * P.reach) * (0.85 + 0.3 * U(20, i)); const d = row ? s.n.clone().multiplyScalar(0.9).addScaledVector(s.o, 0.25).normalize() : s.o.clone().multiplyScalar(0.8).add(V(0, 0.55, 0)).normalize(); stems.push({ on: s.on, from: s.p.clone().addScaledVector(d, -0.01), via: s.p.clone().addScaledVector(d, l * 0.6), to: s.p.clone().addScaledVector(d, l).add(V(0, row ? 0 : -l * 0.12, 0)), r: D * 0.017 }); }
   parts.push(crown(stems, { rows: 9, sides: 7, swing: 0.12, r: (q) => 1.25 - 0.9 * q, paint: (q, _a, _k, p) => { p.tip = 0.85 * (1 - 0.4 * q); p.pale = 0.5 * q; p.thin = 0.5; } })); rooted(parts, 0.15, H + D, 0.8);
   return { soft: 'mantle', scale: 0.4, print: 0.03, stain: 0.35, relief: 0.8, clear: 0, rate: 0.6 };
 }
@@ -208,10 +208,10 @@ function pompom(m: Make): Made {
   // The stroke, caught at its widest: inner ranks still rise, the outer ones already sweep down.
   for (let i = 0; i < n; i++) {
     const t = 0.36 + 0.63 * Math.sqrt((i + 0.5) / n), a = i * 2.39996, s = at(t, a), w = ease(0.4, 1, t), l = R * span * (0.75 + 0.6 * w) * (0.85 + 0.3 * U(20, i)), d = s.o.clone().multiplyScalar(0.35 + 1.0 * w).add(V(0, 1.05 - 0.8 * w, 0)).normalize(), end = s.o.clone().multiplyScalar(0.55 + 0.35 * w).add(V(0, 0.75 - 1.5 * w, 0)).normalize();
-    const via = s.p.clone().addScaledVector(d, l * 0.55); stems.push({ from: s.p.clone().addScaledVector(d, -0.02), via, to: via.clone().addScaledVector(end, l * 0.6), r: R * 0.05, phase: w });
+    const via = s.p.clone().addScaledVector(d, l * 0.55); stems.push({ on: s.on, from: s.p.clone().addScaledVector(d, -0.02), via, to: via.clone().addScaledVector(end, l * 0.6), r: R * 0.05, phase: w });
   }
   parts.push(thicket(stems, {
-    rows: 14, sides: 8, r: (q) => (cone ? 1.4 - 1.15 * q : 1.1 - 0.35 * q) * (1 - 0.4 * bump(q, 0.07)) * Math.sqrt(Math.max(0.05, 1 - ease(0.86, 1, q) ** 2)),
+    rows: 14, sides: 8, foot: { flare: 0.7, rise: 0.8, blend: 0.16 }, r: (q) => (cone ? 1.4 - 1.15 * q : 1.1 - 0.35 * q) * (1 - 0.4 * bump(q, 0.07)) * Math.sqrt(Math.max(0.05, 1 - ease(0.86, 1, q) ** 2)),
     paint: (q, _a, k, p) => {
       const b = bands ? ease(0, 0.6, Math.sin(q * (bands + 2) * TAU)) : 0, s = stems[k], x = s.to.x - s.from.x, z = s.to.z - s.from.z, l = Math.hypot(x, z) || 1, h = 0.17 * R * span * q ** 1.5;
       p.tip = 0.85 * ease(0.45, 0.95, q) * (1 - b); p.pale = 0.75 * b + 0.25 * bump(q - 0.4, 0.2); p.mark = 0.45 * (1 - q); p.thin = 0.5;
@@ -221,7 +221,7 @@ function pompom(m: Make): Made {
   }));
   const arms = parts[parts.length - 1], q = [0, 0, 0, 0, 0], lean = 0.25 + 0.5 * tilt, roll = (U(7) - 0.5) * 0.9, turn = (v: Vector3) => v.applyAxisAngle(V(1, 0, 0), lean).applyAxisAngle(V(0, 0, 1), roll);
   loose(parts, V(0, R * 0.6, 0), R * 0.7, 1.8, 0.7);
-  oared(parts, new Map([[arms, (u, out) => { arms.hold!(u, q); const s = stems[q[4]]; held(s.from, 1, q[3] / (1.12 * s.from.distanceTo(s.to)), out); }]]));
+  oared(parts, new Map([[arms, (u, out) => { arms.hold!(u, q); const s = stems[q[4]]; held(s.from, 1, (q[3] - 2 * s.r) / (1.12 * s.from.distanceTo(s.to)), out); }]]));
   tilted(parts, lean); tilted(parts, roll, V(0, 0, 1));
   return { soft: 'mantle', scale: 0.35, print: 0.03, stain: 0.25, relief: 0.6, rate: 0.8,
     // The outer ranks stand low and lead, the inner ones stand high and follow (Josephson and March 1966).
@@ -238,7 +238,7 @@ const LIFE: Record<Exclude<Form, 'pompom'>, Settle> = {
   dahlia: { n: [3, 5], room: 0.82, foot: 0.58, size: 0.72, budget: 1.7, rise: 0.25, crust: foot },
   carpet: { n: [3, 5], room: 0.92, foot: 0.4, size: 0.62, young: 0.4, budget: 1.3, habits: ['boulder', 'bank', 'ledge', 'wall'], rise: 0.35, crust: foot },
   flytrap: { n: [3, 6], room: 0.66, foot: 0.3, size: 0.75, budget: 1.9, rise: 0.5, crust: foot },
-  jewel: { n: [12, 19], room: 0.47, foot: 0.32, size: 0.62, young: 0.5, budget: 7, rise: 0.12 },
+  jewel: { n: [12, 19], room: 0.47, foot: 0.32, size: 0.62, young: 0.5, budget: 7, rise: 0.12, crust: foot },
 };
 const MAKE: Record<Form, (m: Make) => Made> = { plumose, bubble, felt, dahlia, carpet, flytrap, jewel, pompom };
 
