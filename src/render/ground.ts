@@ -1,5 +1,5 @@
 import { BufferAttribute, Mesh, MeshPhysicalNodeMaterial, PlaneGeometry } from 'three/webgpu';
-import { attribute, cameraViewMatrix, float, mix, mx_fractal_noise_float, normalize, normalWorldGeometry, positionLocal, positionWorld, smoothstep, vec3, vec4 } from 'three/tsl';
+import { abs, attribute, cameraPosition, cameraViewMatrix, dot, float, length, max, mix, mx_fractal_noise_float, normalize, normalWorldGeometry, positionGeometry, positionLocal, positionWorld, smoothstep, step, varying, vec3, vec4 } from 'three/tsl';
 import type { N } from '../tsl';
 import { mossZone, soil, zoned } from './soil';
 import { planted, shelter, slime, trodden } from './shelter';
@@ -93,7 +93,8 @@ export interface Ground {
 /**
  * A disc of `radius` world units (a square grid, its far corners lost in blur and haze). The
  * patch under the subject is the densest part of the grid: rows are spaced closer near the
- * middle.
+ * middle. Its rim on the lens's side slides out until it passes under the lens: a tall window frames a long
+ * animal from beyond seven reaches, and showed the air under the edge of the world.
  */
 export function buildGround(surface: Surface, radius: number, key: number, reliefScale = 1): Ground {
   const { floor } = LOOKS[surface];
@@ -123,20 +124,25 @@ export function buildGround(surface: Surface, radius: number, key: number, relie
   geometry.computeVertexNormals();
 
   const material = new MeshPhysicalNodeMaterial();
+  const flat = (positionGeometry as N).xz, eye = (cameraPosition as N).xz, off = length(eye), side = dot(flat, eye).div(max(length(flat).mul(off), 1e-4));
+  const rim = step(radius * 0.9999, max(abs(flat.x), abs(flat.y)));
+  const slid: N = rim.mul(smoothstep(0, 0.6, side)), out: N = float(1).add(slid.mul(off).div(radius));
+  material.positionNode = (vec3 as N)(flat.x.mul(out), (positionLocal as N).y, flat.y.mul(out));
   // A floor is a tangle of tiny facets: no sheet of light at grazing angles. A plain plane kept a
   // full Fresnel sheen there and drew a pale grey band behind the subject.
   material.specularIntensity = floor === 'scree' ? 0.7 : 0.3;
   const p = (positionWorld as N).xz;
   const slope = floorRelief(p, floor), fuzz = pile(p);
   // Moss creeps over the floor where the cushions are full, first in the gaps between the pieces.
-  const full = attribute('grown', 'float') as N;
+  const patch = (mx_fractal_noise_float as N)((vec3 as N)(p.mul(0.35), 9.1), 3).mul(0.5).add(0.5);
+  // On the rim that slid out no cushion was grown: it follows the slow patchiness, or the last ones would draw stripes.
+  const full: N = mix(attribute('grown', 'float') as N, smoothstep(0.4, 0.66, patch).mul(0.7), smoothstep(0, 0.12, (varying as N)(slid)));
   const film: N = floor === 'silt' ? float(0) : floor === 'scree' ? smoothstep(0.4, 0.8, full.sub(slope.z.mul(0.5))) : smoothstep(0.12, 0.62, full.sub(slope.z.mul(0.28)));
   const lean: N = mix(slope.xy, fuzz.xy.mul(1.3), film.mul(0.75));
   const tilted: N = (normalize as N)((normalWorldGeometry as N).add((vec3 as N)(lean.x.negate(), 0, lean.y.negate())));
   material.normalNode = (normalize as N)((cameraViewMatrix as N).mul((vec4 as N)(tilted, 0)).xyz);
 
   // Colour: the floor in the place's own tones, with a slow patchiness, damp in the low parts.
-  const patch = (mx_fractal_noise_float as N)((vec3 as N)(p.mul(0.35), 9.1), 3).mul(0.5).add(0.5);
   const y = (positionLocal as N).y;
   const tone: N = floor === 'scree' ? mix(soil.stoneA as N, soil.stoneB as N, patch).mul(0.5)
     // Crowns of the clods bleached paler by the sun, hollows in their own shade.
