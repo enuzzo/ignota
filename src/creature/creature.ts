@@ -20,7 +20,7 @@ import { setDetail, setMicroPattern } from './micro';
 import { OcclusionField, type Capsule } from './occlusion';
 import { buildPalette, type Palette } from './palette';
 import { skyPast, tissueMesh } from './anatomy';
-import { bodyMesh, type Body } from './parts';
+import { bodyMesh, type Body, type Part } from './parts';
 import { setTissue, tissueMaterial } from './tissue';
 import { buildPlan, type MotionMode } from './plans';
 
@@ -48,6 +48,8 @@ export interface Creature {
   plan: PlanKind;
   /** The real family a plan drew on (plans.ts Plan.family), for review tools. */
   family?: string;
+  /** What it is made of, in the order of its vertices. A garden has none. */
+  parts?: Part[];
   ribbonFins?: boolean;
   /** How it swims, on a medusa. */
   readonly bell?: BellSpec;
@@ -321,6 +323,7 @@ export function buildCreature(genome: Genome): Creature {
     space,
     plan: plan.kind,
     family: plan.family,
+    parts: plan.body.parts,
     ribbonFins: plan.frills.some(f => f.ruling),
     pose: isUmbra ? animateUmbra(body.geometry, genome) : plan.rig ? animateJoints(plan.rig, genome, meshes, landmarks, middle) : undefined,
     landmarks,

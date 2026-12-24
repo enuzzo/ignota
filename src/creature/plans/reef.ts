@@ -116,6 +116,7 @@ export function reef(U: Grow['U'], S: number, only: Habit[] = HABITS): Reef {
     return part;
   });
   const normal = (p: Vector3) => { const h = 0.07, q = p.clone(), f = (x: number, y: number, z: number) => { q.set(p.x + x, p.y + y, p.z + z); return sd(q); }; return V(f(h, 0, 0) - f(-h, 0, 0), f(0, h, 0) - f(0, -h, 0), f(0, 0, h) - f(0, 0, -h)).normalize(); };
+  parts[0].habit = habit;
   const out: Reef = { habit, parts, sd, normal, face, skin, stones: stones.length };
   parts.push(...lodgers(out, U, turf));
   parts.push(...settlers((i, j = 0) => lattice(i, j, 11, seed), 58, 0.5 * S, (i) => { const p = skin(i % stones.length, dirOf(lattice(20, i, 11, seed), lattice(21, i, 11, seed))); return sd(p) < -0.02 ? null : { p, n: normal(p) }; }));

@@ -51,6 +51,8 @@ export type Role = 'body' | 'foot' | 'column' | 'disc' | 'bell' | 'manubrium' | 
 export interface Part {
   /** Small life on the stone under an animal, not the animal: it goes where the stone goes. */
   lodger?: boolean;
+  /** On the first stone of a colony: how that stone lies (plans/reef.ts), for the rock around it (holdfast.ts). */
+  habit?: string;
   role: Role;
   /** Mesh grid: rows along u, sides around. */
   rows: number;
