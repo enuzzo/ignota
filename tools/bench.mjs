@@ -160,6 +160,8 @@ try {
             if (backend === 'webgl2') params.set('webgl', '');
             await page.goto(`http://localhost:${port}/?${params}#${seed}`);
             await page.waitForFunction(() => window.__ignota !== undefined, null, { timeout: 20000 });
+            // Shaders may still be compiling behind the loader: that is loading time, not frame time.
+            await page.waitForFunction(() => !document.getElementById('genesis'), null, { timeout: 90000 });
             if (macro) await page.evaluate(() => window.__ignota.view.magnify(100));
             await sleep(auto ? 4500 : 2500);
             if (macro) {
