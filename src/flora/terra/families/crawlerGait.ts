@@ -132,7 +132,7 @@ export function crawl(c: CrawlPlan) {
   /** A flight: the height it comes down to, and how high it goes to clear what lies between. */
   const land = new Float64Array(count), arch = new Float64Array(count), shift = new Float64Array(count);
   /** The ground as a hanging leg and a feeler's joints know it: they take a moment to follow its edges. */
-  const beneath = new Float64Array(count).fill(NaN), felt = new Float64Array(2 * (FEELER + 1)).fill(NaN);
+  const steep = new Float64Array(count), vault = new Float64Array(count), heave = new Float64Array(count), beneath = new Float64Array(count).fill(NaN), felt = new Float64Array(2 * (FEELER + 1)).fill(NaN);
   /** How stretched a jointed leg is: at 1 it reaches no further. */
   const taut = new Float64Array(count);
   const hold = vectors(count), start = vectors(count), way = vectors(count), lifted = new Float64Array(n);
@@ -258,6 +258,12 @@ export function crawl(c: CrawlPlan) {
         ground(at[k], wide, hold[k]);
         way[k].copy(a);
         hold[k].y = lerp(start[k].y, land[k], m) + arch[k] * arc(air[k]);
+        // The arc is slow at both ends: over an edge that stands right beside its foothold the claw is lifted besides.
+        ground(at[k] + 0.12 * step * Math.sign(aim[k] - from[k]), wide, out);
+        const brink = Math.max(out.y, groundAt(hold[k].x, hold[k].z)) + 0.05 * c.legL - hold[k].y;
+        heave[k] += (Math.max(0, brink) * ease(1, 0.6, air[k]) - heave[k]) * (1 - Math.exp(-dt / 0.035));
+        vault[k] += (heave[k] - vault[k]) * (1 - Math.exp(-dt / 0.035));
+        hold[k].y += vault[k];
         if (air[k] >= 1) { air[k] = -1; still[k] = 0; }
       }
       const want = air[k] < 0 ? 1 : 0;
@@ -376,7 +382,12 @@ export function crawl(c: CrawlPlan) {
         const la = Math.hypot(j1[0] - j0[0], j1[1] - j0[1]), lb = Math.hypot(j2[0] - j1[0], j2[1] - j1[1]), tl = Math.hypot(j3[0] - j2[0], j3[1] - j2[1]);
         out.subVectors(foot, hip).setY(0).normalize();
         x.crossVectors(UP, out).multiplyScalar(sg);
-        const lay = (j3[1] - j2[1]) / tl * (1 - 0.5 * flight);
+        const slant = (j3[1] - j2[1]) / tl;
+        // Beside a stone or the edge of a leaf the last joint stands up, or it would lie in it.
+        let deep = 0;
+        for (let q = 1; q <= 3; q++) deep = Math.max(deep, groundAt(foot.x - out.x * tl * slant * q / 3, foot.z - out.z * tl * slant * q / 3) + 0.35 * c.feelR - foot.y - tl * Math.sqrt(1 - slant * slant) * q / 3);
+        steep[k] += (clamp01(deep / (0.2 * tl)) - steep[k]) * heed;
+        const lay = slant * (1 - 0.5 * flight) * (1 - 0.85 * steep[k]);
         ankle.copy(foot).addScaledVector(out, -tl * lay).addScaledVector(UP, tl * Math.sqrt(1 - lay * lay));
         D.subVectors(ankle, hip);
         const far = (la + lb) * 0.998, give = 0.05 * far;
