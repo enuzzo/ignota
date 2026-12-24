@@ -1415,3 +1415,6 @@ Study and figures: `docs/library/fish-behaviour.md`.
   unseen until the hue changed.
 - 2026-12-24: the floor of galene is a nursery, crowded in the two lit corners and empty in the middle: the dark water under the great bell is what makes it large.
 - 2026-12-24: litter is three ages in three layers and lies in drifts, thick against roots, thin on the run where the current keeps the sand clean.
+- 2026-12-24: a phase whose rate changes is gathered frame by frame, never written as time by the rate: `time * (0.9 + 0.25 * sin(...))` runs wild on a page left open, and `time * (moving ? 1.5 : 1.05)` skips at every change of mind.
+- 2026-12-24: feelers climb what the land counts as ground (logs and stones too), link by link, instead of being kept away from it: the furniture stays where the picture wants it.
+- 2026-12-24: a touch while an animal is still drawn in never opens it first: the pose is the larger of the old and the new flinch until the new one has closed.
