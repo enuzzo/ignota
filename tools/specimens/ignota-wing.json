@@ -1,4 +1,5 @@
-{"veil": 0.32,
+{"mouth": [[1488, 526], [1425, 544]], "lips": [11, 11], "nostril": [1418, 497],
+"veil": 0.32,
 "gap": 8,
 "image": "ignota-wing-1",
 "key": "blue",

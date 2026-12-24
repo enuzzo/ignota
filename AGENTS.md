@@ -20,13 +20,15 @@ Every creature comes from a deterministic genome and has a shareable link.
 - `src/creature/`: turns a genome into geometry, instances and materials.
 - `src/motion/`: wave field (one definition, compiled to TSL and CPU), gaits, behaviour. `rig.ts` gives real bones to the armoured
   swimmers (`crust.ts`, bodies in `creature/plans/crust.ts` and `spine.ts`); `den.ts` and `organ.ts` are what a touch closes or beats.
-- `src/render/`: lens (physical camera), pipeline (passes), depth of field, grade, pacer.
+- `src/render/`: lens (physical camera), pipeline (passes), depth of field, grade, pacer. `understudy.ts` makes the next creature
+  ready behind the one on the screen; what a build writes for all to read hangs in `creature/wardrobe.ts` (`tools/understudy.mjs`
+  finds what does not). Work longer than a frame is a generator that yields (`slices.ts`).
   On land: `terrain.ts` is the ground, `distance.ts` the far world, `canopy.ts` and `shelter.ts` the light that reaches the floor.
 - `src/aquarium/`: the live tanks. `swimVertex.ts`, `gaits.ts` and `nature/stream.ts` are how a fish moves, `fish.ts` how it looks.
   `feed.ts` is the food, `nature/appetite.ts` who goes for it (`docs/FEEDING.md`). `nature/bodies.ts` keeps fish out of one another,
   `nature/rites.ts` is what they do together and at night. Shrimps and snails walk in `grazers/` (`limbs.ts` plants the feet).
   `sunprint.ts` is the light: the scenery photographed from the lamp, read once per pixel. `darkroom.ts` is the print.
-  Every fish has a plate in `specimens/`: `cast.ts` builds the body from it, `pelt.ts` lights it.
+  Every fish has a plate in `specimens/`: `cast.ts` builds the body from it, `face.ts` its head from the mouth outwards, `pelt.ts` lights it.
   `scapes/madrepore.ts` grows the stony corals of the masters' reefs; `coral.ts` those of the first reef.
   `room.ts` is what stands round the glass (cabinet, wall, floor), traced in one plate. The Ignota tanks are planted by `scapes/habits.ts`
   (what grows), `carpet.ts` (how near it is drawn), `strings.ts`, `shell.ts`, `spores.ts` and `moment.ts` (their one slow event).
@@ -40,7 +42,14 @@ Every creature comes from a deterministic genome and has a shareable link.
 - `src/entry.ts` opens one of three doors (creatures `main.ts`, tanks `aquarium/tank.ts`, gallery). A static import from one world into another puts it on everybody's first load: use `import()`.
 - The loader is inline in `index.html`; `src/render/rehearse.ts` keeps the screen moving, `src/ui/etch.ts` makes its lines.
 - `src/ui/`: hand-written HTML and CSS controls. lil-gui only behind `?debug`. `doors.ts` is the menu at the top (its drawings:
-  `tools/etch-kinds.mjs`), `strip.ts` the drawer of photographs, `wall.ts` everything at once.
+  `tools/etch-kinds.mjs`), `strip.ts` the drawer: tanks are photographs, families are drawings that change (`forms.ts`, reliefs by
+  `tools/forms.mjs`: run it for a family whose looks change), `wall.ts` everything at once. `guide.ts` is the welcome and the
+  guide, `vignettes.ts` its small scenes, `tries.ts` what "try it now" does. `tongue.ts` alone decides the language:
+  English for everybody, whatever the browser speaks, Italian only behind its button (`?lang=it`).
+  `home.ts` is the picture of the launch from a home screen (the splash itself is in `index.html`; `tools/mark.mjs` makes the icons from
+  its `mark()`), `touch.ts` keeps iOS from enlarging the page, `turn.ts` asks for a phone on its side.
+- `how/` and `src/story/`: the page that tells how a creature is made. It runs the real engine in a frame (`?cutout`, `presenter()` in
+  `main.ts`) and the real rules of the fish (`aquarium/gaits.ts`, `nature/regard.ts`): change those and the page tells the new truth.
 - `tools/`: bench and other scripts. `docs/`: REFERENCE-NOTES.md, DECISIONS.md, `library/INDEX.md` (the studies behind each choice).
 - Checks of movement, without a browser: `gait-check.mjs` (walker, crawler), `feeler-check.mjs`, `crust-check.mjs` (armoured swimmers, shrimps, barnacles),
   `soft-check.mjs` (bells, tentacles, arms), `aquarium-contact.mjs` and `aquarium-habits.mjs` (fish). Run the one of the animal you
@@ -58,7 +67,8 @@ Every creature comes from a deterministic genome and has a shareable link.
 4. Writing: English for code, comments, commits and docs. Never use em-dashes or en-dashes
    anywhere: hyphens, commas, colons, parentheses only. UI vocabulary comes from naturalists'
    labels: "Ignota sp. <seed>", "sp. nov.", "Ignota <seed> × <seed>".
-5. No explanatory text on the page. If a control needs explaining, redesign it.
+5. No explanatory text over the picture. If a control needs explaining, redesign it. Words that explain live in two places only: the guide
+   (`src/ui/guide.ts`) and the story (`how/`). A new control or feature gets its tip in the guide, in Italian and English, with its scene.
 6. Touch and mouse are equals: every action must work with both.
 7. Same seed, same creature, forever. A gene value is `hash(seed, gene, field)`: never draw
    from a shared sequential stream, never reorder or rename existing gene fields.

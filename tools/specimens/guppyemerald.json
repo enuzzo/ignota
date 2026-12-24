@@ -1,4 +1,5 @@
-{"veil": 0.5,
+{"mouth": [[1473, 471], [1462, 500]], "lips": [9, 20],
+"veil": 0.5,
 "gap": 10,
 "opaque": true,
 "image": "guppyemerald-1",

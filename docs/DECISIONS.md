@@ -1463,6 +1463,44 @@ Study and figures: `docs/library/fish-behaviour.md`.
 - 2026-12-24: the page has three doors (`src/entry.ts`): creatures, tanks, gallery, each with the files of its own world. A tank used to load the whole studio with it: 943 KB of scripts before its first picture, now 601; the gallery 800, now 263. A line in the head (`doors()` in `vite.config.ts`) asks for the right files at once, so the split costs no extra round trip. The anatomy of the studio reaches a tank after its first picture, for the guests one may invite. The styles all three stand on are imported by the entry itself: behind one door they were missing from the other two, with no error to say so.
 - 2026-12-24: moss on wood and stone thins out on the lower tiers like every other plant. It never did, since its records are written limb by limb and a shorter list left branches bare: they are now drawn in steps of the golden section, so any share of them is an even sample.
 - 2026-12-24: on land, shadows are cast from the thrifty triangles on every tier, not only the low one, and the medium tier draws the set with them too. No shadow map holds a facet or a hair, and the pictures cannot be told apart; the crawler 1062257 goes from 1.28 to 1.13 million triangles a frame, the walker 1001550 from 0.85 to 0.68.
+- 2026-12-24: the story of how a creature is made (`how/`) is a page of the site and not a copy of it: its animals are the engine in a frame, its fish wave and its
+  school follow the functions of the tanks. The direction, chosen by the owner among three, is "the colour of the number": two flat inks taken from the genes.
+- 2026-12-24: the page answers a dial of the shell with its rings at once and builds the body when the hand rests: a shell takes 110 ms to grow, seven frames too many.
+- 2026-12-24: words that explain are allowed again, asked for by the owner, in the guide and the story only. The picture stays without them (rule 5 of AGENTS.md).
+- 2026-12-24: a tip that says "try it now" goes where the thing can be done, opens the panel, rings the real control and presses it: it teaches where things are, not only
+  that they exist. What is already on stays on; a tank without fish sends to one that has them.
+- 2026-12-24: the welcome opens once per browser, never under automation (`navigator.webdriver`) unless the link asks with `?welcome`. The animal can be turned through its hole:
+  the sheet lets the hand pass.
+- 2026-12-24: under the open guide neither engine draws (`src/ui/cover.ts`): the sheet is opaque, and on a phone the frames nobody saw cost scrolling and battery.
+- 2026-12-24: a tip asked on one page and finished on another leaves a note in the session, good for 90 seconds and only in the world it names: pressing Back while a tank
+  loaded used to send the visitor on to another tank, again and again.
+- 2026-12-24: a shared link shows a picture (`public/share.jpg`, `share-how.jpg`). It is one per page and not one per animal: what follows `#` never reaches the server that
+  makes the preview.
+- 2026-12-24: every page opens in English for everybody (owner's request: the site is for the world). It used to follow the browser, so an Italian one never saw the English
+  page. Italian stays complete, one button away in the guide and in the story.
+- 2026-12-24: the mark is a capital I with two strands of DNA round it, in the colours of the welcome. It is drawn once, by `mark()` in the loader of `index.html`; `tools/mark.mjs`
+  reads it from there to make the icons. The splash opens the letter like a door.
+- 2026-12-24: opened from the home screen, the page begins with a creature nobody has seen, whatever address was saved with the icon (`navigator.standalone`), behind a splash
+  that lasts while the engine starts. Once for each launch: a reload or a journey between tanks shows the usual loader.
+- 2026-12-24: two fingers carry the picture, of a creature and of a tank, on every tablet and phone; with a mouse the second button does. In a tank seen whole there is nowhere to
+  carry it, so two fingers there turn it, as one does. Nothing is carried further than where something of the animal is still in the window.
+- 2026-12-24: the sound of a tank has its own round button beside the others, and speaks also when an iPad or an iPhone is on silent (`audioSession` = `playback`): with `ambient` the
+  button was lit and nothing was heard. For the same reason it never starts by itself there: it would speak over somebody's silent switch.
+- 2026-12-24: the hole of the welcome is a path and not a mask. Safari repaints a mask of the whole window at each step and leaves teeth along the circle. The animal is framed for
+  the hole (`room.hole`): its rectangle fits inside the circle.
+- 2026-12-24: a phone held upright is invited to turn, once, on a tank only (owner's request). It is the one line of the page that says what to do with the device.
+- 2026-12-24: two quick taps on a button are two taps. iOS took the second one for a zoom, so "All" sometimes enlarged the page (`ui/touch.ts`).
+- 2026-12-24: on the older engine the rows of a picture read back from the GPU come from the bottom. The loader's lines stood upside down on every device without WebGPU.
+- 2026-12-24: whatever hangs in a tank hangs from something one can see (owner, Izumi: "some roots seem to float in nothing"). In Izumi the tree that stood over the hole has come down
+  across it, in Kohaku a bough dips under the surface and comes out again: the roots begin inside them (`across()` in `scapes/joints.ts`). The other 34 tanks were looked at one by one.
+- 2026-12-24: the bright place of the wall takes the colour of the chosen background. Left as it was, midnight blue stayed pale in every tank with a sun of its own.
+- 2026-12-24: a kind of fish that is not ready yet is announced, by name, for as long as its body is being made; the water stirs meanwhile. Under 150 ms nothing is said.
+- 2026-12-24: "Animals" stands beside "Food": that the company of a tank is the visitor's to choose could only be found inside the panel (owner).
+- 2026-12-24: from a tank to one creature and back. The tank left behind stays in sight on the creature's page, with its photograph, and takes in the animal found there
+  (`leave`, `comeBack`, `homecoming` in `aquarium/catalog.ts`). It lasts as long as the window.
+- 2026-12-24: the drawer shows a family as a drawing in the hand of the loader that turns from one specimen into the next, not as a photograph: people took the photograph for one
+  animal, and "Surprise me" for a change inside it. Touched again, the present one gives another of its family (the die in its corner); the big button changes family and animal.
+  What is stored is relief, not lines, so the body itself changes. One tile at a time, every other frame.
 
 ### 2026-12-24 | The land from every side
 
@@ -1477,6 +1515,22 @@ Study and figures: `docs/library/fish-behaviour.md`.
 - 2026-12-24: pigment meant to be seen on a pale animal in full sun is drawn nearly black: the print's shoulder eats a stop, and at half the brightness it was invisible.
 - 2026-12-24: a crawler's claw is lifted over what stands right beside its foothold (`vault` in `crawlerGait.ts`). The arc of a step is slow at its ends, and the claw went through the edge of the next slab.
 - 2026-12-24: the floor of the land is a disc that slides out under the lens. Its rim stood in the picture as soon as the camera went round: a wider disc costs moss everywhere, one that follows costs nothing.
+- 2026-12-24: the tube feet of a crinoid pinnule are single triangles (`slivers` in `plans/kit.ts`), not small stems. Rings webbed them together and read as scales; one triangle per foot reads as a feather, and a feather star went from 163 to 168 thousand triangles. In a tank they are drawn only on the nearest mesh.
+- 2026-12-24: small stems end in a dome by default and their rings gather where the outline turns, so a bead gets its roundness from the rows it already had. Open mouths, tiles and suckers ask for the flat end by name. Animals that stand small keep 8 sides on what has 8 or more: corners are the first thing one sees in a bead.
+- 2026-12-24: a pale skin never reaches white. Above 0.4 of luminance the pigment climbs slowly, red light travels further in it than blue and its folds darken in their own colour: plaster is flesh whose shade is grey. White stays for hard parts and for wet light.
+- 2026-12-24: pigment cells crowd in fields and vary in size and stretch. The same number of equal dots everywhere read as a printed cloth, on every family at once.
+- 2026-12-24: hairs of opaque tissue are never drawn thinner than 0.45 px (clear ones 0.7, faded by their share). Below that they broke into dashes on a phone at pixel ratio 3.
+- 2026-12-24: clear animals in a tank follow the law the studio has for jelly: cover grows with the depth the eye crosses, and jelly sends back only a veil of the light. The angels of Leuke were painted white because light and cover were those of skin. Half clear flesh (`clear` under 1) keeps the old law. The comb jelly moved from 0.85 to 1.2: it is glass, not porcelain.
+- 2026-12-24: in the depth of field a disc weighs its light over the part of it the kernel can see. The kernel does not grow for the open water, whose disc is several times wider, so the water weighed next to nothing and every blurred thread took the whole pixel out to its full radius: fat tentacles with a dark speckled outline. One `min` per tap, no new tap.
+- 2026-12-24: everything is joined to everything (owner's rule: parts are not objects that fly). The succulent towers had leaves round an empty axis and a flower above it; they now have a stem, and each leaf starts as a ring lying on the stem's own skin and curves out into the blade (a quadratic whose two ends follow the stem and the leaf), with the stem's colour at its foot. Fans rise from one short stem in the grit, flowers stand on a stalk with a cup. The counts of the field notes are unchanged.
+- 2026-12-24: an organ is born from the skin it stands on (`Place`, `born`, `grafted` in `plans/kit.ts`): its first rings lie on the host as the host is drawn, facets and all, curve out into its neck, and take the host's pigment, thickness, centre and swing, which fade on the way up. A stem planted with its foot under the skin had none of this: 17 of the 39 polyps of 3196237 stood off their stem and every bait left its thread as it swam. The bait is now the swollen end of the thread, one skin, so it cannot leave it. The polyps, leaves and threads of every siphonophore use it: 3196237 goes from 39 to 109 thousand triangles, still one draw.
+- 2026-12-24: clear parts (`Part.glass`) throw no shade on what lies in or beside them: the stalk of a bell seen through the bell was nearly black.
+- 2026-12-24: the head of a fish is built from its mouth outwards (`face.ts`): the rings of the mesh begin inside the slit, turn over the lips and widen into the trunk. Cross sections from the tip gave every species the same blunt egg with a scratch for a mouth. The outline of the lips is traced from each plate, so a wrasse, an angelfish and a loach differ by measurement and not by a table of types.
+- 2026-12-24: the skin of a forehead is still the lateral plate, spread more evenly and stirred where it is stretched, not a second projection or a front plate: a second picture per species would double the texture memory of a tank, and blending two of them costs fetches on every pixel of every fish. The stirring is baked into the coordinates of the mesh: done in every pixel, it cost WebGL2 about 0.15 ms for one fish that fills the frame.
+- 2026-12-24: another creature is made ready behind the one on the screen (`src/render/understudy.ts`), which lives on meanwhile: built in slices, then each of its parts drawn once where nobody sees it, so that its shaders are compiled aside. The picture used to stand still for all of it. Not in a worker: plans, geometry and materials share three's objects and the state of their modules, and most of the wait was the graphics card compiling, which no worker takes off its hands.
+- 2026-12-24: a build writes its colours and its stroke into uniforms that all creatures share. They hang in `src/creature/wardrobe.ts` and change hands around every slice. A new shared uniform has to hang there too: `node tools/understudy.mjs` says which one does not.
+- 2026-12-24: while the next creature is made, the big button fills and its die rolls; nothing else moves on the page. The one on the screen is still worth looking at.
+- 2026-12-24: a creature is tried mesh by mesh, one step deeper in three's `_callDepth`: three r187 keeps what it knows of a mesh by the depth of the pass, and at any other depth the live picture would build everything again. To check at the next three.
 
 ### 2026-12-24 | Born, not stuck on
 

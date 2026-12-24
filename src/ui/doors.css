@@ -23,7 +23,7 @@
 /* The other controls leave a tank that is only looked at. The way around stays, but not in a film, a dive or full screen. */
 body.immersed:not(.alone, .bare) #doors { opacity: 1; }
 body.immersed:not(.alone, .bare) #doors .door, body.immersed:not(.alone, .bare) #doors .door * { pointer-events: auto; }
-.choosing #whole { visibility: hidden; }
+.choosing :is(#whole, #sound) { visibility: hidden; }
 
 .card { position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; height: min(46vh, 400px); padding: 18px 20px; border-radius: 10px; text-align: left; }
 .card b { font: italic 400 44px/1 var(--serif); }
@@ -42,8 +42,9 @@ body.immersed:not(.alone, .bare) #doors .door, body.immersed:not(.alone, .bare) 
 @media (max-width: 1023px) { .card b { font-size: 34px; } }
 @media (max-width: 699px) {
   #doors { gap: 4px; }
-  /* The doors take the place of the third round button of a tank: it hangs under the others. */
-  #corner #whole { position: absolute; top: calc(var(--top) + 2px); right: 0; }
+  /* The doors take the place of the other round buttons of a tank: they hang under the first. */
+  #corner :is(#sound, #whole) { position: absolute; top: calc(var(--top) + 2px); right: 0; }
+  #corner #whole { top: calc(var(--top) + 58px); }
   .door { gap: 8px; height: 48px; padding: 0 12px 0 5px; font-size: 15px; }
   .door i { width: 38px; height: 38px; }
   .door > svg { display: none; }
@@ -58,12 +59,20 @@ body.immersed:not(.alone, .bare) #doors .door, body.immersed:not(.alone, .bare) 
   .card.kind::after { content: ''; position: absolute; inset: 0; background: linear-gradient(#0b131b00 40%, #0b131bdd); }
   .card.kind span { z-index: 1; }
 }
-/* Two doors and three round buttons on the narrowest phones. */
-@media (max-width: 379px) { .door { padding: 0 9px 0 4px; gap: 5px; font-size: 13px; } .door i { width: 32px; height: 32px; } .door i svg { width: 22px; height: 22px; } }
-@media (max-width: 344px) {
-  .door { padding: 0 12px; }
-  .door i { display: none; }
+/* Three doors and two round buttons on a phone held upright: two doors are words, the guide is its sign. */
+@media (max-width: 519px) {
+  .door { padding: 0 13px; }
+  .door:not(.ask) i { display: none; }
   .door[aria-current] { box-shadow: 0 0 0 2px var(--sig); }
+  .door.ask { width: 48px; padding: 0; justify-content: center; }
+  .door.ask span { display: none; }
+}
+@media (max-width: 379px) { .door { padding: 0 9px; font-size: 13px; } }
+/* The narrowest phones: three doors and two round buttons on 320 pixels. */
+@media (max-width: 349px) {
+  #doors { gap: 3px; }
+  .door { padding: 0 7px; }
+  .door.ask { width: 42px; height: 42px; }
 }
 @media (max-height: 560px) and (min-width: 700px) {
   .card { height: calc(100dvh - var(--top) - 62px); max-height: 300px; padding: 12px 14px; }

@@ -2,6 +2,8 @@
 import './ui/ui.css';
 import './ui/doors.css';
 import { built } from './ui/genesis';
+import { launchPicture } from './ui/home';
+import { steady } from './ui/touch';
 
 /** One page, three doors. Each loads its own world only; index.html already asks for the right files (vite.config.ts). */
 function begin() {
@@ -12,6 +14,9 @@ function begin() {
   return import('./aquarium/tank').then((m) => m.aquarium());
 }
 
+steady();
+// Long after the first animal is up: it is only for whoever saves the page on the home screen.
+setTimeout(launchPicture, 12000);
 begin().catch((error) => {
   window.dispatchEvent(new ErrorEvent('error', { error }));
   console.error(error);

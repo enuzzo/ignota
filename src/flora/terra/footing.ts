@@ -1,6 +1,7 @@
 import { Vector3 } from 'three/webgpu';
 import { crustRelief, cushion, cushionRise, cushions } from '../../render/terrain';
 import type { CarpetOptions } from '../carpet';
+import { sharedBy } from '../../creature/wardrobe';
 import { STRIDE, type Weave } from './weave';
 
 /**
@@ -15,22 +16,24 @@ import { STRIDE, type Weave } from './weave';
  */
 const HALF = 2.8, CELL = 0.02, SIDE = Math.round((2 * HALF) / CELL) + 1;
 /** Heights at the lattice points. NaN: not asked for yet. */
-const heights = new Float32Array(SIDE * SIDE).fill(NaN);
+let heights = new Float32Array(SIDE * SIDE).fill(NaN);
 /** 1 where something woven was laid over the lattice point. */
-const laid = new Uint8Array(SIDE * SIDE);
+let laid = new Uint8Array(SIDE * SIDE);
 
 /** Something that stands on the floor and cannot be stepped on: a circle to keep clear of, and how high it reaches. */
 export interface Obstacle { x: number; z: number; r: number; top: number }
 /** All of them, in weave space. None lies where the animal says it walks (`Species.way`). */
-export const obstacles: Obstacle[] = [];
+export let obstacles: Obstacle[] = [];
 
 let floor: (x: number, z: number) => number = () => 0;
 
+sharedBy({ keep: () => ({ heights, laid, obstacles, floor }), wear: (kept) => { ({ heights, laid, obstacles, floor } = kept); } });
+
 /** A new floor, bare: the carpet's numbers, and the salt its moss grows by. */
 export function layGround(o: Pick<CarpetOptions, 'shoots' | 'reach' | 'height' | 'plates'>, salt: number) {
-  heights.fill(NaN);
-  laid.fill(0);
-  obstacles.length = 0;
+  heights = new Float32Array(SIDE * SIDE).fill(NaN);
+  laid = new Uint8Array(SIDE * SIDE);
+  obstacles = [];
   Object.assign(cushions, { on: !o.plates && o.shoots > 0, x: 0, z: 0, turn: 0, salt, reach: o.reach, height: o.height });
   const mat = 0.4 * o.height * Math.min(1, o.shoots / 3000);
   floor = o.plates ? crustRelief : o.shoots > 0 ? (x, z) => cushionRise(x, z) + mat * Math.min(1, Math.max(0, (cushion(x, z) - 0.28) * 4)) : () => 0;

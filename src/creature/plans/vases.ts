@@ -75,7 +75,7 @@ function goblet(m: Make): Made {
   for (let k = 0; k < 8; k++) { const s = spot(bowl, 0.5, armAt(k)), d = bx.clone().multiplyScalar(Math.cos(armAt(k))).addScaledVector(bz, Math.sin(armAt(k))); seats.push({ p: s.p, d }); }
   const n = Math.round((36 + 24 * P.fringe) * m.D ** 0.7), size = R * (0.2 + 0.1 * P.reach);
   seats.forEach(({ p, d }, k) => { for (let i = 0; i < n; i++) { const z = 1 - (1.35 * (i + 0.5)) / n, a = i * 2.4, e = d.clone().multiplyScalar(z).addScaledVector(axis, Math.sqrt(1 - z * z) * Math.cos(a)).addScaledVector(new Vector3().crossVectors(d, axis), Math.sqrt(1 - z * z) * Math.sin(a)).normalize(); pom.push({ from: p, to: p.clone().addScaledVector(e, size * (0.75 + 0.4 * U(20 + k, i))), r: size * 0.055, phase: k + i * 0.2 }); } });
-  parts.push(trails(pom, { rows: 7, sides: 7, waves: 0.2, swing: 0.08, r: (q) => (q < 0.75 ? 0.75 : 1.9) * (q > 0.96 ? 0.6 : 1), paint: (q, _a, _k, p) => { p.pale = 0.6 * (1 - ease(0.7, 0.8, q)); p.tip = ease(0.72, 0.8, q); } }));
+  parts.push(trails(pom, { rows: 9, sides: 9, waves: 0.2, swing: 0.08, r: (q) => Math.max(0.75, 1.9 * Math.sqrt(Math.max(0, 1 - ((q - 0.86) / 0.145) ** 2))) * (q > 0.99 ? 0.8 : 1), paint: (q, _a, _k, p) => { p.pale = 0.6 * (1 - ease(0.7, 0.8, q)); p.tip = ease(0.72, 0.8, q); } }));
   const anchors: Stem[] = []; for (let k = 0; k < 8; k++) { const s = spot(bowl, 0.5, (k / 8) * TAU); anchors.push({ from: s.p, to: s.p.clone().addScaledVector(axis, 0.06), r: 0.045 }); }
   parts.push(thicket(anchors, { rows: 7, sides: 10, r: (q) => Math.sqrt(Math.max(0, 1 - (1.7 * q - 0.75) ** 2)), paint: (_q, _a, _k, p) => { p.mark = 0.9; } }));
   // Four ruffled lips round the mouth.

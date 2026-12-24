@@ -6,6 +6,7 @@ import {
 import { FleshMaterial } from '../creature/flesh';
 import { micro, relief, hollow, pool } from '../creature/micro';
 import type { N } from '../tsl';
+import { shared } from '../creature/wardrobe';
 
 /** Where a fragment stands in the garden's own space, instance transform included. */
 const gardenPos = (): N => (modelWorldMatrixInverse as N).mul((vec4 as N)(positionWorld, 1)).xyz;
@@ -20,7 +21,7 @@ const poolAt = (p: N): N => exp(length(p.xz).div(flora.poolReach).pow(2).negate(
  * white, so out of focus they open into discs (the depth of field spreads their energy, the
  * tone map comes after it).
  */
-export const flora = {
+export const flora = shared({
   /** Seconds since the garden was born. */
   time: uniform(0),
   /** Breathing of the glow, 0..1 (follows the petals' slow opening). */
@@ -95,7 +96,7 @@ export const flora = {
   turn: uniform(new Vector2(1, 0)),
   /** Heads before this index are mature (blue); the rest young (warm), the garden sorts them so. */
   matureHeads: uniform(1),
-};
+});
 
 /** Upper face of a slab (shapes.ts): 1 on the side the cup opens to, 0 underneath. */
 const faceUp = (): N => attribute('face', 'float') as N;
@@ -781,5 +782,5 @@ function makeMaterials() {
   };
 }
 
-let shared: FloraMaterials | null = null;
-export const floraMaterials = (): FloraMaterials => (shared ??= makeMaterials());
+let made: FloraMaterials | null = null;
+export const floraMaterials = (): FloraMaterials => (made ??= makeMaterials());

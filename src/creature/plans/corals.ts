@@ -73,8 +73,8 @@ function pen({ P, U, parts }: Make): Made {
     const out = f.side.clone().multiplyScalar(z), p0 = f.point.clone().addScaledVector(out, r * 0.5);
     const p1 = p0.clone().addScaledVector(out, l * 0.55).addScaledVector(f.tangent, l * 0.12).addScaledVector(f.dorsal, 0.1 * l), p2 = p0.clone().addScaledVector(out, l * 0.86).addScaledVector(f.tangent, l * 0.48).addScaledVector(f.dorsal, 0.34 * l);
     const leaf = sweep({
-      points: curve([p0, p1, p2], 12), dorsal: f.dorsal, rows: 16, sides: 16, radius: () => chord * 0.4,
-      section: (q, a, w) => { const c = chord * (0.35 + 0.85 * Math.sin(Math.PI * clamp01(0.12 + 0.8 * q)) ** 0.7) * (q > 0.94 ? Math.sqrt(Math.max(0, 1 - ((q - 0.94) / 0.06) ** 2)) : 1), s = Math.sin(a); w[1] = s * c; w[0] = Math.cos(a) * (0.028 - 0.012 * q) + 0.3 * c * s * s * Math.sin(q * TAU * ruffle + i) * 0.4 + 0.25 * c * s * z; },
+      points: curve([p0, p1, p2], 12), dorsal: f.dorsal, rows: 24, sides: 18, radius: () => chord * 0.4,
+      section: (q, a, w) => { const c = chord * (0.35 + 0.85 * Math.sin(Math.PI * clamp01(0.12 + 0.8 * q)) ** 0.7) * (q > 0.8 ? Math.sqrt(Math.max(0, 1 - ((q - 0.8) / 0.2) ** 2)) : 1), s = Math.sin(a); w[1] = s * c; w[0] = Math.cos(a) * (0.028 - 0.012 * q) + 0.3 * c * s * s * Math.sin(q * TAU * ruffle + i) * 0.4 + 0.25 * c * s * z; },
       paint: (q, a, _s, p) => { const edge = Math.abs(Math.sin(a)) ** 6; p.thin = 0.55 + 0.3 * q; p.mark = 0.55 * (1 - q) + 0.3 * Math.max(0, Math.cos(q * 40)); p.pale = 0.4 * edge; p.hollow = 0.3 * bump(q, 0.15); const m = 0.05 * l * q * q; p.fx = m * f.dorsal.x; p.fy = m * 0.4; p.fz = m * f.dorsal.z; p.phase = -u * 7; },
     });
     parts.push(leaf);
@@ -174,7 +174,7 @@ function plume({ P, U, parts }: Make): Made {
       pin.push({ from: f.point, via: f.point.clone().addScaledVector(d, pl * 0.55).addScaledVector(f.tangent, pl * 0.12), to: f.point.clone().addScaledVector(d, pl * 0.95).addScaledVector(f.tangent, pl * 0.5).addScaledVector(f.dorsal, pl * 0.25), r: 0.0115, dorsal: f.tangent }); us.push(u);
       if (tint && k > 3 && k < 15 && k % 3 === 0) pods.push({ p: f.point.clone().addScaledVector(d, 0.03).addScaledVector(f.dorsal, 0.03), n: f.dorsal.clone().addScaledVector(d, 0.6).normalize(), r: 0.05 });
     }
-    parts.push(thicket(pin, { rows: 11, sides: 5, sway: 0.05, r: (q) => (1.05 - 0.45 * q) * (1 + 0.55 * Math.max(0, Math.cos(q * TAU * 6))), paint: (q, _a, k, p) => { p.pale = 0.35 + 0.4 * q; p.tip = 0.6 * Math.max(0, Math.cos(q * TAU * 6)); p.mark = 0.5 * (1 - ease(0, 0.2, q)); p.thin = 0.45; p.phase = us[k] * 6 + i; } }));
+    parts.push(thicket(pin, { rows: 24, sides: 6, sway: 0.05, r: (q) => (1.05 - 0.45 * q) * (1 + 0.55 * Math.max(0, Math.cos(q * TAU * 6))), paint: (q, _a, k, p) => { p.pale = 0.35 + 0.4 * q; p.tip = 0.6 * Math.max(0, Math.cos(q * TAU * 6)); p.mark = 0.5 * (1 - ease(0, 0.2, q)); p.thin = 0.45; p.phase = us[k] * 6 + i; } }));
   }
   if (pods.length) parts.push(thicket(pods.map((s) => ({ from: s.p, to: s.p.clone().addScaledVector(s.n, 0.16), r: s.r })), { rows: 8, sides: 10, r: (q) => Math.sin(Math.PI * clamp01(0.08 + 0.84 * q)) * 0.75, form: (q, a) => 1 + 0.14 * Math.cos(a * 5 + q * 6), paint: (q, a, _k, p) => { p.thin = 0.7; p.mark = 0.5 * ease(0.3, 1, Math.cos(a * 5 + q * 6)); p.tip = 0.4; } }));
   rooted(parts, 0.15, H * 0.9);

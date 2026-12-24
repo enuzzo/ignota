@@ -40,10 +40,14 @@ export function setFlesh(skin: { r: number; g: number; b: number }, inner: { r: 
   const top = Math.max(skin.r, skin.g, skin.b, 1e-4);
   const base = reach * 0.02;
   const share = (c: number) => Math.max(0.3, (c / top) ** 1.5);
-  scatter.path.value.set(base * share(skin.r), base * share(skin.g), base * share(skin.b));
+  // Flesh without pigment still holds blood and water: white skin that scatters every colour alike is chalk.
+  // The paler it is, the further red goes and the less blue does, by a third at most.
+  const pale = Math.min(1, Math.max(0, (Math.min(skin.r, skin.g, skin.b) / top - 0.35) / 0.45));
+  const warm = [1 + 0.4 * pale, 1, 1 - 0.32 * pale];
+  scatter.path.value.set(base * share(skin.r) * warm[0], base * share(skin.g) * warm[1], base * share(skin.b) * warm[2]);
   const deep = Math.max(inner.r, inner.g, inner.b, 1e-4);
   const glow = (c: number, d: number) => 0.7 * share(c) + 0.3 * (d / deep);
-  scatter.through.value.set(glow(skin.r, inner.r), glow(skin.g, inner.g), glow(skin.b, inner.b));
+  scatter.through.value.set(glow(skin.r, inner.r), glow(skin.g, inner.g) * (1 - 0.1 * pale), glow(skin.b, inner.b) * (1 - 0.3 * pale));
   setMicroReach(reach);
   setPhotoReach(reach);
   cells.size.value = reach * 0.0095;
@@ -107,7 +111,9 @@ class FleshLightingModel extends PhysicalLightingModel {
       const crossing = exp(chord.negate().div((scatter.path as N).mul(scatter.reach)));
       // Most of it goes straight on, the rest leaves every way.
       const ahead = saturate(dot(positionViewDirection, lightDirection.negate()));
-      const lobe = pow(ahead, 3).mul(0.9).add(0.07);
+      // What is only a few paths thick (a tip, a hair, a margin) has no straight on: it lights up whole.
+      const slight = exp(radius.negate().div((scatter.path as N).y.mul(3)));
+      const lobe = pow(ahead, 3).mul(0.9).add(slight.mul(0.24).add(0.07));
       // It leaves by the side turned from the lamp; the lit side is the wrapped light above.
       const side = smoothstep(0.3, -0.15, x);
       const tone = mix(diffuseContribution as N, scatter.through as N, 0.35);

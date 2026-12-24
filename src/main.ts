@@ -1,15 +1,15 @@
-import { berth, saveTank, tankURL, visit, type Place } from './aquarium/catalog';
+import { berth, comeBack, left, saveTank, tankURL, visit, type Place } from './aquarium/catalog';
 import { built, draw, follow, prepared, reveal } from './ui/genesis';
 import { specimenLabel } from './genome/names';
-import { microscope } from './micro/scope';
 import { micro as surface, setDetail } from './creature/micro';
 import { lots } from './ui/lot';
 import { save } from './ui/panel';
 import { oklch } from './creature/palette';
 import { travel } from './ui/travel';
-import { MathUtils, Quaternion, Spherical, Vector2, Vector3 } from 'three/webgpu';
+import { MathUtils, Quaternion, Spherical, TOUCH, Vector2, Vector3 } from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { buildCreature, type Creature, type Subject } from './creature/creature';
+import { dress } from './creature/wardrobe';
 import { category, crossing } from './genome/collection';
 import { fromHash, label, toHash, type Genome } from './genome/genome';
 import { Pupil } from './motion/pupil';
@@ -19,15 +19,19 @@ import { applyLens, depthOfField, framingDistance, lens, lensUniforms } from './
 import { Pacer, TIERS, type Tier } from './render/pacer';
 import { FOCUS_RANGE, frameHeight, moteField, post, renderFrame, shapeAperture } from './render/pipeline';
 import { camera, fitShadow, initStage, isWebGPU, lightSubject, renderer, scene, setKeyTransmission, setStudio, stageLit } from './render/stage';
-import { rehearse } from './render/rehearse';
+import { offstage, rehearse } from './render/rehearse';
 import { cutout, sheet } from './render/cutout';
 import { pulseAt } from './motion/bell';
 import { survey } from './render/survey';
 import { etch } from './ui/etch';
-import { SURFACES } from './render/ground';
+import { layBed, plotOf } from './render/plot';
+import { understudy, type Ready, type Understudy } from './render/understudy';
+import { whole } from './slices';
 import { LAND_TURN } from './render/terrain';
-import { enterLand, holdCard, land, LAND_VIEW, layMoss, leaveLand, refreshLand, setMossShare, updateLand } from './render/landStage';
-import { colonyStage, gardenStage } from './flora/garden';
+import { enterLand, holdCard, land, LAND_VIEW, leaveLand, refreshLand, setMossShare, updateLand } from './render/landStage';
+import { gardenStage } from './flora/garden';
+import { acts } from './ui/tries';
+import { cover } from './ui/cover';
 import { initUi, setSpecimen, showLens, showReticle, type Specimen } from './ui/ui';
 import { underLens, underScope } from './ui/observation';
 import { composePlate } from './ui/plate';
@@ -50,7 +54,10 @@ const QUALITY: Record<Tier, { taps: number; blur: number; shadow: number; densit
   low: { taps: 20, blur: 20, shadow: 512, density: 0.42, motes: 220, ratio: 1.15 },
 };
 
-let micro: ReturnType<typeof microscope> | null = null;
+/** The microscope comes in a file of its own: a page that opens on an animal does not wait for it. */
+let scope: typeof import('./micro/scope') | undefined, wanted: Genome;
+const unpack = () => import('./micro/scope').then((m) => (scope = m));
+let micro: import('./micro/scope').Microscope | null = null;
 let current: Genome;
 let specimen: Specimen;
 /** How far the focus trails behind the travel of the lens, and the zoom it was last read at. */
@@ -65,6 +72,8 @@ let lift = 0;
 let soil: number | null = null;
 const anchor = new Vector2();
 const tapCrop = new Vector2();
+/** How far the hand has carried the picture, in windows, as it would be at the opening frame; and how far it may. */
+const carried = new Vector2(), leash = new Vector2(), middleOfRoom = new Vector2();
 const tapOffset = new Vector2();
 let tapZoom = 1;
 const feature = new Vector3();
@@ -86,6 +95,7 @@ const restPose = new Quaternion();
 const moteVelocity = new Vector3();
 const motePrevious = new Vector3();
 let wantStill = false;
+const lot = lots();
 /** Species seen, most recent last: the cross button pairs the current one with the one before. */
 const seen: number[] = [];
 
@@ -135,7 +145,13 @@ function light() {
 /** The visitor's tank may have changed on another page. */
 window.addEventListener('pageshow', event => { if (event.persisted && specimen) setSpecimen({ ...specimen, tank: berth(current) }); });
 
-function show(genome: Genome, record = true) {
+/** Puts a creature on the screen: one that was made ready behind the last, or built here and now. */
+function show(genome: Genome, record = true, ready?: Ready) {
+  wanted = genome;
+  if (genome.habitat.kind === 'micro' && !scope && !ready) {
+    void unpack().then(() => { if (wanted === genome) show(genome, record); });
+    return;
+  }
   if (creature) {
     scene.remove(creature.group);
     // Keep shared shader pipelines alive until the next subject has drawn.
@@ -152,11 +168,12 @@ function show(genome: Genome, record = true) {
   controls.enabled = !microscopic;
   document.body.classList.toggle('sem', microscopic);
   if (microscopic) {
-    micro = microscope(genome);
+    micro = ready?.micro ?? scope!.microscope(genome);
+    micro.wake();
     specimen = { ...specimenLabel(genome, micro.plan), ...underScope(micro),
       seeds: genome.seeds, habitat: 'micro', id: category(genome), tank: null };
   } else {
-    showMacro(genome);
+    showMacro(genome, ready);
   }
   setSpecimen(specimen);
   // The name is up: frame the subject in the room they leave.
@@ -167,12 +184,51 @@ function show(genome: Genome, record = true) {
     if (genome.seeds.length === 1 && seen[seen.length - 1] !== genome.seeds[0]) seen.push(genome.seeds[0]);
   }
   pacer?.grace();
+  // The page that tells how a creature is made asks for its next frame at once.
+  if (running && !cutout) void make();
 }
 
-function showMacro(genome: Genome) {
+/** Who is made ready behind the creature on the screen, and whether somebody is waiting for it. */
+let next: Understudy | null = null, awaited = false;
+const company = {
+  onLand,
+  density: () => quality().density,
+  microscope: async () => (scope ?? await unpack()).raiseMicroscope,
+  calm: () => orbit.idle > .6,
+  stumbled: () => pacer.grace(200),
+};
+/**
+ * Another creature. The one on the screen lives on until it is ready, then they change places. The page hears of it
+ * by two events of the window: `coming`, at once and then with the share that is done (0 to 1), and `arrived`.
+ */
+async function change(genome: Genome, record = true) {
+  if (!running || cutout) return show(genome, record);
+  if (!next || toHash(next.genome) !== toHash(genome)) {
+    next?.leave();
+    next = understudy(genome, company);
+  }
+  const mine = next, tell = (share: number) => dispatchEvent(new CustomEvent('coming', { detail: share }));
+  awaited = true;
+  tell(0);
+  mine.hurry((share) => { if (mine === next) tell(share); });
+  // One that cannot be made ready is built here and now, as the first one was.
+  const ready = await mine.ready.catch((error) => { if (mine === next) console.warn('Not made ready', error); return undefined; });
+  // Somebody else was asked for meanwhile, and will come instead.
+  if (mine !== next) return;
+  next = null;
+  awaited = false;
+  show(genome, record, ready);
+  await making;
+  if (awaited) return;
+  dispatchEvent(new Event('arrived'));
+}
+const surprise = () => { if (!awaited) void change(lot.next(specimen.id)); };
+function showMacro(genome: Genome, ready?: Ready) {
+  if (ready?.worn) dress(ready.worn);
+  creature = ready?.creature ?? buildCreature(genome);
   // The touch was given to the one before: this one has not been frightened by anybody.
   sway.tap.value.set(99, 0, 99, 0);
-  creature = buildCreature(genome);
+  creature.wake?.();
   pupil = new Pupil();
   sway.foldedIris.value = creature.family === 'umbra' ? 1 : 0;
   behaviour = new Behaviour(genome, creature.waves, creature);
@@ -200,6 +256,7 @@ function showMacro(genome: Genome) {
   moteField.setCount(q.motes * (0.4 + genome.habitat.murk * 0.6));
   post.focusPoint.value.set(0.5, 0.5);
   crop.set(0, 0);
+  carried.set(0, 0);
   anchor.set(0, 0);
   tracked = undefined;
   lift = 0;
@@ -209,13 +266,13 @@ function showMacro(genome: Genome) {
   zoom = focusZoom = 1;
   trail = 0;
   placeCamera();
-  stageHabitat(genome);
+  stageHabitat(genome, ready);
   specimen = { ...specimenLabel(genome, creature.plan, creature.family), ...underLens(creature),
     seeds: genome.seeds, habitat: genome.habitat.kind, id: category(genome), tank: berth(genome) };
 }
 
 /** Water or land for this creature: on land it stands upright on the ground, a little turned to the lens. */
-function stageHabitat(genome: Genome) {
+function stageHabitat(genome: Genome, ready?: Ready) {
   if (!creature || !behaviour) return;
   const shadow = quality().shadow;
   if (!onLand(genome)) {
@@ -228,37 +285,19 @@ function stageHabitat(genome: Genome) {
   }
   behaviour.quaternion.setFromAxisAngle(new Vector3(0, 1, 0), LAND_TURN);
   restPose.copy(behaviour.quaternion);
-  let lowest = Infinity;
-  for (const p of creature.outline) lowest = Math.min(lowest, p.y);
-  soil = lowest;
-  const named = (SURFACES as readonly string[]).indexOf(query.get('suolo') ?? '');
-  // A garden chooses its ground and light by family (flora/garden.ts gardenStage), a Sporifera its hour and weather.
-  const colony = creature.plan === 'sporangia' ? colonyStage(genome) : null;
-  const garden = creature.plan === 'flora' ? gardenStage : null;
-  if (garden?.surface === 'crust') {
+  const plot = ready?.plot ?? plotOf(creature, genome);
+  soil = plot.lowest;
+  if (creature.plan === 'flora' && gardenStage.surface === 'crust') {
     lift = innerWidth < innerHeight ? 0.33 * innerWidth / innerHeight : 0.3;
     anchor.x = -0.02;
   }
-  const own = garden ? (SURFACES as readonly string[]).indexOf(garden.surface) : -1;
-  const moss = (SURFACES as readonly string[]).indexOf('moss');
-  const surfaceUnit = named >= 0 ? (named + 0.5) / SURFACES.length : own >= 0 ? (own + 0.5) / SURFACES.length : (moss + 0.5) / SURFACES.length;
-  // Animals stand in the one moss of the land (render/moss.ts); the bed under it keeps a trace of its relief.
-  enterLand(creature.palette, creature.reach, lowest, surfaceUnit, genome.seeds[0], shadow, garden?.rig ?? colony?.rig, garden ? {
-    view: garden.view, backdrop: garden.backdrop, relief: garden.relief, detail: garden.detail,
-    sink: garden.sink, surface: named >= 0 ? undefined : garden.surface,
-    light: garden.light, soil: garden.soil, foliage: garden.foliage,
-  } : { ...colony, relief: 0.05, detail: 0.05, sink: creature.reach * 0.004 });
-  if (!garden) {
-    let foot = 0;
-    for (const p of creature.outline) if (p.y < lowest + creature.reach * 0.06) foot = Math.max(foot, Math.hypot(p.x, p.z));
-    layMoss(genome.seeds[0], creature.reach, Math.max(foot, creature.reach * 0.1), lowest);
-  }
+  enterLand(creature.palette, plot, ready?.bed ?? whole(layBed(plot)), shadow);
   // Air, not water: a few specks of dust and pollen, hardly moving.
   moteField.setCount(6 + 30 * genome.habitat.air);
   moteField.uniforms.level.value = 0.25;
   controls.maxPolarAngle = Math.PI / 2 - 0.08;
   // A garden may ask for its own camera height (the desert maw is shot from the ground).
-  const view = garden?.view ?? colony?.view ?? LAND_VIEW;
+  const view = plot.view ?? LAND_VIEW;
   camera.position.copy(controls.target).add(view);
   // Each land subject is framed afresh: a zoom the last one's nearest distance clamped (a small desert
   // plant) must not push the next one back until its ground ends in a disc.
@@ -378,6 +417,7 @@ function measureFraming(direction: Vector3) {
     }
   }
   home.set(place.x / innerWidth - .5, place.y / innerHeight - .5);
+  leash.set(wide * place.scale / 2 / innerWidth, tall * place.scale / 2 / innerHeight);
   lead.most = ahead * wide * give * place.scale / 2 / innerWidth;
   stand.set(home.x - lead.most * lead.now, home.y);
   if (lift) anchor.y = -lift * place.scale / Math.min(most, .89 * innerWidth / wide);
@@ -603,6 +643,16 @@ function step(frameDt: number) {
         post.focusPoint.value.copy(tapOffset).add(tapCrop).multiplyScalar(ratio).sub(crop).addScalar(.5);
       }
     } else crop.copy(anchor).multiplyScalar(shift).sub(stand);
+    if (carried.lengthSq() > 0) {
+      const x = carried.x / zoom, y = carried.y / zoom, led = MathUtils.smoothstep(Math.hypot(x, y), .12, .34);
+      crop.x -= x;
+      crop.y -= y;
+      post.focusPoint.value.x += x;
+      post.focusPoint.value.y += y;
+      // Led away from the eye, the focus reads what stands where the picture is looked at.
+      post.focusPoint.value.lerp(middleOfRoom.copy(home).addScalar(.5), led);
+      post.trackedMix.value *= 1 - led;
+    }
     // A plate has no controls round it: its subject stands in the middle.
     if (wantStill) { crop.add(home); post.focusPoint.value.sub(home); }
     if (crop.lengthSq() > 0 || camera.view?.enabled) {
@@ -627,9 +677,14 @@ function step(frameDt: number) {
   renderFrame(frameDt);
 }
 
+/** The next creature is rehearsed out of sight: its shaders are built aside, the last picture stands and the page stays alive. */
+let making: Promise<void> | null = null, running = false;
+const make = () => (making ??= offstage(() => step(0)).finally(() => { making = null; pacer.grace(); }));
+
 function frame(now: number) {
   requestAnimationFrame(frame);
-  if (resting) return;
+  if (cover.on) pacer.grace();
+  if (resting || making || cover.on) return;
   const dt = pacer.tick(now);
   step(dt);
   if (retired) {
@@ -680,7 +735,30 @@ async function sketch() {
   draw(etch({ depth, w, h, span: land.active ? [at - reach, at + reach] : undefined }));
 }
 
+/** Two fingers carry the picture; with a mouse the second button does, or the first with shift. */
+function carry(canvas: HTMLElement) {
+  const hands = new Map<number, [number, number]>();
+  const middle = () => { const all = [...hands.values()]; return [0, 1].map((i) => all.reduce((sum, h) => sum + h[i], 0) / all.length); };
+  canvas.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'mouse' || e.button === 2 || (!e.button && e.shiftKey)) hands.set(e.pointerId, [e.clientX, e.clientY]);
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (!hands.has(e.pointerId)) return;
+    const [x, y] = middle();
+    hands.set(e.pointerId, [e.clientX, e.clientY]);
+    if (!creature || (hands.size !== 2 && e.pointerType !== 'mouse')) return;
+    const now = middle(), free = .1 * zoom;
+    // Never further than where something of the animal is still in the window.
+    carried.x = MathUtils.clamp(carried.x + (now[0] - x) / innerWidth * zoom, -leash.x - free, leash.x + free);
+    carried.y = MathUtils.clamp(carried.y + (now[1] - y) / innerHeight * zoom, -leash.y - free, leash.y + free);
+  });
+  for (const end of ['pointerup', 'pointercancel']) window.addEventListener(end, (e) => hands.delete((e as PointerEvent).pointerId));
+}
+
 export async function start() {
+  const opening = fromHash(location.hash) ?? lot.next();
+  // Asked for while the graphics card wakes up.
+  const unpacked = opening.habitat.kind === 'micro' && unpack();
   await initStage(document.getElementById('stage')!);
   document.getElementById('stage')!.addEventListener('pointermove', (e) => notice(e.clientX, e.clientY));
   built('renderer');
@@ -691,6 +769,8 @@ export async function start() {
   controls.rotateSpeed = 0.6;
   controls.zoomSpeed = 0.42;
   controls.autoRotate = true;
+  controls.touches.TWO = TOUCH.DOLLY_PAN;
+  carry(renderer.domElement);
   controls.addEventListener('start', () => ((orbit.idle = -1e9), (orbit.speed = 0)));
   controls.addEventListener('end', () => (orbit.idle = 0));
 
@@ -722,25 +802,28 @@ export async function start() {
     if (drawn && creature) follow(drawn, stand, drawn.reach / frameReach);
   });
 
-  const lot = lots();
   initUi({
-    newSpecies: () => show(lot.next(specimen.id)),
+    newSpecies: surprise,
     go: ({ id, tank }) => {
       if (tank) visit(tankURL(), tank.scape as Place, tank.alien);
-      else show(lot.of(id));
+      else void change(lot.of(id));
     },
     backdrop: (id) => {
       water = id in waters ? id as keyof typeof waters : '';
       light();
     },
+    home: left(),
+    back: () => comeBack(left()!),
     stock: () => {
+      const home = left();
+      if (home) return comeBack(home, current);
       const url = tankURL(current);
       saveTank(url);
       travel(url);
     },
     cross: () => {
       // With the species seen before this one; a stranger if there is none.
-      show(crossing(current.seeds[0], seen, micro ? 'micro' : 'both'));
+      void change(crossing(current.seeds[0], seen, micro ? 'micro' : 'both'));
     },
     lensChanged: () => {
       applyLens(camera, post.subjectDistance.value, frameHeight());
@@ -755,23 +838,28 @@ export async function start() {
   }, { own: '', ...Object.fromEntries(Object.entries(waters).map(([id, w]) => [id, '#' + w.backdrop.getHexString()])) });
   window.addEventListener('hashchange', () => {
     const genome = fromHash(location.hash);
-    if (genome && toHash(genome) !== toHash(current)) show(genome);
+    if (genome && toHash(genome) !== toHash(current)) void change(genome);
   });
 
+  teach();
   built('habitat');
-  show(fromHash(location.hash) ?? lot.next());
+  await unpacked;
+  show(opening);
   built('bodies');
   if (debug || fpsOnly) debugBox.hidden = false;
   if (debug) void import('./ui/debug').then((m) => m.initDebug());
   built('camera');
   const picture = rehearse(() => step(0), prepared);
   // Nothing under the microscope has a depth to draw from, and it is ready in half a second.
-  if (creature) void sketch().catch(() => {});
+  // Behind the splash nobody sees the drawing, and it takes time from the animal.
+  if (creature && !cutout && !document.documentElement.classList.contains('splash')) void sketch().catch(() => {});
   await Promise.all([stageLit(), picture]);
   pacer.grace();
+  running = true;
   frame(performance.now());
   document.getElementById('stage')!.classList.add('live');
   reveal();
+  if (!scope && !cutout) setTimeout(unpack, 2000);
 
   // What `npm run bench` reads.
   (window as unknown as { __ignota: unknown }).__ignota = {
@@ -809,14 +897,64 @@ export async function start() {
       }
       return { left, top, right, bottom, points: seen };
     },
-    /** Any genome, for the page that shows how it is made. */
-    show: (g: Genome) => show(g, false),
+    /** Any genome, for the page that shows how it is made. Resolves when it is on the screen. */
+    show: (g: Genome) => change(g, false),
     genome: () => structuredClone(current),
     creature: () => creature,
     story: cutout ? await presenter() : undefined,
     /** The scene and camera, for inspection by tools. */
     scene: () => micro?.scene ?? scene,
     camera: () => micro?.camera ?? camera,
+  };
+}
+
+/** Goes round the animal, and over it. */
+function turnBy(x: number, y: number) {
+  const from = camera.position.clone().sub(controls.target), polar = new Spherical().setFromVector3(from);
+  polar.theta -= x;
+  polar.phi = MathUtils.clamp(polar.phi - y, .35, Math.min(2.6, controls.maxPolarAngle));
+  camera.position.setFromSpherical(polar).add(controls.target);
+  orbit.idle = 0;
+  orbit.speed = 0;
+}
+
+/** What the tips of the guide do that no button does (ui/tries.ts). */
+function teach() {
+  const glide = (seconds: number, move: (share: number, before: number) => void) => {
+    const start = performance.now();
+    let before = 0;
+    requestAnimationFrame(function go(now) {
+      const t = Math.min(1, Math.max(0, (now - start) / 1000 / seconds)), share = t * t * (3 - 2 * t);
+      move(share, before);
+      before = share;
+      if (t < 1) requestAnimationFrame(go);
+    });
+  };
+  const onScreen = (p: Vector3) => {
+    const q = p.clone().applyQuaternion(creature!.group.quaternion).add(creature!.group.position).project(camera);
+    return { x: (q.x + 1) / 2 * innerWidth, y: (1 - q.y) / 2 * innerHeight };
+  };
+  acts.turn = () => glide(3.4, (share, before) => turnBy((share - before) * Math.PI * 2, 0));
+  acts.near = () => { const from = zoom; glide(2.2, (share) => { zoom = from * (.3 / from) ** share; placeCamera(); }); };
+  acts.carry = () => { const x = carried.x, y = carried.y; glide(3, (share) => { carried.x = x + .2 * Math.sin(share * Math.PI * 2); carried.y = y + .05 * Math.sin(share * Math.PI * 4); placeCamera(); }); };
+  acts.touch = () => {
+    if (!creature) return;
+    const { x, y } = onScreen(creature.landmarks?.[0] ?? new Vector3());
+    tap(x, y);
+  };
+  // All the way open, long enough to see the background melt, and back as it was.
+  acts.widest = () => {
+    const dial = document.querySelector<HTMLInputElement>('#stop');
+    if (!dial) return;
+    const was = dial.valueAsNumber, set = (v: number) => { dial.value = String(v); dial.dispatchEvent(new Event('input')); };
+    glide(1.1, (share) => set(was + (Number(dial.min) - was) * share));
+    setTimeout(() => glide(1.1, (share) => set(Number(dial.min) + (was - Number(dial.min)) * share)), 3200);
+  };
+  acts.subject = () => (creature ? onScreen(new Vector3()) : null);
+  acts.coat = () => {
+    if (!creature) return null;
+    const { skin, mark, tip, inner } = creature.palette;
+    return { skin: '#' + skin.getHexString(), mark: '#' + mark.getHexString(), tip: '#' + tip.getHexString(), inner: '#' + inner.getHexString(), seed: current.seeds[0] };
   };
 }
 
@@ -863,14 +1001,7 @@ async function presenter() {
       const { x, y } = bell.beat;
       return { closed: y * pulseAt(x - Math.floor(x), bell.gait.close, bell.gait.open), speed: bell.speed / creature!.size, pulses: bell.pulses };
     },
-    turn(x: number, y: number) {
-      const from = camera.position.clone().sub(controls.target), polar = new Spherical().setFromVector3(from);
-      polar.theta -= x;
-      polar.phi = MathUtils.clamp(polar.phi - y, .35, Math.min(2.6, controls.maxPolarAngle));
-      camera.position.setFromSpherical(polar).add(controls.target);
-      orbit.idle = 0;
-      orbit.speed = 0;
-    },
+    turn: turnBy,
     poke: (x: number, y: number) => touchAt(x, y),
     glance: (x: number, y: number) => notice(x, y),
     stop(f: number) {

@@ -1,9 +1,14 @@
 # Vita Ignota
 
+[![An orange creature with a coiled tail over the words Vita Ignota](public/share.jpg)](https://enuzzo.github.io/ignota/)
+
 *Unknown life.* A real-time generator of impossible creatures, photographed like macro
 subjects: sharp where the lens is focused, melting into bokeh everywhere else.
 
 Live: https://enuzzo.github.io/ignota/
+
+[How a creature is made](https://enuzzo.github.io/ignota/how/): from a number to a living shell, how the fish swim and
+who decides in a school. The guide in the top bar shows everything one can do, and does it.
 
 [Aquarium](https://enuzzo.github.io/ignota/?aquarium&gallery) |
 [Orbit](https://enuzzo.github.io/ignota/?aquarium&scape=ryuboku&view=orbit&bg=midnight) |
@@ -24,14 +29,11 @@ movement), so the same seed always gives the same animal, and every animal has a
 
 ## Field guide
 
-Choosing a habitat from the icon strip or the lens sheet draws
-a specimen immediately and sets the filter for future draws. Choose
-`aquatica`, `terrestris`, `microscopica`, `utraque` (land and water) or
-`omnis` (all three). A shared seed opens directly whatever the selector says.
-The URL uses `?biome=aquatic|terrestrial|micro|both|all`. A local selection
-persists between visits. Hover or hold an icon for its label. Use the branch
-icon to limit the next draws to one family. Choose **All families** to clear
-that restriction. Try [Cephalopoda](https://enuzzo.github.io/ignota/?biome=aquatic&family=cephalopods#2000001685).
+The two doors at the top open every kind of creature and every tank. The drawer at the bottom holds the
+photographs of the world on screen, and **All** opens them together. The big button draws another creature
+from the same world, and the address keeps that world in `?biome=aquatic|terrestrial|micro|both|all` and
+`&family=`. A shared seed opens directly whatever the address says about the rest.
+Try [Cephalopoda](https://enuzzo.github.io/ignota/?biome=aquatic&family=cephalopods#2000001685).
 Check format compatibility with `node tools/biomes.mjs`.
 
 The epithet describes anatomy, proportions or markings. For example,

@@ -170,7 +170,7 @@ function settle(n: number, from?: DOMRect) {
   if (place?.id === 'number' || place?.id === 'light') bring(place);
 }
 $('#chance').onclick = () => { const n = 1000000 + Math.floor(Math.random() * 9000000); wheel.spin(); setTimeout(() => { wheel.land(n); settle(n, $('#chance').getBoundingClientRect()); }, still ? 0 : 420); };
-addEventListener('hashchange', () => { const n = read(); if (n && n !== seed) { wheel.show(n); settle(n); } });
+addEventListener('hashchange', () => { arrive(); const n = read(); if (n && n !== seed) { wheel.show(n); settle(n); } });
 $<HTMLAnchorElement>('#meet').href = `${home}#${seed}`;
 
 // ----- two: the birth of a shell --------------------------------------------------------------
@@ -191,6 +191,8 @@ function birth() {
   if (small.matches) {
     // On a narrow page the dials need the lower half: the shell goes up as they come in.
     const t = smooth(1, 0, $('#dials').getBoundingClientRect().top / innerHeight);
+    // The title waits until the shell has left it the room.
+    for (const el of document.querySelectorAll<HTMLElement>('#dials :is(h2, .lead)')) el.style.opacity = String(smooth(0.72, 0.98, t));
     shift.style.setProperty('--y', mix(13, -2, t) + 'svh');
     shift.style.setProperty('--k', String(mix(1, 0.84, t)));
   }
@@ -278,6 +280,8 @@ function glide() {
   turning = true;
   if (far > 0 || performance.now() - touchedAt < 160) { requestAnimationFrame(glide); return; }
   gliding = turning = false;
+  // The visitor may have gone on while the rings were turning.
+  look();
   if (place?.id !== 'shell' || !live) return;
   live.grow(SHELL, dialled());
   shown = `shell ${SHELL} ${Object.values(dialled() ?? {}).join()}`;
@@ -424,15 +428,29 @@ function reveal() {
   if (lit !== p > 0.45) { lit = p > 0.45; stamp(); }
 }
 
+/** A link may name a chapter (ui/guide.ts). */
+function arrive() {
+  const at = /^#([a-z]+)$/.exec(location.hash)?.[1], el = at && document.getElementById(at);
+  if (el) scrollTo(0, topOf(el));
+}
+arrive();
+
 // ----- the engine arrives -------------------------------------------------------------------------
 wheel.spin();
 const pass = ['webgl', 'tier'].filter((k) => query.has(k)).map((k) => `&${k}=${encodeURIComponent(query.get(k)!)}`).join('');
 frame.src = `${home}?cutout${pass}#${seed}`;
+let asked = 0;
 const wait = () => {
   const story = (frame.contentWindow as unknown as { __ignota?: { story?: Story } } | null)?.__ignota?.story;
-  if (!story) { setTimeout(wait, 60); return; }
+  if (!story) {
+    // No engine, or a very slow one: the wheels stop and can be turned, and the animal may still come.
+    const lost = frame.contentDocument?.querySelector('#genesis.failed, body[data-error]');
+    if (++asked === 400 || (lost && asked < 400)) { asked = 400; wheel.land(seed); }
+    if (!lost) setTimeout(wait, asked < 400 ? 60 : 500);
+    return;
+  }
   live = story;
-  wheel.land(seed);
+  if (asked < 400) wheel.land(seed);
   look();
   if (!place) { stand(places[0]); }
 };

@@ -71,8 +71,8 @@ export function visit(from: URL, layout: Place, alien: boolean) {
 
 // Aquarium links carry the whole population. A link opened for viewing
 // only becomes this browser's tank when the owner makes an edit.
-export function tankURL(add?: Genome) {
-  const url = new URL(location.href);
+export function tankURL(add?: Genome, from = new URL(location.href)) {
+  const url = new URL(from);
   url.searchParams.set('aquarium', '');
   if (!fields.some((f) => url.searchParams.has(f))) {
     const saved = stored();
@@ -113,6 +113,34 @@ export function saveTank(url: URL) {
   }
 }
 
+const LEFT = 'ignota.left';
+/** Off to see an animal by itself. The tank it was met in stays at hand, and takes in whoever is found on the way. */
+export function leave(tank: URL, genome: Genome) {
+  try { sessionStorage.setItem(LEFT, tank.href); } catch { /* No way back but the browser's own. */ }
+  travel(specimenURL(genome));
+}
+/** The tank this window came from. */
+export function left() {
+  try { return new URL(sessionStorage.getItem(LEFT) ?? ''); } catch { return undefined; }
+}
+const GUEST = 'ignota.guest';
+/** Back to that tank, with this animal or without. */
+export function comeBack(tank: URL, guest?: Genome) {
+  const url = guest ? tankURL(guest, tank) : tank;
+  if (guest) {
+    saveTank(url);
+    try { sessionStorage.setItem(GUEST, toHash(guest)); } catch { /* It is in the tank all the same. */ }
+  }
+  travel(url);
+}
+/** In a tank again: the animal that has just come with the visitor, if one has. */
+export function homecoming() {
+  try {
+    const guest = sessionStorage.getItem(GUEST);
+    for (const key of [LEFT, GUEST]) sessionStorage.removeItem(key);
+    return guest;
+  } catch { return null; }
+}
 export function specimenURL(genome?: Genome) {
   const url = new URL(location.href);
   url.searchParams.delete('aquarium');
@@ -123,7 +151,7 @@ export function specimenURL(genome?: Genome) {
 
 /** Whether the visitor's tank can take this animal: no when it lives elsewhere or is there already. */
 export function berth(g: Genome) {
-  const animals = g.habitat.kind === 'aquatic' ? readStock(tankURL().searchParams) : [g];
+  const animals = g.habitat.kind === 'aquatic' ? readStock((left() ?? tankURL()).searchParams) : [g];
   if (animals.some((a) => toHash(g) === toHash(a))) return null;
   return animals.length < slots ? 'open' : 'full';
 }

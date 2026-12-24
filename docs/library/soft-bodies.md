@@ -27,6 +27,10 @@ Marks: [V] the source was opened and asked for the number, [S] abstract or searc
 | What pushes | both strokes: the wing bends against its way and turns over at each reversal | Szymik and Satterlie 2011, Borrell et al. 2005 [S] |
 | What one sees in it | clear body, orange-gold organs in the middle, the rear clear with some red; two feelers; three pairs of red buccal cones, folded away | Walla Walla University, invertebrates of the Salish Sea, Clione limacina [V] |
 | How it hangs | head up, kept so by its statocysts and tail | Wikipedia, Clione limacina [V], same page above [V] |
+| How a swimming bell of a siphonophore hangs | jelly round a muscular sac with one opening; it abuts the stem where its canal passes; the prayid kind is smooth and rounded with much jelly | Naturalis, Zooplankton of the South Atlantic, Siphonophora [V] |
+| A feeding polyp | a stalk (peduncle), a swollen base, a middle, a mouth that opens like a trumpet; its tentacle is attached at its base | Nanomia: PMC5032985, PMC6064665 [S]; Naturalis, as above [V] |
+| Where the bodies of a colony come from | they bud from the stem at growth zones: the youngest are nearest to it, the oldest furthest | same [S] |
+| Leaves over them (bracts) | leaf-like to helmet-shaped, one group of bodies under each cluster | Naturalis, as above [V] |
 
 No measured lag of trailing tentacles was found for Chrysaora or Cyanea.
 
@@ -39,6 +43,9 @@ No measured lag of trailing tentacles was found for Chrysaora or Cyanea.
 | An anemone pulls its disc down and closes the top of the column over it | `motion/den.ts`, `polypPoint`: closes in 0.45 to 0.8 s, opens over 5 to 8 s | twenty times faster to open [E] |
 | Nectophores fire in turn, or together in fright | `motion/organ.ts`: the turn is written in `flex.w` | slowed for the eye [E] |
 | Bells packed on a stem are flat where they touch | `plans/colonies.ts`, `bells()` | |
+| Each bell is fed through the stem, and no two are alike | `bells()`: a stalk born from the stem runs through the jelly to the top of the sac; each bulges to a side of its own, its mouth is cut aslant | the stalk is thicker, to be seen on a phone [E] |
+| Bodies bud from the stem, small and shut near the bells, open and coloured further on | `garlands()`, `FLASK`: one outline from the foot to the lip and back into the pouch, between shut and open | about one in fifteen is a stump [E] |
+| An organ grows out of the skin it stands on | `plans/kit.ts`, `Place`, `born`, `grafted`: its first rings lie on the drawn skin of the host, leave along it and arrive along the neck; they take the host's pigment and movement and lose them on the way up | |
 | Rhopalia, gastric filaments, two frills an arm | `plans/medusae.ts`, `moon()` | sense organs are drawn larger |
 | A sea angel sculls: up and down, the back edge late, so the blade turns over and the tip writes an eight | `motion/wings.ts`, `wingPoint`; skin turned with it in `tissue.ts` and in the tanks' `flesh.ts` | about 0.4 to 0.8 beats a second cruising, up to 1.5 in haste [E] |
 | No wing can enter the trunk | each point keeps its distance from a straight hinge along the flank and never swings past 58 degrees | |

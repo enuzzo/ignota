@@ -2,12 +2,15 @@ import './doors.css';
 import { drawer } from './drawer';
 import { glyph, type Icon } from './icons';
 import { linesOf, sketch } from './lines';
+import { sheetBefore } from './tongue';
+import { pending, type Around } from './tries';
 import { items, met, tr, worlds, type Item, type World } from './worlds';
 
 /**
  * The way around, at the top of every screen: a door to the creatures and one to the tanks. Each opens on four cards: a
  * surprise, or one of its three kinds, drawn with the lines of the loader as a group, so that nobody takes it for one
- * animal. A card goes somewhere at once; the photographs of that kind then wait in the drawer below.
+ * animal. A card goes somewhere at once; the photographs of that kind then wait in the drawer below. The third door is
+ * the guide (guide.ts), which also greets whoever comes for the first time.
  */
 const sides: Record<string, { name: string; icon: Icon; kinds: World[] }> = {
   creatures: { name: tr('Creatures', 'Creature'), icon: 'jelly', kinds: ['aquatic', 'terrestrial', 'micro'] },
@@ -89,7 +92,36 @@ export function doors(go: (item: Item) => void, opening: () => void = () => {}) 
     bar.append(b);
     buttons.set(id, b);
   }
+  const around: Around = { here: () => here, go, draw };
+  const ask = document.createElement('button');
+  ask.className = 'door ask';
+  ask.innerHTML = `<i>${glyph('help')}</i><span>${tr('Guide', 'Guida')}</span>`;
+  ask.setAttribute('aria-label', tr('Guide', 'Guida'));
+  ask.onclick = () => {
+    if (!ask.matches(':focus-visible')) ask.blur();
+    open('');
+    opening();
+    void import('./guide').then((m) => m.guide(around));
+  };
+  bar.append(ask);
   document.body.append(bar, menu, shade);
+  // Once the picture is up: what a tip asked for on the page before, or a welcome. A robot needs none, unless it asks.
+  const query = new URLSearchParams(location.search);
+  let looked = 0;
+  // Not in the frame of the story, where the animal stands alone.
+  if (!document.documentElement.classList.contains('cutout')) (function arrived() {
+    const loader = document.getElementById('genesis');
+    // An old link may name a family that is no longer on any shelf: it has a picture and no place.
+    if ((loader && !loader.matches('.ready, .failed')) || (!here && ++looked < 20)) return void setTimeout(arrived, 120);
+    if (!here) return;
+    if (pending(around) || loader?.matches('.failed')) return;
+    const back = sheetBefore();
+    if (back) return void import('./guide').then((m) => (back === 'welcome' ? m.welcome(around) : m.guide(around, back)));
+    // Whoever opens it from the home screen has been here before.
+    let known = navigator.webdriver || matchMedia('(display-mode: standalone)').matches || !!(navigator as { standalone?: boolean }).standalone;
+    try { known ||= !!localStorage.getItem('ignota.welcomed'); } catch { /* Not known, then. */ }
+    if (query.has('welcome') || !known) void import('./guide').then((m) => m.welcome(around));
+  })();
   shade.onclick = () => open('');
   window.addEventListener('resize', () => shown && etch(0));
   window.addEventListener('keydown', (e) => {
