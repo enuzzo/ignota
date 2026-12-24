@@ -68,6 +68,8 @@ let bad = 0;
 try {
   const page = await vite.ssrLoadModule('/src/main.ts'), { fromSeed } = await vite.ssrLoadModule('/src/genome/genome.ts'), { Vector3 } = await vite.ssrLoadModule('three/webgpu');
   const controls = page.make(element()), v = new Vector3();
+  // What stands in the way goes down (terra/lane.ts); older versions of the page raise the lens instead.
+  const { downOf } = ref ? {} : await vite.ssrLoadModule('/src/flora/terra/lane.ts');
   const frame = () => { clock += 1000 / 60; page.step(1 / 60); };
   const settle = (n) => { for (let i = 0; i < n; i++) frame(); };
   const shift = () => page.camera.view?.enabled ? page.camera.view.offsetX : 0;
@@ -76,7 +78,7 @@ try {
 
   /** Share of the body, by points inside its own volume, that the things standing round it cover. */
   function covered() {
-    const { creature } = page.now(), w = creature.subject, set = creature.space.children[1], at = set.geometry.getAttribute('position'), index = set.geometry.index, n = index ? index.count : at.count;
+    const { creature } = page.now(), w = creature.subject, set = creature.space.children[1], at = set.geometry.getAttribute('position'), thing = set.geometry.getAttribute('beat'), index = set.geometry.index, n = index ? index.count : at.count;
     const eye = page.camera.position, project = [];
     page.camera.updateMatrixWorld(); creature.group.updateMatrixWorld(true);
     const m = page.camera.projectionMatrix.clone().multiply(page.camera.matrixWorldInverse), body = [];
@@ -86,7 +88,7 @@ try {
       const far = v.distanceTo(eye); v.applyMatrix4(m); body.push([v.x, v.y, far, false]);
     }
     const lo = [0, 1].map((k) => Math.min(...body.map((b) => b[k]))), hi = [0, 1].map((k) => Math.max(...body.map((b) => b[k])));
-    for (let i = 0; i < at.count; i++) { v.fromBufferAttribute(at, i).applyMatrix4(set.matrixWorld); const far = v.distanceTo(eye); v.applyMatrix4(m); project.push(v.x, v.y, v.z > 1 ? 1e9 : far); }
+    for (let i = 0; i < at.count; i++) { v.fromBufferAttribute(at, i); if (downOf) v.y -= downOf(thing.getY(i)); v.applyMatrix4(set.matrixWorld); const far = v.distanceTo(eye); v.applyMatrix4(m); project.push(v.x, v.y, v.z > 1 ? 1e9 : far); }
     for (let i = 0; i < n; i += 3) {
       const [a, b, c] = [0, 1, 2].map((k) => 3 * (index ? index.getX(i + k) : i + k)), P = project;
       if (Math.max(P[a], P[b], P[c]) < lo[0] || Math.min(P[a], P[b], P[c]) > hi[0] || Math.max(P[a + 1], P[b + 1], P[c + 1]) < lo[1] || Math.min(P[a + 1], P[b + 1], P[c + 1]) > hi[1]) continue;

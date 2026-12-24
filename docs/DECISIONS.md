@@ -1358,7 +1358,7 @@ Study and sources: `docs/library/nature-photography.md`.
 - 2026-12-24: a tap holds the picture: the frame is no longer composed again while the visitor walks round, and with reduced motion never by itself.
   When the room changes (drawer, window) the held picture and its point of focus move with it. `node tools/camera-check.mjs` proves it on the CPU.
 - 2026-12-24: from the far side of a land scene the lowest height of the lens rises (0.13 to 0.51 of the distance between 75 and 110 degrees), to look over
-  what closes the scene behind the animal. Fading the furniture or stopping the hand were the alternatives; walking round is part of the pleasure.
+  what closes the scene behind the animal. Fading the furniture or stopping the hand were the alternatives; walking round is part of the pleasure. (Superseded the same day: see the lane, under "The land from every side".)
 - 2026-12-24: from behind, the focus lets go of an eye the head hides, and reads the surface that is seen.
 - 2026-12-24: the soft box mirrored in the eyes, and the dapples of shallow water, turn with the lamps (`box` in `water.ts`): they were fixed in the world.
 ## How the fish behave (2026-12-24)
@@ -1501,3 +1501,16 @@ Study and figures: `docs/library/fish-behaviour.md`.
 - 2026-12-24: the drawer shows a family as a drawing in the hand of the loader that turns from one specimen into the next, not as a photograph: people took the photograph for one
   animal, and "Surprise me" for a change inside it. Touched again, the present one gives another of its family (the die in its corner); the big button changes family and animal.
   What is stored is relief, not lines, so the body itself changes. One tile at a time, every other frame.
+
+### 2026-12-24 | The land from every side
+
+- 2026-12-24: the lens goes round a land animal at eye level. What stands between the two sinks into the floor (`terra/lane.ts`): the page works out a depth for each thing once a frame, the vertex stage subtracts it. Raising the camera instead gave a drone's view from half of all sides; cutting or fading things showed holes and doubled the transparent work.
+- 2026-12-24: the lane works in the opening picture too: a tuft of grass that stood before the tail of a crawler goes down.
+- 2026-12-24: close to a walking animal the plane of focus lies on its head, always. The autofocus read the moss beside a thin neck, and the animal went soft. Tufts and spore colonies have no eyes: they hand out their large heads (`Creature.sights`), and the lens goes to the nearest of them instead of the gap in the middle of the frame.
+- 2026-12-24: insects wear a tissue of their own (`shell`), drawn by code in `tissue.ts`: low domes in an engraved mesh, a few punctures. The photographed `skin` is a slug's, and on a leg it looked knitted.
+- 2026-12-24: the clear coat takes the normal that turned with the bones. It had the normal of the resting animal, so wet skins and shells showed white patches on flanks turned away from the sun, and gloss had been kept under 0.62 to hide it.
+- 2026-12-24: dew on a skin is a dome, flatter as it grows, dark towards the sun and bright on the far side. A clear ball on a dark joint reads as one more eye.
+- 2026-12-24: hairs of the down are two-sided strips opened across the line of sight in the vertex stage, never under a pixel and a half wide. A phone draws the picture at half its own pixels, where thinner hair was fog. What a coat gains in width it loses in number: with every hair widened, an animal seen from the opening distance bristled with specks.
+- 2026-12-24: the grain of a stone is laid from its crown down. Wrapped like a globe, every large stone wore a navel.
+- 2026-12-24: pigment meant to be seen on a pale animal in full sun is drawn nearly black: the print's shoulder eats a stop, and at half the brightness it was invisible.
+- 2026-12-24: a crawler's claw is lifted over what stands right beside its foothold (`vault` in `crawlerGait.ts`). The arc of a step is slow at its ends, and the claw went through the edge of the next slab.

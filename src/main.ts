@@ -65,8 +65,6 @@ const stand = new Vector2();
 let lift = 0;
 /** Height of the ground under a land subject, from the middle of the subject; null in the water. */
 let soil: number | null = null;
-/** The side a place on land is meant to be seen from (azimuth). */
-let front = 0;
 const anchor = new Vector2();
 const tapCrop = new Vector2();
 /** How far the hand has carried the picture, in windows, as it would be at the opening frame; and how far it may. */
@@ -266,7 +264,6 @@ function stageHabitat(genome: Genome) {
   controls.maxPolarAngle = Math.PI / 2 - 0.08;
   // A garden may ask for its own camera height (the desert maw is shot from the ground).
   const view = garden?.view ?? colony?.view ?? LAND_VIEW;
-  front = Math.atan2(view.x, view.z);
   camera.position.copy(controls.target).add(view);
   // Each land subject is framed afresh: a zoom the last one's nearest distance clamped (a small desert
   // plant) must not push the next one back until its ground ends in a disc.
@@ -502,11 +499,6 @@ function step(frameDt: number) {
   controls.autoRotateSpeed = reducedMotion.matches || manualFocus ? 0 : orbit.speed * calm * calm;
   controls.rotateSpeed = .6 * calm;
   controls.zoomSpeed = .42 * Math.max(.19, Math.min(1, zoom * 2.4));
-  if (creature && land.active && WALKS.has(creature.family ?? '')) {
-    // What closes the scene behind it stands between it and the lens from the far side: the camera climbs to look over.
-    const away = Math.abs(MathUtils.euclideanModulo(controls.getAzimuthalAngle() - front + Math.PI, 2 * Math.PI) - Math.PI);
-    controls.maxPolarAngle = MathUtils.lerp(Math.PI / 2 - .08, 1.03, MathUtils.smoothstep(away, 75 * Math.PI / 180, 110 * Math.PI / 180));
-  }
   controls.update(dt);
   if (creature && behaviour) {
     creature.work(4);
@@ -544,6 +536,7 @@ function step(frameDt: number) {
       camera.position.add(corner);
       if (creature.landmarks?.[0]) holdCard(corner.copy(creature.landmarks[0]).applyQuaternion(creature.group.quaternion).add(creature.group.position), camera.position, live.wide * .5);
     }
+    if (land.active) creature.parting?.(camera.position);
     const distance = camera.position.distanceTo(controls.target);
     zoom = (distance - lens.focal / 10) / (framingDistance(frameReach) - lens.focal / 10);
     surface.close.value = Math.min(1, Math.max(0, (.54 - zoom) / .32));
@@ -563,7 +556,7 @@ function step(frameDt: number) {
     }
     // Select the near eye or lip once per approach. Project the feature before
     // applying a film shift, so previous shifts never feed back into tracking.
-    const candidates = creature.landmarks;
+    const candidates = creature.landmarks?.length ? creature.landmarks : creature.sights;
     if (!manualFocus && candidates?.length) {
       if (!tracked || zoom >= 1) {
         let best = Infinity;
@@ -590,8 +583,12 @@ function step(frameDt: number) {
           // One that walks turns under the lens, and an eye in focus leaves its tail or its near legs soft. The
           // plane lies through the middle of the body and the whole body is held, less and less towards the eye.
           // Half its length each way: a bent body, or a spread of legs, may point anywhere.
-          post.trackedDepth.value = -middleOf(live).applyMatrix4(camera.matrixWorldInverse).z + post.focusPull.value;
-          sharp = live.wide * .5 * post.trackedMix.value;
+          // Close up it lies through the head, and holds the head. The autofocus has no part in it: beside a thin
+          // neck it reads the moss behind, and the animal goes soft.
+          const whole = post.trackedMix.value;
+          post.trackedDepth.value = MathUtils.lerp(-feature.z, -middleOf(live).applyMatrix4(camera.matrixWorldInverse).z, whole) + post.focusPull.value;
+          post.trackedMix.value = 1;
+          sharp = MathUtils.lerp(live.tall * .3, live.wide * .5, whole);
         }
         const scale = -0.5 / (feature.z * Math.tan(camera.fov * Math.PI / 360));
         anchor.set(feature.x * scale / camera.aspect, -feature.y * scale).multiplyScalar(zoom);

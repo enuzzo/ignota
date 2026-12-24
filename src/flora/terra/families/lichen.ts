@@ -2,7 +2,7 @@ import { lichenCount } from '../../../genome/landCounts';
 import { Color, Vector3 } from 'three/webgpu';
 import { oklch } from '../../../creature/palette';
 import { along } from '../../shapes';
-import { blade, clamp01, ease, lerp, log, logSkin, stone, stoneSkin, TAU, V, wob } from '../props';
+import { blade, clamp01, ease, lerp, log, rest, logSkin, stone, stoneSkin, TAU, V, wob } from '../props';
 import type { Builder } from '../specimen';
 import type { Weave } from '../weave';
 import { spore } from './plasmodium';
@@ -103,7 +103,7 @@ export const lichen: Builder = (s) => {
     draw(w, pose) {
       w.framed = habit === 'beard' ? false : false;
       w.set({ breath: 0, shy: 0, sway: 0, worn: 0, glow: 0, fuzz: 0.05, thick: 0.2 });
-      if (seat === 'branch') { w.set({ colour: s.pick('bark', [oklch(0.4, 0.03, 60), oklch(0.55, 0.015, 90), oklch(0.3, 0.04, 40)]), layer: 'bark', repeat: 0.5, grain: 1.1, gloss: 0.15 }); log(w, spine, thickB, 7, { rows: 100, radial: 40 }); }
+      if (seat === 'branch') { w.set({ colour: s.pick('bark', [oklch(0.4, 0.03, 60), oklch(0.55, 0.015, 90), oklch(0.3, 0.04, 40)]), layer: 'bark', repeat: 0.5, grain: 1.1, gloss: 0.15 }); log(w, spine, thickB, 7, { rows: 100, radial: 40 }); rest(w, spine, thickB, 5); }
       else { w.set({ colour: s.pick('rock', [oklch(0.5, 0.012, 250), oklch(0.44, 0.04, 45), oklch(0.62, 0.02, 80)]), layer: 'stone', repeat: 0.6, grain: 1, gloss: 0.15 }); stone(w, V(0, 0, 0), dome, rockSalt, 56); }
       w.framed = true;
       const leafy = habit === 'leafy' ? 3 : habit === 'discs' ? 2 : habit === 'garden' ? 2 : habit === 'goblets' ? 1 : 0;

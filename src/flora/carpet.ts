@@ -222,6 +222,7 @@ export function buildCarpet(rand: Rand, o: CarpetOptions, roots: Root[], laid?: 
     tufts.forEach((t, i) => mesh.setMatrixAt(i, m.compose(t.at, q.setFromUnitVectors(up, t.up).multiply(new Quaternion().setFromAxisAngle(up, i * 2.4)), s.setScalar(t.h))));
     mesh.computeBoundingSphere();
     mesh.userData.fullCount = tufts.length;
+    mesh.userData.rides = true;
     parts.push({ mesh, thin: true });
   }
   if (o.shoots > 0) {
@@ -548,6 +549,8 @@ function instanced3(geometry: BufferGeometry, material: InstancedMesh['material'
   mesh.frustumCulled = false;
   mesh.castShadow = false;
   mesh.receiveShadow = true;
+  // How far what it grows on has made way for the lens (terra/lane.ts); the shoots' shader reads it.
+  mesh.userData.sunk = 0;
   return mesh;
 }
 

@@ -61,6 +61,8 @@ export interface Creature {
   outline: Vector3[];
   /** Rest-space focus candidates in centred group coordinates. */
   landmarks?: Vector3[];
+  /** What a lens goes to on something without eyes, the heads of a colony, in centred group coordinates. */
+  sights?: Vector3[];
   /** An animal that walks: where it is now and how much room it takes, for framing. */
   subject?: Subject;
   palette: Palette;
@@ -79,6 +81,8 @@ export interface Creature {
   timings: Record<string, number>;
   /** Coat elements at full quality, carpet included once grown. */
   readonly instances: number;
+  /** On land: what stands between an animal and the lens at `eye` (world) makes way. */
+  parting?(eye: Vector3): void;
   /** Shows a share (0..1) of the scattered coat, keeping the fitted organs. */
   setDensity(share: number): void;
   dispose(): void;
@@ -324,6 +328,7 @@ export function buildCreature(genome: Genome): Creature {
     ribbonFins: plan.frills.some(f => f.ruling),
     pose: isUmbra ? animateUmbra(body.geometry, genome) : plan.rig ? animateJoints(plan.rig, genome, meshes, landmarks, middle) : undefined,
     landmarks,
+    sights: plan.sights?.map((p) => p.clone().sub(middle)),
     mode: plan.mode,
     bell: plan.motion?.bell,
     arms: plan.motion?.arms,
