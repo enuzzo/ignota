@@ -5,6 +5,7 @@ import { Rail } from '../bones';
 import { blade, clamp01, ease, lerp, TAU, V } from '../props';
 import { placeBody, type Builder } from '../specimen';
 import { UP, type Ink, type Weave } from '../weave';
+import { born, woven } from '../born';
 import { crawl, FEELER, GAITS, LEG_BASE, LEG_BONES, longestStep, RINGS, sharpest, type Habit, type LegPlan } from './crawlerGait';
 
 /**
@@ -34,7 +35,7 @@ export const crawler: Builder = (s) => {
   const flatten = jointed ? 0.62 : s.range('flat', 0.72, 1), legL = R * s.range('leg', 0.85, 1.7) * (kind === 'spined' ? 1.6 : 1), spread = s.range('spread', 0.55, 1);
   const H = R * flatten + legL * 0.62, feel = R * s.range('feel', 2.4, 5.2), bands = s.pick('bands', [0, 5, 9, 14]), pattern = s.pick('pattern', ['bands', 'stripe', 'plain', 'spots'] as const);
   // The body, thicker behind the head and tapering to the tail; x runs forward, the head at +len/2.
-  const girth = (t: number) => R * (0.62 + 0.45 * Math.sin(Math.PI * clamp01(0.12 + 0.76 * t))) * Math.sqrt(clamp01(t * 16 + 0.02)) * Math.sqrt(clamp01((1.004 - t) * 9));
+  const girth = (t: number) => R * (0.62 + 0.45 * Math.sin(Math.PI * clamp01(0.12 + 0.76 * t))) * Math.sqrt(clamp01(t * 16 + 0.02)) * Math.sqrt(clamp01((1.0005 - t) * 9));
   const xAt = (t: number) => len * (0.5 - t);
   const segs = pairs, pitch = 0.8 * len / pairs, hips = Array.from({ length: pairs }, (_, i) => 0.1 + 0.8 * (i + 0.5) / pairs);
   const feelBase = LEG_BASE + pairs * 2 * LEG_BONES;
@@ -128,6 +129,7 @@ export const crawler: Builder = (s) => {
       if (jointed) { ink.fuzz = 0; ink.colour.copy(dark).lerp(skin, 0.5).lerp(foot, 0.12 + 0.2 * ease(0.2, 0.9, Math.sin(v * TAU * segs))); return; }
       ink.colour.lerp(band, 0.85 * mark(v, a)).lerp(foot, 0.5 * ease(1.9, 2.8, Math.abs(a))).multiplyScalar((1 - 0.32 * ease(0.2, 0.9, Math.sin(v * TAU * segs + 1.2 + Math.PI) * 0.5 + 0.5)) * (1 - 0.12 * (0.5 - 0.5 * Math.sin(v * TAU * segs * 3))) * (1 - 0.4 * join * (1 - join) * 4 * 0.6));
     });
+    const hide = woven(w);
     const p = new Vector3(), q = new Vector3();
     // Papillae in rings: the velvet of a velvet worm. Each is a little cone of scales with a sense hair at its tip.
     if (kind === 'velvet' || kind === 'frilled') {
@@ -153,6 +155,7 @@ export const crawler: Builder = (s) => {
       const t = 0.09 + 0.84 * j / (pairs * 2), a = e * 1.22, l = R * s.range('fr', 0.9, 1.5, j); at(t, a, p); const o = V(-0.35, 0.5, e).normalize();
       w.set({ bone: on(t), colour: wart, layer: 'vein', repeat: 0.1, grain: 0.7, gloss: 0.25, fuzz: 0.3, thick: 0.005, breath: 0.8, phase: j * 0.5 });
       blade(w, [p, p.clone().addScaledVector(o, l * 0.5).add(V(0, l * (0.08 + 0.3 * pose), 0)), p.clone().addScaledVector(o, l).add(V(-l * 0.2, -l * 0.12 + l * 0.6 * pose, 0))], UP, (v) => l * 0.3 * Math.sin(Math.PI * clamp01(0.15 + 0.8 * v)) ** 0.6, { columns: 6, rows: 10, cup: () => 0.3, ruffle: 0.12, waves: 5, salt: j + e, dye: (ink, u, v) => { ink.colour.multiplyScalar(0.7 + 0.3 * v).lerp(band, 0.8 * ease(0.55, 1, Math.max(v, Math.abs(u * 2 - 1)))); } });
+      born(w, hide, { wide: 1.3, reach: l * 0.2, blush: 2 });
       w.set({ breath: 0.35, phase: 0 });
     }
     // Plates: each rides stiff on its own segment, its hind edge over the front of the next, and slides there when the body bends.
@@ -184,7 +187,8 @@ export const crawler: Builder = (s) => {
     if (kind === 'spined') for (let j = 0; j < pairs; j++) for (const e of [-1, 1]) {
       const t = hips[j]; at(t, e * 0.5, p, -R * 0.08); const o = V(-0.35 - 0.3 * pose, 1, e * 0.5).normalize(), l = R * s.range('spine', 2, 3.6, j) * (1 - 0.35 * Math.abs(j / pairs - 0.45));
       w.set({ bone: on(t), colour: wart, layer: 'wax', repeat: 0.12, grain: 0.7, gloss: 0.5, fuzz: 0, thick: 0.012 });
-      w.tube([p, p.clone().addScaledVector(o, l * 0.5), p.clone().addScaledVector(o, l).add(V(-l * 0.25, 0, 0))], (v) => R * 0.2 * (1.04 - v) * (1 + 0.75 * Math.exp(-v * 22)) * (1 + 0.025 * Math.sin(v * v * 90)), { rows: 24, radial: 8, dye: (ink, _u, v) => { ink.colour.copy(skin).lerp(wart, ease(0.02, 0.25, v)).lerp(band, ease(0.6, 1, v)).multiplyScalar(1 - 0.16 * (0.5 + 0.5 * Math.sin(v * v * 90)) * ease(0.6, 0.2, v)); ink.gloss = lerp(0.2, 0.55, ease(0.03, 0.2, v)); } });
+      w.tube([p, p.clone().addScaledVector(o, l * 0.5), p.clone().addScaledVector(o, l).add(V(-l * 0.25, 0, 0))], (v) => R * 0.2 * (1.04 - v) * (1 + 0.025 * Math.sin(v * v * 90)), { rows: 24, radial: 8, dye: (ink, _u, v) => { ink.colour.copy(skin).lerp(wart, ease(0.02, 0.25, v)).lerp(band, ease(0.6, 1, v)).multiplyScalar(1 - 0.16 * (0.5 + 0.5 * Math.sin(v * v * 90)) * ease(0.6, 0.2, v)); ink.gloss = lerp(0.2, 0.55, ease(0.03, 0.2, v)); } });
+      born(w, hide, { wide: 2, reach: R * 0.42, blush: 1.8 });
     }
     // Wool in rows of tufts, long on the back, and short over the feet, where it would drag.
     if (kind === 'woolly') for (let i = 0; i < 2600; i++) {
@@ -253,7 +257,7 @@ export const crawler: Builder = (s) => {
         continue;
       }
       w.set({ colour: skin, layer: 'velvet', repeat: 0.1, grain: 0.7, gloss: 0.25, fuzz: 0.5, thick: 0.015 });
-      w.tube([V(0, 0, 0), V(feel * 0.5, 0, 0), V(feel, 0, 0)], (t) => feelR * (1 - 0.6 * t) * (1 + 0.16 * Math.sin(t * TAU * n)) * Math.sqrt(clamp01((1.004 - t) * 40)), { rows: 84, radial: 10, dye: (ink, _u, v) => { ink.bone = base + v * (FEELER - 0.001); ink.colour.lerp(wart, 0.7 * ease(0.2, 0.8, Math.sin(v * TAU * n) * 0.5 + 0.5)).lerp(foot, ease(0.88, 0.95, v)); } });
+      w.tube([V(0, 0, 0), V(feel * 0.5, 0, 0), V(feel, 0, 0)], (t) => feelR * (1 - 0.6 * t + 0.5 * Math.exp(-(t * feel) / (feelR * 1.4))) * (1 + 0.16 * Math.sin(t * TAU * n) * ease(0, 0.12, t)) * Math.sqrt(clamp01((1.0002 - t) * 18)), { rows: 84, radial: 14, dye: (ink, _u, v) => { ink.bone = base + v * (FEELER - 0.001); ink.colour.lerp(wart, 0.7 * ease(0.2, 0.8, Math.sin(v * TAU * n) * 0.5 + 0.5)).lerp(foot, ease(0.88, 0.95, v)); } });
     }
   };
 
