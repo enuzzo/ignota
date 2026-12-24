@@ -9,7 +9,7 @@ import { oklch } from './creature/palette';
 import { travel } from './ui/travel';
 import { Quaternion, Vector2, Vector3 } from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { buildCreature, type Creature } from './creature/creature';
+import { buildCreature, type Creature, type Subject } from './creature/creature';
 import { category, crossing } from './genome/collection';
 import { fromHash, label, toHash, type Genome } from './genome/genome';
 import { Pupil } from './motion/pupil';
@@ -279,12 +279,11 @@ const STATION = new Vector3(.25, .12, 1), TOWARD_FACE = 17 * Math.PI / 180;
 const WALKS = new Set(['walker', 'slug', 'crawler']);
 const GLASS = new Set(['bell', 'veiled', 'angel', 'siphon', 'radiolarian', 'velifer']);
 
-/** An animal that walks over its ground: what framing needs to know of it now, in `group` space (creature.ts `subject`). */
-interface Walking { at: Vector3; ahead: Vector3; wide: number; tall: number }
-const walking = () => (creature as { subject?: Walking } | null)?.subject;
+/** The body of an animal that walks over its ground (creature.ts `subject`). */
+const walking = () => creature?.subject;
 const aim = new Vector3();
 /** The middle of a walking animal, in the world. */
-const middleOf = (w: Walking) => aim.copy(w.at).applyQuaternion(creature!.group.quaternion).add(creature!.group.position);
+const middleOf = (w: Subject) => aim.copy(w.at).applyQuaternion(creature!.group.quaternion).add(creature!.group.position);
 
 /** Reads the front of a new subject and walks the camera to where a photographer would kneel for it. */
 function takeStation(direction: Vector3) {
