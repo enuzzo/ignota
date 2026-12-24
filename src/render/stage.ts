@@ -1,3 +1,4 @@
+import { cutout, sheetNode } from './cutout';
 import {
   BackSide, Color, DirectionalLight, DoubleSide, HemisphereLight, Mesh, MeshBasicNodeMaterial, NeutralToneMapping, PCFShadowMap, PMREMGenerator,
   PerspectiveCamera, PlaneGeometry, Scene, SphereGeometry, SpotLight, Vector3, WebGPURenderer,
@@ -173,7 +174,7 @@ export async function initStage(container: HTMLElement) {
   // The sun's light through a moving surface (a gain of 1 out of pale water), or through leaves on land.
   (key as unknown as { colorNode: N }).colorNode = Fn(() => caustics().mul(throughLeaves()));
 
-  aquaticBackdrop = paperNode();
+  aquaticBackdrop = cutout ? sheetNode(paperNode()) : paperNode();
   scene.backgroundNode = habitat === 'terrestrial' && landBackdrop ? landBackdrop : aquaticBackdrop;
   placeRig();
   if (query.has('luce')) lightSwitch();

@@ -10,8 +10,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Newsreader:ital,opsz,wght@1,6..72,400&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <script>if (new URLSearchParams(location.search).has('cutout')) document.documentElement.classList.add('cutout');</script>
   <style>
     html { background: #04070b; }
+    /* The animal alone, over the page that holds this one in a frame (render/cutout.ts). */
+    html.cutout, html.cutout body { background: none !important; color-scheme: light !important; }
+    html.cutout body > :not(#stage) { display: none !important; }
     /* The loader draws what is coming. The picture then takes the place of the drawing, line for line. */
     #genesis {
       position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; box-sizing: border-box;

@@ -7,7 +7,7 @@ import { lots } from './ui/lot';
 import { save } from './ui/panel';
 import { oklch } from './creature/palette';
 import { travel } from './ui/travel';
-import { MathUtils, Quaternion, Vector2, Vector3 } from 'three/webgpu';
+import { MathUtils, Quaternion, Spherical, Vector2, Vector3 } from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { buildCreature, type Creature, type Subject } from './creature/creature';
 import { category, crossing } from './genome/collection';
@@ -20,6 +20,7 @@ import { Pacer, TIERS, type Tier } from './render/pacer';
 import { FOCUS_RANGE, frameHeight, moteField, post, renderFrame, shapeAperture } from './render/pipeline';
 import { camera, fitShadow, initStage, isWebGPU, lightSubject, renderer, scene, setKeyTransmission, setStudio, stageLit } from './render/stage';
 import { rehearse } from './render/rehearse';
+import { cutout, sheet } from './render/cutout';
 import { survey } from './render/survey';
 import { etch } from './ui/etch';
 import { SURFACES } from './render/ground';
@@ -37,7 +38,8 @@ const debug = query.has('debug');
 const fpsOnly = query.has('fps');
 /** ?terra=A|B|C puts any creature on land under that rig (to compare rigs on known seeds). */
 const forceLand = query.has('terra');
-const onLand = (genome: Genome) => forceLand || genome.habitat.kind === 'terrestrial';
+/** Cut out of its picture (render/cutout.ts) an animal has no ground to stand on. */
+const onLand = (genome: Genome) => !cutout && (forceLand || genome.habitat.kind === 'terrestrial');
 
 /** What each quality tier draws. Lower tiers thin out, shrink or shorten; none drops frames. */
 const QUALITY: Record<Tier, { taps: number; blur: number; shadow: number; density: number; motes: number; ratio: number }> = {
@@ -425,7 +427,13 @@ function tap(x: number, y: number) {
   tapCrop.copy(crop);
   tapOffset.copy(post.focusPoint.value).subScalar(.5);
   showReticle(x, y);
+  touchAt(x, y);
+}
+
+/** The animal feels a touch that lands on it. */
+function touchAt(x: number, y: number) {
   if (!creature || !behaviour) return;
+  const w = window.innerWidth, h = window.innerHeight;
   notice(x, y);
   // Where the tap's ray passes closest to the animal's centre.
   ray.set((x / w) * 2 - 1, 1 - (y / h) * 2, 0.5).unproject(camera).sub(camera.position).normalize();
@@ -801,6 +809,20 @@ export async function start() {
     show: (g: Genome) => show(g, false),
     genome: () => structuredClone(current),
     creature: () => creature,
+    /** The cut-out: colour of the page behind it, and how far the photograph has opened round a point. */
+    sheet: (colour: string) => { sheet.colour.value.set(colour); },
+    open: (radius: number, x = 0.5, y = 0.5) => { sheet.open.value = radius; sheet.at.value.set(x, y); },
+    /** The page takes the hand itself, so that it can still be scrolled: a turn in radians, a touch, a glance. */
+    turn: (x: number, y: number) => {
+      const from = camera.position.clone().sub(controls.target), polar = new Spherical().setFromVector3(from);
+      polar.theta -= x;
+      polar.phi = MathUtils.clamp(polar.phi - y, .35, 2.6);
+      camera.position.setFromSpherical(polar).add(controls.target);
+      orbit.idle = 0;
+      orbit.speed = 0;
+    },
+    poke: (x: number, y: number) => touchAt(x, y),
+    glance: (x: number, y: number) => notice(x, y),
     /** The scene and camera, for inspection by tools. */
     scene: () => micro?.scene ?? scene,
     camera: () => micro?.camera ?? camera,

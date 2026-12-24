@@ -7,6 +7,7 @@ import { smaa } from 'three/addons/tsl/display/SMAANode.js';
 import { lensUniforms } from './lens';
 import { camera, renderer, scene, studioDark } from './stage';
 import { settled } from './rehearse';
+import { cutout, opened } from './cutout';
 import { buildMotes } from './motes';
 import { lamps } from './softShadow';
 import type { N } from '../tsl';
@@ -501,6 +502,34 @@ const smoothed = Fn(() => {
   return sum.div(total);
 })();
 
+// ----- cut-out ----------------------------------------------------------------------------
+// How much of each pixel the animal covers, gathered the way its light was: a limb out of focus
+// ends as softly here as in the picture. Only behind ?cutout.
+const solid = (at: N): N => select(depth.sample(at).r.lessThan(0.9999), float(1), float(0));
+const covered = cutout ? intermediate(Fn(() => {
+  const at = uv();
+  const here = prepared.sample(at).a, own = solid(at);
+  const around = max(reach.sample(at).r, own.mul(abs(here)));
+  const radius = max(around, 0.8), cell = radius.mul(radius).div(24);
+  const pixel = at.div(post.texel);
+  const turn = fract(fract(pixel.x.mul(0.06711056).add(pixel.y.mul(0.00583715))).mul(52.9829189)).mul(Math.PI * 2);
+  const ct = cos(turn), st = sin(turn);
+  const first = cell.div(max(here.mul(here), cell));
+  const sum = own.mul(first).toVar(), total = first.toVar();
+  Loop({ start: int(0), end: int(24), type: 'int', condition: '<' }, ({ i }: { i: N }) => {
+    const r = float(i).add(0.5).div(24).sqrt().mul(radius), a = float(i).mul(2.39996323);
+    const x = cos(a).mul(r), y = sin(a).mul(r);
+    const offset = vec2(x.mul(ct).sub(y.mul(st)), x.mul(st).add(y.mul(ct)));
+    const q = at.add(offset.mul(post.texel)), tap = prepared.sample(q).a;
+    const spread = max(select(tap.greaterThan(here), min(abs(tap), abs(here)), abs(tap)), 0.8);
+    const edge = max(radius.mul(0.1), 0.75);
+    const w = smoothstep(r.sub(edge), r.add(edge), spread).mul(cell.div(max(spread.mul(spread), cell)));
+    sum.addAssign(solid(q).mul(w));
+    total.addAssign(w);
+  });
+  return vec4(sum.div(total), 0, 0, 1);
+})()) as N : null;
+
 // ----- motes, grade -----------------------------------------------------------------------
 
 export const particulateOptics={ sceneDepth: depth, distanceFromDepth, cocRadius };
@@ -541,7 +570,8 @@ export function setVeil(share: number) {
 const graded = Fn(() => {
   const at = uv();
   // Motes over the picture: alpha is what they leave of it (1 on dark water, where they only add).
-  const m = motesColour.sample(at);
+  const water = motesColour.sample(at);
+  const m = cutout ? mix(vec4(0, 0, 0, 1), water, opened(at)) : water;
   const picture = medium ? mix(smoothed as N, glare.sample(at).rgb, veil) : (smoothed as N);
   return vec4(picture.mul(m.a).add(m.rgb), 1);
 })();
@@ -628,7 +658,8 @@ const finished = Fn(() => {
   const flat = dot(toned, LUMA);
   const col = clamp(mix(vec3(flat), toned, film.saturation), 0, 1);
   const vc = from.mul(vec2(post.aspect, 1));
-  const lit = col.mul(float(1).sub(post.vignette.mul(smoothstep(0.25, 1.05, length(vc).mul(1.15)))));
+  const falloff = cutout ? post.vignette.mul(opened(at)) : post.vignette;
+  const lit = col.mul(float(1).sub(falloff.mul(smoothstep(0.25, 1.05, length(vc).mul(1.15)))));
   // Grain: two hashes make a triangular distribution, faint, in the mid-tones only (owner: a
   // grain on the dark water reads as a woven texture). Hash without sine on small coordinates:
   // the classic sin(dot()) hash loses precision on large pixel and frame numbers and its noise
@@ -643,7 +674,10 @@ const finished = Fn(() => {
   const lum = dot(lit, vec3(0.299, 0.587, 0.114));
   const amount = post.grain.mul(smoothstep(0.08, 0.35, lum).mul(float(1).sub(smoothstep(0.7, 1, lum))));
   // Dither: a step of 8 bits everywhere, or dark gradients band into stripes.
-  return vec4(lit.add(n1.sub(n2).mul(max(amount, 1 / 255))), 1);
+  const printed = lit.add(n1.sub(n2).mul(max(amount, 1 / 255)));
+  if (!covered) return vec4(printed, 1);
+  const cover = max(covered.sample(at).r, opened(at));
+  return vec4(clamp(printed, 0, 1).mul(cover), cover);
 })();
 
 const pipeline = new RenderPipeline(renderer);
