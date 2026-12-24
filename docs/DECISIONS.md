@@ -1627,3 +1627,4 @@ becomes a crest or a rubble bed, a wall a wall, a roof an overhang.
   between it and the lamps, so there the filter stops after its search (`MostlyLit` in `softShadow.ts`), 0.5 to 0.8 ms less.
 - The camera never goes into the rock: its height is limited by the plane of the place at each azimuth, and beside a wall
   or under a roof also how far round it may go.
+- 2026-12-24: paced, 1440x900 at ratio 2, high tier, on the owner's Mac: 4703 on its rock holds 60 fps on WebGPU at full scale and 59.6 on WebGL2 at scale 0.9; 1001870, without a rock, 60 on both at full scale. Not measured on integrated graphics or a phone.
