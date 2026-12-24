@@ -7,6 +7,7 @@ Writes  public/aquarium/skin/<id>.avif         pigment, colour bled past every m
         public/aquarium/skin/<id>-relief.avif  slope along the body, slope upward, coverage
         src/aquarium/specimens/<id>.json       outline and fin rays in body lengths
 Needs avifenc. --check <dir> also writes an overlay to inspect the landmarks.
+--muzzle only measures the lips again and leaves the pictures as they are.
 """
 import json, subprocess, sys, tempfile
 from pathlib import Path
@@ -21,6 +22,8 @@ args = sys.argv[1:]
 check = None
 if '--check' in args:
     i = args.index('--check'); check = Path(args[i + 1]); del args[i:i + 2]; check.mkdir(parents=True, exist_ok=True)
+only_muzzle = '--muzzle' in args
+if only_muzzle: args.remove('--muzzle')
 plates = Path(args[0])
 ids = args[1:] or sorted(p.stem for p in (root / 'tools/specimens').glob('*.json'))
 
@@ -113,6 +116,55 @@ def fanned(fin, alpha):
     return [[r[0], r[1], r[0] + (r[2] - r[0]) * g / max(a, 1), r[1] + (r[3] - r[1]) * g / max(a, 1)] for r, a, g in zip(ribs, size, grown)]
 
 
+def thin(line, slack):
+    """Fewest points that stay within slack pixels of a polyline (Douglas and Peucker)."""
+    a, b = line[0], line[-1]
+    n = np.array([a[1] - b[1], b[0] - a[0]]) / max(1e-6, np.hypot(*(b - a)))
+    off = np.abs((line - a) @ n); i = int(off.argmax())
+    return [a, b] if off[i] < slack or len(line) < 3 else thin(line[:i + 1], slack)[:-1] + thin(line[i:], slack)
+
+
+def muzzle(alpha, spec, unit):
+    """The two lips in profile, each from the front of the mouth out to where it joins the forehead or the chin.
+    The outline of the body is read upright, station by station, and so cuts them off: they are read row by row."""
+    sx, r = spec['snout'][0], spec.get('spur', max(2, round(.0032 * unit)))
+    disc = np.hypot(*np.mgrid[-r:r + 1, -r:r + 1]) <= r
+    # Opening removes barbels, tentacles and stray strands of the matte, never a lip.
+    flesh = nd.binary_opening(nd.binary_fill_holes(alpha > .5), disc)
+    labels, n = nd.label(flesh); flesh = labels == 1 + np.argmax(nd.sum(flesh, labels, range(1, n + 1)))
+    (cx, cy), corner = spec['mouth'][0], spec['mouth'][-1]
+    lips = {}
+    for side, way in (('upper', -1), ('lower', 1)):
+        line = [[cx, cy]]
+        # Under a low mouth hang the barbels: there the outline of the body goes straight to it.
+        if way > 0 and 'barbels' in spec: lips[side] = line; continue
+        for y in range(cy + way, H if way > 0 else -1, way):
+            row = np.nonzero(flesh[y])[0]
+            if not len(row): break
+            x = float(row.max())
+            # The profile turns level here: the outline of the body takes over.
+            if sx - x > .034 * unit or (len(line) > 4 and line[-1][0] - x > .006 * unit): break
+            line.append([x, y])
+        line = np.array(line, float)
+        if way < 0 and 'lower' not in lips and 'barbels' in spec:
+            # The snout rounds under to a low mouth. Its painted barbels hide that.
+            t = np.clip((cy - line[:, 1]) / (.024 * unit), 0, 1)
+            line[:, 0] = np.minimum(line[:, 0], sx - (sx - cx) * (1 - np.sqrt(1 - (1 - t) ** 2)))
+        if len(line) > 6: line[1:, 0] = nd.gaussian_filter1d(line[1:, 0], 1.6, mode='nearest')
+        lips[side] = thin(line, .7)
+    return lips, corner
+
+
+def face(alpha, spec, unit):
+    """Mouth and nostril in body lengths, as the mesh wants them."""
+    if 'mouth' not in spec: return {}
+    lips, corner = muzzle(alpha, spec, unit)
+    at = lambda p: [round(float(spec['snout'][0] - p[0]) / unit, 4), round(float(spec['axis'] - p[1]) / unit, 4)]
+    return {'mouth': {'corner': at(corner), 'lips': [round(v / unit, 4) for v in spec['lips']],
+                      **{k: [at(p) for p in line] for k, line in lips.items()}},
+            **({'nostril': at(spec['nostril'])} if 'nostril' in spec else {})}
+
+
 for name in ids:
     spec = json.loads((root / f'tools/specimens/{name}.json').read_text())
     raw, colour, alpha = matte(plates / f"{spec['image']}.png", spec['key'])
@@ -125,6 +177,13 @@ for name in ids:
         # Skin too close to the key for the matte, outlined by hand.
         patch = Image.new('L', (W, H)); ImageDraw.Draw(patch).polygon([tuple(v) for v in spec['fill']], fill=255)
         alpha = np.maximum(alpha, np.asarray(patch, np.float32) / 255)
+    if only_muzzle:
+        path = root / f'src/aquarium/specimens/{name}.json'
+        data = json.loads(path.read_text()); data.update(face(alpha, spec, (spec['snout'][0] - spec['tail']) / STALK))
+        data.update({k: spec[k] for k in ('skull', 'barbels') if k in spec})
+        path.write_text(json.dumps(data, separators=(',', ':')) + '\n')
+        print(name, data.get('mouth', {}).get('corner'))
+        continue
     spec['dorsal'] = [fanned(f, alpha) for f in spec['dorsal']]
     for k in ('anal', 'caudal', 'pelvic', 'adipose'):
         if k in spec: spec[k] = fanned(spec[k], alpha)
@@ -163,11 +222,19 @@ for name in ids:
     inside = np.asarray(body) > 0
     # A steep forehead is cut by the straight line between two stations: that sliver is backdrop, never skin.
     void = nd.binary_dilation(alpha < .1, iterations=3)
+    snouted = face(alpha, spec, unit)
+    if 'mouth' in spec:
+        # Read upright, the outline cuts the lips off. They are flesh too, but not the backdrop between them.
+        lips, _ = muzzle(alpha, spec, unit)
+        snout = Image.new('L', (W, H)); ImageDraw.Draw(snout).polygon([tuple(q) for q in [*lips['upper'][::-1], *lips['lower']]], fill=255)
+        snout = np.asarray(snout) > 0
+        void |= snout & nd.binary_dilation(alpha < .94, iterations=2)
+        inside |= snout
     alpha = np.where(inside, np.maximum(alpha, .999), alpha)
     colour = np.where(inside[..., None], np.where(alpha[..., None] > .97, colour, raw), colour)
     # Opaque flesh carries no backdrop: keep the hues that the key estimate removes.
     opaque = spec.get('opaque', spec['key'] == 'blue')
-    core = nd.binary_erosion(inside, iterations=5) & ~void & bool(opaque); colour[core] = raw[core]
+    core = nd.binary_erosion(inside, iterations=spec.get('rim', 5)) & ~void & bool(opaque); colour[core] = raw[core]
     k = {'red': 0, 'green': 1, 'blue': 2}[spec['key']]
     others = [i for i in range(3) if i != k]
     # White and silver skin may be a little bluer than grey. Only clip a real cast.
@@ -277,7 +344,8 @@ for name in ids:
     rib = lambda v: [f(c) for i, c in enumerate(v) for f in [(X, Y)[i % 2]]]
     ex, ey, er = spec['eye']
     data = {
-        'unit': R(unit), 'snout': [sx, axis], 'eye': [X(ex), Y(ey), R(er / unit)], 'gill': X(spec['gill']), **{k: spec[k] for k in ('cover', 'matte', 'vary', 'neon', 'clear', 'dense') if k in spec},
+        'unit': R(unit), 'snout': [sx, axis], 'eye': [X(ex), Y(ey), R(er / unit)], 'gill': X(spec['gill']), **{k: spec[k] for k in ('cover', 'matte', 'vary', 'neon', 'clear', 'dense', 'skull', 'barbels') if k in spec},
+        **snouted,
         'at': [R(v) for v in stations], 'upper': [Y(v) for v in upper], 'lower': [Y(v) for v in lower],
         'dorsal': [[rib(v) for v in ribs] for ribs in spec['dorsal']],
         **{k: [rib(v) for v in ribs] for k, ribs in fins.items()},

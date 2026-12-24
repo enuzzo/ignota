@@ -1,4 +1,5 @@
-{"veil": 0.25,
+{"mouth": [[1503, 504], [1437, 512]], "lips": [6, 7],
+"veil": 0.25,
 "gap": 8,
 "image": "ignota-ribbon-1",
 "key": "red",

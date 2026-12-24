@@ -1,4 +1,4 @@
-{"veil": 0.35,
+{"skull": {"throat": 0.3, "crown": 0.5}, "veil": 0.35,
 "matte": 0.8,
 "image": "twig-1",
 "key": "green",
