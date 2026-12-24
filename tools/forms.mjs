@@ -18,7 +18,7 @@ const executablePath = [chromium.executablePath(), ...(existsSync(cache) ? readd
 let held = false;
 const free = () => { if (held) { held = false; rmdirSync(lock); } };
 async function turn() {
-  while (lock && !held) try { mkdirSync(lock); held = true; } catch { await new Promise((r) => setTimeout(r, 60)); }
+  while (lock && !held) try { mkdirSync(lock); held = true; } catch { await new Promise((r) => setTimeout(r, 5)); }
 }
 process.on('exit', free);
 for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => process.exit(1));
@@ -29,8 +29,8 @@ const base = `http://127.0.0.1:${server.httpServer.address().port}${server.confi
 const { draw, groups } = await server.ssrLoadModule('/src/genome/collection.ts');
 const { toHash } = await server.ssrLoadModule('/src/genome/genome.ts');
 
-/** Only the subject: its largest piece, and those not much smaller. */
-function alone(depth) {
+/** Only the subject: its largest piece, and those not under `share` of it. */
+function alone(depth, share) {
   const piece = new Int32Array(depth.length), sizes = [0];
   depth.forEach((v, start) => {
     if (!v || piece[start]) return;
@@ -40,7 +40,7 @@ function alone(depth) {
     for (let i; (i = todo.pop()) !== undefined; size++) for (const j of [i - 1, i + 1, i - side, i + side]) if (depth[j] && !piece[j]) { piece[j] = n; todo.push(j); }
     sizes.push(size);
   });
-  const least = Math.max(...sizes) * .04;
+  const least = Math.max(...sizes) * share;
   return depth.map((v, i) => (sizes[piece[i]] > least ? v : 0));
 }
 /** The relief of what is on the stage, on the paper of a tile. */
@@ -73,14 +73,21 @@ const browser = await chromium.launch({ executablePath, args: ['--headless=new',
 try {
   const page = await browser.newPage({ viewport: { width: 800, height: 800 }, reducedMotion: 'reduce' });
   page.on('pageerror', (e) => console.error(String(e)));
-  await turn();
-  await page.goto(base + '?tier=high&bench#1000445');
-  await page.waitForFunction(() => window.__ignota && !document.getElementById('genesis'), null, { timeout: 90000 });
-  await page.addStyleTag({ content: 'body > *:not(#stage), #stage > *:not(canvas) { display: none !important }' });
-  await page.evaluate(() => window.dispatchEvent(new Event('resize')));
+  // On land the animal is cut out of its picture: neither moss nor logs belong to its form.
+  let place;
+  async function open(land) {
+    if (place === land) return;
+    await page.goto('about:blank');
+    await page.goto(base + (land ? '?tier=high&bench&cutout#1001870' : '?tier=high&bench#1000445'));
+    await page.waitForFunction(() => window.__ignota && !document.getElementById('genesis'), null, { timeout: 90000 });
+    await page.addStyleTag({ content: 'body > *:not(#stage), #stage > *:not(canvas) { display: none !important }' });
+    await page.evaluate(() => window.dispatchEvent(new Event('resize')));
+    place = land;
+  }
   for (const [world, list] of groups('all')) for (const id of Object.keys(list)) {
     if (id === 'cephalopods' || (args.length && !args.includes(id))) continue;
     await turn();
+    await open(world === 'terrestrial');
     // The same specimens at every run.
     let state = [...id].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
     Math.random = () => { state = (state + 0x6d2b79f5) >>> 0; let t = Math.imul(state ^ (state >>> 15), 1 | state); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -109,26 +116,23 @@ try {
           for (let i = 0; i < s * s; i++) { const d = Math.hypot(...mid.map((m, k) => data[4 * i + k] - m)); far.push(d < 20 ? 0 : 400 - Math.min(230, d)); }
           return far;
         }, [shot, side]);
-      } else depth = await page.evaluate(async ([s, land]) => {
+      } else depth = await page.evaluate(async (s) => {
         const { survey } = await import('/src/render/survey.ts');
         // The animal is the last thing put on the stage.
         const body = window.__ignota.scene().children.filter((o) => o.type === 'Group').at(-1), own = new Set();
         body.traverse((o) => own.add(o));
         for (let o = body; o; o = o.parent) own.add(o);
-        const depth = await survey(s, s, (o) => own.has(o)), camera = window.__ignota.camera(), m = camera.matrixWorld.elements;
-        if (!land) return [...depth];
-        // A land specimen stands on its moss: only what rises from it is drawn.
-        const slope = Math.tan(camera.fov * Math.PI / 360), high = depth.map((z, i) => {
-          const x = (2 * (i % s) / s - 1) * slope * z, y = (1 - 2 * Math.floor(i / s) / s) * slope * z;
-          return z ? m[1] * x + m[5] * y - m[9] * z + m[13] : NaN;
-        });
-        const up = [...high].filter((v) => v === v).sort((a, b) => a - b), foot = up[Math.floor(up.length * .05)], head = up.at(-1);
-        return [...depth].map((z, i) => high[i] > foot + (head - foot) * land ? z : 0);
-      }, [side, world === 'terrestrial' ? .1 : 0]);
-      const map = relief(alone(Float32Array.from(depth)));
-      if (map) found.push({ seed, map }); else console.log(id, seed, 'left nothing to draw');
+        return [...await survey(s, s, (o) => own.has(o))];
+      }, side);
+      // Beside a plant lie its pebbles.
+      const body = alone(Float32Array.from(depth), world === 'terrestrial' ? .22 : .04), map = relief(body);
+      const cut = body.some((v, i) => v && (i % side === 0 || i % side === side - 1 || i < side || i >= side * (side - 1)));
+      if (map) found.push({ seed, map, cut }); else console.log(id, seed, 'left nothing to draw');
     }
     if (found.length < 2) { console.log(id, 'SKIPPED'); free(); continue; }
+    // Whoever leaves the picture is drawn only if there are not enough others.
+    const whole = found.filter((f) => !f.cut);
+    if (whole.length >= kept) found.splice(0, found.length, ...whole);
     // The most typical first, then whoever is farthest from all those chosen.
     const sum = found.map((a) => found.reduce((s, b) => s + apart(a.map, b.map), 0)), chosen = [found[sum.indexOf(Math.min(...sum))]];
     while (chosen.length < kept && chosen.length < found.length) {
