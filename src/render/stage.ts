@@ -129,8 +129,8 @@ const subject = { reach: 2.2, night: false, cover: 1.12, turn: 0, manner: 'solid
  */
 export type Manner = 'solid' | 'glass';
 const MANNERS: Record<Manner, { key: number; back: number; side: number }> = {
-  solid: { key: 1, back: 1.3, side: 1 },
-  glass: { key: 0.86, back: 1.75, side: 1.35 },
+  solid: { key: 1, back: 1.2, side: 1 },
+  glass: { key: 0.78, back: 1.35, side: 1.35 },
 };
 
 /**

@@ -570,7 +570,7 @@ const film = {
   shadowSat: uniform(0.6),
   highlightSat: uniform(1.12),
   /** Share of its colour a tone loses at the top of the shoulder. */
-  bleach: uniform(0.3),
+  bleach: uniform(0.2),
   saturation: uniform(0.97),
   aberration: uniform(0.002),
 };

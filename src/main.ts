@@ -277,7 +277,7 @@ const facing = new Vector3();
 /** Where the lens usually stands, and how far from its flank it goes to find the face of an animal that has one. */
 const STATION = new Vector3(.25, .12, 1), TOWARD_FACE = 17 * Math.PI / 180;
 const WALKS = new Set(['walker', 'slug', 'crawler']);
-const GLASS = /^(sea angel|veiled|velifer|siphonophore|radiolarian|medusa)/;
+const GLASS = /^(sea angel|veiled|velifer|siphonophore|radiolarian|medusa|umbra)/;
 
 /** The body of an animal that walks over its ground (creature.ts `subject`). */
 const walking = () => creature?.subject;

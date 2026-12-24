@@ -49,10 +49,10 @@ own pictures, not a published number.
 | Finding | Before | Now | Where |
 |---|---|---|---|
 | Shadows were cut, not printed | everything under about 8% display went to one flat black | a hyperbolic toe, density 0.018 | `pipeline.ts` `film.toe`, `curve()` |
-| Lit colour filled up instead of paling | saturation times 1.2 toward white | peak 1.12 at 0.74, then 30% less by 0.93 | `pipeline.ts` `film.bleach` |
+| Lit colour filled up instead of paling | saturation times 1.2 toward white | peak 1.12 at 0.74, then 20% less by 0.93 | `pipeline.ts` `film.bleach` |
 | The head looked away from the lens | about 15 degrees off, by accident of two defaults | the camera walks until the head is 17 degrees toward it, lamps on the same bracket | `main.ts` `takeStation`, `stage.ts` `lightSubject` |
 | No room before the gaze | every subject centred | 26% of its width added ahead on wide screens, 5% upright; it eases across when the animal turns | `main.ts` `measureFraming`, `gazeAcross` |
-| Glass lit like flesh | one rig for all | glass: key 0.86, back 1.75, key 1.35 further to the side; flesh: back 1.3 | `stage.ts` `MANNERS` |
+| Glass lit like flesh | one rig for all | glass: key 0.78, back 1.35, key 1.35 further to the side; flesh: back 1.2 | `stage.ts` `MANNERS` |
 | The shaded flank melted into black water | glow behind the lit side | the glow sits behind the shaded side: light on dark, dark on light | `stage.ts` `column()` |
 | Focus hunted on every zoom | a decaying wave | one trail, 0.3 s, never more than 2.4 depths of field | `main.ts` `trail` |
 | Focus fell on what passed before the eye | autofocus on the nearest surface | at the opening frame the plane is on the eye; close up the surface decides again | `main.ts` `trackedDepth` |
