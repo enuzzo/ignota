@@ -79,7 +79,7 @@ export function isopod({ parts, rings, P, U }: Make): Made {
       return pts;
     };
     // The beat stays inside the gap to the next leg, and the root is never lifted past the hem.
-    const step = (tri ? 0.97 : 1.22) / (n - 1), span = lens[0] + lens[1] + reach * 0.3, swing = Math.min(Math.max((pitch * Math.cos(fan) * 0.85 + span * step * 0.8 - 2.5 * r) / (span * 2 * Math.sin(Math.PI * spec.lag)), 0.06), tri ? 0.34 : 0.26);
+    const step = (tri ? 0.97 : 1.22) / (n - 1), span = lens[0] + lens[1] + reach * 0.3, swing = Math.min(Math.max((pitch * Math.cos(fan) * 0.85 + span * step * 0.8 - (tri ? 4.2 : 2.5) * r) / (span * 2 * Math.sin(Math.PI * spec.lag)), 0.06), tri ? 0.34 : 0.26);
     const clear = (lift: number) => {
       let least = Infinity;
       for (const yaw of [-swing, 0, swing + (tri ? 0 : 0.2)]) {
@@ -236,7 +236,7 @@ export function radiodont({ parts, rings, P, U }: Make): Made {
     const p0 = s.off(u, z * 0.8, -0.12), mid = V(0, 0, 0);
     /** Half the lobe from its front edge to its hind one, at q of its span. */
     const half = (q: number) => pitch * 0.92 * (0.72 + 0.5 * Math.sin(Math.PI * clamp01(q * 0.86 + 0.06)) ** 0.8) * Math.sqrt(1 - (q * 0.995) ** 3.4) * (1 - 0.28 * q * q);
-    const place = (q: number, c: number, o: Vector3) => { const k = half(q) * c; return o.copy(p0).addScaledVector(out, len * q * (1 - 0.08 * q) - 0.02).addScaledVector(f.t, len * 0.4 * q * q + k).addScaledVector(f.up, -0.06 * len * q * q - k * (0.09 + 0.33 * ease(0, 0.8, q))); };
+    const place = (q: number, c: number, o: Vector3) => { const k = half(q) * c; return o.copy(p0).addScaledVector(out, len * q * (1 - 0.08 * q) - 0.02).addScaledVector(f.t, len * 0.4 * q * q + k).addScaledVector(f.up, -0.06 * len * q * q - k * (0.09 + 0.46 * ease(0, 0.8, q))); };
     const lobe = sweep({
       points: Array.from({ length: 13 }, (_, i) => place(i / 12, 0, V(0, 0, 0))), dorsal: f.up, rows: 26, sides: 22, g: u, radius: () => pitch * 0.5, byPoint: true,
       section: () => {},
