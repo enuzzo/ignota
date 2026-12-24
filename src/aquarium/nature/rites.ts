@@ -278,7 +278,7 @@ export function perform(f: Mind, all: Mind[], wish: Vector3, time: number, dt: n
   // SHOW: the pair turns slowly about its middle.
   if (o.act !== SHOW) return true;
   const spin = 0.16 * (f.goal.x > 0 ? 1 : -1), course = f.course + spin * t;
-  const gap = 0.5 * (L * f.build.wide + o.length * o.build.wide) + 0.1 * (L + o.length);
+  const gap = 0.5 * (L * f.build.wide + o.length * o.build.wide) + 0.14 * (L + o.length);
   f.gaze = course;
   // Half a length out of step along the glass, the near one a little lower.
   const near = f.side * cos(course);

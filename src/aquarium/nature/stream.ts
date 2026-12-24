@@ -101,9 +101,11 @@ function touch(f:Member, other:Member, time:number) {
   const d = sqrt(d2);
   // Pectorals can push sideways without turning the whole fish. Keep
   // this near-contact response separate from the steering command.
-  // Two who have business with each other come as close as their bodies allow.
+  // A cleaner and its client, or two in parade, come as close as their bodies allow. A chaser does not.
   const engaged=f.mark===other.id || other.mark===f.id;
-  const space=engaged ? 0 : .6*max(f.length,other.length);
+  const close=engaged && (f.act>=POSE && f.act<=SHOW || other.act>=POSE && other.act<=SHOW);
+  const parade=close && (f.act===SHOW || other.act===SHOW);
+  const space=close ? 0 : .6*max(f.length,other.length);
   if(d<space) {
     const impulse=(11+13*step(.95,.76,d/space))*(space-d)/(d+.001);
     f.slip.x+=x*impulse; f.slip.y+=y*impulse; f.slip.z+=z*impulse;
@@ -113,7 +115,7 @@ function touch(f:Member, other:Member, time:number) {
   if(d<.66*both) {
     const rests=f.act===REST, idle=other.act===REST;
     const give=other.steered ? 1 : f.steered ? 0 : yields(f,other,rests,idle), take=f.steered ? 1 : other.steered ? 0 : 1-give;
-    const deep=d<.52*both ? contact(f,other,0,engaged ? .004 : .022) : 0;
+    const deep=d<.52*both ? contact(f,other,0,close && !parade ? .004 : .022) : 0;
     if(deep>0) {
       // Out of each other's way at once, and no further in.
       const {x:nx,y:ny,z:nz}=apart, n=nx*nx+ny*ny+nz*nz;
@@ -125,7 +127,7 @@ function touch(f:Member, other:Member, time:number) {
     // A quarter of a second ahead there is still time to steer past.
     const a=f.velocity, b=other.velocity;
     const nearing=x*(a.x-b.x)+y*(a.y-b.y)+z*(a.z-b.z)<0;
-    const soon=engaged || !nearing ? 0 : contact(f,other,.26,.034);
+    const soon=close && !parade || !nearing ? 0 : contact(f,other,.26,.034);
     if(soon>0) {
       const push=11*soon;
       f.pressure.x+=apart.x*push*give; f.pressure.y+=apart.y*push*give; f.pressure.z+=apart.z*push*give;
