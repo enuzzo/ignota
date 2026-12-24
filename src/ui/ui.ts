@@ -94,6 +94,15 @@ function recordSpecimen(s: Specimen) {
 /** Set once the controls exist. */
 let reflect: (s: Specimen) => void = () => {};
 
+const ruler = document.createElement('canvas').getContext('2d')!;
+/** How wide the longest word of the epithet is, in ems: letters differ, and a word that breaks in two is no name. */
+function measure() {
+  const name = $('name'), words = name.lastElementChild?.textContent?.split(' ') ?? [];
+  ruler.font = `italic 100px ${getComputedStyle(name).fontFamily}`;
+  name.style.setProperty('--wide', String(Math.max(0, ...words.map((w) => ruler.measureText(w).width)) / 100 + .08));
+}
+void document.fonts.ready.then(measure);
+
 export function setSpecimen(s: Specimen) {
   $('kind').textContent = s.seeds.length > 1 ? kindOf(s.seeds) : '';
   reflect(s);
@@ -107,7 +116,7 @@ export function setSpecimen(s: Specimen) {
   const line = document.createElement('span');
   line.textContent = epithet.join(' ');
   name.replaceChildren(series + ' ', line);
-  name.style.setProperty('--letters', String(Math.max(...epithet.map((w) => w.length))));
+  measure();
   const label = $('label');
   label.classList.remove('fresh');
   void label.offsetWidth;
