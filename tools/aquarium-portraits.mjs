@@ -43,7 +43,7 @@ try {
       const data = Buffer.from(await page.evaluate((id) => window.sit(id), id), 'base64');
       if (failure) throw failure;
       const file = join(output, prefix + id + '.webp');
-      execFileSync('cwebp', ['-quiet', '-q', '66', '-alpha_q', '40', '-m', '6', '-sharp_yuv', '-o', file, '--', '-'], { input: data });
+      execFileSync('cwebp', ['-quiet', '-q', '63', '-alpha_q', '40', '-m', '6', '-sharp_yuv', '-o', file, '--', '-'], { input: data });
       console.log((prefix + id).padEnd(16), (statSync(file).size / 1024).toFixed(1) + ' KiB');
     }
   }

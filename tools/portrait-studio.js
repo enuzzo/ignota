@@ -1,12 +1,13 @@
 // One animal alone on nothing: the mesh and the skin that swim in the tank, in true profile
 // under even light. Rendered in linear light with coverage, so its edges hold no backdrop.
 // Called by aquarium-portraits.mjs through Vite.
-import { DataUtils, HalfFloatType, OrthographicCamera, RenderTarget, Scene, WebGPURenderer } from 'three/webgpu';
+import { DataUtils, HalfFloatType, OrthographicCamera, RenderTarget, Scene, Vector3, WebGPURenderer } from 'three/webgpu';
 import { freshwater, linesOf, marine } from '../src/aquarium/species';
 import { lamp, sea, seconds } from '../src/aquarium/light';
 import { species } from '../src/aquarium/school';
 import { skinsReady } from '../src/aquarium/specimen';
 import { batch } from '../src/aquarium/grazers/batch';
+import { Limbs } from '../src/aquarium/grazers/limbs';
 import { caridina } from '../src/aquarium/grazers/caridina';
 import { nocturne } from '../src/aquarium/nature/nocturne';
 import { planorbella } from '../src/aquarium/grazers/planorbella';
@@ -49,8 +50,14 @@ function grazer(scene, id) {
     mesh: b.mesh,
     pose(x, y, length) {
       b.reset();
-      b.append({ point: { x, y, z: 0 }, forward: { x: 1, y: 0, z: 0 }, up: { x: 0, y: 1, z: 0 }, right: { x: 0, y: 0, z: 1 },
-        length, time: 0.4, gait: 0.9, pace: 0.35, forage: 0.6, variant: 0.5, dye: 0.5 }, 1);
+      const o = { point: new Vector3(x, y, 0), forward: new Vector3(1, 0, 0), up: new Vector3(0, 1, 0), right: new Vector3(0, 0, 1),
+        length, time: 0.4, gait: 0.9, pace: 0.35, forage: 0.6, variant: 0.5, dye: 0.5 };
+      // A shrimp stands on its feet: let it settle for two seconds on level ground, always the same ones.
+      if (shrimp) {
+        o.limbs = new Limbs(Object.assign(o, { site: { kind: 'sand', height: () => y }, phase: 0, flight: -1 }));
+        for (o.time = 0; o.time < 2; o.time += 1 / 60) o.limbs.step(1 / 60);
+      }
+      b.append(o, 1);
       b.send();
     },
   };
