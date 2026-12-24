@@ -106,9 +106,13 @@ export function doors(go: (item: Item) => void, opening: () => void = () => {}) 
   document.body.append(bar, menu, shade);
   // Once the picture is up: what a tip asked for on the page before, or a welcome. A robot needs none, unless it asks.
   const query = new URLSearchParams(location.search);
-  (function arrived() {
+  let looked = 0;
+  // Not in the frame of the story, where the animal stands alone.
+  if (!document.documentElement.classList.contains('cutout')) (function arrived() {
     const loader = document.getElementById('genesis');
-    if (!here || (loader && !loader.matches('.ready, .failed'))) return void setTimeout(arrived, 120);
+    // An old link may name a family that is no longer on any shelf: it has a picture and no place.
+    if ((loader && !loader.matches('.ready, .failed')) || (!here && ++looked < 20)) return void setTimeout(arrived, 120);
+    if (!here) return;
     if (pending(around) || loader?.matches('.failed')) return;
     let known = navigator.webdriver;
     try { known ||= !!localStorage.getItem('ignota.welcomed'); } catch { /* Not known, then. */ }

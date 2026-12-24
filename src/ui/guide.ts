@@ -4,7 +4,8 @@ import { blob, canvas, clamp, fishFrom, still, TAU } from '../story/flat';
 import { gaitOf } from '../aquarium/gaits';
 import { glyph } from './icons';
 import { italian, speak, tr } from './tongue';
-import { acts, perform, type Around, type Trial } from './tries';
+import { cover } from './cover';
+import { acts, atOnce, perform, type Around, type Trial } from './tries';
 import { travel } from './travel';
 import { BOX, POSE, scenes } from './vignettes';
 
@@ -39,7 +40,7 @@ const dress = (el: HTMLElement, { page, ink }: Sheet) => { el.style.setProperty(
 // ----- the welcome --------------------------------------------------------------------------------
 export async function welcome(around: Around) {
   await voice();
-  if (document.querySelector('dialog[open], #welcome')) return;
+  if (opening || document.querySelector('dialog[open], #welcome')) return;
   const tank = !!around.here()?.tank, box = document.createElement('section');
   box.id = 'welcome';
   box.setAttribute('role', 'dialog');
@@ -175,10 +176,13 @@ function play(el: HTMLElement, colour: (c: HTMLElement) => Sheet) {
 }
 const LOOP = 4200;
 
-let box: HTMLDialogElement | null = null;
+let box: HTMLDialogElement | null = null, opening = false;
 export async function guide(around: Around, chapter?: string) {
-  if (box) return;
+  // The voice takes a moment the first time, and a second click finds the first at work.
+  if (box || opening) return;
+  opening = true;
   await voice();
+  opening = false;
   remember();
   box = document.createElement('dialog');
   box.id = 'guide';
@@ -190,7 +194,7 @@ export async function guide(around: Around, chapter?: string) {
       ${tips.map((t) => `<article>${scene(t.go)}<h3>${t.name}</h3><p>${t.text}</p><button class="solid" data-try="${t.go}">${t.press ?? again}</button></article>`).join('')}
       ${id === 'tricks' ? `<article class="birth">${scene('birth')}<h3>${tr('Your birthday is an animal', 'La tua data di nascita è un animale')}</h3>
         <p>${tr('Any number will do: a date, a house number, a phone number.', 'Ogni numero va bene: una data, un numero civico, un telefono.')}</p>
-        <form><input type="text" inputmode="numeric" maxlength="12" autocomplete="off" aria-label="${tr('A number', 'Un numero')}" placeholder="${tr('21 07 1969', '21 07 1969')}"><button class="solid">${tr('Bring it to life', 'Fallo nascere')}</button></form></article>
+        <form><input type="text" inputmode="numeric" maxlength="19" autocomplete="off" aria-label="${tr('A number', 'Un numero')}" placeholder="${tr('21 07 1969', '21 07 1969')}"><button class="solid">${tr('Bring it to life', 'Fallo nascere')}</button></form></article>
       <article class="keys"><h3>${tr('With the keyboard', 'Con la tastiera')}</h3><dl>${keys.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl></article>` : ''}
     </div></section>`).join('')}
     <section id="g-made"><canvas aria-hidden="true"></canvas><h2>${tr('How it is made', 'Come è fatto')}</h2><ul>${questions.map(([to, q]) => `<li><a href="${story}#${to}">${q}</a></li>`).join('')}</ul></section>
@@ -202,7 +206,7 @@ export async function guide(around: Around, chapter?: string) {
   if (colours.creatures.page === colours.tanks.page) colours.tanks = { page: '#14505e', ink: '#f7e08a' };
   const parts = [...el.querySelectorAll<HTMLElement>('section')], tabs = [...el.querySelectorAll<HTMLElement>('nav button')], head = el.querySelector<HTMLElement>('header')!;
   parts.forEach((s) => dress(s, colours[s.id.slice(2)]));
-  void document.fonts.ready.then(() => play(el, (c) => colours[c.closest('section')!.id.slice(2)]));
+  void Promise.race([document.fonts.ready, new Promise((done) => setTimeout(done, 1500))]).then(() => play(el, (c) => colours[c.closest('section')!.id.slice(2)]));
   const swimmers = el.querySelector<HTMLCanvasElement>('#g-made canvas')!;
   const wave = gaitOf('danio', 0.24).wave, crowd = Array.from({ length: 9 }, (_v, i) => ({ x: i / 9 + 0.05 * (i % 3), y: (i * 0.377 + 0.08) % 0.9 + 0.05, l: 0.1 + 0.11 * ((i * 0.61) % 1), p: i * 1.7 }));
   canvas(swimmers, (x, w, h, dt) => {
@@ -234,17 +238,19 @@ export async function guide(around: Around, chapter?: string) {
   el.addEventListener('scroll', reflect, { passive: true });
   const to = (id: string, smooth = true) => { const s = el.querySelector<HTMLElement>('#g-' + id)!; el.scrollTo({ top: s.offsetTop - head.offsetHeight + 1, behavior: smooth && !still ? 'smooth' : 'auto' }); };
   const shut = () => el.close();
-  el.onclose = () => { el.remove(); box = null; };
+  // Under the open sheet the engine rests: a phone scrolls better, and stays cool.
+  const covered = setTimeout(() => { cover.on = true; }, 700);
+  el.onclose = () => { clearTimeout(covered); cover.on = false; el.remove(); box = null; };
   el.addEventListener('click', (e) => {
     const at = e.target as Element, trial = at.closest<HTMLElement>('[data-try]')?.dataset.try, tab = at.closest<HTMLElement>('[data-to]')?.dataset.to;
     if (tab) to(tab);
-    else if (trial) { shut(); setTimeout(() => perform(trial as Trial, around), 240); }
+    else if (trial) { atOnce(trial as Trial, around); shut(); setTimeout(() => perform(trial as Trial, around), 240); }
     else if (at.closest('.shut')) shut();
     else if (at.closest('.tongue')) speak(italian ? 'en' : 'it');
   });
   el.querySelector('form')!.onsubmit = (e) => {
     e.preventDefault();
-    const field = el.querySelector('input')!, n = Number(field.value.replace(/\D/g, '').slice(0, 9));
+    const field = el.querySelector('input')!, n = Number(field.value.replace(/\D/g, '')) % 999_999_937;
     if (!n) { field.focus(); return; }
     shut();
     if (around.here()?.tank) travel(base + '#' + n);

@@ -221,7 +221,13 @@ async function exercise(backend, touch) {
     await click('#guide [data-to=made]');
     await page.waitForFunction(() => document.querySelector('#guide [data-to=made]').ariaCurrent === 'true');
     await key('Escape');
-    assert.equal(await page.locator('#guide').count(), 0);
+    await page.locator('#guide').waitFor({ state: 'detached' });
+    // Twice in a row is still one guide.
+    await page.evaluate(() => { const b = document.querySelector('#doors .ask'); b.click(); b.click(); });
+    await page.locator('#guide[open]').waitFor();
+    assert.equal(await page.locator('#guide').count(), 1);
+    await key('Escape');
+    await page.locator('#guide').waitFor({ state: 'detached' });
     await guide();
     const before = page.url();
     await click('#guide [data-try=another]');

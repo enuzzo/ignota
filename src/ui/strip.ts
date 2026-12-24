@@ -90,7 +90,7 @@ export function strip(go: (item: Item) => void, opening?: () => void) {
     place(id: string) {
       here = itemOf(id);
       if (!here) return;
-      meet(id);
+      if (!document.documentElement.classList.contains('cutout')) meet(id);
       top.place(here);
       open(here.world);
     },

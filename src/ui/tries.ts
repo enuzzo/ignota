@@ -14,6 +14,8 @@ interface Try {
   behind?: string;
   /** Only ringed: what it does is the visitor's to want. */
   point?: boolean;
+  /** Pressed inside the visitor's own tap: a phone lets nobody copy a moment later. */
+  now?: boolean;
   /** Something only the page can do (acts). */
   act?: 'turn' | 'touch' | 'near' | 'widest';
 }
@@ -28,7 +30,7 @@ const tries = {
   record: { worlds: creatures, control: '#tag' },
   micro: { worlds: ['micro'] },
   stock: { worlds: ['aquatic'], control: '#stock-tank', panel: true, point: true },
-  link: { worlds: creatures, control: '#link', panel: true },
+  link: { worlds: creatures, control: '#link', panel: true, point: true, now: true },
   photo: { worlds: creatures, control: '#still', panel: true, point: true },
   bare: { worlds: creatures, control: '#hide', panel: true },
   tank: { worlds: tanks },
@@ -64,6 +66,23 @@ function ring(el: Element) {
   setTimeout(() => i.remove(), 3200);
 }
 
+const notes = {
+  leave(id: Trial) { try { sessionStorage.setItem(KEY, `${id} ${Date.now()}`); } catch { /* It arrives all the same, only without the last step. */ } },
+  /** Read once: a note left by a page that never opened must not wake up on another day. */
+  take(): Trial | undefined {
+    try {
+      const [id, at] = (sessionStorage.getItem(KEY) ?? '').split(' ');
+      sessionStorage.removeItem(KEY);
+      return id in tries && Date.now() - Number(at) < 90_000 ? (id as Trial) : undefined;
+    } catch { return undefined; }
+  },
+};
+/** The part of a tip that has to happen in the very tap that asked for it. */
+export function atOnce(id: Trial, around: Around) {
+  const t: Try = tries[id], here = around.here()?.world;
+  if (t.now && here && t.worlds.includes(here)) document.querySelector<HTMLElement>(t.control!)?.click();
+}
+
 export function perform(id: Trial, around: Around, arrived = false) {
   const t: Try = tries[id], here = around.here()?.world, possible = !!here && t.worlds.includes(here);
   const tuning = document.getElementById('tuning'), tune = document.getElementById('tune'), opened = possible && !!t.panel && !!tuning?.hidden;
@@ -71,13 +90,15 @@ export function perform(id: Trial, around: Around, arrived = false) {
   if (opened) tune?.click();
   const el = t.control ? document.querySelector<HTMLButtonElement>(t.control) : null;
   // A tank with nobody to feed or to follow has its control off: fresh water always has a school.
-  const lacking = possible && !arrived && !!el && (el.disabled || el.hidden);
+  // A creature that is already in the tank has none: another one of its world will do.
+  const lacking = possible && !arrived && !!el && (isTank(here) ? el.disabled || el.hidden : el.hidden);
   if (!possible || lacking) {
     if (opened) tune?.click();
+    if (arrived) return;
     // Between creatures the page stays; a tank is another page, which finds the note (pending).
     const stays = !isTank(here) && !isTank(t.worlds[0]);
-    if (!stays) try { sessionStorage.setItem(KEY, id); } catch { /* It arrives all the same, only without the last step. */ }
-    around.go(around.draw(lacking ? ['fresh'] : t.worlds));
+    if (!stays) notes.leave(id);
+    around.go(around.draw(lacking && isTank(here) ? ['fresh'] : t.worlds));
     if (stays) setTimeout(() => perform(id, around, true), 900);
     return;
   }
@@ -94,12 +115,10 @@ export function perform(id: Trial, around: Around, arrived = false) {
   }, 260);
 }
 
-/** Finishes what was asked on another page. */
+/** Finishes what was asked on another page, if this is where it was to happen. */
 export function pending(around: Around) {
-  try {
-    const id = sessionStorage.getItem(KEY) as Trial | null;
-    sessionStorage.removeItem(KEY);
-    if (id && id in tries) setTimeout(() => perform(id, around, true), 900);
-    return !!id;
-  } catch { return false; }
+  const id = notes.take(), here = around.here()?.world;
+  if (!id || !here || !(tries[id] as Try).worlds.includes(here)) return false;
+  setTimeout(() => perform(id, around, true), 900);
+  return true;
 }

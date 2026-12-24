@@ -280,6 +280,8 @@ function glide() {
   turning = true;
   if (far > 0 || performance.now() - touchedAt < 160) { requestAnimationFrame(glide); return; }
   gliding = turning = false;
+  // The visitor may have gone on while the rings were turning.
+  look();
   if (place?.id !== 'shell' || !live) return;
   live.grow(SHELL, dialled());
   shown = `shell ${SHELL} ${Object.values(dialled() ?? {}).join()}`;
@@ -437,11 +439,18 @@ arrive();
 wheel.spin();
 const pass = ['webgl', 'tier'].filter((k) => query.has(k)).map((k) => `&${k}=${encodeURIComponent(query.get(k)!)}`).join('');
 frame.src = `${home}?cutout${pass}#${seed}`;
+let asked = 0;
 const wait = () => {
   const story = (frame.contentWindow as unknown as { __ignota?: { story?: Story } } | null)?.__ignota?.story;
-  if (!story) { setTimeout(wait, 60); return; }
+  if (!story) {
+    // No engine, or a very slow one: the wheels stop and can be turned, and the animal may still come.
+    const lost = frame.contentDocument?.querySelector('#genesis.failed, body[data-error]');
+    if (++asked === 400 || (lost && asked < 400)) { asked = 400; wheel.land(seed); }
+    if (!lost) setTimeout(wait, asked < 400 ? 60 : 500);
+    return;
+  }
   live = story;
-  wheel.land(seed);
+  if (asked < 400) wheel.land(seed);
   look();
   if (!place) { stand(places[0]); }
 };

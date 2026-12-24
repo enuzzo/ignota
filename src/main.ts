@@ -29,6 +29,7 @@ import { LAND_TURN } from './render/terrain';
 import { enterLand, holdCard, land, LAND_VIEW, layMoss, leaveLand, refreshLand, setMossShare, updateLand } from './render/landStage';
 import { colonyStage, gardenStage } from './flora/garden';
 import { acts } from './ui/tries';
+import { cover } from './ui/cover';
 import { initUi, setSpecimen, showLens, showReticle, type Specimen } from './ui/ui';
 import { underLens, underScope } from './ui/observation';
 import { composePlate } from './ui/plate';
@@ -633,7 +634,8 @@ function step(frameDt: number) {
 
 function frame(now: number) {
   requestAnimationFrame(frame);
-  if (resting) return;
+  if (cover.on) pacer.grace();
+  if (resting || cover.on) return;
   const dt = pacer.tick(now);
   step(dt);
   if (retired) {
@@ -771,7 +773,7 @@ export async function start() {
   built('camera');
   const picture = rehearse(() => step(0), prepared);
   // Nothing under the microscope has a depth to draw from, and it is ready in half a second.
-  if (creature) void sketch().catch(() => {});
+  if (creature && !cutout) void sketch().catch(() => {});
   await Promise.all([stageLit(), picture]);
   pacer.grace();
   frame(performance.now());

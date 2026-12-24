@@ -43,6 +43,7 @@ import { seconds, lamp, sea } from './light';
 import { viewfinder, type Animal } from './view';
 import { enter, floor, seas } from './ignota/realm';
 import { openTank } from './scapes/open';
+import { cover } from '../ui/cover';
 import { fill } from './scapes/water';
 
 export async function aquarium() {
@@ -373,6 +374,11 @@ export async function aquarium() {
   let live = false;
   const occlusion = () => (pacer.state.tier === 'high' ? 10 : pacer.state.tier === 'medium' ? 6 : 0);
   function frame(now: number) {
+    if (cover.on && live) {
+      pacer.grace();
+      requestAnimationFrame(frame);
+      return;
+    }
     // While the shaders are being built every frame is late, and none of it says how fast the tank will run.
     if (!live) pacer.grace();
     const dt = pacer.tick(now);
