@@ -188,14 +188,14 @@ function settlers(U: Draw, many: number, s: number, seat: (i: number) => { p: Ve
       const m = 2 + Math.floor(5 * U(32, i));
       for (let k = 0; k < m; k++) { const a = k * 2.4 + pick * 40, l = k ? size * 0.2 * Math.sqrt(k) : 0, r = size * 0.12 * (0.65 + 0.6 * U(33, i * 8 + k)); const q = aside(a, l, 0.4 * r); if (!q) continue;
         // It leans, so its foot goes in until the high side is under too.
-        const up = n.clone().addScaledVector(x, 0.35 * Math.cos(a) * (k ? 1 : 0)).addScaledVector(y, 0.35 * Math.sin(a) * (k ? 1 : 0)).normalize(), [e, f] = basis(up), c = new Vector3(); q.addScaledVector(n, -0.16 * r);
+        const up = n.clone().addScaledVector(x, 0.35 * Math.cos(a) * (k ? 1 : 0)).addScaledVector(y, 0.35 * Math.sin(a) * (k ? 1 : 0)).normalize(), [e, f] = basis(up), c = new Vector3(); q.copy(into(q, n, 0.16 * r, 0.4 * r, sd) ?? q);
         let high = -9; for (let j = 0; j < 6; j++) high = Math.max(high, sd(c.copy(q).addScaledVector(e, 0.4 * r * Math.cos(j * 1.047)).addScaledVector(f, 0.4 * r * Math.sin(j * 1.047))));
-        cups.push({ p: q.addScaledVector(up, -Math.min(Math.max(high + 0.003, 0), 0.45 * r)), n: up, r, phase: i + k }); }
+        const p = into(q, up, Math.min(Math.max(high + 0.003, 0.05 * r), 0.45 * r), 0.36 * r, sd); if (p && sd(c.copy(p).addScaledVector(up, -0.3 * r)) < -0.12 * r) cups.push({ p, n: up, r, phase: i + k }); }
     } else if (pick < 0.62) {
       const m = 1 + Math.floor(3 * U(34, i));
-      for (let k = 0; k < m; k++) { const a = U(35, i * 4 + k) * TAU, l = size * (0.22 + 0.24 * U(36, i * 4 + k)); const t = size * 0.032, from = aside(a, -l, t), via = aside(a + 0.7, l * 0.45, t), to = p.clone().addScaledVector(x, Math.cos(a) * l * 0.5).addScaledVector(y, Math.sin(a) * l * 0.5).addScaledVector(n, l * 0.55); if (from && via) tubes.push({ from: from.addScaledVector(n, -1.3 * t), via: via.addScaledVector(n, 2 * t), to, r: t }); }
+      for (let k = 0; k < m; k++) { const a = U(35, i * 4 + k) * TAU, l = size * (0.22 + 0.24 * U(36, i * 4 + k)); const t = size * 0.032, from = aside(a, -l, t), via = aside(a + 0.7, l * 0.45, t), to = p.clone().addScaledVector(x, Math.cos(a) * l * 0.5).addScaledVector(y, Math.sin(a) * l * 0.5).addScaledVector(n, l * 0.55); const foot = from && into(from, n, 1.3 * t, 0.75 * t, sd); if (foot && via) tubes.push({ from: foot, via: via.addScaledVector(n, 2 * t), to, r: t }); }
     } else if (n.y > 0) {
-      for (let k = 0; k < 6; k++) { const a = k * 2.4, l = size * (0.2 + 0.26 * U(37, i * 8 + k)), t = n.clone().multiplyScalar(0.8).add(V(0, 0.5, 0)).addScaledVector(x, 0.6 * Math.cos(a)).addScaledVector(y, 0.6 * Math.sin(a)).normalize(); const root = aside(a, 0.02 * s, 0.02 * size); if (root) blades.push({ from: root.clone().addScaledVector(t, -0.01 * size), via: root.clone().addScaledVector(t, l * 0.6), to: root.clone().addScaledVector(t, l).add(V(0, -0.2 * l, 0)), r: size * 0.045 }); }
+      for (let k = 0; k < 6; k++) { const a = k * 2.4, l = size * (0.2 + 0.26 * U(37, i * 8 + k)), t = n.clone().multiplyScalar(0.8).add(V(0, 0.5, 0)).addScaledVector(x, 0.6 * Math.cos(a)).addScaledVector(y, 0.6 * Math.sin(a)).normalize(); const root = aside(a, 0.02 * s, 0.02 * size); if (root) blades.push({ from: into(root, n, 0.05 * size, 0.034 * size, sd) ?? root.clone(), via: root.clone().addScaledVector(t, l * 0.6), to: root.clone().addScaledVector(t, l).add(V(0, -0.2 * l, 0)), r: size * 0.045 }); }
     }
   }
   const out: Part[] = [];
@@ -218,6 +218,17 @@ export function bed(p: Vector3, n: Vector3, r: number, sd: (p: Vector3) => numbe
     let high = -9; for (let j = 0; j < 6; j++) high = Math.max(high, sd(q.copy(p).addScaledVector(x, r * Math.cos(j * TAU / 6)).addScaledVector(y, r * Math.sin(j * TAU / 6))));
     if (high < -0.004) return p;
     const step = Math.max(high + 0.006, 0.15 * r); p.addScaledVector(n, -step); sunk += step;
+  }
+  return null;
+}
+
+/** A foot of radius `r` further in by `d` along `n`; less where the stone is thin or cracked and it would come out again, nothing where it never gets in. */
+function into(p: Vector3, n: Vector3, d: number, r: number, sd: (p: Vector3) => number): Vector3 | null {
+  const [x, y] = basis(n), q = new Vector3(), c = new Vector3();
+  for (let k = 1; k > 0.1; k -= 0.2) {
+    q.copy(p).addScaledVector(n, -d * k); let high = sd(q);
+    for (let j = 0; j < 6; j++) high = Math.max(high, sd(c.copy(q).addScaledVector(x, r * Math.cos(j * TAU / 6)).addScaledVector(y, r * Math.sin(j * TAU / 6))));
+    if (high < -0.002) return q;
   }
   return null;
 }

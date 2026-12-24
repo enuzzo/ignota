@@ -125,7 +125,7 @@ function plumose(m: Make): Made {
     relief: (h, a) => 0.02 * Math.cos(24 * a) + 0.012 * Math.sin(h * 90 + 2 * Math.sin(4 * a)), skin: (h, a, p) => { p.mark = 0.35 * (1 - h) + 0.2 * ease(0.4, 1, Math.cos(24 * a)); p.pale = 0.3 * bump(h - 0.76, 0.03); p.thin = 0.3; }, face: (t, a, p) => { p.pale = 0.45 * ease(0.8, 1, Math.cos(24 * a)); p.mark = 0.4 * ease(0.2, 0.5, t); p.hollow = 0.3 * ease(0.3, 0.6, t); p.tip = 0.7 * (1 - ease(0.14, 0.26, t)); p.thin = 0.55; },
   });
   const n = Math.round(900 * m.D ** 0.8); for (let i = 0; i < n; i++) { const t = 0.42 + 0.58 * Math.sqrt((i + 0.5) / n), a = i * 2.39996, l = D * (0.2 + 0.16 * P.reach) * (1.25 - 0.5 * t) * (0.6 + 0.7 * U(20, i)); stems.push(arch(at(t, a), l, 0.25 + 0.7 * t, D * 0.011 * m.D ** -0.3, 0.12 * U(20, i))); }
-  parts.push(crown(stems, { fillet: 1, rows: 7, sides: 5, r: (q) => 1.3 - 1.05 * q, paint: (q, _a, _k, p) => { p.pale = 0.2 + 0.45 * q; p.tip = 0.35; p.thin = 0.7 + 0.3 * q; } })); rooted(parts, 0.15, H, 0.8);
+  parts.push(crown(stems, { fillet: 1, sink: 0.24, rows: 7, sides: 5, r: (q) => 1.3 - 1.05 * q, paint: (q, _a, _k, p) => { p.pale = 0.2 + 0.45 * q; p.tip = 0.35; p.thin = 0.7 + 0.3 * q; } })); rooted(parts, 0.15, H, 0.8);
   return { soft: 'mantle', scale: 0.4, print: 0.03, stain: 0.25, relief: 0.6, rate: 0.7 };
 }
 
