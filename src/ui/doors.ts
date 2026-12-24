@@ -1,6 +1,6 @@
 import './doors.css';
 import { drawer } from './drawer';
-import { glyph, type Icon } from './icons';
+import { glyph } from './icons';
 import { linesOf, sketch } from './lines';
 import { sheetBefore } from './tongue';
 import { pending, type Around } from './tries';
@@ -12,9 +12,9 @@ import { items, met, tr, worlds, type Item, type World } from './worlds';
  * animal. A card goes somewhere at once; the photographs of that kind then wait in the drawer below. The third door is
  * the guide (guide.ts), which also greets whoever comes for the first time.
  */
-const sides: Record<string, { name: string; icon: Icon; kinds: World[] }> = {
-  creatures: { name: tr('Creatures', 'Creature'), icon: 'jelly', kinds: ['aquatic', 'terrestrial', 'micro'] },
-  tanks: { name: tr('Tanks', 'Vasche'), icon: 'vat', kinds: ['fresh', 'sea', 'ignota'] },
+const sides: Record<string, { name: string; kinds: World[] }> = {
+  creatures: { name: tr('Creatures', 'Creature'), kinds: ['aquatic', 'terrestrial', 'micro'] },
+  tanks: { name: tr('Tanks', 'Vasche'), kinds: ['fresh', 'sea', 'ignota'] },
 };
 
 export function doors(go: (item: Item) => void, opening: () => void = () => {}) {
@@ -77,11 +77,11 @@ export function doors(go: (item: Item) => void, opening: () => void = () => {}) 
     etch(still.matches ? 0 : 900);
   }
 
-  for (const [id, { name, icon }] of Object.entries(sides)) {
+  for (const [id, { name }] of Object.entries(sides)) {
     const b = document.createElement('button');
     b.className = 'door';
     b.dataset.side = id;
-    b.innerHTML = `<i>${glyph(icon)}</i><span>${name}</span>${glyph('up')}`;
+    b.innerHTML = `<span>${name}</span>${glyph('up')}`;
     b.setAttribute('aria-controls', menu.id);
     b.setAttribute('aria-expanded', 'false');
     b.onclick = () => {

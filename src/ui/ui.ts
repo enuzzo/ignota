@@ -5,6 +5,7 @@ import { LENSES, STOPS, lens, lensState, workingStop } from '../render/lens';
 import { glyph } from './icons';
 import { corner, section, slider, tongues, tool } from './panel';
 import { strip } from './strip';
+import { voice } from './voice';
 import { italian, photo as picture, tankItem, tr, type Item } from './worlds';
 
 /**
@@ -94,14 +95,19 @@ function recordSpecimen(s: Specimen) {
 /** Set once the controls exist. */
 let reflect: (s: Specimen) => void = () => {};
 
-const ruler = document.createElement('canvas').getContext('2d')!;
-/** How wide the longest word of the epithet is, in ems: letters differ, and a word that breaks in two is no name. */
-function measure() {
-  const name = $('name'), words = name.lastElementChild?.textContent?.split(' ') ?? [];
-  ruler.font = `italic 100px ${getComputedStyle(name).fontFamily}`;
-  name.style.setProperty('--longest', String(Math.max(0, ...words.map((w) => ruler.measureText(w).width)) / 100 + .08));
+/** The name stays on one line: a long one takes smaller letters, up to the big buttons or to the edge of a phone. */
+function fit() {
+  const title = $('tag').parentElement!, label = $('label'), acts = document.getElementById('acts');
+  title.style.fontSize = '';
+  label.classList.remove('wide');
+  const upright = innerWidth < 700 && innerHeight > 560, { left, right } = label.getBoundingClientRect(), name = $('name').offsetWidth;
+  const most = (upright || !acts ? innerWidth - left : acts.getBoundingClientRect().left - 24) - 8;
+  if (right > most) title.style.fontSize = `${parseFloat(getComputedStyle(title).fontSize) * Math.max(0.5, (name - (right - most)) / name)}px`;
+  // A name almost as wide as the window takes the whole line: no sliver of picture is left beside it.
+  label.classList.toggle('wide', label.getBoundingClientRect().right > innerWidth - left - 48);
 }
-void document.fonts.ready.then(measure);
+void voice().then(fit);
+window.addEventListener('resize', fit);
 
 export function setSpecimen(s: Specimen) {
   $('kind').textContent = s.seeds.length > 1 ? kindOf(s.seeds) : '';
@@ -111,17 +117,12 @@ export function setSpecimen(s: Specimen) {
   const name = $('name');
   document.title = s.name + " · " + kindOf(s.seeds) + " · Vita Ignota";
   if (name.textContent === s.name) return;
-  // On a phone the epithet has a line of its own, and letters small enough for the longest word to stay whole.
-  const [series, ...epithet] = s.name.split(' ');
-  const line = document.createElement('span');
-  line.textContent = epithet.join(' ');
-  name.replaceChildren(series + ' ', line);
-  measure();
+  name.textContent = s.name;
+  fit();
   const label = $('label');
   label.classList.remove('fresh');
   void label.offsetWidth;
   label.classList.add('fresh');
-
 }
 
 export function showReticle(x: number, y: number) {
@@ -139,6 +140,7 @@ export function initUi(actions: Actions, waters: Record<string, string>) {
   const chosen = strip(actions.go, () => { openRecord(false); open(false); });
   const { panel, open, fullscreen } = corner(undefined, () => { openRecord(false); chosen.close(); });
   const dice = $('new');
+  chosen.acts.append(dice);
   dice.innerHTML = glyph('dice') + '<span>' + tr('Surprise me', 'Sorprendimi') + '</span>';
   dice.title = tr('Another creature (Space)', 'Un\u2019altra creatura (Spazio)');
   // Whoever is on the screen lives on while the next one is made (main.ts `change`): the die rolls and the button fills.

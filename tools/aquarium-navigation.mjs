@@ -357,7 +357,7 @@ async function exercise(backend, touch) {
     await click('#tune');
     await click(selector);
   };
-  const shelf = () => tuning('#fish-control');
+  const shelf = () => click('#choose');
   const drag = async (sx, sy, x, y) => {
     await page.mouse.move(sx, sy);
     await page.mouse.down();
@@ -409,7 +409,7 @@ async function exercise(backend, touch) {
         await legible('#doors', '#corner', '#strip', '#tank-name', '#feed', '#choose');
         await shelf();
         await legible('#doors', '#corner', '#shelf .cap', '#tank-name', '#feed');
-        await click('#leave-shelf');
+        await click('#choose');
       }
       await page.setViewportSize(viewport);
       await stocking();
@@ -553,7 +553,7 @@ async function exercise(backend, touch) {
     await click('#shelf [data-id=shrimp] .portrait');
     assert.equal(await page.locator('#shelf [data-id=shrimp] output').textContent(), '12');
     assert.equal(new URL(page.url()).searchParams.get('shrimp'), '12');
-    await click('#leave-shelf');
+    await click('#choose');
     await key('0');
     await tuning('#index-control');
     await library('atlas', 82);

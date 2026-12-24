@@ -1,20 +1,20 @@
 #aquatic-atlas {
-  --white: #edf0e8; --hint: #989e9a; --accent: #ff7952;
+  --white: var(--ink); --hint: var(--ink); --accent: var(--ink);
   inset: 0; width: 100%; height: 100dvh; max-width: none; max-height: none; padding: 0; margin: 0;
-  background: #070908; color: var(--white); border: 0; touch-action: pan-y;
+  background: var(--page); color: var(--white); border: 0; touch-action: pan-y;
   overscroll-behavior: contain; -webkit-overflow-scrolling: touch; overflow: auto;
 }
-#aquatic-atlas::backdrop { background: #070908; }
+#aquatic-atlas::backdrop { background: var(--page); }
 #aquatic-atlas:focus-visible { outline: none; }
 #aquatic-atlas .volume {
   width: min(94vw, 1470px); margin: auto; padding: max(env(safe-area-inset-top), 19px) 0 max(26px, env(safe-area-inset-bottom));
 }
 #aquatic-atlas header, #aquatic-atlas .legend, #aquatic-atlas nav:not([hidden]) { display: flex; align-items: center; }
-#aquatic-atlas header { min-height: 52px; margin-bottom: clamp(12px, 2.6vh, 30px); border-bottom: 1px solid #e5eae32d; }
-#aquatic-atlas h1 { font: italic 400 30px/1.1 var(--serif); margin: 0 auto 0 0; }
+#aquatic-atlas header { min-height: 52px; margin-bottom: clamp(12px, 2.6vh, 30px); }
+#aquatic-atlas h1 { font: 850 34px/1 var(--text); font-variation-settings: 'wdth' 74; margin: 0 auto 0 0; }
 #aquatic-atlas button { min-height: 44px; touch-action: manipulation; }
 #aquatic-atlas header > button, #aquatic-atlas nav button {
-  font: 400 12px var(--mono);
+  font-size: 15px;
 }
 #aquatic-atlas .leave { width: 44px; display: grid; place-items: center; margin-right: -8px; }
 #aquatic-atlas svg { width: 21px; height: 21px; stroke: currentColor; fill: none; stroke-width: 1.4; }
@@ -31,20 +31,20 @@
 }
 #aquatic-atlas .plates { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: clamp(18px,3vh,40px) 2.4vw; }
 #aquatic-atlas .print { display: block; text-align: left; }
-#aquatic-atlas .print img { display: block; width: 100%; height: auto; aspect-ratio: 2 / 1; object-fit: cover; }
+#aquatic-atlas .print img { border-radius: 16px; display: block; width: 100%; height: auto; aspect-ratio: 2 / 1; object-fit: cover; }
 #aquatic-atlas .legend { gap: 14px; padding: 11px 2px 2px; }
 #aquatic-atlas .legend > span { display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px 14px; }
 #aquatic-atlas .legend svg { flex: none; margin-left: auto; color: var(--hint); }
-#aquatic-atlas .legend small { color: var(--hint); font-size: 10px; letter-spacing: .08em; }
-#aquatic-atlas em { font: 400 31px/1.05 var(--serif); }
-#aquatic-atlas .legend span span { font: italic 18px/1.15 var(--serif); color: #afb9b1; }
+#aquatic-atlas .legend small { color: var(--hint); font-size: 13px; }
+#aquatic-atlas em { font: 800 24px/1.05 var(--text); font-variation-settings: 'wdth' 80; }
+#aquatic-atlas .legend span span { font: italic 18px/1.15 var(--caption); }
 #aquatic-atlas[data-page="atlas"] .plates { grid-template-columns: repeat(auto-fit,minmax(min(290px,100%),1fr)); gap: 32px 22px; }
 #aquatic-atlas[data-page="atlas"] img { aspect-ratio: 1.6; }
-#aquatic-atlas[data-page="atlas"] em { font: italic 24px/1.09 var(--serif); }
+#aquatic-atlas[data-page="atlas"] em { font-size: 20px; }
 #aquatic-atlas[data-page="atlas"] .legend { gap: 9px; align-items: flex-start; }
 #aquatic-atlas[data-page="atlas"] small { padding-top: 7px; }
 #aquatic-atlas[data-page="atlas"] .legend span span {
-  flex-basis: 100%; font: 10px/1.5 var(--mono); letter-spacing: .12em; text-transform: uppercase;
+  flex-basis: 100%; font: 500 14px/1.4 var(--text);
 }
 #aquatic-atlas[data-page="atlas"] .print { max-width: 610px; align-self: start; }
 @media (max-width: 820px) {
@@ -68,5 +68,3 @@
 }
 
 #aquatic-atlas [hidden] { display: none; }
-@media (max-width: 680px) {
-}

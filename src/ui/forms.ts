@@ -1,5 +1,6 @@
 import { drawer } from './drawer';
 import { glyph } from './icons';
+import { shade } from './inks';
 import { tile, tr, type Item } from './worlds';
 
 /**
@@ -54,13 +55,12 @@ function contour(canvas: HTMLCanvasElement, field: Float32Array) {
       }
     }
   }
-  const root = document.documentElement, look = root.dataset.look, pale = root.style.getPropertyValue('--pale'), dark = root.style.getPropertyValue('--dark');
   c.clearRect(0, 0, w, h);
   c.lineCap = 'round';
   paths.forEach((path, k) => {
-    // Pale in front, deep blue behind, as the loader draws.
+    // The ink itself in front, nearer the page behind.
     const away = 1 - k / (levels.length - 1);
-    if (look) c.strokeStyle = `color-mix(in srgb, ${pale} ${Math.round(100 - 45 * away)}%, ${dark})`; else c.strokeStyle = `hsl(${186 + away * 28} ${24 + away * 46}% ${92 - away * 30}%)`;
+    c.strokeStyle = shade(0.42 * away);
     c.globalAlpha = k ? 0.95 - 0.25 * away : 1;
     c.lineWidth = ratio * (k ? 0.8 : 1.25);
     c.stroke(path);
@@ -141,7 +141,7 @@ export function form(item: Item, go: (item: Item) => void) {
   new IntersectionObserver(([e]) => { if ((shape.seen = e.isIntersecting)) void shape.show(); }).observe(canvas);
   new ResizeObserver(() => { if (shape.seen) void shape.show(); }).observe(canvas);
   b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') shape.turn(900); });
-  window.addEventListener('room', () => { if (shape.seen) void shape.show(); });
+  window.addEventListener('inks', () => { if (shape.seen) void shape.show(); });
   live();
   return b;
 }

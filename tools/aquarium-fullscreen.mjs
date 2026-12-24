@@ -150,11 +150,11 @@ try {
     await go('tank to tank', tank('ryuboku'), inTank); note();
     await go('to the sea', tank('reef'), inTank); note();
     // Fish by fish: nothing travels, the tank changes where it is.
-    await tuning('#fish-control');
+    await click('#choose');
     await click('#shelf li .portrait');
     assert.equal(await full(), true, 'a fish more');
     assert.ok(page.url().includes('pop='), 'the address bar follows the shelf');
-    await click('#leave-shelf');
+    await click('#choose');
     steps[steps.length - 1] = page.url();
     await go('an animal of the index', async () => { await tuning('#index-control'); await click('#aquatic-atlas .print[data-id="cardinal"]'); }, inTank); note();
     await go('a creature of the wall', async () => { await click('#all'); await click('#wall [data-id="ammonite"]'); }, inStudio); note();

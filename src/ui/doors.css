@@ -1,84 +1,70 @@
-/* The two doors at the top, and the menu behind them. */
-#doors { left: calc(max(var(--m), env(safe-area-inset-left)) - 6px); top: env(safe-area-inset-top); z-index: 9; display: flex; align-items: center; gap: 8px; height: var(--top); }
-.door { display: flex; align-items: center; gap: 12px; height: 52px; padding: 0 16px 0 6px; border-radius: 26px; font-size: 17px; background: var(--glass); }
-.door i { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; color: #a9d6f2; background: #0b131b; box-shadow: inset 0 0 0 1px #ffffff40; }
-.door i svg { width: 26px; height: 26px; }
-.door > svg { width: 15px; height: 15px; opacity: .7; transform: rotate(180deg); transition: transform .2s; }
-.door[aria-current] i { box-shadow: 0 0 0 2px var(--sig); }
-.door[aria-expanded=true] { color: #0a0f14; background: var(--ink); }
+/* The doors at the top, and the menu behind the first two. */
+#doors { left: var(--m); top: env(safe-area-inset-top); z-index: 9; display: flex; align-items: center; gap: 4px; height: var(--top); }
+.door { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px; border-radius: 22px; font-size: 17px; font-weight: 700; white-space: nowrap; }
+.door:first-child:not([aria-current], [aria-expanded=true]) { margin-left: -16px; }
+.door i { display: none; }
+.door > svg { width: 13px; height: 13px; stroke-width: 3; transform: rotate(180deg); transition: transform .2s; }
+.door:is([aria-current], [aria-expanded=true]) { color: var(--page); background: var(--ink); }
+.choosing .door:not([aria-expanded=true]) { color: inherit; background: none; }
 .door[aria-expanded=true] > svg { transform: none; }
-@media (hover: hover) { .door:not([aria-expanded=true]):hover { background: #2b333bd9; } }
+@media (hover: hover) { .door:not([aria-current], [aria-expanded=true]):hover, .choosing .door:not([aria-expanded=true]):hover { background: var(--faint); } }
 
-#shade { inset: 0; z-index: 7; background: #05080c99; animation: dim .25s both; }
+#shade { inset: 0; z-index: 7; background: color-mix(in srgb, var(--page) 78%, #0000); animation: dim .25s both; }
 @keyframes dim { from { opacity: 0; } }
 #menu {
-  inset: 0 0 auto; z-index: 8; display: grid; grid-template-columns: .62fr 1fr 1fr 1fr; gap: 12px;
-  padding: calc(var(--top) + env(safe-area-inset-top) + 8px) max(var(--m), env(safe-area-inset-right)) 26px max(var(--m), env(safe-area-inset-left));
+  inset: 0 0 auto; z-index: 8; display: grid; grid-template-columns: .62fr 1fr 1fr 1fr; gap: 10px; padding: var(--head) var(--m) 20px;
   max-height: 100dvh; overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none;
-  background: var(--deep); border-radius: 0 0 18px 18px; animation: descend .22s cubic-bezier(.2,.8,.2,1) both;
+  background: var(--page); animation: descend .22s cubic-bezier(.2,.8,.2,1) both;
 }
 @keyframes descend { from { opacity: 0; transform: translateY(-14px); } }
 /* Over the menu the corner is part of the same bar. */
 .choosing #corner { z-index: 9; }
-/* The other controls leave a tank that is only looked at. The way around stays, but not in a film, a dive or full screen. */
+/* The other controls leave a tank that is only looked at. The way around stays, on a tab, but not in a film, a dive or full screen. */
 body.immersed:not(.alone, .bare) #doors { opacity: 1; }
 body.immersed:not(.alone, .bare) #doors .door, body.immersed:not(.alone, .bare) #doors .door * { pointer-events: auto; }
+body.immersed #doors::before { content: ''; position: absolute; z-index: -1; inset: calc(-1 * env(safe-area-inset-top)) -14px 0 calc(-1 * var(--m)); border-radius: 0 0 var(--cut); background: var(--page); }
 .choosing :is(#whole, #sound) { visibility: hidden; }
 
-.card { position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; height: min(46vh, 400px); padding: 18px 20px; border-radius: 10px; text-align: left; }
-.card b { font: italic 400 44px/1 var(--serif); }
-.card.any { justify-content: space-between; color: #190a05; background: var(--sig); }
-.card.any b { font-size: clamp(30px, 2.7vw, 42px); }
-.card.any svg { width: 64px; height: 64px; margin: -4px 0 0 -4px; stroke-width: 1.1; }
-.card.kind { background: #0b131b; box-shadow: inset 0 0 0 1px #9fd0f024; }
-.card.kind[aria-current] { box-shadow: 0 0 0 3px var(--sig); }
-.card canvas { position: absolute; inset: 0 0 66px; width: 100%; height: calc(100% - 66px); }
-.card span { position: relative; display: flex; align-items: baseline; gap: 12px; }
-.card small { font-size: 14px; color: var(--soft); }
-@media (hover: hover) { .card.kind:hover { background: #142231; } .card.any:hover { background: #ff8f70; } }
+.card { position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; height: min(44vh, 380px); padding: 18px 20px; border-radius: var(--cut); text-align: left; transition: transform .15s; }
+.card b { font-weight: 850; font-size: 34px; line-height: 1; font-variation-settings: 'wdth' 74; }
+.card.any { justify-content: space-between; color: var(--page); background: var(--ink); }
+.card.any svg { width: 56px; height: 56px; margin: -4px 0 0 -6px; stroke-width: 1.6; }
+.card.kind { background: var(--faint); }
+.card.kind[aria-current] { box-shadow: inset 0 0 0 3px var(--ink); }
+.card canvas { position: absolute; inset: 6px 6px 60px; width: calc(100% - 12px); height: calc(100% - 66px); }
+.card span { position: relative; display: flex; align-items: baseline; gap: 10px; }
+.card small { font-size: 16px; }
+@media (hover: hover) { .card.kind:hover { background: color-mix(in srgb, var(--ink) 24%, var(--page)); } .card.any:hover { background: color-mix(in srgb, var(--ink) 84%, var(--page)); } }
 .card:active { transform: scale(.985); }
 
-@media (max-height: 700px) and (min-width: 700px) { .door { height: 46px; font-size: 15px; } .door i { width: 36px; height: 36px; } }
-@media (max-width: 1023px) { .card b { font-size: 34px; } }
+@media (max-width: 1023px) { .card b { font-size: 28px; } }
 @media (max-width: 699px) {
-  #doors { gap: 4px; }
-  /* The doors take the place of the other round buttons of a tank: they hang under the first. */
-  #corner :is(#sound, #whole) { position: absolute; top: calc(var(--top) + 2px); right: 0; }
-  #corner #whole { top: calc(var(--top) + 58px); }
-  .door { gap: 8px; height: 48px; padding: 0 12px 0 5px; font-size: 15px; }
-  .door i { width: 38px; height: 38px; }
+  #doors { gap: 0; }
+  .door { padding: 0 13px; font-size: 16px; }
+  .door:first-child:not([aria-current], [aria-expanded=true]) { margin-left: -13px; }
   .door > svg { display: none; }
-  #menu { grid-template-columns: 1fr; gap: 8px; padding-bottom: 22px; }
-  .card { height: clamp(104px, calc((100dvh - var(--top) - 150px) / 3), 150px); padding: 12px 14px; }
-  .card b { font-size: 36px; }
-  .card.any { flex-direction: row; align-items: center; height: 72px; }
-  .card.any b { font-size: 36px; }
-  .card.any svg { width: 38px; height: 38px; margin: 0; }
-  /* The name stands on the drawing. */
-  .card canvas { inset: 0; height: 100%; }
-  .card.kind::after { content: ''; position: absolute; inset: 0; background: linear-gradient(#0b131b00 40%, #0b131bdd); }
-  .card.kind span { z-index: 1; }
-}
-/* Three doors and two round buttons on a phone held upright: two doors are words, the guide is its sign. */
-@media (max-width: 519px) {
-  .door { padding: 0 13px; }
-  .door:not(.ask) i { display: none; }
-  .door[aria-current] { box-shadow: 0 0 0 2px var(--sig); }
-  .door.ask { width: 48px; padding: 0; justify-content: center; }
+  /* Two doors are words, the guide is its sign. */
+  .door.ask { width: 44px; padding: 0; justify-content: center; }
+  .door.ask i { display: grid; }
   .door.ask span { display: none; }
+  /* The way back to the whole tank is there only when one has left it: it stands in the window. */
+  #corner { gap: 0; }
+  #corner #whole { position: absolute; top: calc(var(--top) + 10px); right: 20px; background: var(--page); }
+  #menu { grid-template-columns: 1fr; gap: 8px; padding-bottom: 16px; }
+  .card { height: clamp(104px, calc((100dvh - var(--head) - 140px) / 3), 150px); padding: 12px 16px; }
+  .card b { font-size: 30px; }
+  .card.any { flex-direction: row; align-items: center; justify-content: flex-start; gap: 14px; height: 68px; }
+  .card.any svg { width: 34px; height: 34px; margin: 0; }
+  .card canvas { inset: 4px 4px 4px 57%; width: calc(43% - 4px); height: calc(100% - 8px); }
 }
-@media (max-width: 379px) { .door { padding: 0 9px; font-size: 13px; } }
-/* The narrowest phones: three doors and two round buttons on 320 pixels. */
-@media (max-width: 349px) {
-  #doors { gap: 3px; }
-  .door { padding: 0 7px; }
-  .door.ask { width: 42px; height: 42px; }
-}
+@media (max-width: 379px) { .door { padding: 0 10px; font-size: 15px; } .door:first-child:not([aria-current], [aria-expanded=true]) { margin-left: -10px; } .door.ask, .round { width: 40px; } }
+/* The narrowest phones: three doors on 320 pixels, and the two round buttons that matter. */
+@media (max-width: 349px) { .aquarium #corner #full { display: none; } .card canvas { left: 64%; width: calc(36% - 4px); } }
+@media (max-width: 339px) { .door { padding: 0 7px; font-size: 14px; } .door:first-child:not([aria-current], [aria-expanded=true]) { margin-left: -7px; } }
 @media (max-height: 560px) and (min-width: 700px) {
-  .card { height: calc(100dvh - var(--top) - 62px); max-height: 300px; padding: 12px 14px; }
-  .card b { font-size: 27px; }
-  .card.any { padding: 12px 10px; }
-  .card.any b { font-size: clamp(20px, 2.9vw, 27px); }
-  .card canvas { inset: 0 0 48px; height: calc(100% - 48px); }
+  .card { height: calc(100dvh - var(--head) - 30px); max-height: 300px; padding: 12px 14px; }
+  .card b { font-size: 24px; }
+  .card.any svg { width: 40px; height: 40px; }
+  .card canvas { inset: 4px 4px 44px; height: calc(100% - 48px); }
 }
 @media (prefers-reduced-motion: reduce) { #menu, #shade { animation: none; } .door > svg { transition: none; } }
