@@ -14,30 +14,30 @@
 #wall .sieve::-webkit-scrollbar { display: none; }
 /* The pill is smaller than what a finger can hit. */
 #wall .sieve button {
-  flex: none; height: 44px; padding: 0 16px; font-size: 15px; border: 4px solid transparent; border-width: 4px 0;
-  border-radius: 22px; background: var(--faint) padding-box;
+  position: relative; flex: none; height: 38px; margin: 3px 0; padding: 0 16px; font-size: 15px; border-radius: 19px; box-shadow: inset 0 0 0 2px var(--ink);
 }
+#wall .sieve button::after { content: ''; position: absolute; inset: -3px 0; }
 #wall .sieve button[aria-pressed=true] { color: var(--page); background-color: var(--ink); }
 #wall .grid {
   flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(10, 1fr); grid-auto-rows: 122px; grid-auto-flow: dense; gap: 5px;
   align-content: start; padding: 4px var(--m) max(24px, env(safe-area-inset-bottom)); overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none;
 }
 #wall .grid::-webkit-scrollbar { display: none; }
-#wall .tile { border-radius: 10px; }
-#wall .tile em { left: 8px; bottom: 7px; font-size: 15px; font-variation-settings: 'wdth' 78; }
+#wall .tile { border-radius: 10px; container-type: inline-size; }
+#wall .tile em { left: 8px; right: 0; bottom: 7px; font-size: clamp(11px, 13cqw, 15px); font-variation-settings: 'wdth' 72; }
+#wall .wide em { font-size: 15px; }
 #wall .wide { grid-column: span 2; }
-#wall .tile[aria-current] { grid-column: span 3; grid-row: span 3; }
-#wall .tile[aria-current] { border-radius: 18px; }
-#wall .tile[aria-current] em { left: 18px; bottom: 18px; font-size: 32px; font-weight: 850; font-variation-settings: 'wdth' 74; }
+#wall .tile[aria-current] { grid-column: span 2; grid-row: span 2; border-radius: 16px; }
+#wall .tile[aria-current] em { left: 16px; bottom: 16px; font-size: 26px; font-weight: 850; font-variation-settings: 'wdth' 74; }
 #wall .off { opacity: .12; pointer-events: none; }
 @media (hover: hover) {
-  #wall .tile:not([aria-current], .wide) em { opacity: 0; }
-  #wall .tile:is(:hover, :focus-visible) em { opacity: 1; }
-  #wall .sieve button:not([aria-pressed=true]):hover { background-color: color-mix(in srgb, var(--ink) 26%, var(--page)); }
+  #wall .sieve button:not([aria-pressed=true]):hover { background-color: var(--faint); }
 }
 @media (max-width: 699px) {
   #wall .grid { grid-template-columns: repeat(4, 1fr); grid-auto-rows: 92px; }
-  #wall .tile[aria-current] { grid-column: span 4; }
-  #wall .tile em { left: 7px; font-size: 13px; }
+  #wall .tile em { left: 7px; }
 }
-@media (max-height: 480px) { #wall .tile[aria-current] em { font-size: 26px; } #wall .sieve { min-height: 44px; padding-bottom: 0; } }
+@media (max-width: 359px) { #wall .grid { grid-template-columns: repeat(3, 1fr); } }
+@media (max-height: 480px) { #wall .tile[aria-current] em { font-size: 22px; } #wall .sieve { min-height: 44px; padding-bottom: 0; } }
+/* The stamp has a line of its own: nothing passes behind it. */
+#wall .version { right: 0; left: 0; bottom: 0; padding: 3px var(--m) max(4px, env(safe-area-inset-bottom)); border-radius: 0; text-align: right; }

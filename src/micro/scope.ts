@@ -25,15 +25,14 @@ export function calibration(technique: string, span: number) {
 }
 
 /** Half height of the field at zoom 1, and where its middle stands, in pixels from the middle of the window. */
-let known = { boxes: room.boxes, bare: true, reach: 0, x: 0, y: 0, half: 1.48 };
+let known = { boxes: room.boxes, reach: 0, x: 0, y: 0, half: 1.48 };
 export function field(reach = 0) {
-  const bare = document.body.classList.contains('bare'), { boxes } = room;
-  if (known.boxes === boxes && known.bare === bare && known.reach === reach) return known;
+  const { boxes } = room;
+  if (known.boxes === boxes && known.reach === reach) return known;
   // A body needs a tenth of air round it.
   const wide = Math.max(2.64, reach * 2.1);
-  if (bare) return known = { boxes, bare, reach, x: 0, y: 0, half: wide * .56 / Math.min(1, innerWidth / innerHeight) };
   const { x, y, scale } = placeInRoom(wide, wide, Math.min(innerWidth, innerHeight) / (wide * 1.12), 1);
-  return known = { boxes, bare, reach, x: x - innerWidth / 2, y: y - innerHeight / 2, half: innerHeight / (2 * scale) };
+  return known = { boxes, reach, x: x - innerWidth / 2, y: y - innerHeight / 2, half: innerHeight / (2 * scale) };
 }
 
 export interface Microscope {

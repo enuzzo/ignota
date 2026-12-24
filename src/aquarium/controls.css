@@ -15,21 +15,17 @@
 /* A phone on its side: the name of the tank stands on the left. */
 @media (max-height: 560px) { #animal { left: auto; right: calc(var(--m) + 10px); transform: none; max-width: 56vw; } }
 
-/* Eight papers in two full rows: wide enough to show how each one fades. */
-.aquarium .swatches { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0 8px; margin: -5px 0; }
-.aquarium .swatches button { width: auto; }
-.aquarium .swatches button:not(:has(svg))::before { width: 100%; height: 34px; border-radius: 6px; }
-
 /* The folds of the panel. */
-.fold { display: grid; gap: 8px; padding-top: 12px; border-top: 2px solid var(--faint); }
-.modes { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0 -8px; }
+#tuning > .fold { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 40px; padding-top: 12px; border-top: 2px solid var(--faint); }
+.fold > * { flex: 1 1 260px; max-width: 460px; }
+.modes { display: grid; grid-template-columns: repeat(4, 1fr); }
 .modes button { display: grid; place-items: center; align-content: center; gap: 7px; min-height: 64px; border-radius: 14px; font-size: 13px; }
 :is(.modes, #tiers) button[aria-pressed=true] { color: var(--page); background: var(--ink); }
 .modes button:disabled { opacity: .4; cursor: default; }
 #quality > div:first-child { display: flex; justify-content: space-between; font-size: 14px; }
 #tiers { display: flex; margin-top: 6px; }
 #tiers button { flex: 1; height: 44px; border-radius: 22px; font-size: 14px; }
-#arrangement { display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 12px; border-radius: 22px; font-size: 14px; }
+#arrangement { flex: 0 0 auto; display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 12px; border-radius: 22px; font-size: 14px; }
 @media (hover: hover) { :is(.modes, #tiers) button:not(:disabled, [aria-pressed=true]):hover, #arrangement:hover { background: var(--faint); } }
 
 #swim-pad { display: none; }

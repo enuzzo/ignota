@@ -157,6 +157,7 @@ export function stocking(options: {
     room: (card: Card) =>
       genomeOf(card.id) ? slots - Object.keys(only(now, (id) => !!genomeOf(id))).length
       : swims(card.id) && !drifters ? capacity - headcount(only(now, swims)) : card.most,
+    welcome: () => Object.keys(only(now, (id) => !!genomeOf(id))).length < slots,
     /** A new animal of the studio, drawn at random among those that live in water. */
     stranger: () => (options.ready() && Object.keys(only(now, (id) => !!genomeOf(id))).length < slots ? resident(welcome(draw('aquatic', ''))) : undefined),
   };

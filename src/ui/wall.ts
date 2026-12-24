@@ -20,6 +20,7 @@ const words = {
   unmet: tr('Never met', 'Mai visti'),
 };
 type Fact = keyof typeof words;
+const made: Fact[] = ['plants', 'stone', 'wood', 'coral'];
 
 /** The photographs of tanks are twice as wide: scattered among the creatures they keep the wall from becoming a table. */
 function scatter(list: Item[]) {
@@ -52,7 +53,7 @@ export function wall({ here, go, leave }: { here?: Item; go: (item: Item) => voi
   const within = () => items.filter((i) => !world || i.world === world);
   const lit = () => within().filter((i) => !fact || has(i, fact));
 
-  const round = (id: string, icon: 'dice' | 'close', name: string, act: () => void) => {
+  const round = (id: string, icon: 'close', name: string, act: () => void) => {
     const b = document.createElement('button');
     b.id = id;
     b.className = 'round';
@@ -68,10 +69,6 @@ export function wall({ here, go, leave }: { here?: Item; go: (item: Item) => voi
     go(i);
   };
   bar.append(names);
-  round('pick', 'dice', tr('Surprise me', 'Sorprendimi'), () => {
-    const others = lit().filter((i) => i !== here), from = others.length ? others : lit();
-    choose(from[Math.floor(Math.random() * from.length)]);
-  });
   round('leave', 'close', tr('Close', 'Chiudi'), () => (leave ? leave() : root.close()));
 
   const order = [...(here ? [here] : []), ...(phone ? items : scatter(items)).filter((i) => i !== here)];
@@ -90,8 +87,9 @@ export function wall({ here, go, leave }: { here?: Item; go: (item: Item) => voi
   }
   function reflect(move = true) {
     const pool = within();
-    // A filter that would leave nothing, or change nothing, is not offered.
+    // A filter that would leave nothing, or change nothing, is not offered. What a tank is made of is asked among tanks.
     const offered = (Object.keys(words) as Fact[]).filter((f) => {
+      if (!world && made.includes(f)) return false;
       const n = pool.filter((i) => has(i, f)).length;
       return n > 0 && n < pool.length;
     });
@@ -133,7 +131,7 @@ export function wall({ here, go, leave }: { here?: Item; go: (item: Item) => voi
     if (innerWidth < 700) return;
     const gap = 5, style = getComputedStyle(grid);
     const w = grid.clientWidth - parseFloat(style.paddingLeft) * 2, h = grid.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
-    const cells = order.reduce((n, i) => n + (i === here ? 9 : i.tank ? 2 : 1), 0);
+    const cells = order.reduce((n, i) => n + (i === here ? 4 : i.tank ? 2 : 1), 0);
     let best = { score: Infinity, columns: 10, height: 122 };
     for (let columns = 6; columns < 24; columns++) {
       const rows = Math.ceil(cells / columns), height = (h - gap * (rows - 1)) / rows, wide = (w - gap * (columns - 1)) / columns;

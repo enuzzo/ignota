@@ -46,6 +46,8 @@ export function shelf(options: {
   own: () => Population;
   /** One more animal nobody has seen before, already waiting to be let in. */
   stranger: () => Card | undefined;
+  /** Whether one more would find a place. */
+  welcome: () => boolean;
   /** Swimming places left for a card, whatever its own limit. */
   room: (card: Card) => number;
 }) {
@@ -147,7 +149,8 @@ export function shelf(options: {
     add.addEventListener('pointerdown', () => options.ready(card.id));
     const frame = document.createElement('i');
     add.innerHTML = '<em></em>';
-    add.querySelector('em')!.textContent = card.name;
+    // They all bear the same first name: on a shelf the second is enough.
+    add.querySelector('em')!.textContent = card.name.replace(/^Ignota (?=.)/, '');
     add.prepend(frame);
     picture(card, frame);
     const line = document.createElement('div'), tally = document.createElement('output');
@@ -170,7 +173,7 @@ export function shelf(options: {
     change(card, 1);
   });
   summon.className = 'portrait';
-  summon.innerHTML = '<i>' + glyph(icons.plus) + '</i><em>Ignota sp. nov.</em>';
+  summon.innerHTML = '<i>' + glyph(icons.plus) + '</i><em>sp. nov.</em>';
   unknown.append(summon);
 
   /** Those wanted in the water whose body is still being made. A new kind takes a few seconds, and the visitor is told. */
@@ -202,6 +205,7 @@ export function shelf(options: {
       less.disabled = !n;
       for (const b of add) b.disabled = n >= card.most || room(card) < 1;
     }
+    summon.disabled = !options.welcome();
     root.classList.toggle('vacant', !present);
     clear.show(present > 0);
     const mine = own(), ids = new Set([...Object.keys(mine), ...Object.keys(now)]);

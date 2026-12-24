@@ -283,7 +283,8 @@
       window.addEventListener('resize', sync);
       sync();
       function failed(event) {
-        if (finished || (event.target !== window && event.target?.tagName !== 'SCRIPT')) return;
+        // A size measured twice in one frame is reported as an error, and is none.
+        if (finished || (event.target !== window && event.target?.tagName !== 'SCRIPT') || /^ResizeObserver/.test(event.message ?? '')) return;
         finished = true;
         stop();
         for (const part of loader.querySelectorAll('[hidden]')) part.hidden = false;

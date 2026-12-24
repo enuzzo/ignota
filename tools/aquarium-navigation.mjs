@@ -169,7 +169,7 @@ async function exercise(backend, touch) {
   const legible = async (...groups) => {
     const report = await page.evaluate((groups) => {
       const box = (el) => el.getBoundingClientRect();
-      const seen = (selector) => [...document.querySelectorAll(selector)].filter((el) => box(el).width);
+      const seen = (selector) => [...document.querySelectorAll(selector)].filter((el) => box(el).width && getComputedStyle(el).visibility !== 'hidden');
       const problems = [];
       for (const b of groups.flatMap((g) => seen(g + ' button'))) {
         const r = box(b);
@@ -259,7 +259,14 @@ async function exercise(backend, touch) {
     await page.reload();
     await ready('specimen');
     assert((await high()) < tall / 2);
-    await legible('#doors', '#corner', '#label h1', '#new', '#strip .bar');
+    await legible('#doors', '#corner', '#label h1', '#acts', '#strip .bar');
+    // The button of the drawer is as large as the die, and does what the title does.
+    const [fold, die] = await page.evaluate(() => ['#fold', '#new'].map((q) => document.querySelector(q).getBoundingClientRect().height));
+    assert.equal(fold, die);
+    await click('#fold');
+    await page.waitForFunction((tall) => document.querySelector('#strip').getBoundingClientRect().height === tall, tall);
+    await click('#fold');
+    await page.waitForFunction((tall) => document.querySelector('#strip').getBoundingClientRect().height < tall / 2, tall);
     await click('#grip');
     await page.waitForFunction((tall) => document.querySelector('#strip').getBoundingClientRect().height === tall, tall);
     // A family by hand: always one of that family, and the old narrowing of the link is over.
@@ -290,7 +297,7 @@ async function exercise(backend, touch) {
     for (const id of round) {
       assert(!(await pick(id)).has('alien'));
       assert.equal(await page.locator('#strip .tile[aria-current]').getAttribute('data-id'), id);
-      await legible('#doors', '#corner', '#strip', '#tank-name', '#feed');
+      await legible('#doors', '#corner', '#strip', '#tank-name', '#acts');
     }
     await pick('ryuboku');
     // The wall: worlds, a filter within one, and a creature chosen there.
@@ -319,7 +326,7 @@ async function exercise(backend, touch) {
     const query = () => new URL(page.url()).searchParams;
     const here = (test) => page.waitForFunction(`(${test})(__ignota.school.census())`);
     await shelf();
-    await legible('#shelf .cap', '#feed', '#doors', '#corner', '#tank-name');
+    await legible('#shelf .cap', '#acts', '#doors', '#corner', '#tank-name');
     const before = Number(await count('rummy'));
     await click('#empty-tank');
     assert.equal(query().get('pop'), '');
@@ -406,9 +413,9 @@ async function exercise(backend, touch) {
       for (const [width, height] of sizes) {
         await page.setViewportSize({ width, height });
         await wait(120);
-        await legible('#doors', '#corner', '#strip', '#tank-name', '#feed', '#choose');
+        await legible('#doors', '#corner', '#strip', '#tank-name', '#acts');
         await shelf();
-        await legible('#doors', '#corner', '#shelf .cap', '#tank-name', '#feed');
+        await legible('#doors', '#corner', '#shelf .cap', '#tank-name', '#acts');
         await click('#choose');
       }
       await page.setViewportSize(viewport);
@@ -432,14 +439,14 @@ async function exercise(backend, touch) {
     for (const [width, height] of [[1440, 900], [1920, 1080], [1024, 768], [1280, 600]]) {
       await page.setViewportSize({ width, height });
       await wait(120);
-      await legible('#doors', '#corner', '#strip', '#tank-name', '#feed');
+      await legible('#doors', '#corner', '#strip', '#tank-name', '#acts');
     }
     await go('?biome=aquatic#100405');
     await ready('specimen');
     for (const [width, height] of [[390, 844], [320, 568], [375, 667], [768, 1024], [844, 390], [1130, 675], [1440, 900]]) {
       await page.setViewportSize({ width, height });
       await wait(120);
-      await legible('#doors', '#corner', '#label h1', '#new', '#strip');
+      await legible('#doors', '#corner', '#label h1', '#acts', '#strip');
     }
     await page.setViewportSize(viewport);
     await click('#tune');

@@ -1,8 +1,9 @@
 /* The animals stand where the drawer was, on the same sheet. */
-body.stocking { --strip: calc(232px + var(--low) - 20px); }
-@media (max-height: 560px) { body.stocking { --strip: 132px; } }
-#shelf { inset: auto 0 0; z-index: 2; height: var(--strip); display: flex; flex-direction: column; --band: 82px; }
-#shelf .cap { display: flex; flex: none; align-items: center; gap: 22px; height: 50px; padding: 0 var(--m); }
+body.stocking { --strip: calc(var(--bar) + var(--high) + var(--low)); }
+/* On a phone both the tanks and their animals ask for a little more. */
+@media (max-width: 699px) and (min-height: 561px) { body.aquarium { --high: 122px; --tile: 156px; --strip: calc(var(--bar) + var(--high) + var(--low)); } }
+#shelf { inset: auto 0 0; z-index: 2; height: var(--strip); display: flex; flex-direction: column; --band: calc(var(--high) - 66px); }
+#shelf .cap { display: flex; flex: none; align-items: center; gap: 22px; height: var(--bar); padding: 0 var(--m); }
 #shelf .cap button { position: relative; display: flex; align-items: center; justify-content: center; gap: 9px; min-width: 44px; height: 44px; font-size: 16px; font-weight: 700; }
 #shelf .cap svg { width: 20px; height: 20px; }
 #shelf .cap .regret::after {
@@ -15,10 +16,10 @@ body.stocking { --strip: calc(232px + var(--low) - 20px); }
   overflow: auto hidden; overscroll-behavior: contain; touch-action: pan-x; scrollbar-width: none;
 }
 #shelf ul::-webkit-scrollbar { display: none; }
-#shelf li { flex: none; display: flex; flex-direction: column; min-width: 100px; }
+#shelf li { flex: none; display: flex; flex-direction: column; min-width: 128px; }
 #shelf .portrait {
   flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 5px;
-  padding: 6px 8px 0; touch-action: pan-x;
+  padding: 0 8px; touch-action: pan-x;
 }
 #shelf .portrait i { height: var(--band); display: flex; align-items: center; justify-content: center; }
 #shelf .portrait :is(img, canvas) {
@@ -37,7 +38,7 @@ body.stocking { --strip: calc(232px + var(--low) - 20px); }
 #shelf output { min-width: 24px; text-align: center; font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; }
 #shelf li:not(.in) :is(.less, output) { display: none; }
 #shelf button:disabled { opacity: .45; cursor: default; }
-#shelf .portrait:disabled { opacity: 1; }
+#shelf li:not(.unknown) .portrait:disabled { opacity: 1; }
 @media (hover: hover) {
   #shelf li > div button:not(:disabled):hover { background: var(--faint); }
   #shelf .portrait:not(:disabled):hover :is(img, canvas) { opacity: 1; transform: scale(1.05); }
@@ -48,13 +49,14 @@ body.stocking { --strip: calc(232px + var(--low) - 20px); }
 #shelf .unknown::after { content: ''; flex: none; height: 44px; }
 
 
-@media (max-width: 699px) { #shelf { --band: 70px; } #shelf li { min-width: 92px; } }
+@media (max-width: 699px) { #shelf li { min-width: 118px; } #shelf .portrait em { font-size: 14px; } }
+/* A phone on its side: the count stands beside the animal. */
 @media (max-height: 560px) {
-  #shelf { --band: 38px; }
-  #shelf .cap { height: 40px; }
-  #shelf ul { padding-bottom: 4px; }
-  #shelf .portrait em { display: none; }
-  #shelf .portrait { padding: 0 4px; }
-  #shelf li > div { height: 40px; }
+  #shelf { --band: 44px; }
+  #shelf li { flex-direction: row; min-width: 0; margin-right: 10px; }
+  #shelf .portrait em { font-size: 13px; }
+  #shelf li > div { height: 100%; }
+  #shelf li > div button { width: 36px; }
+  #shelf .unknown::after { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { #shelf .portrait :is(img, canvas) { transition: none; } }

@@ -13,6 +13,8 @@ export const room = {
   hole: undefined as { x: number; y: number; r: number } | undefined,
   /** The middle of the window in the sheet: a subject with room to spare stands there. */
   middle: { x: innerWidth / 2, y: innerHeight / 2 },
+  /** How far the controls have gone, from 0 to 1, when the picture is left alone. */
+  gone: 0,
 };
 
 /** Reads the controls again: a new name, a new window, a font that arrived. Never in the frame loop. */
@@ -22,9 +24,32 @@ export function measureRoom() {
   const doors = document.querySelector('#doors')?.getBoundingClientRect();
   const name = document.querySelector('#label, #tank-name')?.getBoundingClientRect();
   // A name as wide as the window is no tab in it: the window ends above.
-  const foot = document.querySelector('#label.wide') ? name?.top : name?.bottom;
+  const foot = document.querySelector('.wide:is(#label, #tank-name)') ? name?.top : name?.bottom;
   room.middle = { x: innerWidth / 2, y: ((doors?.bottom ?? 0) + (foot || innerHeight)) / 2 };
   if (doors) room.boxes.push(new DOMRect(0, 0, innerWidth, doors.bottom), new DOMRect(0, 0, doors.left, innerHeight), new DOMRect(innerWidth - doors.left, 0, doors.left, innerHeight));
+  const { gone } = room;
+  if (!gone) return;
+  // Each leaves by its own side.
+  room.boxes = room.boxes.map((b) => b.top > innerHeight / 3 ? { ...plain(b), top: b.top + (innerHeight - b.top) * gone }
+    : b.bottom < innerHeight / 2 ? { ...plain(b), bottom: b.bottom * (1 - gone) }
+    : b.left > 0 ? { ...plain(b), left: b.left + (innerWidth - b.left) * gone } : { ...plain(b), right: b.right * (1 - gone) });
+  room.middle.y += (innerHeight / 2 - room.middle.y) * gone;
+}
+const plain = ({ left, top, right, bottom }: Box): Box => ({ left, top, right, bottom });
+
+let going = 0;
+/** The controls go away or come back: the subject takes the whole window while the sheet opens, and gives it back. */
+export function clear(on: boolean) {
+  document.body.classList.toggle('bare', on);
+  cancelAnimationFrame(going);
+  const from = room.gone, to = on ? 1 : 0, start = performance.now(), time = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 480;
+  const step = (now: number) => {
+    const t = time ? Math.min(1, Math.max(0, now - start) / time) : 1;
+    room.gone = from + (to - from) * (1 - (1 - t) ** 3);
+    window.dispatchEvent(new Event('room'));
+    if (t < 1) going = requestAnimationFrame(step);
+  };
+  going = requestAnimationFrame(step);
 }
 
 /**

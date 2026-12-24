@@ -47,7 +47,7 @@ export function sketch(canvas: HTMLCanvasElement, { w, h, lines }: Drawing, ms: 
   if (!W || !H) return;
   canvas.width = W;
   canvas.height = H;
-  const c = canvas.getContext('2d')!, s = Math.max(W / w, H / h), left = (W - w * s) / 2, top = (H - h * s) / 2;
+  const c = canvas.getContext('2d')!, s = Math.min(W / w, H / h), left = (W - w * s) / 2, top = (H - h * s) / 2;
   c.lineCap = c.lineJoin = 'round';
   const done = new Uint16Array(lines.length);
   let start = 0;

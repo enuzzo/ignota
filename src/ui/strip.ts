@@ -43,7 +43,7 @@ export function strip(go: (item: Item) => void, opening?: () => void) {
   };
   const all = document.createElement('button');
   all.id = 'all';
-  all.innerHTML = `${glyph('album')}<span>${tr('All', 'Tutti')}</span><small>${items.length}</small>`;
+  all.innerHTML = `${glyph('album')}<span>${tr('All', 'Tutti')} <small>${items.length}</small></span>`;
   all.title = tr('Every creature and every tank', 'Tutte le creature e tutte le vasche');
   const rise = () => void import('./wall').then((m) => m.wall({ here, go }));
   all.onclick = rise;
