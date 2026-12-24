@@ -80,8 +80,8 @@ const a = new Vector3(), b = new Vector3(), n = new Vector3(), side = new Vector
 export class Weave {
   data = new Float32Array(STRIDE * 4096);
   index: number[] = [];
-  /** Every surface as a net of quads, for `thrifty`. */
-  private nets: number[] = [];
+  /** Every surface as a net of quads (first vertex, columns, rows), for `thrifty` and for what is born from it (born.ts). */
+  readonly nets: number[] = [];
   count = 0;
   /** Parts the field note counts (genome/landCounts.ts), as drawn: tools/specimen-labels.mjs compares them. */
   tally = 0;
