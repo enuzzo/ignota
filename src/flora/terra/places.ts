@@ -42,6 +42,8 @@ export interface Place {
   dew?: number;
   /** Fallen leaves on the floor, 0 none, and their colours. */
   litter?: { share: number; colours: string[] };
+  /** What changes in the light when an animal is the subject: more rim on hairs and antennae, shade one can see into. */
+  beast?: Partial<LandRig>;
 }
 
 const greens: Place['moss'] = [oklch(0.66, 0.14, 128), oklch(0.6, 0.12, 105), oklch(0.42, 0.11, 35), oklch(0.45, 0.015, 70), oklch(0.24, 0.03, 60)];
@@ -76,6 +78,7 @@ export const PLACES: Record<PlaceName, Place> = {
   rain: {
     rig: 'A', surface: 'moss', relief: 0.05, detail: 0.05,
     light: { keyFrom: new Vector3(-3, 7, -1.5), keyLight: 10.8, keySize: 1.8, leaves: 0.5, keyColour: '#e4fbf0', backFrom: new Vector3(3, 4, -5), backLight: 2.2, sky: '#a8d6c6', bounce: '#2c4a28', fill: 0.18, environment: 0.26, low: '#0d2a18', high: '#5fa088' },
+    beast: { backLight: 3.4, fill: 0.21 },
     backdrop: { plate: rain, plateLift: 0.04, low: '#0f2c1a', high: '#6cab94' },
     soil: { moss: '#3c6a36', tip: '#86b56a', peat: '#262317', wet: 0.9 }, foliage: ['#06170c', '#14401f', '#2f7a3a', '#7fc09a'],
     moss: [oklch(0.62, 0.11, 137), oklch(0.6, 0.1, 122), oklch(0.4, 0.1, 30), oklch(0.36, 0.02, 160), oklch(0.18, 0.025, 80)],
@@ -85,6 +88,7 @@ export const PLACES: Record<PlaceName, Place> = {
   cave: {
     rig: 'C', surface: 'stone', relief: 0.35, detail: 0.6,
     light: { keyFrom: new Vector3(-4.2, 6, -2.2), keyDistance: 6, keySize: 0.9, keyLight: 7.6, keyColour: '#d2e8ff', backFrom: new Vector3(4, 1.6, -4), backLight: 2.8, environment: 0.3, sky: '#6b8cac', bounce: '#7a4a20', fill: 0.15, low: '#0c0a08', high: '#2a3440' },
+    beast: { keyLight: 9.6, keySize: 1.2, backLight: 4.6, environment: 0.4, fill: 0.21 },
     backdrop: { wood: 'cave', plate: cave, plateLift: 0.02, low: '#120c07', high: '#39424a' },
     soil: { peat: '#1c1611', wet: 1, lichen: 0, stones: ['#4c3a2a', '#7a6048', '#262a2e'] }, foliage: ['#0a0705', '#2c1a0c', '#6a3c18', '#b9793a'],
     moss: [oklch(0.4, 0.07, 150), oklch(0.36, 0.05, 110), oklch(0.36, 0.08, 40), oklch(0.36, 0.04, 60), oklch(0.14, 0.02, 60)],
@@ -109,6 +113,7 @@ export const PLACES: Record<PlaceName, Place> = {
   night: {
     rig: 'N', surface: 'moss', relief: 0.05, detail: 0.05, backdrop: { plate: night, plateLift: 0.05, low: '#03070c', high: '#0b1a2a' },
     light: { keyFrom: new Vector3(-2.6, 5, -3.4), keyLight: 8.1, keySize: 1.1, backLight: 2.8, environment: 0.12, fill: 0.10, sky: '#34507e', leaves: 0.55 },
+    beast: { keyLight: 11.5, keySize: 1.6, backLight: 5.2, environment: 0.24, fill: 0.2, sky: '#4a6ca6', leaves: 0.3 },
     moss: [oklch(0.4, 0.09, 165), oklch(0.36, 0.08, 140), oklch(0.36, 0.08, 40), oklch(0.36, 0.02, 220), oklch(0.16, 0.02, 80)],
     carpet: { shoots: 6500 }, sky: '#3f6e98', floor: '#040a08', dew: 0.5, dark: true, wind: 0.4,
   },

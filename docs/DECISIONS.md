@@ -1231,6 +1231,84 @@ archive checksum. Any scan failure or finding stops the deployment.
 - 2026-12-24: the glass as seen from inside and from the side is built and warmed right after a tank opens. Built at the first dive,
   it could stop the picture for half a second on a busy machine.
 
+### 2026-12-24 | V2, the leaf walker
+
+- 2026-12-24: a leg is six bones (coxa, femur, tibia, three of the tarsus) woven by `terra/legs.ts`, and it is cut to its own body
+  before the first step: `Roof` samples the underside of the disguise in both poses, `fitLeg` keeps the lengths whose whole leg stays
+  under it, or beyond its rim, over all the ground the foot may use. Correcting a leg on the way, frame by frame, always
+  found a pose that jumped; a leg that cannot reach the leaf needs no correction.
+- 2026-12-24: when no leg fits, the disguise is lifted by steps of 0.03 on a neck of the insect's own skin, no more than needed. The bloom
+  now opens upwards with its gap over the head: facing ahead, its lower petals hung exactly where the hind legs walk. The clod sits on a broad
+  body. Colours, petals, leaves, cups and every earlier draw are the same, seed for seed.
+- 2026-12-24: legs step by rules, not by a clock (`Walk`): a foot lifts when it is far from home, never beside a neighbour in the air, sooner
+  when the one behind has landed. A swing always lasts about the same, so slow walks come out as a wave and quick ones as
+  alternating halves. The feet in reach hold the body back, never the other way: that is why nothing slips.
+- 2026-12-24: the winged seed is a harvestman, so its second pair of legs feels the ground instead of carrying weight. It still counts among the
+  legs of the label.
+- 2026-12-24: `tools/gait-check.mjs` is the judge of a walking animal: 1% of the body's length for a leg in a body, the socket apart, 1.5% in
+  the ground. It reads both poses, three touches and every joint. Feet ask `groundAt` at every step and keep no height.
+
+### 2026-12-23 | Crawlers
+
+- 2026-12-23: every leg of a crawler steps on its own (`crawlerGait.ts`). A foot stands on one spot of the real ground until its turn, flies to the
+  next one, and never passes the foot in front or behind: the places are numbers along the path, so the order holds by construction. The
+  old legs hung from the body on a sine, slid 5 to 13% of a body length in stance and stood 2 to 5% deep in the ground and in one another.
+- 2026-12-23: each form walks like its model. Velvet worms lengthen with speed while the share of time on the ground falls (Full 1997,
+  polypedal.berkeley.edu), their two sides are loosely tied (Oliveira et al. 2019), swings run from tail to head and neighbours never swing
+  together ("Universal features in panarthropod inter-limb coordination", ICB 2021). Millipedes move pairs together in a dense wave (Manton
+  1954; Garcia et al. 2020). Centipedes let the wave run backwards, stand about half the time and sway the body with speed (Anderson,
+  Shultz and Jayne 1995). Woolly ones hump over a lifted pair like caterpillars. Plates, coxae and paranota follow the flat-backed millipedes
+  (Pachydesmus, lanwebs.lander.edu).
+- 2026-12-23: which of the two a plated crawler is, centipede or millipede, is a new named draw (`habit`). Every older draw keeps its name and value.
+- 2026-12-23: the length of a step is worked out from the room on the inner side of the sharpest bend, the thickness of the leg and its lean, and
+  for jointed legs from a knee that must stay under the edge of its plate. The rail lost its tightest bends (60% of its two waves): on
+  a radius of a third of the body no stout leg has room to stand.
+- 2026-12-23: what drives the body (load, search, crouch, curl) goes through two filters in a row. With one, every start was a jump of 2% of the body in a frame.
+- 2026-12-23: a species may refuse dew (`dew`). Beads on a walking animal showed the dark floor through them and read as holes.
+- 2026-12-23: `tools/crawl-check.mjs` measures the forms part by part (skin, plates, frills, wool, feelers); `tools/gait-check.mjs` judges legs on the real mesh.
+
+### 2026-12-24 | V2, the ground under the animals
+
+- 2026-12-24: `footing.ts` is the only answer to "how high is the ground here": the bare floor plus whatever was laid on it, read from
+  the woven triangles into a lattice. Feet, moss, stones and leaves all ask it. What stands and cannot be walked on is in `obstacles`.
+- 2026-12-24: the places of the animals are furnished at true scale (`setting.ts`, about 4 cm to a unit): a fallen leaf is as long as the
+  animal, a twig is a log. The carpet alone, however fine, read as a lawn seen from the air. All draws are new names starting with `e.`.
+- 2026-12-24: a scene is composed from the opening frame: a clear stage, one large thing behind it on one side, low things in front, a few
+  out of focus near the lens. Things that stand are moved straight out until they are off the way the animal declares (`Species.way`).
+- 2026-12-24: a dry leaf is stiff. What lies under it lifts it in a gentle slope (a distance transform over its grid). Taking the higher of
+  leaf and ground at each vertex was tried first and folded the leaf like paper over every twig.
+- 2026-12-24: what an animal's place grows is the place's to say, not the family's: no moss on the desert pan.
+- 2026-12-24: the opening view of land animals is lower (0.62 of its height), so the far world, not the floor, stands behind the antennae.
+  Plants keep theirs.
+- 2026-12-24: `Place.beast` changes the light when the subject is an animal: more light from behind in the dark places, and more fill. Under an
+  animal the sky lost is held at 0.26 (`bounce` in `shelter.ts`): the dark patch under a long belly had gone black.
+- 2026-12-24: moss bends where an animal stands and a track stays for about half a minute. Both read the map from above (`shelter.ts`, now 256
+  px, and only for what has `userData.tread`), never the bones, so any animal that casts a shadow has them for free.
+
+### 2026-12-24 | V3, the arthropods of the water
+
+- 2026-12-24: isopods, trilobites and radiodonts have joints (`motion/rig.ts`, `motion/crust.ts`). A sine in the vertex stage shears a leg;
+  now the CPU turns 70 to 125 bones a frame and the shader reads two of them a vertex, from one small uniform array. The bones sit in the
+  `centre` attribute, which only these animals read that way: `rig.way` is 0 for every other body and its path is the old one.
+- 2026-12-24: nothing is pushed out of anything afterwards. Each leg has a plane of its own, fanned out along the body; how high its root may
+  lift is searched at birth against the inside of the plates, and how far it may swing is worked out from the gap to the next leg and the lag
+  between the two. `tools/crust-check.mjs` measures it with the page's own code, and takes `--root=` for the numbers of an older checkout.
+- 2026-12-24: legs beat one after the other from the tail forward, as in every row of crustacean legs that was filmed: the lag is 15 to 25% of
+  a cycle in swimming krill and mantis shrimps (NSF PAR 10343188, 10295717, 10189894), and the power stroke is shorter than the recovery. Where
+  broad plates stand closer than they are long (the swimmerets of an isopod) the lag is 9%: a longer one drove each through the next.
+- 2026-12-24: the lobes of a radiodont carry one travelling wave, with the lag along each lobe as well (Usami et al. 2003 swam
+  a model of Anomalocaris with such a wave). The hind edge of every lobe lies under the front edge of the next, on both sides alike.
+- 2026-12-24: the plates are rigid and slide. Only the soft body under them bends, and hardly at all backwards, where hind edges would meet.
+- 2026-12-24: the cirri of a goose barnacle are curls (way 2): each lies on a circle, one row of the array says how far it is rolled, and its
+  hairs turn with the place they stand on. They uncurl slowly and snap shut (Crisp and Southward 1961); Lepas holds them open, Pollicipes beats.
+- 2026-12-24: a cirrus leaves its shell in the plane of the slit and splays only beyond it; to go in, the fan folds flat and small first and
+  rolls up after. Curled and drawn in at once, as tried first, it came out through the flanks by a third of the shell's height. `elbowRoom`
+  gives each pair a limit when the whole colony stands, because its clusters know nothing of each other: about 3% of the pairs stay in.
+- 2026-12-24: in the tanks these three keep the plain sway (`tissueMesh` without `rigged`): a tank draws many animals at once and one array of
+  joints serves one animal. They stand far from the lens there.
+- 2026-12-24: the shrimps of the tanks plant their feet (`grazers/limbs.ts`). A foot stays where it is on the real stone or sand, lifts when it is
+  stretched if the legs beside it stand (the rules Cruse found in crayfish and stick insects), and takes the same short time at any speed. Before, the feet followed a wave and slid.
+
 ## How the fish behave (2026-12-24)
 
 Study and figures: `docs/library/fish-behaviour.md`.
