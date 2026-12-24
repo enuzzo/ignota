@@ -65,14 +65,17 @@ export function sporangia(genome: Genome, pk: number): Plan {
     }
     const rs = r0 * (0.85 + 0.3 * unitAt(pk, 20 + s, 4));
     const r = headScale * (0.26 + 0.1 * P.flare) * (0.8 + 0.4 * unitAt(pk, 20 + s, 5)) * (1.1 - 0.2 * ring);
-    // Where it goes into its head, and over how much of its length it opens to do so.
-    const enters = 1 - 0.3 * r / L, opens = 0.2 * r / L;
+    // A disc is thin and sits higher: the stalk goes on until it is as deep in it as in a ball.
+    const core = fruit === 'disc' ? 0.55 : 1, beyond = (1 - core) * r, long = 1 + beyond / L;
+    // Where it goes into its head, over how much of its length it opens to do so, and by how much: a small head hides a small neck.
+    const enters = 1 - 0.3 * r / (L * long), opens = 0.2 * r / (L * long), grows = Math.max(0, Math.min(1.8 * rs, 0.5 * core * r - 0.65 * rs));
     stalks.push(parts.length);
     // Wider at the foot, where it flares into the crust; narrow below the head, and opening into it.
-    const slim = (u: number) => rs * (1 + 0.9 * Math.exp(-u * 14)) * (1 - 0.35 * u), neck = (u: number) => slim(u) + rs * 1.8 * Math.exp(Math.min(0, u - enters) / opens);
-    const [stalk, bare] = [neck, slim].map((radius) => tubePart({ role: 'stalk', points: pts, rows: 52, sides: 16, k: s, radius, free: (u) => 0.08 + 0.92 * u ** 0.9, balls: 64 }));
-    parts.push(stalk);
-    slender.push(bare);
+    const slim = (u: number) => rs * (1 + 0.9 * Math.exp(-u * 14)) * (1 - 0.35 * u), neck = (u: number) => slim(Math.min(1, u * long)) + grows * Math.exp(Math.min(0, u - enters) / opens);
+    const tube = (points: Vector3[], radius: (u: number) => number, reach: number) =>
+      tubePart({ role: 'stalk', points, rows: 52, sides: 16, k: s, radius, free: (u) => 0.08 + 0.92 * Math.min(1, u * reach) ** 0.9, balls: 64 });
+    parts.push(tube(beyond ? [...pts, p.clone().addScaledVector(d, beyond)] : pts, neck, long));
+    slender.push(tube(pts, slim, 1));
     heads.push({ at: p.clone(), dir: d.clone(), r, egg: unitAt(pk, 20 + s, 6) });
     maxY = Math.max(maxY, p.y + r * 1.6);
   }
