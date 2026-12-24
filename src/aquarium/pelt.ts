@@ -139,6 +139,9 @@ export function pelt(material: MeshBasicNodeMaterial, id: string, plate: Plate, 
     albedo.assign(albedo.mul(tone)
       .mul(vec3(cast.mul(0.1).add(1), cast.mul(0.05).add(1), cast.mul(-0.16).add(1))));
 
+    // With the lamp down a fish that rests loses its colours: darker, and least in the blue.
+    if (!night) albedo.assign(albedo.mul(mix(vec3(0.74, 0.8, 0.88), vec3(1), smoothstep(0.38, 0.58, (lamp as N).y))));
+
     // Pale rays and a pale margin on a duskier membrane.
     const ribs = smoothstep(0.3, 0.8, surface.b).max(smoothstep(0.86, 0.95, film).mul(0.6));
     if (glass) albedo.assign(mix(albedo, mix(vec3(glass[0], glass[1], glass[2]), albedo.mul(0.5).add(0.42), strut.max(brow).max(hem)), paddle));

@@ -40,7 +40,7 @@ Every creature comes from a deterministic genome and has a shareable link.
 - `src/ui/`: hand-written HTML and CSS controls. lil-gui only behind `?debug`. `doors.ts` is the menu at the top (its drawings:
   `tools/etch-kinds.mjs`), `strip.ts` the drawer of photographs, `wall.ts` everything at once.
 - `tools/`: bench and other scripts. `docs/`: REFERENCE-NOTES.md, DECISIONS.md, `library/INDEX.md` (the studies behind each choice).
-- Checks of movement, without a browser: `gait-check.mjs` (walker, crawler), `crust-check.mjs` (armoured swimmers, shrimps, barnacles),
+- Checks of movement, without a browser: `gait-check.mjs` (walker, crawler), `feeler-check.mjs`, `crust-check.mjs` (armoured swimmers, shrimps, barnacles),
   `soft-check.mjs` (bells, tentacles, arms), `aquarium-contact.mjs` and `aquarium-habits.mjs` (fish). Run the one of the animal you
   touch before and after: no leg, tentacle or fish may pass through another body.
 
