@@ -7,7 +7,8 @@
  *                         [--seeds=1,2,3] [--rest] [--top=40] [--save=rows.jsonl] [--parts]
  *
  * A shell is joined where one end of it, a whole ring of its skin, lies on or inside the skin of another shell; the
- * ring may stand off by a twelfth of its own width. A touch of tips or a crossing of two threads does not count. What
+ * ring may stand off by a twelfth of its own width; or where one of its sides lies in that skin for half its length (a
+ * comb along a flank, a veil along its hem). A touch of tips or a crossing of two threads does not count. What
  * hangs together with the largest skin is the animal; the rest is reported with the width of the gap in the pixels of
  * a phone that shows the whole animal (390 x 844), widest first. The same is asked again while it swims and after a
  * touch: the behaviour that drives the page drives it here, and the points move by the very nodes of the shader
@@ -25,8 +26,8 @@ const HABITATS = ['aquatic', 'micro', 'terrestrial', 'all'];
 const habitat = HABITATS.includes(plain[0]) ? plain.shift() : 'aquatic', want = plain[0]?.split(',');
 const count = Number(flag('count', 300)), jobs = Number(flag('jobs', 3)), top = Number(flag('top', 40));
 
-/** Things that are apart in life. Family, then what the plan says of the part, then why. */
-const APART = [];
+/** Things that are apart in life: the plan, how many animals it shows, and why. Each of them must still be whole. */
+const APART = [{ plan: 'knot plait', bodies: 3, why: 'three garden eels in a plait: they hold on to one another by the turns, not by their flesh' }];
 
 /** As in tools/builds.mjs: first seed and stride of every range the page draws from. */
 const RANGES = [[1000003, 17], [2000000011, 977], [2020000011, 977], [1000004821, 977], [2100004821, 977], [2120004821, 977], [2130004821, 977]];
@@ -137,7 +138,8 @@ async function mover(server, real, realRig, own) {
       rig.way.value = realRig.rig.way.value; realRig.rigRows.forEach((r, i) => rigRows[i].copy(r));
     },
     skin: (kind, geometry, n) => flat(body[kind](of(geometry)), n),
-    roots(geometry, n) { const a = of(geometry); return flat(bodyPoint(a('iRoot'), a('iParams').z, a('iCentre'), a('iLook').w), n); },
+    // Not kept: the page itself moves the eyes of an animal with joints (creature.ts, animateJoints).
+    roots(geometry, n) { const a = (key) => read(geometry, key); return flat(bodyPoint(a('iRoot'), a('iParams').z, a('iCentre'), a('iLook').w), n); },
     hem(geometry, n) { const a = of(geometry); return flat(bodyPoint(a('position').add(veilFold(a('fold'), a('along').y, a('normal'), a('ftan')).offset), a('along').x, a('centre'), a('part').x), n); },
   };
 }
@@ -178,6 +180,7 @@ function look(creature, genome, plan, move, { Behaviour, Vector3 }) {
   };
   const label = (k) => { const p = parts[k]; return p ? `part ${k} (${p.run ? `stems of ${p.run}` : p.rows} x ${p.sides}${p.sliver ? ' slivers' : ''})` : 'skin'; };
 
+  const bodies = APART.find((x) => x.plan === (creature.family ?? creature.plan))?.bodies ?? 1;
   let looks = 0; const everything = new Uint8Array(all.length).fill(1);
   const check = (now, when) => {
     joints.set(now); looks++;
@@ -189,7 +192,8 @@ function look(creature, genome, plan, move, { Behaviour, Vector3 }) {
       seek(s);
     }
     function seek(s) {
-      for (const r of ends(s)) { const seat = joints.seated(now, r, s.id); if (!seat) continue; s.seat = r; for (const o of seat.on) tie(s.id, o); if (when === 'at rest') s.neck = seat.wide; break; }
+      for (const r of ends(s)) { const seat = joints.seated(now, r, s.id); if (!seat) continue; s.seat = r; for (const o of seat.on) tie(s.id, o); if (when === 'at rest') s.neck = seat.wide; return; }
+      const sides = joints.seam(now, s, s.side); if (sides) { s.side = sides.side; for (const o of sides.on) tie(s.id, o); }
     }
     const weight = new Map(); for (const s of all) weight.set(top(s.id), (weight.get(top(s.id)) ?? 0) + s.area);
     let main = [...weight].sort((a, c) => c[1] - a[1])[0][0];
@@ -202,6 +206,8 @@ function look(creature, genome, plan, move, { Behaviour, Vector3 }) {
       }
     }
     main = top(main);
+    // Where a picture holds more than one animal, the next largest pieces are the others.
+    if (bodies > 1) { const heavy = new Map(); for (const s of all) heavy.set(top(s.id), (heavy.get(top(s.id)) ?? 0) + s.area); for (const [t] of [...heavy].sort((a, c) => c[1] - a[1]).slice(1, bodies)) tie(t, main); main = top(main); }
     const apart = all.filter((s) => !s.skip && top(s.id) !== main);
     const stands = new Uint8Array(all.length); for (const s of all) if (top(s.id) === main) stands[s.id] = 1;
     // Of a piece that hangs together, only its nearest end is out of place.
@@ -387,6 +393,23 @@ class Joints {
     }
     // A hair is one long triangle: its root is one side of it, or one corner.
     return held >= (r.sliver ? 1 : points.length) ? { on, wide: w } : null;
+  }
+
+  /** Does one side of a shell, a line from end to end, lie on or in other shells for half its length or more? Which side, and in which shells. */
+  seam(p, s, first = 0) {
+    const rows = s.rings.filter((r) => !r.sliver); if (rows.length < 6) return null;
+    const n = rows[0].n, tol = 2 * HAIR * this.size, every = Math.max(Math.floor(rows.length / 24), 1), some = rows.filter((_r, i) => i % every === 0);
+    for (let k = 0; k < n; k++) {
+      const j = (first + k) % n, on = new Map(); let held = 0;
+      for (let i = 0; i < some.length && held + some.length - i >= some.length / 2; i++) {
+        const v = some[i].from + j, x = p[v * 3], y = p[v * 3 + 1], z = p[v * 3 + 2], skin = [...this.around(x, y, z, tol, s.id).keys()], deep = skin.length ? skin : this.within(x, y, z, s.id);
+        if (deep.length) held++; for (const o of deep) on.set(o, (on.get(o) ?? 0) + 1);
+      }
+      // It belongs to what holds a good part of that line, not to all it brushes against.
+      const by = [...on].filter(([, c]) => c >= some.length / 4).map(([o]) => o);
+      if (held >= some.length / 2 && by.length) return { side: j, on: by };
+    }
+    return null;
   }
 
   width(p, r) { return (this.widths[r.from] ||= wide(p, r)); }

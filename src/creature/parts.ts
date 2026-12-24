@@ -67,6 +67,8 @@ export interface Part {
   along?(k: number, q: number): number;
   /** A part that was given a foot (plans/kit.ts, `grafted`): where its own `q` lies now. */
   grown?(q: number): number;
+  /** The other way round: the `u` it had before its foot. */
+  was?(u: number): number;
   /** Pigment longitude inherited from a parent surface at a branch. */
   longitude?(angle: number): number;
   /** u of mesh row i (default: even). */

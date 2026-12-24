@@ -130,7 +130,8 @@ export function armPoint(p: N, root: N, place: N, { axis, heart, beat, rest }: A
   const round = dot(out, vec3(1.7, 0.6, 1.1)) as N;
   const idle = sin(rest.y.add(round).sub(t.mul(1.5))).mul(0.7).add(sin(rest.y.mul(0.43).add(set.mul(2.1))).mul(0.5)).mul(rest.x).mul(t.mul(1.2).add(0.15)) as N;
   const shut = rest.z.mul(max(float(1.35).sub(el), 0)).mul(t.mul(0.5).add(0.4)) as N;
-  const a = stroke.add(idle).add(shut).mul(min(set, 1)).toVar() as N;
+  // The foot of an arm is part of the body: the arm bends just above it, or its root would tear out of the skin.
+  const a = stroke.add(idle).add(shut).mul(min(set, 1)).mul(smoothstep(0, 0.06, t)).toVar() as N;
   const v = p.sub(root).toVar() as N, k = normalize(hinge) as N;
   const now = root.add(v.mul(cos(a))).add(cross(k, v).mul(sin(a))).add(k.mul(dot(k, v)).mul(float(1).sub(cos(a)))).toVar() as N;
   // Lifted, an arm keeps to its own side: near the axis it lies along its neighbours instead of going through them.
