@@ -131,12 +131,12 @@ export function* settle(genome: Genome, creature: Creature): Slices<Hold | null>
     // The stone it came with is the top of the rock: most of it is inside.
     const top = heights[Math.floor(heights.length * 0.97)], deep = heights[0], foot = feet[Math.floor(feet.length * 0.01)] ?? top;
     seat = life.drape === undefined && !habit ? top - 0.24 * (top - deep) : life.drape ? top - 0.12 * (top - deep) + life.drape * creature.reach : Math.max(deep + 0.25 * (top - deep), Math.min(top - 0.3 * (top - deep), foot - 0.02 * s));
-  } else if (life.sit === 'bell') seat = feet[Math.floor(feet.length * 0.004)] + 0.01 * s;
+  } else if (life.sit === 'bell') seat = feet[Math.floor(feet.length * 0.004)] + 0.13 * half; // It holds on by the middle of its bell, pressed into the sand: on the pole alone it would hover.
   const at = base.clone().addScaledVector(axis, seat);
 
   // ----- what stands on it, seen from above -----
   half = Math.min(half * 1.04, 1.7 * creature.reach);
-  const stoneTop = new Float32Array(N * N).fill(NaN), under = new Float32Array(N * N).fill(NaN), buried = life.sit === 'disc' || life.sit === 'heart' ? 0.12 * s : -Infinity;
+  const stoneTop = new Float32Array(N * N).fill(NaN), under = new Float32Array(N * N).fill(NaN), buried = life.sit && life.sit !== 'test' ? 0.12 * s : -Infinity;
   let covered = 0;
   const cell = N / (2 * half), mid = N / 2;
   for (const { from, to, step, stone } of runs) for (let i = from; i < to; i += step) {
