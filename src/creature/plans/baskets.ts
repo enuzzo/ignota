@@ -131,7 +131,7 @@ function barnacle({ P, U, parts, D, ground }: Make): Made {
     const mid = b.clone().addScaledVector(dir, l * 0.55).add(V(0.08 * Math.sin(i * 3), 0, 0.08 * Math.cos(i * 2))), head = b.clone().addScaledVector(dir, l).addScaledVector(out, 0.1 * k);
     // On a slope the foot goes in until its high side is under.
     let high = 0; for (let j = 0; j < 8; j++) { const w = 0.24 * s, x = b.x + w * Math.cos(j * 0.785), z = b.z + w * Math.sin(j * 0.785); high = Math.max(high, b.y - ground(x, z)); } b.addScaledVector(dir, -Math.min(high, 0.4 * s));
-    parts.push(limb({ points: curve([b, mid, head]), rows: 48, sides: 14, close: 'none', r: (u) => s * lerp(0.22, 0.3, u) * (1 + 0.12 * Math.sin(u * 5 + i)), form: (u, q) => 1 + 0.05 * Math.sin(u * 95) * (0.6 + 0.4 * Math.sin(q * 3 + u * 20)), paint: (u, q, _s, p) => { p.mark = 0.5 + 0.35 * Math.sin(u * 95 + Math.sin(q * 5)); p.hollow = 0.25; p.tip = 0.55 * ease(0.9, 1, u); } }));
+    parts.push(limb({ points: curve([b, mid, head]), rows: 48, sides: 14, close: 'none', r: (u) => s * lerp(0.22, 0.3, u) * (1 + 0.12 * Math.sin(u * 5 + i)), form: (u, q) => 1 + 0.05 * Math.sin(u * 95) * (0.6 + 0.4 * Math.sin(q * 3 + u * 20)), paint: (u, q, _s, p) => { const fold = Math.sin(u * 95 + Math.sin(q * 5)); p.mark = 0.38 + 0.32 * fold; p.pale = 0.3 - 0.2 * fold; p.hollow = 0.25; p.tip = 0.55 * ease(0.9, 1, u); } }));
     parts[parts.length - 1].tag = ['stalk', i, 0];
     // The capitulum: flat, taller than broad, its front edge open for the legs.
     const up = head.clone().sub(mid).normalize(), face = V(Math.sin(a * 0.7) * 0.5, 0, 1).normalize(), side = face.clone().addScaledVector(up, -face.dot(up)).normalize(), front = new Vector3().crossVectors(up, side).multiplyScalar(i % 2 ? 1 : -1), h = s * (pol ? 1.25 : 1.6);
