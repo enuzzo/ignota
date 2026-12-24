@@ -54,7 +54,7 @@
 #guide ul { position: relative; margin: 0; padding: 0; list-style: none; }
 #guide ul a { display: inline-block; padding: .16em 0; color: inherit; font-size: clamp(27px, 4.3vw, 62px); line-height: 1.02; font-weight: 750; font-variation-settings: 'wdth' 78; text-decoration: none; transition: font-variation-settings .3s; }
 @media (hover: hover) { #guide ul a:hover { font-variation-settings: 'wdth' 104; } }
-#guide .stamp { position: fixed; right: 10px; bottom: 6px; font-size: 11px; color: var(--sheet-ink); pointer-events: none; }
+#guide .stamp { position: fixed; right: 6px; bottom: 4px; padding: 1px 6px; border-radius: 8px; font-size: 11px; background: var(--page); color: var(--sheet-ink); pointer-events: none; }
 
 /* What a tip has just pressed. */
 .ring { position: fixed; z-index: 30; pointer-events: none; border: 4px solid var(--sig); border-radius: 40px; animation: ring 1s ease-in-out 3 both; }

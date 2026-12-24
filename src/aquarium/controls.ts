@@ -31,8 +31,6 @@ export function controls(
   show: (p?: Plate) => void,
   stocking: Omit<Parameters<typeof shelf>[0], 'write' | 'close'> & {
     write: (next: Population) => void;
-    /** Whether any fish is left to follow or to ride. */
-    fish: () => boolean;
   },
   feed: () => void
 ) {
@@ -115,7 +113,7 @@ export function controls(
   };
 
   const rideLabel = tr('Fish view (F)', 'Occhi del pesce (F)');
-  const shoalless = () => !stocking.fish();
+  const shoalless = () => !view.rides();
   // Three photographs of this very tank, at three hours.
   const hours = section(tuning, 'hours', tr('Light', 'Luce'));
   hours.id = 'lamp';

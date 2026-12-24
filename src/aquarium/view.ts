@@ -418,6 +418,8 @@ export function viewfinder(
     reset,
     follow,
     dive,
+    /** Whether there is a fish to ride: not every tank has one. */
+    rides: () => !!lookout(),
     rotate,
     explore,
     get mode() {

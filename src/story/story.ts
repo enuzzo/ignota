@@ -191,6 +191,8 @@ function birth() {
   if (small.matches) {
     // On a narrow page the dials need the lower half: the shell goes up as they come in.
     const t = smooth(1, 0, $('#dials').getBoundingClientRect().top / innerHeight);
+    // The title waits until the shell has left it the room.
+    for (const el of document.querySelectorAll<HTMLElement>('#dials :is(h2, .lead)')) el.style.opacity = String(smooth(0.72, 0.98, t));
     shift.style.setProperty('--y', mix(13, -2, t) + 'svh');
     shift.style.setProperty('--k', String(mix(1, 0.84, t)));
   }

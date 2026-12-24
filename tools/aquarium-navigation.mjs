@@ -211,6 +211,28 @@ async function exercise(backend, touch) {
     await click('#menu [data-world=aquatic]');
     await page.waitForFunction(() => document.querySelector('#grip small').textContent === String(document.querySelectorAll('#strip .tile').length) && document.querySelector('#strip [data-id=ammonite]'));
     assert(!(await page.locator('#menu').isVisible()));
+    // The third door: every tip has its scene, Escape closes, a tip does what it says.
+    const guide = async () => {
+      await click('#doors .ask');
+      await page.locator('#guide[open]').waitFor();
+    };
+    await guide();
+    assert.equal(await page.locator('#guide [data-try]').count(), (await page.locator('#guide [data-scene]').count()) - 1);
+    await click('#guide [data-to=made]');
+    await page.waitForFunction(() => document.querySelector('#guide [data-to=made]').ariaCurrent === 'true');
+    await key('Escape');
+    assert.equal(await page.locator('#guide').count(), 0);
+    await guide();
+    const before = page.url();
+    await click('#guide [data-try=another]');
+    await page.waitForFunction((was) => location.href !== was, before);
+    // The welcome: asked for by the link, gone after one touch.
+    await go('?welcome#100405');
+    await ready('specimen');
+    await click('#welcome #enter');
+    await page.waitForFunction(() => !document.querySelector('#welcome') && localStorage.getItem('ignota.welcomed'));
+    await click('#strip [data-id=ammonite]');
+    await page.waitForFunction(() => document.querySelector('#strip .tile[aria-current]')?.dataset.id === 'ammonite');
     // The drawer: folded it stays folded, and the subject gets its room.
     const high = () => page.evaluate(() => document.querySelector('#strip').getBoundingClientRect().height);
     const tall = await high();

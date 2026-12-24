@@ -58,13 +58,15 @@ body.immersed:not(.alone, .bare) #doors .door, body.immersed:not(.alone, .bare) 
   .card.kind::after { content: ''; position: absolute; inset: 0; background: linear-gradient(#0b131b00 40%, #0b131bdd); }
   .card.kind span { z-index: 1; }
 }
-/* Two doors and three round buttons on the narrowest phones. */
-@media (max-width: 379px) { .door { padding: 0 9px 0 4px; gap: 5px; font-size: 13px; } .door i { width: 32px; height: 32px; } .door i svg { width: 22px; height: 22px; } }
-@media (max-width: 344px) {
-  .door { padding: 0 12px; }
-  .door i { display: none; }
+/* Three doors and two round buttons on a phone held upright: two doors are words, the guide is its sign. */
+@media (max-width: 519px) {
+  .door { padding: 0 13px; }
+  .door:not(.ask) i { display: none; }
   .door[aria-current] { box-shadow: 0 0 0 2px var(--sig); }
+  .door.ask { width: 48px; padding: 0; justify-content: center; }
+  .door.ask span { display: none; }
 }
+@media (max-width: 379px) { .door { padding: 0 9px; font-size: 13px; } }
 @media (max-height: 560px) and (min-width: 700px) {
   .card { height: calc(100dvh - var(--top) - 62px); max-height: 300px; padding: 12px 14px; }
   .card b { font-size: 27px; }

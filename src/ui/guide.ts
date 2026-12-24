@@ -20,7 +20,7 @@ const sheets: Record<string, Sheet> = {
 
 let type: Promise<unknown> | undefined;
 /** The voice comes with the first sheet; a slow line does not hold it back. */
-function voice() {
+export function voice() {
   return (type ??= (() => {
     const link = document.createElement('link');
     link.rel = 'stylesheet';
@@ -221,7 +221,7 @@ export async function guide(around: Around, chapter?: string) {
   const reflect = () => {
     const line = head.offsetHeight, at = Math.max(0, parts.filter((s) => s.getBoundingClientRect().top <= line + 1).length - 1);
     dress(head, colours[parts[at].id.slice(2)]);
-    el.style.setProperty('--sheet-ink', colours[parts[at].id.slice(2)].ink);
+    dress(el, colours[parts[at].id.slice(2)]);
     tabs.forEach((t, i) => { if (i === at && t.ariaCurrent !== 'true') { t.ariaCurrent = 'true'; t.scrollIntoView({ block: 'nearest', inline: 'center' }); } else if (i !== at) t.removeAttribute('aria-current'); });
   };
   el.addEventListener('scroll', reflect, { passive: true });
