@@ -2,7 +2,7 @@ import type { Species } from './species';
 import type { Tetra } from './anatomy';
 import type { N } from '../tsl';
 import { Vector4 } from 'three/webgpu';
-import { mannerOf } from './gaits';
+import { HEAD_SWING, mannerOf, WAVE_END } from './gaits';
 import { night } from './nature/nocturne';
 import { ventilation } from './breath';
 import { Fn, abs, attribute, cos, cross, float, mix, normalLocal, normalize, positionGeometry, sin, smoothstep, uniform, vec3, vec4 } from 'three/tsl';
@@ -56,7 +56,7 @@ export function swimVertex({ phase, breath, swim, batch, tetra, waveShape, speci
   const alternate = mode==='disc' || mode==='waddle' || specimen?.id==='chromis' || specimen?.id==='damsel';
   const stagger = alternate ? 1.45 : mode==='row' ? .12 : mode==='crawl' ? .9 : mode==='hang' ? 0 : .38;
   // How far the head swings with the tail.
-  const swing = mode==='waddle' ? .104 : mode==='disc' ? .062 : mode==='row' ? .064 : .0725;
+  const swing = mode==='waddle' ? .104 : mode==='disc' ? .062 : mode==='row' ? .064 : HEAD_SWING;
 
   // Local fin motion precedes the shared swimming transform.
   return Fn(() => {
@@ -158,7 +158,7 @@ export function swimVertex({ phase, breath, swim, batch, tetra, waveShape, speci
     const { onset, lag, displacement, roll } = waveShape;
     const angle=phase.x.add(bodyAxis.mul(lag)).sub(tail.mul(film.pow2()).mul(caudalDelay));
     const wave=cos(angle).mul(strength);
-    const end = 1.12;
+    const end = WAVE_END;
     const mask=smoothstep(onset,end,station);
     const height=local.y;
     const amplitude=swimWeights.z.mul(displacement);

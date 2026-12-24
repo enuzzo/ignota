@@ -21,6 +21,7 @@ import type { Food } from '../feed';
 import type { Froth } from '../froth';
 import { attend, begin, scatter, decide, homeOf, joinClan, makePod, openPods, podStep, pursue, roomOf, witness, FEED, FLEE, PECK, ROAM, HOVER, REST, TRAVEL, CHASE, STRAY, POSE, SHOW, GULP, type Act, type Pod } from './manners';
 import { part, relay, rites, trespass } from './rites';
+import { closes, copies, HEEDS, regard, SIGHT } from './regard';
 import { abs, cos, exp, floor, min, max, sin, sqrt, PI, step } from './field';
 
 const perPod = 44;
@@ -76,12 +77,8 @@ type Member = ReturnType<typeof member>;
 // Rank candidates by angular area, bearing and persistence of attention.
 // A fish can respond to a close follower, but it mostly watches ahead.
 function notice(f: Member, other: Member, x:number,z:number,d:number) {
-  if (other.kind !== f.kind || other.specimen?.id !== f.specimen?.id || d > f.length*5.2) return;
-  const gaze = (x*f.hx+z*f.hz) / (d + .0001);
-  if (gaze < -.969) return;
-  const aspect = abs(x*other.hx+z*other.hz)/(d+.0001);
-  const weight = (1-.55*aspect) * (1+.66*gaze) * (f.swarm===other.swarm?1.54:.8);
-  const score = weight * other.length**2/(d*d + .047);
+  if (other.kind !== f.kind || other.specimen?.id !== f.specimen?.id || d > f.length*SIGHT) return;
+  const score = regard(x,z,d,f.hx,f.hz,other,f.swarm===other.swarm);
   if (score > f.score) {
     f.runnerUp = f.score;
     f.second = f.first;
@@ -175,9 +172,9 @@ function respond(f: Member, n: Member, weight: number) {
   delta.subVectors(n.position,f.position);
   const gap = delta.length() + .001;
   const ahead = (delta.x*f.hx+delta.z*f.hz) / gap;
-  const align = weight * (f.heed+.5*f.order) * (.55+.45*ahead);
+  const align = copies(weight,f.heed,f.order,ahead);
   const near = f.length+n.length;
-  const pull = weight * (.12+.5*f.heed) * .3 * f.length * tanh(max(0,gap-1.35*near)*2.4) * (f.act===TRAVEL ? .5 : 1);
+  const pull = closes(weight,f.heed,f.length,gap,near) * (f.act===TRAVEL ? .5 : 1);
   f.desire.addScaledVector(delta,pull/gap).addScaledVector(n.velocity,align).addScaledVector(f.velocity,-align);
 }
 
@@ -685,8 +682,8 @@ export function stream(seed: number, kind:Tetra, bed:Bed, front:Bed, specimen?:S
       f.rove=(f.zone==='bottom'||f.zone==='graze') && f.act===FEED ? min(1.1,f.rove+3*dt) : max(0,f.rove-.35*dt);
       const done=f.act===FEED ? hunt(f,food!,f.desire,age,dt) : pursue(f,fish,f.desire,age,dt,seed);
       if(done && age<f.leaving) { if(busy) again(f,s,food!,age,bed,front); else decide(f,s,fish,age,seed,bed,front); }
-      if(f.first>=0) respond(f,fish[f.first],.8);
-      if(f.second>=0) respond(f,fish[f.second],.45);
+      if(f.first>=0) respond(f,fish[f.first],HEEDS[0]);
+      if(f.second>=0) respond(f,fish[f.second],HEEDS[1]);
       swim(f,bed,age);
       for(const a of large) {
         if(!a.group.visible) continue;

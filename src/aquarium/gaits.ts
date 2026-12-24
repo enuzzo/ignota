@@ -60,6 +60,9 @@ const gaits: Record<string, Gait> = {
   mandarin: [0.53, 0.58, 0.77, 2.21, 0.146, 1.77],
 };
 
+/** The wave has all its width a little beyond the root of the tail, and the head swings by this much against it. */
+export const WAVE_END = 1.12, HEAD_SWING = 0.0725;
+
 export function gaitOf(id: string, hinge: number) {
   const row = gaits[id];
   if (!row) throw new Error(`No gait for ${id}`);
