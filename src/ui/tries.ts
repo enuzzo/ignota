@@ -39,7 +39,7 @@ const tries = {
   night: { worlds: ['ignota'], control: '#lamp [data-light="2"]', panel: true },
   eyes: { worlds: tanks, control: '[data-mode="pov"]', panel: true, behind: '#camera-menu' },
   shelf: { worlds: tanks, control: '#fish-control', panel: true },
-  sound: { worlds: tanks, control: '#sound', panel: true },
+  sound: { worlds: tanks, control: '#sound' },
   tour: { worlds: tanks, control: '#tour', panel: true },
 } satisfies Record<string, Try>;
 export type Trial = keyof typeof tries;

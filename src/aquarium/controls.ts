@@ -1,7 +1,7 @@
 import { filled, travel } from '../ui/travel';
 import { draw } from '../genome/collection';
 import { glyph as svg, type Icon } from '../ui/icons';
-import { corner, save, section, slider, tool } from '../ui/panel';
+import { corner, save, section, slider, tongues, tool } from '../ui/panel';
 import { strip } from '../ui/strip';
 import { italian as it, photo, tankItem, tr } from '../ui/worlds';
 import './controls.css';
@@ -14,6 +14,7 @@ import { shelf } from './shelf';
 import { listen, watch } from './sound';
 import { nameOf } from './stocking';
 import { setScreen } from './backdrop';
+import { turn } from '../ui/turn';
 import { screenNames, screenOf, screens, type Screen } from './screens';
 import type { Population } from './population';
 import type { Animal, viewfinder } from './view';
@@ -46,6 +47,7 @@ export function controls(
   sign.className = 'chrome';
   sign.textContent = tankName(scape, alien);
   document.body.append(sign);
+  turn();
   // The doors, the drawer, the wall: another tank is a journey, the open one is seen whole again, a family draws a creature.
   const around = strip(({ id, tank }) => {
     if (!tank) travel(specimenURL(draw('all', id)));
@@ -174,13 +176,6 @@ export function controls(
   const tools = section(tuning, 'tools');
   tool(tools, 'fish-control', 'fish', tr('Fish', 'Pesci'), tr('Choose the animals', 'Scegli gli animali'), () => open(true));
   const looks = tool(tools, 'camera-menu', 'cube', tr('View', 'Vista'), tr('Views', 'Viste'), () => unfold(optics.hidden ? optics : undefined));
-  const voice = tr('Sound', 'Suono');
-  const speaker = tool(tools, 'sound', 'silence', voice, voice, () => listen(speaker.getAttribute('aria-pressed') !== 'true'));
-  speaker.dataset.sound = '';
-  watch((on) => {
-    speaker.face(on ? 'sound' : 'silence');
-    speaker.setAttribute('aria-pressed', String(on));
-  });
   const shot = tool(tools, 'still', 'camera', tr('Photo', 'Foto'), tr('Save a photo', 'Salva una foto'), () => {
     // Asked for after the scene asked for its own frame: the picture is still in the buffer.
     requestAnimationFrame(() => {
@@ -230,12 +225,20 @@ export function controls(
     fold?.scrollIntoView({ block: 'nearest' });
   }
   unfold();
+  tongues(tuning);
 
   const resetLabel = tr('Whole tank (R)', 'Vasca intera (R)');
   const whole = button('whole', resetLabel, () => switchTo('front'));
   whole.innerHTML = svg('frame');
   whole.setAttribute('aria-keyshortcuts', 'R 0');
-  buttons.prepend(whole);
+  // The voice of the tank stands in sight: a tank that says nothing does not say that it could.
+  const speaker = button('sound', tr('Sound', 'Suono'), () => listen(speaker.getAttribute('aria-pressed') !== 'true'));
+  speaker.dataset.sound = '';
+  watch((on) => {
+    speaker.innerHTML = svg(on ? 'sound' : 'silence');
+    speaker.setAttribute('aria-pressed', String(on));
+  });
+  buttons.prepend(whole, speaker);
   const pinch = action('feed', tr('Feed', 'Dai da mangiare'), () => {
     if (!pinch.matches(':focus-visible')) pinch.blur();
     feed();

@@ -3,7 +3,7 @@ import type { Observation } from './observation';
 import type { specimenLabel } from '../genome/names';
 import { LENSES, STOPS, lens, lensState, workingStop } from '../render/lens';
 import { glyph } from './icons';
-import { corner, section, slider, tool } from './panel';
+import { corner, section, slider, tongues, tool } from './panel';
 import { strip } from './strip';
 import { italian, tr, type Item } from './worlds';
 
@@ -188,6 +188,7 @@ export function initUi(actions: Actions, waters: Record<string, string>) {
   const link = tool(tools, 'link', 'link', 'Link', tr('Copy the link (L)', 'Copia il link (L)'), () => void copy());
   const stock = tool(tools, 'stock-tank', 'tank', tr('To the tank', 'In vasca'), '', () => actions.stock());
   tool(tools, 'hide', 'hide', tr('Hide', 'Nascondi'), tr('Only the picture (H)', 'Solo l\u2019immagine (H)'), () => hide());
+  tongues(panel);
   reflect = (s) => {
     chosen.place(s.id);
     swatches.hidden = s.habitat !== 'aquatic';
@@ -241,7 +242,12 @@ export function initUi(actions: Actions, waters: Record<string, string>) {
       tabs[next].focus({ preventScroll: true });
     };
   });
+  // Until somebody has opened one the tag stirs now and then.
+  const READ = 'ignota.read';
+  try { label.classList.toggle('unread', !localStorage.getItem(READ)); } catch { /* Not remembered: it hangs still. */ }
   tag.onclick = () => {
+    label.classList.remove('unread');
+    try { localStorage.setItem(READ, '1'); } catch { /* As above. */ }
     if (record.hidden) selectTab(0);
     openRecord(!!record.hidden);
   };

@@ -1,10 +1,11 @@
 import './guide.css';
 import { sheetFor, type Sheet } from '../story/colours';
-import { blob, canvas, clamp, fishFrom, still, TAU } from '../story/flat';
+import { blob, canvas, fishFrom, still, TAU } from '../story/flat';
 import { gaitOf } from '../aquarium/gaits';
 import { glyph } from './icons';
 import { italian, speak, tr } from './tongue';
 import { cover } from './cover';
+import { room } from './room';
 import { acts, atOnce, perform, type Around, type Trial } from './tries';
 import { travel } from './travel';
 import { BOX, POSE, scenes } from './vignettes';
@@ -46,7 +47,8 @@ export async function welcome(around: Around) {
   box.setAttribute('role', 'dialog');
   box.setAttribute('aria-labelledby', 'hello');
   dress(box, own(around));
-  box.innerHTML = `<div class="sheet"></div><div class="say">
+  box.tabIndex = -1;
+  box.innerHTML = `<div class="sheet"></div><button class="tongue" lang="${italian ? 'en' : 'it'}">${tr('Italiano', 'English')}</button><div class="say">
     <h2 id="hello">${tank ? tr('A living tank with no water in it', 'Una vasca viva, senza acqua') : tr('Animals that do not exist live here', 'Qui vivono animali che non esistono')}</h2>
     <p>${tank
       ? tr('Nobody filmed it: it is happening now. Come closer, feed them, make night fall.', 'Nessuno l’ha filmata: succede adesso. Avvicinati, dai da mangiare, fai scendere la notte.')
@@ -55,33 +57,64 @@ export async function welcome(around: Around) {
   document.body.append(box);
   document.body.classList.add('welcoming');
   const say = box.querySelector<HTMLElement>('.say')!, sheet = box.querySelector<HTMLElement>('.sheet')!;
+  const all = () => Math.hypot(innerWidth, innerHeight);
+  /**
+   * The hole is cut out of the sheet with a path. A mask would be the short way, but Safari repaints a mask of the whole
+   * window at every step, with teeth along the circle.
+   */
+  const hole = { x: innerWidth / 2, y: innerHeight / 2, r: all() };
+  let turning = 0, to = hole.r, opened = false;
+  const punch = () => {
+    const { x, y, r } = hole, d = 2 * r;
+    sheet.style.clipPath = `path(evenodd, "M-9 -9H9999V9999H-9Z M${(x - r).toFixed(1)} ${y.toFixed(1)}a${r} ${r} 0 1 0 ${d} 0a${r} ${r} 0 1 0 ${-d} 0Z")`;
+  };
+  /** Closes on the animal, or opens on everything, in `time` milliseconds. */
+  function draw(radius: number, time: number, ease: (t: number) => number) {
+    cancelAnimationFrame(turning);
+    const from = hole.r, start = performance.now();
+    to = radius;
+    if (still) time = 0;
+    const step = (now: number) => {
+      const t = time ? Math.min(1, Math.max(0, now - start) / time) : 1;
+      hole.r = from + (to - from) * ease(t);
+      punch();
+      if (t < 1) turning = requestAnimationFrame(step);
+      else opened = true;
+    };
+    step(start);
+  }
   /** The hole stands on the animal, in the part of the window that the words leave. */
   function cut() {
-    window.dispatchEvent(new Event('room'));
     const r = say.getBoundingClientRect(), W = innerWidth, H = innerHeight, beside = r.right < W * 0.62;
     const free = beside ? { x: (r.right + W) / 2, y: H / 2, r: Math.min((W - r.right) / 2, H / 2) - 26 } : { x: W / 2, y: r.top / 2 + 4, r: Math.min(W / 2, r.top / 2) - 12 };
-    const at = acts.subject?.(), reach = free.r * 0.5;
-    sheet.style.setProperty('--hx', clamp(at?.x ?? free.x, beside ? free.x : free.x - reach * 0.5, free.x + reach * 0.5) + 'px');
-    sheet.style.setProperty('--hy', clamp(at?.y ?? free.y, free.y - reach * 0.3, free.y + reach * 0.3) + 'px');
-    sheet.style.setProperty('--hr', free.r + 'px');
+    // The animal is framed for the hole, not for the window (room.ts).
+    room.hole = free;
+    window.dispatchEvent(new Event('room'));
+    hole.x = free.x;
+    hole.y = free.y;
+    to = free.r;
+    if (opened) hole.r = to;
+    punch();
   }
-  sheet.style.setProperty('--hr', Math.hypot(innerWidth, innerHeight) + 'px');
   cut();
-  requestAnimationFrame(cut);
+  draw(to, 900, (t) => 1 - (1 - t) ** 4);
   const watch = new ResizeObserver(cut);
   watch.observe(say);
   watch.observe(document.documentElement);
-  const keys = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopImmediatePropagation(); leave(); } };
+  const keys = (e: KeyboardEvent) => { if (e.key === 'Escape' || (e.key === 'Enter' && document.activeElement === box)) { e.stopImmediatePropagation(); leave(); } };
   window.addEventListener('keydown', keys, true);
-  box.querySelector<HTMLElement>('#enter')!.focus({ preventScroll: true });
+  // The sheet, not the button: Safari would draw a ring round a button nobody chose.
+  box.focus({ preventScroll: true });
+  box.querySelector<HTMLElement>('.tongue')!.onclick = () => speak(italian ? 'en' : 'it', 'welcome');
   function leave() {
     if (box.classList.contains('open')) return;
     remember();
     watch.disconnect();
     window.removeEventListener('keydown', keys, true);
     box.classList.add('open');
-    sheet.style.setProperty('--hr', Math.hypot(innerWidth, innerHeight) + 'px');
+    draw(all(), 800, (t) => t ** 3);
     document.body.classList.remove('welcoming');
+    room.hole = undefined;
     setTimeout(() => { box.remove(); window.dispatchEvent(new Event('room')); }, still ? 0 : 800);
   }
   box.querySelector<HTMLElement>('#enter')!.onclick = leave;
@@ -246,7 +279,7 @@ export async function guide(around: Around, chapter?: string) {
     if (tab) to(tab);
     else if (trial) { atOnce(trial as Trial, around); shut(); setTimeout(() => perform(trial as Trial, around), 240); }
     else if (at.closest('.shut')) shut();
-    else if (at.closest('.tongue')) speak(italian ? 'en' : 'it');
+    else if (at.closest('.tongue')) speak(italian ? 'en' : 'it', tabs.find((t) => t.ariaCurrent === 'true')?.dataset.to ?? chapters[0].id);
   });
   el.querySelector('form')!.onsubmit = (e) => {
     e.preventDefault();

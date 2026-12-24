@@ -32,6 +32,8 @@ export function strip(go: (item: Item) => void, opening?: () => void) {
   all.setAttribute('aria-label', tr('All', 'Tutto'));
   const rise = () => void import('./wall').then((m) => m.wall({ here, go }));
   all.onclick = rise;
+  // On its way before the finger is up: an answer that comes late is asked for twice.
+  all.addEventListener('pointerdown', () => void import('./wall'), { once: true });
   bar.append(grip, all);
   root.append(bar, row);
   document.body.append(root);
