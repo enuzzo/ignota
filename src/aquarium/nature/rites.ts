@@ -262,6 +262,8 @@ export function perform(f: Mind, all: Mind[], wish: Vector3, time: number, dt: n
     wish.x = o.position.x + c * along - h * out * f.side - p.x;
     wish.y = o.position.y + height - p.y;
     wish.z = o.position.z + h * along + c * out * f.side - p.z;
+    // On the wrong side of its client: over the back, not through it.
+    if (((p.z - o.position.z) * c - (p.x - o.position.x) * h) * f.side < 0.6 * o.length * o.build.wide) wish.y += (o.build.deep + o.build.keel) * o.length + 0.3 * L;
     const d = wish.length() + 1e-4;
     f.gaze = Math.atan2(-(h * (way >= 0 ? 1 : -1) * cos(slant) - c * f.side * sin(slant)), c * (way >= 0 ? 1 : -1) * cos(slant) + h * f.side * sin(slant));
     if (d > 0.7 * L) {
