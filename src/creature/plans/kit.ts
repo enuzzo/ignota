@@ -164,6 +164,14 @@ export function jointed(o: { pieces: Podomere[]; across: Vector3; sides?: number
   return part;
 }
 
+/** Place and direction (unit) at q along the line of a stem, as `thicket` draws it. */
+export function along(s: Stem, q: number, point: Vector3, tangent: Vector3): void {
+  const w = 1 - q, v = s.via, a = s.from, b = s.to;
+  if (v) { point.copy(a).multiplyScalar(w * w).addScaledVector(v, 2 * q * w).addScaledVector(b, q * q); tangent.subVectors(v, a).multiplyScalar(w).addScaledVector(b, q).addScaledVector(v, -q).normalize(); }
+  else { point.lerpVectors(a, b, q); tangent.subVectors(b, a).normalize(); }
+  s.path?.(q, point, tangent);
+}
+
 /** One stem of a thicket: a bent line from its root to its tip. */
 export interface Stem { from: Vector3; via?: Vector3; to: Vector3; r: number; g?: number; phase?: number; dorsal?: Vector3; /** A line of its own instead of the plain bow. */ path?(q: number, point: Vector3, tangent: Vector3): void }
 
@@ -184,8 +192,13 @@ export function thicket(stems: Stem[], o: {
   sway?: number;
   /** Let the stems shade the parts near them: worth it for a few dozen thick ones. */
   solid?: boolean;
+  /**
+   * How far the end stands out past the last ring, in radii of that ring: living ends are round (default 0.7).
+   * 0 cuts it flat, as a sucker or a worn tile is; below 0 it is the bottom of an open mouth.
+   */
+  tip?: number;
 }): Part {
-  const m = o.rows + 3, R = stems.length * m - 1, F: number[] = [], run: number[] = [], [ox, oy] = o.oval ?? [1, 1], balls: number[] = [];
+  const m = o.rows + 3, R = stems.length * m - 1, dome = o.tip ?? 0.7, F: number[] = [], run: number[] = [], [ox, oy] = o.oval ?? [1, 1], balls: number[] = [];
   const p = new Vector3(), t = new Vector3(), y = new Vector3();
   const place = (j: number) => { const q = clamp01((j - 1) / o.rows); return o.spread ? o.spread(q) : q; };
   stems.forEach((s, k) => {
@@ -196,6 +209,7 @@ export function thicket(stems: Stem[], o: {
       p.copy(s.from).multiplyScalar(w * w).addScaledVector(via, 2 * q * w).addScaledVector(s.to, q * q);
       t.subVectors(via, s.from).multiplyScalar(w).addScaledVector(s.to, q).addScaledVector(via, -q).normalize();
       s.path?.(q, p, t);
+      if (j === m - 1) p.addScaledVector(t, dome * s.r * o.r(q, k));
       x.addScaledVector(t, -x.dot(t)).normalize(); y.crossVectors(t, x);
       if (j > 0) far += Math.hypot(p.x - F[F.length - 10], p.y - F[F.length - 9], p.z - F[F.length - 8]);
       run.push(far);
@@ -221,6 +235,40 @@ export function thicket(stems: Stem[], o: {
   });
   RUNS.add(part);
   part.hold = (u, out) => { const i = row(u), s = stems[Math.floor(i / m)].from; out[0] = s.x; out[1] = s.y; out[2] = s.z; out[3] = run[i]; out[4] = Math.floor(i / m); };
+  return part;
+}
+
+/** A hair of a fringe: its root, the way to its tip, which stem it stands on and how far along it (0..1). */
+export interface Hair { at: Vector3; to: Vector3; k: number; q: number }
+/**
+ * The finest organs (tube feet, barbs, bristles) in one part: each hair is a single sliver, three points seen
+ * from both sides. A ring cannot draw them: it webs every tooth to the next one, and costs three times as much.
+ * `w` is half the width at the root. The light sees them round.
+ */
+export function slivers(hairs: Hair[], o: { w: number; across(hair: Hair, out: Vector3): void; run?(hair: Hair): number; paint(hair: Hair, tip: number, p: Paint): void }): Part {
+  const n = hairs.length, side = new Vector3(), c = [0, 0, 0], hair = (u: number) => hairs[Math.min(Math.max(Math.round(u * (n - 1)), 0), n - 1)];
+  for (const h of hairs) { c[0] += h.at.x / n; c[1] += h.at.y / n; c[2] += h.at.z / n; }
+  let far = 0;
+  for (const h of hairs) far = Math.max(far, Math.hypot(h.at.x - c[0], h.at.y - c[1], h.at.z - c[2]) + h.to.length());
+  const part: Part = {
+    role: 'body', sliver: true, rows: n - 1, sides: 2, sd: () => Infinity, bound: { x: c[0], y: c[1], z: c[2], r: far },
+    // Round the row: left of the root, the tip, right of the root.
+    sample: (u, a, s) => {
+      const h = hair(u), j = a < 1 ? -1 : a > 4 ? 1 : 0, l = h.to.length() || 1e-6;
+      o.across(h, side); side.addScaledVector(h.to, -side.dot(h.to) / (l * l)).normalize();
+      const nx = (h.to.y * side.z - h.to.z * side.y) / l, ny = (h.to.z * side.x - h.to.x * side.z) / l, nz = (h.to.x * side.y - h.to.y * side.x) / l;
+      s.px = h.at.x + (j ? side.x * o.w * j : h.to.x); s.py = h.at.y + (j ? side.y * o.w * j : h.to.y); s.pz = h.at.z + (j ? side.z * o.w * j : h.to.z);
+      s.nx = nx * 0.72 + side.x * 0.69 * j; s.ny = ny * 0.72 + side.y * 0.69 * j; s.nz = nz * 0.72 + side.z * 0.69 * j;
+      if (!j) { s.nx = nx * 0.8 + (h.to.x / l) * 0.6; s.ny = ny * 0.8 + (h.to.y / l) * 0.6; s.nz = nz * 0.8 + (h.to.z / l) * 0.6; }
+      s.cx = h.at.x; s.cy = h.at.y; s.cz = h.at.z; s.tx = h.to.x / l; s.ty = h.to.y / l; s.tz = h.to.z / l; s.ax = side.x; s.ay = side.y; s.az = side.z;
+      s.r = o.w; s.lu = l; s.la = o.w; s.f = 1; s.k = 0;
+      return s;
+    },
+    site: (u, _a, s) => { const h = hair(u); s.cx = h.at.x; s.cy = h.at.y; s.cz = h.at.z; s.r = o.w; s.f = 1; s.k = 0; },
+    paint: (u, a, _s, p) => o.paint(hair(u), a > 1 && a < 4 ? 1 : 0, p),
+    hold: (u, out) => { const h = hair(u); out[0] = h.at.x; out[1] = h.at.y; out[2] = h.at.z; out[3] = o.run?.(h) ?? h.q; out[4] = h.k; },
+  };
+  RUNS.add(part);
   return part;
 }
 /** Parts whose rows are stations of many stems: their number is not a matter of taste. */
@@ -297,7 +345,7 @@ export function blooms(seats: Seat[], o: { lobes?: number; sides?: number; lift?
   const stems = seats.map((s): Stem => ({ from: s.p, to: s.p.clone().addScaledVector(s.n, s.r * lift), r: s.r, phase: s.phase }));
   const m = R.length - 1, rowOf = (q: number) => { let b = 0; for (let i = 1; i <= m; i++) if (Math.abs(clamp01(H[i]) + i * 1e-4 - q) < Math.abs(clamp01(H[b]) + b * 1e-4 - q)) b = i; return b; };
   return thicket(stems, {
-    rows: m, sides: o.sides ?? lobes * 2, sway: o.sway ?? 0, spread: (q) => { const i = Math.round(q * m); return clamp01(H[i]) + i * 1e-4; },
+    rows: m, sides: o.sides ?? lobes * 2, sway: o.sway ?? 0, tip: 0, spread: (q) => { const i = Math.round(q * m); return clamp01(H[i]) + i * 1e-4; },
     r: (q) => R[rowOf(q)], form: (q, a, k) => { const i = rowOf(q); return i === 3 || i === 4 ? 1 - cut * (0.5 - 0.5 * Math.cos(lobes * a + k)) : 1; },
     paint: (q, a, k, p) => { o.move?.(k, p); o.paint(rowOf(q), a, k, p); },
   });

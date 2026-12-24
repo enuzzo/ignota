@@ -55,6 +55,8 @@ export interface Part {
   /** Mesh grid: rows along u, sides around. */
   rows: number;
   sides: number;
+  /** Not a skin but a bunch of hairs (plans/kit.ts, `slivers`): each row is a triangle of its own, seen from both sides. */
+  sliver?: boolean;
   /** Pigment longitude inherited from a parent surface at a branch. */
   longitude?(angle: number): number;
   /** u of mesh row i (default: even). */

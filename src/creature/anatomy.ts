@@ -240,15 +240,28 @@ export function tissueMesh(body: Body, rigged = false): BufferGeometry {
       const l = hyp(nx, ny, nz) || 1;
       for (let j = 0; j <= S; j++) data.set([nx / l, ny / l, nz / l], (base + i * row + j) * STRIDE + 3);
     }
-    for (let i = 0; i < R; i++) for (let j = 0; j < S; j++) {
-      const a = base + i * row + j, b = a + row;
-      index.set([a, a + 1, b, a + 1, b + 1, b], w);
-      w += 6;
+    if (p.sliver) {
+      for (let i = 0, a = base; i <= R; i++, a += row) { index.set([a, a + 1, a + 2, a, a + 2, a + 1], w); w += 6; }
+      return;
+    }
+    // A ring that is one point has no side to draw: a thicket is a third such rings, two at every stem.
+    const point = (i: number) => {
+      const a = (base + i * row) * STRIDE, b = a + STRIDE, c = a + (S >> 1) * STRIDE;
+      return data[a] === data[b] && data[a + 1] === data[b + 1] && data[a + 2] === data[b + 2] && data[a] === data[c] && data[a + 1] === data[c + 1] && data[a + 2] === data[c + 2];
+    };
+    for (let i = 0, shut = point(0); i < R; i++) {
+      const next = point(i + 1);
+      if (!shut || !next) for (let j = 0; j < S; j++) {
+        const a = base + i * row + j, b = a + row;
+        if (!shut) { index[w++] = a; index[w++] = a + 1; index[w++] = b; }
+        if (!next) { index[w++] = a + 1; index[w++] = b + 1; index[w++] = b; }
+      }
+      shut = next;
     }
   });
   const geometry = new BufferGeometry(), buffer = new InterleavedBuffer(data, STRIDE);
   for (const [name, size, offset] of LAYOUT) geometry.setAttribute(name, new InterleavedBufferAttribute(buffer, size, offset));
-  geometry.setIndex(new BufferAttribute(index, 1));
+  geometry.setIndex(new BufferAttribute(index.slice(0, w), 1));
   return geometry;
 }
 
@@ -258,7 +271,7 @@ export function tissueMesh(body: Body, rigged = false): BufferGeometry {
  */
 export function skyPast(body: Body, own: number, reach: number): (x: number, y: number, z: number, nx: number, ny: number, nz: number) => number {
   const me = body.parts[own], far = reach * 1.05;
-  const near = body.parts.filter((p, i) => (i === own ? p.selfRoom : hyp(p.bound.x - me.bound.x, p.bound.y - me.bound.y, p.bound.z - me.bound.z) < p.bound.r + me.bound.r + far));
+  const near = body.parts.filter((p, i) => !p.sliver && (i === own ? p.selfRoom : hyp(p.bound.x - me.bound.x, p.bound.y - me.bound.y, p.bound.z - me.bound.z) < p.bound.r + me.bound.r + far));
   return (x, y, z, nx, ny, nz) => {
     let shut = 0;
     for (let s = 1; s <= 3; s++) {
