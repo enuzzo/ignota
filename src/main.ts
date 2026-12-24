@@ -28,6 +28,7 @@ import { SURFACES } from './render/ground';
 import { LAND_TURN } from './render/terrain';
 import { enterLand, holdCard, land, LAND_VIEW, layMoss, leaveLand, refreshLand, setMossShare, updateLand } from './render/landStage';
 import { colonyStage, gardenStage } from './flora/garden';
+import { acts } from './ui/tries';
 import { initUi, setSpecimen, showLens, showReticle, type Specimen } from './ui/ui';
 import { underLens, underScope } from './ui/observation';
 import { composePlate } from './ui/plate';
@@ -761,6 +762,7 @@ export async function start() {
     if (genome && toHash(genome) !== toHash(current)) show(genome);
   });
 
+  teach();
   built('habitat');
   show(fromHash(location.hash) ?? lot.next());
   built('bodies');
@@ -823,6 +825,55 @@ export async function start() {
   };
 }
 
+/** Goes round the animal, and over it. */
+function turnBy(x: number, y: number) {
+  const from = camera.position.clone().sub(controls.target), polar = new Spherical().setFromVector3(from);
+  polar.theta -= x;
+  polar.phi = MathUtils.clamp(polar.phi - y, .35, Math.min(2.6, controls.maxPolarAngle));
+  camera.position.setFromSpherical(polar).add(controls.target);
+  orbit.idle = 0;
+  orbit.speed = 0;
+}
+
+/** What the tips of the guide do that no button does (ui/tries.ts). */
+function teach() {
+  const glide = (seconds: number, move: (share: number, before: number) => void) => {
+    const start = performance.now();
+    let before = 0;
+    requestAnimationFrame(function go(now) {
+      const t = Math.min(1, Math.max(0, (now - start) / 1000 / seconds)), share = t * t * (3 - 2 * t);
+      move(share, before);
+      before = share;
+      if (t < 1) requestAnimationFrame(go);
+    });
+  };
+  const onScreen = (p: Vector3) => {
+    const q = p.clone().applyQuaternion(creature!.group.quaternion).add(creature!.group.position).project(camera);
+    return { x: (q.x + 1) / 2 * innerWidth, y: (1 - q.y) / 2 * innerHeight };
+  };
+  acts.turn = () => glide(3.4, (share, before) => turnBy((share - before) * Math.PI * 2, 0));
+  acts.near = () => { const from = zoom; glide(2.2, (share) => { zoom = from * (.3 / from) ** share; placeCamera(); }); };
+  acts.touch = () => {
+    if (!creature) return;
+    const { x, y } = onScreen(creature.landmarks?.[0] ?? new Vector3());
+    tap(x, y);
+  };
+  // All the way open, long enough to see the background melt, and back as it was.
+  acts.widest = () => {
+    const dial = document.querySelector<HTMLInputElement>('#stop');
+    if (!dial) return;
+    const was = dial.valueAsNumber, set = (v: number) => { dial.value = String(v); dial.dispatchEvent(new Event('input')); };
+    glide(1.1, (share) => set(was + (Number(dial.min) - was) * share));
+    setTimeout(() => glide(1.1, (share) => set(Number(dial.min) + (was - Number(dial.min)) * share)), 3200);
+  };
+  acts.subject = () => (creature ? onScreen(new Vector3()) : null);
+  acts.coat = () => {
+    if (!creature) return null;
+    const { skin, mark, tip, inner } = creature.palette;
+    return { skin: '#' + skin.getHexString(), mark: '#' + mark.getHexString(), tip: '#' + tip.getHexString(), inner: '#' + inner.getHexString(), seed: current.seeds[0] };
+  };
+}
+
 /**
  * What the page that tells how a creature is made (how/) asks of the animal it shows cut out. The page
  * takes the hand itself, so that it can still be scrolled, and passes on what it means.
@@ -866,14 +917,7 @@ async function presenter() {
       const { x, y } = bell.beat;
       return { closed: y * pulseAt(x - Math.floor(x), bell.gait.close, bell.gait.open), speed: bell.speed / creature!.size, pulses: bell.pulses };
     },
-    turn(x: number, y: number) {
-      const from = camera.position.clone().sub(controls.target), polar = new Spherical().setFromVector3(from);
-      polar.theta -= x;
-      polar.phi = MathUtils.clamp(polar.phi - y, .35, Math.min(2.6, controls.maxPolarAngle));
-      camera.position.setFromSpherical(polar).add(controls.target);
-      orbit.idle = 0;
-      orbit.speed = 0;
-    },
+    turn: turnBy,
     poke: (x: number, y: number) => touchAt(x, y),
     glance: (x: number, y: number) => notice(x, y),
     stop(f: number) {

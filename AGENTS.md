@@ -39,7 +39,10 @@ Every creature comes from a deterministic genome and has a shareable link.
 - `src/entry.ts` opens one of three doors (creatures `main.ts`, tanks `aquarium/tank.ts`, gallery). A static import from one world into another puts it on everybody's first load: use `import()`.
 - The loader is inline in `index.html`; `src/render/rehearse.ts` keeps the screen moving, `src/ui/etch.ts` makes its lines.
 - `src/ui/`: hand-written HTML and CSS controls. lil-gui only behind `?debug`. `doors.ts` is the menu at the top (its drawings:
-  `tools/etch-kinds.mjs`), `strip.ts` the drawer of photographs, `wall.ts` everything at once.
+  `tools/etch-kinds.mjs`), `strip.ts` the drawer of photographs, `wall.ts` everything at once. `guide.ts` is the welcome and the
+  guide, `vignettes.ts` its small scenes, `tries.ts` what "try it now" does. `tongue.ts` alone decides the language.
+- `how/` and `src/story/`: the page that tells how a creature is made. It runs the real engine in a frame (`?cutout`, `presenter()` in
+  `main.ts`) and the real rules of the fish (`aquarium/gaits.ts`, `nature/regard.ts`): change those and the page tells the new truth.
 - `tools/`: bench and other scripts. `docs/`: REFERENCE-NOTES.md, DECISIONS.md, `library/INDEX.md` (the studies behind each choice).
 - Checks of movement, without a browser: `gait-check.mjs` (walker, crawler), `feeler-check.mjs`, `crust-check.mjs` (armoured swimmers, shrimps, barnacles),
   `soft-check.mjs` (bells, tentacles, arms), `aquarium-contact.mjs` and `aquarium-habits.mjs` (fish). Run the one of the animal you
@@ -57,7 +60,8 @@ Every creature comes from a deterministic genome and has a shareable link.
 4. Writing: English for code, comments, commits and docs. Never use em-dashes or en-dashes
    anywhere: hyphens, commas, colons, parentheses only. UI vocabulary comes from naturalists'
    labels: "Ignota sp. <seed>", "sp. nov.", "Ignota <seed> × <seed>".
-5. No explanatory text on the page. If a control needs explaining, redesign it.
+5. No explanatory text over the picture. If a control needs explaining, redesign it. Words that explain live in two places only: the guide
+   (`src/ui/guide.ts`) and the story (`how/`). A new control or feature gets its tip in the guide, in Italian and English, with its scene.
 6. Touch and mouse are equals: every action must work with both.
 7. Same seed, same creature, forever. A gene value is `hash(seed, gene, field)`: never draw
    from a shared sequential stream, never reorder or rename existing gene fields.

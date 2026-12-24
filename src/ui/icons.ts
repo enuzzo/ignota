@@ -35,6 +35,7 @@ const paths = {
   stop: 'M6 6h12v12H6z',
   sound: 'M4 9v6h4l5 4V5L8 9zM17 9c1.5 2 1.5 4 0 6M19.5 6c3 4 3 8 0 12',
   silence: 'M4 9v6h4l5 4V5L8 9zM17 9.5l5 5m0-5-5 5',
+  help: 'M8.5 8.5C8.5 6.3 10 5 12 5s3.7 1.3 3.7 3.3c0 2.7-3.7 3-3.7 5.9M12 18.5h.01',
   slow: 'M4 12h5',
   fast: 'M4 12h16m-5-5 5 5-5 5',
 } as const;

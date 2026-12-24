@@ -1,0 +1,249 @@
+import './guide.css';
+import { sheetFor, type Sheet } from '../story/colours';
+import { blob, canvas, clamp, fishFrom, still, TAU } from '../story/flat';
+import { gaitOf } from '../aquarium/gaits';
+import { glyph } from './icons';
+import { italian, speak, tr } from './tongue';
+import { acts, perform, type Around, type Trial } from './tries';
+import { travel } from './travel';
+import { BOX, POSE, scenes } from './vignettes';
+
+/**
+ * The welcome and the guide, in the language of the story page (src/story): two flat colours, chosen by
+ * the animal on the screen, and one voice. The welcome is a sheet with a hole on the living picture; the
+ * guide says what can be done, and does it at once. Loaded only when one of the two opens.
+ */
+const base = import.meta.env.BASE_URL, story = `${base}how/`;
+const sheets: Record<string, Sheet> = {
+  fresh: { page: '#14505e', ink: '#ffb07c' }, sea: { page: '#9fd3ff', ink: '#1b2a8c' }, ignota: { page: '#43207a', ink: '#ffd23f' }, micro: { page: '#cfe06a', ink: '#3d1466' },
+};
+
+let type: Promise<unknown> | undefined;
+/** The voice comes with the first sheet; a slow line does not hold it back. */
+function voice() {
+  return (type ??= (() => {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = 'https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@50..150,100..900&display=swap';
+    const loaded = new Promise((done) => { link.onload = link.onerror = done; }).then(() => document.fonts.load('850 80px Anybody'));
+    document.head.append(link);
+    return Promise.race([loaded, new Promise((done) => setTimeout(done, 1500))]).catch(() => {});
+  })());
+}
+function own(around: Around): Sheet {
+  const coat = acts.coat?.(), world = around.here()?.world ?? 'sea';
+  return coat ? sheetFor(coat, coat.seed) : sheets[world] ?? sheets.sea;
+}
+const dress = (el: HTMLElement, { page, ink }: Sheet) => { el.style.setProperty('--page', page); el.style.setProperty('--sheet-ink', ink); };
+
+// ----- the welcome --------------------------------------------------------------------------------
+export async function welcome(around: Around) {
+  await voice();
+  if (document.querySelector('dialog[open], #welcome')) return;
+  const tank = !!around.here()?.tank, box = document.createElement('section');
+  box.id = 'welcome';
+  box.setAttribute('role', 'dialog');
+  box.setAttribute('aria-labelledby', 'hello');
+  dress(box, own(around));
+  box.innerHTML = `<div class="sheet"></div><div class="say">
+    <h2 id="hello">${tank ? tr('A living tank with no water in it', 'Una vasca viva, senza acqua') : tr('Animals that do not exist live here', 'Qui vivono animali che non esistono')}</h2>
+    <p>${tank
+      ? tr('Nobody filmed it: it is happening now. Come closer, feed them, make night fall.', 'Nessuno l’ha filmata: succede adesso. Avvicinati, dai da mangiare, fai scendere la notte.')
+      : tr('Every number brings one to life, and it is alive now. Drag to go round it, touch it and it feels you.', 'Ogni numero ne fa nascere uno, ed è vivo adesso. Trascina per girargli intorno, toccalo e ti sente.')}</p>
+    <div class="goes"><button class="solid" id="enter">${tr('Come in', 'Entra')}</button><button class="plain" id="learn">${tr('What can I do here?', 'Che cosa posso fare?')}</button></div></div>`;
+  document.body.append(box);
+  document.body.classList.add('welcoming');
+  const say = box.querySelector<HTMLElement>('.say')!, sheet = box.querySelector<HTMLElement>('.sheet')!;
+  /** The hole stands on the animal, in the part of the window that the words leave. */
+  function cut() {
+    window.dispatchEvent(new Event('room'));
+    const r = say.getBoundingClientRect(), W = innerWidth, H = innerHeight, beside = r.right < W * 0.62;
+    const free = beside ? { x: (r.right + W) / 2, y: H / 2, r: Math.min((W - r.right) / 2, H / 2) - 26 } : { x: W / 2, y: r.top / 2 + 4, r: Math.min(W / 2, r.top / 2) - 12 };
+    const at = acts.subject?.(), reach = free.r * 0.5;
+    sheet.style.setProperty('--hx', clamp(at?.x ?? free.x, beside ? free.x : free.x - reach * 0.5, free.x + reach * 0.5) + 'px');
+    sheet.style.setProperty('--hy', clamp(at?.y ?? free.y, free.y - reach * 0.3, free.y + reach * 0.3) + 'px');
+    sheet.style.setProperty('--hr', free.r + 'px');
+  }
+  sheet.style.setProperty('--hr', Math.hypot(innerWidth, innerHeight) + 'px');
+  cut();
+  requestAnimationFrame(cut);
+  const watch = new ResizeObserver(cut);
+  watch.observe(say);
+  watch.observe(document.documentElement);
+  const keys = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopImmediatePropagation(); leave(); } };
+  window.addEventListener('keydown', keys, true);
+  box.querySelector<HTMLElement>('#enter')!.focus({ preventScroll: true });
+  function leave() {
+    if (box.classList.contains('open')) return;
+    remember();
+    watch.disconnect();
+    window.removeEventListener('keydown', keys, true);
+    box.classList.add('open');
+    sheet.style.setProperty('--hr', Math.hypot(innerWidth, innerHeight) + 'px');
+    document.body.classList.remove('welcoming');
+    setTimeout(() => { box.remove(); window.dispatchEvent(new Event('room')); }, still ? 0 : 800);
+  }
+  box.querySelector<HTMLElement>('#enter')!.onclick = leave;
+  box.querySelector<HTMLElement>('#learn')!.onclick = () => { void guide(around); setTimeout(leave, 300); };
+}
+const MET = 'ignota.welcomed';
+const remember = () => { try { localStorage.setItem(MET, '1'); } catch { /* A private window greets every time. */ } };
+
+// ----- the guide ----------------------------------------------------------------------------------
+interface Tip { name: string; text: string; go: Trial; press?: string }
+const again = tr('Try it now', 'Prova subito'), where = tr('Show me where', 'Mostrami dov’è');
+const chapters: { id: string; name: string; sheet?: Sheet; tips: Tip[] }[] = [
+  {
+    id: 'creatures', name: tr('Creatures', 'Creature'), tips: [
+      { name: tr('Go round it', 'Girale intorno'), text: tr('Drag with a finger or the mouse. From behind and from above it is just as complete.', 'Trascina con un dito o con il mouse. Dietro e sopra è completa come davanti.'), go: 'turn' },
+      { name: tr('Come close', 'Avvicinati'), text: tr('With two fingers or the wheel, down to the pores. A real macro lens would stop earlier.', 'Con due dita o con la rotella, fino ai pori della pelle. Un vero obiettivo macro si fermerebbe prima.'), go: 'near' },
+      { name: tr('Touch it', 'Toccala'), text: tr('It feels it: some close, some draw back, some look at you. The focus moves there too.', 'Lo sente: c’è chi si chiude, chi si ritrae, chi ti guarda. E la messa a fuoco si sposta lì.'), go: 'touch' },
+      { name: tr('Call another', 'Chiamane un’altra'), text: tr('The big button brings one nobody has seen. You will hardly meet it again, unless you keep its number.', 'Il pulsante grande ne chiama una mai vista. Difficile che ricapiti, se non tieni il suo numero.'), go: 'another' },
+      { name: tr('Cross two', 'Incrociane due'), text: tr('The one you see and the one before it have a child, with something of both.', 'Quella che vedi e quella di prima fanno un figlio, con qualcosa di tutte e due.'), go: 'cross' },
+      { name: tr('Open the lens', 'Apri l’obiettivo'), text: tr('Focal length and aperture work as on a camera: the wider it is, the more the background melts.', 'Focale e diaframma lavorano come su una macchina fotografica: più apri, più lo sfondo si scioglie.'), go: 'lens' },
+      { name: tr('Read who it is', 'Leggi chi è'), text: tr('Touch its name: family, habitat, how it moves and how it was drawn.', 'Tocca il suo nome: famiglia, ambiente, come si muove e come è stata disegnata.'), go: 'record' },
+      { name: tr('Go smaller', 'Scendi di scala'), text: tr('There is a microscope too, with diatoms and plankton. Drag up and down to move through the drop.', 'C’è anche un microscopio, con diatomee e plancton. Trascina su e giù per attraversare la goccia.'), go: 'micro', press: tr('Look into it', 'Guardaci dentro') },
+    ],
+  },
+  {
+    id: 'tanks', name: tr('Tanks', 'Vasche'), sheet: { page: '#0f3d6b', ink: '#ff8a68' }, tips: [
+      { name: tr('Look into one', 'Guardane una'), text: tr('Rivers, reefs, and seas that exist nowhere. Each has its water, its light and its own inhabitants.', 'Fiumi, barriere e mari che non esistono. Ognuna ha la sua acqua, la sua luce e i suoi abitanti.'), go: 'tank' },
+      { name: tr('Feed them', 'Dai da mangiare'), text: tr('Watch who comes at once and who waits below for what falls.', 'Guarda chi arriva subito e chi aspetta sotto quello che cade.'), go: 'feed' },
+      { name: tr('Follow one', 'Seguine uno'), text: tr('Touch an animal and the camera goes with it. With the eye beside its name you see what it sees.', 'Tocca un animale e la camera va con lui. Con l’occhio accanto al nome vedi quello che vede lui.'), go: 'eyes', press: tr('Become a fish', 'Diventa un pesce') },
+      { name: tr('Change the hour', 'Cambia l’ora'), text: tr('Day, dusk and night are three different tanks: at night some sleep and others wake.', 'Giorno, tramonto e notte sono tre vasche diverse: di notte c’è chi dorme e chi si sveglia.'), go: 'dusk' },
+      { name: tr('Choose who lives there', 'Scegli chi ci vive'), text: tr('Add, remove, invite one of your creatures. The tank remembers.', 'Aggiungi, togli, invita una delle tue creature. La vasca se lo ricorda.'), go: 'shelf' },
+      { name: tr('Listen', 'Ascolta'), text: tr('The water, the pump, the bubbles. Headphones on, it is nearly there.', 'L’acqua, la pompa, le bolle. Con le cuffie sembra di averla in stanza.'), go: 'sound' },
+      { name: tr('Sit back', 'Mettiti comodo'), text: tr('The tour takes you through the tank by itself, as in a documentary.', 'Il giro ti porta dentro la vasca da solo, come in un documentario.'), go: 'tour' },
+    ],
+  },
+  {
+    id: 'tricks', name: tr('Tricks', 'Trucchi'), sheet: { page: '#ffb3cf', ink: '#86202f' }, tips: [
+      { name: tr('Night in an Ignota tank', 'Notte in una vasca Ignota'), text: tr('The creatures light up by themselves, and so does the sand they walk on.', 'Le creature si accendono da sole, e con loro la sabbia su cui passano.'), go: 'night' },
+      { name: tr('Give one away', 'Regalane una'), text: tr('Send its link: on any screen, in ten years too, that very animal opens.', 'Manda il suo link: su qualsiasi schermo, anche fra dieci anni, si apre proprio quella.'), go: 'link', press: tr('Copy the link', 'Copia il link') },
+      { name: tr('Only the picture', 'Solo l’immagine'), text: tr('Every control goes away. One touch and they are back.', 'Spariscono tutti i comandi. Un tocco e tornano.'), go: 'bare' },
+      { name: tr('Take its picture', 'Falle una foto'), text: tr('Come close, choose the light, wait for the moment. The photo is saved without controls.', 'Avvicinati, scegli la luce, aspetta il momento. La foto si salva senza comandi.'), go: 'photo', press: where },
+      { name: tr('Move it into a tank', 'Portala in vasca'), text: tr('A creature of the sea can go and live in your tank, among the others.', 'Una creatura di mare può andare a vivere nella tua vasca, in mezzo alle altre.'), go: 'stock', press: where },
+    ],
+  },
+];
+const questions: [string, string][] = [
+  ['shell', tr('How is a creature born from a number?', 'Come nasce una creatura da un numero?')],
+  ['dials', tr('Why are shells so beautiful?', 'Perché le conchiglie sono così belle?')],
+  ['swim', tr('How did we make the fish swim?', 'Come abbiamo animato i pesci?')],
+  ['school', tr('Who decides, in a school?', 'Chi decide, in un branco?')],
+  ['pulse', tr('How does a medusa swim?', 'Come nuota una medusa?')],
+  ['light', tr('Where does this light come from?', 'Da dove viene questa luce?')],
+];
+const keys: [string, string][] = [
+  [tr('Space', 'Spazio'), tr('another one, or food', 'un’altra, o il cibo')], ['X', tr('cross', 'incrocia')], ['F', tr('focal length', 'focale')], ['[ ]', tr('aperture', 'diaframma')],
+  ['S', tr('photo', 'foto')], ['L', 'link'], ['H', tr('only the picture', 'solo l’immagine')], [tr('Enter', 'Invio'), tr('full screen', 'schermo intero')],
+];
+
+const scene = (id: string) => `<canvas data-scene="${id}" width="${BOX[0] * 2}" height="${BOX[1] * 2}" aria-hidden="true"></canvas>`;
+
+/** One scene plays at a time, the next one after it: the eye is led through the page. The hand takes any of them. */
+function play(el: HTMLElement, colour: (c: HTMLElement) => Sheet) {
+  const all = [...el.querySelectorAll<HTMLCanvasElement>('[data-scene]')], seen = new Set<Element>();
+  const paint = (c: HTMLCanvasElement, p: number) => {
+    const x = c.getContext('2d')!, { ink, page } = colour(c);
+    x.setTransform(2, 0, 0, 2, 0, 0);
+    x.clearRect(0, 0, ...BOX);
+    x.fillStyle = x.strokeStyle = ink;
+    x.lineCap = x.lineJoin = 'round';
+    scenes[c.dataset.scene as Trial](x, p, ink, page);
+  };
+  const pose = (c: HTMLCanvasElement) => POSE[c.dataset.scene as Trial] ?? 0;
+  all.forEach((c) => paint(c, pose(c)));
+  if (still) return;
+  const eye = new IntersectionObserver((list) => list.forEach((e) => (e.isIntersecting ? seen.add(e.target) : seen.delete(e.target))), { root: el, threshold: 0.9 });
+  all.forEach((c) => eye.observe(c));
+  let now: HTMLCanvasElement | null = null, held: HTMLCanvasElement | null = null, since = 0;
+  const take = (c: HTMLCanvasElement | null, t: number) => { if (now && now !== c) paint(now, pose(now)); now = c; since = t; };
+  el.addEventListener('pointerover', (e) => {
+    held = e.pointerType === 'mouse' ? (e.target as Element).closest('article')?.querySelector('canvas') ?? null : null;
+    if (held && held !== now) take(held, performance.now());
+  });
+  requestAnimationFrame(function loop(t) {
+    if (!el.isConnected) return void eye.disconnect();
+    requestAnimationFrame(loop);
+    if (!now || !seen.has(now) || (t - since > LOOP && now !== held)) {
+      const row = all.filter((c) => seen.has(c));
+      take(held && seen.has(held) ? held : row[(row.indexOf(now!) + 1) % row.length] ?? null, t);
+    }
+    if (now) paint(now, (pose(now) + Math.max(0, t - since) / LOOP) % 1);
+  });
+}
+const LOOP = 4200;
+
+let box: HTMLDialogElement | null = null;
+export async function guide(around: Around, chapter?: string) {
+  if (box) return;
+  await voice();
+  remember();
+  box = document.createElement('dialog');
+  box.id = 'guide';
+  box.setAttribute('aria-label', tr('Guide', 'Guida'));
+  const names = [...chapters.map(({ id, name }) => [id, name]), ['made', tr('How it is made', 'Come è fatto')]];
+  box.innerHTML = `<header><nav>${names.map(([id, name]) => `<button data-to="${id}">${name}</button>`).join('')}</nav>
+    <button class="tongue" lang="${italian ? 'en' : 'it'}" data-short="${tr('IT', 'EN')}"><span>${tr('Italiano', 'English')}</span></button><button class="shut" aria-label="${tr('Close', 'Chiudi')}">${glyph('close')}</button></header>
+    ${chapters.map(({ id, name, tips }) => `<section id="g-${id}"><h2>${name}</h2><div class="tips">
+      ${tips.map((t) => `<article>${scene(t.go)}<h3>${t.name}</h3><p>${t.text}</p><button class="solid" data-try="${t.go}">${t.press ?? again}</button></article>`).join('')}
+      ${id === 'tricks' ? `<article class="birth">${scene('birth')}<h3>${tr('Your birthday is an animal', 'La tua data di nascita è un animale')}</h3>
+        <p>${tr('Any number will do: a date, a house number, a telephone.', 'Ogni numero va bene: una data, un numero civico, un telefono.')}</p>
+        <form><input type="text" inputmode="numeric" maxlength="12" autocomplete="off" aria-label="${tr('A number', 'Un numero')}" placeholder="${tr('21 07 1969', '21 07 1969')}"><button class="solid">${tr('Bring it to life', 'Fallo nascere')}</button></form></article>
+      <article class="keys"><h3>${tr('With the keyboard', 'Con la tastiera')}</h3><dl>${keys.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl></article>` : ''}
+    </div></section>`).join('')}
+    <section id="g-made"><canvas aria-hidden="true"></canvas><h2>${tr('How it is made', 'Come è fatto')}</h2><ul>${questions.map(([to, q]) => `<li><a href="${story}#${to}">${q}</a></li>`).join('')}</ul></section>
+    <p class="stamp">${document.querySelector('.version')?.textContent ?? ''}</p>`;
+  document.body.append(box);
+  const el = box, colours: Record<string, Sheet> = { creatures: own(around), made: { page: '#a8ecd0', ink: '#1b2a8c' } };
+  for (const { id, sheet } of chapters) if (sheet) colours[id] = sheet;
+  // The first two sheets that meet are never the same.
+  if (colours.creatures.page === colours.tanks.page) colours.tanks = { page: '#14505e', ink: '#f7e08a' };
+  const parts = [...el.querySelectorAll<HTMLElement>('section')], tabs = [...el.querySelectorAll<HTMLElement>('nav button')], head = el.querySelector<HTMLElement>('header')!;
+  parts.forEach((s) => dress(s, colours[s.id.slice(2)]));
+  void document.fonts.ready.then(() => play(el, (c) => colours[c.closest('section')!.id.slice(2)]));
+  const swimmers = el.querySelector<HTMLCanvasElement>('#g-made canvas')!;
+  const wave = gaitOf('danio', 0.24).wave, crowd = Array.from({ length: 9 }, (_v, i) => ({ x: i / 9 + 0.05 * (i % 3), y: (i * 0.377 + 0.08) % 0.9 + 0.05, l: 0.1 + 0.11 * ((i * 0.61) % 1), p: i * 1.7 }));
+  canvas(swimmers, (x, w, h, dt) => {
+    x.fillStyle = colours.made.ink;
+    for (const f of crowd) {
+      const size = f.l * Math.max(w, 620);
+      if (!still) { f.p += dt * TAU * (1.7 - 4 * f.l); f.x -= dt * (0.02 + 0.22 * f.l) * 0.5; if (f.x < -0.35) f.x = 1.05; }
+      const { body, oars, eyes } = fishFrom(f.p, wave, 0.1, 32);
+      x.save(); x.translate(f.x * w, f.y * h); x.scale(size, size);
+      for (const s of [...oars, body]) { blob(x, s); x.fill(); }
+      x.fillStyle = colours.made.page;
+      for (const [a, b] of eyes) { x.beginPath(); x.arc(a, b, 0.013, 0, TAU); x.fill(); }
+      x.restore();
+    }
+  });
+  const reflect = () => {
+    const line = head.offsetHeight, at = Math.max(0, parts.filter((s) => s.getBoundingClientRect().top <= line + 1).length - 1);
+    dress(head, colours[parts[at].id.slice(2)]);
+    el.style.setProperty('--sheet-ink', colours[parts[at].id.slice(2)].ink);
+    tabs.forEach((t, i) => { if (i === at && t.ariaCurrent !== 'true') { t.ariaCurrent = 'true'; t.scrollIntoView({ block: 'nearest', inline: 'center' }); } else if (i !== at) t.removeAttribute('aria-current'); });
+  };
+  el.addEventListener('scroll', reflect, { passive: true });
+  const to = (id: string, smooth = true) => { const s = el.querySelector<HTMLElement>('#g-' + id)!; el.scrollTo({ top: s.offsetTop - head.offsetHeight + 1, behavior: smooth && !still ? 'smooth' : 'auto' }); };
+  const shut = () => el.close();
+  el.onclose = () => { el.remove(); box = null; };
+  el.addEventListener('click', (e) => {
+    const at = e.target as Element, trial = at.closest<HTMLElement>('[data-try]')?.dataset.try, tab = at.closest<HTMLElement>('[data-to]')?.dataset.to;
+    if (tab) to(tab);
+    else if (trial) { shut(); setTimeout(() => perform(trial as Trial, around), 240); }
+    else if (at.closest('.shut')) shut();
+    else if (at.closest('.tongue')) speak(italian ? 'en' : 'it');
+  });
+  el.querySelector('form')!.onsubmit = (e) => {
+    e.preventDefault();
+    const field = el.querySelector('input')!, n = Number(field.value.replace(/\D/g, '').slice(0, 9));
+    if (!n) { field.focus(); return; }
+    shut();
+    if (around.here()?.tank) travel(base + '#' + n);
+    else location.hash = '#' + n;
+  };
+  el.showModal();
+  reflect();
+  if (chapter) to(chapter, false);
+}

@@ -5,6 +5,9 @@ subjects: sharp where the lens is focused, melting into bokeh everywhere else.
 
 Live: https://enuzzo.github.io/ignota/
 
+[How a creature is made](https://enuzzo.github.io/ignota/how/): from a number to a living shell, how the fish swim and
+who decides in a school. The guide in the top bar shows everything one can do, and does it.
+
 [Aquarium](https://enuzzo.github.io/ignota/?aquarium&gallery) |
 [Orbit](https://enuzzo.github.io/ignota/?aquarium&scape=ryuboku&view=orbit&bg=midnight) |
 [Free camera](https://enuzzo.github.io/ignota/?aquarium&scape=iwagumi&view=free) |

@@ -170,7 +170,7 @@ function settle(n: number, from?: DOMRect) {
   if (place?.id === 'number' || place?.id === 'light') bring(place);
 }
 $('#chance').onclick = () => { const n = 1000000 + Math.floor(Math.random() * 9000000); wheel.spin(); setTimeout(() => { wheel.land(n); settle(n, $('#chance').getBoundingClientRect()); }, still ? 0 : 420); };
-addEventListener('hashchange', () => { const n = read(); if (n && n !== seed) { wheel.show(n); settle(n); } });
+addEventListener('hashchange', () => { arrive(); const n = read(); if (n && n !== seed) { wheel.show(n); settle(n); } });
 $<HTMLAnchorElement>('#meet').href = `${home}#${seed}`;
 
 // ----- two: the birth of a shell --------------------------------------------------------------
@@ -423,6 +423,13 @@ function reveal() {
   $('.plaque').classList.toggle('on', p > 0.6);
   if (lit !== p > 0.45) { lit = p > 0.45; stamp(); }
 }
+
+/** A link may name a chapter (ui/guide.ts). */
+function arrive() {
+  const at = /^#([a-z]+)$/.exec(location.hash)?.[1], el = at && document.getElementById(at);
+  if (el) scrollTo(0, topOf(el));
+}
+arrive();
 
 // ----- the engine arrives -------------------------------------------------------------------------
 wheel.spin();
