@@ -1,5 +1,6 @@
 import { night } from './nocturne';
 import { lumina } from './lumina';
+import { evening } from './nightfall';
 import { thalli } from './thalli';
 import { Group, type Vector3 } from 'three/webgpu';
 import type { Tier } from '../../render/pacer';
@@ -53,10 +54,12 @@ export function garden(layout: Fresh) {
   group.add(sediment.mesh, stones, plants.group);
   const terrain = (x: number, z: number) => Math.max(bed(x, z), relief.top(x, z));
   if (night) group.add(thalli(layout, terrain), lumina(layout, terrain));
-  const edge = relief.front();
+  const edge = relief.front(), heart = night ? evening()?.hearth?.at : undefined;
   function front(x: number, y: number) {
+    let hard = edge(x, y);
+    // Nobody swims through the lantern. Its flesh reaches about half a unit from its light, a little more below.
+    if (heart) { const d = ((x - heart[0]) / 0.68) ** 2 + ((y - heart[1]) / 0.8) ** 2; if (d < 1) hard = Math.max(hard, heart[2] + 0.72 * Math.sqrt(1 - d)); }
     // Include the skimmer, return bell and intake in the upstream test.
-    const hard = edge(x, y);
     if (x > 4.94 && y > 1.119) return Math.max(hard, -1.551);
     if (x < -4.438 && y > 1.786) return Math.max(hard, -1.104);
     if (x < -5.19 && y > -0.19) return Math.max(hard, -1.76);
