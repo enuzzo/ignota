@@ -1,8 +1,8 @@
 import { Anatomy, type Muscle, type Point, type Skin, still, strength } from './anatomy';
 import { PI, sin, cos, step } from '../nature/field';
+import { chela, FEELER, heel, hip, socket, sole, type Spot } from './limbs';
 
 const membrane: Skin = [3, 0, 0, 0.74],
-  milk: Skin = [4, 0, 0, 0.85],
   limb: Skin = [5, 0, 0, 0.79];
 const beat = (a: number): Muscle => [0.47, 0.4, [0, 0.009 * a, 0.002 * a], [0, 0.003 * a, 0]];
 const curl = (a: number): Muscle => [0.62, 1.14, [a * 0.018, a * 0.022, 0], [0, 0.004 * a, a * 0.019]];
@@ -144,8 +144,36 @@ export function caridina(close: boolean) {
   return body.finish();
 }
 
+/** One limb of two links. Traits: how far along it (0 the root, 1 the joint, 2 the tip) and its side. */
+function link(body: Anatomy, side: number, row: number, root: Spot, tip: Spot, pivot: Point, r: [number, number, number, number]): Muscle {
+  const bind: Muscle = [-3, row, [...root] as Point, [...tip] as Point], c = body.count, samples = body.close ? 12 : 4;
+  const points: Point[] = [], radii: number[] = [], poses: Muscle[] = [];
+  for (let j = 0; j <= 2 * samples; j++) {
+    const s = j / samples, a = s < 1 ? root : pivot, b = s < 1 ? pivot : tip, t = s < 1 ? s : s - 1;
+    points.push([0, 1, 2].map((k) => a[k] + (b[k] - a[k]) * t) as Point);
+    // A lip at the joint, a waist after it, and the ring of the next joint half way down the second link.
+    const ring = 0.0011 * cos(2 * PI * t) - 0.0009 * Math.exp(-((s - 1.1) ** 2) * 180) + (s > 1 ? 0.0009 * Math.exp(-((s - 1.52) ** 2) * 300) : 0);
+    radii.push(Math.max((s < 1 ? r[0] + (r[1] - r[0]) * s : r[2] + (r[3] - r[2]) * t) + ring * (s < 1 ? 1 : 1 - t), 0.0006));
+    poses.push(bind);
+  }
+  const sides = body.close ? 9 : 3;
+  body.strand(points, radii, limb, poses, sides);
+  // The shader moves the centre line and keeps the section: pigment and normals stay as at rest.
+  for (let j = c; j < body.count; j++) {
+    body.traits[j * 4 + 1] = Math.floor((j - c) / sides) / samples;
+    body.traits[j * 4 + 2] = side;
+  }
+  if (body.close) {
+    body.ellipsoid(pivot, [0.0057, 0.0052, 0.0057], [5, 1, side, 0.745], bind, 7);
+    for (let j = 0; j < 6; j++) {
+      const at = Math.round((1.2 + 0.116 * j) * samples) / samples, p = points[Math.round(at * samples)];
+      body.strand([p, [p[0] - 0.007, p[1] - 0.004, p[2] + side * 0.008]], [0.00084, 0.00012], [5, at, side, 0.57], [bind, bind], 4);
+    }
+  }
+  return bind;
+}
+
 function appendages(body: Anatomy, side: number) {
-  const pair = side === 1 ? 0 : PI;
   // Long tactile flagella and shorter, forked antennules. The bend
   // propagates out along each strand with increasing amplitude.
   for (let i = 0; i < (body.close ? 4 : 2); i++) {
@@ -164,93 +192,40 @@ function appendages(body: Anatomy, side: number) {
         side * (0.042 + spread * t * (1.158 - 0.158 * t)),
       ]);
       radii.push(0.00149 * (1 - 0.61 * t) + 0.0048 * step(0.216, 0.051, t) * (0.86 + 0.14 * cos(t * 124)));
-      const q = t ** 1.36;
-      poses.push([
-        0.34 + 0.093 * i + 0.034 * side,
-        side * 0.937 + 1.52 * i - t * 1.37,
-        [0, 0.103 * q + 0.006, 0.034 * q],
-        [0.035 * q, 0.029 * q, side * 0.176 * q],
-      ]);
+      // Turned about its socket by the shader, the far end later than the near one (limbs.ts).
+      poses.push([-4, FEELER + (side > 0 ? 0 : 1), [[1, 0.62, 0.5, 0.34][i], t, side], [...socket(side)] as Point]);
     }
     body.strand(points, radii, [3, 1, 0, 0.64], poses, body.close ? 5 : 3);
   }
-  // Two pairs of feeding chelae. Tips sweep the film, then return to
-  // the mouth faster than the three walking pairs advance the animal.
+  // Two pairs of chelae and three of walking legs: two links each, set by the shader between
+  // the joint at the body and the tip that limbs.ts gives.
+  const right = side > 0 ? 0 : 1;
   for (let i = 0; i < 2; i++) {
-    const reach = 0.305 + 0.046 * i;
-    const z = (0.041 + 0.024 * i) * side;
-    const cycle: Muscle = [-2, pair + i * 2.88, [-0.041, 0.053, -z * 0.21], [0.027, 0.005, 0.014 * side]];
-    const heel: Point = [0.235 - i * 0.032, 0.136, (0.032 - i * 0.003) * side];
-    const tip: Point = [reach, 0.064, z];
-    body.strand(
-      [heel, [0.211 - i * 0.022, 0.087, z], [0.27 + i * 0.025, 0.061, z * 1.07], tip],
-      [0.008, 0.006, 0.0048, 0.0029],
-      limb,
-      [beat(1), strength(cycle, 0.24), strength(cycle, 0.642), cycle]
-    );
-    for (let j = 0; j < (body.close ? 6 : 2); j++) {
-      const s = (j - 2.5) / 3;
+    const root = heel(i, side), tip = chela(i, side);
+    const bind = link(body, side, 6 + i * 2 + right, root, tip, [(root[0] + tip[0]) * 0.5, 0.075, side * 0.06], [0.0068, 0.0056, 0.0044, 0.0029]);
+    // Two spoon-shaped fingers with a brush of hair.
+    for (let j = 0; j < (body.close ? 9 : 2); j++) {
+      const s = (j - (body.close ? 4 : 0.5)) / (body.close ? 4 : 0.5), finger = Math.abs(s) > 0.95 || Math.abs(s) < 0.1;
       body.strand(
-        [tip, [reach + 0.018 + 0.009 * s, 0.051 + 0.004 * sin(j * 4.61), z + 0.006 * s]],
-        [0.0017, 0.00048],
-        milk,
-        [cycle, cycle],
+        [tip as Point, [tip[0] + 0.008 + 0.005 * s, tip[1] - 0.007, tip[2] + 0.004 * s], [tip[0] + 0.014 + 0.009 * s, tip[1] - 0.018 - 0.003 * sin(j * 4.61), tip[2] + 0.006 * s]],
+        finger ? [0.0024, 0.002, 0.0004] : [0.0009, 0.0007, 0.0002],
+        [4, 2, side, 0.85],
+        [bind, bind, bind],
         4
       );
     }
   }
-  // Three pairs of walking legs. Encode the root, target, side and
-  // distance along the articulated chain in the existing muscle slots.
   for (let i = 0; i < 3; i++) {
-    const root: Point = [0.158 - 0.055 * i, 0.082, (0.054 + 0.004 * i) * side];
-    const foot: Point = [0.215 - 0.112 * i, 0.006, (0.146 + 0.007 * i) * side];
-    const bind: Muscle = [-3, pair + i * 2.69, root, foot];
-    body.strand([[root[0], 0.141, 0.027 * side], root], [0.011, 0.007], limb, [still, still], 8);
-    const pivot: Point = [(root[0] + foot[0]) * 0.5, 0.103, side * 0.103];
-    const c = body.count;
-    const samples = body.close ? 12 : 4;
-    const points: Point[] = [],
-      radii: number[] = [],
-      poses: Muscle[] = [];
-    for (let j = 0; j <= 2 * samples; j++) {
-      const s = j / samples;
-      const a = s < 1 ? root : pivot,
-        b = s < 1 ? pivot : foot,
-        t = s < 1 ? s : s - 1;
-      points.push([0, 1, 2].map((k) => a[k] + (b[k] - a[k]) * t) as Point);
-      const ring = 0.0012 * cos(2 * PI * t);
-      radii.push(s < 1 ? 0.0064 + ring - 0.0015 * s : 0.0053 - 0.0043 * t + ring * (1 - t));
-      poses.push(bind);
-    }
-    const sides = body.close ? 9 : 3;
-    body.strand(points, radii, limb, poses, sides);
-    // Retain the bent rest pose for normals and pigmentation. The
-    // shader replaces its centre line while preserving the section.
-    for (let j = c; j < body.count; j++) {
-      const row = Math.floor((j - c) / sides);
-      body.traits[j * 4 + 1] = row / samples;
-      body.traits[j * 4 + 2] = side;
-    }
-    if (body.close) {
-      body.ellipsoid(pivot, [0.0059, 0.0054, 0.0059], [5, 1, side, 0.745], bind, 7);
-      for (let j = 0; j < 6; j++) {
-        const at = Math.round((1.2 + 0.116 * j) * samples) / samples;
-        const c = points[Math.round(at * samples)];
-        body.strand(
-          [c, [c[0] - 0.007, c[1] - 0.004, c[2] + side * 0.008]],
-          [0.00084, 0.00012],
-          [5, at, side, 0.57],
-          [bind, bind],
-          4
-        );
-      }
-    }
+    const root = hip(i, side), foot = sole(i, side);
+    body.strand([[root[0], 0.141, 0.027 * side], root as Point], [0.011, 0.007], limb, [still, still], 8);
+    link(body, side, i * 2 + right, root, foot, [(root[0] + foot[0]) * 0.5, 0.103, side * 0.103], [0.0064, 0.0049, 0.0053, 0.001]);
   }
   // Five paired swimmerets fan from the abdomen in a travelling wave.
   for (let i = 0; i < 5; i++) {
     const x = 0.003 - i * 0.062,
       y = 0.135 - i * 0.003;
-    const pulse: Muscle = [2.14, 1.71 * i + side * 0.22, [0.028, 0.001, 0], [0, 0.011, 0.009 * side]];
+    // The hindmost pair strikes first, each a sixth of a beat before the one ahead of it.
+    const pulse: Muscle = [-5, 1.05 * i + side * 0.12, [-0.03, 0.002, 0], [0, 0.017, 0.007 * side]];
     const a: Point = [x, y, (0.038 - i * 0.004) * side];
     const b: Point = [x - 0.028, y - 0.024, (0.041 - i * 0.004) * side];
     const c: Point = [x - 0.059, y - 0.056, (0.032 - i * 0.003) * side];
