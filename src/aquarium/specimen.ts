@@ -18,6 +18,14 @@ export interface Plate {
   clear?: number; // the flesh is partly see-through, as its relief says
   dense?: number; // black fins that no light crosses
   vary?: number; // spread of tone between animals of a plain species, 1 by default
+  // The lips in profile, from the front of the mouth to the forehead and to the chin, the corner of the
+  // mouth and how thick each lip is. A sucker mouth lies under the head and has none.
+  mouth?: { corner: [u: number, y: number]; lips: [upper: number, lower: number]; upper: [u: number, y: number][]; lower: [u: number, y: number][] };
+  nostril?: [u: number, y: number];
+  // Cross section of the head, as exponents: lower is squarer. Width of the mouth, as a share of the head.
+  // Feelers round the mouth: root in profile, length, angle down from straight ahead, angle outwards, thickness.
+  barbels?: [u: number, y: number, long: number, dip: number, splay: number, thick: number][];
+  skull?: { crown?: number; throat?: number; gape?: number };
   at: number[];
   upper: number[];
   lower: number[];

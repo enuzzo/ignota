@@ -34,18 +34,18 @@ globalThis.window = globalThis;
 Object.defineProperty(globalThis, 'performance', { value: { now: () => clock, mark() {}, measure() {} }, configurable: true });
 
 /** Modules that draw: every export answers anything. */
-const DRAWS = /\/src\/(render\/(pipeline|stage|landStage|rehearse|survey)|ui\/(?!room)\w+|aquarium\/catalog|micro\/scope)\.ts$/;
+const DRAWS = /\/src\/(render\/(pipeline|stage|landStage|rehearse|survey|understudy|ground|moss)|ui\/(?!room)\w+|aquarium\/catalog|micro\/scope)\.ts$/;
 const OWN = {
   stage: `export const camera = new PerspectiveCamera(30, ${W / H}); export const isWebGPU = () => true;`,
   pipeline: `const made = {}; export const post = new Proxy(made, { get: (_, k) => made[k] ??= { value: k === 'focusPoint' ? new Vector2(.5, .5) : 0 } }); export const FOCUS_RANGE = 12; export const frameHeight = () => ${H};`,
-  landStage: `export const land = { active: false }; export const LAND_VIEW = new Vector3(.3, .2, 1); export const enterLand = () => { land.active = true; }; export const leaveLand = () => { land.active = false; };`,
+  landStage: `export const land = { active: false }; export const LAND_VIEW = new Vector3(.3, .2, 1); export const enterLand = () => { land.active = true; }; export const leaveLand = () => { land.active = false; }; export const layMoss = () => {};`,
 };
 const plugin = {
   name: 'camera-only', enforce: 'pre',
   load(id) {
     const file = id.split('?')[0], name = file.match(/(\w+)\.ts$/)?.[1];
     if (DRAWS.test(file)) {
-      const own = OWN[name] ?? '', names = [...readFileSync(file, 'utf8').matchAll(/^export (?:async )?(?:const|let|function|class) (\w+)/gm)].map((m) => m[1]);
+      const own = OWN[name] ?? '', names = [...readFileSync(file, 'utf8').matchAll(/^export (?:async )?(?:const|let|function\*?|class) (\w+)/gm)].map((m) => m[1]);
       return `import { PerspectiveCamera, Vector2, Vector3 } from 'three/webgpu';
         const any = new Proxy(function () {}, { get: (_, k) => k === Symbol.toPrimitive ? () => 0 : k === 'then' ? undefined : any, apply: () => any, construct: () => any, set: () => true });
         ${own} ${names.filter((n) => !own.includes(`const ${n} `)).map((n) => `export const ${n} = any;`).join(' ')}`;
@@ -56,7 +56,7 @@ const plugin = {
       const at = text.lastIndexOf('\nbegin()');
       return (at < 0 ? text : text.slice(0, at)) + `
         export { show, tap, step, camera, post, sway, stand, placeCamera, measureRoom };
-        export const make = (element) => { controls = new OrbitControls(camera, element as never); controls.enableDamping = true; controls.dampingFactor = .07; controls.autoRotate = true;
+        export const handle = (element) => { controls = new OrbitControls(camera, element as never); controls.enableDamping = true; controls.dampingFactor = .07; controls.autoRotate = true;
           pacer = { grace() {}, state: { scale: 1 } } as never; return controls; };
         export const now = () => ({ creature: creature!, zoom, facing });`;
     }
@@ -67,7 +67,9 @@ const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws
 let bad = 0;
 try {
   const page = await vite.ssrLoadModule('/src/main.ts'), { fromSeed } = await vite.ssrLoadModule('/src/genome/genome.ts'), { Vector3 } = await vite.ssrLoadModule('three/webgpu');
-  const controls = page.make(element()), v = new Vector3();
+  const controls = page.handle(element()), v = new Vector3();
+  // What stands in the way goes down (terra/lane.ts); older versions of the page raise the lens instead.
+  const { downOf } = ref ? {} : await vite.ssrLoadModule('/src/flora/terra/lane.ts');
   const frame = () => { clock += 1000 / 60; page.step(1 / 60); };
   const settle = (n) => { for (let i = 0; i < n; i++) frame(); };
   const shift = () => page.camera.view?.enabled ? page.camera.view.offsetX : 0;
@@ -76,7 +78,7 @@ try {
 
   /** Share of the body, by points inside its own volume, that the things standing round it cover. */
   function covered() {
-    const { creature } = page.now(), w = creature.subject, set = creature.space.children[1], at = set.geometry.getAttribute('position'), index = set.geometry.index, n = index ? index.count : at.count;
+    const { creature } = page.now(), w = creature.subject, set = creature.space.children[1], at = set.geometry.getAttribute('position'), thing = set.geometry.getAttribute('beat'), index = set.geometry.index, n = index ? index.count : at.count;
     const eye = page.camera.position, project = [];
     page.camera.updateMatrixWorld(); creature.group.updateMatrixWorld(true);
     const m = page.camera.projectionMatrix.clone().multiply(page.camera.matrixWorldInverse), body = [];
@@ -86,7 +88,7 @@ try {
       const far = v.distanceTo(eye); v.applyMatrix4(m); body.push([v.x, v.y, far, false]);
     }
     const lo = [0, 1].map((k) => Math.min(...body.map((b) => b[k]))), hi = [0, 1].map((k) => Math.max(...body.map((b) => b[k])));
-    for (let i = 0; i < at.count; i++) { v.fromBufferAttribute(at, i).applyMatrix4(set.matrixWorld); const far = v.distanceTo(eye); v.applyMatrix4(m); project.push(v.x, v.y, v.z > 1 ? 1e9 : far); }
+    for (let i = 0; i < at.count; i++) { v.fromBufferAttribute(at, i); if (downOf) v.y -= downOf(thing.getY(i)); v.applyMatrix4(set.matrixWorld); const far = v.distanceTo(eye); v.applyMatrix4(m); project.push(v.x, v.y, v.z > 1 ? 1e9 : far); }
     for (let i = 0; i < n; i += 3) {
       const [a, b, c] = [0, 1, 2].map((k) => 3 * (index ? index.getX(i + k) : i + k)), P = project;
       if (Math.max(P[a], P[b], P[c]) < lo[0] || Math.min(P[a], P[b], P[c]) > hi[0] || Math.max(P[a + 1], P[b + 1], P[c + 1]) < lo[1] || Math.min(P[a + 1], P[b + 1], P[c + 1]) > hi[1]) continue;

@@ -1,4 +1,5 @@
-{"veil": 0.5,
+{"mouth": [[1495, 515], [1454, 561]], "lips": [23, 23], "nostril": [1462, 495],
+"veil": 0.5,
 "gap": 14,
 "image": "congo-1",
 "key": "green",

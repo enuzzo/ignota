@@ -107,6 +107,11 @@ button:focus-visible { outline: 2px solid var(--sig); outline-offset: 3px; }
 #new:active svg { transform: rotate(90deg); }
 #new svg { transition: transform .35s cubic-bezier(.3,.8,.2,1); }
 @media (hover: hover) { .act:hover { background: #ff8f70; } }
+/* The next one is being made: the button fills with it, evenly, whatever the steps it is told. */
+@property --share { syntax: '<number>'; inherits: false; initial-value: 0; }
+#new[aria-busy] { transition: opacity .45s ease, transform .15s, --share .9s cubic-bezier(.2,.6,.4,1); background: linear-gradient(90deg, var(--sig) calc(var(--share) * 100%), #0000 0) #d4623f; }
+#new[aria-busy] svg { animation: roll 1s cubic-bezier(.5,0,.3,1) infinite; }
+@keyframes roll { 0% { transform: none; } 35%, 50% { transform: translateY(-3px) rotate(.25turn); } 85%, 100% { transform: rotate(.5turn); } }
 /* Beside the food, who lives there. */
 #choose { right: calc(max(var(--m), env(safe-area-inset-right)) + var(--food, 0px) + 10px); color: var(--ink); background: var(--glass); box-shadow: none; }
 @media (hover: hover) { #choose:hover { color: #0a0f14; background: var(--ink); } }
@@ -191,9 +196,8 @@ body:not(.aquarium) .tools { grid: auto / auto-flow 1fr; }
 .form canvas { padding-bottom: 14px; }
 .form i { position: absolute; right: 7px; top: 7px; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; color: #190a05; background: var(--sig); transform: scale(0); transition: transform .28s cubic-bezier(.3,1.5,.5,1); }
 .form i svg { width: 22px; height: 22px; }
-.form[aria-current] i { transform: none; }
-.form.cast i svg { animation: cast .6s cubic-bezier(.2,.7,.3,1); }
-@keyframes cast { from { transform: rotate(-1turn) scale(.7); } to { transform: none; } }
+.form:is([aria-current], .cast) i { transform: none; }
+.form.cast i svg { animation: roll 1s cubic-bezier(.5,0,.3,1) infinite; }
 @media (hover: hover) { .form:hover { background: radial-gradient(120% 110% at 50% 30%, #1c4263, #0c1b2a 78%); } }
 #strip .tile { width: var(--tile); height: var(--high); }
 @media (hover: hover) { .tile:hover img { filter: brightness(1.15); } }

@@ -14,6 +14,6 @@ import { succulent } from './families/succulent';
 import { sundew } from './families/sundew';
 import { walker } from './families/walker';
 
-export { buildSpecimen } from './specimen';
+export { raiseSpecimen } from './specimen';
 
 export const TERRA: Partial<Record<LandFamily, Builder>> = { crozier, orchid, sundew, plasmodium, lichen, bracket, succulent, seedhead, ghost, crystal, crawler, slug, walker };

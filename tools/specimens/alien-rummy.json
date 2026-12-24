@@ -1,4 +1,5 @@
-{"veil": 0.3,
+{"mouth": [[1507, 543], [1434, 560]], "lips": [8, 11], "nostril": [1458, 535],
+"veil": 0.3,
 "calm": 0.25,
 "image": "alien-rummy-1",
 "key": "red",

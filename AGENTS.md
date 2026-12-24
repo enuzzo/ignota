@@ -20,13 +20,15 @@ Every creature comes from a deterministic genome and has a shareable link.
 - `src/creature/`: turns a genome into geometry, instances and materials.
 - `src/motion/`: wave field (one definition, compiled to TSL and CPU), gaits, behaviour. `rig.ts` gives real bones to the armoured
   swimmers (`crust.ts`, bodies in `creature/plans/crust.ts` and `spine.ts`); `den.ts` and `organ.ts` are what a touch closes or beats.
-- `src/render/`: lens (physical camera), pipeline (passes), depth of field, grade, pacer.
+- `src/render/`: lens (physical camera), pipeline (passes), depth of field, grade, pacer. `understudy.ts` makes the next creature
+  ready behind the one on the screen; what a build writes for all to read hangs in `creature/wardrobe.ts` (`tools/understudy.mjs`
+  finds what does not). Work longer than a frame is a generator that yields (`slices.ts`).
   On land: `terrain.ts` is the ground, `distance.ts` the far world, `canopy.ts` and `shelter.ts` the light that reaches the floor.
 - `src/aquarium/`: the live tanks. `swimVertex.ts`, `gaits.ts` and `nature/stream.ts` are how a fish moves, `fish.ts` how it looks.
   `feed.ts` is the food, `nature/appetite.ts` who goes for it (`docs/FEEDING.md`). `nature/bodies.ts` keeps fish out of one another,
   `nature/rites.ts` is what they do together and at night. Shrimps and snails walk in `grazers/` (`limbs.ts` plants the feet).
   `sunprint.ts` is the light: the scenery photographed from the lamp, read once per pixel. `darkroom.ts` is the print.
-  Every fish has a plate in `specimens/`: `cast.ts` builds the body from it, `pelt.ts` lights it.
+  Every fish has a plate in `specimens/`: `cast.ts` builds the body from it, `face.ts` its head from the mouth outwards, `pelt.ts` lights it.
   `scapes/madrepore.ts` grows the stony corals of the masters' reefs; `coral.ts` those of the first reef.
   `room.ts` is what stands round the glass (cabinet, wall, floor), traced in one plate. The Ignota tanks are planted by `scapes/habits.ts`
   (what grows), `carpet.ts` (how near it is drawn), `strings.ts`, `shell.ts`, `spores.ts` and `moment.ts` (their one slow event).
@@ -36,6 +38,7 @@ Every creature comes from a deterministic genome and has a shareable link.
   Legs: `legs.ts` (joints and limits), `footing.ts` (what a foot can stand on), `families/crawlerGait.ts` (the wave of many legs),
   `gauge.ts` (what an animal tells the checks). `setting.ts` furnishes the place of each animal.
   `tools/land-look.mjs` photographs any seeds, near, far, touched or over time.
+  `lane.ts` sinks what stands between the lens and an animal; `tools/land-round.mjs` photographs seeds from every side, two builds side by side.
 - `src/entry.ts` opens one of three doors (creatures `main.ts`, tanks `aquarium/tank.ts`, gallery). A static import from one world into another puts it on everybody's first load: use `import()`.
 - The loader is inline in `index.html`; `src/render/rehearse.ts` keeps the screen moving, `src/ui/etch.ts` makes its lines.
 - `src/ui/`: hand-written HTML and CSS controls. lil-gui only behind `?debug`. `doors.ts` is the menu at the top (its drawings:

@@ -121,13 +121,16 @@ function live() {
   }, 1700);
 }
 
+let rolling: HTMLElement | undefined;
+addEventListener('arrived', () => rolling?.classList.remove('cast'));
+
 /** A family one can touch, and touch again. */
 export function form(item: Item, go: (item: Item) => void) {
   const b = tile(item, (i) => {
     shape.turn(700);
-    b.classList.remove('cast');
-    void b.offsetWidth;
-    b.classList.add('cast');
+    // Its die rolls until the animal is there (main.ts `change`).
+    rolling?.classList.remove('cast');
+    (rolling = b).classList.add('cast');
     go(i);
   });
   b.classList.add('form');

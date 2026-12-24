@@ -1,3 +1,5 @@
+import { shared } from '../creature/wardrobe';
+
 /**
  * The shape of the dry desert floor, one height function shared by the ground's geometry and by
  * everything laid on it (stones, grit, clods), so nothing floats and nothing is swallowed.
@@ -95,7 +97,7 @@ export function crustRelief(x: number, z: number): number {
  * creases between them. Low under the subject, where feet and fallen leaves lie, and rounder
  * the further out. The carpet sets the numbers before the ground is built.
  */
-export const cushions = { on: false, x: 0, z: 0, turn: 0, salt: 0, reach: 1.9, height: 0.05 };
+export const cushions = shared({ on: false, x: 0, z: 0, turn: 0, salt: 0, reach: 1.9, height: 0.05 });
 
 /** A specimen on land stands a little turned to the lens, and its garden with it (radians about the vertical). */
 export const LAND_TURN = 0.5;

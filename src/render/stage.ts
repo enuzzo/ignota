@@ -312,6 +312,18 @@ function light() {
   envTarget = pmrem!.fromScene(envKind === 'water' ? (waterRoom ??= waterScene()) : studioRoom, 0.02, 0.1, 100, { renderTarget: envTarget });
 }
 
+let spareRoom: ReturnType<PMREMGenerator['fromScene']> | null = null;
+/** Lights the room that is not in use, for its shaders: from pale water to a dark studio, or to the land, and back. */
+export function tryRoom() {
+  const other = envKind === 'water' ? studioRoom : (waterRoom ??= waterScene());
+  spareRoom = pmrem!.fromScene(other, 0.02, 0.1, 100, { renderTarget: spareRoom });
+}
+/** The rooms have shaders of their own, and nothing else of a trial is worth keeping. */
+export function leaveRoom() { spareRoom?.dispose(); spareRoom = null; }
+
+/** What closes the scene in water. */
+export const waterBackdrop = () => aquaticBackdrop;
+
 /** True when the renderer runs on WebGPU, false on the WebGL2 fallback. */
 export const isWebGPU = () => (renderer.backend as unknown as { isWebGPUBackend?: boolean }).isWebGPUBackend === true;
 

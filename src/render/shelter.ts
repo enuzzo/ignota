@@ -3,6 +3,7 @@ import {
 } from 'three/webgpu';
 import { exp, max, positionWorld, smoothstep, texture, uniform, userData, uv, vec2, vec4 } from 'three/tsl';
 import type { N } from '../tsl';
+import { shared } from '../creature/wardrobe';
 
 /**
  * The sky a body hides from the ground under it. A lamp's shadow only takes the lamp away: under
@@ -25,7 +26,7 @@ const map = texture(target.texture) as N;
 const past = new RenderTarget(SIZE, SIZE, { depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter });
 const track = texture(past.texture) as N;
 /** 1 where the walker leaves a film of slime on its track. */
-export const slime = uniform(0);
+export const slime = shared(uniform(0));
 /** Light that comes in under an animal from the lit floor round it: shade one can see into. Plants stand closer and keep their dark foot. */
 const bounce = uniform(0);
 
@@ -109,6 +110,28 @@ export function drawShelter(renderer: WebGPURenderer, scene: Scene, skip: (o: Me
     if (mesh.isMesh && mesh.castShadow && !skip(mesh)) { mesh.layers.enable(LAYER); mesh.userData.tread ??= 0; if (mesh.userData.tread) bounce.value = 0.26; casters.push(mesh); }
   });
   if (turn++ % 2) return;
+  // A small map: what can be drawn from fewer triangles is.
+  for (const m of casters) if (m.geometry.userData.thrifty) { const { drawRange, userData } = m.geometry; m.userData.range = drawRange.start; m.geometry.setDrawRange(userData.thrifty[0], userData.thrifty[1]); }
+  imprint(renderer, scene, eye, target, () => {
+    for (const m of casters) if (m.geometry.userData.thrifty) { const [from, n] = m.userData.range ? m.geometry.userData.thrifty : m.geometry.userData.full; m.geometry.setDrawRange(from, n); }
+    if (!fresh && !casters.some((m) => m.userData.tread)) return;
+    renderer.setRenderTarget(past);
+    if (fresh) { renderer.clear(); fresh = false; }
+    // One step of 255 at a time, or an eight bit map would never let go.
+    tread(renderer, turn % 8 === 1);
+  });
+}
+
+function tread(renderer: WebGPURenderer, fading: boolean) {
+  renderer.autoClear = false;
+  fade ??= stroke(vec4(0, 1 / 255, 0, 0), ReverseSubtractEquation);
+  stamp ??= stroke(vec4(0, map.sample(uv()).level(1).g, 0, 0), MaxEquation);
+  if (fading) fade.render(renderer);
+  stamp.render(renderer);
+}
+
+/** Draws from above what `eye` sees, by its height only. `after`: what else is drawn before all is put back. */
+function imprint(renderer: WebGPURenderer, scene: Scene, eye: OrthographicCamera, to: RenderTarget, after?: () => void) {
   const saved = renderer.getRenderTarget(), alpha = renderer.getClearAlpha(), auto = renderer.autoClear;
   const { overrideMaterial, background, environment, fogNode } = scene, backgroundNode = scene.backgroundNode;
   renderer.getClearColor(kept as never);
@@ -116,23 +139,19 @@ export function drawShelter(renderer: WebGPURenderer, scene: Scene, skip: (o: Me
   renderer.autoClear = true;
   scene.overrideMaterial = press ??= pressMaterial();
   scene.background = null; scene.backgroundNode = null; scene.fogNode = null; scene.environment = null;
-  renderer.setRenderTarget(target);
-  // A small map: what can be drawn from fewer triangles is.
-  for (const m of casters) if (m.geometry.userData.thrifty) { const { drawRange, userData } = m.geometry; m.userData.range = drawRange.start; m.geometry.setDrawRange(userData.thrifty[0], userData.thrifty[1]); }
+  renderer.setRenderTarget(to);
   renderer.render(scene, eye);
-  for (const m of casters) if (m.geometry.userData.thrifty) { const [from, n] = m.userData.range ? m.geometry.userData.thrifty : m.geometry.userData.full; m.geometry.setDrawRange(from, n); }
   Object.assign(scene, { overrideMaterial, background, environment, fogNode, backgroundNode });
-  if (fresh || casters.some((m) => m.userData.tread)) {
-    renderer.setRenderTarget(past);
-    if (fresh) { renderer.clear(); fresh = false; }
-    renderer.autoClear = false;
-    fade ??= stroke(vec4(0, 1 / 255, 0, 0), ReverseSubtractEquation);
-    stamp ??= stroke(vec4(0, map.sample(uv()).level(1).g, 0, 0), MaxEquation);
-    // One step of 255 at a time, or an eight bit map would never let go.
-    if (turn % 8 === 1) fade.render(renderer);
-    stamp.render(renderer);
-  }
+  after?.();
   renderer.setRenderTarget(saved);
   renderer.setClearColor(kept, alpha);
   renderer.autoClear = auto;
+}
+
+let trial: { eye: OrthographicCamera; map: RenderTarget; past: RenderTarget } | null = null;
+/** Draws what stands on `layer` where nobody sees it, for the shaders of the map and of the track. */
+export function tryShelter(renderer: WebGPURenderer, scene: Scene, layer: number) {
+  const { eye: from, map, past: trail } = (trial ??= { eye: new OrthographicCamera(-1, 1, 1, -1, 0, 100), map: target.clone(), past: past.clone() });
+  from.layers.set(layer);
+  imprint(renderer, scene, from, map, () => { renderer.setRenderTarget(trail); tread(renderer, true); });
 }

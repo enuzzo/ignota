@@ -59,7 +59,7 @@
  "nagare": ["stone", "plants"],
  "momiji": ["stone", "plants"],
  "kohaku": ["stone", "wood"],
- "izumi": ["stone", "plants"],
+ "izumi": ["stone", "wood", "plants"],
  "reef": ["stone", "coral"],
  "praeceps": ["stone", "coral"],
  "spelunca": ["stone", "coral"],

@@ -1,4 +1,5 @@
-{"image": "leopard-2",
+{"mouth": [[1501, 559], [1463, 572]], "lips": [30, 26],
+"image": "leopard-2",
 "key": "green",
 "opaque": true,
 "body": [1, 1, 1.12],

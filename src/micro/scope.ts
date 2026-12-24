@@ -6,6 +6,7 @@ import { renderer } from '../render/stage';
 import { Bench, Drop, keyOf, type Life, type Reading, type Room } from './life';
 import { families } from './families';
 import { placeInRoom, room } from '../ui/room';
+import { whole, type Slices } from '../slices';
 
 /** The scale bar and the reading beside the lens. Nominal magnification at a print 100 mm wide. */
 export function calibration(technique: string, span: number) {
@@ -43,6 +44,10 @@ export interface Microscope {
   motus: Reading;
   method: Reading;
   render(dt: number, capture?: () => void): void;
+  /** Draws it once as it is, for its shaders. Nothing on the page hears of it. */
+  rehearse(): void;
+  /** On the screen: the hand may move the slide. */
+  wake(): void;
   /** Fine focus on what lies under a point of the screen. */
   focus(x: number, y: number): void;
   dispose(): void;
@@ -57,12 +62,16 @@ const methods: Record<string, Reading> = {
   ET: ['Electron tomography', 'Tomografia elettronica'],
 };
 
-export function microscope(genome: Genome): Microscope {
-  const plan = microForm(genome), family = families[plan];
-  return light(genome, plan, family.build(genome), family.rows, family.room);
+export const microscope = (genome: Genome): Microscope => whole(raiseMicroscope(genome));
+
+/** Prepares a slide in slices, while something else is on the screen. */
+export function* raiseMicroscope(genome: Genome): Slices<Microscope> {
+  const plan = microForm(genome), family = families[plan], life = family.build(genome);
+  yield;
+  return yield* light(genome, plan, life, family.rows, family.room);
 }
 
-function light(genome: Genome, plan: MicroForm, life: Life, rows = 0, room?: Room): Microscope {
+function* light(genome: Genome, plan: MicroForm, life: Life, rows = 0, room?: Room): Slices<Microscope> {
   const bench = new Bench(life.light, rows, room), { eyepiece } = bench;
   const drop = new Drop(keyOf(genome), life.company);
   const camera = new OrthographicCamera(-1, 1, 1, -1, .1, 20);
@@ -76,6 +85,7 @@ function light(genome: Genome, plan: MicroForm, life: Life, rows = 0, room?: Roo
   hand.minZoom = .6;
   hand.maxZoom = 12;
   hand.enableDamping = true;
+  hand.enabled = false;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const read = calibration(life.light.technique, life.span);
   const middle = { x: 0, y: 0 };
@@ -94,7 +104,8 @@ function light(genome: Genome, plan: MicroForm, life: Life, rows = 0, room?: Roo
     eyepiece.clock.value = Math.floor(t * 15) % 97;
   }
   // The preparation has been under the lens for a while.
-  for (let i = 0; i < 90; i++) { t += 1 / 30; life.step(1 / 30, bench, drop); drop.step(1 / 30, life.current && ((x, y, out) => life.current!(x, y, out))); }
+  for (let i = 0; i < 90; i++) { if (i % 3 === 0) yield; t += 1 / 30; life.step(1 / 30, bench, drop); drop.step(1 / 30, life.current && ((x, y, out) => life.current!(x, y, out))); }
+  yield;
   pose(0);
 
   function draw(half: number, across: number, down: number) {
@@ -134,6 +145,8 @@ function light(genome: Genome, plan: MicroForm, life: Life, rows = 0, room?: Roo
       if (capture) { draw(half, 0, 0); capture(); if (!x && !y) return; }
       draw(half, x * pixel, y * pixel);
     },
+    rehearse() { draw(1.48, 0, 0); },
+    wake() { hand.enabled = true; },
     focus(px, py) {
       const x = camera.position.x + (camera.left + camera.right) / 2 + (px / innerWidth - .5) * (camera.right - camera.left) / camera.zoom;
       const y = camera.position.y + (camera.top + camera.bottom) / 2 - (py / innerHeight - .5) * (camera.top - camera.bottom) / camera.zoom;

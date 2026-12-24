@@ -1,4 +1,5 @@
-{"image": "snapper-2",
+{"mouth": [[1485, 647], [1430, 665]], "lips": [24, 24],
+"image": "snapper-2",
 "key": "green",
 "opaque": true,
 "web": [1.3, 0.93, 1.02],

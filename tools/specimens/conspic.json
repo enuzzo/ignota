@@ -1,4 +1,5 @@
-{"image": "conspic-2",
+{"mouth": [[1484, 575], [1441, 595]], "lips": [41, 32],
+"image": "conspic-2",
 "key": "green",
 "opaque": true,
 "body": [1, 1, 1.08],

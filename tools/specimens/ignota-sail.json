@@ -1,4 +1,5 @@
-{"veil": 0.5,
+{"mouth": [[1454, 563], [1410, 585]], "lips": [36, 28],
+"veil": 0.5,
 "gap": 18,
 "matte": 0.35,
 "image": "ignota-sail-1",

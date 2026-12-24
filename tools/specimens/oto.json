@@ -1,4 +1,4 @@
-{"mute": 0.3,
+{"skull": {"throat": 0.3, "crown": 0.5}, "mute": 0.3,
 "veil": 0.2,
 "image": "oto-1",
 "key": "green",
