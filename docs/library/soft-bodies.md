@@ -21,6 +21,12 @@ Marks: [V] the source was opened and asked for the number, [S] abstract or searc
 | Tentacles of an anemone (Anthopleura) stretch out again | 2 to 3 minutes | search summary [S] |
 | Undulating fins: wavelength against mean amplitude | about 20 to 1 | Bale et al. 2015, PLOS Biology 1002123 [S] |
 | Hovering knifefish | two waves that meet; swimming forwards, one | Ruiz-Torres et al. 2013 [S] |
+| Wing beat of a sea angel (Clione limacina), 3 to 7 mm long, wings 3.4 to 7.7 mm across | 1.1 to 3.2 Hz | Szymik and Satterlie 2011, quoted in Frontiers Mar. Sci. 2020, 10.3389/fmars.2020.556239 [V] |
+| The same at up to 20 mm; and how fast it sinks when it stops | 1 to 3 Hz, up to about 100 mm/s; sinks 7 to 10 mm/s | Satterlie 1985, quoted there [V] |
+| Clione antarctica, 7 to 22 mm | 0.8 to 1.6 Hz; short broad wings beaten up and down at a high angle of attack | same article [V] |
+| What pushes | both strokes: the wing bends against its way and turns over at each reversal | Szymik and Satterlie 2011, Borrell et al. 2005 [S] |
+| What one sees in it | clear body, orange-gold organs in the middle, the rear clear with some red; two feelers; three pairs of red buccal cones, folded away | Walla Walla University, invertebrates of the Salish Sea, Clione limacina [V] |
+| How it hangs | head up, kept so by its statocysts and tail | Wikipedia, Clione limacina [V], same page above [V] |
 
 No measured lag of trailing tentacles was found for Chrysaora or Cyanea.
 
@@ -34,12 +40,17 @@ No measured lag of trailing tentacles was found for Chrysaora or Cyanea.
 | Nectophores fire in turn, or together in fright | `motion/organ.ts`: the turn is written in `flex.w` | slowed for the eye [E] |
 | Bells packed on a stem are flat where they touch | `plans/colonies.ts`, `bells()` | |
 | Rhopalia, gastric filaments, two frills an arm | `plans/medusae.ts`, `moon()` | sense organs are drawn larger |
+| A sea angel sculls: up and down, the back edge late, so the blade turns over and the tip writes an eight | `motion/wings.ts`, `wingPoint`; skin turned with it in `tissue.ts` and in the tanks' `flesh.ts` | about 0.4 to 0.8 beats a second cruising, up to 1.5 in haste [E] |
+| No wing can enter the trunk | each point keeps its distance from a straight hinge along the flank and never swings past 58 degrees | |
+| Its anatomy, seen through a clear skin | `plans/angels.ts`: cones, knots of the brain, gullet, gland, lobed gut, heart, red tail; organs first in the mesh, wings last | the heart is larger |
+| A tube worm in a tank hides when it is touched, and now and then of its own accord | `motion/den.ts`, `WHIM`: every 80 to 160 s of its clock, each tube in its own time | |
 | A closing crinoid folds its arms side by side | `motion/arms.ts`, end of `armPoint` | |
 
 ## How it is checked
 
 `tools/soft-check.mjs` runs the page's own vertex stage in Node (`tools/tsl-cpu.mjs`) and counts the vertices of hanging organs that are
-inside a bell or inside another organ, and what stays out of its tube after a touch. `--root=` measures another checkout.
+inside a bell or inside another organ, and what stays out of its tube after a touch. For sea angels it counts the points of a wing under the
+skin of the trunk and those of an organ outside it (cones that are thrown out excepted). `--root=` measures another checkout.
 
 ## Apply next
 
@@ -47,5 +58,6 @@ inside a bell or inside another organ, and what stays out of its tube after a to
    only took it to 13.7%, too little to see; the roots need a spacing of their own.
 2. The glide of a rowing bell is 0.42 of the cycle at 3 cm and 0.19 at 50 cm (`gaitOf`); Gemmell et al. measured 0.50 in small Aurelia.
 3. The pinnules of a closed crinoid pass through each other.
-4. In the tanks tube worms do not withdraw, and siphonophores sway where they should beat (`aquarium/ignota/flesh.ts` has its own
-   copy of the organ swing).
+   Each pinnule would need its own axis in the vertex; there is no slot left for it.
+4. A fish that brushes a tube worm in a tank does not make it hide: the reef knows its fish only through `gap()`. Setting `felt[i] = 0` in
+   `aquarium/ignota/index.ts` when a fish passes would be enough.

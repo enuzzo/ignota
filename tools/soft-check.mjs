@@ -10,6 +10,8 @@
  *   in the bell %   rings of threads and arms inside the jelly, share of all, in the worst frame and on average
  *   through %       rings buried in another stem than the one it grows on (an open crown only: a bundle in its tube is meant to touch)
  *   left outside %  with --touch, tube worms: rings still out of the tube half a second after the touch
+ *   wing in body %  sea angels: points of a wing past its root that lie under the skin of the trunk
+ *   organ out %     the same animals: points of an organ that lie outside that skin
  *   stretch %       change of length of the longest threads against rest, 95th percentile
  * With --parts it also says which part of the body the rings belong to.
  * With --root the same measure is taken on another checkout. Looking for seeds is slow: --seeds takes a JSON file of
@@ -83,10 +85,19 @@ async function work(job) {
     const size = Math.max(box[3] - box[0], box[4] - box[1], box[5] - box[2]);
     const of = {}, bellAnimal = !!plan.motion?.bell, parts = plan.body.parts;
 
+    const winged = plan.motion?.den === 'wing', skinAt = winged ? parts.reduce((m, p, i) => (p.rows * p.sides > parts[m].rows * parts[m].sides ? i : m), 0) : -1;
     // Which vertices to move: four on each ring of a stem, all of the bell.
-    const pick = [], rings = [], stems = []; let wall = null, base = 0;
+    const pick = [], rings = [], stems = []; let wall = null, trunk = winged ? { skin: [], organs: [], wings: [] } : null, base = 0;
     parts.forEach((p, pi) => {
-      const row = p.sides + 1, slim = p.hold || 'frame' in p, last = bellAnimal && pi === parts.length - 1;
+      const row = p.sides + 1;
+      if (winged) {
+        // The skin is the part with most points; organs come before it (six thrown out cones excepted), wings are what says so.
+        const first = P[base * STRIDE + off.along], kind = first >= 9.5 ? 'wings' : pi === skinAt ? 'skin' : pi < skinAt && !(plan.oddity === 'mixed' && pi < 6) ? 'organs' : '';
+        const n = (p.rows + 1) * row, step = kind === 'skin' ? 2 : 7;
+        if (kind) for (let v = 0; v < n; v += step) { trunk[kind].push(pick.length); pick.push(base + v); }
+        base += n; return;
+      }
+      const slim = p.hold || 'frame' in p, last = bellAnimal && pi === parts.length - 1;
       if (last) {
         const every = Math.max(1, Math.round(p.sides / 48)), sides = Math.floor(p.sides / every);
         wall = { from: pick.length, rows: p.rows + 1, sides };
@@ -140,10 +151,11 @@ async function work(job) {
       const [x, y, z] = bodyPoint(points(X, Y, Z), along, centre, free).c;
       for (const g of rings) middle(x, y, z, g);
       const look = {};
+      if (trunk) { look['wing in body %'] = under(x, y, z, trunk.wings, 1); look['organ out %'] = under(x, y, z, trunk.organs, -1); }
       if (wall) look['in the bell %'] = inBell(x, y, z);
       if (slim.length > 1 && !(plan.motion?.den && sway.tap.value.x < 14)) look['through %'] = through();
       const age = sway.tap.value.x;
-      if (plan.motion?.den && age > 0.5 && age < 1.8) {
+      if (plan.motion?.den && !trunk && age > 0.5 && age < 1.8) {
         let out = 0, all = 0;
         for (const g of rings) {
           const o = pick[g.at] * STRIDE, code = P[o + off.along] - 1; if (code < 999) continue; all++;
@@ -155,7 +167,7 @@ async function work(job) {
       if (long.length) { const d = long.map((s) => Math.abs(run(s) / s.long - 1)).sort((a, b) => a - b); look['stretch %'] = 100 * d[Math.floor((d.length - 1) * 0.95)]; }
       looks.push(look);
     }
-    for (const k of ['in the bell %', 'through %', 'left outside %', 'stretch %']) {
+    for (const k of ['wing in body %', 'organ out %', 'in the bell %', 'through %', 'left outside %', 'stretch %']) {
       const v = looks.map((l) => l[k]).filter((n) => n !== undefined); if (!v.length) continue;
       of[k] = Math.max(...v); of[`  mean ${k}`] = v.reduce((a, b) => a + b, 0) / v.length;
     }
@@ -179,6 +191,18 @@ async function work(job) {
           near = Math.min(near, Math.hypot(r[i] - R, h[i] - g.y));
         }
         if (inside && near > g.r) { bad++; tally(s, 'bell'); if (mark) s.buried = (s.buried ?? 0) + 1; }
+      }
+      return (100 * bad) / Math.max(all, 1);
+    }
+    /** Share of `list` on the wrong side of the trunk's skin: under it (1) or outside it (-1), by the nearest point of the skin. */
+    function under(x, y, z, list, side) {
+      let bad = 0, all = 0;
+      for (const i of list) {
+        const o = pick[i] * STRIDE; if (side > 0 && P[o + off.part] < 0.1) continue; all++;
+        let near = Infinity, at = 0;
+        for (const j of trunk.skin) { const d = (x[i] - x[j]) ** 2 + (y[i] - y[j]) ** 2 + (z[i] - z[j]) ** 2; if (d < near) { near = d; at = j; } }
+        const n = pick[at] * STRIDE + off.normal, h = (x[i] - x[at]) * P[n] + (y[i] - y[at]) * P[n + 1] + (z[i] - z[at]) * P[n + 2];
+        if (h * side < -0.006) { bad++; const k = side > 0 ? 'wing' : 'organ'; (of.parts ??= {})[k] = (of.parts[k] ?? 0) + 1; }
       }
       return (100 * bad) / Math.max(all, 1);
     }

@@ -1407,7 +1407,7 @@ Study and figures: `docs/library/fish-behaviour.md`.
   the same moment. Each vertex carries the direction, bore and depth of its own tube in one number, so no attribute and no texture was added.
 - 2026-12-24: the number stands above 1000 in the slot that says where along the body a vertex is, because the tanks fold whatever is at or below
   zero there: written negative, as first tried, it would have pulled the feet of their anemones off the rock. The stage is told apart by
-  `sway.armsAxis.w` below zero (-1 a tube, -2 a polyp). In a tank an anemone closes by its own `retract`, and tube worms stay out as before.
+  `sway.armsAxis.w` below zero (-1 a tube, -2 a polyp). In a tank an anemone closes by its own `retract`. (Tube worms there: see below.)
 - 2026-12-24: an anemone closes as a whole: disc down, tentacles in over the mouth, top of the column drawn shut. The depth is written eight times
   over, because the code holds nothing shallower than the bore is wide.
 - 2026-12-24: animals stay hidden for seconds, not for the minutes of the literature: a visitor would leave. Shy and bold ones differ, as in life.
@@ -1421,6 +1421,17 @@ Study and figures: `docs/library/fish-behaviour.md`.
 - 2026-12-24: `tools/soft-check.mjs` measures one animal passing through itself by running the page's own TSL in Node (`tools/tsl-cpu.mjs`): no
   browser, no GPU, and no second copy of the motion that could drift from the first.
 - 2026-12-24: rejected: pushing apart the free ends under a man o' war. It took 15.5% of the points inside a neighbour to 13.7%, which nobody sees.
+- 2026-12-24: the sea angel is one mesh of flesh (`plans/angels.ts`), organs, then clear skin, then wings: clear tissue shows what was drawn before it.
+  Before, its wings were veils that beat through each other and its inside a red ball. All seeds keep their size, livery, oddity and hues, except
+  that the gut leans to orange-red (true ones wholly, altered ones less), because that colour is what makes the animal.
+- 2026-12-24: a wing hinges on a straight line, though the flank slants: on a slanted hinge the tip, where the blade meets, was drawn out into a hook.
+- 2026-12-24: `normalLocal` is assigned at the top of the flesh's vertex stage. three declares it where it first meets it; met inside a branch, it was
+  declared again after it, and every skin turned by a joint, a cirrus or a wing was lit as if it had never moved.
+- 2026-12-24: `MotionSpec.fold` below zero names an animal that hides (-1, into a tube) or rows (-2): the tanks already hand `fold` to their pose, and
+  spring a touch only on animals that have one, so worms there withdraw with no signal of their own.
+- 2026-12-24: in a tank a tube worm also hides by itself, each tube every 80 to 160 s: a reef where nobody ever withdraws looks like plastic plants.
+- 2026-12-24: of two earlier touches the shader is given the one that holds the animal more shut, so a third tap cannot spring it open for a frame.
+- 2026-12-24: rejected: folding the pinnules of a closed crinoid. Each would need an axis of its own in the vertex, for an animal that is rarely shut.
 ### 2026-12-24 | V4, the layouts of the tanks
 
 - 2026-12-24: all 36 tanks were judged at the front view and the weakest rebuilt: kohaku, izumi, spelunca, gorgonia, nagare, keikoku, praeceps,

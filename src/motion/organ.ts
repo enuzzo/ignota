@@ -21,6 +21,7 @@ export function organ(w: N, clock: N): N {
   const turn = w.sub(JET) as N, since = sway.tap.x as N;
   // Some push harder than others, and that changes too.
   const cruise = beat(clock.mul(0.45).sub(turn).add(64)).mul(sin(clock.mul(0.21).add(turn.mul(9))).mul(0.2).add(0.72)) as N;
-  const alarm = smoothstep(0, 0.06, since).mul(float(1).sub(smoothstep(1.9, 2.8, since))) as N;
-  return select(w.lessThan(JET - 1), swing, mix(cruise, beat(since.div(0.7)).mul(exp(since.mul(-0.3))).mul(1.15), alarm)) as N;
+  const startled = (t: N): N => mix(cruise, beat(t.div(0.7)).mul(exp(t.mul(-0.3))).mul(1.15), float(1).sub(smoothstep(1.9, 2.8, t))) as N;
+  // A new touch takes over from what the bell was doing, be it the answer to the last one.
+  return select(w.lessThan(JET - 1), swing, mix(startled(since.add(sway.tap.z)), startled(since), smoothstep(0, 0.12, since))) as N;
 }

@@ -4,10 +4,11 @@ import { Euler, Quaternion, Vector3 } from 'three/webgpu';
 import type { Genome } from '../genome/genome';
 import { Arms } from './arms';
 import { Bell } from './bell';
+import { heldBy } from './den';
 import { fieldAt, type Wave } from './field';
 import { Gaze } from './gaze';
 import { jet as jetStroke, jetTime } from './jet';
-import { sway } from './sway';
+import { WAYS, sway } from './sway';
 
 /**
  * What the animal does: a small state machine (drift, cruise, burst, rest, startle) that
@@ -119,7 +120,8 @@ export class Behaviour {
   /** A touch at `point` (creature space): the coat parts, and a shy animal bolts. */
   touch(point: Vector3) {
     sway.tapPoint.value.copy(point);
-    this.tapWas = this.tapAge;
+    const den = sway.armsAxis.value.w;
+    this.tapWas = den === WAYS.tube || den === WAYS.polyp ? heldBy(den === WAYS.tube, this.tapAge, this.tapAge + this.tapWas) : this.tapAge;
     this.tapAge = 0;
     if (this.bell) { this.bell.startle(this.genome.move.shy); return; }
     if (this.arms) { this.arms.startle(); return; }
@@ -168,16 +170,14 @@ export class Behaviour {
     const effort = 1 + 0.14 * Math.sin(this.born * 0.61 + phase) + 0.07 * Math.sin(this.born * 1.37 + phase * 2);
     // Long fins carry a slow travelling wave. Limit the effort of an escape too,
     // so it can accelerate smoothly without a sudden flutter of the membranes.
-    const finned = this.fish || this.body.ribbonFins, curler = this.body.family === 'curler';
+    const finned = this.fish || this.body.ribbonFins, curler = this.body.family === 'curler', angel = this.body.family === 'sea angel';
     // About one lateral wave on the body. A cruise beat takes 2.3 to
     // 3.2 seconds before modulation by effort and glides.
     const waves = this.fish ? .5 + .3 * move.waves : move.waves;
     const cadence = this.fish ? .31 + .45 * move.rate
-      : bell ? 1 : finned ? Math.min(.43, move.rate * .65) : move.rate;
-    const urgency = finned ? Math.min(1.42, mood.rate) : mood.rate;
+      : bell ? 1 : angel ? .5 + .4 * move.rate : finned ? Math.min(.43, move.rate * .65) : move.rate;
+    const urgency = angel ? Math.min(1.9, mood.rate) : finned ? Math.min(1.42, mood.rate) : mood.rate;
     sway.lateral.value = this.fish ? 1 : 0;
-    const angel = this.body.family === 'sea angel';
-    sway.rowing.value = angel ? 1 : 0;
     // Sheets are heavy in water: the larger the animal, the slower they roll. Veils
     // trailing free are slower still than a fin that drives the body.
     const heavy = Math.min(1.15, Math.max(.7, (4 / Math.max(size, 1)) ** .6));
