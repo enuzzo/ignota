@@ -112,8 +112,59 @@ export function spot(part: Part, u: number, a: number) {
   return { p: new Vector3(s.px, s.py, s.pz), n: new Vector3(s.nx, s.ny, s.nz), t: new Vector3(s.tx, s.ty, s.tz), a: new Vector3(s.ax, s.ay, s.az) };
 }
 
+/** Ties a whole part to a bone (motion/rig.ts). */
+export function tied<T extends Part>(part: T, bone: number): T {
+  part.joint = (_u, _a, out) => { out[0] = out[1] = bone; out[2] = 0; };
+  return part;
+}
+
+/** One piece of a jointed limb, from one joint to the next: thickness at both, and the bone it moves with. */
+export interface Podomere { a: Vector3; b: Vector3; r0: number; r1: number; bone: number }
+/** Rings of a piece: narrow in the socket of the one before it, a shaft that widens, a lip, and the way back in under it. */
+const RINGS = 9;
+
+/**
+ * A limb of an animal with its skeleton outside: hard pieces, each held in the flared end of the
+ * one before it, so that a joint may fold and still read as a socket. `across` is the axis all its
+ * joints turn about. The last piece is a claw, bowed by `claw` of its length towards the inside.
+ */
+export function jointed(o: { pieces: Podomere[]; across: Vector3; sides?: number; oval?: [number, number]; claw?: number; g?: number; paint(piece: number, s: number, a: number, out: Paint): void }): Part {
+  const { pieces } = o, m = pieces.length, [ox, oy] = o.oval ?? [0.86, 1.08], F: number[] = [], S: number[] = [], balls: number[] = [];
+  const y = new Vector3(), d = new Vector3(), p = new Vector3(), x = o.across;
+  pieces.forEach(({ a, b, r0, r1 }, k) => {
+    const l = d.subVectors(b, a).length(), last = k === m - 1;
+    d.normalize(); y.crossVectors(d, x).normalize();
+    const rings: [number, number][] = last
+      ? [[-0.3 * r0, 0.5 * r0], [0.3 * r0, 0.78 * r0], [l * 0.18, 0.9 * r0], [l * 0.36, 0.8 * r0], [l * 0.54, 0.62 * r0], [l * 0.7, 0.44 * r0], [l * 0.84, 0.27 * r0], [l * 0.95, 0.11 * r0], [l, 0]]
+      : [[-0.3 * r0, k ? 0.5 * r0 : 0], [0.3 * r0, 0.76 * r0], [l * 0.2, 0.86 * r0], [l * 0.5, lerp(r0, r1, 0.5)], [l * 0.78, lerp(r0, r1, 0.85)], [l - 0.55 * r1, 1.08 * r1], [l - 0.08 * r1, 1.17 * r1], [l + 0.04 * r1, 1.08 * r1], [l - 0.12 * r1, 0.6 * r1]];
+    for (const [s, r] of rings) {
+      const q = clamp01(s / l), bow = last ? (o.claw ?? 0) * l * q * q : 0;
+      p.copy(a).addScaledVector(d, s).addScaledVector(y, bow);
+      F.push(p.x, p.y, p.z, x.x, x.y, x.z, y.x, y.y, y.z, r); S.push(q);
+    }
+    for (let i = 0; i < 3; i++) { p.copy(a).addScaledVector(d, (l * (i + 0.5)) / 3); balls.push(p.x, p.y, p.z, lerp(r0, r1, (i + 0.5) / 3) * (last ? 1 - 0.3 * i : 1)); }
+  });
+  const R = m * RINGS - 1, row = (u: number) => Math.min(Math.max(Math.round(u * R), 0), R);
+  const part = skinPart({
+    rows: R, sides: o.sides ?? 9, balls, g: o.g,
+    at: (u, a, out) => { const f = row(u) * 10, c = Math.cos(a) * F[f + 9] * ox, s = Math.sin(a) * F[f + 9] * oy; for (let j = 0; j < 3; j++) out[j] = F[f + j] + F[f + 3 + j] * c + F[f + 6 + j] * s; },
+    core: (u, _a, out) => { const f = row(u) * 10; out[0] = F[f]; out[1] = F[f + 1]; out[2] = F[f + 2]; },
+    thick: (u) => pieces[Math.floor(row(u) / RINGS)].r0,
+    paint: (u, a, _s, out) => {
+      const i = row(u), k = Math.floor(i / RINGS), n = i % RINGS;
+      out.shell = 1;
+      if (k < m - 1) { out.hollow = n === 8 ? 1 : 0; out.pale = n === 6 || n === 7 ? 0.8 : 0; }
+      if (n < 2 && k > 0) { out.hollow = 0.9 - 0.4 * n; out.shell = n; }
+      o.paint(k, S[i], a, out);
+    },
+  });
+  part.joint = (u, _a, out) => { out[0] = out[1] = pieces[Math.floor(row(u) / RINGS)].bone; out[2] = 0; };
+  RUNS.add(part);
+  return part;
+}
+
 /** One stem of a thicket: a bent line from its root to its tip. */
-export interface Stem { from: Vector3; via?: Vector3; to: Vector3; r: number; g?: number; phase?: number; dorsal?: Vector3 }
+export interface Stem { from: Vector3; via?: Vector3; to: Vector3; r: number; g?: number; phase?: number; dorsal?: Vector3; /** A line of its own instead of the plain bow. */ path?(q: number, point: Vector3, tangent: Vector3): void }
 
 /**
  * Many small stems (spines, bristles, polyps, scales) in one part. Each is a run of rings that
@@ -143,6 +194,7 @@ export function thicket(stems: Stem[], o: {
       const q = place(j), w = 1 - q;
       p.copy(s.from).multiplyScalar(w * w).addScaledVector(via, 2 * q * w).addScaledVector(s.to, q * q);
       t.subVectors(via, s.from).multiplyScalar(w).addScaledVector(s.to, q).addScaledVector(via, -q).normalize();
+      s.path?.(q, p, t);
       x.addScaledVector(t, -x.dot(t)).normalize(); y.crossVectors(t, x);
       if (j > 0) far += Math.hypot(p.x - F[F.length - 10], p.y - F[F.length - 9], p.z - F[F.length - 8]);
       run.push(far);
@@ -183,7 +235,7 @@ export function placed(parts: Part[], o: { p: Vector3; x: Vector3; y: Vector3; z
   const { p: c, x: X, y: Y, z: Z, s: k } = o, w = [0, 0, 0];
   const turn = (x: number, y: number, z: number, m: number) => { w[0] = (X.x * x + Y.x * y + Z.x * z) * m; w[1] = (X.y * x + Y.y * y + Z.y * z) * m; w[2] = (X.z * x + Y.z * y + Z.z * z) * m; };
   for (const part of parts) {
-    const { at, site, sample, sd, paint, bound: b } = part, size = (s: SurfaceSample) => { turn(s.cx, s.cy, s.cz, k); s.cx = w[0] + c.x; s.cy = w[1] + c.y; s.cz = w[2] + c.z; s.r *= k; };
+    const { at, site, sample, sd, paint, furl, bound: b } = part, size = (s: SurfaceSample) => { turn(s.cx, s.cy, s.cz, k); s.cx = w[0] + c.x; s.cy = w[1] + c.y; s.cz = w[2] + c.z; s.r *= k; };
     if (at) part.at = (u, a, out) => { at(u, a, out); turn(out[0], out[1], out[2], k); out[0] = w[0] + c.x; out[1] = w[1] + c.y; out[2] = w[2] + c.z; };
     if (site) part.site = (u, a, s) => { site(u, a, s); size(s); };
     part.sample = (u, a, s) => {
@@ -196,6 +248,7 @@ export function placed(parts: Part[], o: { p: Vector3; x: Vector3; y: Vector3; z
     };
     part.sd = (x, y, z) => { const dx = x - c.x, dy = y - c.y, dz = z - c.z; return k * sd((dx * X.x + dy * X.y + dz * X.z) / k, (dx * Y.x + dy * Y.y + dz * Y.z) / k, (dx * Z.x + dy * Z.y + dz * Z.z) / k); };
     if (paint) part.paint = (u, a, s, p) => { paint(u, a, s, p); if (p.fx || p.fy || p.fz) { turn(p.fx, p.fy, p.fz, k); p.fx = w[0]; p.fy = w[1]; p.fz = w[2]; } };
+    if (furl) part.furl = (u, a, o) => { furl(u, a, o); for (const [i, m] of [[0, k], [4, k], [9, 1]]) { turn(o[i], o[i + 1], o[i + 2], m); o[i] = w[0]; o[i + 1] = w[1]; o[i + 2] = w[2]; } o[0] += c.x; o[1] += c.y; o[2] += c.z; };
     turn(b.x, b.y, b.z, k); part.bound = { x: w[0] + c.x, y: w[1] + c.y, z: w[2] + c.z, r: b.r * k };
   }
 }

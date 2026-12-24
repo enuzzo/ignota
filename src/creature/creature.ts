@@ -7,6 +7,7 @@ import { buildGarden, FLORA_FAMILIES } from '../flora/garden';
 import { drawWaves, setWaves, type Wave } from '../motion/field';
 import type { ArmsSpec } from '../motion/arms';
 import type { BellSpec } from '../motion/bell';
+import { carry, wearRig, type Rigging } from '../motion/rig';
 import { setMotion, sway } from '../motion/sway';
 import { creatureKey, dressBody } from './coat';
 import { ELEMENTS, elementGeometry, type ElementKind } from './elements';
@@ -197,7 +198,7 @@ export function buildCreature(genome: Genome): Creature {
     : plan.family === 'sea angel' ? (materials.glass ??= bodyMaterial('glass'))
     : plan.family === 'curler' ? (materials.curler ??= bodyMaterial('curler'))
     : materials.body;
-  const geometry = plan.tissue ? tissueMesh(plan.body) : bodyMesh(plan.body);
+  const geometry = plan.tissue ? tissueMesh(plan.body, !!plan.rig) : bodyMesh(plan.body);
   if (fish) closeFish(geometry, plan.body.parts[0]);
   const body = surfaceMesh(geometry, skin);
   body.frustumCulled = false;
@@ -209,6 +210,8 @@ export function buildCreature(genome: Genome): Creature {
   if (bodyDepth) { bodyDepth.frustumCulled = false; bodyDepth.renderOrder = 1; space.add(bodyDepth); }
 
   const coat = dressBody(plan, genome, key);
+  // The eyes of an animal with joints go where its bones take them, not with the stroke.
+  if (plan.rig?.way === 1) for (const e of coat.elements) e.look[3] = 0;
   const shapes = new Map<string, Element[]>();
   for (const e of coat.elements) {
     const id = `${e.kind}:${e.variant}`;
@@ -264,6 +267,8 @@ export function buildCreature(genome: Genome): Creature {
   const reach = 0.5 * extent.length();
 
   setMotion(plan.motion);
+  // At rest until the first frame; no joint of the last animal may linger on this one.
+  if (plan.rig) { const m = new Float32Array(plan.rig.rows * 4); plan.rig.pose({ time: 0, dt: 0, effort: 0, turn: 0, touched: 99 }, m); wearRig(plan.rig.way, plan.rig.rows, m); } else wearRig(0);
   const waves = drawWaves(genome.move.field, size * 0.85);
   setWaves(waves);
   sway.bodyLength.value = size * 0.85;
@@ -298,6 +303,8 @@ export function buildCreature(genome: Genome): Creature {
     }
     yield* bakeOcclusion(body, meshes, coat.tallLength, plan.tissue ? { body: plan.body, reach: size * 0.16 } : undefined);
   })();
+  const landmarks = coat.elements.filter(e => e.look[0] === 4).map(e =>
+    new Vector3().fromArray(e.root).addScaledVector(new Vector3().fromArray(e.axis), e.length * 0.55).sub(middle));
   let bakedMs = 0;
   let done = false;
   const buildMs = performance.now() - started;
@@ -309,9 +316,8 @@ export function buildCreature(genome: Genome): Creature {
     plan: plan.kind,
     family: plan.family,
     ribbonFins: plan.frills.some(f => f.ruling),
-    pose: isUmbra ? animateUmbra(body.geometry, genome) : undefined,
-    landmarks: coat.elements.filter(e => e.look[0] === 4).map(e =>
-      new Vector3().fromArray(e.root).addScaledVector(new Vector3().fromArray(e.axis), e.length * 0.55).sub(middle)),
+    pose: isUmbra ? animateUmbra(body.geometry, genome) : plan.rig ? animateJoints(plan.rig, genome, meshes, landmarks, middle) : undefined,
+    landmarks,
     mode: plan.mode,
     bell: plan.motion?.bell,
     arms: plan.motion?.arms,
@@ -353,6 +359,34 @@ export function buildCreature(genome: Genome): Creature {
         mesh.dispose();
       }
     },
+  };
+}
+
+/** Drives the joints of an animal from its gait, and takes its eyes along (a few instances, on the CPU). */
+export function animateJoints(rigging: Rigging, genome: Genome, meshes: Mesh[], landmarks: Vector3[], middle: Vector3): NonNullable<Creature['pose']> {
+  const m = new Float32Array(rigging.rows * 4), drive = { time: 0, dt: 0, effort: 0, turn: 0, touched: 99 }, p = new Vector3();
+  const eyes = rigging.eyeBone ? meshes.flatMap((mesh) => (mesh.userData.elements as Element[]).map((e, i) => ({
+    e, i, bone: rigging.eyeBone!(e.root), from: mesh.geometry.getAttribute('iRoot') as InterleavedBufferAttribute,
+    mark: landmarks.find((l) => p.fromArray(e.root).sub(middle).distanceTo(l) < e.length),
+  }))) : [];
+  const move = genome.move, waves = Math.max(move.waves, 0.1);
+  // The reach behaviour.ts gives this gait at cruise: what the effort is measured against.
+  const full = move.gait === 'jet' ? 0.015 * move.vigor : move.gait === 'drift' ? 0.025 * move.vigor : Math.min(Math.max(0.105 / waves, 0.05), 0.1) * (0.6 + 0.4 * move.vigor);
+  let last = -1;
+  return (time, turn = 0, touched = 99) => {
+    drive.dt = last < 0 ? 0 : Math.min(Math.max(time - last, 0), 0.1);
+    last = drive.time = time;
+    drive.effort = Math.min(sway.stroke.value.y / Math.max(full * sway.bodyLength.value, 1e-6), 1.6);
+    drive.turn = turn; drive.touched = touched;
+    rigging.pose(drive, m);
+    wearRig(rigging.way, rigging.rows, m);
+    for (const { e, i, bone, from, mark } of eyes) {
+      const data = from.data.array as Float32Array, o = i * from.data.stride;
+      carry(m, bone, e.root[0], e.root[1], e.root[2], p).toArray(data, o);
+      carry(m, bone, e.axis[0], e.axis[1], e.axis[2], p, true).toArray(data, o + 3);
+      from.data.needsUpdate = true;
+      mark?.fromArray(data, o).addScaledVector(p, e.length * 0.55).sub(middle);
+    }
   };
 }
 

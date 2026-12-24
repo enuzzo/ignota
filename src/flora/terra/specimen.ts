@@ -8,13 +8,16 @@ import { drawWaves, setWaves } from '../../motion/field';
 import { sway } from '../../motion/sway';
 import { LAND_RIGS } from '../../render/land';
 import { LAND_TURN, cushions } from '../../render/terrain';
-import { buildCarpet, type CarpetOptions, type Root } from '../carpet';
+import { buildCarpet, type CarpetOptions, type Laid, type Root } from '../carpet';
+import { slime } from '../../render/shelter';
 import { flora } from '../materials';
-import { layGround, treadOn } from './footing';
+import { covered, layGround, treadOn } from './footing';
+import type { Gauge } from './gauge';
 import { living, livingMaterial } from './living';
 import { dress, lightOf, PLACES, type PlaceName } from './places';
 import { scatterLitter } from './props';
 import { Seed } from './seed';
+import { furnish } from './setting';
 import { Weave } from './weave';
 import type { gardenStage as Stage } from '../garden';
 
@@ -37,8 +40,16 @@ export interface Species {
    * how far to each side they need. What stands there can be stepped on; the rest is kept out of it.
    */
   way?: { points: Vector3[]; wide: number };
+  /** Share of the place's dew it carries, 1 if not given: whoever walks shakes it off. */
+  dew?: number;
+  /** Animals: a foot that leaves a film of slime. */
+  slime?: boolean;
+  /** Animals: it has gnawed two green leaves beside its way. */
+  meal?: boolean;
   /** Animals: writes the bones for time t. The ground they stand on is `groundAt` (footing.ts). */
   animate?(t: number, dt: number): void;
+  /** Animals: the live state of the legs, for tools/gait-check.mjs. */
+  gauge?: Gauge;
 }
 export type Builder = (seed: Seed) => Species;
 
@@ -48,33 +59,53 @@ export function buildSpecimen(genome: Genome, family: LandFamily, builder: Build
   const species = builder(seed);
   const place = PLACES[species.place];
   dress(place);
+  // An animal is met at the height of its own eyes: the far world, not the floor, stands behind it.
+  const view = species.animate ? (species.view ?? new Vector3(0.3, 0.2, 1)).clone().multiply(new Vector3(1, 0.62, 1)) : species.view;
   Object.assign(stage, {
-    rig: place.rig, surface: place.surface, relief: place.relief, detail: place.detail, sink: place.surface === 'crust' ? 0.004 : 0.01, view: species.view,
-    backdrop: place.backdrop, light: lightOf(place, LAND_RIGS[place.rig].keyFrom, seed.range('sun', -0.55, 0.55)), soil: place.soil, foliage: place.foliage,
+    rig: place.rig, surface: place.surface, relief: place.relief, detail: place.detail, sink: place.surface === 'crust' ? 0.004 : 0.01, view,
+    backdrop: place.backdrop, light: { ...lightOf(place, LAND_RIGS[place.rig].keyFrom, seed.range('sun', -0.55, 0.55)), ...(species.animate && place.beast) }, soil: place.soil, foliage: place.foliage,
   });
 
   const options: CarpetOptions = { shoots: 12000, reach: 1.9, height: 0.06, stones: 26, grit: 400, setae: 14, ...place.carpet, ...species.carpet };
   if (place.carpet.shoots !== undefined && species.carpet?.shoots === undefined) options.shoots = place.carpet.shoots * 2;
+  // What grows under an animal is the place's to say, not the animal's: no moss on a dry pan.
+  if (species.animate) {
+    options.shoots = Math.min(5000, place.carpet.shoots ?? 5000);
+    if (!options.shoots) options.setae = 0;
+  }
   layGround(options, unitAt(seed.key, 0, 200) * 20);
   const rest = new Weave(), closed = new Weave();
   for (const [w, pose] of [[rest, 0], [closed, 1]] as const) {
     species.draw(w, pose);
     w.framed = false;
     if (species.animate && w === rest) treadOn(w, 0);
-    if (place.litter) scatterLitter(w, seed, place.litter.share, place.litter.colours, species.roots ?? []);
+    // An animal's place is furnished at its own scale (setting.ts).
+    if (place.litter && !species.animate) scatterLitter(w, seed, place.litter.share, place.litter.colours, species.roots ?? []);
   }
   // Sized against the specimen itself: a small sundew and a tall crozier carry the same fine down.
   const span = new Box3().setFromPoints(rest.outline).getSize(new Vector3()).length() / 2;
-  const geometry = rest.join(closed).dress(seed.u('dew'), place.dew ?? 0, span / 1.2).geometry();
-  const mesh = new Mesh(geometry, livingMaterial(!!species.animate));
+  const geometry = rest.join(closed).dress(seed.u('dew'), (place.dew ?? 0) * (species.dew ?? 1), span / 1.2).geometry();
+  const mesh = new Mesh(geometry, livingMaterial(species.animate ? 'animal' : 'plant'));
+  // Only what walks presses the floor and leaves a track (shelter.ts).
+  mesh.userData.tread = species.animate ? 1 : 0;
+  slime.value = species.slime ? 1 : 0;
   mesh.frustumCulled = false;
   mesh.castShadow = true;
   mesh.receiveShadow = true;
 
   const space = new Group();
   space.add(mesh);
+  // The things round an animal: a mesh of their own, that never moves.
+  let set: Mesh | null = null, laid: Laid | undefined;
+  if (species.animate) {
+    const w = new Weave(), tufts = furnish(w, seed, species.place, rest.outline, species.way, view!, species.meal);
+    set = new Mesh(w.dress(seed.u('e.dew'), (place.dew ?? 0) * 0.8, span / 1.2).geometry(), livingMaterial('set'));
+    set.castShadow = set.receiveShadow = true;
+    space.add(set);
+    laid = { tufts, covered };
+  }
   flora.groundReach.value = 7;
-  const carpet = buildCarpet((i, slot = 0) => unitAt(seed.key, i, slot), options, species.roots ?? []);
+  const carpet = buildCarpet((i, slot = 0) => unitAt(seed.key, i, slot), options, species.roots ?? [], laid);
   for (const part of carpet.parts) space.add(part.mesh);
   if (carpet.soil) space.add(carpet.soil);
   const counts = carpet.parts.map((p) => p.mesh.count);
@@ -94,6 +125,7 @@ export function buildSpecimen(genome: Genome, family: LandFamily, builder: Build
   living.reach.value = reach;
   living.wind.value.set(seed.s('wind'), seed.s('wind', 1) * 0.5, place.wind * 0.8, seed.range('gust', 0.45, 0.8));
   living.sun.value.copy(stage.light!.keyFrom!).normalize();
+  flora.mat.value = options.height;
   const waves = drawWaves(genome.move.field, size * 0.85);
   setWaves(waves);
   sway.bodyLength.value = size * 0.85;
@@ -138,6 +170,8 @@ export function buildSpecimen(genome: Genome, family: LandFamily, builder: Build
       geometry.dispose();
       // The renderer lets go of a mesh only when told: its arrays are megabytes.
       mesh.dispose();
+      set?.geometry.dispose();
+      set?.dispose();
       for (const part of carpet.parts) { part.mesh.geometry.dispose(); part.mesh.dispose(); }
       carpet.soil?.geometry.dispose();
       carpet.soil?.dispose();
