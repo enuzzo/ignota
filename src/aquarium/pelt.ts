@@ -8,6 +8,7 @@ import { lamp, sea, seconds, shimmer } from './light';
 import { canopy } from './nature/canopy';
 import { night } from './nature/nocturne';
 import { skinOf, type Plate } from './specimen';
+import { ventilation, type Pulse } from './breath';
 
 // What a mirror in the water sees: the bed below, open water at eye level, and the
 // lamp through the surface above. Silver fish are mostly this, not pigment.
@@ -25,9 +26,6 @@ function tubes(ray: N): N {
   const line = (at: number, half: number): N => smoothstep(half * 1.5, half * 0.6, across.sub(at).abs());
   return line(0.6, 0.1).add(line(0.25, 0.05).mul(0.3)).add(smoothstep(0.75, 0.05, across.sub(0.45).abs()).mul(0.07)).mul(smoothstep(1.05, 0.45, along)).mul(smoothstep(0.1, 0.4, ray.y));
 }
-
-/** What the skin has to know of the motion: the breath, and whether many fish share one mesh. */
-export interface Pulse { phase: N; breath: N; batch: boolean; tetra: boolean }
 
 // Scales along the flank of the fish whose plate shows a smooth skin. Everywhere else the relief of the
 // plate knows where each scale lies.
@@ -53,8 +51,6 @@ export function pelt(material: MeshBasicNodeMaterial, id: string, plate: Plate, 
   // No two animals wear their markings in exactly the same place.
   const shift = vec2(sin(flat.y.mul(27).add(traits.x.mul(6.3))), sin(flat.x.mul(21).add(traits.y.mul(6.3))))
     .mul(0.0042).mul(body).mul(smoothstep(1.2, 2.6, socket));
-  // The gills open as in swimVertex.ts, so shadow and flesh move together.
-  const beat: N = pulse.tetra ? pulse.breath.x.add(pulse.phase.w.mul(0.06)).add((attribute('fishCentre', 'vec4') as N).w.mul(54)) : pulse.breath.x;
   // The eye turns in its socket: it holds a point, jumps to the next, and makes up for
   // about six tenths of the pitch of the body. x forward, y up, in radii; z in radians.
   const own: N = hybrid ? vec4(hybrid.seed, 0.4, 0.6, 0.5) : attribute('individual', 'vec4');
@@ -64,9 +60,9 @@ export function pelt(material: MeshBasicNodeMaterial, id: string, plate: Plate, 
   const ahead: N = varying(pulse.batch ? vec3(q.y.mul(q.y).add(q.z.mul(q.z)).mul(-2).add(1), q.x.mul(q.y).add(q.w.mul(q.z)).mul(2), q.x.mul(q.z).sub(q.w.mul(q.y)).mul(2))
     : (modelWorldMatrix as N).mul(vec4(1, 0, 0, 0)).xyz.normalize());
   // Packed with the breath: phones carry few values from the vertices to the pixels.
-  const pulsed: N = varying(vec3(mix(aim(look.sub(1)), aim(look), smoothstep(0, 0.05, fract(pace)))
-    .mul(vec2(p.z.sign().mul(0.42), 0.2)), sin(beat).mul(0.5).add(0.5)));
-  const gaze = pulsed.xy, breathing = pulsed.z;
+  const pulsed: N = varying(vec4(mix(aim(look.sub(1)), aim(look), smoothstep(0, 0.05, fract(pace)))
+    .mul(vec2(p.z.sign().mul(0.42), 0.2)), ventilation(pulse)));
+  const gaze = pulsed.xy, gape = pulsed.z, breathing = pulsed.w;
   const radial = organ.xy.length(), held = smoothstep(1, 0.74, radial);
   const turn = ahead.y.mul(0.6).mul(held), ct = cos(turn), st = sin(turn);
   const seen = vec2(organ.x.mul(ct).sub(organ.y.mul(st)), organ.x.mul(st).add(organ.y.mul(ct))).sub(gaze.mul(held));
@@ -112,6 +108,7 @@ export function pelt(material: MeshBasicNodeMaterial, id: string, plate: Plate, 
     // brightest towards its free edge. It shows only as light, while a scale is a few pixels wide.
     const count = rows[id];
     let plateN = world(smooth.add(T.mul(size).mul(slope.x)).sub(B.mul(size).mul(slope.y)).add(T.mul(size).mul(slope.x).sub(B.mul(size).mul(slope.y)).mul(body.mul(0.5))));
+    let mail: N = float(1);
     if (count) {
       const n = (count * 1536) / (plate.unit * 0.79);
       const row = flat.y.mul(n * (1024 / 1536) * 1.12), line = floor(row), bow = fract(row).sub(0.5);
@@ -119,6 +116,9 @@ export function pelt(material: MeshBasicNodeMaterial, id: string, plate: Plate, 
       const near = smoothstep(0.42, 0.14, fwidth(flat.x).add(fwidth(flat.y).mul(0.67)).mul(n)).mul(smoothstep(0, 0.03, organ.x)).mul(body);
       const own = fract(sin(vec2(cell.dot(vec2(12.7, 31.17)), cell.dot(vec2(26.95, 18.33)))).mul(4375.85)).sub(0.5).mul(0.2);
       plateN = plateN.add(fore.mul(own.x.add(fract(course).sub(0.5).mul(-0.1))).add(aloft.mul(own.y.sub(bow.mul(0.12)))).mul(near)).normalize();
+      // The free edge of a scale is a little paler and lies in relief: the next one starts in its shade.
+      const at = fract(course), edge = smoothstep(0.62, 0.9, at).mul(smoothstep(1, 0.95, at));
+      mail = edge.mul(0.08).sub(smoothstep(0.34, 0, at).mul(own.x.add(0.15))).mul(near).add(1).toVar();
     }
     plateN = plateN.toVar();
 
@@ -186,7 +186,7 @@ export function pelt(material: MeshBasicNodeMaterial, id: string, plate: Plate, 
     const slit = smoothstep(-0.0005, 0.0015, organ.x).mul(smoothstep(breathing.mul(0.008).add(0.004), 0.001, organ.x)).mul(flank).toVar();
     // Between the lips it is dark, more so while the jaw is down.
     const cleft = smoothstep(0.0021, 0.0004, organ.y.add(0.0006).abs()).mul(smoothstep(0.034, 0.008, along.x)).mul(body)
-      .mul(breathing.mul(0.55).add(0.3)).toVar();
+      .mul(gape.mul(0.55).add(0.3)).toVar();
     // An open pectoral stands between its flank and the lamp. Fins are darker where they leave the back.
     const oar = along.x.sub(plate.gill + plate.pectoral.length * 0.36).div(plate.pectoral.length * 0.36), lee = along.y.sub(plate.pectoral.at - 0.14).div(0.26);
     const lees = oar.mul(oar).add(lee.mul(lee)).negate().exp().mul(body).mul(0.26);
@@ -196,7 +196,7 @@ export function pelt(material: MeshBasicNodeMaterial, id: string, plate: Plate, 
     const thin = web.mul(film.mul(0.5).add(0.5)).mul(float(1).sub(ribs.mul(0.5))).mul(0.42)
       .add(body.mul(smoothstep(0.42, 0.76, along.x)).mul(0.16));
     const crossed = albedo.mul(hue).mul(lit(normal.negate())).mul(thin).mul(plate.dense ? 0.4 : 1);
-    const flesh = albedo.mul(mix(front, through, web)).add(crossed).mul(crease).mul(body.mul(-0.2 * (plate.matte ?? 0)).add(1));
+    const flesh = albedo.mul(mix(front, through, web)).add(crossed).mul(crease).mul(mail).mul(body.mul(-0.2 * (plate.matte ?? 0)).add(1));
 
     const ray: N = reflect(toEye.negate(), normal);
     const gleam = surroundings(ray.y, float(0.2)).mul(shade);

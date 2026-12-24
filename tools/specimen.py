@@ -154,7 +154,7 @@ for name in ids:
         upper.append(edge(tops, -1)); lower.append(edge(lows, 1))
     upper, lower = [np.concatenate([[v[0]], nd.gaussian_filter1d(nd.median_filter(np.array(v), 3), .7)[1:]]) for v in (upper, lower)]
     # Past the peduncle the outline would climb the tail fin: hold its height there.
-    stalk = int(np.argmin(abs(stations - .765)))
+    stalk = int(np.argmin(abs(stations - spec.get('stalk', .765))))
     upper[stalk:] = np.maximum(upper[stalk:], upper[stalk]); lower[stalk:] = np.minimum(lower[stalk:], lower[stalk])
     # At the lips both profiles meet.
     upper[0] = lower[0] = sy
@@ -211,7 +211,16 @@ for name in ids:
         chroma = (rgb.max(-1) - rgb.min(-1)) / np.maximum(rgb.max(-1), .05)
         pale = np.clip((rgb @ np.array([.3, .59, .11], np.float32) - .3) * 5, 0, 1) * np.clip((.5 - chroma) * 5, 0, 1)
         return mask * (1 - nd.gaussian_filter(rim * pale, 1.2) * (1 - spec['hem']))
-    if 'hem' in spec: cover = np.where(inside, cover, clear(skin, cover, 46)).astype(np.float32)
+    if 'hem' in spec:
+        cover = np.where(inside, cover, clear(skin, cover, 46)).astype(np.float32)
+        # Bits of the hem that kept their colour hang loose in the water, like specks of dirt.
+        parts, _ = nd.label((cover > .13) | inside)
+        loose = (np.bincount(parts.ravel()) < 300)[parts] & (parts > 0)
+        cover[nd.binary_dilation(loose, iterations=2) & ~nd.binary_dilation((parts > 0) & ~loose, iterations=2)] = 0
+    for outline in spec.get('bare', []):
+        # Stray strands between two fins, outlined by hand.
+        patch = Image.new('L', (W, H)); ImageDraw.Draw(patch).polygon([tuple(v) for v in outline], fill=255)
+        cover = np.where((np.asarray(patch) > 0) & ~inside, 0, cover).astype(np.float32)
 
     if 'clear' in spec:
         # Glass flesh between the gill and the tail. What shines or holds the gut stays solid.
