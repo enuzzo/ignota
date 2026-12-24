@@ -22,6 +22,10 @@ interface Life {
   lift?: number;
   /** Sediment covers the stone it was drawn on, and this much of the foot, in shares of the body's size. */
   drape?: number;
+  /** Sediment piles up against it, this high in shares of the body's size: flat sand would cut a net of glass off. */
+  heap?: number;
+  /** On a wall, how far its company is turned from the lens (radians): seen from in front, heads hide what they stand on. */
+  aside?: number;
 }
 const stone: Life = { on: 'stone' };
 const LIVES: Record<string, Life> = {
@@ -29,8 +33,8 @@ const LIVES: Record<string, Life> = {
   'anemone felt': { on: ['sand'], drape: 0.03 },
   'trumpet goblet': stone, 'trumpet trap': stone, 'trumpet gourd': stone, 'trumpet vase': stone, 'trumpet hydroid': stone, 'trumpet pipes': stone, 'trumpet horn': stone,
   'serpulid tree': stone, 'serpulid fan': stone, 'serpulid twist': stone, 'serpulid stopper': stone, 'serpulid snail': stone, 'serpulid lace': stone,
-  'basket gorgon': stone, 'basket barnacle': stone, 'basket net': stone, 'basket squirt': stone,
-  'basket glass': { on: ['sand'], drape: 0.06 },
+  'basket gorgon': stone, 'basket barnacle': { on: 'stone', aside: 0.98 }, 'basket net': stone, 'basket squirt': stone,
+  'basket glass': { on: ['sand'], drape: 0.06, heap: 0.045 },
   'frond pen': { on: ['sand'], drape: 0.09 }, 'frond harp': { on: ['sand'], drape: 0.1 },
   'frond soft': { on: ['crest', 'rubble', 'wall'] }, 'frond fan': { on: ['wall', 'crest', 'wall'] },
   'frond plume': { on: ['crest', 'wall', 'rubble'] }, 'frond wire': { on: ['wall', 'crest'] },
@@ -112,7 +116,7 @@ export function* settle(genome: Genome, creature: Creature): Slices<Hold | null>
     }
   } else if (place === 'wall') {
     // A company looks out of its wall at the lens; one alone grows out of it sideways, its flat side to the lens.
-    if (habit) { axis = V(0, 0.25, 1).normalize(); pose = new Quaternion().setFromAxisAngle(V(0, 1, 0), -0.62); out = axis.clone().applyQuaternion(pose); }
+    if (habit) { axis = V(0, 0.25, 1).normalize(); pose = new Quaternion().setFromAxisAngle(V(0, 1, 0), -(life.aside ?? 0.62)); out = axis.clone().applyQuaternion(pose); }
     else { out = V(-0.78, 0.2 + 0.3 * U(1), 0.5).normalize(); pose = stand(axis, out, V(0, 0, 1), V(-0.15, 0.1, 1)); }
   } else if (place === 'roof') { axis = V(0, -0.92, 0.4).normalize(); pose = new Quaternion().setFromAxisAngle(V(0, 1, 0), 0.35); out = axis.clone().applyQuaternion(pose); }
   else pose = stand(axis, out, V(0, 0, 1), V(Math.sin(0.5), 0, Math.cos(0.5)));
@@ -192,7 +196,7 @@ export function* settle(genome: Genome, creature: Creature): Slices<Hold | null>
   const plane = { o: o.toArray(), x: wx.toArray(), y: world(axis).toArray(), z: wz.toArray() };
   return {
     order: {
-      place, key, s, foot, ...plane, n: N, half, stone: stoneTop, under, drape: life.drape !== undefined,
+      place, key, s, foot, ...plane, n: N, half, stone: stoneTop, under, drape: life.drape !== undefined, heap: (life.heap ?? 0) * creature.reach,
       light: [KEY.dot(wx), KEY.dot(out), KEY.dot(wz)],
       crust, into: [...[V(1, 0, 0), V(0, 1, 0), V(0, 0, 1)].flatMap((e) => world(e).toArray()), ...centre.toArray()],
       spines: life.sit === 'test', stem: creature.family === 'frond pen' ? 0.2 * s : 0, sheet: /^(frond (fan|soft)|knot serpent)$/.test(creature.family ?? '') ? 0.62 * s : 0,

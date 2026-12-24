@@ -31,6 +31,8 @@ export interface ShapeOrder {
   n: number; half: number; stone: Float32Array; under: Float32Array;
   /** Sediment lies over the stone up to the foot of the animal, instead of leaving it bare. */
   drape: boolean;
+  /** Height of the sediment the current has piled against what goes into it. 0 for none. */
+  heap: number;
   /** The cover of the stone the animal came with, and the way from the world to where that was painted: three rows, then a shift. */
   crust: Crust; into: number[];
   /** It stands on spines: they rest on the rock, which does not give way to them. */
@@ -161,6 +163,7 @@ export function* shapePlace(o: ShapeOrder): Slices<Shape> {
   const stone = spread(o.stone, n, Math.max, 1, 1, NaN), bare = spread(o.stone, n, Math.max, 0, 0, -9), under = spread(o.under, n, Math.min, 2, o.spines ? 8 : 2, 9);
   const mask = spread(Float32Array.from(o.stone, (v) => (Number.isNaN(v) ? 0 : 1)), n, Math.max, 1, 2, 0), wide = spread(mask, n, Math.max, 0, 14, 0);
   const drape = o.drape ? spread(o.stone, n, Math.max, 5, 24, 0) : null, flank = o.drape ? null : spread(o.stone, n, Math.max, 3, 16, -0.6 * s);
+  const heap = o.heap ? spread(Float32Array.from(o.under, (v) => (v < 0.03 * s ? 1 : 0)), n, Math.max, 2, 9, 0) : null;
   const read = (m: Float32Array, u: number, v: number, out: number) => {
     const x = ((u + half) / (2 * half)) * n - 0.5, y = ((v + half) / (2 * half)) * n - 0.5, i = Math.floor(x), j = Math.floor(y);
     if (i < 0 || j < 0 || i >= n - 1 || j >= n - 1) return out;
@@ -214,6 +217,7 @@ export function* shapePlace(o: ShapeOrder): Slices<Shape> {
     if (drape) {
       const lie = read(drape, u, v, 0), on = ease(0.02, 0.5, read(wide, u, v, 0) * 1.6);
       h = lerp(h, h * 0.25 + Math.max(lie, 0) + 0.035 * s, on);
+      if (heap) { const lies = ease(0.05, 0.85, read(heap, u, v, 0)); h += o.heap * lies * (0.6 + 0.8 * noise2(u * 2.7 / s, v * 2.7 / s, key + 27)); if (lies > 0.3) { skin.silt = 1; skin.crack = 0; } }
       if (on > 0.5) { skin.silt = 1; skin.crack = 0; }
       // Round a stem the current digs a little and piles a little.
       if (o.stem) { const e = r / o.stem + 0.5 * (noise2(u * 5 / s, v * 5 / s, key + 19) - 0.5); h += o.stem * (0.5 * Math.exp(-(((e - 1.5) / 0.6) ** 2)) - 0.16 * Math.exp(-(((e - 3) / 0.9) ** 2))); }
