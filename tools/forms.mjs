@@ -54,6 +54,14 @@ function alone(depth, share, company) {
   const least = Math.max(...sizes) * share;
   return depth.map((v, i) => (sizes[piece[i]] > least ? v : 0));
 }
+/** Something floats above the ground: a cup whose stalk was too clear to be seen. */
+function floats(body) {
+  const rows = body.reduce((r, v, i) => (v ? [Math.min(r[0], Math.floor(i / side)), Math.floor(i / side)] : r), [side, 0]), floor = rows[1] - (rows[1] - rows[0]) * .22;
+  const seen = new Uint8Array(body.length), todo = [];
+  body.forEach((v, i) => { if (v && i / side > floor) { seen[i] = 1; todo.push(i); } });
+  for (let i; (i = todo.pop()) !== undefined;) for (const j of [i - 1, i + 1, i - side, i + side]) if (body[j] && !seen[j]) { seen[j] = 1; todo.push(j); }
+  return body.some((v, i) => v && !seen[i]);
+}
 /** The relief of what is on the stage, on the paper of a tile. */
 function relief(depth) {
   const seen = depth.filter((v) => v).sort();
@@ -149,6 +157,17 @@ try {
             far[i] = 400 - Math.min(230, d[i]);
             for (const j of [i - 1, i + 1, i - s, i + s]) if (d[j] >= faint && !far[j]) trail.push(j);
           }
+          // A corner the light does not reach is not a body either.
+          for (const c of [0, s - 1, s * (s - 1), s * s - 1]) for (const dark = [c]; dark.length;) {
+            const i = dark.pop();
+            if (!far[i] || d[i] > 90) continue;
+            far[i] = 0;
+            const x = i % s;
+            if (x) dark.push(i - 1);
+            if (x < s - 1) dark.push(i + 1);
+            if (i >= s) dark.push(i - s);
+            if (i < s * (s - 1)) dark.push(i + s);
+          }
           // What an outline closes belongs to the body, clear as it may be.
           const out = new Uint8Array(s * s), todo = [];
           const reach = (i) => { if (!far[i] && !out[i]) { out[i] = 1; todo.push(i); } };
@@ -167,12 +186,21 @@ try {
       // Beside a plant lie its pebbles.
       const body = alone(Float32Array.from(depth), world === 'terrestrial' ? .22 : world === 'micro' ? .1 : .04, ['capsid', 'rod'].includes(id)), map = relief(body);
       const cut = body.some((v, i) => v && (i % side === 0 || i % side === side - 1 || i < side || i >= side * (side - 1)));
-      if (map) found.push({ seed, map, cut }); else console.log(id, seed, 'left nothing to draw');
+      let area = 0, rim = 0;
+      body.forEach((v, i) => { if (v) { area++; if (!body[i - 1] || !body[i + 1] || !body[i - side] || !body[i + side]) rim++; } });
+      if (map && id === 'stalk' && floats(body)) console.log(id, seed, 'floats');
+      else if (map) found.push({ seed, map, cut, ink: map.reduce((s, v) => s + v, 0), rags: rim / area }); else console.log(id, seed, 'left nothing to draw');
     }
     if (found.length < 2) { console.log(id, 'SKIPPED'); free(); continue; }
     // Whoever leaves the picture is drawn only if there are not enough others.
     const whole = found.filter((f) => !f.cut);
     if (whole.length >= kept) found.splice(0, found.length, ...whole);
+    // Through a microscope some come out in shreds, and shreds are what differs most from everything: they stay out.
+    if (world === 'micro') {
+      const middle = (l) => [...l].sort((a, b) => a - b)[l.length >> 1], ink = middle(found.map((f) => f.ink)), rags = middle(found.map((f) => f.rags));
+      const sound = found.filter((f) => f.ink > .6 * ink && f.rags < 1.35 * rags);
+      if (sound.length >= 3) found.splice(0, found.length, ...sound);
+    }
     // The most typical first, then whoever is farthest from all those chosen.
     const sum = found.map((a) => found.reduce((s, b) => s + apart(a.map, b.map), 0)), chosen = [found[sum.indexOf(Math.min(...sum))]];
     while (chosen.length < kept && chosen.length < found.length) {
