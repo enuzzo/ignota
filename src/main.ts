@@ -358,7 +358,9 @@ function measureFraming(direction: Vector3) {
     const depth = far - corner.dot(direction);
     if (depth > 0) {
       const edge = place.y - corner.dot(up) * place.scale * far / depth;
-      place.y = Math.min(Math.max(place.y, place.low), place.y + Math.max(0, innerHeight + 12 - edge));
+      // An animal keeps a strip of its ground between its feet and the name.
+      const low = place.low - (live ? .035 * innerHeight : 0);
+      place.y = Math.min(Math.max(place.y, low), place.y + Math.max(0, innerHeight + 12 - edge));
     }
   }
   home.set(place.x / innerWidth - .5, place.y / innerHeight - .5);
