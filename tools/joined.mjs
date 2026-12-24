@@ -51,7 +51,7 @@ async function lead() {
   const families = {}, found = [];
   for (const r of rows) {
     const f = (families[r.family] ??= { n: 0, bad: 0, shells: 0, organs: 0, thin: 0 });
-    f.n++; f.shells += r.shells; f.organs += r.organs; if (r.loose.length) f.bad++; if (r.thin.length) f.thin++;
+    f.n++; if (r.unread) f.unread = (f.unread ?? 0) + 1; f.shells += r.shells; f.organs += r.organs; if (r.loose.length) f.bad++; if (r.thin.length) f.thin++;
     for (const l of r.loose) found.push({ seed: r.seed, family: r.family, plan: r.plan, ...l });
   }
   found.sort((a, b) => b.px - a.px);
@@ -59,7 +59,7 @@ async function lead() {
   for (const l of found.slice(0, top)) console.log(`${l.seed.padEnd(11)} ${l.family} / ${l.plan}  ${l.part}  ${l.n} of ${l.of} apart ${l.when}, gap ${l.px.toFixed(2)} px (${l.share.toFixed(2)} of its width)`);
   if (found.length > top) console.log(`... ${found.length - top} more`);
   if (args.includes('--parts')) for (const r of rows) for (const t of r.thin) console.log(`THIN ${r.seed} ${r.family} / ${r.plan}  ${t.part}  joined by ${t.px.toFixed(2)} px`);
-  for (const [name, f] of Object.entries(families).sort()) console.log(`${name}: ${f.bad} of ${f.n} with something apart (${f.shells} shells, ${f.organs} organs looked at)`);
+  for (const [name, f] of Object.entries(families).sort()) console.log(f.unread ? `${name}: not read, its meshes carry no rows (${f.n})` : `${name}: ${f.bad} of ${f.n} with something apart (${f.shells} shells, ${f.organs} organs looked at)`);
   const bad = rows.filter((r) => r.loose.length).length;
   console.log(`${rows.length} specimens, ${bad} with something apart, ${errors.length} fail`);
   process.exit(bad || errors.length || !rows.length || codes.some((c) => c !== 0) ? 1 : 0);
@@ -166,6 +166,8 @@ function look(creature, genome, plan, move, { Behaviour, Vector3 }) {
   let v = 0;
   const parts = plan?.body.parts ?? [];
   const known = parts.reduce((s, p) => s + (p.rows + 1) * (p.sides + 1), 0) === N;
+  // A mesh that does not say in which rows it was drawn (the land, the microscope) has no ends to ask about.
+  if (!known) return { shells: 0, organs: 0, loose: [], thin: [], unread: true };
   if (known) parts.forEach((p, k) => { for (let i = 0; i <= p.rows; i++, v += p.sides + 1) { if (drawn[v] && drawn[v + p.sides]) up[find(v + p.sides)] = find(v); if (drawn[v]) rings.push({ part: k, row: i, from: v, n: p.sides, sliver: p.sliver }); } });
   const shells = new Map(), shellOf = new Int32Array(N).fill(-1);
   for (let i = 0; i < N; i++) if (drawn[i]) { const r = find(i); let s = shells.get(r); if (!s) shells.set(r, (s = { id: shells.size, part: 0, rings: [], area: 0, vertices: [] })); shellOf[i] = s.id; if (!known) s.vertices.push(i); }
