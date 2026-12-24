@@ -1230,3 +1230,15 @@ archive checksum. Any scan failure or finding stops the deployment.
 - 2026-12-23: animals that settle on a plant (`lodger`) are taken off before the plant is planted in a tank: they pulled its foot off the ground.
 - 2026-12-24: the glass as seen from inside and from the side is built and warmed right after a tank opens. Built at the first dive,
   it could stop the picture for half a second on a busy machine.
+
+## Fish under the macro lens
+
+- 2026-12-24: a fish starts where its lips have a third of their height, closed by a parabola (`cast.ts`). The plate's outline ends in
+  the cleft of the mouth, and the loft drew that as a thorn on every snout.
+- 2026-12-24: the edge of the gill cover is read by eye on each plate (`cover`). An automatic fit chose bars and stripes instead.
+  Eight plates show no edge: they keep the common curve and get no dark slit.
+- 2026-12-24: the eye turns by moving the picture of the iris inside its rim, not the mesh. The two lines on it are the tubes of the
+  lamp, mirrored by a dome that is the same at every mesh level, so nothing pops when the lens comes near.
+- 2026-12-24: structural blue goes to violet only with the angle. Side on, the hue is the one that was approved.
+- 2026-12-24: a lattice of scales over every species was tried and taken away: it fought the scales already in the relief of the
+  plates and looked like tiles. Only the clownfish, whose plate is smooth, has one, in its light alone.
