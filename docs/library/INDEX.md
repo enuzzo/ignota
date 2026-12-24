@@ -22,6 +22,7 @@ number from it lands in code.
 | [jellyfish-swimming.md](jellyfish-swimming.md) | Bell pulsation, rowing vs jetting, vortex rings, tentacle drag | motion (Fable fauna session) |
 | [marine-locomotion.md](marine-locomotion.md) | Body waves (anguilliform to thunniform), ribbon fins, flatworm margins, ctenophore comb rows, secondary motion | motion, plans.ts, frill.ts |
 | [fish-behaviour.md](fish-behaviour.md) | Contact between bodies, night, cleaning, air breathing, territories, about-turns, the fountain | aquarium/nature (stream, manners, rites, bodies) |
+| [fish-close-up.md](fish-close-up.md) | Eye, lips, gill cover, structural colour, scales and fins of a fish that fills the picture | aquarium/cast.ts, aquarium/pelt.ts |
 | [terrestrial-gaits.md](terrestrial-gaits.md) | Hexapod gaits, Cruse's rules, IK, myriapods, caterpillars, snails, worms, antennae | motion, plans.ts (new legs.ts) |
 | [underwater-look.md](underwater-look.md) | Image formation (Akkaynak and Treibitz), absorption by wavelength, strobes, backscatter, rays, caustics, the abyssal look | water.ts, stage.ts, pipeline.ts |
 | [background-water.md](background-water.md) | The water behind the subject: gradient, haze, analytic scattering, why not froxels, slow motion | stage.ts, pipeline.ts |

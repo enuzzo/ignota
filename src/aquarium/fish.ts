@@ -32,8 +32,9 @@ export function fishSkin(g: Genome, phase: N, breath: N, batch: boolean, swim: N
   material.forceSinglePass = true;
   material.positionNode = swimVertex({ phase, breath, swim, batch, tetra, waveShape, specimen });
   const id = plateId(g, tetra, specimen), plate = plateOf(id)!;
-  if (tetra || specimen) return pelt(material, id, plate);
-  return pelt(material, id, plate, { dye: uniform(dye(g)), height: proportions(g).height, batch, seed: g.pattern.lines });
+  const pulse = { phase, breath, batch, tetra: !!tetra };
+  if (tetra || specimen) return pelt(material, id, plate, pulse);
+  return pelt(material, id, plate, pulse, { dye: uniform(dye(g)), height: proportions(g).height, batch, seed: g.pattern.lines });
 }
 
 export function makeFish(genome: Genome) {
