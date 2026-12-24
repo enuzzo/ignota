@@ -78,9 +78,11 @@ const floor = (lean: number, yaw: number) => V(Math.sin(lean) * Math.sin(yaw), M
 
 /** Sets an anchored animal down: its pose, the middle of its picture, the ground it asks for. Null for one that swims or drifts. */
 export function* settle(genome: Genome, creature: Creature): Slices<Hold | null> {
-  const life = LIVES[creature.family ?? ''];
-  if (!life) return null;
+  const given = LIVES[creature.family ?? ''];
+  if (!given) return null;
   const key = creatureKey(genome), U = (i: number) => unitAt(key, 0x401d, i), habit = creature.parts?.[0].habit as Habit | undefined;
+  // A colony that grew hanging under a ledge stays there: set on sand it would hang into it, out of sight.
+  const life = habit === 'roof' ? stone : given;
   const choice = life.on === 'stone' ? STONES[habit ?? 'boulder'] : life.on, place = choice[Math.floor(U(0) * choice.length)];
   const body = creature.space.children[0] as Mesh, { array: data, stride } = (body.geometry.getAttribute('position') as InterleavedBufferAttribute).data, count = data.length / stride;
   const p = new Vector3();
