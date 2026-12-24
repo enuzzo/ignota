@@ -7,7 +7,7 @@ import { lots } from './ui/lot';
 import { save } from './ui/panel';
 import { oklch } from './creature/palette';
 import { travel } from './ui/travel';
-import { MathUtils, Quaternion, Spherical, Vector2, Vector3 } from 'three/webgpu';
+import { MathUtils, Quaternion, Spherical, TOUCH, Vector2, Vector3 } from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { buildCreature, type Creature, type Subject } from './creature/creature';
 import { category, crossing } from './genome/collection';
@@ -69,6 +69,8 @@ let soil: number | null = null;
 let front = 0;
 const anchor = new Vector2();
 const tapCrop = new Vector2();
+/** How far the hand has carried the picture, in windows, as it would be at the opening frame; and how far it may. */
+const carried = new Vector2(), leash = new Vector2(), middleOfRoom = new Vector2();
 const tapOffset = new Vector2();
 let tapZoom = 1;
 const feature = new Vector3();
@@ -204,6 +206,7 @@ function showMacro(genome: Genome) {
   moteField.setCount(q.motes * (0.4 + genome.habitat.murk * 0.6));
   post.focusPoint.value.set(0.5, 0.5);
   crop.set(0, 0);
+  carried.set(0, 0);
   anchor.set(0, 0);
   tracked = undefined;
   lift = 0;
@@ -383,6 +386,7 @@ function measureFraming(direction: Vector3) {
     }
   }
   home.set(place.x / innerWidth - .5, place.y / innerHeight - .5);
+  leash.set(wide * place.scale / 2 / innerWidth, tall * place.scale / 2 / innerHeight);
   lead.most = ahead * wide * give * place.scale / 2 / innerWidth;
   stand.set(home.x - lead.most * lead.now, home.y);
   if (lift) anchor.y = -lift * place.scale / Math.min(most, .89 * innerWidth / wide);
@@ -608,6 +612,16 @@ function step(frameDt: number) {
         post.focusPoint.value.copy(tapOffset).add(tapCrop).multiplyScalar(ratio).sub(crop).addScalar(.5);
       }
     } else crop.copy(anchor).multiplyScalar(shift).sub(stand);
+    if (carried.lengthSq() > 0) {
+      const x = carried.x / zoom, y = carried.y / zoom, led = MathUtils.smoothstep(Math.hypot(x, y), .12, .34);
+      crop.x -= x;
+      crop.y -= y;
+      post.focusPoint.value.x += x;
+      post.focusPoint.value.y += y;
+      // Led away from the eye, the focus reads what stands where the picture is looked at.
+      post.focusPoint.value.lerp(middleOfRoom.copy(home).addScalar(.5), led);
+      post.trackedMix.value *= 1 - led;
+    }
     // A plate has no controls round it: its subject stands in the middle.
     if (wantStill) { crop.add(home); post.focusPoint.value.sub(home); }
     if (crop.lengthSq() > 0 || camera.view?.enabled) {
@@ -686,6 +700,26 @@ async function sketch() {
   draw(etch({ depth, w, h, span: land.active ? [at - reach, at + reach] : undefined }));
 }
 
+/** Two fingers carry the picture; with a mouse the second button does, or the first with shift. */
+function carry(canvas: HTMLElement) {
+  const hands = new Map<number, [number, number]>();
+  const middle = () => { const all = [...hands.values()]; return [0, 1].map((i) => all.reduce((sum, h) => sum + h[i], 0) / all.length); };
+  canvas.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'mouse' || e.button === 2 || (!e.button && e.shiftKey)) hands.set(e.pointerId, [e.clientX, e.clientY]);
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (!hands.has(e.pointerId)) return;
+    const [x, y] = middle();
+    hands.set(e.pointerId, [e.clientX, e.clientY]);
+    if (!creature || (hands.size !== 2 && e.pointerType !== 'mouse')) return;
+    const now = middle(), free = .1 * zoom;
+    // Never further than where something of the animal is still in the window.
+    carried.x = MathUtils.clamp(carried.x + (now[0] - x) / innerWidth * zoom, -leash.x - free, leash.x + free);
+    carried.y = MathUtils.clamp(carried.y + (now[1] - y) / innerHeight * zoom, -leash.y - free, leash.y + free);
+  });
+  for (const end of ['pointerup', 'pointercancel']) window.addEventListener(end, (e) => hands.delete((e as PointerEvent).pointerId));
+}
+
 export async function start() {
   await initStage(document.getElementById('stage')!);
   document.getElementById('stage')!.addEventListener('pointermove', (e) => notice(e.clientX, e.clientY));
@@ -697,6 +731,8 @@ export async function start() {
   controls.rotateSpeed = 0.6;
   controls.zoomSpeed = 0.42;
   controls.autoRotate = true;
+  controls.touches.TWO = TOUCH.DOLLY_PAN;
+  carry(renderer.domElement);
   controls.addEventListener('start', () => ((orbit.idle = -1e9), (orbit.speed = 0)));
   controls.addEventListener('end', () => (orbit.idle = 0));
 
@@ -773,7 +809,8 @@ export async function start() {
   built('camera');
   const picture = rehearse(() => step(0), prepared);
   // Nothing under the microscope has a depth to draw from, and it is ready in half a second.
-  if (creature && !cutout) void sketch().catch(() => {});
+  // Behind the splash nobody sees the drawing, and it takes time from the animal.
+  if (creature && !cutout && !document.documentElement.classList.contains('splash')) void sketch().catch(() => {});
   await Promise.all([stageLit(), picture]);
   pacer.grace();
   frame(performance.now());

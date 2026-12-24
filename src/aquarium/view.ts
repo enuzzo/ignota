@@ -328,6 +328,8 @@ export function viewfinder(
   let start: Vector2 | undefined;
   let waking = false;
   let panning = false;
+  /** Two fingers on the glass, and whether they have begun to part or close: until then they only carry the picture. */
+  let spread = 0, parting = false;
   const pinch = () => {
     const [a, b] = fingers.values();
     return Math.max(1, a.distanceTo(b));
@@ -337,6 +339,8 @@ export function viewfinder(
     canvas.setPointerCapture(e.pointerId);
     fingers.set(e.pointerId, new Vector2(e.clientX, e.clientY));
     start = fingers.size === 1 && !panning ? new Vector2(e.clientX, e.clientY) : undefined;
+    spread = 0;
+    parting = false;
   };
   canvas.onpointermove = (e) => {
     const last = fingers.get(e.pointerId);
@@ -347,14 +351,32 @@ export function viewfinder(
       return;
     }
     if (fingers.size === 2) {
-      const distance = pinch();
-      if (orbit.active && !moving) {
-        if (tracking) track();
-        orbit.pan((x - last.x) * 0.5, (y - last.y) * 0.5);
-      }
+      const [a, b] = fingers.values(), distance = pinch();
+      const dx = (x - last.x) / 2, dy = (y - last.y) / 2;
       last.set(x, y);
-      const [a, b] = fingers.values();
-      magnify(pinch() / distance, (a.x + b.x) / 2, (a.y + b.y) / 2);
+      const middle = [(a.x + b.x) / 2, (a.y + b.y) / 2] as const, factor = pinch() / distance;
+      spread += Math.log(factor);
+      parting ||= Math.abs(spread) > 0.08;
+      if (pilot.active) return magnify(factor);
+      // The whole tank fills the window, and there is nowhere to carry it: from here on it is seen from any side.
+      if (!orbit.active && !tracking && target <= 1.01 && !parting && Math.hypot(dx, dy) > 0) rotate();
+      if (orbit.active) {
+        // An animal that is followed goes on being followed while the fingers only part or close.
+        if ((tracking || moving) && !parting && Math.hypot(dx, dy) > 1.5) track();
+        if (!tracking && !moving) orbit.pan(dx, dy);
+        if (parting) magnify(factor, ...middle);
+        return;
+      }
+      if (tracking && !parting && Math.hypot(dx, dy) > 1.5) track();
+      if (tracking) return magnify(factor, ...middle);
+      // What was under the fingers when they came down stays under them.
+      if (!hold) hold = { at: under(middle[0] - dx, middle[1] - dy, aimed(middle[0] - dx, middle[1] - dy).place.z), x: 0, y: 0 };
+      hold.x = across(middle[0]);
+      hold.y = upward(middle[1]);
+      photo.compose(hold.x, hold.y);
+      if (!parting) return;
+      target = clamp(target * factor, 1, maximum());
+      stirring = 0.4;
     } else if (fingers.size === 1 && (!start || Math.hypot(x - start.x, y - start.y) > 5)) {
       if (start) {
         const deadZone = 5 / Math.hypot(x - start.x, y - start.y);
@@ -522,7 +544,7 @@ export function viewfinder(
         centre.set(hold.at.x - hold.x * reach * aspect(), hold.at.y - hold.y * reach);
         constrain(centre, zoom);
         goal.copy(centre);
-        if (Math.abs(zoom / target - 1) < 1e-4) hold = undefined;
+        if (fingers.size < 2 && Math.abs(zoom / target - 1) < 1e-4) hold = undefined;
       } else {
         constrain(goal, target);
         centre.lerp(goal, tracking ? 1 - (1 - k) ** 2 : k);
