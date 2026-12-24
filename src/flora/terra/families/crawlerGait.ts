@@ -57,6 +57,8 @@ export const GAITS: Record<Habit, Gait> = {
 
 /** Way made by a foot in the air at share p of its flight: off at once, and down almost plumb. */
 const over = (p: number) => ease(0.06, 0.92, p);
+/** Height of a foot in the air at share p of its flight, 1 at the top: up at once, down slower. */
+const arc = (p: number) => Math.sin(Math.PI * p ** 0.8) ** 1.5;
 /** Where a foot is against its middle place, in steps, `x` cycles into its turn. */
 const placeAt = (x: number, duty: number) => { const f = x - Math.floor(x); return f < duty ? 0.5 - f / duty : over((f - duty) / (1 - duty)) - 0.5; };
 
@@ -127,6 +129,10 @@ export function crawl(c: CrawlPlan) {
   let last = 99, fright = 99;
   /** Every foot: its place along the path, its progress through the air (-1 standing), how long it has stood, the weight on it. */
   const at = new Float64Array(count).fill(NaN), air = new Float64Array(count).fill(-1), from = new Float64Array(count), aim = new Float64Array(count), still = new Float64Array(count).fill(1), bears = new Float64Array(count).fill(1), load = new Float64Array(count).fill(1);
+  /** A flight: the height it comes down to, and how high it goes to clear what lies between. */
+  const land = new Float64Array(count), arch = new Float64Array(count);
+  /** The ground as a hanging leg and a feeler's joints know it: they take a moment to follow its edges. */
+  const beneath = new Float64Array(count).fill(NaN), felt = new Float64Array(2 * (FEELER + 1)).fill(NaN);
   /** How stretched a jointed leg is: at 1 it reaches no further. */
   const taut = new Float64Array(count);
   const hold = vectors(count), start = vectors(count), way = vectors(count), lifted = new Float64Array(n);
@@ -170,12 +176,33 @@ export function crawl(c: CrawlPlan) {
     bone(i, now, q, y, z, rest);
   };
 
+  /** Where a foot comes to rest: a claw on its point, a soft sole draped over what lies under all of it. */
+  const pad = jointed ? 0 : 0.3 * gap;
+  const rest = (u: number, w: number) => {
+    const g = groundAt(u, w);
+    return pad ? g + Math.min(0.009 * len, 0.6 * (Math.max(g, groundAt(u - pad, w), groundAt(u + pad, w), groundAt(u, w - pad), groundAt(u, w + pad)) - g)) : g;
+  };
+
   /** The spot on the ground `wide` to the right of the path at s; leaves the way ahead in `a`. */
   const ground = (s: number, wide: number, to: Vector3) => {
     path(s, to, a);
     b.crossVectors(a, UP);
     to.addScaledVector(b, wide);
-    to.y = groundAt(to.x, to.z);
+    to.y = rest(to.x, to.z);
+  };
+
+  /** The height a flight needs over the line from its start to its end, so that the whole of it clears the ground. */
+  const clearance = (k: number, wide: number) => {
+    const usual = c.legL * gait.lift * (0.6 + 0.4 * going) * (1 - 0.5 * sink);
+    let most = usual;
+    for (let j = 1; j < 10; j++) {
+      const u = j / 10, m = over(u);
+      ground(lerp(from[k], aim[k], m), wide, out);
+      most = Math.max(most, (out.y + 0.06 * c.legL - lerp(start[k].y, land[k], m)) / Math.max(0.35, arc(u)));
+    }
+    // No higher under the body, wherever that rides by now, than its knee can go under the plates.
+    const belly = under[Math.round(legs[k >> 1].v * RINGS)], room = (belly === belly ? belly : 0) - (start[k].y + land[k]) / 2;
+    return Math.min(most, Math.max(usual, room + (jointed ? Math.min(1.1 * c.crouch, 0.7 * c.legL) : 0.75 * c.legL)));
   };
 
   function feet(time: number, dt: number, duty: number, stride: number, turned: number) {
@@ -194,19 +221,24 @@ export function crawl(c: CrawlPlan) {
         // Left behind, or stretched by a body that stopped or drew in: it steps out of turn, but only while its neighbours stand.
         const strained = Math.abs(lag) > 0.5 * step + 0.35 * (1 - duty) * stride + 0.12 * c.legL && still[k] > 0.25
           && !(i > 0 && air[k - 2] >= 0) && !(i < n - 1 && air[k + 2] >= 0) && air[k ^ 1] < 0;
-        if (due || strained || (taut[k] > 0.985 && still[k] > 0.1)) { air[k] = 0; from[k] = at[k]; aim[k] = due ? next : hub + 0.2 * step; start[k].copy(hold[k]); }
+        if (due || strained || (taut[k] > 0.97 && still[k] > 0.1)) { air[k] = 0; from[k] = at[k]; aim[k] = due ? next : hub + 0.2 * step; start[k].copy(hold[k]);
+          ground(aim[k], wide, out); land[k] = out.y; arch[k] = clearance(k, wide);
+        } else hold[k].y += (rest(hold[k].x, hold[k].z) - hold[k].y) * (1 - Math.exp(-dt / 0.05));
       }
       if (air[k] >= 0) {
         air[k] = Math.min(1, air[k] + Math.max(turned / (1 - duty), own * dt / 0.34));
         if (f >= duty && air[k] < 0.75) aim[k] += (next - aim[k]) * Math.min(1, dt * 12);
+        // What it has to clear and where it comes down are judged again as the aim moves, never at a stroke.
+        const heed = 1 - Math.exp(-dt / 0.07);
+        // The feet beside it may keep it from its aim: it comes down where they let it.
+        ground(Math.min(front, Math.max(rear, aim[k])), wide, out); land[k] += (out.y - land[k]) * (1 - Math.exp(-dt / 0.04));
+        if (air[k] < 0.7) arch[k] += (clearance(k, wide) - arch[k]) * heed;
         const m = over(air[k]);
         at[k] = Math.min(front, Math.max(rear, lerp(from[k], aim[k], m)));
         ground(at[k], wide, hold[k]);
         way[k].copy(a);
-        // Up at once, over whatever lies between, and down.
-        const g = hold[k].y;
-        if (air[k] < 1) hold[k].y = Math.max(lerp(start[k].y, g, m), g) + c.legL * gait.lift * Math.sin(Math.PI * air[k] ** 0.8) ** 1.35 * (0.6 + 0.4 * going) * (1 - 0.5 * sink);
-        else { air[k] = -1; still[k] = 0; }
+        hold[k].y = lerp(start[k].y, land[k], m) + arch[k] * arc(air[k]);
+        if (air[k] >= 1) { air[k] = -1; still[k] = 0; }
       }
       const want = air[k] < 0 ? 1 : 0;
       bears[k] += (want - bears[k]) * Math.min(1, dt * 15);
@@ -253,7 +285,10 @@ export function crawl(c: CrawlPlan) {
       rise[i] = f * gait.rear * R * (1 + 0.6 * Math.sin(time * 0.7 + salt));
       s.addScaledVector(z, f * f * gait.rear * R * 1.3 * Math.sin(time * 0.53 + salt * 2));
     }
-    // It feels the ground over a few segments and takes a moment to follow it.
+    // Between two rings may lie a twig.
+    for (let i = RINGS; i > 0; i--) smooth[i] = Math.max(smooth[i], groundAt((spot[i].x + spot[i - 1].x) / 2, (spot[i].z + spot[i - 1].z) / 2));
+    // It rises before what it is about to pass, feels the ground over a few segments and takes a moment to follow it.
+    for (let i = RINGS; i > 0; i--) smooth[i] = Math.max(smooth[i], smooth[i - 1]);
     for (let k = 0; k < 2; k++) for (let i = 0, was = smooth[0]; i <= RINGS; i++) { const now = smooth[i]; smooth[i] = 0.25 * was + 0.5 * now + 0.25 * smooth[Math.min(RINGS, i + 1)]; was = now; }
     const settle = 1 - Math.exp(-dt / 0.16), crouch = Math.min(c.crouch, 0.32 * c.legL) * (jointed ? 0.4 : 0.65) * sink + 0.3 * c.legL * curl;
     for (let i = 0; i <= RINGS; i++) {
@@ -289,19 +324,22 @@ export function crawl(c: CrawlPlan) {
     }
   }
 
-  function limbs(time: number) {
+  function limbs(time: number, dt: number) {
+    const heed = 1 - Math.exp(-dt / 0.08);
     for (let k = 0; k < count; k++) {
       const i = k >> 1, e = k & 1, sg = e ? 1 : -1, leg = legs[i], [j0, j1, j2, j3] = leg.joints, id = LEG_BASE + k * LEG_BONES, ring = Math.round(leg.v * RINGS);
       onBody(leg.v, leg.x, j0[0], sg * j0[1], hip);
       const up = rise[ring], loose = Math.max(curl, jointed ? ease(0.06 * c.legL, 0.4 * c.legL, up) : ease(0.2 * c.legL, 0.9 * c.legL, up));
       foot.copy(hold[k]);
+      const below = groundAt(foot.x, foot.z);
+      beneath[k] = Number.isNaN(beneath[k]) ? below : beneath[k] + (below - beneath[k]) * heed;
       t.copy(way[k]);
       if (loose > 0) {
         // Off the ground: the leg hangs from the body and treads slowly.
         const tuck = 0.3 * curl, tread = 0.12 * step * Math.sin(time * 2.1 + i * 0.9 + e * 2);
         onBody(leg.v, leg.x + tread, lerp(j3[0], j0[0], 0.2 + tuck), sg * lerp(j3[1], j0[1], 0.15 * (1 - curl)), out);
         foot.lerp(out, loose);
-        foot.y = Math.max(foot.y, groundAt(foot.x, foot.z) + 0.14 * R * loose);
+        foot.y = Math.max(foot.y, beneath[k] + 0.14 * R * loose);
         t.lerp(ahead[ring], loose).normalize();
       }
       const flight = air[k] < 0 ? 0 : Math.sin(Math.PI * air[k]), told = gauge.legs[k];
@@ -315,10 +353,12 @@ export function crawl(c: CrawlPlan) {
         const lay = (j3[1] - j2[1]) / tl * (1 - 0.5 * flight);
         ankle.copy(foot).addScaledVector(out, -tl * lay).addScaledVector(UP, tl * Math.sqrt(1 - lay * lay));
         D.subVectors(ankle, hip);
-        const l = D.length(), far = (la + lb) * 0.998;
+        const far = (la + lb) * 0.998, give = 0.05 * far;
+        let l = D.length();
         taut[k] = l / far;
-        if (l > far) ankle.copy(hip).addScaledVector(D, far / l);
         D.divideScalar(l);
+        // Near its full reach it gives way little by little: a knee that locks at a stroke jerks.
+        if (l > far - give) { l = far - give + give * Math.tanh((l - far + give) / give); ankle.copy(hip).addScaledVector(D, l); }
         const dl = Math.max(Math.abs(la - lb) * 1.02, Math.min(l, far)), on = (la * la - lb * lb + dl * dl) / (2 * dl);
         b.copy(UP).addScaledVector(D, -D.y).normalize();
         knee.copy(hip).addScaledVector(D, on).addScaledVector(b, Math.sqrt(Math.max(0, la * la - on * on)));
@@ -369,7 +409,9 @@ export function crawl(c: CrawlPlan) {
       for (let k = 0; k <= FEELER; k++) {
         x.copy(p).multiplyScalar(Math.cos(yaw) * Math.cos(pitch)).addScaledVector(flat, Math.sin(yaw) * Math.cos(pitch)).addScaledVector(UP, Math.sin(pitch));
         // Where the next joint would go into the ground, it lies along it instead.
-        const floor = groundAt(foot.x + x.x * link, foot.z + x.z * link) + c.feelR * 1.35;
+        const o = e * (FEELER + 1) + k, now = Math.max(groundAt(foot.x + x.x * link, foot.z + x.z * link), groundAt(foot.x + x.x * link * 1.5, foot.z + x.z * link * 1.5));
+        felt[o] = Number.isNaN(felt[o]) ? now : felt[o] + (now - felt[o]) * (1 - Math.exp(-dt / (now > felt[o] ? 0.035 : 0.12)));
+        const floor = felt[o] + c.feelR * 1.35;
         if (foot.y + x.y * link < floor) {
           const s = Math.max(-0.95, Math.min(0.95, (floor - foot.y) / link)), g = Math.sqrt(1 - s * s) / Math.max(1e-4, Math.hypot(x.x, x.z));
           x.set(x.x * g, s, x.z * g);
@@ -397,7 +439,7 @@ export function crawl(c: CrawlPlan) {
         feet(time, h, duty, stride, moved / stride);
       }
       body(time, dt);
-      limbs(time);
+      limbs(time, dt);
       feelers(time, dt);
     },
   };

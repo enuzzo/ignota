@@ -1266,6 +1266,10 @@ archive checksum. Any scan failure or finding stops the deployment.
 - 2026-12-23: what drives the body (load, search, crouch, curl) goes through two filters in a row. With one, every start was a jump of 2% of the body in a frame.
 - 2026-12-23: a species may refuse dew (`dew`). Beads on a walking animal showed the dark floor through them and read as holes.
 - 2026-12-23: `tools/crawl-check.mjs` measures the forms part by part (skin, plates, frills, wool, feelers); `tools/gait-check.mjs` judges legs on the real mesh.
+- 2026-12-24: the height of a crawler's flight is settled when the foot leaves: it is as high as what lies between its two footholds asks for, and
+  a foot comes down where its neighbours let it. The height used to follow the ground right under the moving foot, so on the furnished floor a
+  foot that crossed a twig jumped by 5% of the body in a frame. For the same reason the body rises before what it is about to pass, a
+  feeler looks half a joint ahead, a soft sole drapes over what lies under all of it, and a jointed leg nears its full reach little by little.
 
 ### 2026-12-24 | V2, the ground under the animals
 
