@@ -96,7 +96,8 @@ try {
       page.on('pageerror', (e) => console.log(seed, 'error', String(e)));
       page.on('console', (m) => { if (m.type() === 'error' || /THREE|WGSL|shader/i.test(m.text())) console.log(seed, m.type(), m.text().slice(0, 700)); });
       await page.goto(`${base}?tier=high${flag('webgl') ? '&webgl' : ''}${value('query', '') ? '&' + value('query', '') : ''}#${seed}`);
-      await page.waitForFunction(() => document.getElementById('stage').classList.contains('live'), null, { timeout: 60000 });
+      // Not on the frames of the page: from here on they are held.
+      await page.waitForFunction(() => document.getElementById('stage').classList.contains('live'), null, { timeout: 60000, polling: 100 });
       if (zoom) await page.evaluate((z) => window.__ignota.zoomTo(z), zoom);
       // The canvas is still empty in the frame that goes live.
       await page.waitForTimeout(150);

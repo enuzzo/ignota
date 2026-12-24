@@ -14,10 +14,12 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
+/** A family that looks small on its card comes closer: share of the opening frame. */
+const CLOSER = { umbra: 0.78 };
 /** The specimen that stands for each family, chosen by eye on the contact sheet of --try. */
 const SEEDS = {
   umbra: 2000000011, veiled: 1035856, angel: 1009591, siphon: 1005953, radiolarian: 1001431, curler: 1001992,
-  ammonite: 1000088, knot: 1003335, serpulid: 1000275, swimmer: 1002944, velifer: 1003046, pisces: 2020004896,
+  ammonite: 1000292, knot: 1003335, serpulid: 1000275, swimmer: 1002944, velifer: 1003046, pisces: 2020004896,
   tube: 1000938, bell: 1000445, trumpet: 1001193, urchin: 1000207, frond: 1000258, basket: 1001652,
   crinoid: 1001227,
   lantern: 1000377, tuft: 1002451, maw: 1001754, sporangia: 1000666, crozier: 1002570, orchid: 1009421,
@@ -117,7 +119,9 @@ try {
       const page = await open({ width: 800, height: 608 }, '?tier=high#' + jobs[0].seed);
       for (let job; (job = jobs.shift()); ) {
         await page.evaluate((seed) => (location.hash = '#' + seed), job.seed);
-        await page.waitForTimeout(2600);
+        await page.waitForTimeout(400);
+        await page.evaluate((z) => window.__ignota.zoomTo(z), CLOSER[job.id] ?? 1);
+        await page.waitForTimeout(2200);
         const picture = await print(page, darkroom, family, 0.82);
         if (tries) sheet.push({ ...job, src: 'data:image/webp;base64,' + picture.toString('base64') });
         else writeFileSync(join(out, job.id + '.webp'), picture);
