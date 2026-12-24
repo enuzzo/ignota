@@ -45,6 +45,14 @@ export const site = shared({
 export const underwater = (inWater: N): N => mix(float(1), inWater, water.shallow);
 
 /**
+ * What the water sends into the shade of stone: no rock under the sea is black, least of all in front of pale water.
+ * `stone` is its colour before any shadow, `open` how much of the water it sees. The second part is the water between
+ * the lens and the stone, which lights up even where the stone is dark.
+ */
+export const shadeOf = (stone: N, open: N): N => stone.mul(vec3(0.42, 0.8, 1)).mul(open.mul(0.6).add(0.4)).mul(underwater(float(2.3)).mul(0.34))
+  .add(vec3(0.002, 0.0044, 0.0058).mul(underwater(float(2))));
+
+/**
  * Where the key's soft box stands from the subject (from above, left and in front), and two axes across it.
  * The dapples are the surface's pattern projected along the light, so they slide over the animal as a whole;
  * an eye mirrors the box (creature/material.ts). The bracket of the lamps turns with the photographer.

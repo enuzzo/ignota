@@ -4,7 +4,7 @@ import { organ } from '../motion/organ';
 import { WING, wingPoint } from '../motion/wings';
 import { bonePoint, curlPoint2, rig } from '../motion/rig';
 import { bodyPoint, sway } from '../motion/sway';
-import { site, underwater, water } from '../render/water';
+import { shadeOf, site, underwater, water } from '../render/water';
 import type { N } from '../tsl';
 import { FleshMaterial, girth } from './flesh';
 import { livery, liveryAt, wear } from './livery';
@@ -345,7 +345,7 @@ export function tissueMaterial(clear: boolean): FleshMaterial {
   const lit = mix(look.tip as N, look.lit as N, smoothstep(0, 0.02, dot(look.lit as N, vec3(1, 1, 1)))) as N;
   m.emissiveNode = lit.mul(tissue.w).add(photophoreLight(p, px).mul(soft).mul(select(stone, float(0), float(1)))).add(frosted(worn, thin).mul(select(stone, float(0), float(0.8)))).add(cell.yzw.mul(open.mul(0.14)))
     // The water's light from below and behind, broad and soft: the stone's lower edge ends in it.
-    .add(select(stone, (colour as N).mul(vec3(0.7, 1.5, 2.3)).add(vec3(0.004, 0.016, 0.034)).mul(float(0.5).sub(normal.y.mul(0.5)).pow(1.5)).mul(float(1.3).sub(facing.mul(0.6))).mul(open), vec3(0)));
+    .add(select(stone, (colour as N).mul(vec3(0.7, 1.5, 2.3)).add(vec3(0.004, 0.016, 0.034)).mul(float(0.5).sub(normal.y.mul(0.5)).pow(1.5)).mul(float(1.3).sub(facing.mul(0.6))).mul(open).add(shadeOf(colour as N, open).mul(site.hush)), vec3(0)));
   return m;
 }
 

@@ -11,7 +11,7 @@ import { heightAt, shapePlace, type Shape, type ShapeOrder } from './reefShape';
 import { paperNode } from './stage';
 import { retire } from './keep';
 import type { MostlyLit } from './softShadow';
-import { site, underwater } from './water';
+import { shadeOf, site, underwater } from './water';
 import type { Slices } from '../slices';
 
 /**
@@ -65,6 +65,7 @@ function rock(): MeshPhysicalNodeMaterial {
   // The ground is quieter than the animal, and the further from it the quieter: less colour, less light.
   const out = smoothstep(0.35, 1.9, length(p).div(site.reach)) as N, grey = dot(bed, vec3(0.3, 0.59, 0.11)) as N;
   bed = mix(vec3(grey, grey, grey), bed, float(0.72).sub(out.mul(0.28))).mul(float(0.82).sub(out.mul(0.3))) as N;
+  const bare = bed.toVar() as N;
   // Its own shadow, and the dark where things meet.
   bed = bed.mul(bake.y.mul(0.35).add(0.65)) as N;
   bed = bed.mul(bake.x.mul(0.62).add(0.38)) as N;
@@ -74,8 +75,7 @@ function rock(): MeshPhysicalNodeMaterial {
   m.specularIntensityNode = underwater(float(0.35)).mul(0.12);
   m.aoNode = bake.x.mul(0.94).add(0.06);
   m.emissiveNode = bed.mul(vec3(0.7, 1.5, 2.3)).add(vec3(0.004, 0.016, 0.034)).mul(float(0.5).sub(n.y.mul(0.5)).pow(1.5)).mul(float(1.3).sub(facing.mul(0.6))).mul(bake.x)
-    // And what the water sends into every shade: no rock under the sea is black, least of all in the pale one.
-    .add(bed.mul(vec3(0.34, 0.72, 1)).mul(bake.x.mul(0.8).add(0.2)).mul(underwater(float(2)).mul(0.22)));
+    .add(shadeOf(bare, bake.x));
 
   // The water between: nothing near the subject, all there is where the rock ends.
   const behind = (cameraViewMatrix as N).mul(vec4(site.foot, 1)).z.sub((positionView as N).z).div(site.reach) as N, away = length(p).div(site.reach) as N;
