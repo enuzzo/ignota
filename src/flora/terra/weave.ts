@@ -74,6 +74,8 @@ const a = new Vector3(), b = new Vector3(), n = new Vector3(), side = new Vector
 export class Weave {
   data = new Float32Array(STRIDE * 4096);
   index: number[] = [];
+  /** Every surface as a net of quads, for `thrifty`. */
+  private nets: number[] = [];
   count = 0;
   /** Parts the field note counts (genome/landCounts.ts), as drawn: tools/specimen-labels.mjs compares them. */
   tally = 0;
@@ -142,6 +144,7 @@ export class Weave {
       }
       this.write(p[k], n, u * aspect[0] + shift, v * aspect[1] + shift * 3.1, pen);
     }
+    this.nets.push(start, columns, rows);
     for (let j = 0; j < rows; j++) for (let i = 0; i < columns; i++) {
       const k = start + j * w + i;
       this.index.push(k, k + 1, k + w, k + 1, k + w + 1, k + w);
@@ -345,7 +348,24 @@ export class Weave {
     return this;
   }
 
-  geometry(): BufferGeometry {
+  /**
+   * The same surfaces from every second row and column, where there are enough of them, and without
+   * down and dew: for small maps and low tiers. It asks for no vertex of its own.
+   */
+  private thrifty(): number[] {
+    const out: number[] = [];
+    for (let q = 0; q < this.nets.length; q += 3) {
+      const start = this.nets[q], columns = this.nets[q + 1], rows = this.nets[q + 2], w = columns + 1, tiny = columns === 2 && rows === 3, x = columns >= 12 || tiny ? 2 : 1, y = rows >= 12 || tiny ? 2 : 1;
+      for (let j = 0; j < rows; j += y) for (let i = 0; i < columns; i += x) {
+        const k = start + j * w + i, r = Math.min(x, columns - i), up = Math.min(y, rows - j) * w;
+        out.push(k, k + r, k + up, k + r, k + r + up, k + up);
+      }
+    }
+    return out;
+  }
+
+  /** `thrift` keeps the thrifty triangles behind the full ones: `userData.full` and `userData.thrifty` are the two draw ranges. */
+  geometry(thrift = false): BufferGeometry {
     const g = new BufferGeometry();
     const buffer = new InterleavedBuffer(this.data.slice(0, this.count * STRIDE), STRIDE);
     const parts: [string, number, number][] = [
@@ -353,7 +373,13 @@ export class Weave {
       ['tissue', 4, 12], ['ink', 4, 16], ['matter', 4, 20], ['motion', 4, 24], ['beat', 4, 28],
     ];
     for (const [name, size, offset] of parts) g.setAttribute(name, new InterleavedBufferAttribute(buffer, size, offset));
-    g.setIndex(new Uint32BufferAttribute(this.index, 1));
+    const full = this.index.length, less = thrift ? this.thrifty() : [], index = new Uint32Array(full + less.length);
+    index.set(this.index); index.set(less, full);
+    g.setIndex(new Uint32BufferAttribute(index, 1));
+    if (thrift) {
+      g.userData.full = [0, full]; g.userData.thrifty = [full, less.length];
+      g.setDrawRange(0, full);
+    }
     return g;
   }
 }

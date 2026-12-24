@@ -247,7 +247,7 @@ export const walker: Builder = (s) => {
     draw, subject,
     gauge: walk.gauge,
     // Every place it may make for (`next`), and the reach of its feet, or of its tail, around it.
-    way: { points: Array.from({ length: 9 }, (_, i) => { const w = i * TAU / 8, e = +(i < 8), u = e * Math.cos(w) * roam * 1.75, v = e * Math.sin(w) * roam * 0.8; return V(Math.cos(yaw0) * u - Math.sin(yaw0) * v, 0, Math.sin(yaw0) * u + Math.cos(yaw0) * v); }), wide: Math.max(walk.reach(), len * 0.52 + walk.pivot) },
+    way: { points: Array.from({ length: 9 }, (_, i) => { const w = i * TAU / 8, e = +(i < 8), u = e * Math.cos(w) * roam * 1.75, v = e * Math.sin(w) * roam * 0.8; return V(Math.cos(yaw0) * u - Math.sin(yaw0) * v, 0, Math.sin(yaw0) * u + Math.cos(yaw0) * v); }), wide: Math.max(walk.reach(), len * 0.52 + walk.pivot), feel: headAt.x - walk.pivot + feel * 0.95 },
     animate(time, dt) {
       const t0 = sway.tap.value.x;
       if (t0 < age - 0.05 && t0 < 0.5) { mood = 'fright'; left = lerp(1.5, 3, s.u('fright', turns)); turns++; }

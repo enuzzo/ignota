@@ -1297,6 +1297,10 @@ archive checksum. Any scan failure or finding stops the deployment.
   picture and not on the sand. A claw is a texel or two of the map, so the steps start low.
 - 2026-12-24: the stub of a branch is woven on the trunk's own skin and turns away from it. A tube pushed into the trunk, even flared,
   read as a cone hung in front of it.
+- 2026-12-24: things with a stem keep out of the reach of the feelers (`Species.way.feel`, `Kit.stand`): the ground function knows only
+  what can be stood on, so nothing tells a feeler that a stem is there. A branch stub that would lean over the way leans back, or is not there.
+- 2026-12-24: a woven mesh carries a second, thrifty set of triangles behind the full one (`Weave.geometry(true)`: every second row and column,
+  no down, no dew). The low tier draws the places with it, its shadow maps the animal too, and the shelter map always. No vertex is added.
 - 2026-12-24: moss bends where an animal stands and a track stays for about half a minute. Both read the map from above (`shelter.ts`, now 256
   px, and only for what has `userData.tread`), never the bones, so any animal that casts a shadow has them for free.
 

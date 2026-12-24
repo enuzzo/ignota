@@ -117,7 +117,10 @@ export function drawShelter(renderer: WebGPURenderer, scene: Scene, skip: (o: Me
   scene.overrideMaterial = press ??= pressMaterial();
   scene.background = null; scene.backgroundNode = null; scene.fogNode = null; scene.environment = null;
   renderer.setRenderTarget(target);
+  // A small map: what can be drawn from fewer triangles is.
+  for (const m of casters) if (m.geometry.userData.thrifty) { const { drawRange, userData } = m.geometry; m.userData.range = drawRange.start; m.geometry.setDrawRange(userData.thrifty[0], userData.thrifty[1]); }
   renderer.render(scene, eye);
+  for (const m of casters) if (m.geometry.userData.thrifty) { const [from, n] = m.userData.range ? m.geometry.userData.thrifty : m.geometry.userData.full; m.geometry.setDrawRange(from, n); }
   Object.assign(scene, { overrideMaterial, background, environment, fogNode, backgroundNode });
   if (fresh || casters.some((m) => m.userData.tread)) {
     renderer.setRenderTarget(past);
