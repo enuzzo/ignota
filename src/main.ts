@@ -277,7 +277,7 @@ const facing = new Vector3();
 /** Where the lens usually stands, and how far from its flank it goes to find the face of an animal that has one. */
 const STATION = new Vector3(.25, .12, 1), TOWARD_FACE = 17 * Math.PI / 180;
 const WALKS = new Set(['walker', 'slug', 'crawler']);
-const GLASS = new Set(['bell', 'veiled', 'angel', 'siphon', 'radiolarian', 'velifer']);
+const GLASS = /^(sea angel|veiled|velifer|siphonophore|radiolarian|medusa)/;
 
 /** The body of an animal that walks over its ground (creature.ts `subject`). */
 const walking = () => creature?.subject;
@@ -292,7 +292,7 @@ function takeStation(direction: Vector3) {
   controls.target.set(0, 0, 0);
   if (!onLand(creature.genome) || WALKS.has(creature.family ?? '')) {
     for (const eye of creature.landmarks ?? []) facing.add(eye);
-    if (facing.lengthSq() === 0 && creature.mode === 'swim' && !creature.arms && !creature.bell) facing.x = 1;
+    if (facing.lengthSq() === 0 && !creature.arms && !creature.bell && (creature.mode === 'swim' || creature.family === 'sea angel')) facing.x = 1;
   }
   direction.copy(STATION);
   let turn = 0;
@@ -310,7 +310,7 @@ function takeStation(direction: Vector3) {
     }
     facing.normalize();
   }
-  lightSubject(GLASS.has(creature.family ?? creature.plan) ? 'glass' : 'solid', turn);
+  lightSubject(creature.bell || GLASS.test(creature.family ?? '') ? 'glass' : 'solid', turn);
 }
 
 /** How much of its gaze runs across the picture: -1 to the left, 1 to the right. */
