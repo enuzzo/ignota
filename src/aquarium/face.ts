@@ -111,6 +111,8 @@ export function face(plate: Plate, lines: { upper: Point[]; lower: Point[] }, tr
     // Where the plate shows feelers instead of the lower lip, that lip wears the skin of the upper one.
     const hung = !!plate.barbels && s < 0, along = open && q < 1 ? lip * lerp(0.7, 1, q) : f;
     const inner = lay(hung ? min(lip, along) : along, (hung ? -s : s) * (1 - 0.19 * w ** 6)), outer = trunk.skin(u, rise(u, y)), flush = step(0.5, 1, f);
+    // At the corner of such a mouth the plate has the pale root of a feeler: the skin comes from just above it.
+    if (plate.barbels) inner[1] += 0.02 * (1 - w) ** 2 * (hung ? 1 : step(1.6, 0.6, q));
     u -= roll * 1.6 * w * across;
     let inside = 0;
     if (open && !row) {

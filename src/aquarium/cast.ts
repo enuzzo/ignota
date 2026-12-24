@@ -127,7 +127,9 @@ export function cast(plate: Plate, girth: number[], level: 'macro' | 'near' | 'm
   }, false);
   // Seen edge on, along forehead and throat, a flat picture gives one row of pixels to the whole breadth of
   // the animal, and that reads as streaks. Where the plate is stretched so, the skin is taken from a little to
-  // either side, as it changes across the body: the marks stay and the grain runs both ways again.
+  // either side, as it changes across the body: the marks stay and the grain runs both ways again. The broader
+  // the head, the farther a row runs and the more it takes to break it.
+  const orbit = section(eyeX), broad = max(1, (1.25 * orbit.breadth) / orbit.depth);
   const span = (a: number, b: number) => [
     hypot(position[3 * a] - position[3 * b], position[3 * a + 1] - position[3 * b + 1], position[3 * a + 2] - position[3 * b + 2]),
     hypot((skin[2 * a] - skin[2 * b]) * sheet.width, (skin[2 * a + 1] - skin[2 * b + 1]) * sheet.height) / plate.unit,
@@ -141,7 +143,8 @@ export function cast(plate: Plate, girth: number[], level: 'macro' | 'near' | 'm
     const [a, b] = span(i, row + ((j + columns - 1) % columns)), [c, d] = span(i, row + ((j + 1) % columns));
     return step(0.3, 0.8, 1 - (b + d) / max(1e-6, a + c));
   });
-  stretched.forEach((amount, i) => {
+  stretched.forEach((stretch, i) => {
+    const amount = stretch * broad;
     const across = position[3 * i + 2], over = position[3 * i] - 0.7 * abs(position[3 * i + 1]);
     const coarse = stir(across, over, 95, 0.7, 5), fine = stir(across, over, 330, 2.1, 9);
     skin[2 * i] += amount * (0.0046 * coarse[0] + 0.0021 * fine[0]);
@@ -149,7 +152,7 @@ export function cast(plate: Plate, girth: number[], level: 'macro' | 'near' | 'm
   });
 
   // The cornea stands proud of the cheek. Its rim is sunk into the orbit at every angle.
-  const orbit = section(eyeX), eyeH = (eyeY - orbit.axis) / orbit.depth;
+  const eyeH = (eyeY - orbit.axis) / orbit.depth;
   // An eye at the very top of the head, a goby's, looks sideways from its own bump.
   const turret = 0.8 * step(0.69, 0.71, eyeH);
   for (const side of [-1, 1]) {
