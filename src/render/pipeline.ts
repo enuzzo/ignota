@@ -1,4 +1,4 @@
-import { HalfFloatType, NearestFilter, NodeMaterial, type Object3D, QuadMesh, RenderPipeline, RenderTarget, Vector2, Vector3 } from 'three/webgpu';
+import { HalfFloatType, NearestFilter, NodeMaterial, type Object3D, QuadMesh, RenderPipeline, Scene, RenderTarget, Vector2, Vector3 } from 'three/webgpu';
 import {
   cos, cross, normalize, Fn, Loop, abs, mix, clamp, dot, pow, step, float, fract, int, length, max, min, pass, renderOutput, rtt, screenCoordinate, select, sin,
   smoothstep, sqrt, texture, uniform, uniformArray, uv, vec2, vec3, vec4,
@@ -684,6 +684,8 @@ export function renderFrame(dt: number, aoSamples?: number) {
   if (!occlusionTaps.value && !settled()) for (const pass of occlusionPasses) pass.textureNeedsUpdate = true;
 }
 
+const nothing = new Scene();
+
 /**
  * Prepares something for the scene pass before it is shown: shaders, pipelines and textures, in
  * slices between frames. The mirrors draw to targets of the same format, so they profit too.
@@ -691,6 +693,12 @@ export function renderFrame(dt: number, aoSamples?: number) {
 export function warm(object: Object3D) {
   const { visible } = object;
   renderer.setRenderTarget(scenePass.renderTarget);
+  // three r187 forgets to tell the context of a compilation which target it is for: glass and water, which read
+  // the picture behind them, then fail on WebGL2. Drawing nothing into it, without clearing, sets it.
+  const { autoClear } = renderer;
+  renderer.autoClear = false;
+  renderer.render(nothing, camera);
+  renderer.autoClear = autoClear;
   object.visible = true;
   // The list of work is taken synchronously. Everything after that carries its own state.
   const done = renderer.compileAsync(object, camera, scene);
