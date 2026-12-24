@@ -648,7 +648,8 @@ export function blooms(seats: Seat[], o: { /** Rings of the fillet of a polyp th
   return thicket(stems, {
     rows: m, sides: Math.max(o.sides ?? lobes * 2, cut ? 0 : 12), sway: o.sway ?? 0, tip: 0, foot: { rings: o.fillet ?? 2, flare: 0.9, rise: 0.8, blend: 0.3 }, spread: (q) => { const i = Math.round(q * m); return clamp01(H[i]) + i * 1e-4; },
     r: (q) => R[rowOf(q)], form: (q, a, k) => { const i = rowOf(q); return i === 3 || i === 4 ? 1 - cut * (0.5 - 0.5 * Math.cos(lobes * a + k)) : 1; },
-    paint: (q, a, k, p) => { o.move?.(k, p); o.paint(rowOf(q), a, k, p); },
+    // The cup nods, its foot stays where it is set.
+    paint: (q, a, k, p) => { const row = rowOf(q); if (o.move) { o.move(k, p); const w = ease(0.5, 3, row); p.fx *= w; p.fy *= w; p.fz *= w; } o.paint(row, a, k, p); },
   });
 }
 

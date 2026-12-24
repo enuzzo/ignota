@@ -30,6 +30,9 @@ Marks: [V] the source was opened and asked for the number, [S] abstract or searc
 | How a swimming bell of a siphonophore hangs | jelly round a muscular sac with one opening; it abuts the stem where its canal passes; the prayid kind is smooth and rounded with much jelly | Naturalis, Zooplankton of the South Atlantic, Siphonophora [V] |
 | A feeding polyp | a stalk (peduncle), a swollen base, a middle, a mouth that opens like a trumpet; its tentacle is attached at its base | Nanomia: PMC5032985, PMC6064665 [S]; Naturalis, as above [V] |
 | Where the bodies of a colony come from | they bud from the stem at growth zones: the youngest are nearest to it, the oldest furthest | same [S] |
+| The living chamber of a nautilus | the last and outermost; the body fills it, takes its shape and is held to its wall by muscles and by a band of the mantle | KU Paleontological Contributions, [Klug and Lehmkuhl 2004](https://app.pan.pl/archive/published/app49/app49-243.pdf), Isaji 2002 in The Veliger [S] |
+| Its arms | each cirrus slides out of a fleshy sheath; the sheaths are fused at their base into one mass; the hood is two of them folded together | [Wikipedia, Nautilus](https://en.wikipedia.org/wiki/Nautilus) [V] |
+| Long spines of ammonites (Aspidoceras) | hollow, grown fast at the edge of the shell round a fold of the mantle | [Checa and Martin-Ramos 1989](https://www.palass.org/node/1960) [S] |
 | Leaves over them (bracts) | leaf-like to helmet-shaped, one group of bodies under each cluster | Naturalis, as above [V] |
 
 No measured lag of trailing tentacles was found for Chrysaora or Cyanea.
@@ -46,6 +49,8 @@ No measured lag of trailing tentacles was found for Chrysaora or Cyanea.
 | Each bell is fed through the stem, and no two are alike | `bells()`: a stalk born from the stem runs through the jelly to the top of the sac; each bulges to a side of its own, its mouth is cut aslant | the stalk is thicker, to be seen on a phone [E] |
 | Bodies bud from the stem, small and shut near the bells, open and coloured further on | `garlands()`, `FLASK`: one outline from the foot to the lip and back into the pouch, between shut and open | about one in fifteen is a stump [E] |
 | An organ grows out of the skin it stands on | `plans/kit.ts`, `Place`, `born`, `grafted`: its first rings lie on the drawn skin of the host, leave along it and arrive along the neck; they take the host's pigment and movement and lose them on the way up | |
+| The animal of an ammonite lines its last chamber, rolls over in a hem inside the lip and runs on into the head | `plans/ammonite.ts`, `mantled` | the hem and its folds from memory [M]; the soft body of ammonites is a guess in any case |
+| A spine is the rib grown out | `plans/ammonite.ts`, one `thicket` on the shell | one in twelve broke off [E] |
 | A salp of a chain holds its neighbours by pegs of its own tunic | `plans/knots.ts` | from memory [M], two pegs a side drawn |
 | The bristles of a fireworm stand in lobes of the flank, gills behind them | `plans/knots.ts`, lobes before bristles | from memory [M] |
 | The cork of a tube worm is a radiole of its crown that changed: it shares the collar and goes down with it | `plans/tubeworms.ts`, `stalked` | from memory [M] |
