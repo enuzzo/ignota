@@ -28,7 +28,8 @@ function curve(at: number[], values: number[]) {
 }
 
 // Cast a swimming body from its plate. The attributes read by the motion keep the
-// meaning they have in anatomy.ts. `skin` is the place on the plate.
+// meaning they have in anatomy.ts. `skin` is the place on the plate. `organ` is, on the body, the way
+// aft of the gill cover and the height over the line of the mouth; in the eye, forward and up in radii.
 export function cast(plate: Plate, girth: number[], level: 'macro' | 'near' | 'mid' | 'far', supple = 1, thread = 1, height = 1) {
   const macro = level === 'macro', near = level === 'near', far = level === 'far', detail = macro || near;
   const res = (a: number, b: number, c: number, d: number) => (macro ? a : near ? b : far ? d : c);
@@ -64,15 +65,32 @@ export function cast(plate: Plate, girth: number[], level: 'macro' | 'near' | 'm
     organ.push(x, b, region);
     skin.push(uv[0], uv[1]);
   }
+  // The first stations of a plate run out to the cleft between the lips, which a loft would draw
+  // as a thorn. The flesh starts where the lips do, and both jaws end blunt, in height and in width.
+  const lips = 0.35 * (top(0.02) - bottom(0.02));
+  let nose = 0;
+  while (nose < 0.012 && top(nose) - bottom(nose) < lips) nose += 0.0004;
+  const muzzle = 0.017;
   function section(u: number) {
-    const high = top(u), low = bottom(u);
-    return { high, low, axis: (high + low) / 2, depth: max(0.0004, (high - low) / 2), breadth: 0.001 * breadthAt(u) };
+    let high = top(u), low = bottom(u), breadth = 0.001 * breadthAt(u);
+    const q = (u - nose) / muzzle;
+    if (q < 1) {
+      const end = nose + muzzle, blunt = sqrt(max(0, q)), keep = step(0.45, 1, q);
+      const middle = (high + low) / 2, half = (0.5 * (top(end) - bottom(end))) * blunt;
+      high = high * keep + (middle + half) * (1 - keep);
+      low = low * keep + (middle - half) * (1 - keep);
+      breadth = max(breadth, 0.00085 * breadthAt(end) * blunt);
+    }
+    return { high, low, axis: (high + low) / 2, depth: max(0.0004, (high - low) / 2), breadth };
   }
+  // The mouth is cut where the plate has its snout, and slants back towards the corner of the jaw.
+  const mouth = (u: number, y: number) => y - top(0) + 0.42 * max(0, u - nose);
   // Slab-sided fish meet at a keel. Round-bodied ones keep an elliptical section.
   const middle = section(0.36);
   const keel = 0.47 + 0.27 * step(1.5, 4.2, middle.depth / middle.breadth);
   const round = (h: number) => max(0, 1 - h * h) ** keel;
-  const gillEdge = (h: number) => plate.gill + 0.012 * h - 0.075 * h * h;
+  const [aft, tilt, bow] = plate.cover ?? [plate.gill, 0.012, 0.075];
+  const gillEdge = (h: number) => aft + tilt * h - bow * h * h;
   const cheek = (u: number, y: number, h: number, breadth: number) => {
     const orbit = hypot(u - eyeX, y - eyeY) / radius;
     const socket = radius * (0.075 * bell((orbit - 1.17) / 0.17) - 0.2 * bell(orbit / 0.9));
@@ -80,12 +98,14 @@ export function cast(plate: Plate, girth: number[], level: 'macro' | 'near' | 'm
     return max(0.0002, breadth * (1 - 0.055 * plateEdge) + socket);
   };
   grid(res(126, 72, 30, 16), res(60, 36, 18, 10), (s, t) => {
-    const u = stern * (0.42 * s + 0.58 * (0.5 - 0.5 * cos(PI * s)));
+    const run = 0.42 * s + 0.58 * (0.5 - 0.5 * cos(PI * s));
+    // Rows gather at the lips, where the outline turns fastest.
+    const u = nose + (stern - nose) * run * (run < 0.04 ? (run / 0.04) ** 0.7 : 1);
     const { axis, depth, breadth } = section(u);
     const h = sin(t * TAU), y = axis + h * depth;
     const z = Math.sign(cos(t * TAU)) * round(h) * cheek(u, y, h, breadth);
     const tip = step(0.765, stern, u) * h * h * 0.012;
-    vertex(u - tip, y, z, h, u - gillEdge(h), y - eyeY, 0);
+    vertex(u - tip, y, z, h, u - gillEdge(h), mouth(u, y), 0);
   }, false);
 
   // The cornea stands proud of the cheek. Its rim is sunk into the orbit at every angle.
@@ -108,7 +128,7 @@ export function cast(plate: Plate, girth: number[], level: 'macro' | 'near' | 'm
       const { axis, depth, breadth } = section(u);
       const y = axis + h * depth, mask = sin(PI * t) * s * s;
       const z = round(h) * cheek(u, y, h, breadth) + mask * 0.0055 - 0.0017 * (1 - s);
-      vertex(u, y, side * z, h, u - gillEdge(h), y - eyeY, 0, 0, 0, 0, mask);
+      vertex(u, y, side * z, h, u - gillEdge(h), mouth(u, y), 0, 0, 0, 0, mask);
     });
   }
   const opaque = index.length;

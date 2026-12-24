@@ -12,6 +12,7 @@ export interface Plate {
   snout: [px: number, py: number];
   eye: [u: number, y: number, radius: number];
   gill: number;
+  cover?: [aft: number, tilt: number, bow: number]; // free edge of the painted gill cover, u = aft + tilt h - bow h h
   matte?: number; // share of the skin that is pigment without mirrors, 0 to 1
   neon?: number; // extra light from its blue marks
   clear?: number; // the flesh is partly see-through, as its relief says
