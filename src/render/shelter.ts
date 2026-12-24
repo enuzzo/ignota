@@ -73,8 +73,9 @@ export const treadShade = (p: N): N => {
 
 /** What a foot or a belly takes from the sun itself, close to where it touches: without it a leg stands on the picture, not on the floor. */
 export const planted = (p: N): N => {
-  const foot = map.sample(over(p)).level(1).g, belly = map.sample(over(p)).level(3).g;
-  return smoothstep(0.35, 0.95, foot).mul(0.5).oneMinus().mul(smoothstep(0.15, 0.7, belly).mul(0.3).oneMinus()) as N;
+  // A claw is a texel or two wide, so its blurred copies are faint: the steps start low.
+  const at = over(p), foot = map.sample(at).level(1).g, round = map.sample(at).level(2.2).g, belly = map.sample(at).level(3.4).g;
+  return smoothstep(0.22, 0.75, foot).mul(0.45).oneMinus().mul(smoothstep(0.1, 0.5, round).mul(0.35).oneMinus()).mul(smoothstep(0.12, 0.6, belly).mul(0.25).oneMinus()) as N;
 };
 
 /** Share of the sky that reaches a point of the floor (world position), 0 to 1. */
