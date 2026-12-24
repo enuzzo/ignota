@@ -1,4 +1,5 @@
 import type { LiveryKind, PlanKind } from '../../genome/genome';
+import type { Rigging } from '../../motion/rig';
 import type { MotionSpec } from '../../motion/sway';
 import type { ElementKind } from '../elements';
 import type { FrillSpec } from '../frill';
@@ -70,6 +71,8 @@ export interface Plan {
   relax?: number;
   /** Plan motions (bell pulse, coil breathing, margin ripple, organ beats). */
   motion?: MotionSpec;
+  /** Joints (motion/rig.ts): the parts say in `joint` or `furl` what carries them. */
+  rig?: Rigging;
   /** Light of its own: the colour of the body's `aux` glow (linear RGB, may pass 1). */
   glow?: { lit?: [number, number, number] };
   /** A livery family every animal of the plan wears, whatever its pattern gene says. */
