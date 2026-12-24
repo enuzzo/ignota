@@ -4,7 +4,7 @@
  * A node is a list of components, each one number (the same for every point) or a Float64Array. Everything is
  * worked out at once, so `If` takes only conditions that hold for all points alike (uniforms).
  *
- * Used by tools/soft-check.mjs, which puts it in the place of 'three/tsl' for the files in src/motion.
+ * Used by tools/soft-check.mjs and tools/joined.mjs, which put it in the place of 'three/tsl' for the files in src/motion.
  */
 const zip = (a, b, f) => {
   const A = typeof a !== 'number', B = typeof b !== 'number';
@@ -84,9 +84,13 @@ class Uniform extends Base {
 /** Points for the shader: one array for each component. */
 export const points = (...c) => new Node(c);
 export const uniform = (value) => new Uniform(value);
-export const uniformArray = (array) => ({ array, element: (i) => new Node(parts(array[typeof i === 'number' ? i : i.c[0]])) });
+/** An index of its own for every point reads as many rows; one past the end reads the last, as on the GPU. */
+export const uniformArray = (array) => ({ array, element: (i) => {
+  const at = typeof i === 'number' ? i : i.c[0];
+  return new Node(typeof at === 'number' ? parts(array[at]) : ['x', 'y', 'z', 'w'].map((k) => Float64Array.from(at, (row) => array[Math.min(Math.max(Math.trunc(row), 0), array.length - 1)][k])));
+} });
 const make = (n) => (...v) => { const c = v.flatMap(list); return new Node(c.length === 1 ? Array(n).fill(c[0]) : c.length ? c.slice(0, n) : Array(n).fill(0)); };
-export const float = make(1), int = make(1), vec2 = make(2), vec3 = make(3), vec4 = make(4);
+export const float = make(1), int = (v) => each(float(v), Math.trunc), vec2 = make(2), vec3 = make(3), vec4 = make(4);
 export const add = (a, ...b) => float(0).add(a).add(...b), sub = (a, b) => both(a, b, (x, y) => x - y), mul = (a, ...b) => b.reduce((p, q) => both(p, q, (x, y) => x * y), a);
 export const max = (a, ...b) => b.reduce((p, q) => both(p, q, (x, y) => (x > y ? x : y)), a);
 export const min = (a, ...b) => b.reduce((p, q) => both(p, q, (x, y) => (x < y ? x : y)), a);

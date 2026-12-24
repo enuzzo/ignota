@@ -83,7 +83,7 @@ export function turned(o: Omit<SkinSpec, 'at' | 'core' | 'thick' | 'balls'> & {
 }
 
 /** An eye set on a bulb of its own. The ring that draws it (a bead of tone 4) goes in `rings`. */
-export function eye(rings: Ring[], index: number, at: Vector3, out: Vector3, r: number, o: { g?: number; lid?: number; stalk?: number; paint?: PaintFn } = {}): Part {
+export function eye(rings: Ring[], index: number, at: Vector3, out: Vector3, r: number, o: { g?: number; lid?: number; stalk?: number; /** The body it sits on: it draws in with that. */ on?: Part; paint?: PaintFn } = {}): Part {
   const n = out.clone().normalize(), stalk = o.stalk ?? 1;
   const part = turned({
     base: at.clone().addScaledVector(n, -r * 0.5), axis: n, rows: 14, sides: 16, g: o.g, thick: r,
@@ -105,13 +105,14 @@ export function eye(rings: Ring[], index: number, at: Vector3, out: Vector3, r: 
     if (u === 1) { s.px = seat.x; s.py = seat.y; s.pz = seat.z; s.nx = n.x; s.ny = n.y; s.nz = n.z; }
     return s;
   };
+  if (o.on) { const s = newSample(), at0 = nearest(o.on, at); o.on.site!(at0.u, at0.a, s); drawn(part, new Vector3(s.cx, s.cy, s.cz)); }
   return part;
 }
 
 /** Point, outward normal, direction along u and direction round, at a place of a part. */
 export function spot(part: Part, u: number, a: number) {
   const s = part.sample(u, a, newSample());
-  return { p: new Vector3(s.px, s.py, s.pz), n: new Vector3(s.nx, s.ny, s.nz), t: new Vector3(s.tx, s.ty, s.tz), a: new Vector3(s.ax, s.ay, s.az) };
+  return { p: new Vector3(s.px, s.py, s.pz), n: new Vector3(s.nx, s.ny, s.nz), t: new Vector3(s.tx, s.ty, s.tz), a: new Vector3(s.ax, s.ay, s.az), on: { host: part, u, a } as Place };
 }
 
 /** Ties a whole part to a bone (motion/rig.ts). */
@@ -210,11 +211,18 @@ function bow(s: Stem, q: number, point: Vector3, tangent: Vector3): void {
 /** A place on the skin of a part, where another part is born. */
 export interface Place { host: Part; u: number; a: number }
 
+/** The net of points of a skin where `nearest` begins; many stems ask the same host. */
+const nets = new WeakMap<Part, { at: Part['at']; p: Float32Array }>();
+
 /** The place on a part's skin nearest to a point. */
 export function nearest(host: Part, p: Vector3): Place {
   const q = [0, 0, 0], far = (u: number, a: number) => { host.at!(u, a, q); return (q[0] - p.x) ** 2 + (q[1] - p.y) ** 2 + (q[2] - p.z) ** 2; };
-  let u = 0.5, a = 0, d = Infinity, du = 1 / 48, da = TAU / 16;
-  for (let i = 1; i < 48; i++) for (let j = 0; j < 16; j++) { const e = far(i * du, j * da); if (e < d) { d = e; u = i * du; a = j * da; } }
+  let u = 0.5, a = 0, d = Infinity, du = 1 / 48, da = TAU / 16, net = nets.get(host);
+  if (net?.at !== host.at) {
+    net = { at: host.at, p: new Float32Array(47 * 16 * 3) }; nets.set(host, net);
+    for (let i = 1; i < 48; i++) for (let j = 0; j < 16; j++) { host.at!(i * du, j * da, q); net.p.set(q, ((i - 1) * 16 + j) * 3); }
+  }
+  for (let i = 0, n = net!.p; i < n.length; i += 3) { const e = (n[i] - p.x) ** 2 + (n[i + 1] - p.y) ** 2 + (n[i + 2] - p.z) ** 2; if (e < d) { d = e; u = (Math.floor(i / 48) + 1) * du; a = ((i / 3) % 16) * da; } }
   for (let k = 0; k < 7; k++) { const u0 = u, a0 = a; for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) { const v = clamp01(u0 + x * du), b = a0 + y * da, e = far(v, b); if (e < d) { d = e; u = v; a = b; } } du *= 0.55; da *= 0.55; }
   return { host, u, a };
 }
@@ -229,8 +237,14 @@ function socket({ host, u, a }: Place) {
   const o = new Vector3(s.px, s.py, s.pz), n = new Vector3(s.nx, s.ny, s.nz), T = new Vector3(s.tx, s.ty, s.tz).multiplyScalar(s.lu), A = new Vector3(s.ax, s.ay, s.az).multiplyScalar(s.la);
   const tt = T.dot(T), aa = A.dot(A), ta = T.dot(A), det = tt * aa - ta * ta || 1e-12, x = [0, 0, 0], here = newSample(), R0 = host.rows, k0 = host.run ? Math.floor(Math.round(u * R0) / host.run) : 0;
   const low = host.run ? (k0 * host.run + 1) / R0 : 0, high = host.run ? ((k0 + 1) * host.run - 2) / R0 : 1;
+  site(u, a, here);
   return {
-    o, n, thick: s.r,
+    o, n, thick: s.r, placed: !!host.ownG,
+    /**
+     * From the root to the middle of the host. A skin draws towards the middle of its body when the animal is touched or
+     * beats: what stands on it is carried along whole, or it would be left standing in the water while its root goes.
+     */
+    haul: [here.cx - o.x, here.cy - o.y, here.cz - o.z],
     /** Where a step along the skin ends, as (u, a). A step longer than a quarter turn stops there: a wide foot clasps a thin host, it does not run round it. */
     step(ex: number, ey: number, ez: number, to: number[]) {
       const d1 = ex * T.x + ey * T.y + ez * T.z, d2 = ex * A.x + ey * A.y + ez * A.z, dv = (d1 * aa - d2 * ta) / det, da = (d2 * tt - d1 * ta) / det;
@@ -268,7 +282,7 @@ function inherit(host: Paint, k: number, p: Paint): void {
  * the skin straight below it (C), the outer edge of the foot (S), the place of S on the host, and the flesh there.
  */
 interface Rib { L: number[]; C: number[]; S: number[]; at: number[]; core: SurfaceSample; flesh?: Paint }
-function rib(at: Socket, L: number[], K: number[], flare: number): Rib {
+function rib(at: Socket, L: number[], K: number[], flare: number, sink = 0.12): Rib {
   const { n } = at, C = [0, 0, 0], S = [0, 0, 0], place = [0, 0], core = newSample();
   let x = L[0] - K[0], y = L[1] - K[1], z = L[2] - K[2];
   const d = x * n.x + y * n.y + z * n.z; x -= n.x * d; y -= n.y * d; z -= n.z * d;
@@ -276,7 +290,7 @@ function rib(at: Socket, L: number[], K: number[], flare: number): Rib {
   at.step(x, y, z, place); at.skin(place[0], place[1], C);
   at.step(x * m, y * m, z * m, place); at.skin(place[0], place[1], S);
   // The outermost ring goes a hair under the skin: it must never show an edge of its own.
-  S[0] -= n.x * 0.05 * flare; S[1] -= n.y * 0.05 * flare; S[2] -= n.z * 0.05 * flare;
+  S[0] -= n.x * sink * flare; S[1] -= n.y * sink * flare; S[2] -= n.z * sink * flare;
   at.site(place[0], place[1], core);
   return { L: [L[0], L[1], L[2]], C, S, at: place, core };
 }
@@ -285,10 +299,13 @@ function onRib({ L, C, S }: Rib, s: number, out: number[]): void {
   const w = 1 - s;
   for (let j = 0; j < 3; j++) out[j] = S[j] * w * w + 2 * w * s * C[j] + s * s * L[j];
 }
+/** How often meshes were made coarser: a rib worked out before that lies on faces that are no longer drawn. */
+let cuts = 0;
 /** The ribs of a foot, worked out once for every column of the mesh: every ring of the fillet asks for the same ones. */
 function ribs(make: (k: number, a: number) => Rib, sides: () => number) {
-  const kept = new Map<number, Rib>();
+  const kept = new Map<number, Rib>(); let then = cuts;
   return (k: number, a: number): Rib => {
+    if (then !== cuts) { kept.clear(); then = cuts; }
     const j = (a / TAU) * sides(), i = Math.round(j);
     if (Math.abs(j - i) > 1e-6) return make(k, a);
     const key = k * 4096 + i; let q = kept.get(key);
@@ -303,12 +320,43 @@ export const born = (on: Place, r: number, to: (o: Vector3, n: Vector3) => [via:
   return { from: p, via, to: end, r, on, ...rest };
 };
 
+/** The place on the skin of a limb, `u` along its own line (its foot, if it has one, comes before that), on the side that looks along `d`. */
+export const flank = (host: Sweep, u: number, d: Vector3): Place => { const f = host.frame(u); return { host, u: host.grown?.(u) ?? u, a: Math.atan2(d.dot(f.side), d.dot(f.dorsal)) }; };
+
+/** Stems drawn near a skin are born from it, each at the place nearest to its root. */
+export const planted = (host: Part, stems: Stem[]): Stem[] => { for (const s of stems) s.on ??= nearest(host, s.from); return stems; };
+
+/** A part that stands on another all along its foot (a sail, a comb) draws in with it, towards the same point, or its foot would slide. */
+export function drawn<P extends Part>(part: P, to: Vector3): P {
+  const site = part.site!, sample = part.sample, tie = (s: SurfaceSample) => { s.cx = to.x; s.cy = to.y; s.cz = to.z; };
+  part.site = (u, a, s) => { site(u, a, s); tie(s); };
+  part.sample = (u, a, s) => { sample(u, a, s); tie(s); return s; };
+  return part;
+}
+
+/** What lies along a body (a crest, a comb of plates, a veil) draws in with the flesh under it, at every station towards the middle of the body there. */
+export function laid<P extends Part>(part: P, host: Part): P {
+  const site = part.site!, sample = part.sample, kept = new Map<number, number[]>(), here = newSample();
+  const tie = (u: number, s: SurfaceSample) => {
+    let c = kept.get(u);
+    if (!c) { site(u, 0, here); const on = nearest(host, new Vector3(here.cx, here.cy, here.cz)); host.site!(on.u, on.a, here); kept.set(u, (c = [here.cx, here.cy, here.cz])); }
+    s.cx = c[0]; s.cy = c[1]; s.cz = c[2];
+  };
+  part.site = (u, a, s) => { site(u, a, s); tie(u, s); };
+  part.sample = (u, a, s) => { sample(u, a, s); tie(u, s); return s; };
+  return part;
+}
+
+/** `sink`: how far the edge of the fillet goes under the skin, as a share of its width; more where the skin bends as it moves. */
+export interface Foot { rings?: number; flare?: number; rise?: number; blend?: number; sink?: number }
 /** One stem of a thicket: a bent line from its root to its tip. */
 export interface Stem {
   /** The skin it grows from. Its root is then that place, it leaves along the normal there, and its first rings are the fillet. */
   on?: Place;
   /** Set for a stem with `on`: the normal at its root, and how far it keeps to it. */
   n?: Vector3; lift?: number;
+  /** Without a skin of its own to grow from, but in the flesh of something that moves: from its root to the middle that flesh draws towards. */
+  haul?: Vector3;
   from: Vector3; via?: Vector3; to: Vector3; r: number; g?: number; phase?: number; dorsal?: Vector3; /** A line of its own instead of the plain bow. */ path?(q: number, point: Vector3, tangent: Vector3): void }
 
 /**
@@ -338,10 +386,10 @@ export function thicket(stems: Stem[], o: {
   /** How far a point is pushed along the stem, in radii of the stem: a slanted mouth, a lip that waves. */
   shift?(q: number, a: number, k: number): number;
   /** For stems born from a skin: rings of the fillet (default 3), its width and height in radii of the neck, and the share of the stem over which the host's colour fades. */
-  foot?: { rings?: number; flare?: number; rise?: number; blend?: number };
+  foot?: Foot;
 }): Part {
   const B = stems.some((s) => s.on) ? o.foot?.rings ?? 3 : 0, flare = o.foot?.flare ?? 0.9, rise = o.foot?.rise ?? 1.3, blend = o.foot?.blend ?? 0.3, sockets = stems.map((s) => s.on && socket(s.on));
-  const m = o.rows + 3 + B, neck = B + 1, R = stems.length * m - 1, dome = o.tip ?? 0.7, F: number[] = [], Q: number[] = [], run: number[] = [], share: number[] = [], [ox, oy] = o.oval ?? [1, 1], balls: number[] = [], z = [0, 0];
+  const m = o.rows + 3 + B, neck = B + 1, R = stems.length * m - 1, dome = o.tip ?? 0.7, F: number[] = [], Q: number[] = [], T: number[] = [], run: number[] = [], share: number[] = [], [ox, oy] = o.oval ?? [1, 1], balls: number[] = [], z = [0, 0];
   const p = new Vector3(), t = new Vector3(), y = new Vector3();
   const seat = o.spread || o.profile || o.rows < 4 ? undefined : rings(o.rows, (q) => o.r(q, 0));
   const place = (j: number) => { const q = clamp01((j - 1) / o.rows); return o.profile ? q : o.spread ? o.spread(q) : seat ? seat[Math.round(q * o.rows)] : q; };
@@ -358,9 +406,10 @@ export function thicket(stems: Stem[], o: {
     const x = s.dorsal ? s.dorsal.clone() : basis(root ? root.n : t.subVectors(via, s.from).normalize())[0].clone();
     for (let i = 0; i < m; i++) {
       const j = Math.max(i - B, 0), q = place(j), w = 1 - q, foot = i <= B;
-      if (root) { let l = q; if (o.profile) { o.profile(q, k, z); l = z[0]; } along(s, i === 0 ? 0 : q0 + (1 - q0) * l, p, t); if (i === 0) p.addScaledVector(root.n, -0.2 * s.r * girth(0)); }
+      if (root) { let l = q; if (o.profile) { o.profile(q, k, z); l = z[0]; } T.push(i === 0 ? 0 : q0 + (1 - q0) * l); along(s, i === 0 ? 0 : q0 + (1 - q0) * l, p, t); if (i === 0) p.addScaledVector(root.n, -0.2 * s.r * girth(0)); }
       else {
         let l = q, v = w; if (o.profile) { o.profile(q, k, z); l = z[0]; v = 1 - l; }
+        T.push(l);
         p.copy(s.from).multiplyScalar(v * v).addScaledVector(via, 2 * l * v).addScaledVector(s.to, l * l);
         t.subVectors(via, s.from).multiplyScalar(v).addScaledVector(s.to, l).addScaledVector(via, -l).normalize();
         s.path?.(l, p, t);
@@ -390,7 +439,7 @@ export function thicket(stems: Stem[], o: {
     const i = k * m + neck, f = i * 10;
     ring(i, k, a, L); K[0] = F[f]; K[1] = F[f + 1]; K[2] = F[f + 2];
     // No root is a circle drawn with a compass.
-    return rib(sockets[k]!, L, K, F[f + 9] * flare * (1 + 0.2 * Math.sin(2 * a + k * 1.7) + 0.12 * Math.sin(3 * a + k)));
+    return rib(sockets[k]!, L, K, F[f + 9] * flare * (1 + 0.2 * Math.sin(2 * a + k * 1.7) + 0.12 * Math.sin(3 * a + k)), o.foot?.sink);
   }, () => part.sides);
   const part: Part = skinPart({
     rows: R, sides: o.sides, balls, g: stems[0]?.g === undefined ? undefined : (u) => stems[Math.floor(row(u) / m)].g!,
@@ -400,7 +449,9 @@ export function thicket(stems: Stem[], o: {
     },
     core: (u, a, out) => {
       const i = row(u), f = i * 10, k = Math.floor(i / m), j = i % m;
+      const h = sockets[k]?.haul, w = stems[k].haul;
       out[0] = F[f]; out[1] = F[f + 1]; out[2] = F[f + 2];
+      if (h) { out[0] += h[0]; out[1] += h[1]; out[2] += h[2]; } else if (w) { out[0] += w.x; out[1] += w.y; out[2] += w.z; }
       // The fillet draws towards the middle of the host, as the skin it lies on does.
       if (j > 0 && j <= B && sockets[k]) { const there = foot(k, a).core, s = (j - 1) / B; out[0] = lerp(there.cx, out[0], s); out[1] = lerp(there.cy, out[1], s); out[2] = lerp(there.cz, out[2], s); }
     },
@@ -415,9 +466,26 @@ export function thicket(stems: Stem[], o: {
       }
     },
   });
+  // Strokes run along a body by the place `g` of each point: the foot lies at that of the skin under it.
+  const own = part.site!;
+  if (B && part.ownG) part.site = (u, a, s) => {
+    own(u, a, s);
+    const i = row(u), k = Math.floor(i / m), j = i % m;
+    if (j > 0 && j <= B && sockets[k]?.placed) s.g = lerp(foot(k, a).core.g, s.g, (j - 1) / B);
+  };
   RUNS.add(part);
   part.run = m; part.born = B > 0;
+  /** The rings before and after a place on stem `k`, and the share of the second. */
+  const between = (k: number, q: number): [number, number, number] => {
+    let i = k * m + (sockets[k] ? 0 : neck); const last = k * m + m - 2; let next = sockets[k] ? k * m + neck : i + 1;
+    while (next < last && T[next] < q) { i = next; next++; }
+    return [i, next, clamp01((q - T[i]) / Math.max(T[next] - T[i], 1e-6))];
+  };
+  part.line = (k, q, out) => { const [i, j, w] = between(k, q); return out.set(lerp(F[i * 10], F[j * 10], w), lerp(F[i * 10 + 1], F[j * 10 + 1], w), lerp(F[i * 10 + 2], F[j * 10 + 2], w)); };
+  part.far = (k, q) => { const [i, j, w] = between(k, q); return lerp(run[i], run[j], w); };
+  part.along = (k, q) => { let j = 1; while (j <= o.rows && place(j) < q) j++; return (k * m + B + j) / R; };
   part.hold = (u, out) => { const i = row(u), s = stems[Math.floor(i / m)].from; out[0] = s.x; out[1] = s.y; out[2] = s.z; out[3] = run[i]; out[4] = Math.floor(i / m); };
+  if (B) part.root = (u) => { const i = row(u), on = stems[Math.floor(i / m)].on; return on && { on, w: 1 - clamp01(((i % m) - 1) / B) }; };
   return part;
 }
 
@@ -469,13 +537,14 @@ export function grafted(part: Part, on: Place, o: { rings?: number; flare?: numb
   for (let j = 0; j < 8; j++) { at!(from, (j / 8) * TAU, L); site!(from, 0, s0); neck += Math.hypot(L[0] - s0.cx, L[1] - s0.cy, L[2] - s0.cz) / 8; }
   const foot = ribs((_k, a) => { at!(from, a, L); site!(from, a, s0); K[0] = s0.cx; K[1] = s0.cy; K[2] = s0.cz; return rib(root, L, K, neck * (o.flare ?? 0.9) * (1 + 0.14 * Math.sin(2 * a + 1))); }, () => part.sides);
   const share = (u: number) => 1 - ease(0, c + blend, u < c ? c * (u / c) ** 2 : u);
-  part.rows = rows + B;
+  part.rows = rows + B; part.grown = (q) => c + (1 - c) * clamp01((q - from) / (1 - from)); part.was = (u) => (u < c ? 0 : own(u)); part.root = (u) => ({ on, w: 1 - clamp01(u / c) });
   part.rowU = (i, R) => (i < B ? (c * i) / B : c + (1 - c) * (((rowU ? rowU(i - B, R - B) : (i - B) / (R - B)))));
   part.at = (u, a, out) => { if (u < c) onRib(foot(0, a), u / c, out); else at!(own(u), a, out); };
   part.site = (u, a, s) => {
     site!(own(u), a, s);
+    s.cx += root.haul[0]; s.cy += root.haul[1]; s.cz += root.haul[2];
     const k = share(u); if (k < 0.002) return;
-    if (u < c) { const there = foot(0, a).core, w = 1 - u / c; s.cx = lerp(s.cx, there.cx, w); s.cy = lerp(s.cy, there.cy, w); s.cz = lerp(s.cz, there.cz, w); }
+    if (u < c) { const there = foot(0, a).core, w = 1 - u / c; s.cx = lerp(s.cx, there.cx, w); s.cy = lerp(s.cy, there.cy, w); s.cz = lerp(s.cz, there.cz, w); if (part.ownG && root.placed) s.g = lerp(s.g, there.g, w); }
     s.r = lerp(s.r, root.thick, k);
   };
   part.sample = (u, a, s) => { sample(own(u), a, s); part.at!(u, a, L); s.px = L[0]; s.py = L[1]; s.pz = L[2]; return s; };
@@ -483,8 +552,31 @@ export function grafted(part: Part, on: Place, o: { rings?: number; flare?: numb
   return part;
 }
 
+/**
+ * A limb drawn from inside a body, born where its line comes out of the skin. One that never leaves it (a crest that
+ * lies along a back) stays as it was drawn.
+ */
+export function sprung<S extends Sweep>(part: S, host: Part, o: { rings?: number; flare?: number; blend?: number; most?: number } = {}): S {
+  const q = [0, 0, 0], reach = (u: number, a: number, c: Vector3) => { part.at!(u, a, q); return Math.hypot(q[0] - c.x, q[1] - c.y, q[2] - c.z); };
+  const girth = (u: number) => { const c = part.frame(u).point; let r = 0; for (let j = 0; j < 4; j++) r += reach(u, (j * TAU) / 4 + 0.4, c) / 4; return r; };
+  for (let u = 0; u <= (o.most ?? 0.45); u += 0.02) {
+    const { point } = part.frame(u), on = nearest(host, point), s = spot(host, on.u, on.a), r = reach(u, 0, point);
+    if (point.sub(s.p).dot(s.n) <= 0.6 * r) continue;
+    // A limb closes in a round tip at both ends. Its neck is where it has its full girth: on the tip it would stand on a needle.
+    let from = u; while (from < 0.5 && girth(from + 0.02) > girth(from) * 1.05) from += 0.02;
+    grafted(part, on, { rings: o.rings ?? 3, flare: o.flare ?? 0.6, blend: o.blend, from }); break;
+  }
+  return part;
+}
+
+/** The line of a limb as it is drawn, from ring to ring: where it bends hard, what stands on the true curve stands beside it. */
+export function drawnLine(part: Sweep): (u: number, out: Vector3) => Vector3 {
+  const at = Array.from({ length: part.rows + 1 }, (_v, i) => { const w = part.rowU ? part.rowU(i, part.rows) : i / part.rows, u = part.was?.(w) ?? w; return { u, p: part.frame(u).point.clone() }; });
+  return (u, out) => { let i = 1; while (i < at.length - 1 && at[i].u < u) i++; const a = at[i - 1], b = at[i]; return out.lerpVectors(a.p, b.p, clamp01((u - a.u) / Math.max(b.u - a.u, 1e-6))); };
+}
 /** Fewer rows and sides for animals that stand small in the picture. What is round enough to show corners (a bead has 8 sides or more) keeps 8. */
 export function coarse(parts: Part[], k: number): void {
+  cuts++;
   for (const p of parts) { if (!RUNS.has(p)) p.rows = Math.max(Math.round(p.rows * k), Math.min(p.rows, 8)); p.sides = Math.max(Math.round(p.sides * k), Math.min(p.sides, RUNS.has(p) ? (p.sides > 7 ? 8 : 4) : 7)); }
 }
 
@@ -541,20 +633,20 @@ export function dyed(dyes: Dye[], pick: number, near: [number, number], keep = 0
 // ---------------------------------------------------------------------------------------
 // Rooted animals
 
-export interface Seat { p: Vector3; n: Vector3; r: number; phase?: number }
+export interface Seat { p: Vector3; n: Vector3; r: number; phase?: number; /** The skin it is born from. */ on?: Place }
 
 /**
  * Open polyps or cups, one a seat: a stalk, a flare of `lobes` tentacles, a mouth. `lift` is the
  * height of the flare over its width. All in one part.
  */
-export function blooms(seats: Seat[], o: { lobes?: number; sides?: number; lift?: number; deep?: number; cut?: number; curl?: number; sway?: number; fold?: Vector3; paint(row: number, a: number, k: number, p: Paint): void; move?(k: number, p: Paint): void }): Part {
+export function blooms(seats: Seat[], o: { /** Rings of the fillet of a polyp that has a skin to be born from. */ fillet?: number; lobes?: number; sides?: number; lift?: number; deep?: number; cut?: number; curl?: number; sway?: number; fold?: Vector3; paint(row: number, a: number, k: number, p: Paint): void; move?(k: number, p: Paint): void }): Part {
   const lift = o.lift ?? 1, lobes = o.lobes ?? 8, cut = o.cut ?? 0.55, curl = o.curl ?? 0;
   // Rows: foot, neck, cup, rim, petals, back in over the lip to the mouth.
   const R = [0.34, 0.26, 0.5, 1, 0.92, 0.4, 0.14], H = [-0.15, 0.45, 0.72, 0.98 + curl, 1.03 + curl, 0.86, 0.86 - (o.deep ?? 0.25)];
-  const stems = seats.map((s): Stem => ({ from: s.p, to: s.p.clone().addScaledVector(s.n, s.r * lift), r: s.r, phase: s.phase }));
+  const stems = seats.map((s): Stem => ({ on: s.on, from: s.p, to: s.p.clone().addScaledVector(s.n, s.r * lift), r: s.r, phase: s.phase }));
   const m = R.length - 1, rowOf = (q: number) => { let b = 0; for (let i = 1; i <= m; i++) if (Math.abs(clamp01(H[i]) + i * 1e-4 - q) < Math.abs(clamp01(H[b]) + b * 1e-4 - q)) b = i; return b; };
   return thicket(stems, {
-    rows: m, sides: Math.max(o.sides ?? lobes * 2, cut ? 0 : 12), sway: o.sway ?? 0, tip: 0, spread: (q) => { const i = Math.round(q * m); return clamp01(H[i]) + i * 1e-4; },
+    rows: m, sides: Math.max(o.sides ?? lobes * 2, cut ? 0 : 12), sway: o.sway ?? 0, tip: 0, foot: { rings: o.fillet ?? 2, flare: 0.9, rise: 0.8, blend: 0.3 }, spread: (q) => { const i = Math.round(q * m); return clamp01(H[i]) + i * 1e-4; },
     r: (q) => R[rowOf(q)], form: (q, a, k) => { const i = rowOf(q); return i === 3 || i === 4 ? 1 - cut * (0.5 - 0.5 * Math.cos(lobes * a + k)) : 1; },
     paint: (q, a, k, p) => { o.move?.(k, p); o.paint(rowOf(q), a, k, p); },
   });
@@ -596,12 +688,21 @@ export function housed(parts: Part[]): void {
 }
 
 /** Long threads with waves that travel down them: tentacles that trail in the water. */
-export function trails(stems: Stem[], o: { foot?: { rings?: number; flare?: number; rise?: number; blend?: number }; tip?: number; rows?: number; sides?: number; oval?: [number, number]; waves?: number; swing?: number; r?(q: number, k: number): number; paint(q: number, a: number, k: number, p: Paint): void }): Part {
+export function trails(stems: Stem[], o: { foot?: Foot; tip?: number; rows?: number; sides?: number; oval?: [number, number]; waves?: number; swing?: number; r?(q: number, k: number): number; paint(q: number, a: number, k: number, p: Paint): void }): Part {
   const side = stems.map((s, k) => { const [x, y] = basis(new Vector3().subVectors(s.to, s.from).normalize()); return x.clone().multiplyScalar(Math.cos(k * 2.4)).addScaledVector(y, Math.sin(k * 2.4)).multiplyScalar((o.swing ?? 0.05) * s.from.distanceTo(s.to)); });
   return thicket(stems, {
     foot: o.foot, tip: o.tip, rows: o.rows ?? 22, sides: o.sides ?? 5, oval: o.oval, r: o.r ?? ((q) => 1.15 - 0.85 * q),
     paint: (q, a, k, p) => { const w = q ** 0.8; p.fx = side[k].x * w; p.fy = side[k].y * w; p.fz = side[k].z * w; p.phase = (stems[k].phase ?? k * 1.7) - q * (o.waves ?? 1.3) * TAU; o.paint(q, a, k, p); },
   });
+}
+
+/** What lies in a skin and not on it (the spicules of a soft coral): it goes where the flesh round it goes. */
+export function inlaid(part: Part, beds: Place[]): Part {
+  const { site, sample } = part, m = part.run!, mid = beds.map((b) => { const s = newSample(); b.host.site!(b.u, b.a, s); return s; });
+  const lay = (u: number, s: SurfaceSample) => { const c = mid[Math.floor(Math.round(u * part.rows) / m)]; s.cx = c.cx; s.cy = c.cy; s.cz = c.cz; s.r = c.r; return s; };
+  part.site = (u, a, s) => { site!(u, a, s); lay(u, s); };
+  part.sample = (u, a, s) => lay(u, sample(u, a, s));
+  return part;
 }
 
 /** A frilled band: two wings that ripple more towards their edges (an oral arm, a curtain of gonads). */

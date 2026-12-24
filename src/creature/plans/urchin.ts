@@ -3,7 +3,7 @@ import type { Genome } from '../../genome/genome';
 import { unitAt } from '../../genome/hash';
 import { Body, type Paint, type Part } from '../parts';
 import type { TissueSpec } from '../tissue';
-import { BARE, bare, bump, clamp01, dyed, ease, lerp, spot, thicket, turned, type Dye, type Stem } from './kit';
+import { BARE, bare, bump, clamp01, dyed, ease, inlaid, lerp, nearest, spot, thicket, turned, type Dye, type Stem } from './kit';
 import { TAU, V } from './shared';
 import type { Plan } from './types';
 
@@ -95,9 +95,9 @@ function feet(m: Make, test: Part, n: number, long: number) {
   for (let i = 0; i < n; i++) {
     const s = spot(test, 0.18 + 0.68 * m.U(300, i), ((i % 5) / 5) * TAU + (m.U(301, i) - 0.5) * 0.14), l = long * (0.55 + 0.7 * m.U(302, i));
     const bend = V(m.U(303, i) - 0.5, m.U(304, i) - 0.65, m.U(305, i) - 0.5).multiplyScalar(l * 0.7);
-    stems.push({ from: s.p.clone().addScaledVector(s.n, -0.02), via: s.p.clone().addScaledVector(s.n, l * 0.6), to: s.p.clone().addScaledVector(s.n, l).add(bend), r: 0.011, phase: i });
+    stems.push({ on: s.on, from: s.p.clone().addScaledVector(s.n, -0.02), via: s.p.clone().addScaledVector(s.n, l * 0.6), to: s.p.clone().addScaledVector(s.n, l).add(bend), r: 0.011, phase: i });
   }
-  m.parts.push(thicket(stems, { rows: 7, sides: 6, sway: 0.16, tip: 0.15, r: (q) => 1.1 - 0.45 * q + 1.5 * ease(0.9, 0.97, q), paint: (q, _a, _k, p) => { p.pale = 0.5 * (1 - q); p.tip = 0.8 * ease(0.85, 0.95, q); p.thin = 0.5; } }));
+  m.parts.push(thicket(stems, { rows: 7, sides: 6, sway: 0.16, tip: 0.15, foot: { rings: 2 }, r: (q) => 1.1 - 0.45 * q + 1.5 * ease(0.9, 0.97, q), paint: (q, _a, _k, p) => { p.pale = 0.5 * (1 - q); p.tip = 0.8 * ease(0.85, 0.95, q); p.thin = 0.5; } }));
 }
 
 type Made = Omit<TissueSpec, 'dye'>;
@@ -111,13 +111,13 @@ function pencil(m: Make): Made {
   S.forEach((s, i) => {
     const q = spot(test, s.u, s.a), mid = Math.sin(Math.PI * clamp01(s.u * 0.95)) ** 0.8, l = long * (0.35 + 0.8 * mid) * (0.85 + 0.3 * U(20, i)), lean = V(U(21, i) - 0.5, U(22, i) - 0.5, U(23, i) - 0.5).multiplyScalar(0.35);
     const d = q.n.clone().add(lean).normalize();
-    stems.push({ from: q.p.clone().addScaledVector(q.n, -0.01), to: q.p.clone().addScaledVector(d, l), r: fat * (0.6 + 0.5 * mid), phase: i * 1.9 });
-    for (let k = 0; k < 7; k++) { const b = (k / 7) * TAU, o = q.t.clone().multiplyScalar(Math.cos(b)).addScaledVector(q.a, Math.sin(b)), f = q.p.clone().addScaledVector(o, fat * 1.75); guards.push({ from: f.clone().addScaledVector(q.n, -0.02), via: f.clone().addScaledVector(q.n, 0.05), to: f.clone().addScaledVector(q.n, 0.13).addScaledVector(o, k % 2 ? -0.02 : 0.05), r: 0.024, dorsal: o }); }
+    stems.push({ on: q.on, from: q.p.clone().addScaledVector(q.n, -0.01), to: q.p.clone().addScaledVector(d, l), r: fat * (0.6 + 0.5 * mid), phase: i * 1.9 });
+    for (let k = 0; k < 7; k++) { const b = (k / 7) * TAU, o = q.t.clone().multiplyScalar(Math.cos(b)).addScaledVector(q.a, Math.sin(b)), f = q.p.clone().addScaledVector(o, fat * 1.75); guards.push({ on: nearest(test, f), from: f.clone().addScaledVector(q.n, -0.02), via: f.clone().addScaledVector(q.n, 0.05), to: f.clone().addScaledVector(q.n, 0.13).addScaledVector(o, k % 2 ? -0.02 : 0.05).addScaledVector(q.n, 0.03 * U(26 + k, i)), r: 0.024 * (0.85 + 0.3 * U(33 + k, i)), dorsal: o }); }
   });
   const bands = 3 + Math.floor(U(3) * 5), ridges = kind === 0 ? 3 : 9;
-  parts.push(thicket(guards, { rows: 2, sides: 6, oval: [0.4, 1], r: (q) => 1.1 - 0.8 * q * q, paint: (q, _a, k, p) => { p.shell = 1; p.pale = 0.65 * q; p.mark = k % 2 ? 0.5 : 0.2; } }));
+  parts.push(thicket(guards, { rows: 2, sides: 6, foot: { rings: 1, flare: 0.4, rise: 0.4, blend: 0.2 }, oval: [0.4, 1], r: (q) => 1.1 - 0.8 * q * q, paint: (q, _a, k, p) => { p.shell = 1; p.pale = 0.65 * q; p.mark = k % 2 ? 0.5 : 0.2; } }));
   parts.push(thicket(stems, {
-    rows: 20, sides: 14, solid: true, sway: 0.035, tip: kind === 2 ? 0.15 : 0.7,
+    rows: 20, sides: 14, solid: true, sway: 0.035, foot: { rings: 3, flare: 1.1, rise: 0.75, blend: 0.05 }, tip: kind === 2 ? 0.15 : 0.7,
     r: (q) => {
       // The ball joint, the milled ring, the neck; then a shaft of one of four fashions.
       const foot = 0.75 * bump(q - 0.03, 0.03) + 0.55, on = ease(0.05, 0.16, q);
@@ -148,11 +148,11 @@ function needle(m: Make): Made {
   spiralSeats(430, 0.12, 0.88).forEach((s, i) => {
     if (five(s.a) < 0.12) return;
     const q = spot(test, s.u, s.a), l = long * (0.5 + 0.65 * Math.sin(Math.PI * s.u)) * (0.6 + 0.55 * U(20, i)), d = q.n.clone().addScaledVector(m.axis, 0.25).add(V(U(21, i) - 0.5, U(22, i) - 0.5, U(23, i) - 0.5).multiplyScalar(0.4)).normalize();
-    stems.push({ from: q.p.clone(), to: q.p.clone().addScaledVector(d, l), r: 0.0135, phase: s.a * 2 + s.u * 5 });
+    stems.push({ on: q.on, from: q.p.clone(), to: q.p.clone().addScaledVector(d, l), r: 0.0135, phase: s.a * 2 + s.u * 5 });
   });
-  spiralSeats(340, 0.2, 0.85).forEach((s, i) => { const q = spot(test, s.u, s.a), l = 0.3 * (0.6 + 0.6 * U(24, i)); fine.push({ from: q.p.clone(), to: q.p.clone().addScaledVector(q.n, l), r: 0.008, phase: i }); });
-  parts.push(thicket(stems, { rows: 9, sides: 5, sway: 0.07, r: (q) => 1.25 * (1 - 0.86 * q) + 0.8 * bump(q, 0.03), paint: (q, _a, i, p) => { const w = young || i % 7 === 0 ? ease(-0.1, 0.1, Math.sin(q * TAU * bands)) : 0; p.shell = 1; p.pale = 0.85 * w * (1 - 0.4 * q); p.deep = 0.45 * (1 - w) * (1 - q); p.mark = 0.35 * (1 - w); p.thin = 0.5 * q; } }));
-  parts.push(thicket(fine, { rows: 3, sides: 4, sway: 0.12, r: (q) => 1.2 - q, paint: (q, _a, _k, p) => { p.shell = 1; p.mark = 0.5; p.tip = 0.3 * q; } }));
+  spiralSeats(340, 0.2, 0.85).forEach((s, i) => { const q = spot(test, s.u, s.a), l = 0.3 * (0.6 + 0.6 * U(24, i)); fine.push({ on: q.on, from: q.p.clone(), to: q.p.clone().addScaledVector(q.n, l), r: 0.008, phase: i }); });
+  parts.push(thicket(stems, { rows: 9, sides: 5, sway: 0.07, foot: { rings: 1, flare: 1, rise: 1.4, blend: 0.05 }, r: (q) => 1.25 * (1 - 0.86 * q) + 0.8 * bump(q, 0.03), paint: (q, _a, i, p) => { const w = young || i % 7 === 0 ? ease(-0.1, 0.1, Math.sin(q * TAU * bands)) : 0; p.shell = 1; p.pale = 0.85 * w * (1 - 0.4 * q); p.deep = 0.45 * (1 - w) * (1 - q); p.mark = 0.35 * (1 - w); p.thin = 0.5 * q; } }));
+  parts.push(thicket(fine, { rows: 3, sides: 4, sway: 0.12, foot: { rings: 1, rise: 1.4, blend: 0.1 }, r: (q) => 1.2 - q, paint: (q, _a, _k, p) => { p.shell = 1; p.mark = 0.5; p.tip = 0.3 * q; } }));
   return { soft: 'leather', hard: 'carapace', scale: 0.3, hardScale: 0.3, print: 0, stain: 0.35, nacre: 0.5, rate: 1.5 };
 }
 
@@ -180,11 +180,11 @@ function dollar(m: Make): Made {
   for (let i = 0; i < 1250; i++) {
     const rr = Math.sqrt((i + 0.5) / 1250), a = i * 2.399963, e = petal(rr, a); if (e.in || e.edge > 0.5) continue;
     const u = 1 - 0.52 * (Math.asin(Math.min(rr ** (1 / 0.8), 1)) / (Math.PI / 2)), q = spot(test, Math.max(u, 0.483), a % TAU), l = 0.05 + 0.03 * U(20, i);
-    stems.push({ from: q.p, to: q.p.clone().addScaledVector(q.n, l).addScaledVector(q.t, -l * 0.55), r: 0.011, phase: rr * 14 + 3 * Math.cos(a) });
+    stems.push({ on: q.on, from: q.p, to: q.p.clone().addScaledVector(q.n, l).addScaledVector(q.t, -l * 0.55), r: 0.011, phase: rr * 14 + 3 * Math.cos(a) });
   }
-  for (let i = 0; i < 420; i++) { const a = (i / 420) * TAU, q = spot(test, 0.485, a), d = q.p.clone().normalize(), l = 0.085 + 0.05 * U(21, i); fringe.push({ from: q.p.clone().addScaledVector(d, -0.02), to: q.p.clone().addScaledVector(d, l).addScaledVector(m.axis, (U(22, i) - 0.5) * 0.05), r: 0.011, phase: a * 9 }); }
-  parts.push(thicket(stems, { rows: 2, sides: 4, sway: 0.4, r: (q) => 0.8 + 0.5 * Math.sin(q * 3), paint: (q, _a, _k, p) => { p.shell = 1; p.tip = 0.6 * q; p.pale = 0.3 * q; p.hollow = 0.6 * (1 - q); } }));
-  parts.push(thicket(fringe, { rows: 3, sides: 5, sway: 0.25, r: (q) => 1.1 - 0.75 * q, paint: (q, _a, _k, p) => { p.shell = 1; p.pale = 0.5 * q; p.tip = 0.5 * q; } }));
+  for (let i = 0; i < 420; i++) { const a = (i / 420) * TAU, q = spot(test, 0.485, a), d = q.p.clone().normalize(), l = 0.085 + 0.05 * U(21, i); fringe.push({ on: q.on, from: q.p.clone().addScaledVector(d, -0.02), to: q.p.clone().addScaledVector(d, l).addScaledVector(m.axis, (U(22, i) - 0.5) * 0.05), r: 0.011, phase: a * 9 }); }
+  parts.push(thicket(stems, { rows: 2, sides: 4, sway: 0.4, foot: { rings: 1, flare: 0.6, rise: 0.8, blend: 0.2 }, r: (q) => 0.8 + 0.5 * Math.sin(q * 3), paint: (q, _a, _k, p) => { p.shell = 1; p.tip = 0.6 * q; p.pale = 0.3 * q; p.hollow = 0.6 * (1 - q); } }));
+  parts.push(thicket(fringe, { rows: 3, sides: 5, sway: 0.25, foot: { rings: 1, flare: 0.6, rise: 0.8, blend: 0.2 }, r: (q) => 1.1 - 0.75 * q, paint: (q, _a, _k, p) => { p.shell = 1; p.pale = 0.5 * q; p.tip = 0.5 * q; } }));
   return { soft: 'mantle', hard: 'stereom', scale: 0.35, hardScale: 0.4, print: 0.15, stain: 0.5, relief: 0.9, rate: 2.2 };
 }
 
@@ -203,11 +203,11 @@ function heart(m: Make): Made {
   spiralSeats(1350, 0.05, 0.95).forEach((s, i) => {
     const q = spot(test, s.u, s.a); if (petal(s.u, s.a) > 0.35) return;
     const flow = back.clone().addScaledVector(m.axis, 0.25 * Math.sin(3 * q.p.x + 2 * q.p.z)).addScaledVector(q.n, -back.dot(q.n)).normalize(), l = 0.17 * (0.7 + 0.6 * U(20, i)) * (0.8 + 0.5 * bump(s.u - 0.35, 0.2));
-    fur.push({ from: q.p, via: q.p.clone().addScaledVector(q.n, l * 0.45), to: q.p.clone().addScaledVector(q.n, l * 0.42).addScaledVector(flow, l), r: 0.0115, phase: q.p.x * 6 + q.p.z * 2 });
+    fur.push({ on: q.on, from: q.p, via: q.p.clone().addScaledVector(q.n, l * 0.45), to: q.p.clone().addScaledVector(q.n, l * 0.42).addScaledVector(flow, l), r: 0.0115, phase: q.p.x * 6 + q.p.z * 2 });
   });
-  if (spear) spiralSeats(150, 0.5, 0.9).forEach((s, i) => { const q = spot(test, s.u, s.a); if (petal(s.u, s.a) > 0.2 || five(s.a) < 0.3) return; const l = 0.6 * (0.6 + 0.6 * U(21, i)) * (0.6 + 0.6 * P.reach); long.push({ from: q.p, via: q.p.clone().addScaledVector(q.n, l * 0.45), to: q.p.clone().addScaledVector(q.n, l * 0.5).addScaledVector(back, l * 0.9), r: 0.014, phase: i }); });
-  parts.push(thicket(fur, { rows: 4, sides: 4, sway: 0.16, r: (q) => 1.15 - 0.85 * q, paint: (q, _a, k, p) => { p.shell = 1; p.hollow = 0.6 * (1 - q); p.pale = 0.5 * q * (0.6 + 0.4 * Math.sin(k)); p.tip = 0.45 * q; p.mark = 0.35 * (1 - q); } }));
-  if (long.length) parts.push(thicket(long, { rows: 10, sides: 5, sway: 0.1, r: (q) => 1.2 - q, paint: (q, _a, _k, p) => { p.shell = 1; p.pale = 0.7 * ease(-0.2, 0.2, Math.sin(q * 30)); p.mark = 0.6 * (1 - p.pale); } }));
+  if (spear) spiralSeats(150, 0.5, 0.9).forEach((s, i) => { const q = spot(test, s.u, s.a); if (petal(s.u, s.a) > 0.2 || five(s.a) < 0.3) return; const l = 0.6 * (0.6 + 0.6 * U(21, i)) * (0.6 + 0.6 * P.reach); long.push({ on: q.on, from: q.p, via: q.p.clone().addScaledVector(q.n, l * 0.45), to: q.p.clone().addScaledVector(q.n, l * 0.5).addScaledVector(back, l * 0.9), r: 0.014, phase: i }); });
+  parts.push(thicket(fur, { rows: 4, sides: 4, sway: 0.16, foot: { rings: 1, flare: 0.7, rise: 1, blend: 0.15 }, r: (q) => 1.15 - 0.85 * q, paint: (q, _a, k, p) => { p.shell = 1; p.hollow = 0.6 * (1 - q); p.pale = 0.5 * q * (0.6 + 0.4 * Math.sin(k)); p.tip = 0.45 * q; p.mark = 0.35 * (1 - q); } }));
+  if (long.length) parts.push(thicket(long, { rows: 10, sides: 5, sway: 0.1, foot: { rings: 2, flare: 0.8, rise: 1.2, blend: 0.08 }, r: (q) => 1.2 - q, paint: (q, _a, _k, p) => { p.shell = 1; p.pale = 0.7 * ease(-0.2, 0.2, Math.sin(q * 30)); p.mark = 0.6 * (1 - p.pale); } }));
   return { soft: 'mantle', hard: 'stereom', scale: 0.35, hardScale: 0.35, print: 0.1, stain: 0.35, relief: 0.8, rate: 1.3 };
 }
 
@@ -217,16 +217,16 @@ function shingle(m: Make): Made {
   const test = shell(m, { R, H, low: 0.12, plates: 9, rows: 40, sides: 60, paint: (_u, _a, _s, p) => { p.deep = 0.8; } });
   parts.push(test);
   const tiles: Stem[] = [], n = 230 + Math.round(190 * P.count), step = Math.sqrt((2 * Math.PI * R * R * 1.15) / n);
-  spiralSeats(n, 0.56, 0.995).forEach((s, i) => { const q = spot(test, s.u, s.a), h = 0.05 + 0.025 * U(20, i); tiles.push({ from: q.p.clone().addScaledVector(q.n, -0.02), to: q.p.clone().addScaledVector(q.n, h), r: step * 0.56, dorsal: q.a, phase: i }); });
+  spiralSeats(n, 0.56, 0.995).forEach((s, i) => { const q = spot(test, s.u, s.a), h = 0.05 + 0.025 * U(20, i); tiles.push({ on: q.on, from: q.p.clone().addScaledVector(q.n, -0.02), to: q.p.clone().addScaledVector(q.n, h), r: step * 0.56, dorsal: q.a, phase: i }); });
   parts.push(thicket(tiles, {
-    rows: 5, sides: 12, sway: 0, tip: 0.1, spread: (q) => 1 - (1 - q) ** 1.6,
+    rows: 5, sides: 12, sway: 0, tip: 0.1, foot: { rings: 1, flare: 0.1, rise: 0.2, blend: 0.3 }, spread: (q) => 1 - (1 - q) ** 1.6,
     r: (q) => q < 0.3 ? 0.55 + 0.4 * ease(0, 0.3, q) : q < 0.86 ? 0.98 + 0.03 * Math.sin(q * 5) : lerp(0.92, 0.35, (q - 0.86) / 0.14),
     form: (_q, a, k) => 1 + 0.06 * Math.cos(6 * a + k) + 0.03 * Math.cos(5 * a + k * 1.7), paint: (q, _a, k, p) => { const tone = U(30, k); p.shell = 1; p.hollow = 0.9 * (1 - ease(0.15, 0.6, q)); p.mark = 0.75 * ease(0.55, 1, tone); p.pale = 0.5 * bump(q - 0.88, 0.06) + 0.3 * (tone < 0.25 ? 1 : 0); p.tip = 0.35 * ease(0.9, 1, q) * tone; },
   }));
   const skirt = (count: number, u: number, l: number, drop: number, w: number, id: number) => {
     const stems: Stem[] = [];
-    for (let i = 0; i < count; i++) { const a = ((i + 0.5 * id) / count) * TAU, q = spot(test, u, a), out = q.p.clone().addScaledVector(m.axis, -q.p.dot(m.axis)).normalize(), L = l * (0.88 + 0.24 * U(40 + id, i)); stems.push({ from: q.p.clone().addScaledVector(out, -0.03), via: q.p.clone().addScaledVector(out, L * 0.6).addScaledVector(m.axis, -drop * 0.2), to: q.p.clone().addScaledVector(out, L).addScaledVector(m.axis, -drop), r: w, dorsal: m.axis, phase: a * 3 }); }
-    parts.push(thicket(stems, { rows: 7, sides: 10, oval: [0.32, 1], sway: 0.03, solid: true, r: (q) => 0.5 + 0.55 * ease(0, 0.6, q) - 0.45 * ease(0.86, 1, q), paint: (q, a, _k, p) => { p.shell = 1; p.mark = 0.6 * (1 - ease(0.2, 0.7, q)); p.pale = 0.55 * bump(q - 0.9, 0.09); p.tip = 0.5 * ease(0.5, 0.85, q); p.hollow = 0.35 * bump(q, 0.15) + 0.2 * Math.abs(Math.sin(a)); } }));
+    for (let i = 0; i < count; i++) { const a = ((i + 0.5 * id) / count) * TAU, q = spot(test, u, a), out = q.p.clone().addScaledVector(m.axis, -q.p.dot(m.axis)).normalize(), L = l * (0.88 + 0.24 * U(40 + id, i)); stems.push({ on: q.on, from: q.p.clone().addScaledVector(out, -0.03), via: q.p.clone().addScaledVector(out, L * 0.6).addScaledVector(m.axis, -drop * 0.2), to: q.p.clone().addScaledVector(out, L).addScaledVector(m.axis, -drop), r: w, dorsal: m.axis, phase: a * 3 }); }
+    parts.push(thicket(stems, { rows: 7, sides: 10, oval: [0.32, 1], sway: 0.03, solid: true, foot: { rings: 2, flare: 0.35, rise: 0.4, blend: 0.15 }, r: (q) => 0.5 + 0.55 * ease(0, 0.6, q) - 0.45 * ease(0.86, 1, q), paint: (q, a, _k, p) => { p.shell = 1; p.mark = 0.6 * (1 - ease(0.2, 0.7, q)); p.pale = 0.55 * bump(q - 0.9, 0.09); p.tip = 0.5 * ease(0.5, 0.85, q); p.hollow = 0.35 * bump(q, 0.15) + 0.2 * Math.abs(Math.sin(a)); } }));
   };
   const c = 38 + Math.round(18 * U(4)), w = ((TAU * R * 1.12) / c) * 0.5, l = 0.3 + 0.3 * P.reach;
   skirt(c, 0.5, l * 0.75, 0.06, w, 1); skirt(c, 0.44, l * 1.15, 0.12, w * 1.15, 0);
@@ -239,14 +239,14 @@ function flower(m: Make): Made {
   const test = shell(m, { R, H: R * 0.8, plates: 12, rows: 60, sides: 90, paint: (_u, a, _s, p) => { const f = five(a); p.mark = 0.6 * (1 - ease(0.2, 0.4, f)); p.pale = 0.5 * ease(0.4, 0.8, f); } });
   parts.push(test);
   const stems: Stem[] = [], spines: Stem[] = [], open: number[] = [];
-  spiralSeats(n, 0.1, 0.985).forEach((s, i) => { const q = spot(test, s.u, s.a), l = 0.17 + 0.13 * U(20, i), d = q.n.clone().add(V(U(21, i) - 0.5, U(22, i) - 0.5, U(23, i) - 0.5).multiplyScalar(0.45)).normalize(); stems.push({ from: q.p.clone().addScaledVector(q.n, -0.01), via: q.p.clone().addScaledVector(q.n, l * 0.5), to: q.p.clone().addScaledVector(d, l), r: size * (0.65 + 0.6 * U(24, i)), phase: i * 2.4 }); open.push(0.55 + 0.45 * U(25, i)); });
-  spiralSeats(330, 0.08, 0.97).forEach((s, i) => { const q = spot(test, s.u, s.a + 0.1), l = 0.16 + 0.16 * U(26, i); spines.push({ from: q.p, to: q.p.clone().addScaledVector(q.n, l), r: 0.016, phase: i }); });
-  parts.push(thicket(spines, { rows: 3, sides: 5, sway: 0.06, r: (q) => 1.1 - 0.5 * q, paint: (q, _a, _k, p) => { p.shell = 1; p.mark = 0.7 * ease(-0.2, 0.2, Math.sin(q * 14)); p.pale = 0.6 * (1 - p.mark); } }));
+  spiralSeats(n, 0.1, 0.985).forEach((s, i) => { const q = spot(test, s.u, s.a), l = 0.17 + 0.13 * U(20, i), d = q.n.clone().add(V(U(21, i) - 0.5, U(22, i) - 0.5, U(23, i) - 0.5).multiplyScalar(0.45)).normalize(); stems.push({ on: q.on, from: q.p.clone().addScaledVector(q.n, -0.01), via: q.p.clone().addScaledVector(q.n, l * 0.5), to: q.p.clone().addScaledVector(d, l), r: size * (0.65 + 0.6 * U(24, i)), phase: i * 2.4 }); open.push(0.55 + 0.45 * U(25, i)); });
+  spiralSeats(330, 0.08, 0.97).forEach((s, i) => { const q = spot(test, s.u, s.a + 0.1), l = 0.16 + 0.16 * U(26, i); spines.push({ on: q.on, from: q.p, to: q.p.clone().addScaledVector(q.n, l), r: 0.016, phase: i }); });
+  parts.push(thicket(spines, { rows: 3, sides: 5, sway: 0.06, foot: { rings: 1, flare: 0.8, rise: 1, blend: 0.12 }, r: (q) => 1.1 - 0.5 * q, paint: (q, _a, _k, p) => { p.shell = 1; p.mark = 0.7 * ease(-0.2, 0.2, Math.sin(q * 14)); p.pale = 0.6 * (1 - p.mark); } }));
   // The open faces: a disc with a pale rim, a coloured field, three grooves, a deep centre.
   const faces: Stem[] = stems.map((s) => { const d = s.to.clone().sub(s.via!).normalize(); return { from: s.to.clone().addScaledVector(d, -0.012), to: s.to.clone().addScaledVector(d, 0.012), r: s.r, phase: s.phase }; });
-  parts.push(thicket(stems, { rows: 5, sides: 6, sway: 0.1, tip: 0, r: (q) => 0.17 + 0.5 * ease(0.72, 1, q), paint: (q, _a, _k, p) => { p.thin = 0.4; p.pale = 0.6 * q; } }));
+  const stalks = thicket(stems, { rows: 5, sides: 6, sway: 0.1, tip: 0, foot: { rings: 2, flare: 2, rise: 2.4 }, r: (q) => 0.17 + 0.5 * ease(0.72, 1, q), paint: (q, _a, _k, p) => { p.thin = 0.4; p.pale = 0.6 * q; } }); parts.push(stalks);
   const swing = stems.map((_f, k) => { const s = stems[k], t = s.to.clone().sub(s.from).normalize(), x = Math.abs(t.y) < 0.9 ? V(0, 1, 0) : V(1, 0, 0); return x.addScaledVector(t, -x.dot(t)).normalize().multiplyScalar(0.1 * s.to.distanceTo(s.from)); });
-  parts.push(discs(faces, open, swing, stems));
+  parts.push(inlaid(discs(faces, open, swing, stems), stems.map((_s, k) => ({ host: stalks, u: stalks.along!(k, 1), a: 0 }))));
   return { soft: 'mantle', hard: 'stereom', scale: 0.28, hardScale: 0.3, print: 0.1, stain: 0.25, relief: 0.7, rate: 0.8 };
 }
 
@@ -260,10 +260,10 @@ function fire(m: Make): Made {
   });
   parts.push(test);
   const stems: Stem[] = [], skirt: Stem[] = [];
-  seats(13, 0.2, 0.95, [-0.3, -0.18, -0.07, 0.07, 0.18, 0.3], U).forEach((s, i) => { if (U(19, i) < 0.12) return; const q = spot(test, s.u, s.a), l = long * (0.5 + 0.7 * U(20, i)) * (0.6 + 0.5 * Math.sin(Math.PI * s.u)), d = q.n.clone().add(V(U(21, i) - 0.5, U(22, i) - 0.5, U(23, i) - 0.5).multiplyScalar(0.6)).normalize(); stems.push({ from: q.p, to: q.p.clone().addScaledVector(d, l), r: 0.017, phase: s.a * 3 + U(24, i) }); });
-  for (let i = 0; i < 90; i++) { const a = (i / 90) * TAU, q = spot(test, 0.4, a), l = long * 0.8; skirt.push({ from: q.p, to: q.p.clone().addScaledVector(q.n, l), r: 0.017, phase: i }); }
+  seats(13, 0.2, 0.95, [-0.3, -0.18, -0.07, 0.07, 0.18, 0.3], U).forEach((s, i) => { if (U(19, i) < 0.12) return; const q = spot(test, s.u, s.a), l = long * (0.5 + 0.7 * U(20, i)) * (0.6 + 0.5 * Math.sin(Math.PI * s.u)), d = q.n.clone().add(V(U(21, i) - 0.5, U(22, i) - 0.5, U(23, i) - 0.5).multiplyScalar(0.6)).normalize(); stems.push({ on: q.on, from: q.p, to: q.p.clone().addScaledVector(d, l), r: 0.017, phase: s.a * 3 + U(24, i) }); });
+  for (let i = 0; i < 90; i++) { const a = (i / 90) * TAU, q = spot(test, 0.4, a), l = long * 0.8; skirt.push({ on: q.on, from: q.p, to: q.p.clone().addScaledVector(q.n, l * (0.8 + 0.4 * U(26, i))), r: 0.017, phase: i }); }
   parts.push(thicket([...stems, ...skirt], {
-    rows: 11 + 2 * sacs, sides: 11, sway: 0.09, r: (q) => { let v = 0.95 - 0.35 * q; for (let k = 0; k < sacs; k++) v = Math.max(v, 2.7 * (1 - 0.18 * k) * Math.sqrt(Math.max(0, 1 - ((q - 0.9 + k * 0.17) / 0.085) ** 2))); return q > 0.985 ? 0.4 : v; },
+    rows: 11 + 2 * sacs, sides: 11, sway: 0.09, foot: { rings: 2, flare: 0.9, rise: 1.3, blend: 0.08 }, r: (q) => { let v = 0.95 - 0.35 * q; for (let k = 0; k < sacs; k++) v = Math.max(v, 2.7 * (1 - 0.18 * k) * Math.sqrt(Math.max(0, 1 - ((q - 0.9 + k * 0.17) / 0.085) ** 2))); return q > 0.985 ? 0.4 : v; },
     paint: (q, _a, _k, p) => { let on = 0; for (let k = 0; k < sacs; k++) on = Math.max(on, bump(q - 0.9 + k * 0.17, 0.07)); p.shell = on > 0.4 ? 0 : 1; p.tip = 0.95 * on; p.thin = 0.6 * on; p.glow = 0.12 * on; p.mark = (1 - on) * 0.6 * ease(-0.2, 0.2, Math.sin(q * 26)); p.pale = (1 - on) * 0.7 * (1 - p.mark); },
   }));
   feet(m, test, 50, 0.4);

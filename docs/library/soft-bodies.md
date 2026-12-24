@@ -46,6 +46,12 @@ No measured lag of trailing tentacles was found for Chrysaora or Cyanea.
 | Each bell is fed through the stem, and no two are alike | `bells()`: a stalk born from the stem runs through the jelly to the top of the sac; each bulges to a side of its own, its mouth is cut aslant | the stalk is thicker, to be seen on a phone [E] |
 | Bodies bud from the stem, small and shut near the bells, open and coloured further on | `garlands()`, `FLASK`: one outline from the foot to the lip and back into the pouch, between shut and open | about one in fifteen is a stump [E] |
 | An organ grows out of the skin it stands on | `plans/kit.ts`, `Place`, `born`, `grafted`: its first rings lie on the drawn skin of the host, leave along it and arrive along the neck; they take the host's pigment and movement and lose them on the way up | |
+| A salp of a chain holds its neighbours by pegs of its own tunic | `plans/knots.ts` | from memory [M], two pegs a side drawn |
+| The bristles of a fireworm stand in lobes of the flank, gills behind them | `plans/knots.ts`, lobes before bristles | from memory [M] |
+| The cork of a tube worm is a radiole of its crown that changed: it shares the collar and goes down with it | `plans/tubeworms.ts`, `stalked` | from memory [M] |
+| The mucus threads of a worm snail start at the edge of its tube | `plans/tubeworms.ts` | from memory [M]; drawn thicker, to be seen on a phone [E] |
+| The capsule of a radiolarian is slung in its lattice by strands of flesh, and beams run through knots, not pores | `plans/radiolaria.ts`, `slings`, `webs` | from memory [M] |
+| Tentacles leave the margin of a medusa, mouth arms the corners of its throat | `plans/medusae.ts`, `lip`, `throat`, `moor` | pedalia and throat from memory [M] |
 | Rhopalia, gastric filaments, two frills an arm | `plans/medusae.ts`, `moon()` | sense organs are drawn larger |
 | A sea angel sculls: up and down, the back edge late, so the blade turns over and the tip writes an eight | `motion/wings.ts`, `wingPoint`; skin turned with it in `tissue.ts` and in the tanks' `flesh.ts` | about 0.4 to 0.8 beats a second cruising, up to 1.5 in haste [E] |
 | No wing can enter the trunk | each point keeps its distance from a straight hinge along the flank and never swings past 58 degrees | |
@@ -58,6 +64,11 @@ No measured lag of trailing tentacles was found for Chrysaora or Cyanea.
 `tools/soft-check.mjs` runs the page's own vertex stage in Node (`tools/tsl-cpu.mjs`) and counts the vertices of hanging organs that are
 inside a bell or inside another organ, and what stays out of its tube after a touch. For sea angels it counts the points of a wing under the
 skin of the trunk and those of an organ outside it (cones that are thrown out excepted). `--root=` measures another checkout.
+
+`tools/joined.mjs` asks the other question: does anything float? It takes every shell of the meshes (a stem, a bell, a bead) and every organ
+of the coat, at rest, at five moments of the movement and after a touch, and looks for one whole ring of it on or inside the skin of another
+shell. What does not hang together with the largest skin is listed with its gap in the pixels of a phone. A shell drawn through another
+(a needle through a bead) is not joined to it: it has to end in it.
 
 ## Apply next
 

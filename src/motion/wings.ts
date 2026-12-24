@@ -23,10 +23,12 @@ const ahead = vec3(Math.cos(LEAN), Math.sin(LEAN), 0), above = vec3(-Math.sin(LE
 /** Where a point of a wing is, and which way its skin looks. `root`: its place on the hinge, `v`: 0 there, 1 at the tip, `clock` in radians. */
 export function wingPoint(p: N, normal: N, u: N, root: N, v: N, clock: N): { point: N; normal: N } {
   const d = p.sub(root).toVar() as N, side = root.z.sign() as N, r = d.z.mul(side).toVar() as N, back = u.sub(WING) as N;
-  const beat = clock.sub(v.mul(TIP)).sub(back.mul(BACK)).toVar() as N, turn = sin(beat).mul(ARC).add(LIFT).toVar() as N;
+  // What lies in the flank stays there: the blade bends over the first tenth of its length, it has no pin.
+  const hinge = smoothstep(0, 0.1, v).toVar() as N;
+  const beat = clock.sub(v.mul(TIP)).sub(back.mul(BACK)).toVar() as N, turn = sin(beat).mul(ARC).add(LIFT).mul(hinge).toVar() as N;
   const c = cos(turn).toVar() as N, s = sin(turn).toVar() as N;
   const out = vec3(0, 0, side).mul(c).add((above as N).mul(s)).toVar() as N, up = (above as N).mul(c).sub(vec3(0, 0, side).mul(s)).toVar() as N;
-  const eight = sin(beat.mul(2)).mul(EIGHT).mul(r) as N;
+  const eight = sin(beat.mul(2)).mul(EIGHT).mul(r).mul(hinge) as N;
   const point = root.add(out.mul(r)).add(up.mul(dot3(d, above as N))).add((ahead as N).mul(dot3(d, ahead as N).add(eight))) as N;
   // The blade twists because its back edge comes late: its skin turns with it, the more the further out.
   const twist = cos(beat).mul(ARC * 0.9).mul(v).mul(smoothstep(0, 0.2, v)) as N;

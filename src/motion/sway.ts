@@ -232,7 +232,9 @@ export const bodyPoint = Fn(([p0, u0, centre, free]: N[]) => {
     const wing = u0.greaterThan(WING - 0.5), clock = sway.stroke.x.mul(sway.finRatio);
     const shift = fieldNode(centre, sway.time).mul(sway.fieldAmp).add(heave(clock));
     const flesh = rest.sub(rest.sub(centre).mul(sway.retract.mul(0.12)));
-    moved.assign(select(wing, wingPoint(p0, vec3(0, 1, 0), u0, centre, free, clock).point, flesh).add(shift));
+    // Touched, the trunk draws in towards its axis (z = 0) and the line the wings hang on goes with it.
+    const flank = vec3(0, 0, centre.z.mul(sway.retract.mul(0.12)));
+    moved.assign(select(wing, wingPoint(p0, vec3(0, 1, 0), u0, centre, free, clock).point.sub(flank), flesh).add(shift));
   }).ElseIf(sway.armsAxis.w.lessThan(-0.5).and(sway.armsAxis.w.greaterThan(-1.5)), () => {
     const drift = fieldNode(rest, sway.time).mul(sway.fieldAmp).mul(free);
     // The drift goes in with the crown: folded, it has no room to sway.

@@ -135,7 +135,7 @@ export function isopod({ parts, rings, P, U }: Make): Made {
         parts.push(tied(limb({ points: [hinge.clone().add(c).addScaledVector(d, -l * 0.12), hinge.clone().add(c).addScaledVector(d, l * 0.24), elbow.clone().add(c).addScaledVector(d, l * 0.05)], dorsal: y, oval: [0.2, 1], rows: 9, sides: 12, g: u, r: () => W * 0.12, paint: (q, _a, _s, p) => { p.shell = 1; p.mark = 0.4 * q; p.pale = 0.4; p.hollow = 0.6 * (1 - ease(0, 0.3, q)); } }), bones[0]));
         for (const leaf of [0, 1]) {
           const away = c.clone().addScaledVector(f.side, z * W * (leaf ? 0.085 : -0.06)).addScaledVector(y, leaf ? 0.006 : -0.006), long = l * (leaf ? 1.1 : 0.92), wide = W * (leaf ? 0.115 : 0.09), d2 = d.clone().addScaledVector(f.side, z * (leaf ? 0.16 : -0.05)).normalize(), b0 = elbow.clone().add(away);
-          parts.push(tagged(tied(limb({ points: [b0.clone().addScaledVector(d2, -0.015), b0.clone().addScaledVector(d2, long * 0.5), b0.clone().addScaledVector(d2, long)], dorsal: y, oval: [0.07, 1], rows: 12, sides: 14, g: u, r: (q) => wide * (0.62 + 0.42 * Math.sin(Math.PI * (0.12 + 0.7 * q))), paint: (q, a, _s, p) => { p.shell = 1; p.pale = 0.55 + 0.3 * ease(0.7, 1, Math.max(q, Math.abs(Math.sin(a)))); p.thin = 0.75; p.mark = 0.35 * bump(Math.sin(a), 0.25) * (1 - q); } }), bones[1]), 'leaf', i, z * (1 + leaf)));
+          parts.push(tagged(tied(limb({ points: [elbow.clone().add(c).lerp(b0, 0.6).addScaledVector(d2, -0.015 - 0.16 * l), b0.clone().addScaledVector(d2, long * 0.5), b0.clone().addScaledVector(d2, long)], dorsal: y, oval: [0.07, 1], rows: 12, sides: 14, g: u, r: (q) => wide * (0.62 + 0.42 * Math.sin(Math.PI * (0.12 + 0.7 * q))), paint: (q, a, _s, p) => { p.shell = 1; p.pale = 0.55 + 0.3 * ease(0.7, 1, Math.max(q, Math.abs(Math.sin(a)))); p.thin = 0.75; p.mark = 0.35 * bump(Math.sin(a), 0.25) * (1 - q); } }), bones[1]), 'leaf', i, z * (1 + leaf)));
           const m = 11;
           for (let k = 0; k < m; k++) { const x = lerp(-1, 1, k / (m - 1)), c2 = b0.clone().addScaledVector(d2, long * (0.72 + 0.26 * Math.sqrt(1 - x * x))).addScaledVector(f.side, x * wide * 0.86); hairs.push({ from: c2, to: c2.clone().addScaledVector(d2, l * 0.42 * (1 - 0.35 * x * x)).addScaledVector(f.side, x * l * 0.22), r: 0.0052, bone: bones[1] }); }
         }
@@ -186,7 +186,7 @@ export function isopod({ parts, rings, P, U }: Make): Made {
   // Antennae, and the fan of swimming plates beside the tail of an isopod.
   const al = tri ? 1.1 : 0.9 + 0.8 * U(6);
   for (const z of [-1, 1]) for (const k of tri ? [1] : [1, 0.45]) {
-    const at = [0.1, 0.36, 0.62], bones = at.map(bone), feeler = limb({ points: curve([s.off(0.03, z * 0.3, 0), s.off(0, z * (0.6 + 0.3 * k), 0.25, -al * 0.35 * k), s.off(0, z * (1.3 + k), 0.7 * k, -al * 0.75 * k + 0.1), s.off(0.1, z * (1.9 + k), 0.6 * k, -al * 0.4 * k)]), rows: 84, sides: 8, g: 0.02, r: (u) => 0.034 * k ** 0.4 * (1 - 0.8 * u) * (1 + 0.35 * (1 - ease(0.05, 0.3, u))), form: (u) => 0.9 + 0.2 * Math.abs(Math.sin(u * 50)), paint: (u, _a, _s, p) => { p.shell = 1; p.mark = 0.7 * ease(0, 0.6, Math.sin(u * 32)); p.hollow = 0.5 * (1 - Math.abs(Math.sin(u * 50))) ** 3; } });
+    const at = [0.1, 0.36, 0.62], bones = at.map(bone), feeler = limb({ points: curve([s.off(0.11, z * 0.12, 0), s.off(0.03, z * 0.3, 0), s.off(0, z * (0.6 + 0.3 * k), 0.25, -al * 0.35 * k), s.off(0, z * (1.3 + k), 0.7 * k, -al * 0.75 * k + 0.1), s.off(0.1, z * (1.9 + k), 0.6 * k, -al * 0.4 * k)]), rows: 84, sides: 8, g: 0.02, r: (u) => 0.034 * k ** 0.4 * (1 - 0.8 * u) * (1 + 0.35 * (1 - ease(0.05, 0.3, u))), form: (u) => 0.9 + 0.2 * Math.abs(Math.sin(u * 50)), paint: (u, _a, _s, p) => { p.shell = 1; p.mark = 0.7 * ease(0, 0.6, Math.sin(u * 32)); p.hollow = 0.5 * (1 - Math.abs(Math.sin(u * 50))) ** 3; } });
     parts.push(tagged(strung(feeler, threaded(at, 0, bones)), 'feeler', k, z));
     const f = s.at(0.03);
     spec.feelers.push({ body: 0, bones, at: at.map((u) => feeler.frame(u).point), up: f.up, side: f.side, z, k: z + k * 2 } satisfies Feeler);
@@ -261,7 +261,7 @@ export function radiodont({ parts, rings, P, U }: Make): Made {
     spec.lobes.push({ body: 1 + j, bones: [b1, b2], row: j, z, at: [m0, m1], back: f.t.clone(), side: f.side.clone(), out: [place(0.4, 0, V(0, 0, 0)).sub(m0).normalize(), place(0.8, 0, V(0, 0, 0)).sub(m1).normalize()], steep: (len * 0.55) / pitch } satisfies Lobe);
     // Setal blades (gills) laid over the root of each lobe.
     if (z > 0 && j < n - 1) parts.push(tied(sweep({
-      points: curve([s.off(u, -0.92, 0.42), s.off(u, -0.5, 0.98), s.off(u, 0, 1.12), s.off(u, 0.5, 0.98), s.off(u, 0.92, 0.42)], 20), dorsal: f.t, rows: 88, sides: 8, g: u, radius: () => 0.03,
+      points: curve([s.off(u, -0.89, 0.38), s.off(u, -0.5, 0.88), s.off(u, 0, 1.03), s.off(u, 0.5, 0.88), s.off(u, 0.89, 0.38)], 20), dorsal: f.t, rows: 88, sides: 8, g: u, radius: () => 0.03,
       section: (q, a, o) => { const k = 0.5 + 0.5 * Math.cos(q * 22 * TAU), e = Math.sin(Math.PI * q) ** 0.4; o[0] = (Math.cos(a) * 0.5 + 0.35) * pitch * 1.3 * e * lerp(0.55, 1, k); o[1] = Math.sin(a) * (0.012 + 0.012 * k) * e; },
       paint: (q, a, _s, p) => { p.pale = 0.75 * (0.5 + 0.5 * Math.cos(q * 22 * TAU)); p.hollow = 0.5 * (0.5 - 0.5 * Math.cos(q * 22 * TAU)); p.tip = 0.5 * ease(0.3, 1, Math.cos(a)); p.thin = 0.5; },
     }), 1 + j));
@@ -283,7 +283,7 @@ export function radiodont({ parts, rings, P, U }: Make): Made {
   const er = 0.09 + 0.03 * U(6), st = 0.2 + 0.25 * U(7), brow = s.at(0.1);
   [-1, 1].forEach((z, i) => {
     const b = s.off(0.1, z * 0.7, 0.45), d = s.dir(0.1, z, 0.55, -0.25).normalize(), e = b.clone().addScaledVector(d, st);
-    parts.push(tied(limb({ points: curve([b.clone().addScaledVector(d, -0.08), b.clone().addScaledVector(d, st * 0.5), e]), rows: 18, sides: 14, g: 0.1, r: (u) => er * (0.62 + 0.5 * bump(u, 0.25) + 0.3 * u), form: (u) => 1 + 0.06 * Math.sin(u * 40), paint: (u, _a, _s, p) => { p.mark = 0.5; p.pale = 0.5 * u; } }), heads[i]));
+    parts.push(tied(limb({ points: curve([b.clone().addScaledVector(d, -0.08), b.clone().addScaledVector(d, st * 0.5), e]), rows: 18, sides: 14, g: 0.1, close: 'start', r: (u) => er * (0.62 + 0.5 * bump(u, 0.25) + 0.8 * ease(0.4, 0.82, u)), form: (u) => 1 + 0.06 * Math.sin(u * 40), paint: (u, _a, _s, p) => { p.mark = 0.5; p.pale = 0.5 * u; } }), heads[i]));
     parts.push(tied(eye(rings, parts.length, e, d, er, { g: 0.1, stalk: 0.8, paint: (_u, _a, _s, p) => { p.mark = 0.4; } }), heads[i]));
     spec.stalks.push({ bone: heads[i], at: b, up: brow.up, side: brow.side, z });
   });
