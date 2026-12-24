@@ -39,6 +39,7 @@ class Base {
   mod(v) { return both(this, v, (x, y) => x - y * Math.floor(x / y)); }
   negate() { return each(this, (x) => -x); }
   abs() { return each(this, Math.abs); }
+  sign() { return each(this, Math.sign); }
   sqrt() { return each(this, Math.sqrt); }
   fract() { return each(this, (x) => x - Math.floor(x)); }
   floor() { return each(this, Math.floor); }
