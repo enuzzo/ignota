@@ -1,5 +1,6 @@
 import { DataArrayTexture, Vector3, Vector4, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RGBAFormat, RepeatWrapping, type Texture, UnsignedByteType } from 'three/webgpu';
-import { Fn, If, abs, attribute, cos, cross, dFdx, dFdy, dot, exp, float, fwidth, length, max, mix, normalView, positionGeometry, positionView, positionViewDirection, pow, select, sin, smoothstep, texture, uniform, vec2, vec3 } from 'three/tsl';
+import { Fn, If, abs, attribute, cos, cross, dFdx, dFdy, dot, exp, float, fwidth, length, max, mix, normalLocal, normalView, positionGeometry, positionView, positionViewDirection, pow, select, sin, smoothstep, texture, uniform, vec2, vec3 } from 'three/tsl';
+import { bonePoint, curlPoint2, rig } from '../motion/rig';
 import { bodyPoint, sway } from '../motion/sway';
 import { underwater, water } from '../render/water';
 import type { N } from '../tsl';
@@ -150,11 +151,22 @@ export function tissueMaterial(clear: boolean): FleshMaterial {
   const tint = attribute('tint', 'vec4') as N, tissue = attribute('tissue', 'vec4') as N, flex = attribute('flex', 'vec4') as N;
   const grow = attribute('grow', 'float') as N, open = attribute('shade', 'float') as N, normal = attribute('normal', 'vec3') as N;
   const pose = (shadow: boolean) => Fn(() => {
+    const moved = vec3(0).toVar() as N;
+    // Animals with joints: hinges, or cirri that roll and unroll on a body like any other.
+    If((rig.way as N).equal(1), () => {
+      const { point, normal: turned } = bonePoint(positionGeometry as N, normal, centre);
+      moved.assign(point); normalLocal.assign(turned);
+    }).ElseIf((rig.way as N).equal(2).and(part.x.greaterThan(0.999)), () => {
+      const { point, normal: turned } = curlPoint2(positionGeometry as N, normal, centre, flex, along.x, part.x);
+      moved.assign(point.add(bodyPoint(centre, flex.w.fract(), centre, part.x.fract())).sub(centre)); normalLocal.assign(turned);
+    }).Else(() => {
     const now = (sway.time as N).mul(own.rate).add(flex.w);
     const own3 = (flex.xyz as N).mul(sin(now).mul(0.85).add(sin(now.mul(0.53).add(1.7)).mul(0.25)));
     // A thread is never drawn thinner than a pixel: it pales instead (opacity below).
     const pad = clear ? (sway.pixel as N).mul(0.7).sub(part.y).max(0) : float(0);
-    return bodyPoint((positionGeometry as N).add(own3).add((normal as N).mul(pad)), along.x, centre, part.x)
+    moved.assign(bodyPoint((positionGeometry as N).add(own3).add((normal as N).mul(pad)), along.x, centre, part.x));
+    });
+    return moved
       // A glass bell throws no shade on what hangs in it: it is folded away in the lamps' view.
       .mul(shadow ? select(own.clear.greaterThan(1).and(grow.greaterThan(1e-4)), float(0), float(1)) : float(1));
   })();

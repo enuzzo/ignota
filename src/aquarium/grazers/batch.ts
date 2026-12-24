@@ -6,6 +6,7 @@ import {
   InterleavedBufferAttribute,
   Mesh,
   MeshBasicNodeMaterial,
+  Vector4,
   type BufferGeometry,
 } from 'three/webgpu';
 import {
@@ -15,18 +16,23 @@ import {
   cameraPosition,
   cos,
   float,
+  instanceIndex,
+  int,
   mix,
   normalize,
   positionGeometry,
   positionWorld,
+  select,
   sin,
   smoothstep,
+  uniformArray,
   varying,
   vec2,
   vec3,
 } from 'three/tsl';
 import type { N } from '../../tsl';
 import { lamp } from '../light';
+import { ARM, LEG, ROWS, TAIL } from './limbs';
 import { daylight, grain } from '../nature/daylight';
 
 export interface GrazerPose {
@@ -41,6 +47,8 @@ export interface GrazerPose {
   forage: number;
   variant: number;
   dye: number;
+  /** What the limbs of a shrimp do (limbs.ts). */
+  limbs?: { rows: Float32Array };
 }
 
 const section = (a: N, part: number) => a.x.sub(part).abs().oneMinus().clamp(0, 1);
@@ -205,44 +213,48 @@ export function batch(geo: BufferGeometry, limit: number, shrimp: boolean, graft
   const rise = mix(cos(rad), cos(rad).mul(-1).max(0), stride);
   const delta = pull.xyz.mul(sin(rad)).add(swing.xyz.mul(rise)).mul(amplitude);
   const basis = (u: N) => x.xyz.mul(u.x).add(y.xyz.mul(u.y)).add(z.xyz.mul(u.z));
+  // The limbs of a shrimp come from the CPU, thirteen rows an animal; those of a snail do not exist.
+  const rows = shrimp ? Array.from({ length: limit * ROWS }, () => new Vector4()) : [];
+  const limbs = shrimp ? uniformArray(rows, 'vec4') : undefined;
+  const row = (k: N): N => limbs!.element(int(instanceIndex).mul(ROWS).add(int(k))) as N;
   material.positionNode = Fn(() => {
-    const local = p.add(delta).toVar();
-    if (shrimp)
-      If(swing.w.lessThan(-2.5), () => {
-        // Two-link inverse kinematics. During stance the tip travels
-        // backwards at the walking speed. Lift is confined to recovery.
-        const phase = y.w.add(pull.w).div(6.2831853).fract();
-        const recover = phase.sub(0.61).div(0.39).clamp(0, 1);
-        const slide = phase
-          .mul(-0.144)
-          .add(0.04392)
-          .add(smoothstep(0, 1, recover).mul(0.144));
-        const lift: N = sin(recover.mul(3.14159265)).pow2();
-        const root = pull.xyz;
-        const toe = swing.xyz.add(vec3(slide, lift.mul(0.024), lift.mul(0.008).mul(a.z)).mul(z.w));
-        const d = toe.sub(root),
-          dist = d.length(),
-          axis = d.div(dist);
-        const along = dist
-          .pow2()
-          .add(0.083 ** 2 - 0.113 ** 2)
-          .div(dist.mul(2));
-        const pole: N = vec3(0, 1, a.z.mul(0.084));
-        const up: N = normalize(pole.sub(axis.mul(pole.dot(axis))));
-        const joint = root.add(axis.mul(along)).add(
-          up.mul(
-            along
-              .pow2()
-              .negate()
-              .add(0.083 ** 2)
-              .max(0)
-              .sqrt()
-          )
-        );
-        const rest = vec3(root.x.add(swing.x).mul(0.5), 0.103, a.z.mul(0.103));
-        const offset = joint.sub(rest);
-        local.assign(p.add(offset.mul(a.y.sub(1).abs().oneMinus())).add(toe.sub(swing.xyz).mul(a.y.sub(1).max(0))));
+    const local = p.toVar();
+    if (!shrimp) local.addAssign(delta);
+    else {
+      const tail = row(int(TAIL)).toVar();
+      If(swing.w.lessThan(-4.5), () => {
+        // Swimmerets: struck back quickly and spread, brought forward slowly and lifted.
+        const beat: N = tail.y.add(pull.w), s = sin(beat.add(sin(beat).mul(0.45)));
+        local.addAssign(pull.xyz.mul(s).add(swing.xyz.mul(cos(beat).max(0))).mul(tail.z.mul(0.9).add(0.12)));
+      })
+        .ElseIf(swing.w.lessThan(-3.5), () => {
+          // Antennae turn about their sockets; what the root does now the tip does a moment later.
+          const lie = row(pull.w.add(0.5)), q = pull.y, turn = mix(lie.xy, lie.zw, q).mul(pull.x);
+          const v = p.sub(swing.xyz), yaw = turn.x.mul(pull.z), c = cos(yaw), s = sin(yaw), u = cos(turn.y), w = sin(turn.y);
+          const flat = vec3(v.x.mul(c).sub(v.z.mul(s)), v.y, v.x.mul(s).add(v.z.mul(c)));
+          local.assign(swing.xyz.add(vec3(flat.x.mul(u).sub(flat.y.mul(w)), flat.x.mul(w).add(flat.y.mul(u)), flat.z)));
+        })
+        .ElseIf(swing.w.lessThan(-2.5), () => {
+          // Two links between the body and the tip, the joint above and outside for a leg, below and outside for an arm.
+          const arm = pull.w.greaterThan(5.5), root = pull.xyz, first = select(arm, ARM[0], LEG[0]) as N, second = select(arm, ARM[1], LEG[1]) as N;
+          const given = row(pull.w.add(0.5)).xyz.sub(root).toVar(), far = given.length().max(1e-4).toVar(), dist = far.min(first.add(second).mul(0.996)).toVar();
+          const axis = given.div(far).toVar(), toe = root.add(axis.mul(dist));
+          const along = dist.pow2().add(first.pow2()).sub(second.pow2()).div(dist.mul(2)).clamp(first.negate(), first);
+          const pole = select(arm, vec3(-0.45, -0.5, a.z.mul(0.62)), vec3(0, 1, a.z.mul(0.42))) as N;
+          const out: N = normalize(pole.sub(axis.mul(pole.dot(axis))));
+          const joint = root.add(axis.mul(along)).add(out.mul(first.pow2().sub(along.pow2()).max(0).sqrt()));
+          const rest = vec3(root.x.add(swing.x).mul(0.5), select(arm, 0.075, 0.103), a.z.mul(select(arm, 0.06, 0.103)));
+          local.assign(p.add(joint.sub(rest).mul(a.y.sub(1).abs().oneMinus().max(0))).add(toe.sub(swing.xyz).mul(a.y.sub(1).max(0))));
+        })
+        .Else(() => { local.addAssign(delta); });
+      If(p.x.lessThan(0.045).and(swing.w.sub(-3).abs().greaterThan(0.5)), () => {
+        // The tail bends as an arc: every ring turned a little more than the one before.
+        const back = float(0.045).sub(local.x), way = tail.x.mul(back.mul(2.4).min(1.2)).toVar(), c = cos(way), s = sin(way), off = local.y.sub(0.135);
+        const small = way.abs().lessThan(1e-3), even = select(small, float(1), way) as N;
+        const run = select(small, back, s.div(even).mul(back)) as N, drop = select(small, way.mul(back).mul(0.5), c.oneMinus().div(even).mul(back)) as N;
+        local.assign(vec3(float(0.045).sub(run).sub(off.mul(s)), float(0.135).sub(drop).add(off.mul(c)), local.z));
       });
+    }
     return base.xyz.add(basis(local).mul(base.w));
   })();
   const normal: N = varying(basis(attribute('normal', 'vec3')));
@@ -308,6 +320,7 @@ export function batch(geo: BufferGeometry, limit: number, shrimp: boolean, graft
       buf[i + 17] = o.dye;
       buf[i + 18] = o.forage;
       buf[i + 19] = shade;
+      if (o.limbs) for (let k = 0, at = (i / 20) * ROWS; k < ROWS; k++) rows[at + k].fromArray(o.limbs.rows, k * 4);
     },
     send() {
       mesh.visible = !!mesh.count;

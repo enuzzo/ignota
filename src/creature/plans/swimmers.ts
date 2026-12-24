@@ -3,10 +3,11 @@ import type { Genome } from '../../genome/genome';
 import { unitAt } from '../../genome/hash';
 import { skinPart, sweep } from '../anatomy';
 import { Body, type Part } from '../parts';
-import type { TissueSpec } from '../tissue';
 import { BARE, bare, bump, clamp01, curve, dyed, ease, eye, lerp, limb, thicket, turned, turnTo, type Dye, type LimbSpec, type Stem } from './kit';
+import { isopod, radiodont } from './crust';
 import { TAU, V } from './shared';
-import type { MotionMode, Plan, Ring } from './types';
+import { lie, spineOf, trunk, type Made, type Make } from './spine';
+import type { Plan, Ring } from './types';
 
 /**
  * Natantia: animals that swim head first (docs/FAUNA-NOTES.md, part 7). Seven body plans of
@@ -54,61 +55,6 @@ const DYES: Record<Form, Dye[]> = {
     [[0.82, 0.03, 80], [0.55, 0.08, 40], [0.96, 0.02, 90], [0.76, 0.15, 30], [0.5, 0.13, 25]],
   ],
 };
-
-interface Make {
-  parts: Part[]; rings: Ring[]; P: Genome['plan']; U(i: number, j?: number): number;
-}
-interface Made { tissue: Omit<TissueSpec, 'dye'>; mode: MotionMode; dyes?: Dye[] }
-
-/**
- * How an animal lies in the water: its head turned `yaw` towards the lens, its back rolled `roll`
- * towards it, so that a broad animal shows its back and both its sides. `put` takes a place in the
- * animal's own terms (ahead, up, to its side) to the picture.
- */
-function lie(yaw: number, roll: number) {
-  const ahead = V(Math.cos(yaw), 0, Math.sin(yaw)), up = V(0, Math.cos(roll), 0).addScaledVector(V(-Math.sin(yaw), 0, Math.cos(yaw)), Math.sin(roll)), back = ahead.clone().negate(), side = new Vector3().crossVectors(back, up);
-  return { up, back, side, put: (x: number, y: number, z: number) => ahead.clone().multiplyScalar(x).addScaledVector(up, y).addScaledVector(side, z) };
-}
-
-/** A spine from head to tail with its half height and half width, and a place on or off it. */
-function spineOf(points: Vector3[], high: (u: number) => number, wide: (u: number) => number, over = V(0, 1, 0)) {
-  const line = curve(points, 60), n = line.length - 1;
-  const at = (u: number) => {
-    const k = clamp01(u) * n, i = Math.min(Math.floor(k), n - 1), f = k - i;
-    const p = line[i].clone().lerp(line[i + 1], f), t = line[Math.min(i + 1, n)].clone().sub(line[Math.max(i - 1, 0)]).normalize();
-    const side = new Vector3().crossVectors(t, over).normalize(), up = new Vector3().crossVectors(side, t);
-    return { p, t, side, up };
-  };
-  return {
-    line, high, wide, at, over,
-    /** Off the spine at u: across and up in half widths and heights, back along it in world units. */
-    off(u: number, across: number, up: number, back = 0) {
-      const f = at(u);
-      return f.p.addScaledVector(f.side, across * wide(u)).addScaledVector(f.up, up * high(u)).addScaledVector(f.t, back);
-    },
-    /** A direction in the frame at u: across, up, back. */
-    dir(u: number, across: number, up: number, back: number) {
-      const f = at(u);
-      return f.side.multiplyScalar(across).addScaledVector(f.up, up).addScaledVector(f.t, back);
-    },
-  };
-}
-type Spine = ReturnType<typeof spineOf>;
-
-/** The trunk on a spine: `form` shapes its section (a is 0 on the back, a quarter turn on one side). */
-function trunk(s: Spine, o: Partial<LimbSpec> & { rows: number; sides: number; lift?: (u: number, a: number) => [number, number] }): Part {
-  const L = s.line.reduce((sum, p, i) => (i ? sum + p.distanceTo(s.line[i - 1]) : 0), 0);
-  const end = (u: number) => Math.min(1, Math.sqrt(1 - (1 - clamp01((u * L) / (s.high(0.02) * 0.9))) ** 2)) * Math.sqrt(1 - (1 - clamp01(((1 - u) * L) / (s.high(0.98) * 0.9 + 1e-3))) ** 2);
-  return sweep({
-    ...o, points: s.line, dorsal: s.over, spread: o.spread ?? 'even', g: o.g ?? ((u) => u),
-    rowU: undefined,
-    radius: (u) => Math.min(s.high(u), s.wide(u)),
-    section: (u, a, w) => {
-      const k = end(u) * (o.form ? o.form(u, a) : 1), e = o.lift ? o.lift(u, a) : [0, 0];
-      w[0] = Math.cos(a) * s.high(u) * k + e[0]; w[1] = Math.sin(a) * s.wide(u) * k + e[1];
-    },
-  } as Parameters<typeof sweep>[0]);
-}
 
 /** A row of hairs or bristles as one flat tuft: ridges that split towards the tip. */
 const tuft = (base: Vector3, tip: Vector3, w: number, up: Vector3, g: number, paint: LimbSpec['paint']) => limb({
@@ -238,79 +184,6 @@ export function feather(parts: Part[], line: Vector3[], out: Vector3, wide: numb
   }));
 }
 
-function radiodont({ parts, rings, P, U }: Make): Made {
-  // Anomalocaris and Peytoia: overlapping swimming lobes with gill blades on their roots, eyes on
-  // stalks, a pair of jointed grasping limbs, a fan of blades at the tail.
-  const n = 9 + Math.round(7 * P.count), L = 2 + 0.25 * P.size, broad = 1.05 + 0.55 * P.flare, Q = lie(0.2 + 0.3 * U(10), 0.8 + 0.25 * U(11)), sw = 0.24 * (U(12) - 0.5);
-  const w = (u: number) => 0.3 * broad * (0.62 + 0.45 * Math.sin(Math.PI * clamp01(0.15 + u * 0.75))) * (1 - 0.65 * ease(0.5, 1, u)), h = (u: number) => w(u) * 0.62;
-  const s = spineOf([Q.put(L / 2, 0.02, sw), Q.put(L / 5, 0.12, -sw * 0.4), Q.put(-L / 5, 0.06, -sw), Q.put(-L / 2, 0.16, sw)], h, w, Q.up);
-  const seg = (u: number) => (u - 0.2) / 0.76 * n;
-  parts.push(trunk(s, {
-    rows: 150, sides: 36,
-    form: (u) => 1 + (u > 0.2 ? 0.09 * (1 - ((seg(u) % 1 + 1) % 1)) - 0.03 : 0),
-    paint: (u, a, _s, p) => {
-      const k = u > 0.2 ? ((seg(u) % 1) + 1) % 1 : 0.4, back = ease(0, 0.8, Math.cos(a));
-      p.hollow = 0.8 * bump(k - 1, 0.12) + 0.5 * bump(k, 0.06); p.mark = (0.75 * ease(0.45, 0.95, k) + 0.3) * back; p.pale = 0.6 * ease(0.2, 0.9, -Math.cos(a)) + 0.35 * bump(k - 0.12, 0.09) * back;
-      p.deep = 0.5 * back * bump(Math.abs(turnTo(a, 0)), 0.2) * bump(k - 0.5, 0.25); p.shell = back > 0.4 ? 1 : 0;
-    },
-  }));
-  // Head shield and mouth cone.
-  parts.push(limb({ points: curve([s.off(0.2, 0, 0.5), s.off(0.1, 0, 1), s.off(0, 0, 0.75, -0.06)]), dorsal: s.over, oval: [0.25, 1], rows: 26, sides: 26, g: 0.08, r: (u) => w(0.1) * (0.92 - 0.25 * u),
-    paint: (u, a, _s, p) => { p.shell = 1; p.mark = 0.8 * (1 - bump(u - 0.5, 0.25) * 0.7); p.pale = 0.8 * bump(Math.abs(Math.sin(a)) - 1, 0.12); } }));
-  const long = 0.75 + 0.75 * P.reach;
-  for (let j = 0; j < n; j++) for (const z of [-1, 1]) {
-    const u = 0.2 + (0.76 * (j + 0.35)) / n, t = j / (n - 1), len = 0.86 * long * Math.sin(Math.PI * (0.2 + 0.7 * t) ** 0.9) ** 0.7, f = s.at(u), chord = (L * 0.76) / n * 2.1, ph = -j * 0.62;
-    const p0 = s.off(u, z * 0.82, -0.12), p1 = p0.clone().addScaledVector(f.side, z * len * 0.55).addScaledVector(f.t, len * 0.18).addScaledVector(f.up, -0.02), p2 = p0.clone().addScaledVector(f.side, z * len).addScaledVector(f.t, len * 0.42).addScaledVector(f.up, -0.1 * len);
-    parts.push(sweep({
-      points: curve([p0, p1, p2], 14), dorsal: f.up, rows: 22, sides: 18, g: u, radius: () => chord * 0.25,
-      section: (q, a, o) => { const c = chord * Math.sqrt(1 - (q * 0.99) ** 3) * (0.8 + 0.4 * q), rib = 0.012 * Math.max(0, Math.cos(q * 34)) * Math.cos(a); o[1] = -z * Math.sin(a) * c * 0.62; o[0] = Math.cos(a) * (0.03 * (1 - q) + 0.006) + rib * (1 - q) + 0.12 * chord * Math.sin(a) * z; },
-      paint: (q, a, _s, p) => {
-        const trail = 0.5 - 0.5 * Math.sin(a) * z * -1, m = len * 0.34 * q * q;
-        p.thin = 0.35 + 0.6 * q; p.mark = 0.65 * Math.max(0, Math.cos(q * 34)) * (1 - q) + 0.35 * (1 - q); p.tip = 0.85 * ease(0.82, 1, q) + 0.4 * ease(0.8, 1, trail) * q; p.pale = 0.35 * trail; p.hollow = 0.5 * bump(q, 0.1);
-        p.fx = s.over.x * m; p.fy = s.over.y * m; p.fz = s.over.z * m; p.phase = ph - q * 1.1;
-      },
-    }));
-    // Setal blades (gills) laid over the root of each lobe.
-    if (z > 0 && j < n - 1) parts.push(sweep({
-      points: curve([s.off(u, -0.92, 0.42), s.off(u, -0.5, 0.98), s.off(u, 0, 1.12), s.off(u, 0.5, 0.98), s.off(u, 0.92, 0.42)], 20), dorsal: f.t, rows: 88, sides: 8, g: u, radius: () => 0.03,
-      section: (q, a, o) => { const k = 0.5 + 0.5 * Math.cos(q * 22 * TAU), e = Math.sin(Math.PI * q) ** 0.4; o[0] = (Math.cos(a) * 0.5 + 0.35) * chord * 0.62 * e * lerp(0.55, 1, k); o[1] = Math.sin(a) * (0.012 + 0.012 * k) * e; },
-      paint: (q, a, _s, p) => { p.pale = 0.75 * (0.5 + 0.5 * Math.cos(q * 22 * TAU)); p.hollow = 0.5 * (0.5 - 0.5 * Math.cos(q * 22 * TAU)); p.tip = 0.5 * ease(0.3, 1, Math.cos(a)); p.thin = 0.5; },
-    }));
-  }
-  // Tail fan: three pairs of upright blades, and sometimes two long streamers.
-  const fan = 0.5 + 0.35 * U(3);
-  for (let j = 0; j < 3; j++) for (const z of [-1, 1]) {
-    const b = s.off(0.93 + 0.02 * j, z * 0.5, 0.2), d = s.dir(0.95, z * (0.55 - 0.1 * j), 0.75 - 0.32 * j, 0.7 + 0.3 * j).normalize();
-    parts.push(limb({ points: curve([b, b.clone().addScaledVector(d, fan * 0.5), b.clone().addScaledVector(d, fan).addScaledVector(s.dir(0.95, 0, 0, 1), 0.14)], 10), dorsal: s.dir(0.95, z, -0.6, 0), oval: [0.08, 1], rows: 18, sides: 14, g: 1, r: (u) => 0.035 + 0.1 * Math.sin(Math.PI * clamp01(u * 0.8 + 0.1)),
-      paint: (u, _a, _s, p) => { p.thin = 0.6; p.mark = 0.8 * ease(0.35, 0.5, u) * (1 - ease(0.62, 0.75, u)); p.tip = 0.9 * ease(0.8, 1, u); } }));
-  }
-  if (U(4) < 0.55) for (const z of [-1, 1]) parts.push(limb({ points: curve([s.off(0.98, z * 0.3, 0.3), s.off(1, z * 1.4, 0.8, 0.5), s.off(1, z * 1.9, -0.4, 1.1 + 0.5 * U(5))]), rows: 40, sides: 8, g: 1, r: (u) => 0.022 * (1 - 0.75 * u), form: (u) => 1 + 0.25 * Math.sin(u * 160), paint: (u, _a, _s, p) => { p.mark = 0.5 + 0.4 * Math.sin(u * 40); p.fy = 0.12 * u * u; p.phase = z - u * 3; } }));
-  // Eyes on stalks.
-  const er = 0.09 + 0.03 * U(6), st = 0.2 + 0.25 * U(7);
-  for (const z of [-1, 1]) {
-    const b = s.off(0.1, z * 0.7, 0.45), d = s.dir(0.1, z, 0.55, -0.25).normalize(), e = b.clone().addScaledVector(d, st);
-    parts.push(limb({ points: curve([b.clone().addScaledVector(d, -0.08), b.clone().addScaledVector(d, st * 0.5), e]), rows: 18, sides: 14, g: 0.1, r: (u) => er * (0.62 + 0.5 * bump(u, 0.25) + 0.3 * u), form: (u) => 1 + 0.06 * Math.sin(u * 40), paint: (u, _a, _s, p) => { p.mark = 0.5; p.pale = 0.5 * u; } }));
-    parts.push(eye(rings, parts.length, e, d, er, { g: 0.1, stalk: 0.8, paint: (_u, _a, _s, p) => { p.mark = 0.4; } }));
-  }
-  // The great appendages: rings that taper, a blade of spines under each.
-  const nr = 11, al = 0.8 + 0.5 * P.lean, hook = 0.7 + 0.9 * U(8);
-  for (const z of [-1, 1]) {
-    const pts: Vector3[] = [];
-    let q = s.off(0.03, z * 0.42, -0.35), an = 0.15;
-    for (let k = 0; k <= nr; k++) { pts.push(q.clone()); q = q.clone().addScaledVector(s.dir(0.02, z * 0.12 * (1 - k / nr), Math.sin(an), -Math.cos(an)), al / nr); an -= (hook * 2.2 * (k / nr)) / nr * 1.4 - (k < 3 ? 0.12 : 0); }
-    const line = curve(pts, 66), arm = limb({
-      points: line, dorsal: s.over, rows: 88, sides: 16, g: 0.02, r: (u) => 0.105 * (1 - 0.72 * u), form: (u) => 0.88 + 0.22 * Math.sin(Math.PI * ((u * nr) % 1)) ** 0.5,
-      paint: (u, a, _s, p) => { const k = (u * nr) % 1; p.shell = 1; p.mark = 0.75 * ease(0.5, 0.95, k) * ease(-0.4, 0.4, Math.cos(a)); p.hollow = 0.7 * Math.max(bump(k, 0.08), bump(k - 1, 0.08)); p.pale = 0.5 * ease(0, 0.9, -Math.cos(a)); p.fy = 0.06 * u * u; p.phase = z * 0.6; },
-    });
-    parts.push(arm);
-    for (let k = 1; k < nr; k++) for (const e of [-1, 1]) {
-      const f = arm.frame((k + 0.5) / nr), len = (k % 2 ? 0.2 : 0.13) * (1 - 0.45 * (k / nr)) * (0.8 + 0.6 * U(9)), d = f.dorsal.clone().negate().addScaledVector(f.side, e * 0.35).addScaledVector(f.tangent, 0.5).normalize(), b = f.point.clone().addScaledVector(f.dorsal, -0.05 * (1 - 0.7 * k / nr));
-      parts.push(limb({ points: [b, b.clone().addScaledVector(d, len * 0.5), b.clone().addScaledVector(d, len).addScaledVector(f.tangent, len * 0.25)], rows: 7, sides: 7, close: 'end', g: 0.02, r: (u) => 0.02 * (1 - 0.85 * u), paint: (u, _a, _s, p) => { p.shell = 1; p.tip = 0.6 * u; p.pale = 0.5; p.fy = 0.06 * (k / nr) ** 2; p.phase = z * 0.6; } }));
-    }
-  }
-  return { mode: 'swim', tissue: { soft: 'jelly', hard: 'carapace', scale: 0.6, hardScale: 0.45, print: 0.15, stain: 0.5, clear: 0.35, rate: 3.1, relief: 0.75, nacre: 0.25 } };
-}
-
 function scaleworm({ parts, rings, P, U }: Make): Made {
   // Polynoid worms (Eunoe, Branchipolynoe, Iphione): pairs of overlapping scales down the back,
   // each on a stalk, and under them paddles that carry fans of golden bristles.
@@ -429,63 +302,6 @@ function comb({ parts, P, U }: Make): Made {
   return { mode: 'swim', tissue: { soft: 'jelly', hard: 'nacre', scale: 0.9, print: 0, stain: 0.25, clear: 0.85, rate: 4.2, nacre: 1, relief: 0.5 } };
 }
 
-function isopod({ parts, rings, P, U }: Make): Made {
-  // Bathynomus and the trilobites: plates that overlap from head to tail, seven pairs of legs, a
-  // tail shield, large eyes of many facets seen as one dark shine.
-  const tri = U(1) < 0.45, n = tri ? 9 + Math.round(4 * P.count) : 7, L = 2.1 + 0.3 * P.size, broad = tri ? 0.82 + 0.16 * P.flare : 0.68 + 0.14 * P.flare, Q = lie(0.25 + 0.3 * U(10), 0.72 + 0.25 * U(11)), sw = 0.2 * (U(12) - 0.5), spiny = U(2) < 0.45 ? 0.35 + 0.5 * U(3) : 0;
-  const w = (u: number) => broad * (0.74 + 0.28 * Math.sin(Math.PI * clamp01(0.08 + 0.9 * u))) * (1 - (tri ? 0.55 : 0.3) * ease(0.55, 1, u)), h = (u: number) => w(u) * (tri ? 0.34 : 0.5);
-  const bend = 0.18 * U(4), s = spineOf([Q.put(L / 2, -bend, sw), Q.put(L / 6, bend, -sw * 0.5), Q.put(-L / 6, bend, -sw * 0.5), Q.put(-L / 2, -bend * 1.3, sw)], h, w, Q.up);
-  parts.push(trunk(s, { rows: 60, sides: 24, form: () => 0.8, paint: (_u, a, _s, p) => { p.pale = 0.5; p.hollow = 0.45; p.mark = 0.2 * ease(0, 1, Math.cos(a)); } }));
-  // Legs, jointed, in a slow wave.
-  const legs = tri ? n : 7;
-  for (let j = 0; j < legs; j++) for (const z of [-1, 1]) {
-    const u = 0.24 + (0.52 * j) / (legs - 1), W = w(u), sw = (j / (legs - 1) - 0.4) * 0.9, k = [0, 0.4, 0.75, 1.1, 1.45], y = [-0.35, -0.55, -0.35, -0.95, -1.5], ll = 0.85 + 0.35 * P.reach;
-    parts.push(limb({
-      points: curve(k.map((q, i) => s.off(u, z * (0.45 + q * 0.62 * ll), y[i] * (tri ? 1.3 : 0.9), sw * q * W * 0.7)), 26), rows: 44, sides: 9, g: u, r: (q) => W * 0.085 * (1 - 0.72 * q), form: (q) => 0.8 + 0.42 * Math.abs(Math.sin(q * 5 * Math.PI)) ** 0.5 * (1 - 0.3 * q),
-      paint: (q, _a, _s, p) => { const c = Math.abs(Math.sin(q * 5 * Math.PI)); p.shell = 1; p.hollow = 0.6 * (1 - c) ** 3; p.mark = 0.6 * ease(0.5, 1, c); p.tip = 0.6 * ease(0.8, 1, q); const m = 0.09 * q; p.fx = m; p.fy = 0.5 * m; p.phase = j * 0.9 + (z > 0 ? 0 : Math.PI); },
-    }));
-  }
-  // The plates. Each is an arch whose hind edge lies over the next one.
-  const plate = (u0: number, u1: number, o: { rise?: number; spine?: number; head?: number; tail?: number; id: number }) => {
-    const line: Vector3[] = [];
-    for (let k = 0; k <= 12; k++) line.push(s.at(lerp(u0, u1, k / 12)).p);
-    const um = (u0 + u1) / 2;
-    parts.push(sweep({
-      points: line, dorsal: s.over, rows: o.tail || o.head ? 40 : 16, sides: 56, g: um, radius: (q) => h(lerp(u0, u1, q)) * 0.9,
-      section: (q, a, o3) => {
-        const u = lerp(u0, u1, q), out = Math.cos(a / 2 - Math.PI / 4) > 0 && a < Math.PI, t = a < Math.PI ? a / Math.PI : (TAU - a) / Math.PI;
-        // Around runs over the back from one edge to the other and returns inside: an open arch.
-        const x = lerp(-1, 1, t), over = a < Math.PI ? 1 : 0;
-        const end = o.head ? Math.sqrt(1 - (1 - clamp01(q * 1.15 + 0.02)) ** 2.4) : o.tail ? Math.sqrt(1 - clamp01(q * 1.01 - 0.01) ** 2.6) : 1;
-        const lobe = tri ? 0.14 * bump(x, 0.2) - 0.09 * bump(Math.abs(x) - 0.36, 0.07) : 0, W2 = w(u) * end * (1.05 + 0.05 * q);
-        const rise = 1.05 + (o.rise ?? 0) + 0.12 * q + lobe * 1.6 + (o.tail ? 0.13 * Math.max(0, Math.cos(x * 21)) ** 2 * ease(0.1, 0.5, q) + 0.22 * bump(x, 0.09) * (1 - q) : 0) + (o.tail || o.head ? 0 : 0.1 * bump(x, 0.08) + 0.07 * bump(Math.abs(x) - 0.5, 0.05)) * ease(0.1, 0.6, q), drop = tri ? 1.75 : 1.5;
-        const y = h(u) * (rise * Math.sqrt(Math.max(0, 1 - (x * 0.97) ** 2)) ** (tri ? 0.8 : 1) * (0.35 + 0.65 * end) - drop * 0.42 * Math.abs(x) ** 4 * 1.1);
-        const thin = over ? 0 : 0.045 + 0.02 * (1 - Math.abs(x));
-        o3[0] = y - thin; o3[1] = x * W2 * (over ? 1 : 0.985);
-        o3[2] = (o.tail ? 0.16 * Math.max(0, Math.cos(x * 21)) * ease(0.7, 1, q) : o.head ? 0.5 * Math.abs(x) ** 5 : (0.42 + 0.35 * (o.spine ?? 0)) * Math.abs(x) ** 4 + 0.05 * x * x) * w(u) * (q > 0.4 ? (q - 0.4) / 0.6 : 0) * 1.3; void out;
-      },
-      paint: (q, a, _s, p) => {
-        const t = a < Math.PI ? a / Math.PI : (TAU - a) / Math.PI, x = lerp(-1, 1, t);
-        p.shell = 1; if (a > Math.PI) { p.pale = 0.4; p.hollow = 0.6; return; }
-        p.hollow = 0.6 * bump(q, 0.1) + (tri ? 0.55 * bump(Math.abs(x) - 0.36, 0.06) : 0);
-        p.mark = o.tail ? 0.85 * ease(0.2, 0.8, 0.5 - 0.5 * Math.cos(x * 21)) * ease(0, 0.2, q) : 0.85 * ease(0.25, 0.8, q) * (1 - ease(0.85, 0.97, q)) * (0.6 + 0.4 * Math.sin(Math.abs(x) * 11 + 0.6 * o.id)) + (o.head ? 0.7 * bump(Math.abs(x) - 0.62, 0.22) * ease(0.2, 0.6, q) : 0); p.deep = o.tail || o.head ? 0 : 0.7 * bump(Math.abs(x) - 0.5, 0.045) * bump(q - 0.72, 0.12); p.pale = 0.75 * ease(0.86, 0.98, q) + 0.5 * ease(0.86, 1, Math.abs(x)); p.tip = 0.5 * bump(Math.abs(x) - 0.62, 0.1) * bump(q - 0.5, 0.25); p.thin = 0.35 * ease(0.8, 1, Math.max(q, Math.abs(x)));
-      },
-    }));
-    if (o.spine && !o.head) { const b = s.off(u1, 0, 1.12), l = h(um) * (0.5 + 0.9 * o.spine); parts.push(limb({ points: curve([b.clone().add(V(0.06, -0.03, 0)), b.clone().addScaledVector(s.dir(u1, 0, 0.7, 0.5), l * 0.5), b.clone().addScaledVector(s.dir(u1, 0, 1, 1.4), l)], 8), rows: 12, sides: 9, close: 'end', g: um, r: (q) => 0.045 * (1 - 0.85 * q) + 0.03 * bump(q, 0.15), paint: (q, _a, _s, p) => { p.shell = 1; p.tip = 0.7 * q; p.mark = 0.5 * (1 - q); } })); }
-  };
-  const headU = tri ? 0.27 : 0.17, tailU = tri ? 0.8 : 0.72;
-  plate(tailU, tri ? 1 : 1.0, { tail: 1, id: 0 });
-  for (let j = n - 1; j >= 0; j--) { const a = lerp(headU, tailU, j / n), b = lerp(headU, tailU, (j + 1) / n); plate(a - 0.012, b + 0.025, { spine: spiny, id: j }); }
-  plate(-0.01, headU + 0.03, { head: 1, rise: 0.1, id: 3 });
-  const er = w(0.12) * (tri ? 0.12 : 0.13);
-  for (const z of [-1, 1]) parts.push(eye(rings, parts.length, s.off(tri ? 0.15 : 0.09, z * (tri ? 0.56 : 0.72), tri ? 0.92 : 0.66), s.dir(0.1, z * 0.8, 0.7, -0.3), er, { g: 0.1, stalk: tri ? 0.8 : 0.35, paint: (_u, _a, _s, p) => { p.shell = 1; p.mark = 0.6; } }));
-  // Antennae, and the fan of swimming plates beside the tail of an isopod.
-  const al = tri ? 1.1 : 0.9 + 0.8 * U(6);
-  for (const z of [-1, 1]) for (const k of tri ? [1] : [1, 0.45]) parts.push(limb({ points: curve([s.off(0.03, z * 0.3, 0), s.off(0, z * (0.6 + 0.3 * k), 0.25, -al * 0.35 * k), s.off(0, z * (1.3 + k), 0.7 * k, -al * 0.75 * k + 0.1), s.off(0.1, z * (1.9 + k), 0.6 * k, -al * 0.4 * k)]), rows: 70, sides: 8, g: 0.02, r: (u) => 0.034 * k ** 0.4 * (1 - 0.8 * u), form: (u) => 0.9 + 0.2 * Math.abs(Math.sin(u * 50)), paint: (u, _a, _s, p) => { p.shell = 1; p.mark = 0.7 * ease(0, 0.6, Math.sin(u * 32)); p.fy = 0.07 * u * u; p.phase = z + k * 2; } }));
-  if (!tri) for (const z of [-1, 1]) for (const [q, l] of [[0.55, 0.42], [0.95, 0.34]]) { const b = s.off(0.9, z * 0.6, -0.2), d = s.dir(0.95, z * q, -0.1, 0.9).normalize(); parts.push(limb({ points: [b, b.clone().addScaledVector(d, l * 0.5), b.clone().addScaledVector(d, l)], dorsal: s.over, oval: [0.12, 1], rows: 14, sides: 18, g: 0.95, r: (u) => 0.07 + 0.06 * u, paint: (u, _a, _s, p) => { p.shell = 1; p.mark = 0.6 * (1 - u); p.pale = 0.7 * ease(0.8, 1, u); p.thin = 0.4; } })); }
-  return { mode: 'swim', tissue: { soft: 'mantle', hard: 'carapace', scale: 0.4, hardScale: 0.6, print: 0.25, stain: 0.55, rate: 2.2, relief: 1 } };
-}
-
 function cucumber({ parts, P, U }: Make): Made {
   // Enypniastes, the swimming sea cucumber: a clear wine-red sack with its long gut looped
   // inside, a webbed veil of tube feet in front, a smaller one behind, feeding tentacles below.
@@ -528,7 +344,7 @@ export function swimmer(genome: Genome, pk: number): Plan {
   const made = MAKE[form]({ parts, rings, P: genome.plan, U: (i, j) => U(10 + i, j) });
   const body = new Body(parts, { origin: V(1.3, 0, 0), dir: V(-1, 0, 0), length: 2.6 });
   return {
-    kind: 'swimmer', mode: made.mode, body, zones: BARE, zoneAt: bare, rings, frills: [], budget: 200, room: false, family: `swimmer ${form}`, oddity: form,
+    kind: 'swimmer', mode: made.mode, body, zones: BARE, zoneAt: bare, rings, frills: [], budget: 200, room: false, family: `swimmer ${form}`, oddity: form, rig: made.rig,
     tissue: { ...made.tissue, dye: dyed(made.dyes ?? DYES[form], U(1), [U(2), U(3)], 0.2) },
   };
 }
