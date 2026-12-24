@@ -291,7 +291,7 @@ export const crawler: Builder = (s) => {
   return {
     draw, subject, animate(time, dt) { life.animate(time, dt); placeBody(subject, RINGS, len, tall / 2 - H); }, gauge: life.gauge, focus: life.focus,
     skin, inner: wart, dew: 0,
-    way: { points: line, wide: Math.max(...legs.map((l) => l.joints[3][1])) + R },
+    way: { points: line, wide: Math.max(...legs.map((l) => l.joints[3][1])) + R, feel: feel + R },
     place: s.pick('place', ['rain', 'birch', 'cave', 'overcast', 'glade', 'rain', 'dawn', 'desert'] as const),
     carpet: { shoots: 5000, height: 0.036, setae: 5 },
     view: V(0.3 * s.s('viewX'), s.range('view', 0.2, 0.55), 1),

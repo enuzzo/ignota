@@ -5,6 +5,7 @@ import { land, path, world } from '../places';
 import { visit, type Moment } from '../moment';
 import { dusk, ring, type Pulse } from '../pulse';
 import { ink, ridge, sparks } from '../silhouettes';
+import { rubble } from '../joints';
 import type { Brush } from '../horizon';
 
 // The clearing: snow that nobody has crossed, up to where the light stands.
@@ -27,7 +28,7 @@ function tower(c: Brush, x: number, base: number, h: number, w: number, solid: n
 }
 
 /** The frost comes into flower from the clearing outward, stays open, and closes again. */
-const moment: Moment = { from: [-1.2, 1.4], every: 96, first: 18, speed: 0.62, gain: 0.9, stay: 46, rest: 0.45 };
+const moment: Moment = { from: [-1.2, 1.4], every: 96, first: 18, speed: 0.62, wide: 1.5, gain: 1.9, day: 0.55, flush: 0.9, stay: 46, rest: 0.28 };
 
 export const scape: Scape = {
   id: 'hyale', name: 'Hyale', kind: 'ignota',
@@ -48,13 +49,16 @@ export const scape: Scape = {
   bed: ground,
   floor: {
     edge: way, tint: [2.5, 2.65, 2.8], soil: [[0.24, 0.32, 0.38], [0.6, 0.72, 0.8]],
-    light: (at, planted) => mix(vec3(0.02, 0.05, 0.07), vec3(0.01, 0.13, 0.22), smoothstep(0.1, 0.8, planted)).mul(ring(at, pulse).add(visit(at, moment).mul(1.4))).mul(dusk(0.1)),
+    light: (at, planted) => mix(vec3(0.02, 0.05, 0.07), vec3(0.01, 0.13, 0.22), smoothstep(0.1, 0.8, planted)).mul(ring(at, pulse)).mul(dusk(0.1)).add(mix(vec3(0, 0.16, 0.3), vec3(0, 0.1, 0.22), planted).mul(visit(at, moment)).mul(dusk(0.7))),
   },
   look: 1.0,
   build(kit) {
     // A wood of glass towers with one clearing, where the light falls.
     ([[1.35, 0.45, 3.9, 1006939], [3.2, 0.1, 4.2, 1000144], [-3.6, 0.3, 3.4, 1000206], [2.35, -0.7, 3.4, 1000251], [4.6, -0.5, 3.5, 1006939], [-4.9, -0.5, 2.9, 1000144], [0.35, -1.1, 2.4, 1000206], [3.75, -1.6, 2.7, 1000251], [-2.95, -1.2, 2.3, 1006939], [5.2, 0.6, 1.7, 1000206], [2.2, 0.95, 1.2, 1000144], [-4.4, 0.95, 1.1, 1000251], [-2.95, 0.75, 0.7, 1000206], [0.4, 1.05, 0.6, 1000251], [-0.4, -1.9, 1.7, 1000144], [-3.8, -1.9, 1.9, 1000251]] as number[][]).forEach(([x, z, size, seed], i) => kit.settlers.push({ seed, x, z, size, turn: i * 1.1, sink: 0.12, glow: 0.35, up: [[3, 6, 9].includes(i) ? 0.24 * (i === 6 ? -1 : 1) : 0.08 * sin(i * 3), 1, 0] }));
     kit.rock({ dark: [0.2, 0.23, 0.27], pale: [0.55, 0.6, 0.64], relief: 'scallop', scale: 0.6, bump: 2 }, (r) => r.blobs([[1.75, -2.2, 0.95, 0.45, 0.24, 0.35], [-3.6, -2.2, 0.95, 0.5, 0.26, 0.36], [4.1, -2.1, 0.7, 0.55, 0.3, 0.4]]));
+    // Splinters of the towers, washed round, along the snow and at every foot.
+    const foot = kit.seam(0.5);
+    kit.rock({ dark: [0.28, 0.36, 0.42], pale: [0.72, 0.82, 0.88], relief: 'scallop', scale: 0.8, bump: 1.4 }, (r) => r.pebbles(rubble(90, 8290, (x, z) => 0.7 * foot(x, z) + 0.35 * step(0.02, 0.1, way(x, z)) * step(0.35, 0.1, way(x, z)), 0.1)), false, 8280);
     const planted = (x: number, z: number) => step(0.02, 0.26, way(x, z)), wide = (x: number, z: number) => 0.5 + 0.5 * noise(x * 0.75 + 61, z * 0.95);
     // Frost in flower. Among the white, a few that are not white at all.
     const rare = (x: number, z: number) => step(0.7, 0.76, wide(x * 2.1 + 5, z * 2));
