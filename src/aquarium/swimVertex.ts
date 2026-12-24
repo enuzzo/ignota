@@ -4,6 +4,7 @@ import type { N } from '../tsl';
 import { Vector4 } from 'three/webgpu';
 import { mannerOf } from './gaits';
 import { night } from './nature/nocturne';
+import { ventilation } from './breath';
 import { Fn, abs, attribute, cos, cross, float, mix, normalLocal, normalize, positionGeometry, sin, smoothstep, uniform, vec3, vec4 } from 'three/tsl';
 
 // How a fish moves: fin joints, gill ventilation and the travelling wave.
@@ -124,16 +125,16 @@ export function swimVertex({ phase, breath, swim, batch, tetra, waveShape, speci
     const n:N=rotateRay(specimen?.id==='guppy' ? normalize(face.sub(vec3(0,crease.mul(face.z),0))) : face);
     const flutter=sway.mul(.7).sub(sweep.mul(1.2)).add(phase.z.mul(.37))
       .mul(aux.w).mul(web).mul(tail.mul(-.68).add(1));
-    const ventilation = sin(tetra ? breath.x.add(phase.w.mul(.06)).add(attribute('fishCentre','vec4').w.mul(54)) : breath.x).mul(0.5).add(0.5);
+    const pumps = ventilation({ phase, breath, batch, tetra: !!tetra }), mouth = pumps.x, gill = pumps.y;
     const jaw = below(0.068, 0.009, u)
-      .mul(ventilation)
+      .mul(mouth)
       .mul(0.0043)
       .mul(below(0.002, -0.003, organ.y))
       .mul(body);
     const lift = jaw.negate().sub(tail.mul(film).mul(p.y).mul(sweep.pow2()).mul(.38));
-    const trail = flutter.add(side.mul(aux.w).mul(body).mul(ventilation).mul(.008));
+    const trail = flutter.add(side.mul(aux.w).mul(body).mul(gill).mul(.008));
     const lean = n.y.mul(flutter).mul(3.8);
-    const lip = below(0.039, 0.005, u).mul(body).mul(ventilation).mul(0.28);
+    const lip = below(0.039, 0.005, u).mul(body).mul(mouth).mul(0.28);
     const adult:N = tetra ? attribute('individual','vec4').x.sub(.5) : float(0);
     const abdomen = smoothstep(.135,.309,u).mul(below(.759,.435,u)).mul(adult);
     const shape = vec3(lip.mul(-.009),p.y.mul(abdomen).mul(h.mul(-.21).add(.245)).add(lift),

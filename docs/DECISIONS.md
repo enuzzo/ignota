@@ -1375,6 +1375,7 @@ Study and figures: `docs/library/fish-behaviour.md`.
 - 2026-12-24: structural blue goes to violet only with the angle. Side on, the hue is the one that was approved.
 - 2026-12-24: a lattice of scales over every species was tried and taken away: it fought the scales already in the relief of the
   plates and looked like tiles. Only the clownfish, whose plate is smooth, has one, in its light alone.
+- 2026-12-24: mouth and gill cover beat 0.7 radians apart, from one function (`breath.ts`) read by the mesh and by the skin.
 
 ### 2026-12-24 | V4, the soft animals of the sea
 
