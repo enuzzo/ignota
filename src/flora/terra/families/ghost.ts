@@ -70,7 +70,7 @@ export const ghost: Builder = (s) => {
     for (let k = 0; k < 10; k++) {
       const g = k / 10 * TAU, o = x.clone().multiplyScalar(Math.cos(g)).addScaledVector(y, Math.sin(g)), tip = base.clone().addScaledVector(mouth, l * 0.86).addScaledVector(o, l * 0.17);
       w.set({ colour: wax, layer: 'wax', grain: 0, thick: 0.004 }); w.hair(base, tip.clone().sub(base), tip.distanceTo(base), 0.0034);
-      w.set({ colour: heart, gloss: 0.3 }); w.ball(tip, l * s.range('anther', 0.036, 0.05, k + q.i * 10), { detail: 8, axis: mouth, long: 1.35 });
+      w.set({ colour: heart, gloss: 0.3 }); w.ball(tip, l * s.range('anther', 0.036, 0.05, k + q.i * 10), { detail: 11, axis: mouth, long: 1.35 });
     }
   };
 
@@ -187,9 +187,10 @@ export const ghost: Builder = (s) => {
         for (let i = 0, m = s.int('knots', 2, 5, k + h * 5); i < m; i++) {
           const at = pts[Math.round(n * (0.15 + 0.75 * s.u('knot', i + k * 9 + h * 40)))], out = at.clone().sub(along(host, lerp(from, to, 0.5), new Vector3())).setY(0).normalize(), R = s.range('knotR', 0.05, 0.1, i + k * 9);
           for (let e = 0; e < 16; e++) {
-            const g = e * 2.4, y = 1 - (e + 0.5) / 9, q = Math.sqrt(Math.max(0, 1 - y * y)), dd = V(Math.cos(g) * q, y, Math.sin(g) * q).addScaledVector(out, 0.7).normalize(), p = at.clone().addScaledVector(dd, R * 0.62), r = R * 0.3;
+            const g = e * 2.4, y = 1 - (e + 0.5) / 9, q = Math.sqrt(Math.max(0, 1 - y * y)), dd = V(Math.cos(g) * q, y, Math.sin(g) * q).addScaledVector(out, 0.7).normalize(), r = R * 0.27 * s.range('beadR', 0.72, 1.2, e + i * 20), p = at.clone().addScaledVector(dd, R * 0.72);
             w.set({ colour: s.pick('bead', [wax, heart, heart.clone().lerp(wax, 0.5)], e + i * 20), layer: 'wax', gloss: 0.55, thick: 0.01, sway: 0.012 });
-            w.turn(p, dd, [[r * 0.3, -r], [r * 0.9, -r * 0.3], [r * 0.8, r * 0.5], [r * 1.15, r * (0.9 - 0.2 * pose)], [r * 0.55, r * 0.6], [0.001, r * 0.3]], { rows: 8, radial: 15, spin: e * 1.3, lump: (u, v) => (v > 0.4 ? 0.2 * Math.cos(u * TAU * 5) : 0) });
+            // A bell no wider than its share of the knot, five pointed lobes turned out, the throat deep in colour.
+            w.turn(p, dd, [[r * 0.26, -r * 1.7], [r * 0.7, -r * 0.7], [r * 0.72, r * 0.1], [r * 0.6, r * 0.45], [r * 1.12, r * (0.85 - 0.15 * pose)], [r * 0.5, r * 0.4], [0.001, -r * 0.1]], { rows: 9, radial: 10, spin: e * 1.3, lump: (u, v) => 0.34 * ease(0.5, 0.68, v) * ease(0.95, 0.75, v) * Math.cos(u * TAU * 5), dye: (ink, _u, v) => { ink.colour.lerp(blush, 0.75 * ease(0.74, 0.95, v)); } });
           }
         }
       }

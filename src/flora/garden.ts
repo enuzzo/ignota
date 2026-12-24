@@ -499,6 +499,12 @@ function lanterns(rand: Rand, genome: Genome): Built {
   // so no gap opens to the dark between them (spec: claws overlap like folded fabric). It is one of
   // the gel sheets tools/petals.mjs tests against every petal.
   const floorGeo = smoothLathe([[0.028 * D, -0.06 * D], [0.046 * D, -0.046 * D], [0.08 * D, -0.034 * D], [0.12 * D, -0.02 * D], [0.15 * D, -0.01 * D]], 10, 42);
+  // A lobe under every petal and a notch between two: a round rim made a plate the petals lay on. Only ever smaller, so it still crosses none.
+  const floorAt = floorGeo.getAttribute('position');
+  for (let i = 0; i < floorAt.count; i++) {
+    const x = floorAt.getX(i), z = floorAt.getZ(i), far = smoothstep01((Math.hypot(x, z) / D - 0.06) / 0.09), k = 1 - 0.24 * far * (0.5 - 0.5 * Math.cos(petals * Math.atan2(x, z))) ** 1.5;
+    floorAt.setX(i, x * k); floorAt.setZ(i, z * k);
+  }
   const throatFloor = instanced(floorGeo, mats.gel, blooms.length);
   const bead = papillaGeometry();
   const papilla = instanced(bead, mats.papilla, blooms.length * papillae.length, false);

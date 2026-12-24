@@ -372,8 +372,8 @@ export function channel(control: Vector3[], up: Vector3, width: (n: number) => n
       const top = i <= across;
       const k = top ? i : ring - i;
       const u = -Math.cos((k / across) * Math.PI);
-      // A U: the sides rise with the square of the distance from the floor.
-      const lift = rise(n) * width(n) * u * u;
+      // A U: the sides rise with the square of the distance from the floor, and come down where the end closes, or it folds into a beak.
+      const lift = rise(n) * w * u * u;
       const h = thick(n) * 0.5 * Math.sqrt(Math.max(0, 1 - u * u)) * Math.max(Math.sqrt(end), 0.3) + 1e-5;
       p.copy(c).addScaledVector(side, u * w * 0.5).addScaledVector(nrm, lift + (top ? h : -h));
       const q = j * (ring + 1) + i;
