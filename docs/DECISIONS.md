@@ -1476,3 +1476,13 @@ Study and figures: `docs/library/fish-behaviour.md`.
 - 2026-12-24: the grain of a stone is laid from its crown down. Wrapped like a globe, every large stone wore a navel.
 - 2026-12-24: pigment meant to be seen on a pale animal in full sun is drawn nearly black: the print's shoulder eats a stop, and at half the brightness it was invisible.
 - 2026-12-24: a crawler's claw is lifted over what stands right beside its foothold (`vault` in `crawlerGait.ts`). The arc of a step is slow at its ends, and the claw went through the edge of the next slab.
+- 2026-12-24: the floor of the land is a disc that slides out under the lens. Its rim stood in the picture as soon as the camera went round: a wider disc costs moss everywhere, one that follows costs nothing.
+
+### 2026-12-24 | Born, not stuck on
+
+- 2026-12-24: a part that leaves a body is born from it, in one way for every woven family (`terra/born.ts`): its first rows open along the skin, lie down on it, take its normals there, and colour and movement pass from the body's to its own over a little more than that. The rows are moved, none is added, so a foot costs no triangle. A shape blended in the shader was the other way: it cannot give two surfaces one outline.
+- 2026-12-24: a part that goes on from the end of another (a flower from its stalk, a twig from the twig before) starts from the whole ring of it (`ring`). If the ring is too far, nothing is done: a foot stretched over a gap is worse than a joint.
+- 2026-12-24: what turns on a bone (legs, feelers, the horns of a slug) has no such foot: it is drawn round its own joint and would tear open there. It swells at the root instead, inside a socket or a sleeve of the body.
+- 2026-12-24: nothing alive ends in a cut. A blade that is still broad at its tip closes in a half round drawn by its last rows, and a tube tapers to a point: `1.004 - t` left a hole at the end of every feeler. Flower tubes and pods are one shape, `trumpet`, with a lip that turns back inside.
+- 2026-12-24: crystals keep their straight edges and hard joints. They are minerals, and the only things on land that may look assembled; what lives in them does not.
+- 2026-12-24: an arm of a sundew withers from its tip. Dead from end to end, it left a green stalk as a red stick.
