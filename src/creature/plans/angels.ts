@@ -6,7 +6,7 @@ import { LEAN, WING } from '../../motion/wings';
 import { skinPart } from '../anatomy';
 import { oklch } from '../palette';
 import { Body, type Paint, type Part } from '../parts';
-import { BARE, bare, bump, clamp01, curve, ease, lerp, limb } from './kit';
+import { BARE, bare, bump, clamp01, curve, ease, laid, lerp, limb, sprung } from './kit';
 import { type Oddity, TAU, V, light } from './shared';
 import type { Plan } from './types';
 
@@ -121,12 +121,14 @@ export function seaAngel(genome: Genome, pk: number, oddity: Oddity): Plan {
   // The two feelers at the corners of the head.
   for (const z of [-1, 1]) {
     const b = axis(0.05).addScaledVector(above, R * 0.3).addScaledVector(side, z * R * 0.26), d = ahead.clone().multiplyScalar(0.75).addScaledVector(above, 0.5).addScaledVector(side, z * 0.42).normalize(), l = R * (0.6 + 0.25 * U(5));
-    parts.push(limb({ points: curve([b, b.clone().addScaledVector(d, l * 0.55), b.clone().addScaledVector(d, l).addScaledVector(above, l * 0.12)]), rows: 26, sides: 16, g: 0.05, close: 'end', r: (u) => R * (0.12 - 0.05 * u), paint: (u, _a, _s, p) => { p.thin = 0.7; p.pale = 0.3 + 0.3 * u; stain(p, 0.3 * ease(0.7, 1, u)); p.fx = above.x * l * 0.07 * u * u; p.fy = above.y * l * 0.07 * u * u; p.phase = z; } }));
+    parts.push(sprung(limb({ points: curve([b, b.clone().addScaledVector(d, l * 0.55), b.clone().addScaledVector(d, l).addScaledVector(above, l * 0.12)]), rows: 26, sides: 16, g: 0.05, close: 'end', r: (u) => R * (0.12 - 0.05 * u), paint: (u, _a, _s, p) => { p.thin = 0.7; p.pale = 0.3 + 0.3 * u; stain(p, 0.3 * ease(0.7, 1, u)); p.fx = above.x * l * 0.07 * u * u; p.fy = above.y * l * 0.07 * u * u; p.phase = z; } }), skin, { flare: 0.8, blend: 0.3 }));
   }
   // What is left of the foot it crept on: a small tongue between the wings, underneath.
   {
     const b = axis(0.2).addScaledVector(above, -girth(0.2) * 0.86);
-    parts.push(limb({ points: curve([b, b.clone().addScaledVector(ahead, -R * 0.3).addScaledVector(above, -R * 0.26), b.clone().addScaledVector(ahead, -R * 0.72).addScaledVector(above, -R * 0.42)]), dorsal: above, oval: [0.3, 1], rows: 22, sides: 18, g: 0.2, r: (u) => R * 0.2 * (1 - 0.7 * u) * (0.7 + 0.6 * Math.sin(Math.PI * clamp01(u * 1.1))), paint: (u, _a, _s, p) => { p.thin = 0.7; p.pale = 0.25 + 0.25 * u; } }));
+    const tongue = sprung(limb({ points: curve([b, b.clone().addScaledVector(ahead, -R * 0.3).addScaledVector(above, -R * 0.26), b.clone().addScaledVector(ahead, -R * 0.72).addScaledVector(above, -R * 0.42)]), dorsal: above, oval: [0.3, 1], rows: 22, sides: 18, g: 0.2, r: (u) => R * 0.2 * (1 - 0.7 * u) * (0.7 + 0.6 * Math.sin(Math.PI * clamp01(u * 1.1))), paint: (u, _a, _s, p) => { p.thin = 0.7; p.pale = 0.25 + 0.25 * u; } }), skin);
+    // Where it never rises from the belly it lies along it, and draws in with it.
+    parts.push(tongue.grown ? tongue : laid(tongue, skin));
   }
 
   // ----- the wings, last: each a closed blade on a short hinge along the shoulder

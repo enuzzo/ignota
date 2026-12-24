@@ -22,8 +22,8 @@ export interface Grow {
   parts: Part[];
   /** Share of the full number of small organs (pinnules, tentacles) this one can afford. */
   D: number;
-  /** Height of the ground at (x, z), in the animal's own space. */
-  ground(x: number, z: number): number;
+  /** Height of the ground at (x, z), in the animal's own space. `off`: how far that place still is from the stone; past an edge there is none to find. */
+  ground: ((x: number, z: number) => number) & { off?(x: number, z: number): number };
 }
 /** One animal on a flat floor. */
 export const alone = (P: Genome['plan'], U: Grow['U'], parts: Part[], D = 1): Grow => ({ P, U, parts, D, ground: () => 0 });
@@ -32,6 +32,8 @@ export const alone = (P: Genome['plan'], U: Grow['U'], parts: Part[], D = 1): Gr
 const VERTICES = 78000;
 
 export type Habit = 'boulder' | 'bank' | 'ledge' | 'wall' | 'roof';
+/** Rows and sides of stone `i`: the first is the large one. */
+const grid = (i: number) => (i ? [50, 68] : [96, 132]);
 const HABITS: Habit[] = ['boulder', 'bank', 'ledge', 'wall', 'roof'];
 
 // Smooth lattice noise, 0 to 1.
@@ -61,10 +63,26 @@ function relief(x: number, y: number, z: number, k: Rock, s: number, fine: boole
   return h - k.pits * ease(0.44, 0.2, pore) + 0.045 * (noise(x * 14, y * 14, z * 14, s) - 0.5);
 }
 
+/**
+ * How far the mesh of a stone reaches along a direction, from how far its form does (`e` is where the form reads its
+ * direction). The mesh is flat between its points: over a crack it hangs high, beside one it lies low, and what
+ * settles on a stone settles on what is drawn.
+ */
+function faceted(rows: number, sides: number, e: Vector3, reach: () => number): (d: Vector3) => number {
+  const kept = new Float32Array((rows + 1) * sides);
+  const corner = (i: number, j: number) => { const k = i * sides + (j % sides); if (!kept[k]) { const th = (i / rows) * Math.PI, w = Math.sin(th), a = ((j % sides) / sides) * TAU; e.set(-Math.cos(th), -w * Math.sin(a), w * Math.cos(a)); kept[k] = reach(); } return kept[k]; };
+  return (d) => {
+    const x = (Math.acos(Math.min(Math.max(-d.x, -1), 1)) / Math.PI) * rows, y = ((Math.atan2(-d.y, d.z) / TAU + 1) % 1) * sides, i = Math.min(Math.floor(x), rows - 1), j = Math.min(Math.floor(y), sides - 1);
+    return lerp(lerp(corner(i, j), corner(i, j + 1), y - j), lerp(corner(i + 1, j), corner(i + 1, j + 1), y - j), x - i);
+  };
+}
+
 export interface Reef {
   habit: Habit; parts: Part[];
   /** Distance to the nearest stone, fine relief included. */
   sd(p: Vector3): number;
+  /** The same to the stones as they are drawn. */
+  drawn(p: Vector3): number;
   normal(p: Vector3): Vector3;
   /** The way the settled side looks. */
   face: Vector3;
@@ -105,20 +123,26 @@ export function reef(U: Grow['U'], S: number, only: Habit[] = HABITS): Reef {
   };
   const sd = (p: Vector3) => { let d = 9; for (let i = 0; i < stones.length; i++) d = Math.min(d, one(i, p.x, p.y, p.z, true)); return d; };
   const skin = (i: number, d: Vector3) => { const s = stones[i]; e.copy(d).applyQuaternion(inv[i]).normalize(); const l = reach(s, true); return e.clone().multiplyScalar(l).applyQuaternion(s.q).add(s.c); };
+  const grids = stones.map((s, i) => { const [rows, sides] = grid(i); return faceted(rows, sides, e, () => reach(s, true)); }), way = new Vector3();
+  const drawn = (p: Vector3) => {
+    let d = 9;
+    stones.forEach((s, i) => { way.copy(p).sub(s.c).applyQuaternion(inv[i]); const l = way.length() || 1e-6, far = grids[i](way.divideScalar(l)); e.copy(way); d = Math.min(d, (l - far) * plain(s, e)); });
+    return d;
+  };
   const pink = U(7), turf = U(7, 1), rust = U(7, 2), dark = U(7, 3), face = habit === 'wall' ? V(0, 0.25, 1) : habit === 'roof' ? V(0, -0.75, 0.65) : V(0, 1, 0.25); face.normalize();
   const parts = stones.map((s, i): Part => {
-    const big = i === 0, at = (u: number, a: number, out: number[]) => { const th = u * Math.PI, r = Math.sin(th); e.set(-Math.cos(th), -r * Math.sin(a), r * Math.cos(a)); const l = reach(s, true); e.multiplyScalar(l).applyQuaternion(s.q).add(s.c); out[0] = e.x; out[1] = e.y; out[2] = e.z; };
+    const at = (u: number, a: number, out: number[]) => { const th = u * Math.PI, r = Math.sin(th); e.set(-Math.cos(th), -r * Math.sin(a), r * Math.cos(a)); const l = reach(s, true); e.multiplyScalar(l).applyQuaternion(s.q).add(s.c); out[0] = e.x; out[1] = e.y; out[2] = e.z; };
     const part = skinPart({
-      rows: big ? 96 : 50, sides: big ? 132 : 68, g: 1, free: 0, balls: [s.c.x, s.c.y, s.c.z, Math.max(s.r.x, s.r.y, s.r.z) * 1.15], thick: () => s.r.y, at, core: (_u, _a, out) => { out[0] = s.c.x; out[1] = s.c.y; out[2] = s.c.z; },
+      rows: grid(i)[0], sides: grid(i)[1], g: 1, free: 0, balls: [s.c.x, s.c.y, s.c.z, Math.max(s.r.x, s.r.y, s.r.z) * 1.15], thick: () => s.r.y, at, core: (_u, _a, out) => { out[0] = s.c.x; out[1] = s.c.y; out[2] = s.c.z; },
       paint: crusts(seed, [pink, turf, rust, dark], (x, y, z) => noise((x - s.c.x) * 7.3, (y - s.c.y) * 7.3, (z - s.c.z) * 7.3 + 2, s.id), habit === 'roof'),
     });
     part.sd = (x, y, z) => one(i, x, y, z, false);
     return part;
   });
   const normal = (p: Vector3) => { const h = 0.07, q = p.clone(), f = (x: number, y: number, z: number) => { q.set(p.x + x, p.y + y, p.z + z); return sd(q); }; return V(f(h, 0, 0) - f(-h, 0, 0), f(0, h, 0) - f(0, -h, 0), f(0, 0, h) - f(0, 0, -h)).normalize(); };
-  const out: Reef = { habit, parts, sd, normal, face, skin, stones: stones.length };
+  const out: Reef = { habit, parts, sd, drawn, normal, face, skin, stones: stones.length };
   parts.push(...lodgers(out, U, turf));
-  parts.push(...settlers((i, j = 0) => lattice(i, j, 11, seed), 58, 0.5 * S, (i) => { const p = skin(i % stones.length, dirOf(lattice(20, i, 11, seed), lattice(21, i, 11, seed))); return sd(p) < -0.02 ? null : { p, n: normal(p) }; }));
+  parts.push(...settlers((i, j = 0) => lattice(i, j, 11, seed), 58, 0.5 * S, (i) => { const p = skin(i % stones.length, dirOf(lattice(20, i, 11, seed), lattice(21, i, 11, seed))); return sd(p) < -0.02 ? null : { p, n: normal(p) }; }, drawn));
   return out;
 }
 
@@ -146,36 +170,38 @@ export function perch(r: number, seed: number, flat = 0.55): Part[] {
     // The foot of the animal sits on the crown: the relief stays low there.
     return k + relief(b.x + 3, b.y, b.z, rock, id, fine) * 0.8 * (1 - 0.8 * ease(0.8, 0.98, e.y));
   };
+  const [rows, sides] = [64, 88], far = faceted(rows, sides, e, () => reach(true));
   const stone = skinPart({
-    rows: 64, sides: 88, g: 1, free: 0, balls: [0, 0, 0, r * 1.15], thick: () => r * flat, core: (_u, _a, out) => { out[0] = out[1] = out[2] = 0; },
+    rows, sides, g: 1, free: 0, balls: [0, 0, 0, r * 1.15], thick: () => r * flat, core: (_u, _a, out) => { out[0] = out[1] = out[2] = 0; },
     at: (u, a, out) => { const th = u * Math.PI, w = Math.sin(th); e.set(-Math.cos(th), -w * Math.sin(a), w * Math.cos(a)); const l = reach(true) * r; out[0] = e.x * l; out[1] = e.y * l; out[2] = e.z * l; },
     paint: crusts(id, [U(8), U(9), U(10), U(11) * 0.7], (x, y, z) => noise((x / r) * 7.3, (y / r) * 7.3, (z / r) * 7.3 + 2, id), false, 0.8 / r),
   });
   stone.sd = (x, y, z) => { const l = Math.hypot(x, y, z) || 1e-6; e.set(x / l, y / l, z / l); return (l - reach(false) * r) * 0.8; };
   const at = (d: Vector3) => { e.copy(d); return d.clone().multiplyScalar(reach(true) * r); };
   const normal = (p: Vector3) => { const h = 0.05 * r, g = (x: number, y: number, z: number) => stone.sd(p.x + x, p.y + y, p.z + z); return V(g(h, 0, 0) - g(-h, 0, 0), g(0, h, 0) - g(0, -h, 0), g(0, 0, h) - g(0, 0, -h)).normalize(); };
-  const life = settlers(U, 26, r * 0.62, (i) => { const d = dirOf(U(20, i), U(21, i)); if (d.y > 0.72) return null; const p = at(d); return { p, n: normal(p) }; });
+  const life = settlers(U, 26, r * 0.62, (i) => { const d = dirOf(U(20, i), U(21, i)); if (d.y > 0.72) return null; const p = at(d); return { p, n: normal(p) }; }, (p) => { const l = p.length() || 1e-6; return l - far(p.clone().divideScalar(l)) * r; });
   return [stone, ...life];
 }
 
 /**
  * Small life on bare stone: cup corals in clusters, white worm tubes that creep and lift their
- * mouths, blades of weed on what faces up. `s` is the size of the stone, `seat` a place on it.
+ * mouths, blades of weed on what faces up. `s` is the size of the stone, `seat` a place on it, `sd`
+ * the distance to its skin.
  */
-function settlers(U: Draw, many: number, s: number, seat: (i: number) => { p: Vector3; n: Vector3 } | null): Part[] {
+function settlers(U: Draw, many: number, s: number, seat: (i: number) => { p: Vector3; n: Vector3 } | null, sd: (p: Vector3) => number): Part[] {
   const cups: Seat[] = [], tubes: Stem[] = [], blades: Stem[] = [], x = new Vector3(), y = new Vector3();
   for (let i = 0; i < many; i++) {
     const at = seat(i); if (!at || at.n.z < -0.35) continue;
     const { p, n } = at, pick = U(30, i), size = s * (0.6 + 0.8 * U(31, i)); [x, y].forEach((v, k) => v.copy(basis(n)[k]));
-    const aside = (a: number, l: number) => p.clone().addScaledVector(x, Math.cos(a) * l).addScaledVector(y, Math.sin(a) * l);
+    const aside = (a: number, l: number, r: number) => bed(p.clone().addScaledVector(x, Math.cos(a) * l).addScaledVector(y, Math.sin(a) * l), n, r, sd);
     if (pick < 0.36) {
       const m = 2 + Math.floor(5 * U(32, i));
-      for (let k = 0; k < m; k++) { const a = k * 2.4 + pick * 40, l = k ? size * 0.2 * Math.sqrt(k) : 0; cups.push({ p: aside(a, l).addScaledVector(n, -0.012 * s), n: n.clone().addScaledVector(x, 0.35 * Math.cos(a) * (k ? 1 : 0)).addScaledVector(y, 0.35 * Math.sin(a) * (k ? 1 : 0)).normalize(), r: size * 0.12 * (0.65 + 0.6 * U(33, i * 8 + k)), phase: i + k }); }
+      for (let k = 0; k < m; k++) { const a = k * 2.4 + pick * 40, l = k ? size * 0.2 * Math.sqrt(k) : 0, r = size * 0.12 * (0.65 + 0.6 * U(33, i * 8 + k)); const q = aside(a, l, 0.4 * r); if (q) cups.push({ p: q.addScaledVector(n, -0.16 * r), n: n.clone().addScaledVector(x, 0.35 * Math.cos(a) * (k ? 1 : 0)).addScaledVector(y, 0.35 * Math.sin(a) * (k ? 1 : 0)).normalize(), r, phase: i + k }); }
     } else if (pick < 0.62) {
       const m = 1 + Math.floor(3 * U(34, i));
-      for (let k = 0; k < m; k++) { const a = U(35, i * 4 + k) * TAU, l = size * (0.22 + 0.24 * U(36, i * 4 + k)); tubes.push({ from: aside(a, -l).addScaledVector(n, -0.01 * s), via: aside(a + 0.7, l * 0.45).addScaledVector(n, 0.004 * s), to: aside(a, l * 0.5).addScaledVector(n, l * 0.55), r: size * 0.032 }); }
+      for (let k = 0; k < m; k++) { const a = U(35, i * 4 + k) * TAU, l = size * (0.22 + 0.24 * U(36, i * 4 + k)); const t = size * 0.032, from = aside(a, -l, t), via = aside(a + 0.7, l * 0.45, t), to = p.clone().addScaledVector(x, Math.cos(a) * l * 0.5).addScaledVector(y, Math.sin(a) * l * 0.5).addScaledVector(n, l * 0.55); if (from && via) tubes.push({ from: from.addScaledVector(n, -0.8 * t), via: via.addScaledVector(n, 2 * t), to, r: t }); }
     } else if (n.y > 0) {
-      for (let k = 0; k < 6; k++) { const a = k * 2.4, l = size * (0.2 + 0.26 * U(37, i * 8 + k)), t = n.clone().multiplyScalar(0.8).add(V(0, 0.5, 0)).addScaledVector(x, 0.6 * Math.cos(a)).addScaledVector(y, 0.6 * Math.sin(a)).normalize(); blades.push({ from: aside(a, 0.012 * s).addScaledVector(t, -0.02 * s), via: aside(a, 0.02 * s).addScaledVector(t, l * 0.6), to: aside(a, 0.02 * s).addScaledVector(t, l).add(V(0, -0.2 * l, 0)), r: size * 0.045 }); }
+      for (let k = 0; k < 6; k++) { const a = k * 2.4, l = size * (0.2 + 0.26 * U(37, i * 8 + k)), t = n.clone().multiplyScalar(0.8).add(V(0, 0.5, 0)).addScaledVector(x, 0.6 * Math.cos(a)).addScaledVector(y, 0.6 * Math.sin(a)).normalize(); const root = aside(a, 0.02 * s, 0.02 * size); if (root) blades.push({ from: root.clone().addScaledVector(t, -0.01 * size), via: root.clone().addScaledVector(t, l * 0.6), to: root.clone().addScaledVector(t, l).add(V(0, -0.2 * l, 0)), r: size * 0.045 }); }
     }
   }
   const out: Part[] = [];
@@ -186,13 +212,29 @@ function settlers(U: Draw, many: number, s: number, seat: (i: number) => { p: Ve
   return out;
 }
 
+/**
+ * Sets a foot of radius `r` down on the stones along `n`, and into them until its whole ring is below the skin. Nothing
+ * where it does not come to rest: a cluster is wider than the flat it was given, and past an edge there is only water.
+ */
+export function bed(p: Vector3, n: Vector3, r: number, sd: (p: Vector3) => number): Vector3 | null {
+  for (let i = 0; i < 6; i++) { const d = sd(p); if (Math.abs(d) < 0.004) break; p.addScaledVector(n, -0.8 * d); }
+  if (Math.abs(sd(p)) > 0.012) return null;
+  const [x, y] = basis(n), q = new Vector3();
+  for (let sunk = 0; sunk < 1.3 * r + 0.012;) {
+    let high = -9; for (let j = 0; j < 6; j++) high = Math.max(high, sd(q.copy(p).addScaledVector(x, r * Math.cos(j * TAU / 6)).addScaledVector(y, r * Math.sin(j * TAU / 6))));
+    if (high < -0.004) return p;
+    const step = Math.max(high + 0.006, 0.15 * r); p.addScaledVector(n, -step); sunk += step;
+  }
+  return null;
+}
+
 /** What settles first: tufts of red and green turf in the cracks, and small volcanoes of lime. */
 function lodgers(r: Reef, U: Grow['U'], turf: number): Part[] {
   const tufts: Stem[] = [], cones: Stem[] = [], many = Math.round(30 + 60 * turf);
   for (let i = 0; i < many; i++) {
     const p = r.skin(i % r.stones, dirOf(U(8, i * 3), U(8, i * 3 + 1))), n = r.normal(p); if (n.z < -0.3 || r.sd(p) < -0.05) continue;
-    if (i % 5 === 0) for (let k = 0; k < 4; k++) { const q = p.clone().add(V(U(9, i * 8 + k) - 0.5, U(9, i * 8 + k + 4) - 0.5, U(9, i * 8 + k + 2) - 0.5).multiplyScalar(0.22)); q.addScaledVector(n, -r.sd(q)); const s = 0.018 + 0.02 * U(9, i + k * 91); cones.push({ from: q.clone().addScaledVector(n, -0.01), to: q.clone().addScaledVector(n, s), r: s }); }
-    else for (let k = 0; k < 7; k++) { const a = k * 2.4, l = 0.05 + 0.07 * U(9, i * 8 + k), t = V(Math.cos(a), 0.4, Math.sin(a)).addScaledVector(n, 1.1).normalize(); tufts.push({ from: p.clone().addScaledVector(t, -0.015), via: p.clone().addScaledVector(t, l * 0.6), to: p.clone().addScaledVector(t, l * 0.8).addScaledVector(V(Math.cos(a), -0.2, Math.sin(a)), l * 0.4), r: 0.009 }); }
+    if (i % 5 === 0) for (let k = 0; k < 4; k++) { const q = p.clone().add(V(U(9, i * 8 + k) - 0.5, U(9, i * 8 + k + 4) - 0.5, U(9, i * 8 + k + 2) - 0.5).multiplyScalar(0.22)); const s = 0.018 + 0.02 * U(9, i + k * 91); if (bed(q, n, s, r.drawn)) cones.push({ from: q.clone(), to: q.clone().addScaledVector(n, 1.7 * s), r: s }); }
+    else { const root = bed(p.clone(), n, 0.012, r.drawn); for (let k = 0; k < 7; k++) { const a = k * 2.4, l = 0.05 + 0.07 * U(9, i * 8 + k), t = V(Math.cos(a), 0.4, Math.sin(a)).addScaledVector(n, 1.1).normalize(); if (root) tufts.push({ from: root.clone().addScaledVector(t, -0.008), via: p.clone().addScaledVector(t, l * 0.6), to: p.clone().addScaledVector(t, l * 0.8).addScaledVector(V(Math.cos(a), -0.2, Math.sin(a)), l * 0.4), r: 0.009 }); } }
   }
   const out: Part[] = [];
   if (tufts.length) out.push(thicket(tufts, { rows: 3, sides: 4, r: (q) => 1.1 - 0.7 * q, paint: (q, _a, k, p) => { p.grow = -1; p.tip = k % 4 ? 0.6 : 0; p.mark = k % 4 ? 0 : 0.9; p.pale = 0.3 * q; p.fx = 0.01 * q; p.phase = k; } }));
@@ -217,6 +259,13 @@ export interface Settle {
   /** The base spreads over the stone as a crust, painted so. */
   crust?(u: number, a: number, p: Paint): void;
 }
+
+/** Where the stone falls away under a member of the bunch it stands further in. A broad foot (`r`) stands on the lowest ground under it. */
+export const standing = (ground: Grow['ground']) => (x: number, z: number, r = 0) => {
+  const at = (x: number, z: number) => (ground.off && ground.off(x, z) > Math.max(0.3 * r, 0.02) ? -9 : ground(x, z));
+  const low = () => { let h = at(x, z); if (r) for (let k = 0; k < 8; k++) h = Math.min(h, at(x + r * Math.cos(k * 0.785), z + r * Math.sin(k * 0.785))); return h; };
+  let h = low(); for (let i = 0; i < 12 && h < (r ? -0.5 : -0.25); i++) { x *= 0.8; z *= 0.8; h = low(); } return V(x, Math.max(h, -0.7), z);
+};
 
 export function colony<T>(P: Genome['plan'], U: Grow['U'], parts: Part[], o: Settle, grow: (g: Grow) => T): { made: T; reef: Reef } {
   const n = Math.round(lerp(o.n[0], o.n[1], U(3, 1))), big = o.size ?? 0.8, young = o.young ?? 0.4;
@@ -246,18 +295,20 @@ export function colony<T>(P: Genome['plan'], U: Grow['U'], parts: Part[], o: Set
     // The front of an animal looks at the lens; where it grows towards the lens, its front looks up.
     const front = V(0, y.z ** 2, 1 - y.z ** 2 * 0.9).applyAxisAngle(V(0, 1, 0), (U(17, k) - 0.5) * 1.5), z = front.addScaledVector(y, -front.dot(y)).normalize(), x = new Vector3().crossVectors(y, z);
     const turn = { p: seat.p.clone(), x, y, z, s }, w = new Vector3();
-    const ground = (gx: number, gz: number) => {
-      let h = 0.5; for (let i = 0; i < 9; i++) { w.copy(seat.p).addScaledVector(x, gx * s).addScaledVector(z, gz * s).addScaledVector(y, h * s); h -= (0.85 * R.sd(w)) / s; if (h < -0.7) return -0.7; } return h;
+    const ground: Grow['ground'] = (gx: number, gz: number) => {
+      let h = 0.5; for (let i = 0; i < 9; i++) { w.copy(seat.p).addScaledVector(x, gx * s).addScaledVector(z, gz * s).addScaledVector(y, h * s); h -= (0.85 * R.drawn(w)) / s; if (h < -0.7) return -0.7; } return h;
     };
+    ground.off = (gx, gz) => { const h = ground(gx, gz); return Math.abs(R.drawn(w.copy(seat.p).addScaledVector(x, gx * s).addScaledVector(z, gz * s).addScaledVector(y, h * s))) / s; };
+    const holds = (gx: number, gz: number, h: number) => R.drawn(w.copy(seat.p).addScaledVector(x, gx * s).addScaledVector(z, gz * s).addScaledVector(y, h * s)) < 0.02 * s;
     const own: Part[] = [], D = Math.min((o.budget ?? 1.3) * (age ** 1.3 / sum), 0.95), i0 = k * 4096;
     const vary = (key: 'tall' | 'flare' | 'reach' | 'size', at: number) => clamp01(P[key] * lerp(0.6, 1.2, U(at, k)) * lerp(0.75, 1, age));
     made = grow({ P: { ...P, tall: vary('tall', 18), flare: vary('flare', 19), reach: vary('reach', 20) }, U: (i, j = 0) => U(i < 10 ? 100 + i : 120 + i, i < 10 ? j : j + i0), parts: own, D, ground }) ?? made;
     if (o.crust) {
       const f = o.foot, lobes = 3 + Math.floor(4 * U(21, k)), ph = U(22, k) * TAU, wish = (a: number) => f * (1.15 + 0.22 * Math.sin(lobes * a + ph) + 0.12 * Math.sin((2 * lobes + 1) * a - ph));
       // Where the stone falls away the crust stops at the rim.
-      const rim = Array.from({ length: 30 }, (_v, i) => { const a = (i / 30) * TAU; let e = wish(a); while (e > 0.25 * f && ground(Math.cos(a) * e, -Math.sin(a) * e) < -0.5 * f) e *= 0.88; return e; });
+      const rim = Array.from({ length: 30 }, (_v, i) => { const a = (i / 30) * TAU; let e = wish(a); for (; e > 0.25 * f; e *= 0.88) { const gx = Math.cos(a) * e, gz = -Math.sin(a) * e, h = ground(gx, gz); if (h > -0.5 * f && holds(gx, gz, h - 0.05 * f)) break; } return e; });
       const edge = (a: number) => { const k = (a / TAU) * 30, i = Math.floor(k); return lerp(rim[i % 30], rim[(i + 1) % 30], k - i); };
-      own.push(skinPart({ rows: 9, sides: 30, free: 0, balls: [0, 0, 0, f * 0.7], thick: () => f * 0.3, core: (_u, _a, q) => { q[0] = 0; q[1] = -0.1; q[2] = 0; }, at: (u, a, q) => { const e = edge(a) * (1 - u), x0 = Math.cos(a) * e, z0 = -Math.sin(a) * e; q[0] = x0; q[2] = z0; q[1] = Math.max(ground(x0, z0), -0.6 * f) + f * (0.42 * ease(0.1, 1, u) ** 2 + 0.09 * ease(0, 0.16, u) - 0.03) ; }, paint: (u, a, _s, p) => { o.crust!(u, a, p); p.hollow = Math.max(p.hollow, 0.5 * bump(u, 0.12)); } }));
+      own.push(skinPart({ rows: 9, sides: 30, free: 0, balls: [0, 0, 0, f * 0.7], thick: () => f * 0.3, core: (_u, _a, q) => { q[0] = 0; q[1] = -0.1; q[2] = 0; }, at: (u, a, q) => { const e = edge(a) * (1 - u), x0 = Math.cos(a) * e, z0 = -Math.sin(a) * e; q[0] = x0; q[2] = z0; q[1] = Math.max(ground(x0, z0), -0.6 * f) + f * (0.42 * ease(0.1, 1, u) ** 2 + 0.15 * ease(0, 0.16, u) - 0.09); }, paint: (u, a, _s, p) => { o.crust!(u, a, p); p.hollow = Math.max(p.hollow, 0.5 * bump(u, 0.12)); } }));
     }
     // Its share of the vertices of the picture, whatever the builder spent.
     const v = own.reduce((t, q) => t + (q.rows + 1) * (q.sides + 1), 0), share = (VERTICES * age ** 1.3) / sum;

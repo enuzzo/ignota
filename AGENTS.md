@@ -13,6 +13,8 @@ Every creature comes from a deterministic genome and has a shareable link.
   `npx playwright-core install chromium` once). Writes `bench-out/`.
 - `node tools/builds.mjs [aquatic|micro|terrestrial|all] [families]`: builds hundreds of seeds of each family without
   a browser and lists those that fail. `--save` before a change and `--against` after it prove that no seed changed.
+- `node tools/joined.mjs [aquatic|micro|terrestrial|all] [families] --count=300`: everything is joined to everything. Lists every part that
+  stands off the body, at rest, as the animal moves and after a touch; about 3 seconds of CPU per animal.
 
 ## Map
 
