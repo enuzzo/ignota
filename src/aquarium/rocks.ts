@@ -86,8 +86,57 @@ function relief(x: number, y: number, z: number, k: number) {
   return field(x + y * 0.71, z + k) + field(y - 0.36 * z, x - k) * 0.6;
 }
 
+// How near the foot of the rock a place of the sand is, on a grid of its own: swimmers ask for the ground all the time.
+const cols = 240, lines = 100;
+let near: Float32Array | undefined;
+function clearance(x: number, z: number) {
+  if (!near) {
+    near = new Float32Array((cols + 1) * (lines + 1));
+    for (let j = 0; j <= lines; j++) for (let i = 0; i <= cols; i++) {
+      const u = i / 20 - 6, v = j / 20 - 2.5;
+      let gap = 9;
+      for (const [cx, top, cz, w, d, h] of stones) {
+        const down = (-2.58 - top + h) / h, cut = 1 - down * down;
+        // A stone that ends above the sand has no foot on it.
+        if (cut > 0) gap = min(gap, (sqrt(((u - cx) / w) ** 2 + ((v - cz) / d) ** 2) - sqrt(cut)) * min(w, d));
+      }
+      near[i + j * (cols + 1)] = gap;
+    }
+  }
+  const a = max(0, min(cols - 0.001, (x + 6) * 20)), b = max(0, min(lines - 0.001, (z + 2.5) * 20)), i = floor(a), j = floor(b), s = a - i, t = b - j, k = i + j * (cols + 1);
+  return (1 - t) * ((1 - s) * near[k] + s * near[k + 1]) + t * ((1 - s) * near[k + cols + 1] + s * near[k + cols + 2]);
+}
+
+/** Sand is thrown against the rock in low drifts, and a little is dug away before them. */
 function bed(x: number, z: number) {
-  return -2.615 + 0.038 * field(x * 1.8, z * 2.1) + 0.014 * field(x * 6, z * 6) + 0.007 * sin(z * 19 + 1.7 * sin(x * 4));
+  const gap = clearance(x, z), drift = 0.13 * ease(clamp(1 - gap / 0.42)) * (0.55 + 0.75 * clamp(0.5 + field(x * 1.3 + 9, z * 1.6))), scour = 0.035 * ease(clamp(1 - Math.abs(gap - 0.56) / 0.3));
+  return -2.615 + drift - scour + 0.038 * field(x * 1.8, z * 2.1) + 0.014 * field(x * 6, z * 6) + 0.007 * sin(z * 19 + 1.7 * sin(x * 4));
+}
+
+/** What storms break off a reef and roll to its foot: stubs of branches, most of them dead long enough to be crusted pink. */
+function rubble(body: Surface) {
+  const unit = new IcosahedronGeometry(1, 2).getAttribute('position');
+  for (let i = 0, laid = 0; i < 9000 && laid < 330; i++) {
+    const q = (k: number) => unitAt(931, i, k), x = -5.7 + 11.4 * q(0), z = -1.9 + 4.2 * q(1), gap = clearance(x, z);
+    const pocket = ease(clamp(0.5 + 0.9 * field(x * 1.1 + 31, z * 1.4)));
+    if (gap < -0.1 || q(2) > clamp(1.05 - gap / 0.34) * (0.25 + 0.75 * pocket) + 0.12 * clamp(1 - gap / 1.1) * pocket + 0.004) continue;
+    laid++;
+    const size = 0.03 + 0.085 * q(3) ** 2.6 * clamp(1.3 - gap * 1.6), stub = q(4) < 0.6, long = size * (stub ? 1.7 + 1.6 * q(5) : 1.1), thick = size * (stub ? 0.5 : 0.8);
+    const turn = 6.283 * q(6), c = cos(turn), s = sin(turn), rise = (q(7) - 0.4) * 0.5, y = bed(x, z) + thick * 0.35, light = exposure(x, y + 0.05, z), tone = q(8), ids = new Map<string, number>();
+    // Bone white while it is fresh, grey with age, and pink where the algae have it.
+    const [r, g, b] = tone < 0.24 ? [0.2, 0.2, 0.19] : tone < 0.6 ? [0.15, 0.085, 0.14] : [0.1, 0.095, 0.11];
+    for (let j = 0; j < unit.count; j++) {
+      const u = unit.getX(j), v = unit.getY(j), w = unit.getZ(j), key = [u, v, w].map((n) => Math.round(n * 500)).join();
+      let id = ids.get(key);
+      if (id === undefined) {
+        const f = 1 + 0.3 * field(u * 1.7 + i, v * 1.7 + w) + 0.14 * field(u * 4 + i, w * 4 - v), a = long * u * f, h = thick * v * f + a * rise, d = thick * w * f + 0.25 * thick * sin(3 * u + i);
+        const shade = light * clamp(0.62 + 0.45 * v) * (0.85 + 0.3 * q(9));
+        id = body.vertex(x + a * c - d * s, max(-2.69, y + h), z + a * s + d * c, r * shade, g * shade, b * shade);
+        ids.set(key, id);
+      }
+      body.faces.push(id);
+    }
+  }
 }
 
 // Bake contact and a wider cool penumbra once. A shelf casts the shade
@@ -161,6 +210,8 @@ function limestone() {
           exposure(x, y, z, index) *
           (0.58 + cream * 0.75) *
           clamp((y + 2.66) * 3.5 + 0.28) *
+          // Sand lies on what looks up near the ground.
+          (1 + 1.1 * clamp(1 - (y + 2.5) / 0.4) * clamp(v * 1.6 + 0.2)) *
           clamp(0.68 + (scale - 1) * 1.5 + v * 0.24);
         id = body.vertex(
           x,
@@ -176,6 +227,7 @@ function limestone() {
     }
   });
   templates.forEach((t) => t.dispose());
+  rubble(body);
   return body;
 }
 
@@ -231,8 +283,8 @@ export function rockHeight(x: number, z: number): number {
 
 function sediment() {
   const sand = new Surface();
-  const nx = 132,
-    nz = 56;
+  const nx = 192,
+    nz = 80;
   for (let k = 0; k <= nz + 1; k++)
     for (let i = 0; i <= nx; i++) {
       const x = (i * 12) / nx - 6,
