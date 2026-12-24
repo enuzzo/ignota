@@ -388,7 +388,14 @@ function placeCamera() {
   // The eye level of an animal on the ground is the ground, near enough: from there it stands against the distance.
   if (posed && soil !== null && WALKS.has(creature.family ?? '')) direction.setY(Math.min(direction.y, .13 * Math.hypot(direction.x, direction.z)));
   if (fresh) takeStation(direction);
+  const stood = stand.clone();
   measureFraming(direction.clone().normalize());
+  if (manualFocus) {
+    // The room changed under a picture a tap is holding: it moves with its room, point of focus and all.
+    stood.sub(stand);
+    tapCrop.add(stood);
+    tapOffset.sub(stood);
+  }
   const framing = framingDistance(frameReach);
   camera.position.copy(controls.target).addScaledVector(direction.normalize(), lens.focal / 10 + (framing - lens.focal / 10) * zoom);
   const closeLimit = creature.family === 'umbra' && camera.aspect < .8 ? .071 : .092;
@@ -529,8 +536,11 @@ function step(frameDt: number) {
     // The animal turned, or the visitor walked round it: the frame is composed again, in its own time.
     post.trackedDepth.value = 0;
     let sharp = 0;
-    lead.now += (gazeAcross() - lead.now) * (1 - Math.exp(-dt / 1.8));
-    stand.x = home.x - lead.most * lead.now;
+    // Not while a tap holds the picture: it would slide away under the finger's own point.
+    if (!manualFocus && !reducedMotion.matches) {
+      lead.now += (gazeAcross() - lead.now) * (1 - Math.exp(-dt / 1.8));
+      stand.x = home.x - lead.most * lead.now;
+    }
     // Select the near eye or lip once per approach. Project the feature before
     // applying a film shift, so previous shifts never feed back into tracking.
     const candidates = creature.landmarks;
