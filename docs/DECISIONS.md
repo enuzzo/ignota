@@ -1407,5 +1407,7 @@ Study and figures: `docs/library/fish-behaviour.md`.
 - 2026-12-24: the roof of izumi is one sheet with its wall. Two slabs on posts were tried first and read as mushrooms.
 - 2026-12-24: a slow event may tint the flesh it passes (`Moment.flush`) and say how much of its light shows at noon (`Moment.day`). In pale water added
   light cannot be seen: white plus blue is white. Tanks that name neither field look as before.
+- 2026-12-24: the front of themis has a colour of its own (`Moment.tint`, coral). Its flowers glow violet in violet water: brighter or wider, the front stayed
+  unseen until the hue changed.
 - 2026-12-24: the floor of galene is a nursery, crowded in the two lit corners and empty in the middle: the dark water under the great bell is what makes it large.
 - 2026-12-24: litter is three ages in three layers and lies in drifts, thick against roots, thin on the run where the current keeps the sand clean.

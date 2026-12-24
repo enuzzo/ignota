@@ -31,7 +31,7 @@ function henge(c: Brush, x: number, base: number, r: number, h: number, n: numbe
 }
 
 /** The hedges light from the outer ring to the inner one, and the crown of the court last. */
-const moment: Moment = { from: [court[0], court[1]], inward: 5.2, every: 74, first: 18, speed: 0.5, wide: 1.3, gain: 2.1, day: 0.35, flush: 0.85, tint: [1, 0.5, 0.3] };
+const moment: Moment = { from: [court[0], court[1]], inward: 5.2, every: 74, first: 18, speed: 0.5, wide: 2.3, gain: 2.1, day: 0.3, flush: 0.95, tint: [1, 0.33, 0.13] };
 
 export const scape: Scape = {
   id: 'themis', name: 'Themis', kind: 'ignota',
