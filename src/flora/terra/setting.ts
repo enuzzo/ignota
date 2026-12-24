@@ -314,7 +314,7 @@ class Kit {
     const { w } = this, first = w.count, top = at.clone().addScaledVector(UP, h).addScaledVector(lean, h), mid = at.clone().addScaledVector(UP, h * 0.55).addScaledVector(lean, h * 0.22);
     const axis = UP.clone().addScaledVector(lean, 0.8).normalize(), pale = colour.clone().lerp(new Color(1, 1, 1), 0.35);
     this.still({ colour: pale, layer: 'wax', repeat: 0.1, grain: 0.3, gloss: 0.55, thick: 0.006, sway: 0.012 * h, phase: salt });
-    w.tube([at.clone().addScaledVector(UP, -0.02), mid, top], (t) => r * (0.13 - 0.045 * t) * (1 + 0.5 * ease(0.08, 0, t)), { rows: 22, radial: 9, dye: (ink, _u, t) => { ink.sway = 0.012 * h * t * t; ink.colour.lerp(colour, 0.7 * (1 - t)); } });
+    w.tube([at.clone().addScaledVector(UP, -0.02), mid, top], (t) => r * ((0.13 - 0.045 * t) * (1 + 0.5 * ease(0.08, 0, t)) + 0.1 * ease(0.94, 1.02, t)), { rows: 22, radial: 9, dye: (ink, _u, t) => { ink.sway = 0.012 * h * t * t; ink.colour.lerp(colour, 0.7 * (1 - t)); } });
     const bell = lerp(0.62, 1.15, (Math.sin(salt * 3.1) + 1) / 2);
     this.still({ colour, layer: 'wax', repeat: r * 1.4, grain: 0.25, gloss: 0.5, thick: 0.005, glow, sway: 0.012 * h, phase: salt });
     // From the crown over the margin and up inside, where the gills are.

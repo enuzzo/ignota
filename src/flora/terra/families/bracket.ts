@@ -62,14 +62,20 @@ export const bracket: Builder = (s) => {
     const X = new Vector3().crossVectors(V(0, 1, 0), q.n).normalize(), Y = V(0, 1, 0).addScaledVector(q.n, q.tip).normalize(), Z = new Vector3().crossVectors(X, Y).negate();
     if (Z.dot(q.n) < 0) Z.negate();
     const R = q.size, k = q.i * 2.7, fan = kind === 'oyster' ? 1.25 : 1.62, swell = 1 + 0.012 * pose;
-    const radius = (a: number) => R * swell * (kind === 'oyster' ? 0.75 + 0.35 * Math.cos(a) : 0.86 + 0.24 * Math.cos(a)) * (1 + wavy * Math.sin(a * 5 + k) + wavy * 0.6 * Math.sin(a * 11 - k));
+    // The margin turns in where the fan ends: no corner at either horn.
+    const horn = (a: number) => 0.5 + 0.5 * Math.sqrt(1 - clamp01((Math.abs(a) / fan - 0.7) / 0.3) ** 2);
+    const radius = (a: number) => R * swell * horn(a) * (kind === 'oyster' ? 0.75 + 0.35 * Math.cos(a) : 0.86 + 0.24 * Math.cos(a)) * (1 + wavy * Math.sin(a * 5 + k) + wavy * 0.6 * Math.sin(a * 11 - k));
+    // Where it leaves the wood its flesh runs up the bark above, and down it below, in a fillet (0 away from the wood).
+    let foot = 0;
     const top = (a: number, v: number, out: Vector3) => {
       const d = radius(a) * v, dome = kind === 'hoof' ? 0.62 * Math.sqrt(Math.max(0, 1 - v * v * 0.93)) : kind === 'ear' ? 0.42 * v * v : (kind === 'oyster' ? 0.1 : 0.17) * (1 - v * v);
       const curl = wavy * 2.2 * v ** 3 * Math.sin(a * 5 + k + 1);
       // It wraps the wood it grows from: the horns bend back with the trunk.
       const x = Math.min(Math.abs(Math.sin(a) * d), r * 0.94), sag = stand === 'log' ? 0 : (r - Math.sqrt(r * r - x * x)) * ease(0.5, 1.5, Math.abs(a));
+      const wood = stand === 'log' ? r - Math.sqrt(Math.max(0, r * r - dome * dome * R * R)) : r - Math.sqrt(r * r - x * x);
+      foot = R * 0.16 * Math.exp(-Math.max(0, Math.cos(a) * d - sag + wood - 0.06 * r) / (0.1 * R)) * (0.8 + 0.5 * wob(a * 5, 1, k));
       out.copy(q.p).addScaledVector(Z, -sag);
-      return out.addScaledVector(X, Math.sin(a) * d).addScaledVector(Z, Math.cos(a) * d).addScaledVector(Y, R * (dome + curl + 0.012 * Math.sin(v * zones * TAU) * (kind === 'hoof' ? 1.4 : 1)) - 0.03 * R * pose * v);
+      return out.addScaledVector(X, Math.sin(a) * d).addScaledVector(Z, Math.cos(a) * d).addScaledVector(Y, foot + R * (dome + curl + 0.012 * Math.sin(v * zones * TAU) * (kind === 'hoof' ? 1.4 : 1)) - 0.03 * R * pose * v);
     };
     const worn = q.old ? 0.62 : s.chance('eaten', 0.12, q.i) ? 0.42 : 0, dead = q.old ? 0.55 : 1;
     w.set({ colour: A, layer: kind === 'ear' ? 'skin' : 'velvet', repeat: R * (kind === 'ear' ? 0.9 : 0.62), grain: 0.9, gloss: kind === 'ear' ? 0.75 : kind === 'hoof' ? 0.4 : 0.2, fuzz: kind === 'hoof' || kind === 'oyster' ? 0.1 : 0.6, thick: Math.max(0.012, R * thickK * 0.25), worn, glow: 0, swell: 0, phase: k, sway: 0, breath: 0.6, shy: 0.7, pace: 0.45, bone: -1 });
@@ -93,7 +99,7 @@ export const bracket: Builder = (s) => {
       const under0 = v < 0.22 ? T * 0.5 * (1 - Math.cos(v / 0.22 * Math.PI)) * 0.4 : T * (0.4 + 0.6 * ease(0, 0.7, 1 - d)) ;
       const bulge = v < 0.22 ? Math.sin(v / 0.22 * Math.PI) * T * 0.35 : 0;
       const gill = gills && v > 0.2 ? (Math.abs(((u * G) % 1) - 0.5) * 2) * 0.05 * R * Math.sin(Math.PI * clamp01(1 - d + 0.06)) ** 0.4 : 0;
-      out.copy(p0).addScaledVector(Y, -under0 - gill).addScaledVector(X, Math.sin(a) * bulge).addScaledVector(Z, Math.cos(a) * bulge);
+      out.copy(p0).addScaledVector(Y, -under0 - gill - foot * 1.9).addScaledVector(X, Math.sin(a) * bulge).addScaledVector(Z, Math.cos(a) * bulge);
     }, false, (ink, u, v) => {
       ink.colour.copy(edge).lerp(under, ease(0.1, 0.35, v));
       // A hoof keeps the zones of its years down the side.
@@ -106,7 +112,7 @@ export const bracket: Builder = (s) => {
     if (!q.old && (kind === 'shelf' || kind === 'hoof') && s.chance('weep', 0.75, q.i)) for (let i = 0, m = s.int('drops', 4, 13, q.i); i < m; i++) {
       const a = fan * 0.85 * s.s('da', i + q.i * 20);
       top(a, s.range('dv', 0.9, 0.985, i + q.i * 20), p0);
-      dew(w, p0, Y.clone().addScaledVector(Z, 0.6).normalize(), R * s.range('dr', 0.012, 0.036, i + q.i * 20), oklch(0.72, 0.17, 58));
+      dew(w, p0, Y.clone().addScaledVector(Z, 0.6).normalize(), R * s.range('dr', 0.012, 0.036, i + q.i * 20), oklch(0.72, 0.17, 58), 9);
     }
     for (let i = 0; i < (kind === 'hoof' ? 26 : kind === 'shelf' ? 10 : 4); i++) {
       const id = q.i * 40 + i; top(1.2 * s.s('sa', id), 0.75, p0);

@@ -28,15 +28,16 @@ export const crystal: Builder = (s) => {
   const tall = lerp(0.8, 1.25, P.tall), lines = s.range('lines', 14, 34), clear = s.range('clear', 9.78, 9.95);
   const set = (w: Weave, i: number) => w.set({ colour: glass, layer: 'wax', repeat: 0.3, grain: 0.25, gloss: 1, fuzz: 0, thick: 0.03, worn: 0, glow: clear, swell: 0, phase: i * 1.3, sway: 0.003, breath: 0.4, shy: 1, pace: 0.6, bone: -1 });
 
-  /** A faceted prism: flat faces, a pointed or broken end. */
+  /** A faceted prism: flat faces, a pointed or broken end. Returns the way a broken end faces. */
   const prism = (w: Weave, at: Vector3, axis: Vector3, r: number, h: number, n: number, o: { spin?: number; tip?: number; cut?: Vector3; flat?: number; grow?: number; dye?: Dye } = {}) => {
     const y = axis.clone().normalize(), x = (Math.abs(y.y) > 0.9 ? V(1, 0, 0) : V(0, 1, 0)).addScaledVector(y, -(Math.abs(y.y) > 0.9 ? y.x : y.y)).normalize(), z = new Vector3().crossVectors(x, y), tip = o.tip ?? r * 1.3, grow = o.grow ?? 1;
     const corner = (k: number, v: number, out: Vector3) => { const a = (k / n) * TAU + (o.spin ?? 0), q = r * lerp(1, grow, v) * (k % 2 ? 1 : 0.92); out.copy(at).addScaledVector(x, Math.cos(a) * q).addScaledVector(z, Math.sin(a) * q * (o.flat ?? 1)).addScaledVector(y, h * v); if (o.cut) out.addScaledVector(y, v * (o.cut.x * Math.cos(a) + o.cut.z * Math.sin(a)) * r); return out; };
-    const a = new Vector3(), b = new Vector3(), top = at.clone().addScaledVector(y, h + tip).addScaledVector(x, r * 0.15 * (o.cut ? 1 : 0));
+    const a = new Vector3(), b = new Vector3(), top = at.clone().addScaledVector(y, h + tip + (o.cut && tip < 0.01 ? o.cut.x * 0.15 * r / grow : 0)).addScaledVector(x, r * 0.15 * (o.cut ? 1 : 0));
     for (let k = 0; k < n; k++) {
       w.grid(2, 14, [r, h], (u, v, out) => { corner(k, v, a); corner(k + 1, v, b); out.copy(a).lerp(b, u); }, false, (ink, u, v, p) => { o.dye?.(ink, u, v, p); if (u !== 0.5) ink.colour.lerp(edge, 0.45); });
       w.grid(2, 3, [r, tip], (u, v, out) => { corner(k, 1, a); corner(k + 1, 1, b); out.copy(a).lerp(b, u).lerp(top, v * 0.999); }, false, (ink, u, v, p) => { o.dye?.(ink, u, 1, p); ink.colour.lerp(edge, u !== 0.5 ? 0.6 : 0.2 + 0.5 * v); });
     }
+    return o.cut ? y.clone().addScaledVector(x, -o.cut.x / grow).addScaledVector(z, -o.cut.z / grow).normalize() : y;
   };
   const living: Dye = (ink, _u, v) => {
     // Alive below, mineral above: green shows through the glass and fades out.
@@ -76,12 +77,12 @@ export const crystal: Builder = (s) => {
           const a = i * 2.4 + s.u('turn') * 6, k = i / n, d = V(Math.cos(a), 0, Math.sin(a)), h = tall * lerp(1.15, 0.28, k ** 0.7) * s.range('h', 0.8, 1.1, i), r = 0.055 * stout * lerp(0.75, 1.5, P.size) * s.range('girth', 0.7, 1.3, i) * lerp(1.15, 0.75, k), hollow = s.chance('hollow', 0.5, i);
           const axis = UP.clone().addScaledVector(d, lerp(0.05, 0.75, k) * open * s.range('splay', 0.6, 1.2, i) * (1 - 0.18 * pose)).normalize(), at = root.clone().addScaledVector(d, 0.02 + 0.12 * k).addScaledVector(axis, -0.02);
           set(w, i);
-          prism(w, at, axis, r, h, sides, { spin: s.u('spin', i) * 6, tip: hollow ? 0.001 : r * s.range('tip', 0.7, 2.2, i), cut: V(0.5 * s.s('cutx', i), 0, 0.5 * s.s('cutz', i)), grow: s.range('grow', 0.72, 1.08, i), dye: living });
+          const lid = prism(w, at, axis, r, h, sides, { spin: s.u('spin', i) * 6, tip: hollow ? 0.001 : r * s.range('tip', 0.7, 2.2, i), cut: V(0.5 * s.s('cutx', i), 0, 0.5 * s.s('cutz', i)), grow: s.range('grow', 0.72, 1.08, i), dye: living });
           if (hollow) {
-            // Cut open: a dark bore, and the living thread that comes out of it.
+            // Cut open: the living core wells up out of the bore, and the sprout rises from it.
             const top = at.clone().addScaledVector(axis, h);
-            w.set({ colour: core.clone().multiplyScalar(0.35), glow: 0, gloss: 0.5, thick: 0.02 });
-            w.turn(top.clone().addScaledVector(axis, 0.002), axis, [[r * 0.62, 0.002], [r * 0.4, -0.004], [0.001, -0.01]], { rows: 5, radial: 16 });
+            w.set({ colour: core, layer: 'vein', repeat: 0.1, glow: 0, gloss: 0.5, thick: 0.02 });
+            w.turn(top, lid, [[r * 0.72, -r * 0.02], [r * 0.62, r * 0.05], [r * 0.4, r * 0.13], [r * 0.24, r * 0.32], [r * 0.13, r * 0.6], [0.0001, r * 0.72]], { rows: 10, radial: 16, dye: (ink, _u, v) => { ink.colour.multiplyScalar(lerp(0.4, 1, ease(0, 0.6, v))); } });
             w.set({ colour: core, layer: 'vein', gloss: 0.5, glow: 0.12, fuzz: 0.2, thick: 0.012, sway: 0.012 });
             const l = r * s.range('sprout', 2.4, 5, i) * (1 - 0.45 * pose);
             for (let q = 0; q < 3; q++) { const g = q * 2.1 + i, o = V(Math.cos(g), 0, Math.sin(g)); blade(w, [top.clone(), top.clone().addScaledVector(axis, l * 0.6).addScaledVector(o, l * 0.08), top.clone().addScaledVector(axis, l).addScaledVector(o, l * 0.42)], o, (t) => l * 0.13 * Math.sin(Math.PI * clamp01(0.12 + 0.86 * t)), { columns: 4, rows: 10, cup: () => -0.4 }); }
@@ -94,14 +95,14 @@ export const crystal: Builder = (s) => {
           const at = V((q - (heads - 1) / 2) * 0.5, tall * s.range('uh', 0.35, 0.75, q), 0.12 * s.s('uz', q)), R = (heads > 1 ? 0.26 : 0.42) * s.range('ur', 0.8, 1.15, q);
           set(w, q);
           w.set({ colour: core, glow: 0.05, gloss: 0.5, layer: 'vein', fuzz: 0.2, grain: 0.5, thick: 0.03 });
-          w.tube([V(at.x * 0.4, -0.02, 0), at.clone().multiplyScalar(0.55).add(V(0.05, 0, 0)), at], (t) => 0.026 * (1.2 - 0.4 * t), { rows: 24, radial: 10 });
+          w.tube([V(at.x * 0.4, -0.02, 0), at.clone().multiplyScalar(0.55).add(V(0.05, 0, 0)), at], (t) => 0.026 * (1.2 - 0.4 * t) + R * 0.13 * ease(0.7, 1, t) ** 2, { rows: 24, radial: 12 });
           w.ball(at, R * 0.27, { detail: 14 });
           for (let i = 0; i < needles; i++) {
             const y = 1 - 2 * (i + 0.5) / needles, e = Math.sqrt(1 - y * y), g = i * 2.39996, d = V(Math.cos(g) * e, y, Math.sin(g) * e).add(V(0.12 * s.s('jx', i), 0, 0.12 * s.s('jz', i))).normalize(), l = R * s.range('nl', 0.45, 1, i + q * 300) * (1 - 0.3 * pose);
             set(w, q);
             w.set({ phase: q + s.u('np', i) * 2, thick: 0.01 });
             const r = R * 0.017 * s.range('nr', 0.7, 1.5, i);
-            w.tube([at.clone().addScaledVector(d, R * 0.2), at.clone().addScaledVector(d, R * 0.2 + l * 0.5), at.clone().addScaledVector(d, R * 0.2 + l)], (t) => r * Math.sqrt(clamp01((1.02 - t) * 3)), { rows: 6, radial: 5, dye: (ink, _u, v) => { ink.colour.lerp(core, 0.8 * ease(0.5, 0, v)); ink.glow = lerp(clear, 9.1, ease(0.4, 0, v)); } });
+            w.tube([at.clone().addScaledVector(d, R * 0.2), at.clone().addScaledVector(d, R * 0.2 + l * 0.5), at.clone().addScaledVector(d, R * 0.2 + l)], (t) => r * Math.sqrt(clamp01((1.0005 - t) * 3)), { rows: 6, radial: 5, dye: (ink, _u, v) => { ink.colour.lerp(core, 0.8 * ease(0.5, 0, v)); ink.glow = lerp(clear, 9.1, ease(0.4, 0, v)); } });
             if (i % 5 === 0) { w.set({ colour: edge, glow: 9.7 }); prism(w, at.clone().addScaledVector(d, R * 0.2 + l * 0.98), d, r * 2.6, r * 2, 4, { tip: r * 3 }); }
           }
         }
@@ -135,7 +136,7 @@ export const crystal: Builder = (s) => {
           const spike = (p: Vector3, d: Vector3, l: number, r: number, depth: number) => {
             const e = p.clone().addScaledVector(d, l);
             set(w, i); w.set({ thick: r * 2 });
-            w.tube([p, p.clone().lerp(e, 0.5), e], (t) => r * Math.sqrt(clamp01((1.03 - t) * 2)), { rows: 5, radial: 4, dye: (ink, _u, v) => { ink.colour.lerp(core, (depth === 0 ? 0.85 : 0.35) * (1 - v)).lerp(edge, 0.4 * v); ink.glow = lerp(9.15, clear, v); ink.sway = 0.01 * p.y; } });
+            w.tube([p, p.clone().lerp(e, 0.5), e], (t) => r * Math.sqrt(clamp01((1.0005 - t) * 2)), { rows: 5, radial: 4, dye: (ink, _u, v) => { ink.colour.lerp(core, (depth === 0 ? 0.85 : 0.35) * (1 - v)).lerp(edge, 0.4 * v); ink.glow = lerp(9.15, clear, v); ink.sway = 0.01 * p.y; } });
             if (depth > 1) return;
             const m = depth === 0 ? Math.round(l / 0.05) : Math.round(l / 0.034);
             for (let k = 1; k < m; k++) for (const side of [-1, 1]) {
