@@ -112,14 +112,14 @@ const chapters: { id: string; name: string; sheet?: Sheet; tips: Tip[] }[] = [
       { name: tr('Follow one', 'Seguine uno'), text: tr('Touch an animal and the camera goes with it. With the eye beside its name you see what it sees.', 'Tocca un animale e la camera va con lui. Con l’occhio accanto al nome vedi quello che vede lui.'), go: 'eyes', press: tr('Become a fish', 'Diventa un pesce') },
       { name: tr('Change the hour', 'Cambia l’ora'), text: tr('Day, dusk and night are three different tanks: at night some sleep and others wake.', 'Giorno, tramonto e notte sono tre vasche diverse: di notte c’è chi dorme e chi si sveglia.'), go: 'dusk' },
       { name: tr('Choose who lives there', 'Scegli chi ci vive'), text: tr('Add, remove, invite one of your creatures. The tank remembers.', 'Aggiungi, togli, invita una delle tue creature. La vasca se lo ricorda.'), go: 'shelf' },
-      { name: tr('Listen', 'Ascolta'), text: tr('The water, the pump, the bubbles. Headphones on, it is nearly there.', 'L’acqua, la pompa, le bolle. Con le cuffie sembra di averla in stanza.'), go: 'sound' },
+      { name: tr('Listen', 'Ascolta'), text: tr('The water, the pump, the bubbles. With headphones on, the tank is in your room.', 'L’acqua, la pompa, le bolle. Con le cuffie sembra di averla in stanza.'), go: 'sound' },
       { name: tr('Sit back', 'Mettiti comodo'), text: tr('The tour takes you through the tank by itself, as in a documentary.', 'Il giro ti porta dentro la vasca da solo, come in un documentario.'), go: 'tour' },
     ],
   },
   {
     id: 'tricks', name: tr('Tricks', 'Trucchi'), sheet: { page: '#ffb3cf', ink: '#86202f' }, tips: [
       { name: tr('Night in an Ignota tank', 'Notte in una vasca Ignota'), text: tr('The creatures light up by themselves, and so does the sand they walk on.', 'Le creature si accendono da sole, e con loro la sabbia su cui passano.'), go: 'night' },
-      { name: tr('Give one away', 'Regalane una'), text: tr('Send its link: on any screen, in ten years too, that very animal opens.', 'Manda il suo link: su qualsiasi schermo, anche fra dieci anni, si apre proprio quella.'), go: 'link', press: tr('Copy the link', 'Copia il link') },
+      { name: tr('Give one away', 'Regalane una'), text: tr('Send its link: on any screen, even ten years from now, that very animal opens.', 'Manda il suo link: su qualsiasi schermo, anche fra dieci anni, si apre proprio quella.'), go: 'link', press: tr('Copy the link', 'Copia il link') },
       { name: tr('Only the picture', 'Solo l’immagine'), text: tr('Every control goes away. One touch and they are back.', 'Spariscono tutti i comandi. Un tocco e tornano.'), go: 'bare' },
       { name: tr('Take its picture', 'Falle una foto'), text: tr('Come close, choose the light, wait for the moment. The photo is saved without controls.', 'Avvicinati, scegli la luce, aspetta il momento. La foto si salva senza comandi.'), go: 'photo', press: where },
       { name: tr('Move it into a tank', 'Portala in vasca'), text: tr('A creature of the sea can go and live in your tank, among the others.', 'Una creatura di mare può andare a vivere nella tua vasca, in mezzo alle altre.'), go: 'stock', press: where },
@@ -189,7 +189,7 @@ export async function guide(around: Around, chapter?: string) {
     ${chapters.map(({ id, name, tips }) => `<section id="g-${id}"><h2>${name}</h2><div class="tips">
       ${tips.map((t) => `<article>${scene(t.go)}<h3>${t.name}</h3><p>${t.text}</p><button class="solid" data-try="${t.go}">${t.press ?? again}</button></article>`).join('')}
       ${id === 'tricks' ? `<article class="birth">${scene('birth')}<h3>${tr('Your birthday is an animal', 'La tua data di nascita è un animale')}</h3>
-        <p>${tr('Any number will do: a date, a house number, a telephone.', 'Ogni numero va bene: una data, un numero civico, un telefono.')}</p>
+        <p>${tr('Any number will do: a date, a house number, a phone number.', 'Ogni numero va bene: una data, un numero civico, un telefono.')}</p>
         <form><input type="text" inputmode="numeric" maxlength="12" autocomplete="off" aria-label="${tr('A number', 'Un numero')}" placeholder="${tr('21 07 1969', '21 07 1969')}"><button class="solid">${tr('Bring it to life', 'Fallo nascere')}</button></form></article>
       <article class="keys"><h3>${tr('With the keyboard', 'Con la tastiera')}</h3><dl>${keys.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl></article>` : ''}
     </div></section>`).join('')}
