@@ -7,6 +7,7 @@ import { placeBody, type Builder } from '../specimen';
 import { UP, type Ink, type Weave } from '../weave';
 import { born, woven } from '../born';
 import { crawl, FEELER, GAITS, LEG_BASE, LEG_BONES, longestStep, RINGS, sharpest, type Habit, type LegPlan } from './crawlerGait';
+import type { Slices } from '../../../slices';
 
 /**
  * Onychopoda: crawlers on many legs. Four forms are soft, with legs that are bags of blood
@@ -109,7 +110,7 @@ export const crawler: Builder = (s) => {
   /** 1 where a leg joins the flank, at t and angle a from the back: the skin swells and creases there. */
   const root = (t: number, a: number) => { const f = (t - 0.1) / 0.8 * pairs - 0.5, i = Math.round(f); return i < 0 || i >= pairs ? 0 : Math.exp(-(((f - i) / 0.34) ** 2) - ((Math.abs(a) - 2) / 0.42) ** 2); };
 
-  const draw = (w: Weave, pose: number) => {
+  function* draw(w: Weave, pose: number): Slices<void> {
     w.framed = false;
     w.set({ colour: skin, layer: 'velvet', repeat: 0.2, grain: 0.85, gloss: kind === 'velvet' ? 0.3 : 0.22, fuzz: jointed ? 0.1 : kind === 'woolly' ? 0.7 : 0.5, thick: R * 0.5, worn: 0, glow: 0, swell: 0, sway: 0, breath: 0.35, shy: 1, pace: 1.6, phase: 0, bone: 0 });
     const k = 1 - 0.09 * pose, fold = s.range('fold', 0.03, 0.09);
@@ -130,11 +131,13 @@ export const crawler: Builder = (s) => {
       ink.colour.lerp(band, 0.85 * mark(v, a)).lerp(foot, 0.5 * ease(1.9, 2.8, Math.abs(a))).multiplyScalar((1 - 0.32 * ease(0.2, 0.9, Math.sin(v * TAU * segs + 1.2 + Math.PI) * 0.5 + 0.5)) * (1 - 0.12 * (0.5 - 0.5 * Math.sin(v * TAU * segs * 3))) * (1 - 0.4 * join * (1 - join) * 4 * 0.6));
     });
     const hide = woven(w);
+    yield;
     const p = new Vector3(), q = new Vector3();
     // Papillae in rings: the velvet of a velvet worm. Each is a little cone of scales with a sense hair at its tip.
     if (kind === 'velvet' || kind === 'frilled') {
       const rows = Math.round(len / (R * 0.21)), across = 21, e1 = new Vector3(), e2 = new Vector3();
       for (let j = 1; j < rows; j++) for (let i = 0; i < across; i++) {
+        if (w.due()) yield;
         const t = 0.02 + 0.96 * j / rows, a = ((i + (j % 2) * 0.5) / across - 0.5) * 4.6, id = j * across + i;
         if (root(t, a) > 0.12) continue;
         const main = i % 4 === 2, z = R * s.range('pap', 0.05, 0.088, id) * (main ? 1.35 : 1);
@@ -152,6 +155,7 @@ export const crawler: Builder = (s) => {
     }
     // Frills stand out over the legs, which never rise as high as their roots.
     if (kind === 'frilled') for (let j = 0; j < pairs * 2; j++) for (const e of [-1, 1]) {
+      if (w.due()) yield;
       const t = 0.09 + 0.84 * j / (pairs * 2), a = e * 1.22, l = R * s.range('fr', 0.9, 1.5, j); at(t, a, p); const o = V(-0.35, 0.5, e).normalize();
       w.set({ bone: on(t), colour: wart, layer: 'vein', repeat: 0.1, grain: 0.7, gloss: 0.25, fuzz: 0.3, thick: 0.005, breath: 0.8, phase: j * 0.5 });
       blade(w, [p, p.clone().addScaledVector(o, l * 0.5).add(V(0, l * (0.08 + 0.3 * pose), 0)), p.clone().addScaledVector(o, l).add(V(-l * 0.2, -l * 0.12 + l * 0.6 * pose, 0))], UP, (v) => l * 0.3 * Math.sin(Math.PI * clamp01(0.15 + 0.8 * v)) ** 0.6, { columns: 6, rows: 10, cup: () => 0.3, ruffle: 0.12, waves: 5, salt: j + e, dye: (ink, u, v) => { ink.colour.multiplyScalar(0.7 + 0.3 * v).lerp(band, 0.8 * ease(0.55, 1, Math.max(v, Math.abs(u * 2 - 1)))); } });
@@ -160,6 +164,7 @@ export const crawler: Builder = (s) => {
     }
     // Plates: each rides stiff on its own segment, its hind edge over the front of the next, and slides there when the body bends.
     if (jointed) for (let j = 0; j < segs; j++) {
+      if (w.due()) yield;
       const t0 = 0.032 + 0.93 * j / segs, mid = t0 + 0.465 / segs, long = 0.93 * len / segs * 1.34, broad = girth(mid), rough = s.range('boss', 0.4, 1), x0 = xAt(t0) + 0.02 * long, first = j === 0 ? 0.92 : 1;
       w.set({ colour: skin, layer: 'shell', repeat: 0.08, grain: 0.24, gloss: 0.62, fuzz: 0.05, thick: 0.02, bone: on(mid) });
       w.grid(26, 16, [R * 3, long * 1.3], (u, v, out) => {
@@ -192,6 +197,7 @@ export const crawler: Builder = (s) => {
     }
     // Wool in rows of tufts, long on the back, and short over the feet, where it would drag.
     if (kind === 'woolly') for (let i = 0; i < 2600; i++) {
+      if (w.due()) yield;
       const t = 0.02 + 0.96 * s.u('ht', i), a = 1.62 * s.s('ha', i), low = ease(0.95, 1.6, Math.abs(a)); at(t, a, p, -R * 0.03); at(t, a, q, R); q.sub(p).normalize().add(V(-0.5 - 0.3 * s.u('hb', i), 0.35 * low, 0));
       const tuft = Math.sin(t * TAU * segs) > 0.1;
       w.set({ bone: on(t), colour: tuft ? wart : band, layer: 'wax', grain: 0, gloss: 0.12, fuzz: 0.1, thick: 0.002, sway: 0.004 });
@@ -199,11 +205,12 @@ export const crawler: Builder = (s) => {
     }
     w.set({ sway: 0 });
 
+    if (w.due()) yield;
     head(w, at);
-    limbs(w);
+    yield* limbs(w);
     w.set({ bone: -1, breath: 0, shy: 0 });
     w.outline.push(...rail.outline(H + R + (kind === 'spined' ? R * 2 : 0), R));
-  };
+  }
 
   /** Eyes, mouth parts, the feelers. */
   const head = (w: Weave, at: (t: number, a: number, out: Vector3, lift?: number) => Vector3) => {
@@ -262,9 +269,10 @@ export const crawler: Builder = (s) => {
     }
   };
 
-  const limbs = (w: Weave) => {
+  function* limbs(w: Weave): Slices<void> {
     const claw = oklch(0.2, 0.03, 40);
     for (let i = 0; i < pairs; i++) for (const e of [0, 1]) {
+      if (w.due()) yield;
       w.tally++;
       const b = LEG_BASE + (i * 2 + e) * LEG_BONES, side = e ? 1 : -1, { v: t, x, joints } = legs[i], [j0, j1, j2, j3] = joints.map(([y, z]) => V(x, y, side * z));
       if (jointed) {
@@ -300,7 +308,7 @@ export const crawler: Builder = (s) => {
       w.set({ colour: claw, layer: 'wax', grain: 0, gloss: 0.7, thick: 0.01 });
       for (const g of [-1, 1]) w.hair(V(x + pad * 0.95, -H + pad * 0.5, j3.z + g * pad * 0.22), V(1, 0.1, g * 0.25), pad * 0.7, pad * 0.12, V(0, -pad * 0.42, 0), 4);
     }
-  };
+  }
 
   const feelR = R * (jointed ? 0.13 : 0.22), h0 = girth(jointed ? 0.05 : 0.035), brow = V(0, 0, 0);
   const salt = s.u('salt') * 20, lazy = s.range('lazy', 0.2, 0.5), quick = s.range('quick', 0.1, 0.17) * { velvet: 1, centipede: 1.5, millipede: 0.9, spined: 0.9, woolly: 0.8, frilled: 0.95 }[habit];

@@ -126,9 +126,12 @@ export function* raiseSpecimen(genome: Genome, family: LandFamily, builder: Buil
   if (species.animate) {
     const w = new Weave();
     w.room(48000);
-    const grown = furnish(w, seed, species.place, rest.outline, species.way, view!, species.meal);
+    const grown = yield* watch.over(furnish(w, seed, species.place, rest.outline, species.way, view!, species.meal));
+    yield* watch.pause();
     ridden = grown.ridden;
-    set = new Mesh(w.dress(seed.u('e.dew'), (place.dew ?? 0) * 0.8, span / 1.2).geometry(true), livingMaterial('set'));
+    w.dress(seed.u('e.dew'), (place.dew ?? 0) * 0.8, span / 1.2);
+    yield* watch.pause();
+    set = new Mesh(w.geometry(true), livingMaterial('set'));
     castSolid(set);
     set.receiveShadow = true;
     space.add(set);

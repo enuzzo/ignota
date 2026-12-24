@@ -60,9 +60,9 @@ async function work(job) {
   const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, optimizeDeps: { noDiscovery: true }, appType: 'custom', logLevel: 'error' });
   try {
     const load = (p) => vite.ssrLoadModule(p);
-    const [{ buildCreature }, { fromSeed, cross }, { category }, { TERRA }, { Seed }, { Weave, STRIDE }, { boneRows }, { sway }, { groundAt }] = await Promise.all(
-      ['/src/creature/creature.ts', '/src/genome/genome.ts', '/src/genome/collection.ts', '/src/flora/terra/index.ts', '/src/flora/terra/seed.ts', '/src/flora/terra/weave.ts', '/src/flora/terra/living.ts', '/src/motion/sway.ts', '/src/flora/terra/footing.ts'].map(load));
-    const kit = { TERRA, Seed, Weave, STRIDE, boneRows, sway, groundAt, buildCreature };
+    const [{ buildCreature }, { fromSeed, cross }, { category }, { TERRA }, { Seed }, { Weave, STRIDE }, { boneRows }, { sway }, { groundAt }, { whole }] = await Promise.all(
+      ['/src/creature/creature.ts', '/src/genome/genome.ts', '/src/genome/collection.ts', '/src/flora/terra/index.ts', '/src/flora/terra/seed.ts', '/src/flora/terra/weave.ts', '/src/flora/terra/living.ts', '/src/motion/sway.ts', '/src/flora/terra/footing.ts', '/src/slices.ts'].map(load));
+    const kit = { TERRA, Seed, Weave, STRIDE, boneRows, sway, groundAt, buildCreature, whole };
     let n = 0;
     const wanted = flag('trace') ? [flag('trace')] : flag('seeds')?.split(',');
     if (wanted) {
@@ -82,7 +82,7 @@ function measure(seed, genome, kit) {
 }
 
 /** One specimen's life, and the worst of it. */
-function walk(genome, { TERRA, Seed, Weave, STRIDE, boneRows, sway, groundAt, buildCreature }) {
+function walk(genome, { TERRA, Seed, Weave, STRIDE, boneRows, sway, groundAt, buildCreature, whole }) {
   sway.tap.value.set(99, 0, 0, 0);
   // The whole specimen first: it lays the ground the feet stand on.
   buildCreature(genome).dispose();
@@ -94,7 +94,7 @@ function walk(genome, { TERRA, Seed, Weave, STRIDE, boneRows, sway, groundAt, bu
       grid.call(w, columns, rows, size, at, wrap, dye);
       if (!pose) parts.push({ start, columns, rows, wrap, leg: w.tally });
     };
-    species.draw(w, pose);
+    whole(species.draw(w, pose));
     return w;
   });
   const A = weaves[0].data, B = weaves[1].data, at = (i, k) => A[i * STRIDE + k];

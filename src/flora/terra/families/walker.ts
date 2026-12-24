@@ -9,6 +9,7 @@ import { sway } from '../../../motion/sway';
 import type { Builder } from '../specimen';
 import { born, woven } from '../born';
 import { UP, Weave } from '../weave';
+import type { Slices } from '../../../slices';
 
 /**
  * Phyllobata: between animal and plant. A leaf, a twig, a clod of moss or a flower that gets up on six or eight long
@@ -193,13 +194,16 @@ export const walker: Builder = (s) => {
     for (const e of [-1, 0, 1]) { w.set({ bone: HEAD, colour: oklch(0.5, 0.1, 60), layer: 'wax', grain: 0, gloss: 0.9 }); w.ball(h(0.3 - 0.14 * Math.abs(e), 0.9 - 0.03 * Math.abs(e), e * 0.2), hd * 0.075, { detail: 5 }); }
   };
 
-  const draw = (w: Weave, pose: number) => {
+  function* draw(w: Weave, pose: number): Slices<void> {
     w.framed = false;
     disguise(w, pose, raise);
+    yield;
     soma(w);
+    yield;
     const look = { cuticle, band: joint, dark, membrane, leaf, edge, thin, thigh, lobes, shins, salt: s.u('lobeSalt') };
-    plans.forEach((q, i) => { w.tally++; weaveLeg(w, q, legBase + i * LEG_BONES, look); });
+    for (const [i, q] of plans.entries()) { if (w.due()) yield; w.tally++; weaveLeg(w, q, legBase + i * LEG_BONES, look); }
     for (const e of [0, 1]) {
+      if (w.due()) yield;
       // Feelers: a long first joint, a small second, then a whip of many rings with down on them.
       const base = feelBase + e * (FEELER + 1), rings = 34;
       w.set({ colour: cuticle, layer: 'shell', repeat: 0.045, grain: 0.22, gloss: 0.5, fuzz: 0.25, thick: 0.006, shy: 0, breath: 0 });
@@ -211,7 +215,7 @@ export const walker: Builder = (s) => {
     w.set({ bone: -1, breath: 0, shy: 0 });
     const far = Math.max(...plans.map((q) => Math.hypot(q.hip.x + Math.sin(q.az) * (q.out + tarsus), Math.cos(q.az) * (q.out + tarsus)))), rx = Math.max(len * 0.5 + 0.22, far * 0.84);
     for (let i = 0; i < 16; i++) { const a = i / 16 * TAU; w.outline.push(V(Math.cos(a) * rx, 0, Math.sin(a) * rx), V(Math.cos(a) * rx * 0.8, H * 1.4 + raise + (kind === 'flower' ? len * 0.25 : 0), Math.sin(a) * rx * 0.8)); }
-  };
+  }
 
   // Life. It has somewhere to go, gets there, and stands about.
   const place = s.pick('place', { leaf: ['birch', 'overcast', 'dawn', 'alp'], twig: ['birch', 'desert', 'alp'], moss: ['alp', 'rain', 'cave'], flower: ['dawn', 'desert', 'night'], seed: ['birch', 'cave', 'desert'] }[kind] as ('rain')[]);
