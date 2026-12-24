@@ -43,14 +43,14 @@ const roots: Stone[] = [
 export type Bed = (x: number, z: number) => number;
 
 /** One broken stone. `floor` lifts its foot off the bed, for ledges and arches. */
-export function shard(surface: Surface, place: number[], bed: Bed, stone: Stone, k: number, floor?: number) {
+export function shard(surface: Surface, place: number[], bed: Bed, stone: Stone, k: number, floor?: number, fine = 1) {
   const [x, z, height, w, d, lean, strike, roll] = stone;
   const foot = floor ?? bed(x,z) - height * .28;
   const h = height * 1.24;
   const phase = 273 * unitAt(629, k);
   const tilt = -.22 + .59 * unitAt(642, k);
   const face = cos(strike), side = sin(strike);
-  const count = Math.round(min(95, 5 + sqrt(w * height) * 57));
+  const count = Math.round(min(95, 5 + sqrt(w * height) * 57) * fine);
   // Radial intersection with a convex shard, fractured at successively
   // smaller scales. Long planes follow the bedding, short ones cross it.
   const facets = Array.from({length: 17}, (_, i) => {

@@ -20,7 +20,7 @@ export const scape: Scape = {
   build(kit) {
     // One vault, undercut from the left wall to where the roof fell in. Its wall, its ceiling and its lip are the same rock.
     kit.rock({ ...chalk, film: [[0.1, 0.17, 0.06], 0.26] }, (r) => {
-      r.sheet(260, 170, (s, t, at) => {
+      r.sheet(200, 122, (s, t, at) => {
         const y0 = -2.62 + 5.2 * t, end = -0.1 + 0.1 * step(0.6, 2.4, y0) + 0.75 * step(-1.0, -2.5, y0) + 0.4 * noise(y0 * 1.1, 14), x = -6 + (6 + end) * s;
         const z = max(-2.7, lip(x)), top = ceiling(x), rear = -2.05 + 0.3 * noise(x * 0.8, 31) - 0.3 * s ** 4;
         // Up the wall, out along the ceiling, round the lip, up to the light, and back under the bank.
@@ -34,7 +34,7 @@ export const scape: Scape = {
         const q = (k: number) => unitAt(5230 + i, k), x = -5.4 + 5.3 * q(0), z = -1.9 + (lip(x) + 1.65) * q(1);
         if (z < -2.1) continue;
         const long = 0.22 + 0.85 * q(2) ** 2.4, r0 = 0.07 + 0.13 * long, y = ceiling(x) + 0.12;
-        r.sweep([[x, y, z, r0 * 1.7], [x + 0.02, y - 0.3 * long, z, r0], [x, y - 0.7 * long, z + 0.02, r0 * 0.6], [x + 0.03, y - long, z, r0 * 0.16]], { sides: 16, density: 24, rough: 0.5, flat: 1 });
+        r.sweep([[x, y, z, r0 * 1.7], [x + 0.02, y - 0.3 * long, z, r0], [x, y - 0.7 * long, z + 0.02, r0 * 0.6], [x + 0.03, y - long, z, r0 * 0.16]], { sides: 12, density: 15, rough: 0.5, flat: 1 });
       }
     }, true, 5200);
     kit.rock({ ...chalk, film: [[0.1, 0.17, 0.06], 0.34] }, (r) => {
