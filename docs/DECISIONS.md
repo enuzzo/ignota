@@ -1471,3 +1471,8 @@ Study and figures: `docs/library/fish-behaviour.md`.
   that they exist. What is already on stays on; a tank without fish sends to one that has them.
 - 2026-12-24: the welcome opens once per browser, never under automation (`navigator.webdriver`) unless the link asks with `?welcome`. The animal can be turned through its hole:
   the sheet lets the hand pass.
+- 2026-12-24: under the open guide neither engine draws (`src/ui/cover.ts`): the sheet is opaque, and on a phone the frames nobody saw cost scrolling and battery.
+- 2026-12-24: a tip asked on one page and finished on another leaves a note in the session, good for 90 seconds and only in the world it names: pressing Back while a tank
+  loaded used to send the visitor on to another tank, again and again.
+- 2026-12-24: a shared link shows a picture (`public/share.jpg`, `share-how.jpg`). It is one per page and not one per animal: what follows `#` never reaches the server that
+  makes the preview.
