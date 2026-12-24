@@ -10,8 +10,8 @@
  * ring may stand off by a twelfth of its own width (and an edge of it by half a pixel, while the other half is in the
  * flesh); or where one of its sides lies in that skin for half its length (a
  * comb along a flank, a veil along its hem); or where two bars of a lattice end in one and the same point, each about as
- * thick as the other: that is a knot. A touch of tips or a crossing of two threads does not count. What
- * hangs together with the largest skin is the animal; the rest is reported with the width of the gap in the pixels of
+ * thick as the other: that is a knot; or where two stones of a reef go into one another. A touch of tips or a crossing
+ * of two threads does not count. What hangs together with the largest skin is the animal; the rest is reported with the width of the gap in the pixels of
  * a phone that shows the whole animal (390 x 844), widest first. The same is asked again while it swims and after a
  * touch: the behaviour that drives the page drives it here, and the points move by the very nodes of the shader
  * (tools/tsl-cpu.mjs). --parts also names the parts that hold by less than a pixel there and are much wider than that;
@@ -190,6 +190,8 @@ function look(creature, genome, plan, move, { Behaviour, Vector3 }) {
   const label = (k) => { const p = parts[k]; return p ? `part ${k} (${p.run ? `stems of ${p.run}` : p.rows} x ${p.sides}${p.sliver ? ' slivers' : ''})` : 'skin'; };
 
   const bodies = APART.find((x) => x.plan === (creature.family ?? creature.plan))?.bodies ?? 1;
+  /** A stone, not an organ: it needs no foot, it lies in the next one. */
+  const solid = (s) => parts[s.part]?.sd?.(3, 3, 3) < 50;
   let looks = 0; const everything = new Uint8Array(all.length).fill(1);
   const check = (now, when) => {
     joints.set(now); looks++;
@@ -197,8 +199,11 @@ function look(creature, genome, plan, move, { Behaviour, Vector3 }) {
     // Hairs come by the thousand and are all sown by one line of code: some of each kind are enough.
     const sown = new Map(), meet = new Map();
     for (const s of all) {
-      if (s.rings[0]?.sliver) { const n = (sown.get(s.part) ?? 0) + 1; sown.set(s.part, n); if (n % 7 !== 1) { s.skip = true; continue; } }
+      // A crumb of a triangle at a pole, without a ring of its own.
+      if (!s.rings.length) { s.skip = true; continue; }
+      if (s.rings[0].sliver) { const n = (sown.get(s.part) ?? 0) + 1; sown.set(s.part, n); if (n % 7 !== 1) { s.skip = true; continue; } }
       seek(s);
+      if (solid(s)) for (const r of s.rings) for (let j = 0; j < r.n; j += 5) { const i = (r.from + j) * 3; for (const o of joints.within(now[i], now[i + 1], now[i + 2], s.id)) if (solid(all[o])) tie(s.id, o); }
     }
     function seek(s) {
       for (const r of ends(s)) { const seat = joints.seated(now, r, s.id); if (!seat) continue; s.seat = r; for (const o of seat.on) tie(s.id, o); if (when === 'at rest') s.neck = neck(s, r, seat.wide); return; }
@@ -256,11 +261,17 @@ function look(creature, genome, plan, move, { Behaviour, Vector3 }) {
       if (d > 0.35 * e.radius + HAIR * size) report(`${e.kind}:${e.variant}`, `${e.kind} ${e.variant}`, d / (2 * e.radius), d, list.length, when);
     }
   };
+  const same = (now, a, b) => Math.hypot(...[0, 1, 2].map((j) => now[a * 39 + j] - now[b * 39 + j])) < HAIR * size;
   const hems = (now, when) => {
     // A sheet hangs by the line it is rooted on. A veil may leave the body at one end and trail; a hem may not lift in the middle.
+    // Two sheets on one rib are a leaf: it is held by its foot, three rows deep, and what it brushes further out does not hold it.
     for (const [from, to] of (sheets ??= hung())) {
       const off = []; for (let i = from; i <= to; i++) off.push(Math.max(joints.depth(now[i * 39], now[i * 39 + 1], now[i * 39 + 2], 0.02 * size, everything), 0));
       const held = off.map((d) => d <= 0.006 * size), first = held.indexOf(true), last = held.lastIndexOf(true), ring = Math.hypot(...[0, 1, 2].map((j) => now[from * 39 + j] - now[to * 39 + j])) < HAIR * size;
+      if (sheets.some(([a, b]) => a !== from && b - a === to - from && same(now, a, from) && same(now, b, to))) {
+        const foot = Math.min(Math.max(...off.slice(0, 3)), Math.max(...off.slice(-3))); if (foot > 0.006 * size) report('frill', 'foot of a leaf', foot / size, foot, sheets.length, when);
+        continue;
+      }
       const gap = last - first < 2 ? Math.min(...off) : Math.max(0, ...off.filter((_d, i) => !held[i] && (ring || (i > first && i < last))));
       if (gap > 0.006 * size || last - first < 2) report('frill', 'root line of a frill', gap / size, gap, sheets.length, when);
     }
