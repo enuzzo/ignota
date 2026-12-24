@@ -148,7 +148,7 @@ function box({ P, U, parts, H }: Make): Made {
     const f = out((k / 4) * TAU), c = f.clone().multiplyScalar(R * 0.97).setY(-H * 0.76);
     parts.push(turned({ base: c.clone().addScaledVector(f, -R * 0.06), axis: f, rows: 14, sides: 16, ring: (u, _a, q) => { q[0] = R * 0.1 * Math.sin(Math.PI * clamp01(u)) ** 0.7; q[1] = R * 0.17 * u; }, paint: (u, a, _s, p) => { p.pale = 0.9 * (1 - ease(0.6, 0.7, u)); p.deep = Math.max(ease(0.62, 0.74, u), bump(turnTo(a, 1.5), 0.4) * bump(u - 0.5, 0.12)); p.shell = ease(0.6, 0.8, u); } }));
   }
-  parts.push(trails(stems, { rows: 36, sides: 6, waves: 1.6, swing: 0.05, r: (q) => (1.1 - 0.75 * q) * (0.8 + 0.3 * Math.abs(Math.sin(q * 70))), paint: (q, _a, _k, p) => { const b = Math.abs(Math.sin(q * 70)); p.pale = 0.7 * b; p.tip = 0.55 * (1 - b); p.thin = 0.3; } }));
+  parts.push(trails(stems, { rows: 62, sides: 6, waves: 1.6, swing: 0.05, r: (q) => (1.1 - 0.75 * q) * (0.8 + 0.3 * Math.abs(Math.sin(q * 70))), paint: (q, _a, _k, p) => { const b = Math.abs(Math.sin(q * 70)); p.pale = 0.7 * b; p.tip = 0.55 * (1 - b); p.thin = 0.3; } }));
   parts.push(umbrella({
     R, H, sides: 112, full: 0.9, hollow: 0.16, wide: (t, a) => lerp(1, square(a) * (1 - 0.06 * bump(turnTo((((4 * a) % TAU) + TAU) % TAU, 0), 0.7) * ease(0.5, 0.8, t)), ease(0.1, 0.55, t)) * (1 - 0.2 * ease(0.9, 1, t)),
     paint: (t, a, _i, p) => { const corner = ease(0.55, 0.95, -Math.cos(4 * a)); p.pale = 0.5 * corner * ease(0.3, 0.6, t) + 0.55 * ease(0.95, 1, t); const w = Math.sin(31 * a) * Math.sin(38 * t); p.mark = 0.5 * ease(0.8, 0.95, w); p.thin = 0.97; },

@@ -263,7 +263,7 @@ function fire(m: Make): Made {
   seats(13, 0.2, 0.95, [-0.3, -0.18, -0.07, 0.07, 0.18, 0.3], U).forEach((s, i) => { if (U(19, i) < 0.12) return; const q = spot(test, s.u, s.a), l = long * (0.5 + 0.7 * U(20, i)) * (0.6 + 0.5 * Math.sin(Math.PI * s.u)), d = q.n.clone().add(V(U(21, i) - 0.5, U(22, i) - 0.5, U(23, i) - 0.5).multiplyScalar(0.6)).normalize(); stems.push({ from: q.p, to: q.p.clone().addScaledVector(d, l), r: 0.017, phase: s.a * 3 + U(24, i) }); });
   for (let i = 0; i < 90; i++) { const a = (i / 90) * TAU, q = spot(test, 0.4, a), l = long * 0.8; skirt.push({ from: q.p, to: q.p.clone().addScaledVector(q.n, l), r: 0.017, phase: i }); }
   parts.push(thicket([...stems, ...skirt], {
-    rows: 11, sides: 7, sway: 0.09, r: (q) => { let v = 0.95 - 0.35 * q; for (let k = 0; k < sacs; k++) v = Math.max(v, 2.7 * (1 - 0.18 * k) * Math.sqrt(Math.max(0, 1 - ((q - 0.9 + k * 0.17) / 0.085) ** 2))); return q > 0.985 ? 0.4 : v; },
+    rows: 11 + 2 * sacs, sides: 11, sway: 0.09, r: (q) => { let v = 0.95 - 0.35 * q; for (let k = 0; k < sacs; k++) v = Math.max(v, 2.7 * (1 - 0.18 * k) * Math.sqrt(Math.max(0, 1 - ((q - 0.9 + k * 0.17) / 0.085) ** 2))); return q > 0.985 ? 0.4 : v; },
     paint: (q, _a, _k, p) => { let on = 0; for (let k = 0; k < sacs; k++) on = Math.max(on, bump(q - 0.9 + k * 0.17, 0.07)); p.shell = on > 0.4 ? 0 : 1; p.tip = 0.95 * on; p.thin = 0.6 * on; p.glow = 0.12 * on; p.mark = (1 - on) * 0.6 * ease(-0.2, 0.2, Math.sin(q * 26)); p.pale = (1 - on) * 0.7 * (1 - p.mark); },
   }));
   feet(m, test, 50, 0.4);

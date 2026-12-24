@@ -1,4 +1,5 @@
 import { CatmullRomCurve3, Vector3 } from 'three/webgpu';
+import { unitAt } from '../../genome/hash';
 import { denCode, type Den } from '../../motion/den';
 import { round, skinPart, sweep, type SkinSpec, type Sweep } from '../anatomy';
 import { basis, newSample, type Paint, type Part, type SurfaceSample } from '../parts';
@@ -164,12 +165,34 @@ export function jointed(o: { pieces: Podomere[]; across: Vector3; sides?: number
   return part;
 }
 
+/** Key of the small differences between one stem and the next: the same for every seed, so it draws nothing from a genome. */
+export const ODD = 0x51ab7e;
+/** A slack line instead of a straw: stem `k`, of length `l`, wanders a little from its bow, most past the middle. */
+export function waver(k: number, l: number, much = 1): NonNullable<Stem['path']> {
+  const a = TAU * unitAt(ODD, k, 7), w = 3.2 + 2.6 * unitAt(ODD, k, 8), h = l * much * (0.02 + 0.035 * unitAt(ODD, k, 9)), x = new Vector3(Math.cos(a), 0, Math.sin(a));
+  return (q, p, t) => { const s = h * q * Math.sin(w * q + a), c = h * (Math.sin(w * q + a) + q * w * Math.cos(w * q + a)); p.addScaledVector(x, s); t.multiplyScalar(l).addScaledVector(x, c).normalize(); };
+}
+
 /** Place and direction (unit) at q along the line of a stem, as `thicket` draws it. */
 export function along(s: Stem, q: number, point: Vector3, tangent: Vector3): void {
   const w = 1 - q, v = s.via, a = s.from, b = s.to;
   if (v) { point.copy(a).multiplyScalar(w * w).addScaledVector(v, 2 * q * w).addScaledVector(b, q * q); tangent.subVectors(v, a).multiplyScalar(w).addScaledVector(b, q).addScaledVector(v, -q).normalize(); }
   else { point.lerpVectors(a, b, q); tangent.subVectors(b, a).normalize(); }
   s.path?.(q, point, tangent);
+}
+
+/**
+ * Where the rings of a stem go: close together where its outline turns, wide apart where it runs straight. Evenly
+ * spread, a bead at the end of a thread got one ring or two and came out as a cut gem.
+ */
+function rings(rows: number, r: (q: number) => number): number[] {
+  const N = 240, y = Array.from({ length: N + 1 }, (_, i) => r(i / N)), mean = y.reduce((a, b) => a + b, 0) / (N + 1) || 1, sum = [0];
+  for (let i = 0; i < N; i++) {
+    const c = Math.min(Math.max(i, 1), N - 1), turn = Math.sqrt(Math.abs(y[c + 1] - 2 * y[c] + y[c - 1]) * N * N / mean);
+    sum.push(sum[i] + 1 + 0.3 * Math.min(turn, 40));
+  }
+  let i = 0;
+  return Array.from({ length: rows + 1 }, (_, j) => { const s = (j / rows) * sum[N]; while (i < N - 1 && sum[i + 1] < s) i++; return Math.min((i + (s - sum[i]) / (sum[i + 1] - sum[i])) / N, 1); });
 }
 
 /** One stem of a thicket: a bent line from its root to its tip. */
@@ -200,7 +223,8 @@ export function thicket(stems: Stem[], o: {
 }): Part {
   const m = o.rows + 3, R = stems.length * m - 1, dome = o.tip ?? 0.7, F: number[] = [], run: number[] = [], [ox, oy] = o.oval ?? [1, 1], balls: number[] = [];
   const p = new Vector3(), t = new Vector3(), y = new Vector3();
-  const place = (j: number) => { const q = clamp01((j - 1) / o.rows); return o.spread ? o.spread(q) : q; };
+  const seat = o.spread || o.rows < 4 ? undefined : rings(o.rows, (q) => o.r(q, 0));
+  const place = (j: number) => { const q = clamp01((j - 1) / o.rows); return o.spread ? o.spread(q) : seat ? seat[Math.round(q * o.rows)] : q; };
   stems.forEach((s, k) => {
     let far = 0;
     const via = s.via ?? s.from.clone().lerp(s.to, 0.5), x = s.dorsal ? s.dorsal.clone() : basis(t.subVectors(via, s.from).normalize())[0].clone();
@@ -274,9 +298,9 @@ export function slivers(hairs: Hair[], o: { w: number; across(hair: Hair, out: V
 /** Parts whose rows are stations of many stems: their number is not a matter of taste. */
 const RUNS = new WeakSet<Part>();
 
-/** Fewer rows and sides for animals that stand small in the picture. */
+/** Fewer rows and sides for animals that stand small in the picture. What is round enough to show corners (a bead has 8 sides or more) keeps 8. */
 export function coarse(parts: Part[], k: number): void {
-  for (const p of parts) { if (!RUNS.has(p)) p.rows = Math.max(Math.round(p.rows * k), Math.min(p.rows, 8)); p.sides = Math.max(Math.round(p.sides * k), Math.min(p.sides, RUNS.has(p) ? 4 : 7)); }
+  for (const p of parts) { if (!RUNS.has(p)) p.rows = Math.max(Math.round(p.rows * k), Math.min(p.rows, 8)); p.sides = Math.max(Math.round(p.sides * k), Math.min(p.sides, RUNS.has(p) ? (p.sides > 7 ? 8 : 4) : 7)); }
 }
 
 /** Sets finished parts down elsewhere: a place, three axes at right angles, a size. */
@@ -345,7 +369,7 @@ export function blooms(seats: Seat[], o: { lobes?: number; sides?: number; lift?
   const stems = seats.map((s): Stem => ({ from: s.p, to: s.p.clone().addScaledVector(s.n, s.r * lift), r: s.r, phase: s.phase }));
   const m = R.length - 1, rowOf = (q: number) => { let b = 0; for (let i = 1; i <= m; i++) if (Math.abs(clamp01(H[i]) + i * 1e-4 - q) < Math.abs(clamp01(H[b]) + b * 1e-4 - q)) b = i; return b; };
   return thicket(stems, {
-    rows: m, sides: o.sides ?? lobes * 2, sway: o.sway ?? 0, tip: 0, spread: (q) => { const i = Math.round(q * m); return clamp01(H[i]) + i * 1e-4; },
+    rows: m, sides: Math.max(o.sides ?? lobes * 2, cut ? 0 : 12), sway: o.sway ?? 0, tip: 0, spread: (q) => { const i = Math.round(q * m); return clamp01(H[i]) + i * 1e-4; },
     r: (q) => R[rowOf(q)], form: (q, a, k) => { const i = rowOf(q); return i === 3 || i === 4 ? 1 - cut * (0.5 - 0.5 * Math.cos(lobes * a + k)) : 1; },
     paint: (q, a, k, p) => { o.move?.(k, p); o.paint(rowOf(q), a, k, p); },
   });

@@ -115,7 +115,7 @@ function war({ P, U, parts }: Make): Made {
   parts.push(blooms(cups, { lobes: 5, sides: 10, lift: 0.7, paint: (r, _a, _k, p) => { p.tip = r > 2 ? 0.6 : 0; p.mark = 0.4; } }));
   const t = 7 + Math.round(8 * P.fringe);
   for (let i = 0; i < t; i++) { const s = spot(float, 0.15 + 0.5 * ((i + 0.5) / t), Math.PI + (U(30, i) - 0.5) * 0.8), l = L * (1.1 + 1.5 * P.reach) * (0.5 + 0.7 * U(31, i)), dx = (U(32, i) - 0.5) * 0.5 * l, dz = (U(33, i) - 0.5) * 0.4 * l; lines.push({ from: s.p, via: s.p.clone().add(V(dx, -l * 0.45, dz)), to: s.p.clone().add(V(dx * 0.3, -l, dz * 0.4)), r: h * 0.055 }); }
-  parts.push(trails(lines, { rows: 74, sides: 6, waves: 3, swing: 0.035, r: (q) => (0.35 + 0.95 * Math.max(0, Math.sin(q * 34 * Math.PI)) ** 1.5) * (1 - 0.5 * q), paint: (q, _a, _k, p) => { p.mark = 0.9; p.tip = 0.25 * Math.abs(Math.sin(q * 34 * Math.PI)); } }));
+  parts.push(trails(lines, { rows: 136, sides: 8, waves: 3, swing: 0.035, r: (q) => (0.3 + 1.05 * Math.max(0, Math.sin(q * 34 * Math.PI)) ** 0.8) * (1 - 0.5 * q), paint: (q, _a, _k, p) => { p.mark = 0.9; p.tip = 0.25 * Math.abs(Math.sin(q * 34 * Math.PI)); } }));
   parts.push(float);
   return { mode: 'drift', tissue: { soft: 'jelly', scale: 0.6, print: 0, stain: 0.1, clear: 1.05, relief: 0.35, nacre: 0.3, rate: 0.9 } };
 }
@@ -155,7 +155,7 @@ function button({ P, U, parts }: Make): Made {
   }
   const move = (i: number, q: number, p: Paint) => { p.fy = 0.07 * long * q * q; p.phase = i * 0.55 - q * 1.5; };
   parts.push(thicket(rays, { rows: 14, sides: 6, r: (q) => 1.1 - 0.6 * q, paint: (q, _a, i, p) => { p.mark = 0.8 * (1 - 0.6 * q); p.tip = 0.35 * q; move(i, q, p); } }));
-  parts.push(thicket(knobs, { rows: 4, sides: 5, r: (q) => (q < 0.45 ? 0.38 : 1) * (q > 0.95 ? 0.5 : 1), paint: (q, _a, k, p) => { p.tip = 0.9 * ease(0.4, 0.7, q); p.mark = 0.3; p.glow = 0.12 * q; move(host[k][0], host[k][1], p); } }));
+  parts.push(thicket(knobs, { rows: 7, sides: 8, r: (q) => Math.max(0.36, 1.05 * Math.sqrt(Math.max(0, 1 - ((q - 0.7) / 0.31) ** 2))), paint: (q, _a, k, p) => { p.tip = 0.9 * ease(0.4, 0.7, q); p.mark = 0.3; p.glow = 0.12 * q; move(host[k][0], host[k][1], p); } }));
   for (let i = 0; i < 110; i++) { const a = i * 2.4, k = Math.sqrt((i + 0.5) / 110) * 0.8, o = out(a).multiplyScalar(R * k).setY(-0.1 * R), l = R * (0.2 + 0.2 * U(22, i)) * (i ? 1 : 2); under.push({ from: o, to: o.clone().add(V((U(23, i) - 0.5) * l * 0.5, -l, (U(24, i) - 0.5) * l * 0.5)), r: R * (i ? 0.04 : 0.14) }); }
   parts.push(trails(under, { rows: 5, sides: 7, waves: 0.3, swing: 0.08, r: (q) => 0.7 + 0.5 * q - 0.7 * ease(0.8, 1, q), paint: (q, _a, _k, p) => { p.pale = 0.6 * q; p.mark = 0.35; } }));
   parts[0].sd = () => 1e3; tilted(parts, 0.45 + 0.4 * U(2));
@@ -197,7 +197,7 @@ function garlands(stem: ReturnType<typeof limb>, n: number, s: number, m: Make, 
     threads.push({ from: b, via: b.clone().addScaledVector(g, L * 0.5).addScaledVector(d, L * 0.18), to: e, r: s * 0.035 }); bait.push({ from: e, to: e.clone().add(V(0, -k * 0.35, 0)), r: k * 0.1 });
   }
   parts.push(blooms(stomachs, { lobes: 4, sides: 12, lift: 1.5, cut: 0.2, deep: 0.1, paint: (r, _a, _k, p) => { p.tip = r < 4 ? 0.9 : 0.4; p.mark = 0.3; } }));
-  parts.push(trails(threads, { rows: 16, sides: 4, waves: 1.2, swing: 0.06, r: (q) => 1 + 0.6 * Math.max(0, Math.sin(q * 50)), paint: (_q, _a, _k, p) => { p.mark = 0.75; } }), thicket(bait, { rows: 4, sides: 6, r: (q) => Math.sin(Math.PI * clamp01(0.15 + 0.75 * q)), paint: (_q, _a, _k, p) => { p.tip = 0.9; p.glow = 0.35; } }));
+  parts.push(trails(threads, { rows: 44, sides: 5, waves: 1.2, swing: 0.06, r: (q) => 0.8 + 0.9 * Math.max(0, Math.sin(q * 50)), paint: (_q, _a, _k, p) => { p.mark = 0.75; } }), thicket(bait, { rows: 6, sides: 9, r: (q) => Math.sin(Math.PI * clamp01(0.15 + 0.75 * q)), paint: (_q, _a, _k, p) => { p.tip = 0.9; p.glow = 0.35; } }));
   outer.push(thicket(leaves, { rows: 8, sides: 10, oval: [0.32, 1], r: (q) => Math.sin(Math.PI * clamp01(0.06 + 0.92 * q)) ** 0.8, paint: (q, a, _k, p) => { p.thin = 1; p.pale = 0.5 * bump(Math.cos(a), 0.25) + 0.3 * bump(q - 0.95, 0.06); } }));
 }
 
