@@ -140,6 +140,8 @@ async function exercise(backend, touch) {
   };
   // A photograph of the drawer, or of the wall when it is of another kind.
   const pick = async (id, type = 'tank', name = tanks.find((t) => t.id === id)?.name) => {
+    // The settings stand in the drawer's place: closed first, as a person would.
+    if (await page.locator('#tuning').isVisible()) await click('#tune');
     if (await page.locator(`#strip [data-id=${id}]`).count()) return travel(`#strip [data-id=${id}]`, type, name);
     await click('#all');
     return travel(`#wall [data-id=${id}]`, type, name);
@@ -181,7 +183,7 @@ async function exercise(backend, touch) {
           problems.push([b.id || b.textContent, innerWidth, innerHeight, r.left, r.top, r.width, r.height]);
       }
       // A name that takes the whole line runs behind the buttons: there its letters are what must stay clear.
-      const parts = groups.flatMap((g) => seen(g).map((el) => [g, box(el.matches('.wide') ? el.firstElementChild : el)]));
+      const parts = groups.flatMap((g) => seen(g).map((el) => [g, box(el.closest('.wide')?.querySelector('#name, span') ?? el)]));
       parts.forEach(([a, r], i) =>
         parts.slice(i + 1).forEach(([b, t]) => {
           if (r.left < t.right - 1 && t.left < r.right - 1 && r.top < t.bottom - 1 && t.top < r.bottom - 1)
