@@ -64,6 +64,8 @@ export interface Plan {
   zoneAt(at: SurfaceSample, u: number, around: number, out: number[]): void;
   rings: Ring[];
   frills: FrillSpec[];
+  /** The body the coat is shared out over, if parts of it have been reshaped since: its organs keep their places. */
+  sown?: Body;
   /** Element budget of the sown coat. */
   budget: number;
   /** Shorten sown organs that would grow into another part (or a valley of their own). */
