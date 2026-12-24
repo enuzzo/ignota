@@ -9,6 +9,8 @@
  * under every part of the animal that is not its foot. Light is baked in it: how much sky a point
  * sees past the rock and past the animal, and how much of the key.
  */
+import { coverAt, type Cover, type Crust } from '../creature/plans/stonecover';
+
 export type Place = 'crest' | 'rubble' | 'sand' | 'wall' | 'roof';
 
 export interface ShapeOrder {
@@ -28,8 +30,12 @@ export interface ShapeOrder {
   n: number; half: number; stone: Float32Array; under: Float32Array;
   /** Sediment lies over the stone up to the foot of the animal, instead of leaving it bare. */
   drape: boolean;
-  /** Colours of the stone the animal came with: shares of pink crust, rust, lime and turf, and its darkness. */
-  mix: number[];
+  /** The cover of the stone the animal came with, and the way from the world to where that was painted: three rows, then a shift. */
+  crust: Crust; into: number[];
+  /** It stands on spines: they rest on the rock, which does not give way to them. */
+  spines: boolean;
+  /** Radius of a stem that comes out of sediment: a low collar lies round it. 0 for none. */
+  stem: number;
   /** Towards the key light, in the axes of the plane. */
   light: number[];
 }
@@ -94,9 +100,17 @@ function pebbles(x: number, y: number, k: number, size: number, chance: number, 
     // Between an egg and a brick, tipped a little.
     const q = (Math.abs(px) ** 2.6 + Math.abs(py) ** 2.6) * lump;
     if (q >= 1) continue;
-    const h = size * r * (flat * (0.6 + 0.8 * id) * (1 - q) ** 0.62 / Math.sqrt(l) + 0.35 * (dice(ci, cj, 8, k) - 0.5) * px - 0.18);
+    const h = size * r * (flat * (0.6 + 0.8 * id) * (1 - q) ** 0.62 / Math.sqrt(l) + 0.35 * (dice(ci, cj, 8, k) - 0.5) * px - 0.26);
     if (h > pebble.h) { pebble.h = h; pebble.id = id; pebble.long = l; }
   }
+}
+
+/** Round lobes: 1 in the middle of one, 0 where two meet. */
+function scallop(x: number, y: number, size: number, k: number): number {
+  const u = x / size, v = y / size, i = Math.floor(u), j = Math.floor(v);
+  let d = 9;
+  for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) d = Math.min(d, Math.hypot(u - i - a - 0.2 - 0.6 * dice(i + a, j + b, 1, k), v - j - b - 0.2 - 0.6 * dice(i + a, j + b, 2, k)));
+  return 1 - ease(0.15, 0.85, d);
 }
 
 /** A map of the grid the animal sent: holes filled from their neighbours, then smoothed. */
@@ -136,11 +150,11 @@ export function heightAt(H: Float32Array, { sides, rings, first, near }: Shape['
 
 export function shapePlace(o: ShapeOrder): Shape {
   const start = performance.now(), { place, key, s, n, half, foot, sides } = o, soft = place === 'sand', loose = soft || place === 'rubble', R = 2.2 * s;
-  const U = (i: number) => dice(i, 7, 3, key), [pink, rust, lime, turf, dark] = o.mix;
+  const U = (i: number) => dice(i, 7, 3, key), { crust } = o;
   // ----- what stands there -----
-  const stone = spread(o.stone, n, Math.max, 1, 1, NaN), bare = spread(o.stone, n, Math.max, 0, 0, -9), under = spread(o.under, n, Math.min, 2, 1, 9);
+  const stone = spread(o.stone, n, Math.max, 1, 1, NaN), bare = spread(o.stone, n, Math.max, 0, 0, -9), under = spread(o.under, n, Math.min, 2, o.spines ? 8 : 2, 9);
   const mask = spread(Float32Array.from(o.stone, (v) => (Number.isNaN(v) ? 0 : 1)), n, Math.max, 1, 2, 0), wide = spread(mask, n, Math.max, 0, 14, 0);
-  const drape = o.drape ? spread(o.stone, n, Math.max, 5, 24, 0) : null;
+  const drape = o.drape ? spread(o.stone, n, Math.max, 5, 24, 0) : null, flank = o.drape ? null : spread(o.stone, n, Math.max, 3, 16, -0.6 * s);
   const read = (m: Float32Array, u: number, v: number, out: number) => {
     const x = ((u + half) / (2 * half)) * n - 0.5, y = ((v + half) / (2 * half)) * n - 0.5, i = Math.floor(x), j = Math.floor(y);
     if (i < 0 || j < 0 || i >= n - 1 || j >= n - 1) return out;
@@ -153,11 +167,11 @@ export function shapePlace(o: ShapeOrder): Shape {
   const step = TAU / sides, shows = (size: number, r: number) => 1 - ease(0.22 * size, 0.55 * size, step * r);
   const ripple = 0.5 + U(4), along = U(5) * TAU, stony = soft ? 0.12 + 0.35 * U(6) ** 2 : 0.85;
   /** 1 on sediment, 0 on rock; which stone it is; how deep in a crack. */
-  const skin = { h: 0, silt: 0, id: 0, crack: 0 };
+  const skin = { h: 0, silt: 0, id: 0, crack: 0, joint: 0 };
   const height = (u: number, v: number) => {
     const r = Math.hypot(u, v), far = ease(0.9 * R, 3 * R, r), near = ease(foot * 0.6, foot * 1.5 + 0.7 * s, r);
     let h = -falls * R * (1 - 1 / (1 + (r / (broad * R)) ** 2)) + far * (soft ? 0.2 : 0.55) * R * (noise2(u / (1.7 * R) + 5, v / (1.7 * R), key + 1) - 0.5 + (soft ? 0 : 0.35 * (noise2(u / (0.7 * R), v / (0.7 * R) + 3, key + 2) - 0.5)));
-    skin.silt = loose ? 1 : 0; skin.id = 0.5; skin.crack = 0;
+    skin.silt = loose ? 1 : 0; skin.id = 0.5; skin.crack = 0; skin.joint = 0;
     if (!loose) {
       const wx = u + 0.5 * s * (noise2(u / s, v / s, key + 3) - 0.5), wy = v + 0.5 * s * (noise2(u / s + 7, v / s + 7, key + 4) - 0.5), amp = lerp(0.5, 1, near);
       slabs(wx / block, wy / block, key + 5, 1.15, 0.7);
@@ -172,16 +186,20 @@ export function shapePlace(o: ShapeOrder): Shape {
       b += s * (0.13 * (knob - 0.5) * shows(0.3 * s, r) + 0.035 * (noise2(u * 15 / s, v * 15 / s, key + 10) - 0.5) * shows(0.07 * s, r) - (0.03 + 0.05 * U(7)) * ease(0.36, 0.14, pore) * shows(0.12 * s, r));
       h += b * amp;
       skin.id = id; skin.crack = crack;
-      // Sediment lies in the low places of what looks up.
-      if (place === 'crest') { const low = ease(0.05, -0.24, b / s) * ease(0.35, 0.62, noise2(u / (0.8 * s) + 3, v / (0.8 * s), key + 11)); if (low > 0) { h = lerp(h, h + 0.05 * s, low); skin.silt = low; } }
+      // Sediment: a little in the real hollows of what looks up. It has no height of its own, or it looks poured.
+      if (place === 'crest') skin.silt = 0.85 * ease(-0.12, -0.34, b / s + 0.12 * (noise2(u * 2.6 / s, v * 2.6 / s, key + 11) - 0.5)) * near;
     } else {
-      const wave = Math.sin((u * Math.cos(along) + v * Math.sin(along)) * 7.5 / s + 2.6 * noise2(u / s, v / s, key + 12));
-      h += s * (soft ? 0.02 * ripple * wave * ease(0.8 * foot, 2 * foot + 0.4 * s, r) + 0.09 * (noise2(u * 0.9 / s, v * 0.9 / s, key + 13) - 0.5) : 0.16 * (noise2(u / s, v / s, key + 13) - 0.5)) + 0.02 * s * (noise2(u * 6 / s, v * 6 / s, key + 14) - 0.5);
+      // Ripples: a long back and a short face, crests that wander, fork and die out. Broad, or they read as cracks.
+      const run = (u * Math.cos(along) + v * Math.sin(along)) / (1.15 * s) + 0.9 * noise2(u / (1.5 * s), v / (1.5 * s), key + 12) + 0.22 * noise2(u / (0.6 * s), v / (0.6 * s), key + 17), turn = run - Math.floor(run);
+      const wave = turn < 0.68 ? ease(0, 0.68, turn) : 1 - ease(0.68, 1, turn), alive = 0.35 + 0.65 * ease(0.3, 0.62, noise2(u / (1.9 * s) + 4, v / (1.9 * s), key + 18));
+      h += s * (soft ? 0.075 * ripple * wave * alive * shows(1.6 * s, r) * ease(0.8 * foot, 2 * foot + 0.4 * s, r) + 0.09 * (noise2(u * 0.9 / s, v * 0.9 / s, key + 13) - 0.5) : 0.16 * (noise2(u / s, v / s, key + 13) - 0.5)) + 0.016 * s * (noise2(u * 6 / s, v * 6 / s, key + 14) - 0.5);
       pebble.h = -9;
-      if (r > foot * 0.8) pebbles(u, v, key + 20, 1.5 * s, stony * 0.62, 0.95, 0.6);
-      pebbles(u + 3, v, key + 21, 0.72 * s, stony * (soft ? 0.5 : 0.92), 1, 1.2);
-      if (r < 4.2 * R) pebbles(u, v + 5, key + 22, 0.33 * s, stony * (soft ? 0.6 : 1), 1, soft ? 1 : 4);
-      if (r < 1.9 * R && step * r < 0.05 * s) pebbles(u + 1, v + 9, key + 23, 0.14 * s, soft ? 0.12 + 0.4 * stony : 0.8, 0.9, 3);
+      if (r > foot * 0.8) pebbles(u, v, key + 20, 1.9 * s, stony * 0.8, 0.85, 0.6);
+      pebbles(u + 3, v, key + 21, 0.9 * s, stony * (soft ? 0.4 : 0.62), 0.95, 1.2);
+      // Small ones lie in drifts, with clean bed between.
+      const drift = ease(0.45, 0.68, noise2(u / (1.1 * s) + 9, v / (1.1 * s), key + 16));
+      if (r < 2.6 * R && drift > 0) pebbles(u, v + 5, key + 22, 0.33 * s, stony * drift * (soft ? 0.4 : 0.6), 1, soft ? 1 : 3);
+      if (r < 1.5 * R && step * r < 0.05 * s && drift > 0) pebbles(u + 1, v + 9, key + 23, 0.14 * s, (soft ? 0.3 : 0.5) * drift, 0.9, 3);
       if (pebble.h > 0) { h += pebble.h; skin.silt = ease(0.03 * s, 0, pebble.h) * 0.8; skin.id = pebble.id; h += 0.03 * s * (noise2(u * 7 / s, v * 7 / s, key + 15) - 0.5) * ease(0, 0.05 * s, pebble.h); }
       else skin.crack = 0;
     }
@@ -191,11 +209,21 @@ export function shapePlace(o: ShapeOrder): Shape {
       const lie = read(drape, u, v, 0), on = ease(0.02, 0.5, read(wide, u, v, 0) * 1.6);
       h = lerp(h, h * 0.25 + Math.max(lie, 0) + 0.035 * s, on);
       if (on > 0.5) { skin.silt = 1; skin.crack = 0; }
+      // Round a stem the current digs a little and piles a little.
+      if (o.stem) { const e = r / o.stem + 0.5 * (noise2(u * 5 / s, v * 5 / s, key + 19) - 0.5); h += o.stem * (0.5 * Math.exp(-(((e - 1.5) / 0.6) ** 2)) - 0.16 * Math.exp(-(((e - 3) / 0.9) ** 2))); }
     } else {
-      h += (loose ? 0.1 : 0.2) * s * ease(0, 0.5, over) * (1 - hold);
+      // It climbs to the stone the animal came with, in one flank: that stone is the top of this rock, not a guest on it.
+      if (over > 0.01) {
+        const lie = read(flank!, u, v, -9) - (loose ? 0.2 : 0.1) * s + 0.1 * s * (noise2(u * 3.1 / s, v * 3.1 / s, key + 25) - 0.5), e = h - lie, soften = 0.16 * s, up = Math.max(soften - Math.abs(e), 0) / soften;
+        h = lerp(h, Math.max(h, lie) + 0.25 * soften * up * up, ease(0, 0.12, over));
+        // Where the two meet sediment gathers and turf takes hold.
+        const joint = ease(0.12, 0.42, over) * (1 - ease(0.35, 0.95, hold));
+        if (place !== 'wall' && place !== 'roof') skin.silt = Math.max(skin.silt, 0.7 * joint * ease(0.38, 0.62, noise2(u * 2.2 / s, v * 2.2 / s, key + 26)));
+        skin.joint = joint; skin.crack *= 1 - 0.7 * joint;
+      }
       if (hold > 0.02) { const top = read(stone, u, v, NaN); if (!Number.isNaN(top)) h = Math.min(h, lerp(h, Math.max(top - 0.05 * s, -0.25 * s), ease(0.1, 0.8, hold))); }
       // Clear of the animal, but no pit is dug for it: the tip of a spine may stand in the sand.
-      const free = low - 0.045 * s, most = (loose ? 0.1 : 0.4) * s;
+      const free = low - 0.045 * s, most = (o.spines ? 0.07 : loose ? 0.1 : 0.4) * s;
       if (h > free) h -= most * (1 - Math.exp(-(h - free) / most));
     }
     skin.h = h;
@@ -203,9 +231,9 @@ export function shapePlace(o: ShapeOrder): Shape {
   // ----- rings -----
   // Far from the foot, where nothing is in focus, they stand further apart.
   const first = Math.max(0.12 * foot, 0.03), last = 7.2 * R, near1 = Math.ceil(Math.log((1.5 * R) / first) / step), turnAt = first * Math.exp(near1 * step), wide1 = WIDER, rings = near1 + Math.ceil(Math.log(last / turnAt) / (step * wide1)) + 1, count = rings * sides + 1;
-  const H = new Float32Array(count), silt = new Float32Array(count), id = new Float32Array(count), crack = new Float32Array(count), cos = new Float32Array(sides), sin = new Float32Array(sides), rad = new Float32Array(rings);
+  const H = new Float32Array(count), silt = new Float32Array(count), id = new Float32Array(count), crack = new Float32Array(count), joint = new Float32Array(count), cos = new Float32Array(sides), sin = new Float32Array(sides), rad = new Float32Array(rings);
   for (let j = 0; j < sides; j++) { cos[j] = Math.cos(j * step); sin[j] = Math.sin(j * step); }
-  const keep = (k: number) => { H[k] = skin.h; silt[k] = skin.silt; id[k] = skin.id; crack[k] = skin.crack; };
+  const keep = (k: number) => { H[k] = skin.h; silt[k] = skin.silt; id[k] = skin.id; crack[k] = skin.crack; joint[k] = skin.joint; };
   for (let i = 0; i < rings; i++) { rad[i] = i <= near1 ? first * Math.exp(i * step) : turnAt * Math.exp((i - near1) * step * wide1); for (let j = 0; j < sides; j++) { height(rad[i] * cos[j], rad[i] * sin[j]); keep(1 + i * sides + j); } }
   height(0, 0); keep(0);
   const grid = { sides, rings, first, near: near1 }, at = (u: number, v: number) => heightAt(H, grid, u, v);
@@ -238,7 +266,7 @@ export function shapePlace(o: ShapeOrder): Shape {
         for (let c = 0; c < clouds.length; c += 4) { const y = Math.max(clouds[c + 1] - h, 0.08 * s), q = (clouds[c] - u) ** 2 + (clouds[c + 2] - v) ** 2 + y * y; cover += (y * y * clouds[c + 3]) / (Math.PI * q * q); }
         sky *= 1 - 0.72 * Math.min(cover, 1);
       }
-      ao[k] = clamp01(sky) * (1 - 0.35 * crack[k]);
+      ao[k] = Math.max(clamp01(sky), 0.2) * (1 - 0.35 * crack[k]);
       let light = 1;
       for (let q = 1; q <= 9; q++) { const d = Math.max(0.05 * s * q * (1 + 0.28 * q), from * q), gap = h + 0.02 * s + d * climb - at(u + dx * d, v + dz * d); light = Math.min(light, 0.5 + gap / (0.16 * d + 0.03 * s)); if (light <= 0) break; }
       lit[k] = clamp01(light);
@@ -266,22 +294,39 @@ export function shapePlace(o: ShapeOrder): Shape {
     const a = 1 + i * sides + j, b = 1 + i * sides + ((j + 1) % sides), c = a + sides, d = b + sides;
     index[w++] = a; index[w++] = b; index[w++] = c; index[w++] = b; index[w++] = d; index[w++] = c;
   }
-  // ----- what covers it: the same crusts, in the same shares, as on the stone the animal came with (reef.ts) -----
-  const hue = U(30);
+  // ----- what covers it: the crusts of the stone the animal came with, carried on where they were painted -----
+  const hue = U(30), look: Cover = { mark: 0, tip: 0, deep: 0, pale: 0, hollow: 0 }, q = o.into, plates = new Float32Array(count);
   for (let k = 0; k < count; k++) {
-    const x = position[k * 3] - o.o[0], y = position[k * 3 + 1] - o.o[1], z = position[k * 3 + 2] - o.o[2], up = normal[k * 3 + 1], f = (q: number, i: number) => noise3(x * q, y * q, z * q, key + 40 + i);
-    const mid = f(4.5, 1), small = f(12, 2), v = 0.42 * f(1.5, 0) + 0.34 * mid + 0.24 * small, t = 0.32 * f(2.4, 3) + 0.36 * f(7, 4) + 0.32 * small, lie = silt[k];
-    // Each loose stone has a history of its own; crusts like the shade, turf the light.
-    const own = loose ? (id[k] - 0.5) * 0.3 : (id[k] - 0.5) * 0.12, rock = 1 - lie;
-    paint[k * 4] = clamp01((v - lerp(0.62, 0.49, pink) + own + 0.05 * (0.4 - up)) / 0.09 + 0.5) * rock;
-    paint[k * 4 + 1] = clamp01((t - lerp(0.62, 0.53, turf) + 0.07 * (up - 0.35) - own * 0.5) / 0.12 + 0.3) * rock;
-    paint[k * 4 + 2] = clamp01((0.6 * noise3(x * 1.6, y * 5, z * 1.6, key + 46) + 0.4 * small - lerp(0.7, 0.6, rust)) / 0.12) * rock * 0.8;
-    paint[k * 4 + 3] = clamp01((0.6 * f(3.6, 7) + 0.4 * small - lerp(0.66, 0.54, lime)) / 0.12 + (loose && id[k] > 0.7 ? 0.7 : 0)) * rock;
+    const x = position[k * 3], y = position[k * 3 + 1], z = position[k * 3 + 2], up = normal[k * 3 + 1], ring = k ? Math.floor((k - 1) / sides) : 0, r = rad[ring], j = (k - 1) % sides;
+    const f = (w: number, i: number) => noise3((x - o.o[0]) * w, (y - o.o[1]) * w, (z - o.o[2]) * w, key + 40 + i);
+    coverAt(crust, q[0] * x + q[1] * y + q[2] * z + q[9], q[3] * x + q[4] * y + q[5] * z + q[10], q[6] * x + q[7] * y + q[8] * z + q[11], up, 0.5, 0.5, Math.max(step * r, 0.012 * s), look);
+    // Sediment stays on what looks up. Away from the animal the crusts thin out: the picture is quiet there.
+    const lie = silt[k] * (loose ? 1 : ease(0.45, 0.8, up)), rock = 1 - lie, away = ease(foot * 1.1, foot * 1.4 + 1.5 * s, r), own = (id[k] - 0.5) * (loose ? 0.9 : 0.4), thin = 1 - away * (0.45 + own);
+    // A plate of coralline crust grows in round lobes: at its margin these push out and pull in.
+    const lobe = k ? scallop(r * cos[j], r * sin[j], 0.3 * s, key + 70) : 0.5;
+    const pink = clamp01(look.mark * 1.25 * lerp(1, 0.35 + 1.1 * lobe, 0.5 + 0.5 * away));
+    plates[k] = ease(0.25, 0.75, pink) * rock * thin;
+    paint[k * 4] = pink * rock * thin;
+    paint[k * 4 + 1] = clamp01(look.tip * thin + 0.75 * joint[k] * ease(0.42, 0.6, f(5.5 / s, 3)) * (1 - pink)) * rock;
+    paint[k * 4 + 2] = look.deep * rock * thin;
+    paint[k * 4 + 3] = look.pale * rock * thin;
     bake[k * 4] = ao[k]; bake[k * 4 + 1] = lit[k];
     // Encrusting sponge: a few smooth patches, in the shade more than in the light.
-    const patch = place === 'sand' ? 0 : clamp01((f(1.1, 9) - 0.71 + 0.05 * (0.3 - up)) / 0.03) * rock;
+    const patch = place === 'sand' ? 0 : ease(0, 0.05, f(1.1 / s, 9) - 0.8 + 0.05 * (0.3 - up)) * rock * (1 - joint[k]);
     bake[k * 4 + 2] = patch > 0.02 ? -patch : lie;
-    bake[k * 4 + 3] = clamp01(0.5 + (id[k] - 0.5) * (loose ? 0.8 : 0.4) + 0.35 * (dark - 0.5) + 0.1 * (hue - 0.5));
+    bake[k * 4 + 3] = clamp01(crust.dark + (id[k] - 0.5) * (loose ? 0.5 : 0.25) * away + 0.1 * (hue - 0.5));
+  }
+  // A plate has a thickness: its margin stands up from the stone and turns over, soft.
+  for (let k = 1; k < count; k++) if (plates[k] > 0) { const c = plates[k] * 0.026 * s; for (let i = 0; i < 3; i++) position[k * 3 + i] += normal[k * 3 + i] * c; }
+  for (let i = 1; i < rings - 1; i++) {
+    const across = rad[i + 1] - rad[i - 1], round = 2 * step * rad[i];
+    if (across > 0.3 * s) break;
+    for (let j = 0; j < sides; j++) {
+      const k = 1 + i * sides + j, dr = 0.026 * s * (plates[k + sides] - plates[k - sides]) / across, dt = 0.026 * s * (plates[1 + i * sides + ((j + 1) % sides)] - plates[1 + i * sides + ((j - 1 + sides) % sides)]) / round;
+      if (!dr && !dt) continue;
+      const gu = dr * cos[j] - dt * sin[j], gv = dr * sin[j] + dt * cos[j], m = [0, 1, 2].map((c) => normal[k * 3 + c] - gu * o.x[c] - gv * o.z[c]), l = Math.hypot(m[0], m[1], m[2]) || 1;
+      for (let c = 0; c < 3; c++) normal[k * 3 + c] = m[c] / l;
+    }
   }
   // ----- small life, built on the skin -----
   let k = count;

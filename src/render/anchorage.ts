@@ -5,6 +5,7 @@ import type { Tier } from './pacer';
 import { warm } from './pipeline';
 import { coverShadow, scene } from './stage';
 import type { Rock } from './reefRock';
+import { water } from './water';
 
 /**
  * Keeps the rock of the animal on the stage, if it holds on to any. The rock is drawn while the animal is
@@ -28,6 +29,7 @@ async function pour(hold: Hold | null, tier: Tier, creature: Creature): Promise<
   const same = now?.hold === hold, mine = ++turn;
   now = hold && { hold, tier };
   coverShadow(hold ? 1.5 : undefined);
+  water.hush.value = hold ? 1 : 0;
   if (!same) clear();
   if (!hold) return;
   const { pourRock, wearPlace, arrival: shown } = await import('./reefRock');

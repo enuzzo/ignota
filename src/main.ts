@@ -561,7 +561,9 @@ function step(frameDt: number) {
     if (land.active) updateLand(distance, controls.getAzimuthalAngle(), controls.getPolarAngle());
     camera.near = Math.max(0.5, land.active || hold ? Math.min(distance * 0.4, distance - creature.reach * 5) : distance - creature.reach * 5);
     camera.far = distance + creature.reach * 14;
-    applyLens(camera, distance, frameHeight(), { depth: walking() ? walking()!.wide * .6 : creature.reach * (creature.family === 'umbra' ? 1.52 : 1), framing: framingDistance(frameReach) });
+    // On its rock the whole animal is held sharp and the ground melts within its own length, before it and behind. Close up the lens is a macro lens again.
+    const whole = Math.min(1, Math.max(0, (zoom - .35) / .35));
+    applyLens(camera, distance, frameHeight(), { depth: walking() ? walking()!.wide * .6 : creature.reach * (hold ? MathUtils.lerp(1, .13, whole) : creature.family === 'umbra' ? 1.52 : 1), framing: framingDistance(frameReach) });
     // The animal turned, or the visitor walked round it: the frame is composed again, in its own time.
     post.trackedDepth.value = 0;
     let sharp = 0;
@@ -609,6 +611,12 @@ function step(frameDt: number) {
         const scale = -0.5 / (feature.z * Math.tan(camera.fov * Math.PI / 360));
         anchor.set(feature.x * scale / camera.aspect, -feature.y * scale).multiplyScalar(zoom);
       }
+    }
+    if (hold && !manualFocus) {
+      toCentre.subVectors(camera.position, controls.target).normalize();
+      post.trackedDepth.value = -corner.copy(creature.group.position).applyMatrix4(camera.matrixWorldInverse).z + post.focusPull.value;
+      post.trackedMix.value = whole;
+      sharp = .8 * whole * Math.hypot(toCentre.x * hold.size.x, toCentre.y * hold.size.y, toCentre.z * hold.size.z);
     }
     post.slab.value += (sharp - post.slab.value) * (1 - Math.exp(-frameDt / .25));
     // At distances beyond framing the film no longer follows the eye, which then lies at anchor / zoom.

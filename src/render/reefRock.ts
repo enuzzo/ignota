@@ -53,10 +53,11 @@ function rock(): MeshPhysicalNodeMaterial {
   bed = mix(bed, vec3(0.27, 0.105, 0.045).mul(h.mul(0.4).add(0.8)), bite(paint.z, 0.3).mul(0.7)) as N;
   bed = mix(bed, vec3(0.46, 0.4, 0.31).mul(h.mul(0.35).add(0.8)), bite(paint.w, 0.35).mul(0.85)) as N;
   bed = mix(bed, mix(vec3(0.075, 0.08, 0.026), vec3(0.17, 0.16, 0.05), h.add(0.5).clamp(0, 1)), bite(paint.y, 0.35).mul(0.85)) as N;
-  // Coralline plates: pale and thick at the growing edge, so one plate reads against the next.
-  const plate = bite(paint.x, 0.35) as N, lip = plate.mul(float(1).sub(smoothstep(0.62, 0.95, paint.x.add(h.mul(0.12))))) as N;
+  // Coralline plates: smooth, paler and thick at the growing margin, with a line of shade under it.
+  const plate = smoothstep(0.32, 0.56, paint.x.add(h.mul(0.05))) as N, lip = plate.mul(float(1).sub(smoothstep(0.5, 0.92, paint.x))) as N;
+  bed = bed.mul(float(1).sub(smoothstep(0.1, 0.34, paint.x).mul(float(1).sub(plate)).mul(0.35))) as N;
   bed = mix(bed, mix(vec3(0.2, 0.062, 0.1), vec3(0.46, 0.2, 0.27), h.mul(0.6).add(slow.mul(0.35)).add(0.4).clamp(0, 1)), plate.mul(0.9)) as N;
-  bed = mix(bed, vec3(0.52, 0.34, 0.36), lip.mul(0.4)) as N;
+  bed = mix(bed, vec3(0.44, 0.27, 0.3), lip.mul(0.35)) as N;
   bed = mix(bed, own.sponge.mul(h.mul(0.35).add(slow.mul(0.25)).add(0.85)), sponge.mul(0.92)) as N;
   // Sediment: grains of every shade, some shell among them.
   const grain = tap(p.xz.div(0.085)) as N, dust = own.sand.mul(slow.mul(0.18).add(h.mul(0.22)).add(0.82)).mul(grain.x.mul(0.9).add(0.55)) as N;
@@ -64,6 +65,9 @@ function rock(): MeshPhysicalNodeMaterial {
   bed = mix(bed, bed.mul(1.25).add(vec3(0.03, 0.028, 0.022)), crest(fine.x).mul(0.7)) as N;
   bed = bed.mul(float(1).sub(hollow(fine.x).mul(0.45))) as N;
   bed = bed.mul(smoothstep(0, 0.5, facing).mul(0.5).add(0.5)) as N;
+  // The ground is quieter than the animal, and the further from it the quieter: less colour, less light.
+  const out = smoothstep(0.35, 1.9, length(p).div(own.reach)) as N, grey = dot(bed, vec3(0.3, 0.59, 0.11)) as N;
+  bed = mix(vec3(grey, grey, grey), bed, float(0.72).sub(out.mul(0.3))).mul(float(0.72).sub(out.mul(0.26))) as N;
   // Its own shadow, and the dark where things meet.
   bed = bed.mul(bake.y.mul(0.5).add(0.5)) as N;
   bed = bed.mul(bake.x.mul(0.75).add(0.25)) as N;
@@ -76,7 +80,7 @@ function rock(): MeshPhysicalNodeMaterial {
 
   // The water between: nothing near the subject, all there is where the rock ends.
   const behind = (cameraViewMatrix as N).mul(vec4(own.foot, 1)).z.sub((positionView as N).z).div(own.reach) as N, away = length(p).div(own.reach) as N;
-  const haze = max(smoothstep(0.7, 5.2, behind).mul(0.94), smoothstep(4.6, 6.7, away)) as N;
+  const haze = max(smoothstep(0.5, 3.6, behind).mul(0.95), smoothstep(4.2, 6.4, away)) as N;
   m.outputNode = (vec4 as N)(mix((output as N).rgb, paperNode(), max(haze, float(1).sub(own.here)) as N), 1);
   return m;
 }

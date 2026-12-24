@@ -30,7 +30,7 @@ const LIVES: Record<string, Life> = {
   'serpulid tree': stone, 'serpulid fan': stone, 'serpulid twist': stone, 'serpulid stopper': stone, 'serpulid snail': stone, 'serpulid lace': stone,
   'basket gorgon': stone, 'basket barnacle': stone, 'basket net': stone, 'basket squirt': stone,
   'basket glass': { on: ['sand'], drape: 0.06 },
-  'frond pen': { on: ['sand'], drape: 0.3 }, 'frond harp': { on: ['sand'], drape: 0.06 },
+  'frond pen': { on: ['sand'], drape: 0.09 }, 'frond harp': { on: ['sand'], drape: 0.06 },
   'frond soft': { on: ['crest', 'rubble', 'wall'] }, 'frond fan': { on: ['wall', 'crest', 'wall'] },
   'frond plume': { on: ['crest', 'wall', 'rubble'] }, 'frond wire': { on: ['wall', 'crest'] },
   'knot serpent': { on: ['crest', 'wall'] },
@@ -60,6 +60,8 @@ export interface Hold {
   /** Lowest and highest angle from the zenith the camera may stand at, seen from `azimuth`: never inside the rock. */
   tilt(azimuth: number): [number, number];
   reach: number;
+  /** Half of what the picture holds, along the axes of the world. */
+  size: Vector3;
 }
 
 const KEY = new Vector3(-4.5, 6.2, 3.2).normalize(), V = (x: number, y: number, z: number) => new Vector3(x, y, z);
@@ -130,8 +132,7 @@ export function settle(genome: Genome, creature: Creature): Hold | null {
   // ----- what stands on it, seen from above -----
   half = Math.min(half * 1.04, 1.7 * creature.reach);
   const stoneTop = new Float32Array(N * N).fill(NaN), under = new Float32Array(N * N).fill(NaN), buried = life.sit === 'disc' || life.sit === 'heart' ? 0.12 * s : -Infinity;
-  const mix = [0, 0, 0, 0, 0];
-  let own = 0, covered = 0;
+  let covered = 0;
   for (let i = 0; i < count; i++) {
     if (kind[i] === 2) continue;
     p.fromArray(data, i * stride).sub(at);
@@ -140,12 +141,10 @@ export function settle(genome: Genome, creature: Creature): Hold | null {
     const k = v * N + u;
     if (kind[i]) {
       if (!(stoneTop[k] >= h)) { if (Number.isNaN(stoneTop[k])) covered++; stoneTop[k] = h; }
-      const o = i * stride + 13;
-      own++; mix[0] += data[o]; mix[1] += data[o + 1]; mix[2] += data[o + 2]; mix[3] += data[o + 3]; mix[4] += -data[o + 12] - 1;
     } else if (h > buried && !(under[k] <= h)) under[k] = h;
   }
-  if (own) for (let k = 0; k < 5; k++) mix[k] = Math.min(1, (mix[k] / own) * [1.7, 1.7, 1.7, 1.9, 1.1][k]);
-  else for (let k = 0; k < 5; k++) mix[k] = U(10 + k);
+  // The rock carries on the cover of the stone the animal came with; bare rock draws one of its own.
+  const crust = creature.parts?.find((part) => part.crust)?.crust ?? { seed: Math.floor(unitAt(key, 0x401d, 15) * 1e6), pink: U(10), turf: U(13), rust: U(11), dark: 0.25 + 0.6 * U(14), roof: false, fine: 1.2 / s };
   const foot = owns ? Math.sqrt(covered / Math.PI) * (2 * half / N) : life.sit === 'bell' ? 0.8 * half : 0.75 * girth;
 
   // ----- the picture: the animal, its foot, and a hand of rock under it -----
@@ -173,8 +172,10 @@ export function settle(genome: Genome, creature: Creature): Hold | null {
   const plane = { o: o.toArray(), x: wx.toArray(), y: world(axis).toArray(), z: wz.toArray() };
   return {
     order: {
-      place, key, s, foot, ...plane, n: N, half, stone: stoneTop, under, drape: life.drape !== undefined, mix,
+      place, key, s, foot, ...plane, n: N, half, stone: stoneTop, under, drape: life.drape !== undefined,
       light: [KEY.dot(wx), KEY.dot(out), KEY.dot(wz)],
+      crust, into: [...[V(1, 0, 0), V(0, 1, 0), V(0, 0, 1)].flatMap((e) => world(e).toArray()), ...centre.toArray()],
+      spines: life.sit === 'test', stem: creature.family === 'frond pen' ? 0.2 * s : 0,
     },
     pose, at: o, out,
     station: place === 'roof' ? V(0.2, -0.05, 1) : V(0.25, 0.12, 1),
@@ -188,6 +189,6 @@ export function settle(genome: Genome, creature: Creature): Hold | null {
       if (out.y < 0 && mid < 0) mid += 2 * Math.PI;
       return [Math.max(0, mid - open), Math.min(Math.PI, mid + open)];
     },
-    reach: creature.reach,
+    reach: creature.reach, size: box.max.clone().sub(box.min).multiplyScalar(0.5),
   };
 }

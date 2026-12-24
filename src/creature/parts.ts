@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry, Vector3 } from 'three/webgpu';
 import type { Den } from '../motion/den';
+import type { Crust } from './plans/stonecover';
 
 /** Length of (x, y, z): Math.hypot is several times slower in V8, and this is a hot path. */
 export function hyp(x: number, y: number, z = 0): number {
@@ -53,6 +54,8 @@ export interface Part {
   lodger?: boolean;
   /** On the first stone of a colony: how that stone lies (plans/reef.ts), for the rock around it (holdfast.ts). */
   habit?: string;
+  /** On a stone: the numbers its cover was painted with, for the rock poured round it. */
+  crust?: Crust;
   role: Role;
   /** Mesh grid: rows along u, sides around. */
   rows: number;

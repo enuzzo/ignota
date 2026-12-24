@@ -29,6 +29,8 @@ export const water = {
   glow: uniform(1.3),
   /** Contrast of the caustic dapples. */
   dapple: uniform(1.4),
+  /** 1 when the animal stands on its rock: the stone under it goes quiet with the rock. Set by render/anchorage.ts. */
+  hush: uniform(0),
 };
 
 /** Gain that is `inWater` in pale water and 1 elsewhere. */
