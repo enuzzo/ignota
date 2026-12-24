@@ -481,7 +481,7 @@ const SCENES: Record<PlaceName, (k: Kit) => void> = {
   // Rainforest floor: black wood, roots, standing water, everything shining.
   rain(k) {
     const { s, side } = k;
-    fallenBranch(k, s.range('e.logR', 0.24, 0.36), { colour: oklch(0.36, 0.035, 62), moss: 1, shelf: s.chance('e.shelf', 0.7) ? s.pick('e.shelfC', [oklch(0.72, 0.13, 65), oklch(0.68, 0.05, 80), oklch(0.6, 0.12, 40)]) : undefined }, 1.8);
+    fallenBranch(k, s.range('e.logR', 0.19, 0.27), { colour: oklch(0.36, 0.035, 62), moss: 1, shelf: s.chance('e.shelf', 0.7) ? s.pick('e.shelfC', [oklch(0.72, 0.13, 65), oklch(0.68, 0.05, 80), oklch(0.6, 0.12, 40)]) : undefined }, 1.8);
     k.root(k.spot(-side * 0.3, 1.2), s.u('e.rootY') * 0.8 + 0.2, 3.4, 0.045, oklch(0.3, 0.04, 45), 2.2);
     k.root(k.spot(side * 0.5, -1.3), s.u('e.rootZ') * 0.8 + 2.4, 3, 0.03, oklch(0.32, 0.045, 48), 5.2);
     fallen(k, 8, [[0.34, 0.06, 55], [0.42, 0.08, 60], [0.45, 0.1, 118], [0.28, 0.05, 40]], ['beech', 'beech', 'oak'], { wet: 1, lace: 0.5, size: 1.1 });
@@ -506,7 +506,7 @@ const SCENES: Record<PlaceName, (k: Kit) => void> = {
   // Scree above the trees: a cushion plant in flower, frost-split stones with lichen on them.
   alp(k) {
     const { s, side } = k, rock = [[0.6, 0.008, 250], [0.68, 0.014, 85], [0.46, 0.012, 255], [0.54, 0.03, 60]] as const, bloom = s.pick('e.bloomC', [oklch(0.7, 0.16, 352), oklch(0.94, 0.02, 95), oklch(0.58, 0.16, 285), oklch(0.75, 0.12, 330)]);
-    const R = s.range('e.domeR', 0.5, 0.7);
+    const R = s.range('e.domeR', 0.42, 0.58);
     k.dome(k.aside(k.spot(side * 0.7, 1.4), R * 1.05), R, oklch(0.5, 0.1, 128), bloom, 2.2);
     if (s.chance('e.dome2', 0.6)) k.dome(k.aside(k.spot(-side * 1.35, 0.7), 0.3), 0.26, oklch(0.52, 0.09, 122), bloom, 6.1);
     k.rock(k.aside(k.spot(-side * 0.9, 2.1), 0.7), s.range('e.bigR', 0.42, 0.62), tone(rock[0]), 5.7, { flat: 0.75, tread: false });

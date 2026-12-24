@@ -158,7 +158,9 @@ function build(kind: Kind): FleshMaterial {
   // Down: a pale veil where the surface turns away.
   colour = mix(colour, colour.mul(0.55).add(0.42), rimAt.mul(rimAt).mul(fuzz));
   // Eaten and rotting tissue: holes with a brown edge.
-  const bite = mx_noise_float(rest.mul(float(5.5).div(living.reach))).mul(0.6).add(mx_noise_float(rest.mul(float(17).div(living.reach))).mul(0.25)).add(0.5);
+  const gnawed: N = mx_noise_float(rest.mul(float(5.5).div(living.reach))).mul(0.6).add(mx_noise_float(rest.mul(float(17).div(living.reach))).mul(0.25)).add(0.5);
+  // Most of a setting is whole, and covers half the frame: it does not pay for the noise.
+  const bite: N = set ? select(T.w.greaterThan(0.005), gnawed, float(1)).toVar() : gnawed;
   // Above 1 the leaf is lace: the blade is gone between the veins, the more the nearer to 2.
   const net: N = set ? saturate(T.w.sub(1)) : float(0);
   const whole = bite.sub(saturate(T.w).mul(0.62));
