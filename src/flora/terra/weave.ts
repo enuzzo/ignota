@@ -108,9 +108,10 @@ export class Weave {
 
   /**
    * A surface over [0, 1]^2, (columns + 1) x (rows + 1) vertices. `size` is its extent in world
-   * units across and along, so the tissue keeps its scale. `wrap` closes it round u.
+   * units across and along, so the tissue keeps its scale. `wrap` closes it round u. `lay` places the
+   * tissue itself (world units), where rows and columns would pinch it.
    */
-  grid(columns: number, rows: number, size: [number, number], at: (u: number, v: number, out: Vector3) => void, wrap = false, dye?: Dye) {
+  grid(columns: number, rows: number, size: [number, number], at: (u: number, v: number, out: Vector3) => void, wrap = false, dye?: Dye, lay?: (u: number, v: number) => [number, number]) {
     const w = columns + 1, start = this.count, total = w * (rows + 1);
     this.room(total);
     while (this.spots.length < total) this.spots.push(new Vector3());
@@ -142,7 +143,8 @@ export class Weave {
         refill(pen, this.ink);
         dye(pen, u, v, p[k]);
       }
-      this.write(p[k], n, u * aspect[0] + shift, v * aspect[1] + shift * 3.1, pen);
+      const own = lay?.(u, v);
+      this.write(p[k], n, own ? own[0] / this.ink.repeat + shift : u * aspect[0] + shift, own ? own[1] / this.ink.repeat + shift * 3.1 : v * aspect[1] + shift * 3.1, pen);
     }
     this.nets.push(start, columns, rows);
     for (let j = 0; j < rows; j++) for (let i = 0; i < columns; i++) {
@@ -192,6 +194,25 @@ export class Weave {
       const r = radii[j] * (o.lump ? 1 + o.lump(u, v) : 1);
       out.copy(points[j]).addScaledVector(normals[j], Math.cos(angle) * r * flat).addScaledVector(sides[j], Math.sin(angle) * r);
     }, true, o.dye);
+  }
+
+  /** Closes both ends of the tube drawn last, from its own rim to its heart: `skew` lifts the face along the tube. */
+  close(skew: (u: number, v: number) => number, o: { rows?: number; dye?: Dye } = {}) {
+    const [start, columns, rows] = this.nets.slice(-3), at = (k: number, out: Vector3) => out.fromArray(this.data, k * STRIDE);
+    for (const end of [0, 1]) {
+      const rim = Array.from({ length: columns + 1 }, (_, i) => at(start + (end ? rows : 0) * (columns + 1) + i, new Vector3()));
+      const heart = new Vector3(), way = new Vector3();
+      for (let i = 0; i < columns; i++) heart.addScaledVector(rim[i], 1 / columns);
+      way.crossVectors(at(start + (end ? rows : 0) * (columns + 1), a).sub(heart), at(start + (end ? rows : 0) * (columns + 1) + Math.round(columns / 4), b).sub(heart)).normalize();
+      // Outwards: away from the next ring in.
+      if (way.dot(at(start + (end ? rows - 1 : 1) * (columns + 1), a).sub(rim[0])) > 0) way.negate();
+      const wide = rim[0].distanceTo(heart);
+      // It goes on where the tube ends, or comes before where it begins, so both faces look out.
+      this.grid(columns, o.rows ?? 14, [wide * 2, wide * 2], (u, q, out) => {
+        const v = end ? q : 1 - q;
+        out.copy(rim[Math.round(u * columns)]).lerp(heart, v).addScaledVector(way, skew(u, v) * wide * Math.min(1, v * 8));
+      }, true, o.dye && ((ink, u, q, p) => o.dye!(ink, u, end ? q : 1 - q, p)), (u, q) => { const r = (end ? 1 - q : q) * wide; return [Math.cos(u * TAU) * r, Math.sin(u * TAU) * r]; });
+    }
   }
 
   /** A turned shape about `axis` from `at`: profile of (radius, height) pairs. */
