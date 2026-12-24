@@ -137,11 +137,12 @@ export function isopod({ parts, rings, P, U }: Make): Made {
           const away = c.clone().addScaledVector(f.side, z * W * (leaf ? 0.085 : -0.06)).addScaledVector(y, leaf ? 0.006 : -0.006), long = l * (leaf ? 1.1 : 0.92), wide = W * (leaf ? 0.115 : 0.09), d2 = d.clone().addScaledVector(f.side, z * (leaf ? 0.16 : -0.05)).normalize(), b0 = elbow.clone().add(away);
           parts.push(tagged(tied(limb({ points: [elbow.clone().add(c).lerp(b0, 0.6).addScaledVector(d2, -0.015 - 0.16 * l), b0.clone().addScaledVector(d2, long * 0.5), b0.clone().addScaledVector(d2, long)], dorsal: y, oval: [0.07, 1], rows: 12, sides: 14, g: u, r: (q) => wide * (0.62 + 0.42 * Math.sin(Math.PI * (0.12 + 0.7 * q))), paint: (q, a, _s, p) => { p.shell = 1; p.pale = 0.55 + 0.3 * ease(0.7, 1, Math.max(q, Math.abs(Math.sin(a)))); p.thin = 0.75; p.mark = 0.35 * bump(Math.sin(a), 0.25) * (1 - q); } }), bones[1]), 'leaf', i, z * (1 + leaf)));
           const m = 11;
-          for (let k = 0; k < m; k++) { const x = lerp(-1, 1, k / (m - 1)), c2 = b0.clone().addScaledVector(d2, long * (0.7 + 0.26 * Math.sqrt(1 - x * x))).addScaledVector(f.side, x * wide * 0.72); hairs.push({ from: c2, to: c2.clone().addScaledVector(d2, l * 0.42 * (1 - 0.35 * x * x)).addScaledVector(f.side, x * l * 0.22), r: 0.0052, bone: bones[1] }); }
+          for (let k = 0; k < m; k++) { const x = lerp(-1, 1, k / (m - 1)), c2 = b0.clone().addScaledVector(d2, long * (0.7 + 0.26 * Math.sqrt(1 - x * x))).addScaledVector(f.side, x * wide * 0.72); hairs.push({ from: c2, to: c2.clone().addScaledVector(d2, l * 0.42 * (1 - 0.35 * x * x)).addScaledVector(f.side, x * l * 0.22), r: 0.0052, dorsal: y, bone: bones[1] }); }
         }
       }
     }
-    parts.push(stemBones(thicket(hairs, { rows: 2, sides: 3, r: (q) => 1 - 0.7 * q, paint: (q, _a, _k, p) => { p.pale = 0.8; p.tip = 0.4 * q; p.thin = 0.6; } }), hairs));
+    // As flat as the leaf at its edge: a round hair would be thicker than what it grows from.
+    parts.push(stemBones(thicket(hairs, { rows: 2, sides: 3, oval: [0.4, 1], r: (q) => 1 - 0.7 * q, paint: (q, _a, _k, p) => { p.pale = 0.8; p.tip = 0.4 * q; p.thin = 0.6; } }), hairs));
   }
 
   // The plates. Each is an arch whose hind edge lies over the next one, and slides on it.

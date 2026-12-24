@@ -196,10 +196,14 @@ function settlers(U: Draw, many: number, s: number, seat: (i: number) => { p: Ve
     const aside = (a: number, l: number, r: number) => bed(p.clone().addScaledVector(x, Math.cos(a) * l).addScaledVector(y, Math.sin(a) * l), n, r, sd);
     if (pick < 0.36) {
       const m = 2 + Math.floor(5 * U(32, i));
-      for (let k = 0; k < m; k++) { const a = k * 2.4 + pick * 40, l = k ? size * 0.2 * Math.sqrt(k) : 0, r = size * 0.12 * (0.65 + 0.6 * U(33, i * 8 + k)); const q = aside(a, l, 0.4 * r); if (q) cups.push({ p: q.addScaledVector(n, -0.16 * r), n: n.clone().addScaledVector(x, 0.35 * Math.cos(a) * (k ? 1 : 0)).addScaledVector(y, 0.35 * Math.sin(a) * (k ? 1 : 0)).normalize(), r, phase: i + k }); }
+      for (let k = 0; k < m; k++) { const a = k * 2.4 + pick * 40, l = k ? size * 0.2 * Math.sqrt(k) : 0, r = size * 0.12 * (0.65 + 0.6 * U(33, i * 8 + k)); const q = aside(a, l, 0.4 * r); if (!q) continue;
+        // It leans, so its foot goes in until the high side is under too.
+        const up = n.clone().addScaledVector(x, 0.35 * Math.cos(a) * (k ? 1 : 0)).addScaledVector(y, 0.35 * Math.sin(a) * (k ? 1 : 0)).normalize(), [e, f] = basis(up), c = new Vector3(); q.addScaledVector(n, -0.16 * r);
+        let high = -9; for (let j = 0; j < 6; j++) high = Math.max(high, sd(c.copy(q).addScaledVector(e, 0.4 * r * Math.cos(j * 1.047)).addScaledVector(f, 0.4 * r * Math.sin(j * 1.047))));
+        cups.push({ p: q.addScaledVector(up, -Math.min(Math.max(high + 0.003, 0), 0.45 * r)), n: up, r, phase: i + k }); }
     } else if (pick < 0.62) {
       const m = 1 + Math.floor(3 * U(34, i));
-      for (let k = 0; k < m; k++) { const a = U(35, i * 4 + k) * TAU, l = size * (0.22 + 0.24 * U(36, i * 4 + k)); const t = size * 0.032, from = aside(a, -l, t), via = aside(a + 0.7, l * 0.45, t), to = p.clone().addScaledVector(x, Math.cos(a) * l * 0.5).addScaledVector(y, Math.sin(a) * l * 0.5).addScaledVector(n, l * 0.55); if (from && via) tubes.push({ from: from.addScaledVector(n, -0.8 * t), via: via.addScaledVector(n, 2 * t), to, r: t }); }
+      for (let k = 0; k < m; k++) { const a = U(35, i * 4 + k) * TAU, l = size * (0.22 + 0.24 * U(36, i * 4 + k)); const t = size * 0.032, from = aside(a, -l, t), via = aside(a + 0.7, l * 0.45, t), to = p.clone().addScaledVector(x, Math.cos(a) * l * 0.5).addScaledVector(y, Math.sin(a) * l * 0.5).addScaledVector(n, l * 0.55); if (from && via) tubes.push({ from: from.addScaledVector(n, -1.3 * t), via: via.addScaledVector(n, 2 * t), to, r: t }); }
     } else if (n.y > 0) {
       for (let k = 0; k < 6; k++) { const a = k * 2.4, l = size * (0.2 + 0.26 * U(37, i * 8 + k)), t = n.clone().multiplyScalar(0.8).add(V(0, 0.5, 0)).addScaledVector(x, 0.6 * Math.cos(a)).addScaledVector(y, 0.6 * Math.sin(a)).normalize(); const root = aside(a, 0.02 * s, 0.02 * size); if (root) blades.push({ from: root.clone().addScaledVector(t, -0.01 * size), via: root.clone().addScaledVector(t, l * 0.6), to: root.clone().addScaledVector(t, l).add(V(0, -0.2 * l, 0)), r: size * 0.045 }); }
     }
@@ -233,7 +237,7 @@ function lodgers(r: Reef, U: Grow['U'], turf: number): Part[] {
   const tufts: Stem[] = [], cones: Stem[] = [], many = Math.round(30 + 60 * turf);
   for (let i = 0; i < many; i++) {
     const p = r.skin(i % r.stones, dirOf(U(8, i * 3), U(8, i * 3 + 1))), n = r.normal(p); if (n.z < -0.3 || r.sd(p) < -0.05) continue;
-    if (i % 5 === 0) for (let k = 0; k < 4; k++) { const q = p.clone().add(V(U(9, i * 8 + k) - 0.5, U(9, i * 8 + k + 4) - 0.5, U(9, i * 8 + k + 2) - 0.5).multiplyScalar(0.22)); const s = 0.018 + 0.02 * U(9, i + k * 91); if (bed(q, n, s, r.drawn)) cones.push({ from: q.clone(), to: q.clone().addScaledVector(n, 1.7 * s), r: s }); }
+    if (i % 5 === 0) for (let k = 0; k < 4; k++) { const q = p.clone().add(V(U(9, i * 8 + k) - 0.5, U(9, i * 8 + k + 4) - 0.5, U(9, i * 8 + k + 2) - 0.5).multiplyScalar(0.22)); const s = 0.018 + 0.02 * U(9, i + k * 91); if (bed(q, n, s, r.drawn)) cones.push({ from: q.clone().addScaledVector(n, -0.4 * s), to: q.clone().addScaledVector(n, 1.7 * s), r: s }); }
     else { const root = bed(p.clone(), n, 0.012, r.drawn); for (let k = 0; k < 7; k++) { const a = k * 2.4, l = 0.05 + 0.07 * U(9, i * 8 + k), t = V(Math.cos(a), 0.4, Math.sin(a)).addScaledVector(n, 1.1).normalize(); if (root) tufts.push({ from: root.clone().addScaledVector(t, -0.008), via: p.clone().addScaledVector(t, l * 0.6), to: p.clone().addScaledVector(t, l * 0.8).addScaledVector(V(Math.cos(a), -0.2, Math.sin(a)), l * 0.4), r: 0.009 }); } }
   }
   const out: Part[] = [];
@@ -306,7 +310,7 @@ export function colony<T>(P: Genome['plan'], U: Grow['U'], parts: Part[], o: Set
     if (o.crust) {
       const f = o.foot, lobes = 3 + Math.floor(4 * U(21, k)), ph = U(22, k) * TAU, wish = (a: number) => f * (1.15 + 0.22 * Math.sin(lobes * a + ph) + 0.12 * Math.sin((2 * lobes + 1) * a - ph));
       // Where the stone falls away the crust stops at the rim.
-      const rim = Array.from({ length: 30 }, (_v, i) => { const a = (i / 30) * TAU; let e = wish(a); for (; e > 0.25 * f; e *= 0.88) { const gx = Math.cos(a) * e, gz = -Math.sin(a) * e, h = ground(gx, gz); if (h > -0.5 * f && holds(gx, gz, h - 0.05 * f)) break; } return e; });
+      const rim = Array.from({ length: 30 }, (_v, i) => { const a = (i / 30) * TAU; let e = wish(a); for (; e > 0.05 * f; e *= 0.88) { const gx = Math.cos(a) * e, gz = -Math.sin(a) * e, h = ground(gx, gz); if (h > -0.5 * f && holds(gx, gz, h - 0.05 * f)) break; } return e; });
       const edge = (a: number) => { const k = (a / TAU) * 30, i = Math.floor(k); return lerp(rim[i % 30], rim[(i + 1) % 30], k - i); };
       own.push(skinPart({ rows: 9, sides: 30, free: 0, balls: [0, 0, 0, f * 0.7], thick: () => f * 0.3, core: (_u, _a, q) => { q[0] = 0; q[1] = -0.1; q[2] = 0; }, at: (u, a, q) => { const e = edge(a) * (1 - u), x0 = Math.cos(a) * e, z0 = -Math.sin(a) * e; q[0] = x0; q[2] = z0; q[1] = Math.max(ground(x0, z0), -0.6 * f) + f * (0.42 * ease(0.1, 1, u) ** 2 + 0.15 * ease(0, 0.16, u) - 0.09); }, paint: (u, a, _s, p) => { o.crust!(u, a, p); p.hollow = Math.max(p.hollow, 0.5 * bump(u, 0.12)); } }));
     }
