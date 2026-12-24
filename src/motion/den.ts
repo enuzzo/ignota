@@ -18,7 +18,7 @@ export interface Den {
   at: Vector3; dir: Vector3;
   /** Radius the bundle must pass through. */
   bore: number;
-  /** How far the crown stands out of the mouth: that far it slides. */
+  /** How far the crown stands out of the mouth: that far it slides (a polyp: eight times as far as it sinks). */
   deep: number;
   /** The cork that shuts the door: it comes down last and keeps its breadth. */
   lid?: boolean;
@@ -40,15 +40,21 @@ const shut = (t: N, stay: N): { slid: N; closed: N } => {
   return { slid: go.mul(float(1).sub(smoothstep(stay, stay.add(2.4), t))) as N, closed: go.mul(float(1).sub(smoothstep(stay.add(1.5), stay.add(5), t))) as N };
 };
 
-/** Where a point of a crown is. `tap`: seconds since the last touch, and since the one before it at that moment (in z). */
-export function denPoint(p: N, u: N, mouth: N, tap: N, finger: N): N {
+interface Nest { d: N; lid: N; bore: N; deep: N; own: N; late: N; stay: N }
+/** Unpacks `denCode`, with the habits of the animal that lives there. */
+function nest(u: N, mouth: N, finger: N): Nest {
   const code = u.negate().sub(1) as N, digit = (from: number, many: number): N => { const q = floor(code.div(from)) as N; return q.sub(floor(q.div(many)).mul(many)) as N; };
   const y = digit(256, 128).div(127).mul(2).sub(1) as N, r = sqrt(max(float(1).sub(y.mul(y)), 0)) as N, a = digit(1, 256).mul(TAU / 256) as N;
   const east = cos(a).mul(r) as N, south = sin(a).mul(r) as N, d = vec3(east, y, south).toVar() as N, lid = digit(1 << 23, 2) as N;
   const bore = pow(2, digit(1 << 15, 16).div(4)).mul(0.02).toVar() as N, deep = pow(2, digit(1 << 19, 16).div(3)).mul(bore) as N;
   // Those under the finger feel it first; each has its own nerve.
-  const own = fract(dot(mouth, vec3(7.13, 3.71, 5.37))) as N, late = mouth.sub(finger).length().min(4).mul(0.05).add(own.mul(0.07)).add(lid.mul(0.06)) as N;
-  const stay = own.mul(own).mul(SPREAD).add(STAY) as N, now = shut(tap.x.sub(late), stay), before = shut(tap.x.add(tap.z).sub(late), stay);
+  const own = fract(dot(mouth, vec3(7.13, 3.71, 5.37)) as N) as N, late = mouth.sub(finger).length().min(4).mul(0.05).add(own.mul(0.07)).add(lid.mul(0.06)) as N;
+  return { d, lid, bore, deep, own, late, stay: own.mul(own).mul(SPREAD).add(STAY) as N };
+}
+
+/** Where a point of a crown is. `tap`: seconds since the last touch, and since the one before it at that moment (in z). */
+export function denPoint(p: N, u: N, mouth: N, tap: N, finger: N): N {
+  const { d, lid, bore, deep, late, stay } = nest(u, mouth, finger), now = shut(tap.x.sub(late), stay), before = shut(tap.x.add(tap.z).sub(late), stay);
   const slid = max(now.slid, before.slid).toVar() as N, closed = max(now.closed, before.closed).toVar() as N;
   const v = p.sub(mouth).toVar() as N, h = dot(v, d).toVar() as N, out = v.sub(d.mul(h)).toVar() as N, wide = max(out.length(), 1e-5).toVar() as N;
   // Closed, the radioles lie side by side in the bore; a lid fits the door.
@@ -60,4 +66,25 @@ export function denPoint(p: N, u: N, mouth: N, tap: N, finger: N): N {
   // Below the door the bundle crowds together: a tube winds, and nothing may look out of its side.
   const inside = select(low.lessThan(0), exp(abs(low).div(room).negate()).sub(1).mul(room), low) as N;
   return mouth.add(d.mul(mix(low, inside, smoothstep(0, 0.12, slid)))).add(out.div(wide).mul(w)) as N;
+}
+
+/**
+ * Where a point of an anemone is. It has no tube: touched, the muscles along the column pull the disc
+ * down, the tentacles empty and bend in over the mouth, and the ring muscle draws the top of the column
+ * shut around them. It opens again in its own time, the column first, the tentacles last to fill.
+ * `mouth` is the middle of the disc; what is below it moves the less the nearer the foot.
+ */
+export function polypPoint(p: N, u: N, mouth: N, tap: N, finger: N): N {
+  // A polyp sinks by less than its own breadth: `deep` is written eight times over, to stay within the code.
+  const { d, bore, deep: eight, own, late, stay } = nest(u, mouth, finger), deep = eight.div(8) as N;
+  const at = (t: N): N => smoothstep(0, own.mul(0.35).add(0.45), t).mul(float(1).sub(smoothstep(stay, stay.add(own.mul(3)).add(5), t))) as N;
+  // A light touch far off only makes it flinch.
+  const much = float(1).sub(smoothstep(0.6, 3.5, mouth.sub(finger).length()).mul(0.45)) as N;
+  const closed = max(at(tap.x.sub(late.mul(3))), at(tap.x.add(tap.z).sub(late.mul(3)))).mul(much).toVar() as N;
+  const v = p.sub(mouth).toVar() as N, h = dot(v, d).toVar() as N, out = v.sub(d.mul(h)).toVar() as N, wide = max(out.length(), 1e-5).toVar() as N;
+  const share = closed.mul(smoothstep(deep.mul(-3), 0, h)).toVar() as N;
+  const w = mix(wide, wide.div(wide.div(bore).add(1)), share) as N;
+  // Emptied, a tentacle is less than half as long.
+  const low = mix(h, max(h, 0).mul(0.42).add(min(h, 0)), closed).sub(share.mul(deep)) as N;
+  return mouth.add(d.mul(low)).add(out.div(wide).mul(w)) as N;
 }

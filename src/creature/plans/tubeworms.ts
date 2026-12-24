@@ -252,6 +252,6 @@ export function serpulid(genome: Genome, pk: number): Plan {
   housed(parts);
   return {
     kind: 'spiral', mode: 'rooted', body: new Body(parts, { origin: V(0, 2.4, 0), dir: V(0, -1, 0), length: 2.6 }), zones: BARE, zoneAt: bare, rings: [], frills: [], budget: 200, room: false,
-    motion: { den: true }, family: `serpulid ${form}`, oddity: form, tissue: { ...made, dye: dyed(DYES[form], U(1), [U(2), U(3)], 0.2) },
+    motion: { den: 'tube' }, family: `serpulid ${form}`, oddity: form, tissue: { ...made, dye: dyed(DYES[form], U(1), [U(2), U(3)], 0.2) },
   };
 }
