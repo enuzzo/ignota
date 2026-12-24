@@ -79,6 +79,8 @@ export interface Creature {
   timings: Record<string, number>;
   /** Coat elements at full quality, carpet included once grown. */
   readonly instances: number;
+  /** On land: what stands between an animal and the lens at `eye` (world) makes way. */
+  parting?(eye: Vector3): void;
   /** Shows a share (0..1) of the scattered coat, keeping the fitted organs. */
   setDensity(share: number): void;
   dispose(): void;

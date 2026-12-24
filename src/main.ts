@@ -63,8 +63,6 @@ const stand = new Vector2();
 let lift = 0;
 /** Height of the ground under a land subject, from the middle of the subject; null in the water. */
 let soil: number | null = null;
-/** The side a place on land is meant to be seen from (azimuth). */
-let front = 0;
 const anchor = new Vector2();
 const tapCrop = new Vector2();
 const tapOffset = new Vector2();
@@ -261,7 +259,6 @@ function stageHabitat(genome: Genome) {
   controls.maxPolarAngle = Math.PI / 2 - 0.08;
   // A garden may ask for its own camera height (the desert maw is shot from the ground).
   const view = garden?.view ?? colony?.view ?? LAND_VIEW;
-  front = Math.atan2(view.x, view.z);
   camera.position.copy(controls.target).add(view);
   // Each land subject is framed afresh: a zoom the last one's nearest distance clamped (a small desert
   // plant) must not push the next one back until its ground ends in a disc.
@@ -496,11 +493,6 @@ function step(frameDt: number) {
   controls.autoRotateSpeed = reducedMotion.matches || manualFocus ? 0 : orbit.speed * calm * calm;
   controls.rotateSpeed = .6 * calm;
   controls.zoomSpeed = .42 * Math.max(.19, Math.min(1, zoom * 2.4));
-  if (creature && land.active && WALKS.has(creature.family ?? '')) {
-    // What closes the scene behind it stands between it and the lens from the far side: the camera climbs to look over.
-    const away = Math.abs(MathUtils.euclideanModulo(controls.getAzimuthalAngle() - front + Math.PI, 2 * Math.PI) - Math.PI);
-    controls.maxPolarAngle = MathUtils.lerp(Math.PI / 2 - .08, 1.03, MathUtils.smoothstep(away, 75 * Math.PI / 180, 110 * Math.PI / 180));
-  }
   controls.update(dt);
   if (creature && behaviour) {
     creature.work(4);
@@ -538,6 +530,7 @@ function step(frameDt: number) {
       camera.position.add(corner);
       if (creature.landmarks?.[0]) holdCard(corner.copy(creature.landmarks[0]).applyQuaternion(creature.group.quaternion).add(creature.group.position), camera.position, live.wide * .5);
     }
+    if (land.active) creature.parting?.(camera.position);
     const distance = camera.position.distanceTo(controls.target);
     zoom = (distance - lens.focal / 10) / (framingDistance(frameReach) - lens.focal / 10);
     surface.close.value = Math.min(1, Math.max(0, (.54 - zoom) / .32));

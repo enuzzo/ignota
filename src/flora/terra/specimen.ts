@@ -14,6 +14,7 @@ import { slime } from '../../render/shelter';
 import { flora } from '../materials';
 import { covered, layGround, treadOn } from './footing';
 import type { Gauge } from './gauge';
+import { clearLane, downOf, makeWay } from './lane';
 import { boneRows, living, livingMaterial } from './living';
 import { dress, lightOf, PLACES, type PlaceName } from './places';
 import { scatterLitter } from './props';
@@ -112,22 +113,24 @@ export function buildSpecimen(genome: Genome, family: LandFamily, builder: Build
   const space = new Group();
   space.add(mesh);
   // The things round an animal: a mesh of their own, that never moves.
-  let set: Mesh | null = null, laid: Laid | undefined;
+  let set: Mesh | null = null, laid: Laid | undefined, ridden = 0;
+  clearLane();
   if (species.animate) {
     const w = new Weave();
     w.room(48000);
-    const tufts = furnish(w, seed, species.place, rest.outline, species.way, view!, species.meal);
+    const grown = furnish(w, seed, species.place, rest.outline, species.way, view!, species.meal);
+    ridden = grown.ridden;
     set = new Mesh(w.dress(seed.u('e.dew'), (place.dew ?? 0) * 0.8, span / 1.2).geometry(true), livingMaterial('set'));
     set.castShadow = set.receiveShadow = true;
     space.add(set);
-    laid = { tufts, covered };
+    laid = { tufts: grown.tufts, covered };
   }
   flora.groundReach.value = 7;
   const carpet = buildCarpet((i, slot = 0) => unitAt(seed.key, i, slot), options, species.roots ?? [], laid);
   for (const part of carpet.parts) space.add(part.mesh);
   if (carpet.soil) space.add(carpet.soil);
   for (const o of [set, carpet.soil, ...carpet.parts.map((p) => p.mesh)]) if (o) o.name = 'bedding';
-  const counts = carpet.parts.map((p) => p.mesh.count);
+  const counts = carpet.parts.map((p) => p.mesh.count), riders = carpet.parts.find((p) => p.mesh.userData.rides)?.mesh, lens = new Vector3();
 
   const points = rest.outline.map((p) => new Vector3(p.x, Math.max(0, p.y), p.z));
   points.push(new Vector3());
@@ -175,6 +178,10 @@ export function buildSpecimen(genome: Genome, family: LandFamily, builder: Build
       }
       last = t;
     },
+    parting: species.subject && ((eye) => {
+      makeWay(species.subject!, space.worldToLocal(lens.copy(eye)), species.subject!.wide * (family === 'walker' ? 0.35 : 0.2));
+      if (riders) riders.userData.sunk = downOf(ridden);
+    }),
     setDensity(share) {
       // Fewer shoots, stones and grit on lower tiers; the specimen stays whole, and what lies round it has fewer facets.
       if (set) {

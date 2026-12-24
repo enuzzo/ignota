@@ -1,7 +1,7 @@
 import { Color, DoubleSide, MeshBasicNodeMaterial } from 'three/webgpu';
 import {
   abs, attribute, cos, max, exp, float, hash, instanceIndex, length, mix, modelWorldMatrix, modelWorldMatrixInverse, mx_fractal_noise_float, mx_noise_float, mx_worley_noise_float,
-  mx_noise_vec3, normalGeometry, normalLocal, vertexStage, normalize, positionGeometry, positionLocal, sin, transformNormalToView, positionWorld, saturate, smoothstep, uniform, uv, vec3, vec4,
+  mx_noise_vec3, normalGeometry, normalLocal, vertexStage, normalize, positionGeometry, positionLocal, sin, transformNormalToView, positionWorld, saturate, smoothstep, uniform, userData, uv, vec3, vec4,
 } from 'three/tsl';
 import { FleshMaterial } from '../creature/flesh';
 import { flora } from '../flora/materials';
@@ -141,7 +141,7 @@ function shootMaterial(): FleshMaterial {
   const moss = zoned(flora.moss as N, dither, true, zone), moss2 = zoned(flora.moss2 as N, dither, true, zone);
   // Pressed by what walks on it, a shoot goes down and splays its own way; it gets up slowly.
   const down = pressed((modelWorldMatrix as N).mul((vec4 as N)(positionLocal, 1)).xyz).mul(h).mul(flora.mat), way = shootTone(3.1).mul(6.283);
-  m.positionNode = (positionLocal as N).add((vec3 as N)(cos(way).mul(down).mul(0.55), down.mul(-0.62), sin(way).mul(down).mul(0.55)));
+  m.positionNode = (positionLocal as N).add((vec3 as N)(cos(way).mul(down).mul(0.55), down.mul(-0.62).sub(userData('sunk', 'float') as N), sin(way).mul(down).mul(0.55)));
   const body = mix(moss, moss2, dry.mul(0.6)).mul(shootTone(1.9).mul(0.35).add(0.7));
   // Tips paler and a touch yellower than the body, as new growth is.
   const tip = mix(moss.mul(1.3), moss2.mul(1.15), dry.mul(0.4)).add(vec3(0.008, 0.01, 0.002));

@@ -5,6 +5,7 @@ import { sway } from '../../motion/sway';
 import { farWorld } from '../../render/distance';
 import { planted, slime, treadShade, trodden } from '../../render/shelter';
 import type { N } from '../../tsl';
+import { down } from './lane';
 import { tissueTexture } from './tissue';
 
 // The whole graph is untyped (see tsl.ts): one cast here instead of one per node.
@@ -62,6 +63,16 @@ function build(kind: Kind): FleshMaterial {
   })();
 
   const spore = select(bone.lessThan(-1.5), float(1), float(0));
+  /** What lies round an animal has no second pose, no swell and no spores: a breeze, and it makes way for the lens. */
+  const laid = Fn(() => {
+    const w = living.wind as N, p = g.toVar();
+    const gust = sin(time.mul(w.w).add(g.x.mul(0.7)).add(g.z.mul(0.5))).mul(0.6).add(sin(time.mul(w.w.mul(2.3)).add(phase)).mul(0.28)).add(0.25);
+    const push = gust.mul(w.z).mul(loose);
+    p.addAssign(vec3(w.x.mul(push), push.mul(push).mul(-0.35).div(max(loose, 1e-4)).mul(0.3).sub(down(beat.y)), w.y.mul(push)));
+    p.addAssign(vec3(0, 0, 1).mul(sin(time.mul(1.31).add(phase.mul(1.7))).mul(loose).mul(0.12)));
+    vNormal.assign(n0);
+    return p;
+  });
   const placed = Fn(() => {
     // Plants: between the poses, along the breeze, with the swells of the foot.
     const k = drawn.toVar();
@@ -96,7 +107,7 @@ function build(kind: Kind): FleshMaterial {
     return p;
   });
   const vNormal: N = varying(vec3(0, 1, 0), 'vTerraNormal');
-  m.positionNode = placed();
+  m.positionNode = set ? laid() : placed();
 
   const T = varying(tissue, 'vTerraTissue'), I = varying(ink, 'vTerraInk'), M = varying(matter, 'vTerraMatter');
   const rest = varying(g, 'vTerraRest');
