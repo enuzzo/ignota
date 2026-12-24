@@ -141,7 +141,7 @@ parapodia with a travelling wave of about half a body length (L11, MOTION-MATH.m
 | Fin ray peak angle (robot, fish range) | 20 to 30 degrees | L9 (robot), MOTION-MATH.md |
 | Cuttlefish fin frequency | 1 to 4 Hz slow swimming (estimate; L13 has EMG only) | estimate |
 | Flatworm margin | 1 to 2 waves, 1 to 3 Hz | estimate (MOTION-MATH.md) |
-| Sea angel (Clione) wings | figure-of-eight, about 1 to 3 Hz | L19, unverified |
+| Sea angel (Clione) wings | figure-of-eight, about 1 to 3 Hz | L19; sources opened in [soft-bodies.md](soft-bodies.md) |
 
 Pedal waves of crawling slugs (bands travelling along the sole) are in MOTION-MATH.md section
 5; we have no crawler on stage since the nudibranch plan was dropped (DECISIONS.md, 2026-12-11).

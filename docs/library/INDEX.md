@@ -20,7 +20,7 @@ number from it lands in code.
 | [incidental-life.md](incidental-life.md) | Surface wear, attached grains, gusts and occasional visitors (proposal) | flora/materials.ts, creature/micro.ts, main.ts |
 | [micro-motion.md](micro-motion.md) | SEM valve and low Reynolds number motion for live preparations | micro/sem.ts, micro/valve.ts |
 | [jellyfish-swimming.md](jellyfish-swimming.md) | Bell pulsation, rowing vs jetting, vortex rings, tentacle drag | motion (Fable fauna session) |
-| [soft-bodies.md](soft-bodies.md) | How polyps and tube worms withdraw, how chained bells beat, anatomy of the moon jelly | motion/den.ts, motion/organ.ts, colonies.ts, medusae.ts |
+| [soft-bodies.md](soft-bodies.md) | How polyps and tube worms withdraw, how chained bells beat, anatomy of the moon jelly, wings and organs of the sea angel | motion/den.ts, motion/organ.ts, motion/wings.ts, colonies.ts, medusae.ts, angels.ts |
 | [marine-locomotion.md](marine-locomotion.md) | Body waves (anguilliform to thunniform), ribbon fins, flatworm margins, ctenophore comb rows, secondary motion | motion, plans.ts, frill.ts |
 | [fish-behaviour.md](fish-behaviour.md) | Contact between bodies, night, cleaning, air breathing, territories, about-turns, the fountain | aquarium/nature (stream, manners, rites, bodies) |
 | [fish-close-up.md](fish-close-up.md) | Eye, lips, gill cover, structural colour, scales and fins of a fish that fills the picture | aquarium/cast.ts, aquarium/pelt.ts |
