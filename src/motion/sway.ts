@@ -4,6 +4,7 @@ import { fieldNode } from './field';
 import type { N } from '../tsl';
 import { armPoint, type ArmsSpec } from './arms';
 import { bellPoint, type BellSpec } from './bell';
+import { denPoint } from './den';
 import { fanMotion } from './veil';
 
 /**
@@ -34,7 +35,7 @@ export const sway = {
   response: uniform(new Vector4(0, 0, 0, 0)),
   /** Water moving past the body, creature space, world units per second. */
   flow: uniform(new Vector3()),
-  /** Last touch: point in creature space, and (age in seconds, strength). */
+  /** Last touch: point in creature space, and (age in seconds, strength, age of the touch before at that moment). */
   tapPoint: uniform(new Vector3(0, 99, 0)),
   tap: uniform(new Vector4(99, 0, 0, 0)),
   /** How loose the coat is (0 stiff, 1 limp), and the body length. */
@@ -103,6 +104,8 @@ export interface MotionSpec {
   bell?: BellSpec;
   /** Tentacles that draw in at a touch: share of their length. */
   fold?: number;
+  /** Crowns that shoot into their tubes at a touch. */
+  den?: boolean;
   /** Arms that row in turns, of an animal that drifts. */
   arms?: ArmsSpec;
   /** Coil breathing: axis, a point on it, amplitude rad at the far end, period s. */
@@ -124,7 +127,7 @@ export function setMotion(spec: MotionSpec = {}) {
   sway.feed.value.set(s?.feed ?? 30, s?.feed ? s.depth : 0, 0, 0);
   sway.bell.value = spec.bell ? 1 : 0;
   sway.fold.value = spec.fold ?? 0;
-  sway.armsAxis.value.w = spec.arms ? 1 : 0;
+  sway.armsAxis.value.w = spec.arms ? 1 : spec.den ? -1 : 0;
   const c = spec.coil;
   sway.coil.value.set(c?.axis[0] ?? 0, c?.axis[1] ?? 1, c?.axis[2] ?? 0, c?.amp ?? 0);
   sway.coilAt.value.set(c?.at[0] ?? 0, c?.at[1] ?? 0, c?.at[2] ?? 0, (Math.PI * 2) / (c?.period ?? 10));
@@ -212,6 +215,10 @@ export const bodyPoint = Fn(([rest, u, centre, free]: N[]) => {
   }).ElseIf(sway.armsAxis.w.greaterThan(0.5), () => {
     moved.assign(armPoint(rest, centre, u, { axis: sway.armsAxis, heart: sway.armsHeart, beat: sway.armsBeat, rest: sway.armsRest })
       .add(fieldNode(rest, sway.time).mul(sway.fieldAmp).mul(free)));
+  }).ElseIf(sway.armsAxis.w.lessThan(-0.5), () => {
+    const drift = fieldNode(rest, sway.time).mul(sway.fieldAmp).mul(free);
+    // The drift goes in with the crown: folded, it has no room to sway.
+    moved.assign(select(u.lessThan(-0.5), denPoint(rest.add(drift), u, centre, sway.tap, sway.tapPoint), rest.add(drift)));
   }).Else(() => {
     // Coil breathing: the coil winds and unwinds about its axis, more towards its far end, like
     // a spring that tightens (a logarithmic spiral whose turn grows with arc length).

@@ -1,4 +1,5 @@
 import { CatmullRomCurve3, Vector3 } from 'three/webgpu';
+import { denCode, type Den } from '../../motion/den';
 import { round, skinPart, sweep, type SkinSpec, type Sweep } from '../anatomy';
 import { basis, newSample, type Paint, type Part, type SurfaceSample } from '../parts';
 import { oklch, type Palette } from '../palette';
@@ -235,7 +236,7 @@ export function placed(parts: Part[], o: { p: Vector3; x: Vector3; y: Vector3; z
   const { p: c, x: X, y: Y, z: Z, s: k } = o, w = [0, 0, 0];
   const turn = (x: number, y: number, z: number, m: number) => { w[0] = (X.x * x + Y.x * y + Z.x * z) * m; w[1] = (X.y * x + Y.y * y + Z.y * z) * m; w[2] = (X.z * x + Y.z * y + Z.z * z) * m; };
   for (const part of parts) {
-    const { at, site, sample, sd, paint, furl, bound: b } = part, size = (s: SurfaceSample) => { turn(s.cx, s.cy, s.cz, k); s.cx = w[0] + c.x; s.cy = w[1] + c.y; s.cz = w[2] + c.z; s.r *= k; };
+    const { at, site, sample, sd, paint, furl, den, bound: b } = part, size = (s: SurfaceSample) => { turn(s.cx, s.cy, s.cz, k); s.cx = w[0] + c.x; s.cy = w[1] + c.y; s.cz = w[2] + c.z; s.r *= k; };
     if (at) part.at = (u, a, out) => { at(u, a, out); turn(out[0], out[1], out[2], k); out[0] = w[0] + c.x; out[1] = w[1] + c.y; out[2] = w[2] + c.z; };
     if (site) part.site = (u, a, s) => { site(u, a, s); size(s); };
     part.sample = (u, a, s) => {
@@ -248,6 +249,7 @@ export function placed(parts: Part[], o: { p: Vector3; x: Vector3; y: Vector3; z
     };
     part.sd = (x, y, z) => { const dx = x - c.x, dy = y - c.y, dz = z - c.z; return k * sd((dx * X.x + dy * X.y + dz * X.z) / k, (dx * Y.x + dy * Y.y + dz * Y.z) / k, (dx * Z.x + dy * Z.y + dz * Z.z) / k); };
     if (paint) part.paint = (u, a, s, p) => { paint(u, a, s, p); if (p.fx || p.fy || p.fz) { turn(p.fx, p.fy, p.fz, k); p.fx = w[0]; p.fy = w[1]; p.fz = w[2]; } };
+    if (den) { const moved = new Map<Den, Den>(); part.den = (u) => { const d = den(u); let m = moved.get(d); if (!m) { turn(d.at.x, d.at.y, d.at.z, k); m = { ...d, at: new Vector3(w[0] + c.x, w[1] + c.y, w[2] + c.z), dir: new Vector3(), bore: d.bore * k, deep: d.deep * k }; turn(d.dir.x, d.dir.y, d.dir.z, 1); m.dir.fromArray(w); moved.set(d, m); } return m; }; }
     if (furl) part.furl = (u, a, o) => { furl(u, a, o); for (const [i, m] of [[0, k], [4, k], [9, 1]]) { turn(o[i], o[i + 1], o[i + 2], m); o[i] = w[0]; o[i + 1] = w[1]; o[i + 2] = w[2]; } o[0] += c.x; o[1] += c.y; o[2] += c.z; };
     turn(b.x, b.y, b.z, k); part.bound = { x: w[0] + c.x, y: w[1] + c.y, z: w[2] + c.z, r: b.r * k };
   }
@@ -316,6 +318,23 @@ export function loose(parts: Part[], heart: Vector3, from: number, reach: number
     const free = (s: SurfaceSample) => most * clamp01((Math.hypot(s.cx - heart.x, s.cy - heart.y, s.cz - heart.z) - from) / reach) ** 0.8, site = part.site!, sample = part.sample;
     part.site = (u, a, s) => { site(u, a, s); s.f = free(s); };
     part.sample = (u, a, s) => { sample(u, a, s); s.f = free(s); return s; };
+  }
+}
+
+/** What shoots into a tube at a touch: `den` is one tube for all of it, or the tube of each stem. */
+export function denned(parts: Part[], den: Den | Den[]): void {
+  const q = [0, 0, 0, 0, 0];
+  for (const part of parts) part.den = Array.isArray(den) ? (u) => { part.hold!(u, q); return den[q[4]]; } : () => den;
+}
+/** Every vertex of a crown knows the mouth of its tube and the way out of it. Last of all, once the animals stand in their places. */
+export function housed(parts: Part[]): void {
+  const codes = new Map<Den, number>();
+  for (const part of parts) {
+    const { den, site, sample } = part; if (!den) continue;
+    const tie = (u: number, s: SurfaceSample) => { const d = den(u); let c = codes.get(d); if (c === undefined) codes.set(d, (c = denCode(d))); s.cx = d.at.x; s.cy = d.at.y; s.cz = d.at.z; s.g = c; };
+    part.ownG = true;
+    part.site = (u, a, s) => { site!(u, a, s); tie(u, s); };
+    part.sample = (u, a, s) => { sample(u, a, s); tie(u, s); return s; };
   }
 }
 

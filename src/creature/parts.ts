@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry, Vector3 } from 'three/webgpu';
+import type { Den } from '../motion/den';
 
 /** Length of (x, y, z): Math.hypot is several times slower in V8, and this is a hot path. */
 export function hyp(x: number, y: number, z = 0): number {
@@ -81,6 +82,8 @@ export interface Part {
   site?(u: number, around: number, out: SurfaceSample): void;
   /** Threads and arms: the point the organ at u is attached at (x, y, z), and how far along it u is, world units. */
   hold?(u: number, out: number[]): void;
+  /** The tube the organ at u shoots into at a touch (motion/den.ts): one object for each tube. */
+  den?(u: number): Den;
   /** Of an animal with joints (motion/rig.ts, way 1): the two bones that carry the skin here, and the share of the second. */
   joint?(u: number, around: number, out: number[]): void;
   /** What this is, for the check of joints (tools/crust-check.mjs): the organ, its place in the row, its side. */
