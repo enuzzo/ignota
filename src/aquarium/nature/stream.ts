@@ -43,13 +43,14 @@ function member(seed: number, id: number, strain: Pick<ReturnType<typeof species
   const r = (j:number) => unitAt(seed + 524,id,j);
   const size = night ? {ember:.35,cardinal:.48,rummy:.57} : {ember:.271,cardinal:.361,rummy:.412};
   const length = (specimen?.size ?? size[kind]) * (.8 + .31*r(0));
+  const manner = mannerOf(specimen?.id ?? kind,!!night);
   group.rotation.order = 'YZX';
   group.scale.setScalar(length);
   group.visible = false;
   return {
     group, position:group.position, genome:strain.genome, specimen, kind, length, rank, swarm, id,
     build:shapeOf(strain.genome,kind,specimen), steered:false,
-    manner:mannerOf(specimen?.id ?? kind,!!night), zone:specimen?.zone ?? 'open',
+    manner, border:(manner.guard ?? 0)*length, zone:specimen?.zone ?? 'open',
     velocity:new Vector3(), desire:new Vector3(), pressure:new Vector3(), slip:new Vector3(),
     // The mind: see manners.ts.
     act:HOVER as Act, count:0, since:0, until:2.4*r(17), goal:new Vector3(), urge:0, heed:0, gaze:0, glance:3*r(18),
@@ -108,10 +109,11 @@ function touch(f:Member, other:Member, time:number) {
     f.slip.x+=x*impulse; f.slip.y+=y*impulse; f.slip.z+=z*impulse;
     other.slip.x-=x*impulse; other.slip.y-=y*impulse; other.slip.z-=z*impulse;
   }
-  if(d<.62*(f.length+other.length)) {
+  const both=f.length+other.length;
+  if(d<.66*both) {
     const rests=f.act===REST, idle=other.act===REST;
     const give=other.steered ? 1 : f.steered ? 0 : yields(f,other,rests,idle), take=f.steered ? 1 : other.steered ? 0 : 1-give;
-    const deep=contact(f,other,0,engaged ? .004 : .022);
+    const deep=d<.52*both ? contact(f,other,0,engaged ? .004 : .022) : 0;
     if(deep>0) {
       // Out of each other's way at once, and no further in.
       const {x:nx,y:ny,z:nz}=apart, n=nx*nx+ny*ny+nz*nz;
@@ -121,7 +123,9 @@ function touch(f:Member, other:Member, time:number) {
       other.slip.x-=nx*rate*take; other.slip.y-=ny*rate*take; other.slip.z-=nz*rate*take;
     }
     // A quarter of a second ahead there is still time to steer past.
-    const soon=engaged ? 0 : contact(f,other,.26,.05);
+    const a=f.velocity, b=other.velocity;
+    const nearing=x*(a.x-b.x)+y*(a.y-b.y)+z*(a.z-b.z)<0;
+    const soon=engaged || !nearing ? 0 : contact(f,other,.26,.05);
     if(soon>0) {
       const push=11*soon;
       f.pressure.x+=apart.x*push*give; f.pressure.y+=apart.y*push*give; f.pressure.z+=apart.z*push*give;
@@ -134,9 +138,9 @@ function touch(f:Member, other:Member, time:number) {
   if (other.act===FLEE) witness(other,f,x,z,d,time);
   if (f.steered || f.length>2.1*other.length) part(f,other,other.pressure,-x,-y,-z,d,time);
   else if (other.steered || other.length>2.1*f.length) part(other,f,f.pressure,x,y,z,d,time);
-  trespass(f,other,d);
-  trespass(other,f,d);
-  if (f.swarm===other.swarm) { relay(f,other,d,time); relay(other,f,d,time); }
+  if (d<f.border) trespass(f,other);
+  if (d<other.border) trespass(other,f);
+  if (f.tide!==other.tide && f.swarm===other.swarm) { relay(f,other,d,time); relay(other,f,d,time); }
   if (f.act===FEED) tell(f,other,d,time);
   if (other.act===FEED) tell(other,f,d,time);
   // Personal space is small and uneven. A chaser ignores its quarry's.

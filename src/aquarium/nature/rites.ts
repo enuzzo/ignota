@@ -98,8 +98,8 @@ function parade(f: Mind, o: Mind, time: number, seconds: number, front: Bed) {
   q.z = max(q.z, front(q.x, q.y) + room);
   if (q.z > 1.95 || abs(q.x) > 4.8 || front(q.x - room, q.y) + 0.2 > q.z || front(q.x + room, q.y) + 0.2 > q.z) return false;
   const u = (j: number) => unitAt(f.id + 5209, f.count, j);
-  // Broadside to whoever looks in.
-  const course = (cos(f.yaw) >= 0 ? 0 : PI) + (u(0) - 0.5) * 0.9, turn = u(1) < 0.55 ? PI : 0;
+  // Broadside to whoever looks in, but never square: the far one has to be seen past the near one.
+  const course = (cos(f.yaw) >= 0 ? 0 : PI) + (u(0) < 0.5 ? -1 : 1) * (0.28 + 0.4 * u(2)), turn = u(1) < 0.55 ? PI : 0;
   // Each starts from the side it is already on.
   const over = (f.position.x - q.x) * sin(course) + (f.position.z - q.z) * cos(course) >= 0 ? 1 : -1;
   for (const a of [f, o]) {
@@ -145,8 +145,8 @@ export function rite(f: Mind, s: Pod, all: Mind[], time: number, last: number, f
 }
 
 /** Somebody came over the border. Called for every pair near enough to care. */
-export function trespass(f: Mind, o: Mind, d: number) {
-  if (!f.manner.guard || d > f.manner.guard * f.length || o.length > 1.35 * f.length || o.act === FLEE || o.act === CHASE || o.act >= POSE) return;
+export function trespass(f: Mind, o: Mind) {
+  if (o.length > 1.35 * f.length || o.act === FLEE || o.act === CHASE || o.act >= POSE) return;
   // Its own kind is worth more anger than anybody else.
   if (o.swarm !== f.swarm && unitAt(f.id + 5407, o.id, floor(f.count / 3)) > 0.12) return;
   f.intruder = o.id;
@@ -263,7 +263,7 @@ export function perform(f: Mind, all: Mind[], wish: Vector3, time: number, dt: n
     wish.y = o.position.y + height - p.y;
     wish.z = o.position.z + h * along + c * out * f.side - p.z;
     // On the wrong side of its client: over the back, not through it.
-    if (((p.z - o.position.z) * c - (p.x - o.position.x) * h) * f.side < 0.6 * o.length * o.build.wide) wish.y += (o.build.deep + o.build.keel) * o.length + 0.3 * L;
+    if (((p.z - o.position.z) * c - (p.x - o.position.x) * h) * f.side < o.length * o.build.wide + 0.2 * L) wish.y += (o.build.deep + o.build.keel) * o.length + 0.3 * L;
     const d = wish.length() + 1e-4;
     f.gaze = Math.atan2(-(h * (way >= 0 ? 1 : -1) * cos(slant) - c * f.side * sin(slant)), c * (way >= 0 ? 1 : -1) * cos(slant) + h * f.side * sin(slant));
     if (d > 0.7 * L) {
@@ -280,7 +280,9 @@ export function perform(f: Mind, all: Mind[], wish: Vector3, time: number, dt: n
   const spin = 0.16 * (f.goal.x > 0 ? 1 : -1), course = f.course + spin * t;
   const gap = 0.5 * (L * f.build.wide + o.length * o.build.wide) + 0.1 * (L + o.length);
   f.gaze = course;
-  wish.set(f.goal.x + f.side * gap * sin(course) - p.x, f.goal.y + 0.05 * f.side * L - p.y, f.goal.z + f.side * gap * cos(course) - p.z);
+  // Half a length out of step along the glass, the near one a little lower.
+  const near = f.side * cos(course);
+  wish.set(f.goal.x + f.side * gap * sin(course) + 0.24 * L * near - p.x, f.goal.y - 0.09 * near * L - p.y, f.goal.z + f.side * gap * cos(course) - p.z);
   const d = wish.length() + 1e-4;
   if (d > 0.8 * L) wish.multiplyScalar((f.urge * L * min(1, d / L)) / d);
   else wish.multiplyScalar(1.6).clampLength(0, 0.45 * L);
