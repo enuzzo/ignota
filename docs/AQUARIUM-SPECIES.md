@@ -93,10 +93,11 @@ A lateral picture knows nothing of a face seen from in front, so the plate carri
 - `skull` (optional): `crown` and `throat` are the exponents of the cross section above and below the eye, lower is squarer; `gape` is the width of the mouth as a share of the head.
 - A sucker mouth lies under the head: no `mouth`, and the snout is closed and rounded (`bristle`, `oto`, `twig`).
 - `spur` (optional): how thick, in pixels, a stray point of the outline may be and still be taken off the lips.
+- `slit` (optional): how much of the key colour, from 0 to 1, marks the backdrop seen between open lips. `rim` (optional): how many pixels of the edge of the body are cleaned of the key.
 
 `src/aquarium/face.ts` builds the front of the head from them. The rings of the mesh do not start at a point: they start inside the mouth, turn over the two lips and widen until they are the first cross section of the trunk. After a change of these landmarks alone, run `tools/specimen.py` with `--muzzle`: it writes the outline of the lips again and leaves the pictures as they are.
 
-A flat picture has almost no pixels for what faces up, down or forward. On the head `cast.ts` therefore spreads the strip between the eye and the crown over the round of the forehead, leaves out the outermost pixels, which hold a trace of the backdrop, and writes into `organ.y` how far the picture is still stretched at each point. `pelt.ts` looks the skin up a little to either side there, so grain runs both ways again. It costs no texture fetch.
+A flat picture has almost no pixels for what faces up, down or forward. On the head `cast.ts` therefore spreads the strip between the eye and the crown over the round of the forehead, leaves out the outermost pixels, which hold a trace of the backdrop, and, where the picture is still stretched, takes the skin from a little to either side, so grain runs both ways again. All of it is baked into the coordinates of the mesh and costs a frame nothing.
 
 `pectoral.glass` in the landmarks (tint r, g, b and strength) marks a fin that is clear in life, as in the angelfish and the chromis. Its film quietens the scales behind it; rays, leading edge and margin stand on that and catch the lamp. Species without it compile to the same shader as before.
 

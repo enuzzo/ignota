@@ -30,7 +30,7 @@ function curve(at: number[], values: number[]) {
 
 // Cast a swimming body from its plate. The attributes read by the motion keep the
 // meaning they have in anatomy.ts. `skin` is the place on the plate. `organ` is, on the body, the way
-// aft of the gill cover and how far the plate is stretched there; in the eye, forward and up in radii.
+// aft of the gill cover; in the eye, forward and up in radii.
 // `aux` holds, on the body, how far a point follows the lower jaw and how deep in the mouth it lies.
 export function cast(plate: Plate, girth: number[], level: 'macro' | 'near' | 'mid' | 'far', supple = 1, thread = 1, height = 1) {
   const macro = level === 'macro', near = level === 'near', far = level === 'far', detail = macro || near;
@@ -104,7 +104,7 @@ export function cast(plate: Plate, girth: number[], level: 'macro' | 'near' | 'm
     const even = w > from ? w + 0.62 * step(plate.gill + 0.2, plate.gill * 0.8, u) * (from + ((1 - from) * (asin(w) - a)) / (PI / 2 - a) - w) : w;
     return [u, axis + sign * depth * even - h ** 5 * margin(u, h)];
   };
-  const rings = res(20, 13, 6, 3), length = res(130, 78, 32, 16), columns = res(60, 36, 20, 12);
+  const rings = res(20, 13, 6, 3), length = res(128, 74, 28, 14), columns = res(60, 36, 20, 12);
   const head = face(plate, lines, { top, bottom, breadth: (u) => section(u).breadth, round, skin: skinAt }, rings, res(7, 5, 2, 1));
   const pace = (s: number) => 0.42 * s + 0.58 * (0.5 - 0.5 * cos(PI * s));
   let start = 0;
@@ -125,17 +125,28 @@ export function cast(plate: Plate, girth: number[], level: 'macro' | 'near' | 'm
     const tip = step(0.765, stern, u) * h * h * 0.012;
     vertex(u - tip, y, z, h, u - gillEdge(h), 0, 0, 0, 0, 0, 0, place(u - tip, skinAt(u, h)[1]));
   }, false);
-  // How far the plate is stretched here: seen edge on, along the forehead and the belly, a flat picture has
-  // almost nothing to give. The skin breaks up what it does have (pelt.ts).
+  // Seen edge on, along forehead and throat, a flat picture gives one row of pixels to the whole breadth of
+  // the animal, and that reads as streaks. Where the plate is stretched so, the skin is taken from a little to
+  // either side, as it changes across the body: the marks stay and the grain runs both ways again.
   const span = (a: number, b: number) => [
     hypot(position[3 * a] - position[3 * b], position[3 * a + 1] - position[3 * b + 1], position[3 * a + 2] - position[3 * b + 2]),
     hypot((skin[2 * a] - skin[2 * b]) * sheet.width, (skin[2 * a + 1] - skin[2 * b + 1]) * sheet.height) / plate.unit,
   ];
-  for (let i = 0; i <= length; i++) for (let j = 0; j <= columns; j++) {
-    const at = (k: number) => i * (columns + 1) + ((k + columns) % columns);
-    const [a, b] = span(at(j), at(j - 1)), [c, d] = span(at(j), at(j + 1));
-    organ[3 * (i * (columns + 1) + j) + 1] = step(0.3, 0.8, 1 - (b + d) / max(1e-6, a + c));
-  }
+  const stir = (x: number, y: number, f: number, turn: number, seed: number) => {
+    const c = cos(turn) * f, d = sin(turn) * f, a = x * c - y * d, b = x * d + y * c;
+    return [sin(a + 1.7 * sin(1.31 * b + seed)), sin(b + 1.7 * sin(1.31 * a + seed))];
+  };
+  const stretched = Array.from({ length: (length + 1) * (columns + 1) }, (_, i) => {
+    const row = i - (i % (columns + 1)), j = i % (columns + 1);
+    const [a, b] = span(i, row + ((j + columns - 1) % columns)), [c, d] = span(i, row + ((j + 1) % columns));
+    return step(0.3, 0.8, 1 - (b + d) / max(1e-6, a + c));
+  });
+  stretched.forEach((amount, i) => {
+    const across = position[3 * i + 2], over = position[3 * i] - 0.7 * abs(position[3 * i + 1]);
+    const coarse = stir(across, over, 95, 0.7, 5), fine = stir(across, over, 330, 2.1, 9);
+    skin[2 * i] += amount * (0.0046 * coarse[0] + 0.0021 * fine[0]);
+    skin[2 * i + 1] += amount * (0.0014 * coarse[1] + 0.0006 * fine[1]);
+  });
 
   // The cornea stands proud of the cheek. Its rim is sunk into the orbit at every angle.
   const orbit = section(eyeX), eyeH = (eyeY - orbit.axis) / orbit.depth;

@@ -228,8 +228,9 @@ for name in ids:
         lips, _ = muzzle(alpha, spec, unit)
         snout = Image.new('L', (W, H)); ImageDraw.Draw(snout).polygon([tuple(q) for q in [*lips['upper'][::-1], *lips['lower']]], fill=255)
         snout = np.asarray(snout) > 0
-        void |= snout & nd.binary_dilation(alpha < .94, iterations=2)
-        inside |= snout
+        k = {'red': 0, 'green': 1, 'blue': 2}[spec['key']]
+        gap = nd.binary_dilation(raw[..., k] > np.delete(raw, k, 2).max(-1) + spec.get('slit', .3), iterations=2)
+        void |= snout & gap; inside |= snout
     alpha = np.where(inside, np.maximum(alpha, .999), alpha)
     colour = np.where(inside[..., None], np.where(alpha[..., None] > .97, colour, raw), colour)
     # Opaque flesh carries no backdrop: keep the hues that the key estimate removes.
@@ -241,6 +242,7 @@ for name in ids:
     level = np.maximum(colour[..., others[0]], colour[..., others[1]]) * (1.25 if k == 2 else 1.02)
     colour[..., k] = np.where((core | own) & (k != 2), colour[..., k], np.minimum(colour[..., k], level))
     sure = nd.binary_erosion(alpha > .96) | (alpha > .3) & ~nd.binary_dilation(inside, iterations=2)
+    if 'mouth' in spec: sure |= snout & (alpha > .3)
     sure &= ~(void & inside)
     skin = bleed(colour, sure)
     if 'mute' in spec:

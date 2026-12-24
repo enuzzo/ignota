@@ -1,6 +1,6 @@
 import type { MeshBasicNodeMaterial } from 'three/webgpu';
 import {
-  Fn, If, abs, attribute, cameraPosition, cameraWorldMatrix, cos, cross, dFdx, dFdy, dot, float, floor, fract, fwidth, inverseSqrt, mix, mod,
+  Fn, abs, attribute, cameraPosition, cameraWorldMatrix, cos, cross, dFdx, dFdy, dot, float, floor, fract, fwidth, inverseSqrt, mix, mod,
   modelWorldMatrix, normalView, positionGeometry, positionView, positionWorld, reflect, sin, smoothstep, varying, vec2, vec3, vec4,
 } from 'three/tsl';
 import type { N } from '../tsl';
@@ -70,21 +70,8 @@ export function pelt(material: MeshBasicNodeMaterial, id: string, plate: Plate, 
   const rolled = vec2(seen.x.mul(float(1).sub(smoothstep(0, 0.36, seen.x).mul(smoothstep(0.78, 0.4, seen.x)).mul(0.1))), seen.y);
   const orb = rolled.sub(organ.xy).mul(vec2((eyeR * plate.unit) / 1536, (-eyeR * plate.unit) / 1024)).mul(eye);
 
-  // Seen edge on, a flat picture gives one row of pixels to the whole breadth of a forehead or a throat, and
-  // that reads as streaks. There the skin is looked up a little to either side, as it changes across the
-  // animal: what the plate knows of the marks stays, and its grain runs both ways again.
-  const stretch = organ.y.mul(body), grain: N = vec2(p.z, p.x.sub(p.y.mul(p.y.sign()).mul(0.7)));
-  const stir = (f: number, a: number, b: number): N => {
-    const c = Math.cos(a) * f, d = Math.sin(a) * f, g = vec2(grain.x.mul(c).sub(grain.y.mul(d)), grain.x.mul(d).add(grain.y.mul(c))).add(traits.xy.mul(b));
-    return sin(g.add(sin(g.yx.mul(1.31).add(b)).mul(1.7)));
-  };
-  const loose: N = Fn(() => {
-    const by = vec2(0).toVar();
-    If(stretch.greaterThan(0.01), () => { by.assign(stir(95, 0.7, 5).mul(0.0036).add(stir(330, 2.1, 9).mul(0.0011)).mul(stretch).mul(vec2(1, 0.4))); });
-    return by;
-  })();
-  const uv = flat.add(shift).add(loose).add(orb);
-  const surface: N = relief.sample(uv).bias(stretch.mul(0.7));
+  const uv = flat.add(shift).add(orb);
+  const surface: N = relief.sample(uv);
   // Side on, an open pectoral lies over a flank of its own colour. Its membrane must dim what
   // is behind it, or the fin vanishes.
   const paddle = region(5);
@@ -143,7 +130,7 @@ export function pelt(material: MeshBasicNodeMaterial, id: string, plate: Plate, 
     const view: N = toEye.transformDirection((cameraWorldMatrix as N).inverse());
     const depth = float(1).sub(organ.xy.dot(organ.xy)).max(0).mul(eyeR * plate.unit * 0.24);
     const tilt = vec2(dot(view, T.mul(size)).div(1536), dot(view, B.mul(size)).div(1024)).mul(depth).mul(eye);
-    const albedo: N = pigment.sample(uv.sub(tilt)).bias(stretch.mul(0.7)).rgb.toVar();
+    const albedo: N = pigment.sample(uv.sub(tilt)).rgb.toVar();
     if (hybrid) {
       // Silver keeps its faint cast. Turned with the rest, a warm belly would go green.
       const top = albedo.r.max(albedo.g).max(albedo.b), low = albedo.r.min(albedo.g).min(albedo.b);
