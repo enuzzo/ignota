@@ -5,7 +5,7 @@
  */
 interface Box { left: number; top: number; right: number; bottom: number }
 
-const FURNITURE = '#tag, #new, .door, #corner .round, #strip, .version';
+const FURNITURE = '#tag, #new, #from, .door, #corner .round, #strip, .version';
 /** A new list at every measure: who caches a place compares it. */
 export const room = {
   boxes: [] as Box[],

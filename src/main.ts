@@ -1,4 +1,4 @@
-import { berth, saveTank, tankURL, visit, type Place } from './aquarium/catalog';
+import { berth, comeBack, left, saveTank, tankURL, visit, type Place } from './aquarium/catalog';
 import { built, draw, follow, prepared, reveal } from './ui/genesis';
 import { specimenLabel } from './genome/names';
 import { microscope } from './micro/scope';
@@ -775,7 +775,11 @@ export async function start() {
       water = id in waters ? id as keyof typeof waters : '';
       light();
     },
+    home: left(),
+    back: () => comeBack(left()!),
     stock: () => {
+      const home = left();
+      if (home) return comeBack(home, current);
       const url = tankURL(current);
       saveTank(url);
       travel(url);
@@ -892,6 +896,7 @@ function teach() {
   };
   acts.turn = () => glide(3.4, (share, before) => turnBy((share - before) * Math.PI * 2, 0));
   acts.near = () => { const from = zoom; glide(2.2, (share) => { zoom = from * (.3 / from) ** share; placeCamera(); }); };
+  acts.carry = () => { const x = carried.x, y = carried.y; glide(3, (share) => { carried.x = x + .2 * Math.sin(share * Math.PI * 2); carried.y = y + .05 * Math.sin(share * Math.PI * 4); placeCamera(); }); };
   acts.touch = () => {
     if (!creature) return;
     const { x, y } = onScreen(creature.landmarks?.[0] ?? new Vector3());

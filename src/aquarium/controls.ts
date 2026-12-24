@@ -7,7 +7,7 @@ import { italian as it, photo, tankItem, tr } from '../ui/worlds';
 import './controls.css';
 import { label } from '../genome/genome';
 import type { Pacer, Tier } from '../render/pacer';
-import { placeOf, saveTank, specimenURL, tankName, visit, type Place } from './catalog';
+import { leave, placeOf, saveTank, tankName, visit, type Place } from './catalog';
 import { library } from './atlas';
 import { fishNames, type Plate } from './plates';
 import { shelf } from './shelf';
@@ -50,7 +50,7 @@ export function controls(
   turn();
   // The doors, the drawer, the wall: another tank is a journey, the open one is seen whole again, a family draws a creature.
   const around = strip(({ id, tank }) => {
-    if (!tank) travel(specimenURL(draw('all', id)));
+    if (!tank) leave(url, draw('all', id));
     else if (id === here?.id) switchTo('front');
     else visit(url, tank.scape as Place, tank.alien);
   }, () => {
@@ -59,9 +59,21 @@ export function controls(
     tune(false);
   });
   around.place(here?.id ?? '');
+  const news = document.createElement('p');
+  news.id = 'coming';
+  news.className = 'chrome';
+  news.setAttribute('role', 'status');
   const animals = shelf({
     ...stocking,
     close: () => open(false),
+    coming(names) {
+      stocking.coming(names);
+      if (!names.length) return news.remove();
+      const [first, ...others] = names;
+      news.innerHTML = '<em></em><span>' + (others.length ? '+' + others.length + ' ' : '') + tr('on the way', 'in arrivo') + '</span>';
+      news.querySelector('em')!.textContent = first;
+      if (!news.isConnected) document.body.append(news);
+    },
     write(next) {
       toggle(false);
       stocking.write(next);
@@ -247,6 +259,15 @@ export function controls(
   pinch.className = 'chrome act';
   pinch.title = tr('Feed (Space)', 'Dai da mangiare (Spazio)');
   pinch.innerHTML += '<span>' + tr('Food', 'Cibo') + '</span>';
+  // Who lives here is the visitor's to decide, and that has to be seen without opening anything.
+  const choose = action('stock', tr('Choose the animals', 'Scegli gli animali'), () => {
+    if (!choose.matches(':focus-visible')) choose.blur();
+    open(true);
+  }, document.body);
+  choose.id = 'choose';
+  choose.className = 'chrome act';
+  choose.innerHTML += '<span>' + tr('Animals', 'Animali') + '</span>';
+  new ResizeObserver(() => document.body.style.setProperty('--food', pinch.offsetWidth + 'px')).observe(pinch);
   const tag = document.createElement('div');
   document.body.append(tag);
   const caption = action(
@@ -256,7 +277,7 @@ export function controls(
       if (view.pilot.active) return view.surface();
       if (!view.tracking) return browse();
       if (typeof view.tracking?.kind === 'string') return enter();
-      travel(specimenURL(view.tracking?.genome));
+      leave(url, view.tracking.genome);
     },
     tag
   );

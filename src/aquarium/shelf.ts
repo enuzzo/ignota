@@ -39,8 +39,10 @@ export function shelf(options: {
   read: () => Population;
   /** Puts these animals in the tank and remembers them. */
   write: (next: Population) => void;
-  /** A finger is on this animal: it may be wanted in a moment. */
-  ready: (id: string) => void;
+  /** A finger is on this animal: it may be wanted in a moment. Resolves when it can swim in. */
+  ready: (id: string) => Promise<void>;
+  /** Says who is still being made. */
+  coming: (names: string[]) => void;
   /** The tank's own community. */
   own: () => Population;
   /** One more animal nobody has seen before, already waiting to be let in. */
@@ -179,6 +181,23 @@ export function shelf(options: {
   summon.innerHTML = '<i>' + glyph(icons.plus) + '</i><em>Ignota sp. nov.</em>';
   unknown.append(summon);
 
+  /** Those wanted in the water whose body is still being made. A new kind takes a few seconds, and the visitor is told. */
+  const awaited = new Map<string, string>();
+  function expect(card: Card, item: HTMLElement) {
+    if (awaited.has(card.id)) return;
+    let here = false;
+    void options.ready(card.id).then(() => {
+      here = true;
+      item.classList.remove('coming');
+      if (awaited.delete(card.id)) options.coming([...awaited.values()]);
+    });
+    setTimeout(() => {
+      if (here || !read()[card.id]) return;
+      awaited.set(card.id, card.name);
+      item.classList.add('coming');
+      options.coming([...awaited.values()]);
+    }, 150);
+  }
   function reflect() {
     const now = read();
     let present = 0;
@@ -186,6 +205,7 @@ export function shelf(options: {
       const n = now[card.id] ?? 0;
       present += n;
       item.classList.toggle('in', n > 0);
+      if (n) expect(card, item);
       tally.value = n ? String(n) : '';
       less.disabled = !n;
       for (const b of add) b.disabled = n >= card.most || room(card) < 1;
