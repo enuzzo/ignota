@@ -50,7 +50,7 @@ function member(seed: number, id: number, strain: Pick<ReturnType<typeof species
   return {
     group, position:group.position, genome:strain.genome, specimen, kind, length, rank, swarm, id,
     build:shapeOf(strain.genome,kind,specimen), steered:false,
-    manner, border:(manner.guard ?? 0)*length, zone:specimen?.zone ?? 'open',
+    manner, border:(manner.guard ?? 0)*length, berth:.008+.05*unitAt(seed+5519,id), zone:specimen?.zone ?? 'open',
     velocity:new Vector3(), desire:new Vector3(), pressure:new Vector3(), slip:new Vector3(),
     // The mind: see manners.ts.
     act:HOVER as Act, count:0, since:0, until:2.4*r(17), goal:new Vector3(), urge:0, heed:0, gaze:0, glance:3*r(18),
@@ -124,10 +124,10 @@ function touch(f:Member, other:Member, time:number) {
       f.slip.x+=nx*rate*give; f.slip.y+=ny*rate*give; f.slip.z+=nz*rate*give;
       other.slip.x-=nx*rate*take; other.slip.y-=ny*rate*take; other.slip.z-=nz*rate*take;
     }
-    // A quarter of a second ahead there is still time to steer past.
+    // A quarter of a second ahead there is still time to steer past, some wide and some close.
     const a=f.velocity, b=other.velocity;
     const nearing=x*(a.x-b.x)+y*(a.y-b.y)+z*(a.z-b.z)<0;
-    const soon=close && !parade || !nearing ? 0 : contact(f,other,.26,.034);
+    const soon=close && !parade || !nearing ? 0 : contact(f,other,.26,.5*(f.berth+other.berth));
     if(soon>0) {
       const push=11*soon;
       f.pressure.x+=apart.x*push*give; f.pressure.y+=apart.y*push*give; f.pressure.z+=apart.z*push*give;
