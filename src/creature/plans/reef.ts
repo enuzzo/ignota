@@ -22,8 +22,8 @@ export interface Grow {
   parts: Part[];
   /** Share of the full number of small organs (pinnules, tentacles) this one can afford. */
   D: number;
-  /** Height of the ground at (x, z), in the animal's own space. */
-  ground(x: number, z: number): number;
+  /** Height of the ground at (x, z), in the animal's own space. `off`: how far that place still is from the stone; past an edge there is none to find. */
+  ground: ((x: number, z: number) => number) & { off?(x: number, z: number): number };
 }
 /** One animal on a flat floor. */
 export const alone = (P: Genome['plan'], U: Grow['U'], parts: Part[], D = 1): Grow => ({ P, U, parts, D, ground: () => 0 });
@@ -196,7 +196,7 @@ function settlers(U: Draw, many: number, s: number, seat: (i: number) => { p: Ve
     const aside = (a: number, l: number, r: number) => bed(p.clone().addScaledVector(x, Math.cos(a) * l).addScaledVector(y, Math.sin(a) * l), n, r, sd);
     if (pick < 0.36) {
       const m = 2 + Math.floor(5 * U(32, i));
-      for (let k = 0; k < m; k++) { const a = k * 2.4 + pick * 40, l = k ? size * 0.2 * Math.sqrt(k) : 0, r = size * 0.12 * (0.65 + 0.6 * U(33, i * 8 + k)); const q = aside(a, l, 0.4 * r); if (q) cups.push({ p: q, n: n.clone().addScaledVector(x, 0.35 * Math.cos(a) * (k ? 1 : 0)).addScaledVector(y, 0.35 * Math.sin(a) * (k ? 1 : 0)).normalize(), r, phase: i + k }); }
+      for (let k = 0; k < m; k++) { const a = k * 2.4 + pick * 40, l = k ? size * 0.2 * Math.sqrt(k) : 0, r = size * 0.12 * (0.65 + 0.6 * U(33, i * 8 + k)); const q = aside(a, l, 0.4 * r); if (q) cups.push({ p: q.addScaledVector(n, -0.16 * r), n: n.clone().addScaledVector(x, 0.35 * Math.cos(a) * (k ? 1 : 0)).addScaledVector(y, 0.35 * Math.sin(a) * (k ? 1 : 0)).normalize(), r, phase: i + k }); }
     } else if (pick < 0.62) {
       const m = 1 + Math.floor(3 * U(34, i));
       for (let k = 0; k < m; k++) { const a = U(35, i * 4 + k) * TAU, l = size * (0.22 + 0.24 * U(36, i * 4 + k)); const t = size * 0.032, from = aside(a, -l, t), via = aside(a + 0.7, l * 0.45, t), to = p.clone().addScaledVector(x, Math.cos(a) * l * 0.5).addScaledVector(y, Math.sin(a) * l * 0.5).addScaledVector(n, l * 0.55); if (from && via) tubes.push({ from: from.addScaledVector(n, -0.8 * t), via: via.addScaledVector(n, 2 * t), to, r: t }); }
@@ -262,8 +262,9 @@ export interface Settle {
 
 /** Where the stone falls away under a member of the bunch it stands further in. A broad foot (`r`) stands on the lowest ground under it. */
 export const standing = (ground: Grow['ground']) => (x: number, z: number, r = 0) => {
-  const low = () => { let h = ground(x, z); if (r) for (let k = 0; k < 8; k++) h = Math.min(h, ground(x + r * Math.cos(k * 0.785), z + r * Math.sin(k * 0.785))); return h; };
-  let h = low(); for (let i = 0; i < 12 && h < (r ? -0.5 : -0.25); i++) { x *= 0.8; z *= 0.8; h = low(); } return V(x, h, z);
+  const at = (x: number, z: number) => (ground.off && ground.off(x, z) > Math.max(0.3 * r, 0.02) ? -9 : ground(x, z));
+  const low = () => { let h = at(x, z); if (r) for (let k = 0; k < 8; k++) h = Math.min(h, at(x + r * Math.cos(k * 0.785), z + r * Math.sin(k * 0.785))); return h; };
+  let h = low(); for (let i = 0; i < 12 && h < (r ? -0.5 : -0.25); i++) { x *= 0.8; z *= 0.8; h = low(); } return V(x, Math.max(h, -0.7), z);
 };
 
 export function colony<T>(P: Genome['plan'], U: Grow['U'], parts: Part[], o: Settle, grow: (g: Grow) => T): { made: T; reef: Reef } {
@@ -294,9 +295,10 @@ export function colony<T>(P: Genome['plan'], U: Grow['U'], parts: Part[], o: Set
     // The front of an animal looks at the lens; where it grows towards the lens, its front looks up.
     const front = V(0, y.z ** 2, 1 - y.z ** 2 * 0.9).applyAxisAngle(V(0, 1, 0), (U(17, k) - 0.5) * 1.5), z = front.addScaledVector(y, -front.dot(y)).normalize(), x = new Vector3().crossVectors(y, z);
     const turn = { p: seat.p.clone(), x, y, z, s }, w = new Vector3();
-    const ground = (gx: number, gz: number) => {
+    const ground: Grow['ground'] = (gx: number, gz: number) => {
       let h = 0.5; for (let i = 0; i < 9; i++) { w.copy(seat.p).addScaledVector(x, gx * s).addScaledVector(z, gz * s).addScaledVector(y, h * s); h -= (0.85 * R.drawn(w)) / s; if (h < -0.7) return -0.7; } return h;
     };
+    ground.off = (gx, gz) => { const h = ground(gx, gz); return Math.abs(R.drawn(w.copy(seat.p).addScaledVector(x, gx * s).addScaledVector(z, gz * s).addScaledVector(y, h * s))) / s; };
     const holds = (gx: number, gz: number, h: number) => R.drawn(w.copy(seat.p).addScaledVector(x, gx * s).addScaledVector(z, gz * s).addScaledVector(y, h * s)) < 0.02 * s;
     const own: Part[] = [], D = Math.min((o.budget ?? 1.3) * (age ** 1.3 / sum), 0.95), i0 = k * 4096;
     const vary = (key: 'tall' | 'flare' | 'reach' | 'size', at: number) => clamp01(P[key] * lerp(0.6, 1.2, U(at, k)) * lerp(0.75, 1, age));
