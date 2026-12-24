@@ -1,4 +1,5 @@
-{"image": "redbar-2",
+{"mouth": [[1495, 508], [1457, 539]], "lips": [20, 20],
+"image": "redbar-2",
 "key": "green",
 "opaque": true,
 "web": [1.08, 0.8, 1.06],
