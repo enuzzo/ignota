@@ -1553,3 +1553,65 @@ Study and figures: `docs/library/fish-behaviour.md`.
 - 2026-12-24: where flesh meets bark the fillet is measured on the bark as woven, not on the cylinder it was made from, and its unevenness runs along the wood, not round the fan: all the angles of a fan meet in its middle, and there the foot stood up in spikes.
 - 2026-12-24: the feet made the weaving of a plant two to three times as long (up to 60 ms without a pause), so a family may now weave in slices: `draw` returns a generator and rests wherever `Weave.due()` says some milliseconds' worth of skin is done. The longest stretch is 6 to 14 ms, shorter than before the feet. The animals and what lies round them (`furnish`) rest in the same way: 30 to 36 ms became 10 to 19.
 - 2026-12-24: the coat of a sporangium is shared out over stalks without their necks (`Plan.sown`). It is shared by area, and a wider neck took up to a fifth of the grains off the heads. The neck is never wider than half the head it goes into, or it shows as a cup under a disc.
+
+### 2026-12-24 | Who lives anchored, and to what
+
+Owner's request: an animal whose life is anchored must not float in the middle of the ocean. Every sea family was gone
+through by its real model. The table lives in `src/creature/holdfast.ts` (`LIVES`): one line a family, and a family without
+a line swims or drifts as before. "Its stone" means the stone the colony already grew on decides: a boulder, bank or shelf
+becomes a crest or a rubble bed, a wall a wall, a roof an overhang.
+
+| Family | Real animal | Lives | Place |
+|---|---|---|---|
+| anemone plumose, bubble, dahlia, carpet, flytrap, jewel | Metridium, Entacmaea, Urticina, Stichodactyla, Actinoscyphia, Corynactis | pedal disc on rock | its stone |
+| anemone felt | Cerianthus | tube sunk in sediment | sand |
+| anemone pompom | Boloceroides, which swims with its arms | free | open water |
+| trumpet goblet, trap, gourd, vase, hydroid, pipes, horn | stalked jellies, pitcher sponges, vase and tube sponges, hydroids, horn corals | on rock | its stone |
+| serpulid tree, fan, twist, stopper, snail, lace | Spirobranchus, Sabella, Serpula, Vermetidae, Filograna | tube cemented to rock | its stone |
+| basket gorgon, barnacle, net, squirt | Gorgonocephalus, goose barnacles, Clathrina, Clavelina | on rock | its stone |
+| basket glass | Euplectella | root tuft in the mud | sand |
+| frond pen, harp | Pennatula, Chondrocladia lyra | bulb or roots in soft bottom | sand |
+| frond fan, soft, plume, wire | Eunicella, Dendronephthya, Aglaophenia, Cirrhipathes | plate or stolons on rock | wall, crest or rubble, by the seed |
+| knot serpent | snake star on a sea whip | the whip is anchored | crest or wall |
+| urchin pencil, needle, flower, fire | Eucidaris, Diadema, Toxopneustes, Asthenosoma | walk on tube feet | rubble, crest or sand, by the seed |
+| urchin shingle | Colobocentrotus | clings to wave-swept rock | steep crest |
+| urchin dollar | Dendraster | stands on edge, part buried | sand |
+| urchin heart | Echinocardium | half sunk in sand | sand |
+| medusa upside | Cassiopea | lies on its bell, mouth arms up | sand or rubble |
+| crinoid feather, lily, bud, fist, cup | feather stars and sea lilies | free: the owner's rule of 2026-12-22 stands | open water |
+| all other medusae, siphonophores, radiolaria, sea angels, veiled, velifer, curlers, swimmers, ammonites, other knots | | swim or drift | open water |
+
+- 3196237 is a siphonophore of the kind of Praya: two swimming bells and a stem that trails after them. It never touches
+  the bottom, and it stays free. It reads as anchored because its short stem curls under it like a root.
+- The animal does not move from its place any more: the pose is held and only the flesh gives to the water, from the foot
+  up (its foot vertices have `free` 0 and never moved). An urchin gives 12 % of what a drifter gave: its spines and tube
+  feet still work, its shell stands.
+- No genome field is read and no body is redrawn: `node tools/builds.mjs aquatic --against` shows every seed as it was. The
+  place draws from `unitAt(creatureKey, 0x401d, field)`: 0 the kind, 1 the slope of a wall, 10, 11, 13, 14, 15 the crusts where
+  there is no stone to copy, 20 the sponge, 21 the sand. Never reorder them.
+- The rock is poured round the stone an animal came with and stays under the animal, from two maps seen along the way out
+  of the rock. It climbs to that stone in one flank, and both ask one function for their cover at the same place
+  (`coverAt`, plans/stonecover.ts), so no crust stops where one passes into the other; sediment and turf lie on the joint.
+- The ground is quieter than the animal: 28 % less colour and 18 % less light at the foot, about half of both a body length away, on the
+  stone it came with too (`site.hush`). Fewer loose stones, in drifts, and the water begins half a body behind the foot.
+- The lens holds the whole animal (`post.slab`, 0.75 of its depth as seen from where the lens stands) and lets the ground go
+  about fourteen times faster than behind an animal in open water. From 0.7 to 0.35 of the framing distance it turns back
+  into the macro lens it was.
+- How each holds: a sea fan, a soft coral and a sea whip widen into a lobed sheet that follows the stone, bushes add
+  rootlets, tube feet are born from the test with `born` (plans/kit.ts), a sea pen stands half its bulb deep in sand with
+  a low collar. Spines rest on the rock: it no longer digs a pit for them.
+- The rock is made behind the creature on the screen, with its animal (`understudy.ts`), and the two come on together. Its
+  form is drawn in a worker. What stays on the main thread pauses often (`Slices`): the pose and the maps (`settle`, 5 ms
+  at most between two pauses) and the roots or tube feet (`grip`). Where a page may open no worker the form is drawn in
+  slices too. The first rock of a visit is drawn behind the loader; after a change of quality the new one replaces the
+  old one when it is ready.
+- All that a place writes in the shaders is written by `settle`, at once: where it is, its reach, sponge, sand and the
+  hush of the animal's own stone (`site`, render/water.ts). They hang in the wardrobe, in a file that is always loaded: a
+  uniform hung up late would shift what the wardrobe has already put away. `node tools/understudy.mjs` raises the rocks
+  too, and names `site` if it does not hang there.
+- The table is a file of its own, asked for while the renderer starts; the rock's files load with the first anchored animal.
+- The rock fills the frame where open water was free, so it is the dearest thing in the picture after the animal: 4 to 5 ms of
+  GPU time at the high tier (1920x1200, WebGPU, M-series Mac). Its shadow was the largest part. Most of the rock has nothing
+  between it and the lamps, so there the filter stops after its search (`MostlyLit` in `softShadow.ts`), 0.5 to 0.8 ms less.
+- The camera never goes into the rock: its height is limited by the plane of the place at each azimuth, and beside a wall
+  or under a roof also how far round it may go.

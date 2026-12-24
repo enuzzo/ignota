@@ -2,6 +2,7 @@ import { Vector3 } from 'three/webgpu';
 import { abs, float, mix, mx_noise_float, positionWorld, pow, uniform, vec3 } from 'three/tsl';
 import { sway } from '../motion/sway';
 import type { N } from '../tsl';
+import { shared } from '../creature/wardrobe';
 
 /**
  * Shallow, sunlit water: what the pale (day) studio becomes (docs/SHALLOW-LIGHT.md).
@@ -30,6 +31,15 @@ export const water = {
   /** Contrast of the caustic dapples. */
   dapple: uniform(1.4),
 };
+
+/** Where an anchored animal lives, for its rock (reefRock.ts) and for its own stone. Set by `settle` (anchorage.ts). */
+export const site = shared({
+  /** 1 when it stands on its rock: the stone it grew on goes quiet with the rock. */
+  hush: uniform(0),
+  /** Where it holds on, in the world, and how large it is. */
+  foot: uniform(new Vector3()), reach: uniform(1),
+  sponge: uniform(new Vector3(0.42, 0.15, 0.04)), sand: uniform(new Vector3(0.36, 0.31, 0.24)),
+});
 
 /** Gain that is `inWater` in pale water and 1 elsewhere. */
 export const underwater = (inWater: N): N => mix(float(1), inWater, water.shallow);

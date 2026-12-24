@@ -1,12 +1,16 @@
 import { type Light, Mesh, type Object3D, PerspectiveCamera, Scene } from 'three/webgpu';
 import { raiseCreature, type Creature } from '../creature/creature';
 import { dress, undress, type Worn } from '../creature/wardrobe';
+import type { Hold } from '../creature/holdfast';
 import type { Genome } from '../genome/genome';
 import type { Microscope } from '../micro/scope';
 import type { Slices } from '../slices';
+import { quarry, settle } from './anchorage';
 import { exposeAhead, farPlate, landAir } from './landStage';
+import type { Tier } from './pacer';
 import { drawAside } from './pipeline';
 import { layBed, plotOf, type Bed, type Plot } from './plot';
+import type { Rock } from './reefRock';
 import { frame, offstage, rehearse } from './rehearse';
 import { tryShelter } from './shelter';
 import { camera, fill, isWebGPU, key, leaveRoom, renderer, rim, scene, tryRoom, waterBackdrop } from './stage';
@@ -20,6 +24,9 @@ export interface Ready {
   creature?: Creature;
   /** What it wears, to be put on as it goes on the stage. */
   worn?: Worn;
+  /** Where it holds on, if it lives anchored, and its rock. */
+  hold?: Hold | null;
+  rock?: Rock;
   plot?: Plot;
   bed?: Bed;
   micro?: Microscope;
@@ -30,6 +37,7 @@ interface Company {
   onLand(genome: Genome): boolean;
   /** Share of its coat at the present quality. */
   density(): number;
+  tier(): Tier;
   microscope(): Promise<(genome: Genome) => Slices<Microscope>>;
   /** False while a hand is on the picture. */
   calm(): boolean;
@@ -149,6 +157,13 @@ export function understudy(genome: Genome, company: Company) {
     // The last grains of its coat, and the shade between them.
     await carve((function* () { while (creature.bakedMs === undefined) { creature.work(2); yield; } })(), 0.4, 0.5);
     const roots = [{ root: creature.group as Object3D, land }];
+    // One that lives anchored brings the rock it holds on to.
+    const hold = ready.hold = await carve(settle(genome, creature, land), 0.5, 0.52);
+    if (hold) {
+      const { mesh, feet } = ready.rock = await carve(await quarry(hold, creature, company.tier()), 0.52, 0.6);
+      if (feet) creature.space.add(feet);
+      roots.push({ root: mesh, land });
+    }
     if (land) {
       ready.plot = inside(() => plotOf(creature, genome));
       const plate = farPlate(ready.plot);
@@ -164,6 +179,7 @@ export function understudy(genome: Genome, company: Company) {
   }
 
   function clear() {
+    ready.rock?.dispose();
     ready.creature?.dispose();
     ready.bed?.ground.dispose();
     ready.bed?.moss?.dispose();
