@@ -1,4 +1,5 @@
 import { night } from './nature/nocturne';
+import { evening } from './nature/nightfall';
 import { BackSide, PlaneGeometry, Color, Group, Mesh, MeshBasicNodeMaterial } from 'three/webgpu';
 import {
   cameraPosition,
@@ -39,7 +40,7 @@ const p: N = positionWorld;
 
 export function waterTint(original: N): N {
   return mix(
-    night ? vec3(0.024, 0.126, 0.236) : original,
+    night ? vec3(...evening()!.tint) : original,
     mix(nadir, zenith, 0.54)
       .mul(0.72)
       .add(vec3(0.006, 0.014, 0.018)),
@@ -51,7 +52,7 @@ export function waterTint(original: N): N {
 export function glow(layout: Layout): N {
   const [low, high] = own ? own.wall
     : realm ? [seas[realm].wall, seas[realm].glow]
-    : night ? [[0.02, 0.07, 0.13], [0.02, 0.09, 0.16]]
+    : night ? evening()!.wall.map(([r, g, b]) => [1.6 * r + 0.008, 1.4 * g + 0.006, 1.3 * b])
     : layout === 'reef' ? [[0.012, 0.094, 0.214], [0.02, 0.12, 0.25]]
     : layout === 'sanzon' ? [[0.012, 0.03, 0.036], [0.02, 0.05, 0.055]]
     : layout === 'ryuboku' ? [[0.6, 0.78, 0.71], [0.6, 0.78, 0.71]] : [[0.68, 0.88, 1], [0.68, 0.88, 1]];
@@ -63,9 +64,10 @@ export function glow(layout: Layout): N {
 // colour field in tracking, orbit and underwater views. No scene UVs.
 export function wall(layout: Layout) {
   const plain = panel(layout, p);
-  if (realm && !own || !own?.far) return plain;
+  const far = own ? own.far : evening()?.far;
+  if (realm && !own || !far) return plain;
   // The bright place is part of the water behind the far shapes, so they stand against it.
-  const { wall, light } = horizon(own.far, plain.div(lamp));
+  const { wall, light } = horizon(far, plain.div(lamp));
   return mix(wall.mul(lamp).add(light), plain, weight);
 }
 
@@ -83,8 +85,8 @@ export function panel(layout: Layout, p: N, fine = true): N {
   const daylight = layout === 'reef' ? vec3(.012,.094,.214)
     : layout === 'sanzon' ? vec3(.006,.024,.034)
     : layout === 'ryuboku' ? vec3(.6,.78,.71) : vec3(.68,.88,1);
-  const height = smoothstep(-2.7,2.7,p.y);
-  const base = own ? mix(vec3(...own.wall[0]), vec3(...own.wall[1]), height) : night ? vec3(.009,.053,.113) : daylight;
+  const height = smoothstep(-2.7,2.7,p.y), dark = own ? undefined : evening(), sun = own ? own.sun : dark?.sun;
+  const base = own ? mix(vec3(...own.wall[0]), vec3(...own.wall[1]), height) : dark ? mix(vec3(...dark.wall[0]), vec3(...dark.wall[1]), height) : daylight;
   // The lamp grazes the pane: brightest under the bars, dying towards the
   // lower corners, dimmed where plants and stone stand in its way.
   const fall = own ? (own.pale ? pool(p).pow(1.35).mul(.86).add(.24) : pool(p).pow(1.7).mul(1.05).add(.12)) : layout === 'reef' || layout === 'sanzon' || night ? pool(p).pow(1.7).mul(1.05).add(.12) : pool(p).pow(1.35).mul(.86).add(.24);
@@ -97,8 +99,8 @@ export function panel(layout: Layout, p: N, fine = true): N {
   const off = vec3(p.x.sub(inlet[0]).abs().sub(.2).max(0), float(1.36).sub(p.y).max(0).mul(.62), p.z.sub(inlet[1]).abs().sub(.22).max(0)).length();
   const berth = off.mul(3).pow2().negate().exp().mul(.42).oneMinus();
   const plain = mix(base,mix(nadir,zenith,height),weight).mul(graze).mul(own ? 1 : berth);
-  if (!own?.sun) return plain.mul(lamp);
-  return plain.add(sunOf(own.sun, p).mul(weight.mul(own.far ? -1 : 0).add(1))).mul(lamp);
+  if (!sun) return plain.mul(lamp);
+  return plain.add(sunOf(sun, p).mul(weight.mul(own?.far || dark ? -1 : 0).add(1))).mul(lamp);
 }
 function sunOf([x, y, w, h, colour]: NonNullable<NonNullable<typeof own>['sun']>, p: N): N {
   return vec3(...colour).mul(vec2(p.x.sub(x).div(w), p.y.sub(y).div(h)).length().pow2().negate().exp());
