@@ -105,7 +105,9 @@ export function cast(plate: Plate, girth: number[], level: 'macro' | 'near' | 'm
     const h = sin(t * TAU), y = axis + h * depth;
     const z = Math.sign(cos(t * TAU)) * round(h) * cheek(u, y, h, breadth);
     const tip = step(0.765, stern, u) * h * h * 0.012;
-    vertex(u - tip, y, z, h, u - gillEdge(h), mouth(u, y), 0);
+    // Lips blunter than the plate would show the empty sheet around it: they take the skin just inside.
+    const chin = u < nose + muzzle ? max(bottom(u) + 0.002, min(top(u) - 0.002, y)) : y;
+    vertex(u - tip, y, z, h, u - gillEdge(h), mouth(u, y), 0, 0, 0, 0, 0, place(u - tip, chin));
   }, false);
 
   // The cornea stands proud of the cheek. Its rim is sunk into the orbit at every angle.
