@@ -146,7 +146,7 @@ async function work(job) {
       if (plan.motion?.den && age > 0.5 && age < 1.8) {
         let out = 0, all = 0;
         for (const g of rings) {
-          const o = pick[g.at] * STRIDE, code = -1 - P[o + off.along]; if (code < 0) continue; all++;
+          const o = pick[g.at] * STRIDE, code = P[o + off.along] - 1; if (code < 999) continue; all++;
           const bore = 0.02 * 2 ** ((Math.floor(code / 32768) % 16) / 4), lid = code >= 1 << 23;
           if (Math.hypot(g.x - P[o + off.centre], g.y - P[o + off.centre + 1], g.z - P[o + off.centre + 2]) > bore * (lid ? 5 : 2.8)) out++;
         }
