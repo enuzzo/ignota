@@ -99,7 +99,12 @@ export function sward(spec: Sward, bed: Bed, relief: Pick<Relief, 'top' | 'acces
   const own3 = varying((vec3(1, 2.3, 3.7).mul(t.z) as N).sin().mul(0.085).add(1)) as N;
   const rib = (swing((attribute('rib', 'float') as N).mul(2 * PI)) as N).mul(-0.5).add(0.5);
   const age = smoothstep(0.44, 0.7, worn.r).mul(0.24).add(rib.mul(0.2));
-  const colour = mix(vec3(...low), crown.mul(own3), tip.pow(1.3)).mul(tone).mul(float(1.14).sub(age));
+  const came: N = moment ? varying(visit(root.xz, moment)) : float(0);
+  let colour: N = mix(vec3(...low), crown.mul(own3), tip.pow(1.3)).mul(tone).mul(float(1.14).sub(age));
+  if (moment?.flush && glow) {
+    const peak = Math.max(...glow), hues = (moment.tint ?? glow.map((v) => v / peak)) as RGB;
+    colour = mix(colour, moment.tint ? vec3(...hues).mul(colour.r.max(colour.g).max(colour.b)) : colour.mul(vec3(...hues)), came.mul(moment.flush));
+  }
   // Between the stems it is dark: that is what gives a lawn its depth.
   const access = t.x.mul(h.max(0).pow(1.2).mul(flat ? 0.55 : 0.82).add(flat ? 0.45 : 0.18)).mul(mark.w);
   const sun = vec3(-0.27, 0.87, 0.41), eye = normalize((cameraPosition as N).sub(positionWorld)), side = n.dot(sun);
@@ -109,15 +114,16 @@ export function sward(spec: Sward, bed: Bed, relief: Pick<Relief, 'top' | 'acces
   const through = mix(vec3(1), crown.div(crown.length().max(0.02)).mul(1.5), side.negate().max(0).mul(thin).mul(0.8));
   mat.colorNode = under ? under(colour.mul(access.mul(0.8).add(0.2)), n, thin).add(vec3(0.5, 0.75, 1).mul(shine).mul(access).mul(0.1)) : daylight(colour.mul(through).add(vec3(0.8, 0.92, 1).mul(shine).mul(0.42)), access, lit, 0.5);
   if (glow) {
-    let front: N = pulse ? ring(root.xz, pulse) : float(1);
-    if (moment) front = front.add(visit(root.xz, moment).mul(moment.gain ?? 1.6));
+    const front: N = pulse ? ring(root.xz, pulse) : float(1);
     // An animal that passes leaves light behind it, as in a sea of sparks.
     const stirred = smoothstep(0.1, 0.32, flow.length()).mul(0.9);
     const own = wave((t.z as N).mul(3)).mul(0.25).add(0.75);
     const hue = other ? mix(vec3(...glow), vec3(...glow).mul(crown.div(crown.length().max(0.01)).mul(1.4).add(0.2)), t.w) : vec3(...glow);
     // Light from inside is strongest where the flesh is deep and stops at the ribs.
     const depth = n.dot(eye).abs().mul(0.55).add(0.55).mul(rib.mul(-0.45).add(1.08));
-    mat.colorNode = (mat.colorNode as N).add(hue.mul(light).mul(depth).mul(varying(front.add(stirred)) as N).mul(own).mul(dusk(day)));
+    let glimmer: N = hue.mul(varying(front.add(stirred)) as N).mul(dusk(day));
+    if (moment) glimmer = glimmer.add((moment.tint ? vec3(...moment.tint).mul(Math.max(...glow)) : hue).mul(came).mul(moment.gain ?? 1.6).mul(dusk(moment.day ?? day)));
+    mat.colorNode = (mat.colorNode as N).add(glimmer.mul(light).mul(depth).mul(own));
   }
   return carpet('Sward ' + habit, records, mat, forms, 2 * max(width, 0.11));
 }
