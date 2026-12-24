@@ -8,7 +8,7 @@ import { sRGBTransferEOTF, sRGBTransferOETF } from 'three/tsl';
 import type { Palette } from '../creature/palette';
 import { rehearse } from './rehearse';
 import { lamps, softShadowFilter } from './softShadow';
-import { caustics, water } from './water';
+import { aimBox, caustics, water } from './water';
 import { throughLeaves } from './canopy';
 import type { N } from '../tsl';
 import { onLeave } from '../ui/travel';
@@ -342,7 +342,8 @@ function placeRig() {
   rim.position.copy(studio.backFrom).applyAxisAngle(UP, turn).setLength(8 * s + subject.reach);
   rim.target.position.set(0, 0, 0);
   rim.intensity = studio.backLight * (sea ? manner.back : 1) * (dark ? dark.back : 1);
-  // The soft box in the reflections stands where the key stands.
+  // The soft box in the reflections stands where the key stands, and in the eyes too.
+  aimBox(AQUATIC_RIG.keyFrom, turn);
   scene.environmentRotation.set(0, turn, 0);
   fill.intensity = dark ? dark.floor : 0;
   scene.environmentIntensity = studio.environment * (dark ? dark.environment : 1);

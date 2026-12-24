@@ -1,5 +1,5 @@
 import { touchLight, veilFold } from '../motion/veil';
-import { Color, DoubleSide, MeshBasicNodeMaterial, Vector3 } from 'three/webgpu';
+import { Color, DoubleSide, MeshBasicNodeMaterial } from 'three/webgpu';
 import { FleshMaterial, girth } from './flesh';
 import { Fn, If, abs, attribute, cameraPosition, cameraViewMatrix, normalWorld, positionWorld, reflect, cos, cross, dot, exp, float, normalView, positionViewDirection, fwidth, length, max, min, mix, modelWorldMatrixInverse, mx_noise_float, normalLocal, normalize, positionGeometry, select, sin, smoothstep, uniform, varying, vec3, vec4, vertexStage } from 'three/tsl';
 import { leopardAt, livery, liveryAt, pigment, setLivery, wear } from './livery';
@@ -8,7 +8,7 @@ import { colourCells } from './cells';
 import { photophoreLight, setPhotophores } from './photophores';
 import { crestTone, curlerCoat, mottled } from './curlerCoat';
 import { azimuth, bodyPoint, curlPoint, elementPoint, sway } from '../motion/sway';
-import { underwater, water } from '../render/water';
+import { box as softBox, underwater, water } from '../render/water';
 import type { PatternGene } from '../genome/genome';
 import type { Palette } from './palette';
 import type { N } from '../tsl';
@@ -199,23 +199,20 @@ function coatSkin(material: FleshMaterial, params: N, own: N, grad: N, root: N) 
   skin(material, r.mul(float(1).sub(smoothstep(3.5, 3.9, own.x))), (g) => b1.mul(g.x).add(axis.mul(g.y)).add(b2.mul(g.z)), filmAt(drift(root)));
 }
 
-/** The soft box, from the subject (render/stage.ts), and two axes across it. */
-const BOX = new Vector3(-4.5, 6.2, 3.2).normalize(), BOX_X = new Vector3(0, 1, 0).cross(BOX).normalize(), BOX_Y = BOX.clone().cross(BOX_X);
-const v3 = (v: Vector3): N => vec3(v.x, v.y, v.z);
 /**
  * What the cornea mirrors: the soft box as a small bright window and, fainter, the lit water above.
  * The blurred environment has neither sharp enough, and without them an eye does not look back.
  */
 const catchlight = (): N => {
   const ray = reflect((positionWorld as N).sub(cameraPosition).normalize(), normalWorld) as N;
-  const x = abs(dot(ray, v3(BOX_X))), y = abs(dot(ray, v3(BOX_Y))), front = smoothstep(0.2, 0.4, dot(ray, v3(BOX)));
+  const x = abs(dot(ray, softBox.across)), y = abs(dot(ray, softBox.up)), front = smoothstep(0.2, 0.4, dot(ray, softBox.toward));
   const box = float(1).sub(smoothstep(0.23, 0.31, x)).mul(float(1).sub(smoothstep(0.17, 0.25, y))).mul(front);
   const above = smoothstep(0.55, 1, ray.y).mul(0.05);
   return vec3(1, 0.97, 0.92).mul(box.mul(3.2)).add(vec3(0.5, 0.8, 1).mul(above));
 };
 /** The iris lies in the hollow behind the cornea: light that enters on one side gathers on the other. */
 const eyeDepth = (): N => {
-  const from = (cameraViewMatrix as N).mul(vec4(v3(BOX), 0)).xy as N;
+  const from = (cameraViewMatrix as N).mul(vec4(softBox.toward, 0)).xy as N;
   return smoothstep(-0.55, 0.75, dot((normalView as N).xy, from).negate()).mul(1.25).add(0.5);
 };
 

@@ -34,11 +34,19 @@ export const water = {
 /** Gain that is `inWater` in pale water and 1 elsewhere. */
 export const underwater = (inWater: N): N => mix(float(1), inWater, water.shallow);
 
-// Two axes across the sun's direction (the key's, from above, left and in front): the dapples
-// are the surface's pattern projected along the light, so they slide over the animal as a whole.
-const sun = new Vector3(-4.5, 6.2, 3.2).normalize();
-const across = new Vector3(0, 1, 0).cross(sun).normalize();
-const up = sun.clone().cross(across).normalize();
+/**
+ * Where the key's soft box stands from the subject (from above, left and in front), and two axes across it.
+ * The dapples are the surface's pattern projected along the light, so they slide over the animal as a whole;
+ * an eye mirrors the box (creature/material.ts). The bracket of the lamps turns with the photographer.
+ */
+export const box = { toward: uniform(new Vector3()), across: uniform(new Vector3()), up: uniform(new Vector3()) };
+export function aimBox(from: Vector3, turn: number) {
+  const toward = box.toward.value.copy(from).applyAxisAngle(Y, turn).normalize();
+  box.across.value.crossVectors(Y, toward).normalize();
+  box.up.value.crossVectors(toward, box.across.value);
+}
+const Y = new Vector3(0, 1, 0);
+aimBox(new Vector3(-4.5, 6.2, 3.2), 0);
 
 /**
  * Caustic dapples on the sun's light, a gain from 0.85 in the troughs to about 1.5 on the lines.
@@ -48,8 +56,8 @@ const up = sun.clone().cross(across).normalize();
  * moving against each other make a net of soft lines.
  */
 export function caustics(p: N = positionWorld): N {
-  const u = p.dot(vec3(across.x, across.y, across.z)).div(water.cell);
-  const v = p.dot(vec3(up.x, up.y, up.z)).div(water.cell);
+  const u = p.dot(box.across).div(water.cell);
+  const v = p.dot(box.up).div(water.cell);
   const t = (sway.time as N).mul(0.07);
   const a = mx_noise_float(vec3(u, v, t));
   const b = mx_noise_float(vec3(u.mul(1.7).add(3.1), v.mul(1.7).sub(1.3), t.mul(1.4).add(5)));
