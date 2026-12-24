@@ -1478,3 +1478,46 @@ Study and figures: `docs/library/fish-behaviour.md`.
   makes the preview.
 - 2026-12-24: every page opens in English for everybody (owner's request: the site is for the world). It used to follow the browser, so an Italian one never saw the English
   page. Italian stays complete, one button away in the guide and in the story.
+
+### 2026-12-24 | Who lives anchored, and to what
+
+Owner's request: an animal whose life is anchored must not float in the middle of the ocean. Every sea family was gone
+through by its real model. The table lives in `src/creature/holdfast.ts` (`LIVES`): one line a family, and a family without
+a line swims or drifts as before. "Its stone" means the stone the colony already grew on decides: a boulder, bank or shelf
+becomes a crest or a rubble bed, a wall a wall, a roof an overhang.
+
+| Family | Real animal | Lives | Place |
+|---|---|---|---|
+| anemone plumose, bubble, dahlia, carpet, flytrap, jewel | Metridium, Entacmaea, Urticina, Stichodactyla, Actinoscyphia, Corynactis | pedal disc on rock | its stone |
+| anemone felt | Cerianthus | tube sunk in sediment | sand |
+| anemone pompom | Boloceroides, which swims with its arms | free | open water |
+| trumpet goblet, trap, gourd, vase, hydroid, pipes, horn | stalked jellies, pitcher sponges, vase and tube sponges, hydroids, horn corals | on rock | its stone |
+| serpulid tree, fan, twist, stopper, snail, lace | Spirobranchus, Sabella, Serpula, Vermetidae, Filograna | tube cemented to rock | its stone |
+| basket gorgon, barnacle, net, squirt | Gorgonocephalus, goose barnacles, Clathrina, Clavelina | on rock | its stone |
+| basket glass | Euplectella | root tuft in the mud | sand |
+| frond pen, harp | Pennatula, Chondrocladia lyra | bulb or roots in soft bottom | sand |
+| frond fan, soft, plume, wire | Eunicella, Dendronephthya, Aglaophenia, Cirrhipathes | plate or stolons on rock | wall, crest or rubble, by the seed |
+| knot serpent | snake star on a sea whip | the whip is anchored | crest or wall |
+| urchin pencil, needle, flower, fire | Eucidaris, Diadema, Toxopneustes, Asthenosoma | walk on tube feet | rubble, crest or sand, by the seed |
+| urchin shingle | Colobocentrotus | clings to wave-swept rock | steep crest |
+| urchin dollar | Dendraster | stands on edge, part buried | sand |
+| urchin heart | Echinocardium | half sunk in sand | sand |
+| medusa upside | Cassiopea | lies on its bell, mouth arms up | sand or rubble |
+| crinoid feather, lily, bud, fist, cup | feather stars and sea lilies | free: the owner's rule of 2026-12-22 stands | open water |
+| all other medusae, siphonophores, radiolaria, sea angels, veiled, velifer, curlers, swimmers, ammonites, other knots | | swim or drift | open water |
+
+- 3196237 is a siphonophore of the kind of Praya: two swimming bells and a stem that trails after them. It never touches
+  the bottom, and it stays free. It reads as anchored because its short stem curls under it like a root.
+- The animal does not move from its place any more: the pose is held and only the flesh gives to the water, from the foot
+  up (its foot vertices have `free` 0 and never moved). An urchin gives 12 % of what a drifter gave: its spines and tube
+  feet still work, its shell stands.
+- No genome field is read and no body is redrawn: `node tools/builds.mjs aquatic --against` shows every seed as it was. The
+  place draws from `unitAt(creatureKey, 0x401d, field)`: 0 the kind, 1 the slope of a wall, 10 to 14 the crusts where there
+  is no stone to copy, 20 the sponge, 21 the sand. Never reorder them.
+- The rock is poured round the stone an animal came with and stays under the animal, from two maps seen along the way out
+  of the rock. It is one still mesh with the colours of that stone, so the two are one.
+- It is drawn in a worker, its shaders are built with `warm()`, and it rises out of the colour of the water in 0.7 s: a
+  change of creature does no more work on the main thread than the maps (2 to 40 ms on a very loaded Mac). The files
+  load with the first anchored animal.
+- The camera never goes into the rock: its height is limited by the plane of the place at each azimuth, and beside a wall
+  or under a roof also how far round it may go.
