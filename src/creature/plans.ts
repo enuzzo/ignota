@@ -23,8 +23,11 @@ export type { MotionMode, Plan, Ring, Zone } from './plans/types';
  * is part of the format (appending to one changes which kind some seeds wear, no gene moves).
  */
 
+/** What a plan draws its own numbers from. */
+export const planKey = (key: number) => (key ^ 0x9e3779b9) >>> 0;
+
 export function buildPlan(genome: Genome, key: number): Plan {
-  const pk = (key ^ 0x9e3779b9) >>> 0;
+  const pk = planKey(key);
   switch (planOf(genome)) {
     case 'tube': return anemone(genome, pk);
     case 'bell': return medusa(genome, pk);

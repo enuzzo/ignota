@@ -284,6 +284,8 @@ export interface PlanGene {
   curve: number;
   /** Below a fixed threshold the animal stays true to its family; above, it is altered. */
   oddity: number;
+  /** A coil dialled by hand (story/): growth per turn, how open, how tall. No seed ever sets it. */
+  coil?: { W: number; D: number; T: number };
 }
 
 /**

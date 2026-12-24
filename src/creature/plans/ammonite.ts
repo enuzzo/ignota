@@ -29,15 +29,17 @@ const DYES: Record<Form, Dye[]> = {
   disc: [TEAL, AMBER, MAUVE, BRONZE], hook: [ROSE, AMBER, SLATE, TEAL], tower: [MAUVE, RUST, BRONZE, ROSE, AMBER], open: [SLATE, TEAL, ROSE, BRONZE, RUST],
 };
 
-export function ammonite(genome: Genome, pk: number): Plan {
+/** The shell before it has a skin: the line it grew along from mouth to apex, its outer side and its width. */
+function growth(genome: Genome, pk: number) {
   const P = genome.plan, U = (i: number, j = 0) => unitAt(pk, 300 + i, j);
   const form = FORMS[Math.floor(U(0) * FORMS.length)];
-  const hand = U(1) < 0.5 ? 1 : -1;
+  const hand = U(1) < 0.5 ? 1 : -1, own = P.coil;
 
   // The line of growth from the mouth back to the first chamber, in the plane of the coil
   // (x forward out of the mouth, y towards the coil), z its axis.
   const pts: Vector3[] = [], rad: number[] = [], back: Vector3[] = [];
   const coil = (W: number, D: number, T: number, turns: number, from = V(0, 0, 0), heading = 0, R = 1) => {
+    if (own) { ({ W, D, T } = own); turns = Math.min(Math.max(Math.log(16) / Math.log(W), 2.1), 7); }
     // Raup's coil, entered at its widest: the axis lies at R above the line.
     const n = Math.ceil(turns * 90);
     for (let i = 0; i <= n; i++) {
@@ -109,7 +111,7 @@ export function ammonite(genome: Genome, pk: number): Plan {
   const mid = box[0].clone().add(box[1]).multiplyScalar(0.5);
   const turn = (v: Vector3) => {
     // A tower stands on its mouth: its axis is z of the coil.
-    const w = tall ? V(v.x, v.z, -v.y) : v.clone();
+    const w = tall ? V(v.x, v.z, -v.y) : own ? v.clone().applyAxisAngle(V(1, 0, 0), -Math.PI / 2 * ease(0.2, 1.8, own.T)) : v.clone();
     w.applyAxisAngle(V(0, 0, 1), roll);
     w.x *= hand; w.z *= tall ? 1 : hand;
     return w.applyAxisAngle(V(0, 1, 0), -hand * yaw);
@@ -117,6 +119,28 @@ export function ammonite(genome: Genome, pk: number): Plan {
   const place = (v: Vector3) => turn(v.clone().sub(mid).multiplyScalar(S));
   const L = line.map(place), D = dorsal.map(turn);
   const rAt = (x: number) => { const k = Math.min(Math.max(x, 0), 0.9999) * N, i = Math.floor(k); return lerp(radius[i], radius[i + 1], k - i) * S; };
+
+  return { form, hand, round1, square, keel, ribs, ribs2, depth, spines, nacre, collar, grown, N, L, D, tall, rAt };
+}
+
+/** One ring of the shell at `x` (0 mouth, 1 apex): its middle, and where it runs at the angle `a`. */
+export function hoops(genome: Genome, pk: number) {
+  const { L, D, N, rAt, round1 } = growth(genome, pk), side = new Vector3(), along = new Vector3();
+  return (x: number, turns: number, each: (at: Vector3, out: Vector3) => void) => {
+    const i = Math.round(x * N), r = rAt(x) * 0.92;
+    along.copy(L[Math.max(0, i - 1)]).sub(L[Math.min(N, i + 1)]);
+    side.crossVectors(along, D[i]).normalize();
+    for (let k = 0; k <= turns; k++) {
+      const a = (k / turns) * TAU, out = D[i].clone().multiplyScalar(Math.cos(a) * round1[0]).addScaledVector(side, Math.sin(a) * round1[1]);
+      each(L[i].clone().addScaledVector(out, r), out);
+    }
+    return L[i];
+  };
+}
+
+export function ammonite(genome: Genome, pk: number): Plan {
+  const P = genome.plan, U = (i: number, j = 0) => unitAt(pk, 300 + i, j);
+  const { form, hand, round1, square, keel, ribs, ribs2, depth, spines, nacre, collar, grown, L, D, tall, rAt } = growth(genome, pk);
 
   // The skin starts deep inside the mouth, comes out over the lip and runs back to the apex.
   const IN = 0.035, LIP = 0.05, deepAt = 0.55 / (grown * (form === 'ribbed' || form === 'open' ? 20 : tall ? 15 : 11));
