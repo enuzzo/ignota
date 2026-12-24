@@ -18,6 +18,8 @@ export const rites = {
   intruder: -1,
   side: 1, course: 0,
   veer: Infinity, turned: -Infinity, tide: 0,
+  // 0 in a loose shoal, 1 in a school under way: it holds its line and its place.
+  order: 0,
 };
 export type Rites = typeof rites;
 
@@ -61,7 +63,7 @@ function clean(f: Mind, s: Pod, all: Mind[], time: number, front: Bed) {
   if (s.kind !== 'cleaner' || time < f.temper) return false;
   let best = 3.4, client: Mind | undefined;
   for (const o of all) {
-    if (o.length < 1.15 * f.length || !o.group.visible || o.swarm === f.swarm || !calm(o) || low(o) || time < o.served + 40 || o.steered || o.fright !== Infinity) continue;
+    if (o.length < 1.15 * f.length || !o.group.visible || o.swarm === f.swarm || !calm(o) || low(o) || time < o.served + 40 || o.steered || o.leaving !== Infinity || o.fright !== Infinity) continue;
     const d = o.position.distanceTo(f.position) + 0.6 * abs(o.position.z - 1);
     if (d < best && o.position.z > front(o.position.x, o.position.y) + 0.3 * o.length) { best = d; client = o; }
   }
@@ -93,6 +95,7 @@ const shows: Record<string, number> = {
   honey: 0.05, pearl: 0.05, barb: 0.04, molly: 0.04, fairy: 0.09, anthias: 0.012, bartlett: 0.012, threadfin: 0.02, damsel: 0.04, daedalma: 0.04,
 };
 function parade(f: Mind, o: Mind, time: number, seconds: number, front: Bed) {
+  if (o.leaving !== Infinity) return false;
   q.addVectors(f.position, o.position).multiplyScalar(0.5);
   const room = 0.6 * f.length;
   q.z = max(q.z, front(q.x, q.y) + room);
@@ -130,9 +133,11 @@ export function rout(f: Mind, o: Mind, time: number, span: number, u: number, v:
 
 /** Before the usual dice: is there something to settle with somebody? */
 export function rite(f: Mind, s: Pod, all: Mind[], time: number, last: number, front: Bed) {
+  // Called away: it starts nothing any more.
+  if (f.leaving !== Infinity) return false;
   const other = all[f.first] as Mind | undefined;
   // After a parade the one at home, or the bolder one, sees the other off.
-  if (last === SHOW && f.side > 0 && other && other.swarm === f.swarm && unitAt(f.id + 5303, f.count) < (f.manner.guard ? 0.9 : 0.35) && other.position.distanceTo(f.position) < 2 * f.length) {
+  if (last === SHOW && f.side > 0 && other && other.leaving === Infinity && other.swarm === f.swarm && unitAt(f.id + 5303, f.count) < (f.manner.guard ? 0.9 : 0.35) && other.position.distanceTo(f.position) < 2 * f.length) {
     rout(f, other, time, 0.6 + 0.7 * unitAt(f.id + 5309, f.count), unitAt(f.id + 5309, f.count, 1), 0.5, front);
     return true;
   }
@@ -153,7 +158,7 @@ export function trespass(f: Mind, o: Mind) {
 }
 export function defend(f: Mind, all: Mind[], home: Vector3, time: number, front: Bed) {
   const o = all[f.intruder];
-  if (!o || time < f.temper || f.hush > 0.4 || !calm(f) || !calm(o) || o.position.distanceTo(home) > 1.5 * f.manner.guard! * f.length) return false;
+  if (!o || o.leaving !== Infinity || time < f.temper || f.hush > 0.4 || !calm(f) || !calm(o) || o.position.distanceTo(home) > 1.5 * f.manner.guard! * f.length) return false;
   f.count++;
   f.nod = f.back = 0;
   if (o.swarm === f.swarm && time > o.temper && parade(f, o, time, 2.2 + 2.6 * unitAt(f.id + 5413, f.count), front)) return true;
@@ -165,6 +170,8 @@ export function defend(f: Mind, all: Mind[], home: Vector3, time: number, front:
 // ---- A shoal turns about. One at the front begins, and the news runs back from neighbour to neighbour.
 export function turnabout(s: Pod, time: number) {
   if (time < s.veer) return;
+  // Not while they are setting out: the two would cross.
+  if (time < s.since + 9 && s.place) { s.veer = s.since + 9; return; }
   s.veer = time + 9 + 17 * unitAt(s.field, 21, floor(time * 8));
   let x = 0, z = 0;
   for (const f of s.members) { x += cos(f.yaw); z -= sin(f.yaw); }

@@ -1,7 +1,7 @@
 import { Vector3 } from 'three/webgpu';
 import { unitAt } from '../../genome/hash';
 import type { Manner } from '../gaits';
-import { abs, cos, exp, floor, max, min, PI, sin } from './field';
+import { abs, cos, exp, floor, max, min, PI, sin, sqrt } from './field';
 import type { Bed } from './stone';
 import type { Build } from './bodies';
 import { defend, follow, perform, rite, rout, turnabout, type Rites } from './rites';
@@ -49,6 +49,7 @@ export interface Mind extends Rites {
   latency: number;
   pace: number;
   first: number;
+  leaving: number; // called out of the tank at this time, or never
   clan: number; // small company inside the pod, or -1
   company: number;
   hush: number; // 1 asleep on its fins, 0 as by day, below 0 livelier than by day
@@ -185,6 +186,8 @@ export function podStep(s: Pod, time: number, bed: Bed, front: Bed, pods: Pod[])
   if (time > s.leave && !s.home) {
     s.place++;
     settle(s, s.place, bed, front, pods);
+    s.centre.setScalar(0);
+    for (const f of s.members) s.centre.addScaledVector(f.position, 1 / s.members.length);
     s.since = time;
     s.leader = unitAt(s.field, 11, s.place);
     s.leave = time + 17 + 23 * unitAt(s.field, 12, s.place);
@@ -282,11 +285,13 @@ export function decide(f: Mind, s: Pod, all: Mind[], time: number, seed: number,
   const last = f.act;
   if (rite(f, s, all, time, last, front)) return;
   // In the dark a day fish stops, for longer and longer, and leaves the others alone.
-  const calm = max(0, f.hush), lively = max(0, -f.hush), awake = 1 - 0.92 * calm;
+  const calm = max(0, f.hush), lively = max(0, -f.hush);
+  // While the school holds there is less time for business of one's own.
+  const held = ground ? 0 : f.order, awake = (1 - 0.92 * calm) * (1 - 0.85 * held);
   // Far from home, or fresh from a pause: swim.
   const resting = last === HOVER || last === REST;
   if (away < 1.9 * reach + 1.2) {
-    if (!resting && (dice -= m.hover * (1.3 - 0.7 * lively) + 0.5 * calm) < 0) {
+    if (!resting && (dice -= m.hover * (1.3 - 0.7 * lively) * (1 - 0.85 * held) + 0.5 * calm) < 0) {
       const long = m.mode === 'cling' ? 9 : m.mode === 'hop' ? 3.4 : m.mode === 'tail' ? 1.5 : 2.6;
       begin(f, settled, time, pause * long * (1 + 2 * calm - 0.45 * lively) * (0.35 + 1.5 * draw(1) ** 1.6), 0, 0.06);
       f.goal.copy(p);
@@ -308,7 +313,7 @@ export function decide(f: Mind, s: Pod, all: Mind[], time: number, seed: number,
     }
     if ((dice -= m.chase * awake) < 0 && f.first >= 0) {
       const other = all[f.first];
-      if (other.swarm === f.swarm && other.act !== FLEE && p.distanceTo(other.position) < 4 * f.length) {
+      if (other.swarm === f.swarm && other.act !== FLEE && other.leaving === Infinity && p.distanceTo(other.position) < 4 * f.length) {
         rout(f, other, time, 0.7 + 1.3 * draw(7), draw(8), draw(9), front);
         return;
       }
@@ -319,10 +324,40 @@ export function decide(f: Mind, s: Pod, all: Mind[], time: number, seed: number,
       return;
     }
   }
+  if (held > 0.35 && away < 2.6 * reach + 1.5 && alongside(f, all, draw, bed, front)) {
+    begin(f, ROAM, time, 1.2 + 1.4 * draw(1), 0.6 * m.travel, m.heed + 0.3);
+    return;
+  }
   scatter(f, home, reach, draw, bed, front);
   const eager = away > 1.6 * reach + 0.7 ? 1.55 : 1;
   if (ground) f.goal.y = p.y;
   begin(f, ROAM, time, (1.3 + 3.6 * draw(1)) / pause, eager * m.roam * (1 - 0.52 * calm + 0.2 * lively) * (0.6 + 0.85 * draw(2)), m.heed * (1 - 0.8 * calm));
+}
+
+// A school sets out as it stands: each takes its place in it along, so all courses run side by side.
+function keep(f: Mind, s: Pod, home: Vector3, bed: Bed, front: Bed) {
+  if (s.count < 8 || f.clan >= 0 || f.manner.heed < 0.25 || f.zone === 'bottom' || f.zone === 'graze' || f.zone === 'surface' || f.hush > 0.4) return false;
+  const p = f.position, c = s.centre, reach = 1.7 * roomOf(f, s);
+  const x = home.x + clamp(0.8 * (p.x - c.x), -1.5 * reach, 1.5 * reach), z = home.z + clamp(0.8 * (p.z - c.z), -reach, reach);
+  if (abs(x) > 4.9 || z > 1.88 || z < -1.6) return false;
+  const y = clamp(max(home.y + clamp(0.8 * (p.y - c.y), -reach, reach), bed(x, z) + 0.4), -1.25, 1.95);
+  if (z < front(x, y) + 0.22) return false;
+  f.goal.set(x, y, z);
+  return true;
+}
+
+// Arrived, but still a school: on in the direction of the one it watches, until the order wears off.
+function alongside(f: Mind, all: Mind[], draw: (j: number) => number, bed: Bed, front: Bed) {
+  const p = f.position, o = f.first >= 0 ? all[f.first] : f;
+  let x = cos(f.yaw) + 1.4 * cos(o.yaw), z = -sin(f.yaw) - 1.4 * sin(o.yaw);
+  const n = sqrt(x * x + z * z);
+  if (n < 0.5) return false;
+  const far = (f.length * (4 + 3 * draw(2))) / n;
+  x = p.x + far * x; z = clamp(p.z + far * z, -1.5, 1.85);
+  const y = clamp(max(p.y + 0.4 * f.length * (draw(3) - 0.5), bed(x, z) + 0.4), -1.25, 1.95);
+  if (abs(x) > 4.7 || z < front(x, y) + 0.2) return false;
+  f.goal.set(x, y, z);
+  return true;
 }
 
 // Interruptions: a scare, or the news that the shoal is leaving.
@@ -359,20 +394,21 @@ export function attend(f: Mind, s: Pod, all: Mind[], time: number, seed: number,
   if (f.place < s.place && f.act !== FLEE && f.act !== CHASE && f.act < POSE) {
     if (f.adopt === Infinity) {
       const leader = s.members[floor(s.leader * s.count)];
-      const patience = 5 + 8 * unitAt(seed + f.id, s.place, 50);
+      const patience = 3.5 + 5 * unitAt(seed + f.id, s.place, 50);
       const other = f.first >= 0 ? all[f.first] : undefined;
       if (f === leader) f.adopt = max(time, s.since + 0.3);
       else if (time > s.since + patience) f.adopt = time;
       else if (other && other.swarm === f.swarm && other.place > f.place && other.act === TRAVEL && time > other.since + 0.3)
         // Followers hesitate; the least sociable wait to be left behind.
-        f.adopt = time + (f.sociable < 0.6 ? 2.6 : 0.12) + 3.2 * f.latency;
+        f.adopt = time + (f.sociable < 0.6 ? 1.3 : 0.1) + 1.8 * f.latency;
     }
     if (time >= f.adopt) {
       f.adopt = Infinity;
       f.place = s.place;
       const draw = (j: number) => unitAt(seed + 911 + f.id, f.count, j);
       f.count++;
-      scatter(f, homeOf(f, s, bed), 0.8 * roomOf(f, s), draw, bed, front);
+      const home = homeOf(f, s, bed);
+      if (!keep(f, s, home, bed, front)) scatter(f, home, 0.8 * roomOf(f, s), draw, bed, front);
       f.mark = -1;
       f.nod = f.back = 0;
       begin(f, TRAVEL, time, 12, f.manner.travel * (0.72 + 0.4 * draw(1)), 0.5 + f.manner.heed);
