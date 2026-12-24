@@ -44,7 +44,8 @@ async function clocks(at) {
   const middle = () => { const c = ig.creature(), P = ig.camera().position.constructor; return c.subject ? c.subject.at.clone().applyQuaternion(c.group.quaternion).add(c.group.position) : new P(); };
   window.__start = async () => {
     ig.hold(true);
-    ig.show(ig.genome());
+    // It arrives some frames later, and brings the opening view with it.
+    await ig.show(ig.genome());
     for (let t = 0; t < at; t += 1 / 60) { life += 1000 / 60; ig.creature().work(4); }
     await window.__frames(20);
     const d = ig.camera().position.clone().sub(middle());
