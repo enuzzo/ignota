@@ -1300,6 +1300,8 @@ archive checksum. Any scan failure or finding stops the deployment.
 - 2026-12-24: moss bends where an animal stands and a track stays for about half a minute. Both read the map from above (`shelter.ts`, now 256
   px, and only for what has `userData.tread`), never the bones, so any animal that casts a shadow has them for free.
 
+
+
 ### 2026-12-24 | V3, the arthropods of the water
 
 - 2026-12-24: isopods, trilobites and radiodonts have joints (`motion/rig.ts`, `motion/crust.ts`). A sine in the vertex stage shears a leg;
@@ -1373,3 +1375,24 @@ Study and figures: `docs/library/fish-behaviour.md`.
 - 2026-12-24: structural blue goes to violet only with the angle. Side on, the hue is the one that was approved.
 - 2026-12-24: a lattice of scales over every species was tried and taken away: it fought the scales already in the relief of the
   plates and looked like tiles. Only the clownfish, whose plate is smooth, has one, in its light alone.
+
+### 2026-12-24 | V4, the soft animals of the sea
+
+- 2026-12-24: a touched tube worm goes into its tube (`motion/den.ts`). Before, the crown shrank where it stood, and came out for all worms at
+  the same moment. Each vertex carries the direction, bore and depth of its own tube in one number, so no attribute and no texture was added.
+- 2026-12-24: the number stands above 1000 in the slot that says where along the body a vertex is, because the tanks fold whatever is at or below
+  zero there: written negative, as first tried, it would have pulled the feet of their anemones off the rock. The stage is told apart by
+  `sway.armsAxis.w` below zero (-1 a tube, -2 a polyp). In a tank an anemone closes by its own `retract`, and tube worms stay out as before.
+- 2026-12-24: an anemone closes as a whole: disc down, tentacles in over the mouth, top of the column drawn shut. The depth is written eight times
+  over, because the code holds nothing shallower than the bore is wide.
+- 2026-12-24: animals stay hidden for seconds, not for the minutes of the literature: a visitor would leave. Shy and bold ones differ, as in life.
+- 2026-12-24: the bells of a siphonophore are pressed flat by the plane half way to each neighbour, rather than pushed apart: that is how they pack.
+  Points of
+  one bell inside another: 21% before, 0.3% in a rocket and none in a skirt; 29 to 16% in a twin, whose two bells nest in life as well.
+  They beat in turn, and together for two seconds after a touch. The turn is written in `flex.w` from 1000 up (`motion/organ.ts`).
+- 2026-12-24: each oral arm of the moon jelly has a quarter of the space under the bell and may not leave it. Four free arms wound through each other.
+- 2026-12-24: a closing crinoid keeps each arm on its own side of the axis. The far-side hair is gone, but the bundle is tighter: `soft-check`
+  counts slightly more pinnules inside others than before.
+- 2026-12-24: `tools/soft-check.mjs` measures one animal passing through itself by running the page's own TSL in Node (`tools/tsl-cpu.mjs`): no
+  browser, no GPU, and no second copy of the motion that could drift from the first.
+- 2026-12-24: rejected: pushing apart the free ends under a man o' war. It took 15.5% of the points inside a neighbour to 13.7%, which nobody sees.

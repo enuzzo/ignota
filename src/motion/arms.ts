@@ -1,5 +1,5 @@
 import { Vector4, type Vector3 } from 'three/webgpu';
-import { asin, cos, cross, dot, float, floor, fract, max, min, mix, normalize, select, sin, vec3 } from 'three/tsl';
+import { asin, clamp, cos, cross, dot, exp, float, floor, fract, max, min, mix, normalize, select, sin, smoothstep, vec3 } from 'three/tsl';
 import type { N } from '../tsl';
 
 /**
@@ -132,5 +132,10 @@ export function armPoint(p: N, root: N, place: N, { axis, heart, beat, rest }: A
   const shut = rest.z.mul(max(float(1.35).sub(el), 0)).mul(t.mul(0.5).add(0.4)) as N;
   const a = stroke.add(idle).add(shut).mul(min(set, 1)).toVar() as N;
   const v = p.sub(root).toVar() as N, k = normalize(hinge) as N;
-  return root.add(v.mul(cos(a))).add(cross(k, v).mul(sin(a))).add(k.mul(dot(k, v)).mul(float(1).sub(cos(a)))) as N;
+  const now = root.add(v.mul(cos(a))).add(cross(k, v).mul(sin(a))).add(k.mul(dot(k, v)).mul(float(1).sub(cos(a)))).toVar() as N;
+  // Lifted, an arm keeps to its own side: near the axis it lies along its neighbours instead of going through them.
+  // (Those of a closed bud point up already, whatever the height of their roots.)
+  const near = clamp(dot(p.sub(heart.xyz), out), wide.mul(0.05), wide.mul(0.4)) as N, off = dot(now.sub(heart.xyz), out) as N;
+  const held = select(off.lessThan(near), near.mul(exp(off.sub(near).div(near).max(-8))), off).sub(off).mul(smoothstep(0, 0.25, a)) as N;
+  return now.add(out.mul(held)) as N;
 }

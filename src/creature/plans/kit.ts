@@ -1,4 +1,5 @@
 import { CatmullRomCurve3, Vector3 } from 'three/webgpu';
+import { denCode, type Den } from '../../motion/den';
 import { round, skinPart, sweep, type SkinSpec, type Sweep } from '../anatomy';
 import { basis, newSample, type Paint, type Part, type SurfaceSample } from '../parts';
 import { oklch, type Palette } from '../palette';
@@ -235,7 +236,7 @@ export function placed(parts: Part[], o: { p: Vector3; x: Vector3; y: Vector3; z
   const { p: c, x: X, y: Y, z: Z, s: k } = o, w = [0, 0, 0];
   const turn = (x: number, y: number, z: number, m: number) => { w[0] = (X.x * x + Y.x * y + Z.x * z) * m; w[1] = (X.y * x + Y.y * y + Z.y * z) * m; w[2] = (X.z * x + Y.z * y + Z.z * z) * m; };
   for (const part of parts) {
-    const { at, site, sample, sd, paint, furl, bound: b } = part, size = (s: SurfaceSample) => { turn(s.cx, s.cy, s.cz, k); s.cx = w[0] + c.x; s.cy = w[1] + c.y; s.cz = w[2] + c.z; s.r *= k; };
+    const { at, site, sample, sd, paint, furl, den, bound: b } = part, size = (s: SurfaceSample) => { turn(s.cx, s.cy, s.cz, k); s.cx = w[0] + c.x; s.cy = w[1] + c.y; s.cz = w[2] + c.z; s.r *= k; };
     if (at) part.at = (u, a, out) => { at(u, a, out); turn(out[0], out[1], out[2], k); out[0] = w[0] + c.x; out[1] = w[1] + c.y; out[2] = w[2] + c.z; };
     if (site) part.site = (u, a, s) => { site(u, a, s); size(s); };
     part.sample = (u, a, s) => {
@@ -248,6 +249,7 @@ export function placed(parts: Part[], o: { p: Vector3; x: Vector3; y: Vector3; z
     };
     part.sd = (x, y, z) => { const dx = x - c.x, dy = y - c.y, dz = z - c.z; return k * sd((dx * X.x + dy * X.y + dz * X.z) / k, (dx * Y.x + dy * Y.y + dz * Y.z) / k, (dx * Z.x + dy * Z.y + dz * Z.z) / k); };
     if (paint) part.paint = (u, a, s, p) => { paint(u, a, s, p); if (p.fx || p.fy || p.fz) { turn(p.fx, p.fy, p.fz, k); p.fx = w[0]; p.fy = w[1]; p.fz = w[2]; } };
+    if (den) { const moved = new Map<Den, Den>(); part.den = (u) => { const d = den(u); let m = moved.get(d); if (!m) { turn(d.at.x, d.at.y, d.at.z, k); m = { ...d, at: new Vector3(w[0] + c.x, w[1] + c.y, w[2] + c.z), dir: new Vector3(), bore: d.bore * k, deep: d.deep * k }; turn(d.dir.x, d.dir.y, d.dir.z, 1); m.dir.fromArray(w); moved.set(d, m); } return m; }; }
     if (furl) part.furl = (u, a, o) => { furl(u, a, o); for (const [i, m] of [[0, k], [4, k], [9, 1]]) { turn(o[i], o[i + 1], o[i + 2], m); o[i] = w[0]; o[i + 1] = w[1]; o[i + 2] = w[2]; } o[0] += c.x; o[1] += c.y; o[2] += c.z; };
     turn(b.x, b.y, b.z, k); part.bound = { x: w[0] + c.x, y: w[1] + c.y, z: w[2] + c.z, r: b.r * k };
   }
@@ -319,6 +321,23 @@ export function loose(parts: Part[], heart: Vector3, from: number, reach: number
   }
 }
 
+/** What shoots into a tube at a touch: `den` is one tube for all of it, or the tube of each stem. */
+export function denned(parts: Part[], den: Den | Den[]): void {
+  const q = [0, 0, 0, 0, 0];
+  for (const part of parts) part.den = Array.isArray(den) ? (u) => { part.hold!(u, q); return den[q[4]]; } : () => den;
+}
+/** Every vertex of a crown knows the mouth of its tube and the way out of it. Last of all, once the animals stand in their places. */
+export function housed(parts: Part[]): void {
+  const codes = new Map<Den, number>();
+  for (const part of parts) {
+    const { den, site, sample } = part; if (!den) continue;
+    const tie = (u: number, s: SurfaceSample) => { const d = den(u); let c = codes.get(d); if (c === undefined) codes.set(d, (c = denCode(d))); s.cx = d.at.x; s.cy = d.at.y; s.cz = d.at.z; s.g = c; };
+    part.ownG = true;
+    part.site = (u, a, s) => { site!(u, a, s); tie(u, s); };
+    part.sample = (u, a, s) => { sample(u, a, s); tie(u, s); return s; };
+  }
+}
+
 /** Long threads with waves that travel down them: tentacles that trail in the water. */
 export function trails(stems: Stem[], o: { rows?: number; sides?: number; oval?: [number, number]; waves?: number; swing?: number; r?(q: number, k: number): number; paint(q: number, a: number, k: number, p: Paint): void }): Part {
   const side = stems.map((s, k) => { const [x, y] = basis(new Vector3().subVectors(s.to, s.from).normalize()); return x.clone().multiplyScalar(Math.cos(k * 2.4)).addScaledVector(y, Math.sin(k * 2.4)).multiplyScalar((o.swing ?? 0.05) * s.from.distanceTo(s.to)); });
@@ -329,12 +348,12 @@ export function trails(stems: Stem[], o: { rows?: number; sides?: number; oval?:
 }
 
 /** A frilled band: two wings that ripple more towards their edges (an oral arm, a curtain of gonads). */
-export function ruffle(o: { points: Vector3[]; width(u: number): number; folds: number; deep?: number; fold?: number; dorsal?: Vector3; phase?: number; rows?: number; sway?: number; paint(u: number, edge: number, p: Paint): void }): Sweep {
+export function ruffle(o: { points: Vector3[]; width(u: number): number; folds: number; deep?: number; fold?: number; dorsal?: Vector3; phase?: number; rows?: number; sway?: number; /** How uneven the folds are: 0 a regular pleat. */ loose?: number; paint(u: number, edge: number, p: Paint): void }): Sweep {
   const ph = o.phase ?? 0, deep = o.deep ?? 0.5, V = o.fold ?? 0.35;
   const band = sweep({
     points: o.points, rows: o.rows ?? 96, sides: 18, dorsal: o.dorsal, spread: 'even', balls: 8, radius: (u) => o.width(u) * 0.4 + 1e-3,
     section: (u, a, w) => {
-      const W = o.width(u) * ease(0, 0.02, u) * ease(1, 0.97, u), x = Math.cos(a), e = Math.abs(x), k = deep * e ** 1.6 * W, f = o.folds * TAU * u + ph + (x > 0 ? 0 : 1.9);
+      const W = o.width(u) * ease(0, 0.02, u) * ease(1, 0.97, u), x = Math.cos(a), e = Math.abs(x), k = deep * e ** 1.6 * W, f = o.folds * TAU * u + ph + (x > 0 ? 0 : 1.9) + (o.loose ?? 0) * (1.6 * Math.sin(u * 13 + ph + x) + 1.1 * Math.sin(u * 29 - ph * 1.7 + 2 * x));
       // Folds on folds, the finer ones only at the very edge, as cloth that grew too long for its hem.
       const hem = e ** 5 * W * deep * 0.3 * Math.sin(f * 2.3 + 1.3 * Math.sin(f * 0.6));
       w[1] = W * x * (1 + 0.14 * Math.sin(f * 1.7) + 0.04 * Math.sin(f * 2.9)); w[0] = W * (V * e + 0.1 * Math.sin(a) * (1 - 0.6 * e)) + k * Math.sin(f) + hem; w[2] = 0.6 * k * Math.cos(f * 0.9);

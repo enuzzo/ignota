@@ -1,7 +1,8 @@
 import { Vector3 } from 'three/webgpu';
 import type { Genome } from '../../genome/genome';
 import { unitAt } from '../../genome/hash';
-import { Body, type Paint, type Part } from '../parts';
+import { JET } from '../../motion/organ';
+import { Body, type Paint, type Part, type SurfaceSample } from '../parts';
 import type { TissueSpec } from '../tissue';
 import { BARE, bare, blooms, bump, clamp01, curve, dyed, ease, limb, spot, thicket, tilted, trails, turned, type Dye, type Seat, type Stem } from './kit';
 import { TAU, V, type Oddity } from './shared';
@@ -50,15 +51,50 @@ interface Make { P: Genome['plan']; U(i: number, j?: number): number; parts: Par
 interface Made { tissue: Omit<TissueSpec, 'dye'>; mode: MotionMode }
 const out = (a: number) => V(Math.cos(a), 0, Math.sin(a));
 
-/** A swimming bell: a glass keg with four red canals and a mouth that puffs. Organs go to `inner`. */
-function bell(inner: Part[], outer: Part[], at: Vector3, dir: Vector3, up: Vector3, r: number, long: number, phase: number, angled = 0.12): void {
-  const pulse = (u: number, p: Paint) => { const m = 0.12 * r * u; p.fx = -dir.x * m; p.fy = -dir.y * m; p.fz = -dir.z * m; p.phase = phase; };
-  inner.push(turned({ base: at.clone().addScaledVector(dir, long * 0.24), axis: dir, dorsal: up, rows: 12, sides: 16, ring: (u, _a, q) => { q[0] = r * (0.12 + 0.62 * Math.sin(Math.PI * 0.5 * clamp01(u * 1.3)) ** 0.8); q[1] = long * 0.68 * u; }, paint: (u, a, _s, p) => { p.mark = 0.9 * Math.max(ease(0.93, 0.99, Math.cos(4 * a)), bump(u - 0.95, 0.06)); p.thin = 0.9; p.pale = 0.12; pulse(u, p); } }));
-  outer.push(turned({
-    base: at, axis: dir, dorsal: up, rows: 22, sides: 20,
-    ring: (u, a, q) => { const t = Math.min(u / 0.84, 1), k = clamp01((u - 0.84) / 0.16); q[0] = r * (0.34 + 0.7 * Math.sin(Math.PI * clamp01(0.03 + 0.7 * t)) ** 0.75) * ease(-0.01, 0.12, t) * (1 + angled * Math.cos(4 * a) * (1 - 0.6 * t)) * (1 - 0.42 * k); q[1] = long * (t - 0.16 * k); },
-    paint: (u, a, _s, p) => { p.thin = 1; p.pale = 0.5 * bump(u - 0.84, 0.04) + 0.25 * angled * 5 * ease(0.9, 1, Math.cos(4 * a)); pulse(u, p); },
-  }));
+interface Bell { at: Vector3; dir: Vector3; up: Vector3; r: number; long: number; phase: number; angled: number }
+/**
+ * The swimming bells of a colony: glass kegs, each with four red canals round a muscular sac. They are as
+ * full as the pack allows: where two would meet, both lie flat against the plane between their axes, in
+ * proportion to their girth, as the wedge-shaped bells of a real one do. So none can cut into another, and
+ * no beat brings them closer, because a beat only narrows. At each beat the sac closes on its water and the
+ * rim draws in to a nozzle that bulges with the jet, while the outer wall, which is stiff jelly, gives far
+ * less. `phase` is a bell's turn, in radians of the round. Organs go to `inner`.
+ */
+function bells(inner: Part[], outer: Part[], pack: Bell[]): void {
+  const c = V(0, 0, 0), e = V(0, 0, 0), d = V(0, 0, 0), v = V(0, 0, 0);
+  for (const b of pack) b.dir.normalize();
+  for (const b of pack) {
+    const { at, dir, r, long } = b, x = b.up.clone().addScaledVector(dir, -b.up.dot(dir)).normalize(), z = V(0, 0, 0).crossVectors(dir, x);
+    const near = pack.filter((o) => o !== b && o.at.distanceTo(at) < long + o.long + r + o.r);
+    /** The girth `g` at a height and an angle, as far as the neighbours leave room for it. */
+    const pressed = (g: number, h: number, a: number): number => {
+      c.copy(at).addScaledVector(dir, h); e.copy(x).multiplyScalar(Math.cos(a)).addScaledVector(z, Math.sin(a));
+      let tight = g ** -8;
+      for (const o of near) {
+        d.copy(c).sub(o.at); const t = Math.min(Math.max(d.dot(o.dir), 0), o.long * 0.86);
+        d.copy(o.at).addScaledVector(o.dir, t).sub(c); const l = d.length(), cos = d.dot(e) / Math.max(l, 1e-6);
+        if (cos > 0.05) tight += ((0.97 * l * r) / ((r + o.r) * cos)) ** -8;
+      }
+      return tight ** -0.125;
+    };
+    const beat = (s: SurfaceSample, p: Paint, narrow: number, shift: number) => {
+      v.set(s.px, s.py, s.pz).sub(at); const h = v.dot(dir);
+      v.addScaledVector(dir, -h).multiplyScalar(-narrow).addScaledVector(dir, shift * long); p.fx = v.x; p.fy = v.y; p.fz = v.z; p.phase = JET + b.phase / TAU;
+    };
+    inner.push(turned({
+      base: at.clone().addScaledVector(dir, long * 0.24), axis: dir, dorsal: b.up, rows: 12, sides: 16,
+      ring: (u, a, q) => { q[1] = long * 0.68 * u; q[0] = 0.72 * pressed((r / 0.72) * (0.12 + 0.62 * Math.sin(Math.PI * 0.5 * clamp01(u * 1.3)) ** 0.8), long * 0.24 + q[1], a); },
+      paint: (u, a, s, p) => { p.mark = 0.9 * Math.max(ease(0.93, 0.99, Math.cos(4 * a)), bump(u - 0.95, 0.06)); p.thin = 0.9; p.pale = 0.12; beat(s, p, 0.12 + 0.3 * Math.sin(Math.PI * clamp01(0.12 + 0.62 * u)), -0.06 * u); },
+    }));
+    outer.push(turned({
+      base: at, axis: dir, dorsal: b.up, rows: 22, sides: 20,
+      ring: (u, a, q) => {
+        const t = Math.min(u / 0.84, 1), k = clamp01((u - 0.84) / 0.16); q[1] = long * (t - 0.16 * k);
+        q[0] = pressed(r * (0.34 + 0.7 * Math.sin(Math.PI * clamp01(0.03 + 0.7 * t)) ** 0.75) * (1 + b.angled * Math.cos(4 * a) * (1 - 0.6 * t)), long * t, a) * ease(-0.01, 0.12, t) * (1 - 0.42 * k);
+      },
+      paint: (u, a, s, p) => { const t = clamp01(u / 0.84), k = clamp01((u - 0.84) / 0.16); p.thin = 1; p.pale = 0.5 * bump(u - 0.84, 0.04) + 0.25 * b.angled * 5 * ease(0.9, 1, Math.cos(4 * a)); beat(s, p, 0.05 + 0.15 * t + 0.32 * k, 0.1 * k - 0.05 * t); },
+    }));
+  }
 }
 
 function war({ P, U, parts }: Make): Made {
@@ -131,13 +167,18 @@ const drop = (parts: Part[], y: number, r: number) => parts.push(turned({ base: 
 
 function skirt({ P, U, parts }: Make): Made {
   // Physophora: two files of bells above a skirt of fat fingers, curls of bait among them.
-  const r = 0.2 + 0.05 * P.size, pairs = 2 + Math.floor(5 * U(8)), inner: Part[] = [], outer: Part[] = [], step = r * 1.35, top = pairs * step, fingers: Stem[] = [], bait: Stem[] = [], threads: Stem[] = [];
-  drop(inner, top + r * 0.6, r * 0.42);
-  inner.push(limb({ points: [V(0, top + r, 0), V(0, top / 2, 0), V(0, -r, 0)], rows: 20, sides: 10, r: () => r * 0.16, paint: (_u, _a, _s, p) => { p.mark = 0.75; } }));
-  for (let i = 0; i < pairs * 2; i++) { const z = i % 2 ? 1 : -1, d = V(z * 0.95, -0.16, 0.12 * z).normalize(), k = 0.75 + 0.35 * ease(0, 3, Math.floor(i / 2)); bell(inner, outer, V(z * r * 0.08, top - (i * step) / 2, 0), d, V(0, 1, 0), r * 0.92 * k, r * 2.1 * k, i * 0.9, 0.2); }
+  const r = 0.2 + 0.05 * P.size, pairs = 2 + Math.floor(5 * U(8)), inner: Part[] = [], outer: Part[] = [], step = r * 1.35, fingers: Stem[] = [], bait: Stem[] = [], threads: Stem[] = [];
   const n = 9 + Math.round(24 * U(4)), l = r * (1.9 + 3.6 * P.reach), droop = U(3), fat = 0.13 + 0.13 * U(5) * (n < 20 ? 1.4 : 0.8), rings = U(6) < 0.45 ? 2 + Math.floor(4 * U(7)) : 0;
   for (let row = 0; row < 2; row++) for (let i = 0; i < n; i++) { const a = ((i + row / 2) / n) * TAU, o = out(a), b = o.clone().multiplyScalar(r * 0.35).setY(-r * (0.3 + 0.3 * row)), L = l * (1 - 0.25 * row) * (0.85 + 0.3 * U(20 + row, i)); fingers.push({ from: b, via: b.clone().addScaledVector(o, L * 0.68).add(V(0, L * (0.3 - 0.4 * droop - 0.15 * row), 0)), to: b.clone().addScaledVector(o, L * (0.95 - 0.35 * droop - 0.12 * row)).add(V(0, L * (0.25 - 1.05 * droop - 0.25 * row), 0)), r: r * fat }); }
   for (let i = 0; i < 26; i++) { const a = U(30, i) * TAU, o = out(a), L = l * (0.6 + 0.9 * U(31, i)), b = o.clone().multiplyScalar(r * 0.3).setY(-r * 0.8), e = b.clone().addScaledVector(o, L * 0.5).add(V(0, -L, 0)); threads.push({ from: b, via: b.clone().addScaledVector(o, L * 0.3).add(V(0, -L * 0.35, 0)), to: e, r: r * 0.03 }); bait.push({ from: e, to: e.clone().add(V(0, -r * 0.45, 0)), r: r * 0.12 }); }
+  // The bells sit clear above the arch of the fingers.
+  let arch = -0.57 * r; for (const f of fingers) for (let q = 0; q <= 1; q += 0.1) { const w = 1 - q, k = (n: 'x' | 'y' | 'z') => w * w * f.from[n] + 2 * w * q * f.via![n] + q * q * f.to[n]; if (Math.hypot(k('x'), k('z')) < 2.3 * r) arch = Math.max(arch, k('y') + 1.2 * f.r); }
+  const top = pairs * step + arch + 0.62 * r;
+  drop(inner, top + r * 0.6, r * 0.42);
+  inner.push(limb({ points: [V(0, top + r, 0), V(0, top / 2, 0), V(0, -r, 0)], rows: 20, sides: 10, r: () => r * 0.16, paint: (_u, _a, _s, p) => { p.mark = 0.75; } }));
+  const pack: Bell[] = [];
+  for (let i = 0; i < pairs * 2; i++) { const z = i % 2 ? 1 : -1, d = V(z * 0.95, -0.16, 0.12 * z).normalize(), k = 0.75 + 0.35 * ease(0, 3, Math.floor(i / 2)); pack.push({ at: V(z * r * 0.08, top - (i * step) / 2, 0), dir: d, up: V(0, 1, 0), r: r * 0.92 * k, long: r * 2.1 * k, phase: i * 0.9, angled: 0.2 }); }
+  bells(inner, outer, pack);
   parts.push(...inner);
   parts.push(trails(threads, { rows: 14, sides: 5, waves: 0.8, swing: 0.05, r: () => 1, paint: (_q, _a, _k, p) => { p.mark = 0.7; } }), thicket(bait, { rows: 6, sides: 8, r: (q) => Math.sin(Math.PI * clamp01(0.12 + 0.8 * q)) ** 0.6, paint: (q, _a, _k, p) => { p.tip = 0.9; p.pale = 0.6 * bump(q - 0.5, 0.15); } }));
   parts.push(trails(fingers, { rows: 14, sides: 12, waves: 0.35, swing: 0.07, r: (q) => (0.5 + 0.75 * Math.sin(Math.PI * clamp01(0.08 + 0.72 * q))) * Math.sqrt(1 - ease(0.82, 1, q) ** 2 * 0.98), paint: (q, _a, _k, p) => { const b = rings ? ease(0, 0.5, Math.sin(q * rings * TAU)) : 0; p.mark = Math.max(0.75 * (1 - 0.7 * q), 0.8 * b); p.pale = 0.45 * bump(q - 0.6, 0.25) * (1 - b); p.tip = 0.8 * ease(0.82, 0.96, q); p.thin = 0.25; } }));
@@ -164,7 +205,9 @@ function rocket(m: Make): Made {
   // Marrus: an orange float, a double file of bells, a stem hung with stomachs and threads.
   const { P, U, parts, twigs } = m, r = 0.17 + 0.04 * P.size, pairs = 5 + Math.floor(4 * P.count), step = r * 1.25, top = pairs * step, inner: Part[] = [], outer: Part[] = [], turn = (U(1) - 0.5) * 1.6;
   drop(inner, top + r * 0.5, r * 0.5);
-  for (let i = 0; i < pairs * 2; i++) { const z = i % 2 ? 0 : Math.PI, j = Math.floor(i / 2), d = out(z + turn * (j / pairs)).add(V(0, -0.3, 0)).normalize(), k = 0.65 + 0.4 * ease(0, 3, j); bell(inner, outer, V(0, top - (i * step) / 2, 0).addScaledVector(d, r * 0.05), d, V(0, 1, 0), r * 0.88 * k, r * 2.3 * k, i * 0.7, 0.24); }
+  const pack: Bell[] = [];
+  for (let i = 0; i < pairs * 2; i++) { const z = i % 2 ? 0 : Math.PI, j = Math.floor(i / 2), d = out(z + turn * (j / pairs)).add(V(0, -0.3, 0)).normalize(), k = 0.65 + 0.4 * ease(0, 3, j); pack.push({ at: V(0, top - (i * step) / 2, 0).addScaledVector(d, r * 0.05), dir: d, up: V(0, 1, 0), r: r * 0.88 * k, long: r * 2.3 * k, phase: i * 0.7, angled: 0.24 }); }
+  bells(inner, outer, pack);
   const L = 0.9 + 2 * P.tall, sw = 0.2 + 0.9 * P.lean, ph = U(2) * TAU, line = (z: number, l: number): Vector3[] => { const p: Vector3[] = []; for (let i = 0; i <= 40; i++) { const t = i / 40; p.push(V(sw * t * Math.sin(ph + t * 4.5) - sw * t * 0 + z * 0.9 * l * t, -L * l * t, sw * t * Math.cos(ph + t * 3.4))); } return p; };
   const stem = limb({ points: [V(0, top + r, 0), V(0, top * 0.5, 0), ...line(0, 1)], rows: 90, sides: 8, r: (u) => r * (0.17 - 0.09 * u), paint: (_u, _a, _s, p) => { p.mark = 0.95; } }); inner.push(stem);
   garlands(stem, 22 + Math.round(12 * P.fringe), r * 0.75, m, inner, outer, 0.34);
@@ -178,7 +221,9 @@ function cone(m: Make): Made {
   const { P, U, parts } = m, n = 38 + Math.round(20 * P.count), R = 0.45 + 0.15 * P.flare, H = 1.3 + 0.7 * P.tall, inner: Part[] = [], outer: Part[] = [];
   drop(inner, H + 0.02, 0.07);
   const core = limb({ points: [V(0, H + 0.05, 0), V(0, 0, 0), V(0.05, -0.2, 0)], rows: 24, sides: 10, r: () => 0.06, paint: (_u, _a, _s, p) => { p.mark = 0.9; } }); inner.push(core);
-  for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, k = 0.3 + 0.7 * ease(0, 0.6, t), d = out(i * 2.399).add(V(0, 0.55 - 0.9 * t, 0)).normalize(), l = R * k; bell(inner, outer, V(0, H * (1 - t), 0).addScaledVector(d, l * 0.35), d, V(0, 1, 0), l * 0.3, l * 0.95, t * 9, 0.3); }
+  const pack: Bell[] = [];
+  for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, k = 0.3 + 0.7 * ease(0, 0.6, t), d = out(i * 2.399).add(V(0, 0.55 - 0.9 * t, 0)).normalize(), l = R * k; pack.push({ at: V(0, H * (1 - t), 0).addScaledVector(d, l * 0.35), dir: d, up: V(0, 1, 0), r: l * 0.3, long: l * 0.95, phase: t * 9, angled: 0.3 }); }
+  bells(inner, outer, pack);
   for (let k = 0; k < 5; k++) { const a = (k / 5) * TAU + U(1), o = out(a), s = V(-o.z, 0, o.x), L = 0.8 + 0.7 * P.reach, b = limb({ points: curve([V(0, -0.05, 0), o.clone().multiplyScalar(L * 0.4).setY(-L * 0.3), o.clone().multiplyScalar(L * 0.55).addScaledVector(s, L * 0.3).setY(-L * 0.8), o.clone().multiplyScalar(L * 0.4).addScaledVector(s, L * 0.55).setY(-L * 1.3)]), rows: 34, sides: 7, r: (u) => 0.03 - 0.015 * u, paint: (_u, _a, _s, p) => { p.mark = 0.9; } }); inner.push(b); garlands(b, 9, 0.13, { ...m, U: (i, j = 0) => U(i, j + k * 40) }, inner, outer, 0.1); }
   parts.push(...inner, ...outer);
   return { mode: 'jet', tissue: { soft: 'jelly', scale: 0.5, print: 0, stain: 0.05, clear: 1.5, relief: 0.3, rate: 1.5 } };
@@ -187,7 +232,7 @@ function cone(m: Make): Made {
 function twin(m: Make): Made {
   // Praya, Hippopodius: two great bells back to back tow a long curtain of small lives.
   const { P, U, parts } = m, r = 0.42 + 0.14 * P.size, inner: Part[] = [], outer: Part[] = [], face = U(1) * TAU, spread = 0.3 + 0.5 * U(2), D = out(face);
-  for (const z of [-1, 1]) bell(inner, outer, D.clone().multiplyScalar(z * r * 0.62).setY(z > 0 ? r * 0.25 : 0), D.clone().multiplyScalar(z * spread).add(V(0, -1, 0)).normalize().multiplyScalar(-1), D, r * (z > 0 ? 1 : 0.82), r * (z > 0 ? 2.5 : 2), z > 0 ? 0 : 1.6, 0.16);
+  bells(inner, outer, [-1, 1].map((z) => ({ at: D.clone().multiplyScalar(z * r * 0.62).setY(z > 0 ? r * 0.25 : 0), dir: D.clone().multiplyScalar(z * spread).add(V(0, -1, 0)).normalize().multiplyScalar(-1), up: D, r: r * (z > 0 ? 1 : 0.82), long: r * (z > 0 ? 2.5 : 2), phase: z > 0 ? 0 : 1.6, angled: 0.16 })));
   const L = 1.8 + 1.3 * P.tall, w = 0.5 + 0.5 * P.lean, pts: Vector3[] = [V(0, r * 0.7, 0)]; for (let i = 0; i <= 60; i++) { const t = i / 60; pts.push(V(w * t * Math.sin(t * 7 + face), -L * t, w * t * Math.cos(t * 5.5 + face))); }
   const stem = limb({ points: pts, rows: 100, sides: 8, r: (u) => 0.035 - 0.015 * u, paint: (_u, _a, _s, p) => { p.mark = 0.9; } }); inner.push(stem);
   garlands(stem, 34 + Math.round(16 * P.fringe), 0.17, m, inner, outer, 0.1);
@@ -204,7 +249,9 @@ function spiral(m: Make): Made {
   for (let i = 0; i < n; i++) { const f = stem.frame((i + 0.5) / n), a = i * 2.4, d = f.dorsal.clone().multiplyScalar(Math.cos(a)).addScaledVector(f.side, Math.sin(a)); if (i % 2) { const l = 0.1 + 0.05 * U(20, i); plumes.push({ from: f.point, to: f.point.clone().addScaledVector(d, l).add(V(0, -0.02, 0)), r: 0.02 }); } else { const l = (screw ? 0.12 + 0.25 * P.reach : 0.2 + 0.7 * P.reach) * (0.4 + U(21, i)); hair.push({ from: f.point, via: f.point.clone().addScaledVector(d, 0.08).add(V(0, -l * 0.5, 0)), to: f.point.clone().addScaledVector(d, 0.05).add(V(0, -l, 0)), r: 0.007 }); } }
   parts.push(...inner, thicket(plumes, { rows: 5, sides: 6, r: (q) => 0.5 + 0.7 * Math.sin(Math.PI * q) - 0.3 * q, paint: (q, _a, k, p) => { p.pale = 0.6; p.tip = k % 5 ? 0.15 : 0.9; p.thin = 0.4; p.mark = 0.2 * (1 - q); } }), trails(hair, { rows: 9, sides: 4, waves: 0.9, swing: 0.09, paint: (q, _a, _k, p) => { p.pale = 0.6; p.tip = 0.5 * q; p.thin = 0.5; } }));
   const head = pts[160], dir = pts[160].clone().sub(pts[157]).normalize();
-  for (let i = 0; i < 10; i++) { const a = i * 2.4, e = V(0, 1, 0).cross(dir).normalize(), g = dir.clone().cross(e), d = e.multiplyScalar(Math.cos(a)).addScaledVector(g, Math.sin(a)).addScaledVector(dir, 0.35).normalize(), k = 1 - 0.05 * i; bell(inner, outer, head.clone().addScaledVector(dir, 0.045 * i), d, dir, 0.075 * k, 0.2 * k, i, 0.2); }
+  const pack: Bell[] = [];
+  for (let i = 0; i < 10; i++) { const a = i * 2.4, e = V(0, 1, 0).cross(dir).normalize(), g = dir.clone().cross(e), d = e.multiplyScalar(Math.cos(a)).addScaledVector(g, Math.sin(a)).addScaledVector(dir, 0.35).normalize(), k = 1 - 0.05 * i; pack.push({ at: head.clone().addScaledVector(dir, 0.045 * i), dir: d, up: dir, r: 0.075 * k, long: 0.2 * k, phase: i, angled: 0.2 }); }
+  bells(inner, outer, pack);
   parts.push(...inner.slice(1), ...outer);
   return { mode: 'drift', tissue: { soft: 'jelly', scale: 0.4, print: 0, stain: 0.1, clear: 0.9, relief: 0.4, rate: 1 } };
 }

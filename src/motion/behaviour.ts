@@ -60,6 +60,8 @@ export class Behaviour {
   private spin = 0;
   private bank = 0;
   private tapAge = 99;
+  /** How old the touch before was when the last one came. */
+  private tapWas = 99;
   private readonly gaze?: Gaze;
   /** The stroke of a medusa: it drives the travel and the turns too (bell.ts). */
   readonly bell?: Bell;
@@ -117,6 +119,7 @@ export class Behaviour {
   /** A touch at `point` (creature space): the coat parts, and a shy animal bolts. */
   touch(point: Vector3) {
     sway.tapPoint.value.copy(point);
+    this.tapWas = this.tapAge;
     this.tapAge = 0;
     if (this.bell) { this.bell.startle(this.genome.move.shy); return; }
     if (this.arms) { this.arms.startle(); return; }
@@ -350,7 +353,7 @@ export class Behaviour {
     // The water going by, in creature space: against the travel, plus the turn.
     const by = -this.speed / size * 0.95 - this.drag * 0.45;
     sway.flow.value.set(this.axis.x * by, this.axis.y * by, this.axis.z * by);
-    sway.tap.value.set(this.tapAge, Math.max(0, 1 - this.tapAge / 3), 0, 0);
+    sway.tap.value.set(this.tapAge, Math.max(0, 1 - this.tapAge / 3), this.tapWas, 0);
     // Touched, a sessile animal draws in fast, holds a moment, then opens again over seconds.
     const withdrawn = sessile && this.tapAge < 1.4;
     // Out fast (a fifth of a second), back slowly (about three seconds to open; real anemones
