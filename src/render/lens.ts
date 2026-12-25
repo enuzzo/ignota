@@ -115,6 +115,9 @@ export interface Subject {
   framing: number;
 }
 
+/** Height of the film, in widths, from which a subject is held by the width. */
+const NARROW = 1.45;
+
 /**
  * Sets the camera's field of view for a lens focused at `focus` world units, and the lens
  * uniforms. Focused closer, the lens extends and the view narrows (focus breathing), as on
@@ -133,10 +136,13 @@ export function applyLens(camera: PerspectiveCamera, focus: number, framePixelsH
   const sf = Math.max(subject.framing * UNIT_MM, lens.focal * 1.05);
   const m = lens.focal / (s - lens.focal);
   const m0 = lens.focal / (sf - lens.focal);
-  const framed = blurOneRadiusBehind(lens.stop) * (framePixelsHigh / 1000) * ((subject.framing + r) / r);
+  // On a tall narrow screen the width decides how large the subject stands: the blur goes with the subject, not with the
+  // height of the film, or a phone would blur the same animal half as much again as a desk.
+  const stands = Math.min(1, NARROW * camera.aspect);
+  const framed = blurOneRadiusBehind(lens.stop) * (framePixelsHigh * stands / 1000) * ((subject.framing + r) / r);
   // The sensor footprint is a diameter. The gather and marine snow
   // both consume a radius, including during the transition to macro.
-  const literal = ((lens.focal / lens.stop) * m0 * framePixelsHigh) / (2 * height);
+  const literal = ((lens.focal / lens.stop) * m0 * framePixelsHigh * stands) / (2 * height);
   const towardLiteral = Math.max(1, literal / framed) ** (MACRO_SHARE * macroShare(m, m0));
   state.pixels = framePixelsHigh;
   state.m = m;

@@ -15,6 +15,8 @@ export interface PacerHost {
 
 const SLOT = 1000 / 60;
 const WINDOW = 400;
+/** The least share of the pixels a tier goes down to before the next one takes over. */
+export type Floors = Record<Tier, number>;
 
 export class Pacer {
   readonly state = { tier: 'high' as Tier, scale: 1, missRate: 0, fps: 60, frameMs: SLOT };
@@ -25,18 +27,24 @@ export class Pacer {
   private elapsed = 0;
   private misses = 0;
   private late = 0;
+  private uneven = 0;
   private strained = false;
   private clean = 0;
   private retryAfter = 3000;
   private previous?: { tier: Tier; scale: number };
   private warmup = 0;
 
-  constructor(private readonly host: PacerHost, private readonly ceiling: Tier, private readonly floor = 0.6) {
+  /** What a frame may last: two slots of a screen that gives thirty and no more, as an iPhone saving its battery does. */
+  private slot = SLOT;
+  /** Windows in a row at the very bottom with every frame on the second slot. */
+  private stuck = 0;
+
+  constructor(private readonly host: PacerHost, private readonly ceiling: Tier, private readonly floors: Floors = { high: 0.6, medium: 0.6, low: 0.6 }, private readonly handheld = false) {
     this.state.tier = ceiling;
   }
 
   private resetWindow() {
-    this.frames = this.elapsed = this.misses = this.late = 0;
+    this.frames = this.elapsed = this.misses = this.late = this.uneven = 0;
   }
 
   /** Uploads, compilation and resuming a tab count neither as load nor as spare capacity. */
@@ -66,22 +74,24 @@ export class Pacer {
     } else {
       // Limit the influence of a single long task. Require repeated late
       // frames and slow throughput, even on displays faster than 60 Hz.
-      this.elapsed += Math.min(gap, SLOT * 3);
+      this.elapsed += Math.min(gap, this.slot * 3);
       this.frames++;
-      if (gap > SLOT * 1.45) this.misses++;
-      if (gap > SLOT + 0.5) this.late++;
+      if (gap > this.slot * 1.45) this.misses++;
+      if (gap > this.slot + 0.5) this.late++;
+      if (Math.abs(gap - SLOT * 2) > 3) this.uneven++;
       if (this.elapsed >= WINDOW && this.frames >= 8) this.judge();
     }
     return Math.min(gap / 1000, 0.05);
   }
 
   private judge() {
-    const mean = this.elapsed / this.frames;
+    const mean = this.elapsed / this.frames, { slot } = this;
     this.state.missRate = this.misses / this.frames;
-    const slow = mean > SLOT + 0.4;
+    if (this.capped(mean)) return;
+    const slow = mean > slot + 0.4;
     const overloaded = slow && (this.late >= 2 || (this.strained && this.misses > 0));
     this.strained = slow && this.misses > 0;
-    const clean = this.misses === 0 && mean < SLOT + 0.35;
+    const clean = this.misses === 0 && mean < slot + 0.35;
     this.clean = clean ? this.clean + this.elapsed : 0;
     this.resetWindow();
     if (overloaded) {
@@ -92,7 +102,7 @@ export class Pacer {
         this.previous = undefined;
         this.retryAfter = Math.min(90000, this.retryAfter * 2);
         this.apply(tier, scale);
-      } else this.lighter(mean > SLOT * 1.35 ? 0.2 : 0.1);
+      } else this.lighter(mean > slot * 1.35 ? 0.2 : 0.1);
       return;
     }
     if (this.clean >= 1500) this.previous = undefined;
@@ -103,14 +113,40 @@ export class Pacer {
       this.apply(tier, Math.min(1, Math.round((scale + 0.1) * 100) / 100));
     } else if (!this.locked && scale === 1 && tier !== this.ceiling && this.clean >= this.retryAfter * 3) {
       this.previous = { tier, scale };
-      this.apply(TIERS[TIERS.indexOf(tier) + 1], Math.max(this.floor, 0.8));
+      this.apply(TIERS[TIERS.indexOf(tier) + 1], Math.max(this.floors[tier], 0.8));
     }
+  }
+
+  /**
+   * Handheld only. A phone that saves its battery shows thirty pictures a second, however little it is asked to draw. Taking pixels
+   * away buys nothing there: when all has been taken and every frame still lands on the second slot, all is given back,
+   * and from then on a frame may last two slots. The first frames that come faster end it.
+   */
+  private capped(mean: number): boolean {
+    if (this.slot > SLOT) {
+      if (mean > SLOT * 1.6) return false;
+      this.slot = SLOT;
+      this.resetWindow();
+      return true;
+    }
+    const { tier, scale } = this.state;
+    const bottom = scale <= this.floors[tier] + 1e-3 && (this.locked || tier === 'low');
+    this.stuck = this.handheld && bottom && !this.uneven ? this.stuck + 1 : 0;
+    if (this.stuck < 4) return false;
+    this.stuck = 0;
+    this.slot = SLOT * 2;
+    this.previous = undefined;
+    this.strained = false;
+    this.resetWindow();
+    this.apply(this.locked ? tier : this.ceiling, 1);
+    return true;
   }
 
   private lighter(step: number) {
     const s = this.state;
-    if (s.scale > this.floor + 1e-3) {
-      this.apply(s.tier, Math.max(this.floor, Math.round((s.scale - step) * 100) / 100));
+    const floor = this.floors[s.tier];
+    if (s.scale > floor + 1e-3) {
+      this.apply(s.tier, Math.max(floor, Math.round((s.scale - step) * 100) / 100));
     } else if (!this.locked && s.tier !== 'low') {
       // Keep the same scale. Increasing it at this point can cancel all
       // the savings of the cheaper lighting, shadows and geometry.

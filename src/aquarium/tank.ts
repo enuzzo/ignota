@@ -7,7 +7,8 @@ import { built, prepared, reveal } from '../ui/genesis';
 import { colony } from './grazers/colony';
 import { printFrom } from './sunprint';
 import { suspension } from './suspension';
-import { renderFrame, shapeAperture, warm } from '../render/pipeline';
+import { renderFrame, setRatio, shapeAperture, warm } from '../render/pipeline';
+import { floors, handheld, printPixels, tankPixels } from '../render/pixels';
 import { rehearse } from '../render/rehearse';
 import { Pacer, TIERS, type Tier } from '../render/pacer';
 import { pump } from './current';
@@ -225,20 +226,18 @@ export async function aquarium() {
   const resize = () => {
     const { tier, scale } = pacer.state;
     const optical = clear && tier === 'high' ? Math.min(1.52, Math.sqrt(2_800_000 / (innerWidth * innerHeight))) : 1;
-    renderer.setPixelRatio(
-      Math.min(Math.max(optical, devicePixelRatio), tier === 'high' ? 1.6 : tier === 'medium' ? 1.3 : 1) * scale
-    );
     renderer.setSize(innerWidth, innerHeight);
+    setRatio(Math.min(Math.max(optical, devicePixelRatio), tankPixels[tier]) * scale, printPixels(tier));
   };
   function quality(tier: Tier) {
     resize();
     nature?.quality(tier);
     shapeAperture(tier === 'high' ? 32 : tier === 'medium' ? 20 : 12, 9, 0.72);
   }
-  let pacer = new Pacer({ setScale: resize, setTier: quality }, TIERS.includes(forced) ? forced : 'high');
+  let pacer = new Pacer({ setScale: resize, setTier: quality }, TIERS.includes(forced) ? forced : 'high', floors, handheld);
   pacer.locked = TIERS.includes(forced);
   function changeTier(value: Tier | 'auto') {
-    pacer = new Pacer({ setScale: resize, setTier: quality }, value === 'auto' ? 'high' : value);
+    pacer = new Pacer({ setScale: resize, setTier: quality }, value === 'auto' ? 'high' : value, floors, handheld);
     pacer.locked = value !== 'auto';
     quality(pacer.state.tier);
     pacer.grace();

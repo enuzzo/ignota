@@ -2,6 +2,7 @@ import { doors } from './doors';
 import { drag, pull } from './drag';
 import { drawer } from './drawer';
 import { another, form } from './forms';
+import { watchGate } from '../render/gate';
 import { glyph } from './icons';
 import { dress } from './inks';
 import { itemOf, items, meet, tile, tr, worlds, type Item, type World } from './worlds';
@@ -17,6 +18,7 @@ export function strip(go: (item: Item) => void, opening?: () => void) {
   const root = document.createElement('nav'), bar = document.createElement('div'), row = document.createElement('div');
   const pane = document.createElement('div'), acts = document.createElement('div');
   pane.id = 'pane';
+  watchGate(pane);
   acts.id = 'acts';
   acts.className = 'chrome';
   root.id = 'strip';

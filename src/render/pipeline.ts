@@ -1,4 +1,4 @@
-import { HalfFloatType, NearestFilter, NodeMaterial, type Object3D, type PerspectiveCamera, QuadMesh, RenderPipeline, Scene, RenderTarget, Vector2, Vector3 } from 'three/webgpu';
+import { HalfFloatType, NearestFilter, NodeMaterial, type Object3D, type PerspectiveCamera, QuadMesh, RenderPipeline, Scene, RenderTarget, Vector2, Vector3, Vector4 } from 'three/webgpu';
 import {
   cos, cross, normalize, Fn, Loop, abs, mix, clamp, dot, pow, step, float, fract, int, length, max, min, pass, renderOutput, rtt, screenCoordinate, select, sin,
   smoothstep, sqrt, texture, uniform, uniformArray, uv, vec2, vec3, vec4,
@@ -7,6 +7,7 @@ import { smaa } from 'three/addons/tsl/display/SMAANode.js';
 import { lensUniforms } from './lens';
 import { camera, renderer, scene, studioDark } from './stage';
 import { settled } from './rehearse';
+import { gate } from './gate';
 import { cutout, opened, sheet } from './cutout';
 import { buildMotes } from './motes';
 import { lamps } from './softShadow';
@@ -175,22 +176,27 @@ export const cocRadius = (d: N): N => {
 
 // ----- depth of field ---------------------------------------------------------------------
 
-/** Taps of the gather: points of the aperture's shape, unit radius. Rebuilt when the lens changes. */
-const kernel = uniformArray(Array.from({ length: MAX_TAPS }, () => new Vector2()));
+/**
+ * Taps of the gather: points of the aperture's shape, unit radius, each with the area it stands for against an even share.
+ * Closer together towards the middle: beside a wide blur a small disc fell between evenly spread taps, which left specks
+ * along the outline of an animal. Rebuilt when the lens changes.
+ */
+const kernel = uniformArray(Array.from({ length: MAX_TAPS }, () => new Vector4()));
+const CROWD = 0.68;
 
 /**
  * Lays `taps` points evenly over the opening of the diaphragm: a polygon of `blades` sides,
  * rounded as the blades retract. Out-of-focus highlights take this shape.
  */
 export function shapeAperture(taps: number, blades: number, roundness: number) {
-  const points = kernel.array as Vector2[];
+  const points = kernel.array as Vector4[];
   const sector = (Math.PI * 2) / blades;
   for (let i = 0; i < MAX_TAPS; i++) {
-    const r = Math.sqrt((i + 0.5) / taps), a = i * 2.39996323 + 0.4;
+    const u = (i + 0.5) / taps, r = u ** CROWD, a = i * 2.39996323 + 0.4;
     const local = ((a % sector) + sector) % sector;
     const edge = Math.cos(sector / 2) / Math.cos(local - sector / 2);
     const scale = edge + (1 - edge) * roundness;
-    points[i].set(Math.cos(a) * r * scale, Math.sin(a) * r * scale);
+    points[i].set(Math.cos(a) * r * scale, Math.sin(a) * r * scale, 2 * CROWD * u ** (2 * CROWD - 1), 0);
   }
   post.taps.value = Math.min(taps, MAX_TAPS);
 }
@@ -266,7 +272,14 @@ const openness = (at: N, raw: N): N => {
 // shadows, and it carries no detail of its own worth keeping.
 // These fullscreen passes read depth from the scene or the input colour's
 // alpha channel. None writes or tests a depth buffer of its own.
-const intermediate = (node: N) => rtt(node, null, null, { depthBuffer: false });
+type Pass = N & { width: number | null; renderTarget: RenderTarget; setResolutionScale(share: number): void };
+/** Every pass between the scene and the print, with its share of the negative's pixels. */
+const passes: { pass: Pass; share: number }[] = [];
+const intermediate = (node: N, share = 1): Pass => {
+  const pass = rtt(node, null, null, { depthBuffer: false, resolutionScale: share }) as unknown as Pass;
+  passes.push({ pass, share });
+  return pass;
+};
 
 const occlusionMap = intermediate(Fn(() => {
   const at = uv();
@@ -324,7 +337,7 @@ function setOcclusion(taps: number) {
   for (const pass of occlusionPasses) {
     pass.autoUpdate = taps > 0;
     pass.width = pass.height = taps > 0 ? null : 1;
-    if (!taps) pass.setSize(1, 1);
+    pass.setResolutionScale(taps > 0 ? negative.share : 1);
   }
 }
 
@@ -375,7 +388,7 @@ const relitSoft = (at: N): N => {
   return sum.div(total);
 };
 
-const air = intermediate(Fn(() => vec4(gather!(uv(), distanceFromDepth(depth.sample(uv()).r)), 1))()).setResolutionScale(0.5) as N;
+const air = intermediate(Fn(() => vec4(gather!(uv(), distanceFromDepth(depth.sample(uv()).r)), 1))(), 0.5) as N;
 const airSoft = (at: N): N => {
   const sum = vec3(0).toVar();
   for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) sum.addAssign(air.sample(at.add(vec2(x, y).mul(post.texel).mul(2.6))).rgb);
@@ -409,7 +422,7 @@ const tiles = intermediate(Fn(() => {
     most.assign(max(most, select(solid, abs(prepared.sample(p).a), 0)));
   }
   return vec4(most, 0, 0, 1);
-})()).setResolutionScale(1 / TILE) as N;
+})(), 1 / TILE) as N;
 
 const spreadTiles = (source: N, direction: [number, number]) => intermediate(Fn(() => {
   const at = uv();
@@ -420,7 +433,7 @@ const spreadTiles = (source: N, direction: [number, number]) => intermediate(Fn(
     most.assign(max(most, select(far.greaterThan((Math.abs(i) - 1) * TILE), far, 0)));
   }
   return vec4(most, 0, 0, 1);
-})()).setResolutionScale(1 / TILE) as N;
+})(), 1 / TILE) as N;
 
 const reach = spreadTiles(spreadTiles(tiles, [1, 0]), [0, 1]);
 
@@ -442,8 +455,8 @@ const focused = Fn(() => {
   // size, so the water's disc is wider than the kernel: weighed over its full area it counted for
   // nothing, and a blurred thread took every pixel it could reach, whole: a fat cut-out with a
   // speckled edge where a photograph shows a veil.
-  const area = (r: N): N => { const seen = min(r, radius); return max(seen.mul(seen), cell); };
-  const weightHere = cell.div(area(here));
+  const covers = (r: N, cell: N): N => { const seen = min(r, radius); return cell.div(max(seen.mul(seen), cell)); };
+  const weightHere = covers(here, cell.mul((kernel.element(int(0)) as N).z));
   const sum = vec3(centre.rgb.mul(weightHere)).toVar();
   const total = float(weightHere).toVar();
   // How much of the gather the pixel takes: none under half a pixel of blur (it stays exactly
@@ -470,17 +483,22 @@ const focused = Fn(() => {
   const pinch = ecc.mul(-0.55);
   Loop({ start: int(0), end: select(active, post.taps, int(0)), type: 'int', condition: '<' }, ({ i }: { i: N }) => {
     const k = kernel.element(i) as N;
-    const offset = vec2(k.x.mul(ct).sub(k.y.mul(st)), k.x.mul(st).add(k.y.mul(ct))).mul(radius);
-    const tap = prepared.sample(at.add(offset.mul(post.texel)));
+    // On the middle of a pixel, never between two: halfway across an outline the sampler answered with half a sharp animal and
+    // half a wide blur, a disc of middling size that nothing in the scene has, and that laid a haze round every silhouette.
+    const aim = vec2(k.x.mul(ct).sub(k.y.mul(st)), k.x.mul(st).add(k.y.mul(ct))).mul(radius);
+    const offset = pixel.add(aim).floor().add(0.5).sub(pixel).toVar() as N;
+    const tap = prepared.sample(at.add(offset.mul(post.texel))).toVar() as N;
     const far = length(offset);
     const behind = tap.a.greaterThan(centre.a);
     const own = abs(tap.a);
     // Behind this pixel and less sharp than it: hidden by it.
     const spread = select(behind, min(own, here), own);
-    const edge = max(radius.mul(0.1), 0.75);
+    // A disc ends softly over a tenth of the kernel, but never over more than its own quarter: a sharp pixel has no disc to
+    // soften, and given one it laid a pale fringe round every bright animal, wider the fewer pixels a phone could draw.
+    const edge = clamp(spread.mul(0.25), 0.5, max(radius.mul(0.1), 0.75));
     // This pixel seen from the tap, against the barrel's clip.
     const clipped = smoothstep(edge.negate(), edge, spread.sub(length(offset.add(pinch.mul(spread)))));
-    const weight = smoothstep(far.sub(edge), far.add(edge), spread).mul(clipped).mul(cell.div(area(spread)));
+    const weight = smoothstep(far.sub(edge), far.add(edge), spread).mul(clipped).mul(covers(spread, cell.mul(k.z)));
     sum.addAssign(tap.rgb.mul(weight));
     total.addAssign(weight);
   });
@@ -489,7 +507,7 @@ const focused = Fn(() => {
 })();
 
 // Smooths the grain of the turned kernel, only where the gather brought light in from
-// elsewhere: each of a 3x3 neighbourhood counts as much as both it and this pixel were
+// elsewhere: each of eight neighbours counts as much as both it and this pixel were
 // gathered, so an untouched pixel keeps exactly its own value. Judged on the result, not on
 // the pixel's own blur: a sharp pixel under a blurred foreground edge is gathered too, and
 // left unsmoothed it showed a checkerboard along every soft silhouette.
@@ -498,10 +516,11 @@ const smoothed = Fn(() => {
   const at = uv();
   const own = smoothstep(0.1, 0.4, gathered.sample(at).a);
   const sum = vec3(0).toVar(), total = float(0).toVar();
-  for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) {
-    const p = at.add(vec2(x, y).mul(post.texel).mul(1.5));
-    const w = x === 0 && y === 0 ? float(1) : own.mul(smoothstep(0.1, 0.4, gathered.sample(p).a)).mul(x === 0 || y === 0 ? 0.8 : 0.55);
-    sum.addAssign(gathered.sample(p).rgb.mul(w));
+  // Whole pixels here too: a reading between a sharp pixel and a gathered one drew a thin second line beside every outline.
+  for (const [x, y] of [[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+    const near = gathered.sample(at.add(vec2(x, y).mul(post.texel))).toVar() as N;
+    const w = x === 0 && y === 0 ? float(1) : own.mul(smoothstep(0.1, 0.4, near.a)).mul(x === 0 || y === 0 ? 0.6 : 0.8);
+    sum.addAssign(near.rgb.mul(w));
     total.addAssign(w);
   }
   return sum.div(total);
@@ -547,12 +566,15 @@ const motesColour = motesPass.getTextureNode('output') as N;
 // Veiling glare. Bright water bleeds a little over the dark branch in front of it, as it does
 // through any real lens. An eighth of the resolution, energy taken from the picture itself.
 const VEIL = 8;
+/** The corners of what the gate let through, in shares of the frame: glare never gathers from beyond them. */
+const lit = { from: uniform(new Vector2(0, 0)), to: uniform(new Vector2(1, 1)) };
+const inGate = (at: N): N => clamp(at, lit.from, lit.to);
 const small = intermediate(Fn(() => {
   const at = uv();
   const sum = vec3(0).toVar();
-  for (const [x, y] of [[-2, -2], [2, -2], [-2, 2], [2, 2]]) sum.addAssign(prepared.sample(at.add(vec2(x, y).mul(post.texel))).rgb.min(8));
+  for (const [x, y] of [[-2, -2], [2, -2], [-2, 2], [2, 2]]) sum.addAssign(prepared.sample(inGate(at.add(vec2(x, y).mul(post.texel)))).rgb.min(8));
   return vec4(sum.mul(0.25), 1);
-})()).setResolutionScale(1 / VEIL) as N;
+})(), 1 / VEIL) as N;
 const spreadVeil = (source: N, x: number, y: number) => intermediate(Fn(() => {
   const at = uv();
   const sum = vec3(0).toVar();
@@ -560,10 +582,10 @@ const spreadVeil = (source: N, x: number, y: number) => intermediate(Fn(() => {
   for (let i = -6; i <= 6; i++) {
     const w = Math.exp(-(i * i) / 14);
     total += w;
-    sum.addAssign(source.sample(at.add(vec2(x * i, y * i).mul(post.texel).mul(VEIL * 1.5))).rgb.mul(w));
+    sum.addAssign(source.sample(inGate(at.add(vec2(x * i, y * i).mul(post.texel).mul(VEIL * 1.5)))).rgb.mul(w));
   }
   return vec4(sum.div(total), 1);
-})()).setResolutionScale(1 / VEIL) as N;
+})(), 1 / VEIL) as N;
 const glareX = spreadVeil(small, 1, 0);
 const glare = spreadVeil(glareX, 0, 1);
 /** At zero the three small passes stop. */
@@ -583,7 +605,55 @@ const graded = Fn(() => {
 })();
 
 // SMAA: follows thin edges far better than FXAA, which smeared fine hairs.
-const display = intermediate(smaa(renderOutput(graded))) as N;
+const edges = smaa(renderOutput(graded)) as unknown as {
+  setSize(w: number, h: number): void; _renderTargetEdges: RenderTarget; _renderTargetWeights: RenderTarget; _renderTargetBlend: RenderTarget;
+};
+const display = intermediate(edges as unknown as N) as N;
+
+// ----- the negative and the print -----------------------------------------------------------
+// The passes draw a negative with as many pixels as the machine can afford; the last pass prints it with the screen's own.
+// Left to the browser, the enlargement was a plain blend of four pixels: on a phone, which has three pixels to a point,
+// every edge came out as a haze. Here it is done by a kernel that keeps edges, and the grain is as fine as the screen.
+const negative = { share: 1 };
+const fit = edges.setSize.bind(edges);
+edges.setSize = (w, h) => fit(Math.floor(w * negative.share), Math.floor(h * negative.share));
+
+/** Pixels to a point of the page: `ratio` for the negative, `fine` for the print. */
+export function setRatio(ratio: number, fine: number) {
+  const print = Math.max(ratio, fine);
+  renderer.setPixelRatio(print);
+  const share = ratio / print;
+  if (negative.share === share) return;
+  negative.share = share;
+  scenePass.setResolutionScale(share);
+  motesPass.setResolutionScale(share);
+  for (const { pass, share: own } of passes) if (pass.width === null) pass.setResolutionScale(own * share);
+}
+
+/**
+ * The negative enlarged at a point of the frame. A cubic through four pixels each way (nine readings folded into five by the
+ * sampler, the corners left out) keeps the slope of an edge; what it overshoots is cut at the lightest and darkest of the
+ * pixels it lies between, so no edge gets a pale line beside it.
+ */
+const enlarge = (at: N): N => {
+  const p = at.div(post.texel).toVar() as N, c = p.sub(0.5).floor().add(0.5).toVar() as N, f = p.sub(c).toVar() as N;
+  const w0 = f.mul(f.mul(float(1).sub(f.mul(0.5))).sub(0.5)), w1 = f.mul(f).mul(f.mul(1.5).sub(2.5)).add(1);
+  const w2 = f.mul(f.mul(float(2).sub(f.mul(1.5))).add(0.5)), w3 = f.mul(f).mul(f.mul(0.5).sub(0.5));
+  const w12 = w1.add(w2).toVar() as N;
+  const near = c.add(w2.div(w12)).mul(post.texel).toVar() as N, before = c.sub(1).mul(post.texel).toVar() as N, after = c.add(2).mul(post.texel).toVar() as N;
+  const read = (x: N, y: N): N => display.sample(vec2(x, y)).rgb;
+  const parts: [N, N][] = [
+    [read(near.x, near.y), w12.x.mul(w12.y)],
+    [read(near.x, before.y), w12.x.mul(w0.y)], [read(near.x, after.y), w12.x.mul(w3.y)],
+    [read(before.x, near.y), w0.x.mul(w12.y)], [read(after.x, near.y), w3.x.mul(w12.y)],
+  ];
+  const sum = vec3(0).toVar(), total = float(0).toVar();
+  for (const [colour, weight] of parts) { sum.addAssign(colour.mul(weight)); total.addAssign(weight); }
+  const cubic = sum.div(total);
+  const corners = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([x, y]) => display.sample(c.add(vec2(x, y)).mul(post.texel)).rgb.toVar() as N);
+  const low = min(min(corners[0], corners[1]), min(corners[2], corners[3])), high = max(max(corners[0], corners[1]), max(corners[2], corners[3]));
+  return clamp(cubic, low, high);
+};
 
 /**
  * The print, in display values, after tone mapping, in a photographer's order:
@@ -650,7 +720,9 @@ const finished = Fn(() => {
   // where every bright edge would show it.
   const from = at.sub(0.5);
   const off = from.mul(from.length().mul(film.aberration.mul(4)).mul(mix(float(1), float(0.35), studioDark)));
-  const c0 = vec3(display.sample(at.add(off)).r, display.sample(at).g, display.sample(at.sub(off)).b);
+  // The fringe is a small difference, so it is read plainly and laid over the enlargement.
+  const plain = display.sample(at).rgb.toVar() as N;
+  const c0 = enlarge(at).add(vec3(display.sample(at.add(off)).r.sub(plain.r), 0, display.sample(at.sub(off)).b.sub(plain.b)));
   const graded0 = pow(clamp(c0.mul(film.slope).add(film.offset), 0, 1), film.power);
   const y = curve(graded0);
   const l = dot(y, LUMA);
@@ -696,9 +768,10 @@ const size = new Vector2();
 
 /** Draws one frame. `dt` in seconds. */
 export function renderFrame(dt: number, aoSamples?: number) {
-  renderer.getDrawingBufferSize(size);
+  negativeSize();
   post.texel.value.set(1 / size.x, 1 / size.y);
-  tileTexel.value.set(1 / Math.floor(size.x / TILE), 1 / Math.floor(size.y / TILE));
+  const { share } = negative;
+  tileTexel.value.set(1 / Math.floor(size.x / share * (share / TILE)), 1 / Math.floor(size.y / share * (share / TILE)));
   post.aspect.value = size.x / size.y;
   post.near.value = camera.near;
   post.far.value = camera.far;
@@ -718,7 +791,9 @@ export function renderFrame(dt: number, aoSamples?: number) {
   focusFlip = 1 - focusFlip;
   focusState.value = write.texture;
 
+  frameGate();
   pipeline.render();
+  renderer.setScissorTest(false);
   // At the low tier the crevice map is drawn once and kept. In a rehearsal that one drawing may have
   // been left out, its shader still in the making: the map stayed black, and so did the picture.
   if (!occlusionTaps.value && !settled()) for (const pass of occlusionPasses) pass.textureNeedsUpdate = true;
@@ -763,7 +838,37 @@ export function warm(object: Object3D) {
   return done.finally(() => renderer.setRenderTarget(null));
 }
 
-/** Frame size in pixels, for the lens (pixels per mm of sensor). */
+/** Size of the negative in pixels. */
+function negativeSize(): Vector2 {
+  return renderer.getDrawingBufferSize(size).multiplyScalar(negative.share).floor();
+}
+
+/** Height of the negative in pixels, for the lens (pixels per mm of sensor). */
 export function frameHeight(): number {
-  return renderer.getDrawingBufferSize(size).y;
+  return negativeSize().y;
+}
+
+const paper = new Vector2(), window4 = new Vector4();
+/** Nothing is drawn beyond the gate but a margin, as wide as the widest disc that can reach in. */
+function frameGate() {
+  const whole = gate.whole || !!cutout || (gate.left <= 0 && gate.top <= 0 && gate.right >= 1 && gate.bottom >= 1);
+  const { x: w, y: h } = size, margin = Math.ceil(post.maxRadius.value) + 12;
+  const left = whole ? 0 : Math.max(0, Math.floor(gate.left * w - margin)), top = whole ? 0 : Math.max(0, Math.floor(gate.top * h - margin));
+  const right = whole ? w : Math.min(w, Math.ceil(gate.right * w + margin)), bottom = whole ? h : Math.min(h, Math.ceil(gate.bottom * h + margin));
+  lit.from.value.set(left / w, top / h);
+  lit.to.value.set(right / w, bottom / h);
+  const cut = (target: RenderTarget, own: number) => {
+    target.scissorTest = !whole;
+    if (!whole) target.scissor.set(Math.floor(left * own), Math.floor(top * own), Math.ceil((right - left) * own) + 1, Math.ceil((bottom - top) * own) + 1);
+  };
+  for (const { pass, share } of passes) if (pass.width === null) cut(pass.renderTarget, share);
+  for (const target of [edges._renderTargetEdges, edges._renderTargetWeights, edges._renderTargetBlend]) cut(target, 1);
+  for (const scene of [scenePass, motesPass]) {
+    if (whole) scene.setScissor(null as unknown as Vector4);
+    else scene.setScissor(window4.set(left, top, right - left, bottom - top).divideScalar(negative.share));
+  }
+  // The print: the window itself, and a hair more under the edge of the sheet.
+  renderer.getSize(paper);
+  renderer.setScissorTest(!whole);
+  if (!whole) renderer.setScissor(Math.max(0, gate.left * paper.x - 2), Math.max(0, gate.top * paper.y - 2), (gate.right - gate.left) * paper.x + 4, (gate.bottom - gate.top) * paper.y + 4);
 }

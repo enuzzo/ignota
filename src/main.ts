@@ -18,7 +18,7 @@ import { Behaviour } from './motion/behaviour';
 import { setCurrent, sway } from './motion/sway';
 import { applyLens, depthOfField, framingDistance, lens, lensUniforms } from './render/lens';
 import { Pacer, TIERS, type Tier } from './render/pacer';
-import { FOCUS_RANGE, frameHeight, moteField, post, renderFrame, shapeAperture } from './render/pipeline';
+import { FOCUS_RANGE, frameHeight, moteField, post, renderFrame, setRatio, shapeAperture } from './render/pipeline';
 import { camera, fitShadow, initStage, isWebGPU, lightSubject, renderer, scene, setKeyTransmission, setStudio, stageLit } from './render/stage';
 import { offstage, rehearse } from './render/rehearse';
 import { charted, moor, settle, surface as rise } from './render/anchorage';
@@ -38,6 +38,8 @@ import { initUi, setSpecimen, showLens, showReticle, type Specimen } from './ui/
 import { underLens, underScope } from './ui/observation';
 import { composePlate } from './ui/plate';
 import { measureRoom, placeInRoom } from './ui/room';
+import { gate } from './render/gate';
+import { creaturePixels, floors, handheld, phone, printPixels } from './render/pixels';
 import { setFlesh } from './creature/flesh';
 
 const query = new URLSearchParams(location.search);
@@ -50,10 +52,10 @@ const forceLand = query.has('terra');
 const onLand = (genome: Genome) => (!cutout || sheet.porthole.value > 0) && (forceLand || genome.habitat.kind === 'terrestrial');
 
 /** What each quality tier draws. Lower tiers thin out, shrink or shorten; none drops frames. */
-const QUALITY: Record<Tier, { taps: number; blur: number; shadow: number; density: number; motes: number; ratio: number }> = {
-  high: { taps: 48, blur: 44, shadow: 2048, density: 1, motes: 520, ratio: 1.5 },
-  medium: { taps: 32, blur: 32, shadow: 1024, density: 0.7, motes: 380, ratio: 1.5 },
-  low: { taps: 20, blur: 20, shadow: 512, density: 0.42, motes: 220, ratio: 1.15 },
+const QUALITY: Record<Tier, { taps: number; blur: number; shadow: number; density: number; motes: number }> = {
+  high: { taps: 48, blur: 44, shadow: 2048, density: 1, motes: 520 },
+  medium: { taps: 32, blur: 32, shadow: 1024, density: 0.7, motes: 380 },
+  low: { taps: 20, blur: 20, shadow: 512, density: 0.42, motes: 220 },
 };
 
 /** The microscope comes in a file of its own: a page that opens on an animal does not wait for it. */
@@ -104,7 +106,12 @@ const lot = lots();
 /** Species seen, most recent last: the cross button pairs the current one with the one before. */
 const seen: number[] = [];
 
-const baseRatio = () => Math.min(window.devicePixelRatio || 1, QUALITY[tier].ratio);
+const baseRatio = () => Math.min(window.devicePixelRatio || 1, creaturePixels[tier]);
+/** The microscope draws straight on the screen: its picture has no print of its own. */
+function setPixels(scale = pacer?.state.scale ?? 1) {
+  const ratio = baseRatio() * scale;
+  setRatio(ratio, micro ? ratio : printPixels(tier));
+}
 
 // The WebGL2 path spends most of its budget shading a dense bed twice
 // for the area lights and gathering defocused pixels. Keep the same glass,
@@ -129,7 +136,7 @@ function applyTier(next: Tier) {
     refreshLand();
   }
   setMossShare(Math.min(1, q.density * 0.85));
-  renderer.setPixelRatio(baseRatio() * (pacer?.state.scale ?? 1));
+  setPixels();
 }
 
 /** The waters a sea animal can be photographed in: the lit middle, the edge, and whether its night lamps are on. */
@@ -183,6 +190,7 @@ function show(genome: Genome, record = true, ready?: Ready) {
   } else {
     showMacro(genome, ready);
   }
+  if (pacer) setPixels();
   setSpecimen(specimen);
   // The name is up: frame the subject in the room they leave.
   measureRoom();
@@ -530,6 +538,7 @@ let held = false;
 let resting = false;
 
 function step(frameDt: number) {
+  gate.whole = wantStill;
   const dt = held ? 0 : frameDt;
   time += dt;
   if (micro) {
@@ -802,12 +811,11 @@ export async function start() {
 
   // First guess of the tier: phones start in the middle. The pacer corrects it from there.
   const forced = query.get('tier') as Tier | null;
-  const phone = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 820;
   const first: Tier = forced && TIERS.includes(forced) ? forced : phone ? 'medium' : 'high';
   pacer = new Pacer({
-    setScale: (scale) => renderer.setPixelRatio(baseRatio() * scale),
+    setScale: setPixels,
     setTier: applyTier,
-  }, first, 0.6);
+  }, first, floors, handheld);
   pacer.locked = forced !== null && TIERS.includes(forced);
   tier = first;
   resize();

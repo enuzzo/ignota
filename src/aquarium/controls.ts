@@ -15,6 +15,7 @@ import { shelf } from './shelf';
 import { listen, watch } from './sound';
 import { nameOf } from './stocking';
 import { setScreen } from './backdrop';
+import { gate } from '../render/gate';
 import { turn } from '../ui/turn';
 import { screenNames, screenOf, screens, type Screen } from './screens';
 import type { Population } from './population';
@@ -197,7 +198,9 @@ export function controls(
   const looks = tool(tools, 'camera-menu', 'cube', tr('View', 'Vista'), tr('Views', 'Viste'), () => unfold(optics.hidden ? optics : undefined));
   const shot = tool(tools, 'still', 'camera', tr('Photo', 'Foto'), tr('Save a photo', 'Salva una foto'), () => {
     // Asked for after the scene asked for its own frame: the picture is still in the buffer.
+    gate.whole = true;
     requestAnimationFrame(() => {
+      gate.whole = false;
       const live = document.querySelector<HTMLCanvasElement>('#stage canvas')!, copy = document.createElement('canvas');
       copy.width = live.width;
       copy.height = live.height;

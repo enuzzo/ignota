@@ -1645,3 +1645,32 @@ becomes a crest or a rubble bed, a wall a wall, a roof an overhang.
   sand) hold 60 fps on both backends at full scale.
 - 2026-12-24: in animals of clear jelly no clear wall throws a shade, not only the bell: the wall of a comb jelly darkened
   its own stomach on WebGPU and not on WebGL2 (1064246). Now both backends agree, and the muscle bands of salps show.
+
+## The negative and the print (2026-12-25)
+
+- Why: on an iPhone the picture was soft, glowing and coarse (owner). Three causes, all found on an emulated 390x844 screen at
+  three pixels to a point: 1.5 pixels were drawn to a point and could go down to 0.7, the browser enlarged them with a plain
+  blend, and every bright outline had a haze up to ten pixels wide.
+- The haze was not the glare. The gather of the depth of field read its source between two pixels: halfway across an outline the
+  sampler answered with half a sharp animal and half a wide blur, a disc of middling size that nothing in the scene has. It now
+  reads whole pixels, and so does the pass that smooths after it. This was wrong on every screen, not only on a phone.
+- The passes draw a negative with as many pixels as the machine affords; the last pass prints it with the screen's own pixels
+  (`setRatio`, render/pipeline.ts), by a cubic through four pixels each way whose overshoot is cut at the pixels it lies between.
+  The pacer moves the negative, never the print. A saved photograph has the pixels of the print.
+- What lies under the sheet is not drawn (`render/gate.ts`): with the drawer open that is up to half of a phone's screen, and those
+  pixels go to the picture. A margin as wide as the widest disc is drawn around the window. While the window moves, for a
+  photograph and without a window, the frame is whole.
+- On a phone effects go first and pixels last (`render/pixels.ts`): two pixels to a point at the middle tier, 1.5 at the low
+  one, never under one. Elsewhere the numbers are what they were.
+- An iPhone that saves its battery shows thirty pictures a second whatever it draws, and the pacer took that for a load and threw
+  everything away for nothing. On handhelds, thirty steady pictures a second at the very bottom now mean a slower screen, and
+  all is given back (`capped`, render/pacer.ts). Not on a computer: there a slow machine must keep the way back to sixty.
+- On a tall narrow screen the blur is scaled to the animal, which the width holds, and not to the height of the film.
+- The microscope draws straight on the screen, so its picture has no print: two pixels to a point on a phone, enlarged by the browser.
+- The print costs the same whatever the negative: 0.6 ms at 2880x1800 on the owner's Mac (WebGL2, low tier 3.1 to 3.7 ms a frame, high
+  tier 14.4 and 14.0; frames drawn back to back and waited for, both versions in turns). An integrated graphics card would pay several
+  times that, so at the low tier a computer prints 1.5 pixels to a point (`printPixels`).
+- `npm run bench -- --built --auto --phone` on the owner's Mac while it was rendering other work (load 25 to 75), before and after in
+  the same minutes, two rounds: 59.9 paced on both backends, but for one of the after runs (WebGL2 at ratio 2 under load 75, 29.9; 59.9
+  the time before). 390x844 at ratio 3, low tier: 269x582 pixels drawn before; now a print of 1170x2532 from a negative at 0.6 to 0.9.
+- Not measured on a real iPhone.
