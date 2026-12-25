@@ -174,13 +174,14 @@ export function wall({ here, go, leave }: { here?: Item; go: (item: Item) => voi
 function arrive(b: HTMLElement, still: boolean) {
   const live = document.querySelector<HTMLCanvasElement>('#stage canvas');
   if (!live) return;
-  // Asked for after the scene asked for its own frame: the picture is still in the buffer. Its subject stands above the strip.
+  // Asked for after the scene asked for its own frame: the picture is still in the buffer, where the sheet leaves a window.
   requestAnimationFrame(() => {
     const box = b.getBoundingClientRect(), k = Math.min(2, devicePixelRatio), shot = document.createElement('canvas');
     shot.width = box.width * k;
     shot.height = box.height * k;
-    const scale = Math.max(shot.width / live.width, shot.height / live.height), w = live.width * scale, h = live.height * scale;
-    shot.getContext('2d')!.drawImage(live, (shot.width - w) / 2, (shot.height - h) * 0.28, w, h);
+    const pane = document.querySelector('#pane')!.getBoundingClientRect(), dots = live.width / innerWidth;
+    const scale = Math.min(pane.width / box.width, pane.height / box.height) * dots, w = box.width * scale, h = box.height * scale;
+    shot.getContext('2d')!.drawImage(live, (pane.left + pane.width / 2) * dots - w / 2, (pane.top + pane.height / 2) * dots - h / 2, w, h, 0, 0, shot.width, shot.height);
     b.querySelector('img')!.replaceWith(shot);
     if (still) return;
     const grow = Math.max(innerWidth / box.width, innerHeight / box.height);
