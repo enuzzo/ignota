@@ -18,6 +18,8 @@ export interface Animal {
 
 const clamp = MathUtils.clamp;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+/** From the middle of the tank: up to the rim of its front pane, down to its foot, and where its lamp hangs (`pendant`, aquarium/room.ts). */
+const RIM = 3.05, FOOT = 3.2, LAMP = { bottom: 4.4, back: -0.79, top: 4.53, front: 0.72 };
 
 export function viewfinder(
   camera: PerspectiveCamera,
@@ -42,6 +44,10 @@ export function viewfinder(
   let seen: Animal | undefined;
   let tracking: Animal | undefined, subject: Plate | undefined, moving: Target | undefined;
   const maximum = () => height() / 0.365;
+  /** How far the picture is raised, in heights of the screen: where it is going, and where it is. */
+  let lift = 0, lifted: number | undefined;
+  /** The same, in units on the pane when the whole tank is seen. */
+  const raised = () => (lifted ?? 0) * height();
   const pilot = new Pilot(habitat);
   const orbit = new Turntable();
   const photo = photographer(population, habitat, () => reduced.matches);
@@ -215,10 +221,29 @@ export function viewfinder(
   let lastAspect = aspect(),
     lastHeight = height();
   function constrain(point: Vector2, mag: number) {
-    const edge = (size: number, span: number) => Math.max(0, size - span / (2 * mag));
-    const dx = edge(6.38, height() * aspect()),
-      dy = edge(3.15, height());
-    point.set(clamp(point.x, -dx, dx), clamp(point.y, -dy, dy));
+    const edge = (size: number, span: number) => size - span / (2 * mag);
+    const dx = Math.max(0, edge(6.38, height() * aspect())),
+      dy = edge(3.15, height()),
+      low = raised() / mag;
+    point.set(clamp(point.x, -dx, dx), clamp(point.y, Math.min(-low, -dy - Math.max(low, 0)), Math.max(-low, dy + Math.max(-low, 0))));
+  }
+  /**
+   * A wide screen holds the whole tank, but the sheet leaves a window in it that begins and ends higher: the tank stands in the
+   * window, not on the screen. Where the lamp fits over it, above the big buttons (`tabs` pixels), it is in the picture with the
+   * tank. Where it does not, it is out of it: the edge of the window never cuts it in two.
+   */
+  function stand({ top, bottom }: { top: number; bottom: number }, tabs: number) {
+    const unit = innerHeight / height(), middle = innerHeight / 2, floor = bottom - tabs;
+    // The lamp hangs behind the pane, and is seen the smaller for it.
+    const smaller = (z: number) => front / (distance - z), lamp = LAMP.top * smaller(LAMP.front);
+    if (aspect() < 1 || top < 8) lift = 0;
+    else if (floor - top > (lamp + FOOT) * unit + 24) lift = middle - ((lamp - FOOT) / 2) * unit - (top + floor) / 2;
+    else {
+      const out = (middle - top + 4) / smaller(LAMP.back) - LAMP.bottom * unit;
+      lift = clamp(Math.max(middle - (top + bottom) / 2, out), 0, Math.max(0, middle - RIM * unit - top - 12));
+    }
+    lift /= innerHeight;
+    lifted ??= lift;
   }
   function track(animal?: Animal) {
     surface();
@@ -457,6 +482,7 @@ export function viewfinder(
     },
     magnify,
     inspect,
+    stand,
     /** The next tap only brings the controls back. A drag still moves the camera. */
     wake() {
       waking = true;
@@ -481,7 +507,7 @@ export function viewfinder(
       flatten();
       subject = plate;
       if (plate) select(undefined, false, false, plate);
-      goal.set(x, y);
+      goal.set(x, y - raised() / clamp(height() / span, 1, maximum()));
       depth = z;
       photo.aim(new Vector3(x, y, z));
       target = clamp(height() / span, 1, maximum());
@@ -520,6 +546,7 @@ export function viewfinder(
       }
       const h = height(),
         k = reduced.matches ? 1 : 1 - Math.exp(-dt * 9);
+      if (lifted !== undefined) lifted += (lift - lifted) * k;
       if (lastAspect !== aspect()) {
         if (tracking) follow(tracking);
         else if (target > 1) target *= h / lastHeight;
@@ -538,7 +565,7 @@ export function viewfinder(
       const flat = plane();
       const stand = clamp(flat + workingDistance(span, front), pane + 0.9, distance);
       const tall = span / (stand - flat);
-      if (tracking) goal.set(tracking.group.position.x, tracking.group.position.y);
+      if (tracking) goal.set(tracking.group.position.x, tracking.group.position.y - raised() / zoom);
       if (hold && !tracking) {
         const reach = 0.5 * tall * (stand - hold.at.z);
         centre.set(hold.at.x - hold.x * reach * aspect(), hold.at.y - hold.y * reach);

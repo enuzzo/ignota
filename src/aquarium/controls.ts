@@ -63,6 +63,8 @@ export function controls(
     tune(false);
   });
   around.place(here?.id ?? '');
+  const pane = document.querySelector('#pane')!;
+  new ResizeObserver(() => view.stand(pane.getBoundingClientRect(), around.acts.offsetHeight)).observe(pane);
   const news = document.createElement('p');
   news.id = 'coming';
   news.className = 'chrome';
