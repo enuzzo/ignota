@@ -1582,6 +1582,7 @@ Study and figures: `docs/library/fish-behaviour.md`.
 - 2026-12-25: a wide window ends higher than the screen, so the whole tank seen from the front is centred in it and not on the screen (`stand`, aquarium/view.ts): the sand was under the drawer. Where the lamp fits over the tank it is all in the picture (an iPad with the drawer closed); where it does not, the framing leaves it out, because a lamp cut in two at the top of the window looked like a mistake. A phone held upright is framed as before.
 - 2026-12-25: the large tile of the wall is cut from the window and not from the screen: what lies under the sheet is not drawn, and showed as two empty bands.
 - 2026-12-25: what the larger window costs, reef at the low tier, live build and new one in turns: a frame at 390x844 and ratio 3 takes 3.44 and 3.42 ms on WebGPU, 3.30 and 3.45 on WebGL2. Paced on a Mac busy with other work, mean frames a second over two rounds: 1440x900 at ratio 2 57.2 and 58.7, 45.6 and 54.5; the phone 59.0 and 55.5, 55.2 and 50.6. To be measured again on a quiet machine.
+- 2026-12-26: beside the name stands an "i" in a ring, not the paper tag any more (owner, on `review/segno`: the tag looked forced beside the rest). It was the one filled, tilted, cream thing among signs drawn with a line. A lens was tried too, and left out: here it would mean zoom. The record it opens is still a paper label.
 
 ### 2026-12-24 | Who lives anchored, and to what
 

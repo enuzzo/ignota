@@ -45,8 +45,6 @@ export async function dress(item: Item) {
   ink = parse(sheet.ink);
   root.style.setProperty('--page', sheet.page);
   root.style.setProperty('--sheet-ink', sheet.ink);
-  // The tag is of cream paper: on a pale sheet it would be lost, and is cut from the ink instead.
-  root.classList.toggle('pale', (page[0] * 299 + page[1] * 587 + page[2] * 114) / 1000 > 150);
   document.querySelector('[name=theme-color]')?.setAttribute('content', sheet.page);
   window.dispatchEvent(new Event('inks'));
   // The first sheet is there at once, the next ones dye it.

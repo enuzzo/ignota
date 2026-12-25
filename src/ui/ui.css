@@ -88,20 +88,20 @@ body > .version { right: calc(var(--m) - 5px); bottom: max(1px, calc(env(safe-ar
 #acts::before { right: 0; bottom: calc(100% - .5px); }
 #acts::after { right: calc(100% - .5px); bottom: 0; }
 
-/* The paper tag hangs from its string beside the name: the way to the record. It swings when an animal arrives and,
-   until somebody has read one, stirs now and then. */
-#tag svg { flex: none; width: 27px; height: 40px; margin-top: 2px; transform-origin: 50% 2%; transform: rotate(4deg); }
-#tag .string { fill: none; stroke: var(--paper); stroke-width: 1.4; }
-#tag .paper { fill: var(--paper); stroke: none; }
-#tag .ink { fill: none; stroke: #7a3b29; stroke-width: 1.8; }
-.pale #tag .string { stroke: var(--ink); }
-.pale #tag .paper { fill: var(--ink); }
-.pale #tag .ink { stroke: var(--page); }
-#label.fresh #tag svg { animation: swing 3.4s .35s ease-in-out both; }
-#label.fresh.unread #tag svg { animation: swing 3.4s .35s ease-in-out both, stir 6.5s 5s ease-in-out infinite; }
-@keyframes swing { 0% { transform: rotate(38deg); } 16% { transform: rotate(-22deg); } 34% { transform: rotate(18deg); } 52% { transform: rotate(-7deg); } 70% { transform: rotate(9deg); } 86% { transform: rotate(2deg); } 100% { transform: rotate(4deg); } }
-@keyframes stir { 0%, 46%, 100% { transform: rotate(4deg); } 56% { transform: rotate(17deg); } 67% { transform: rotate(-9deg); } 78% { transform: rotate(11deg); } 89% { transform: rotate(1deg); } }
-@media (hover: hover) { #label #tag:hover svg { animation: stir 1.6s ease-in-out infinite; } }
+/* The sign beside the name: the way to the record. Its ring closes when an animal arrives and, until somebody has read one,
+   the letter hops now and then. Filled while the record is open, like any other round button. */
+#tag svg { flex: none; width: 30px; height: 30px; overflow: visible; }
+#tag .ring { stroke-dasharray: 1; transform: rotate(-90deg); transform-origin: 50% 50%; transition: fill .15s; }
+#tag .i { transition: stroke .15s; }
+#tag[aria-expanded=true] .ring { fill: currentColor; }
+#tag[aria-expanded=true] .i { stroke: var(--page); }
+#label.fresh #tag .ring { animation: close .7s .3s cubic-bezier(.4,0,.2,1) both; }
+#label.fresh #tag .i { animation: hop .6s .8s ease-out both; }
+#label.fresh.unread #tag .i { animation: hop .6s .8s ease-out both, call 6.5s 5s ease-in-out infinite; }
+@keyframes close { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes hop { 0% { opacity: 0; transform: translateY(4px); } 55% { opacity: 1; transform: translateY(-2.4px); } 100% { opacity: 1; transform: none; } }
+@keyframes call { 0%, 80%, 100% { transform: none; } 85% { transform: translateY(-3px); } 90% { transform: translateY(.8px); } 95% { transform: translateY(-1.4px); } }
+@media (hover: hover) { #tag:hover .ring { fill: currentColor; } #tag:hover .i { stroke: var(--page); } }
 #label.fresh #tag { animation: arrive .6s cubic-bezier(.2,.8,.2,1) both; }
 @keyframes arrive { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 
@@ -233,7 +233,7 @@ body > .version { right: calc(var(--m) - 5px); bottom: max(1px, calc(env(safe-ar
   #label h1, #tank-name { font-size: 27px; }
   /* As high as a finger, in a tab that is lower. */
   #tag { height: 44px; margin: -5px 0 -2px; gap: 8px; }
-  #tag svg { width: 24px; height: 35px; }
+  #tag svg { width: 27px; height: 27px; }
   #acts { left: var(--m); height: var(--foot); align-items: center; padding: 0; border-radius: 0; }
   #acts::before, #acts::after { display: none; }
   .act { flex: 1 1 auto; padding: 0 14px 0 11px; }
@@ -275,7 +275,7 @@ body > .version { right: calc(var(--m) - 5px); bottom: max(1px, calc(env(safe-ar
 @media (max-height: 560px) {
   #label, #tank-name { padding: 8px 16px 0 0; min-height: calc(var(--big) + 8px); }
   #label h1, #tank-name { font-size: 27px; }
-  #tag svg { width: 26px; height: 38px; }
+  #tag svg { width: 27px; height: 27px; }
   #acts { padding: 8px 0 0 10px; }
   #fold { width: var(--big); padding: 0; }
   #fold span { display: none; }
@@ -294,7 +294,7 @@ body > .version { right: calc(var(--m) - 5px); bottom: max(1px, calc(env(safe-ar
   .form i svg { width: 16px; height: 16px; }
 }
 
-/* The record: the paper tag, unfolded. It lives in the finder, outside the exported plate. */
+/* The record: a paper label. It lives in the finder, outside the exported plate. */
 #record {
   position: absolute; z-index: 1; bottom: calc(100% + 10px); left: 10px;
   max-height: calc(100dvh - var(--head) - var(--strip) - var(--foot) - var(--big) - 36px); overflow: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none;
@@ -343,4 +343,4 @@ body > .version { right: calc(var(--m) - 5px); bottom: max(1px, calc(env(safe-ar
   position: fixed; left: 10px; top: 10px; margin: 0; padding: 8px 10px; font: 11px/1.45 ui-monospace, Menlo, monospace;
   color: #d6ffd6; background: #0000008c; pointer-events: none; white-space: pre; z-index: 9;
 }
-@media (prefers-reduced-motion: reduce) { :root.dyed, #pane, .chrome, .sliding :is(#strip, #label, #tank-name, #acts), :is(#new, #fold) svg { transition: none; } #label.fresh #tag, #label.fresh #tag svg, #label.fresh.unread #tag svg, #label #tag:hover svg, #turn g { animation: none; } }
+@media (prefers-reduced-motion: reduce) { :root.dyed, #pane, .chrome, .sliding :is(#strip, #label, #tank-name, #acts), :is(#new, #fold) svg { transition: none; } #label.fresh #tag, #label.fresh #tag svg > *, #label.fresh.unread #tag .i, #turn g { animation: none; } }

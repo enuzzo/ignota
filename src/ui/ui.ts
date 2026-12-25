@@ -278,9 +278,9 @@ export function initUi(actions: Actions, waters: Record<string, string>) {
       tabs[next].focus({ preventScroll: true });
     };
   });
-  // Until somebody has opened one the tag stirs now and then.
+  // Until somebody has opened one its letter hops now and then.
   const READ = 'ignota.read';
-  try { label.classList.toggle('unread', !localStorage.getItem(READ)); } catch { /* Not remembered: it hangs still. */ }
+  try { label.classList.toggle('unread', !localStorage.getItem(READ)); } catch { /* Not remembered: it stays still. */ }
   tag.onclick = () => {
     label.classList.remove('unread');
     try { localStorage.setItem(READ, '1'); } catch { /* As above. */ }
