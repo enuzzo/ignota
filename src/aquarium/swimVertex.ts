@@ -5,6 +5,7 @@ import { Vector4 } from 'three/webgpu';
 import { HEAD_SWING, mannerOf, WAVE_END } from './gaits';
 import { night } from './nature/nocturne';
 import { ventilation } from './breath';
+import { told } from './told';
 import { Fn, abs, attribute, cos, cross, float, mix, normalLocal, normalize, positionGeometry, sin, smoothstep, uniform, vec3, vec4 } from 'three/tsl';
 
 // How a fish moves: fin joints, gill ventilation and the travelling wave.
@@ -54,9 +55,22 @@ export function swimVertex({ phase, breath, swim, batch, tetra, waveShape, speci
   // Wrasses and tangs pull both oars together. Angelfish row left and right
   // in turn, and so do damselfishes and clownfish at tank speeds.
   const alternate = mode==='disc' || mode==='waddle' || specimen?.id==='chromis' || specimen?.id==='damsel';
-  const stagger = alternate ? 1.45 : mode==='row' ? .12 : mode==='crawl' ? .9 : mode==='hang' ? 0 : .38;
+  const stagger = told(alternate ? 1.45 : mode==='row' ? .12 : mode==='crawl' ? .9 : mode==='hang' ? 0 : .38);
   // How far the head swings with the tail.
-  const swing = mode==='waddle' ? .104 : mode==='disc' ? .062 : mode==='row' ? .064 : HEAD_SWING;
+  const swing = told(mode==='waddle' ? .104 : mode==='disc' ? .062 : mode==='row' ? .064 : HEAD_SWING);
+  // The oars: how far they open, how far they stand open at rest, where they fold to, and how they turn on their edge.
+  const hatchet = specimen?.id==='hatchet', stroke = specimen?.rowing ?? 1;
+  const oars = told(hatchet ? .41 : .98*stroke, hatchet ? .5 : .92, hatchet ? .08 : tetra ? .21*stroke : .16, hatchet ? .216 : .47);
+  const recoils = told(hatchet ? .21 : 0);
+  // Long veils and tall sails wave slower, in longer folds, and fold less than a short spiny dorsal.
+  const trailing = specimen?.id==='betta' || specimen?.id==='guppy';
+  const veil = trailing ? told(.46, 13, 3.5) : told(.63, 9.5, 1.2);
+  const foldable = told(trailing || specimen?.id==='angel' || night ? .3 : .52);
+  // Pelvic fins drawn out into threads: their sway, their spread, and whether they stay limp to the tip.
+  const thread = specimen?.id==='angel'||specimen?.id==='honey'||specimen?.id==='pearl';
+  const feeler = told(thread ? .085 : .21, thread ? .16 : .45, thread && specimen?.id!=='pearl' ? 1 : 0);
+  const hover = told(specimen?.zone==='hover' ? .184 : .11);
+  const wave0 = told(waveShape.onset, waveShape.lag, waveShape.displacement, waveShape.roll);
 
   // Local fin motion precedes the shared swimming transform.
   return Fn(() => {
@@ -81,27 +95,21 @@ export function swimVertex({ phase, breath, swim, batch, tetra, waveShape, speci
       .add(side.mul(stagger)).sub(film.mul(.98))
       .add(chord.pow2().mul(.67)).add(chord.mul(.38));
     const outward = sin(cycle).mul(.5).add(.5);
-    const recoil = specimen?.id==='hatchet' ? sweep.abs().mul(.21) : 0;
+    const recoil = sweep.abs().mul(recoils);
     const spread = outward.mul(reach).mul(bank.mul(.34).add(1)).add(recoil);
-    const row = specimen?.rowing ?? 1;
-    const open = spread.mul(hold.mul(-.55).add(1)).mul(specimen?.id==='hatchet' ? .41 : .98*row).add(hold.mul(specimen?.id==='hatchet' ? .5 : .92))
-      .sub(specimen?.id==='hatchet' ? .08 : tetra ? .21*row : .16);
-    const trailing = specimen?.id==='betta' || specimen?.id==='guppy';
-    const finAngle = phase.w.mul(trailing ? .46 : .63).sub(u.mul(trailing ? 13 : 9.5)).sub(film.mul(trailing ? 3.5 : 1.2));
+    const open = spread.mul(hold.mul(-.55).add(1)).mul(oars.x).add(hold.mul(oars.y)).sub(oars.z);
+    const finAngle = phase.w.mul(veil.x).sub(u.mul(veil.y)).sub(film.mul(veil.z));
     const sway = sin(finAngle);
     const median = region(2).sub(region(3));
-    // Long veils and tall sails fold less than a short spiny dorsal.
-    const foldable = trailing || specimen?.id==='angel' || night ? .3 : .52;
     // A long ray turns by less towards its tip, so it bows in one curve
     // where a short one swings whole.
     const stiff = float(.13).div(p.distance(socket).max(.13));
-    const thread = specimen?.id==='angel'||specimen?.id==='honey'||specimen?.id==='pearl';
-    const yaw = paddle.mul(open).add(ventral.mul(sway.mul(thread ? .085 : .21).add(hold.mul(thread ? .16 : .45)))).mul(side);
-    const pitch = paddle.mul(cos(cycle).mul(reach).mul(specimen?.id==='hatchet' ? .216 : .47)
+    const yaw = paddle.mul(open).add(ventral.mul(sway.mul(feeler.x).add(hold.mul(feeler.y)))).mul(side);
+    const pitch = paddle.mul(cos(cycle).mul(reach).mul(oars.w)
       .add(chord.mul(spread.sub(.5)).mul(.31)))
-      .add(median.mul(sway.mul(specimen?.zone==='hover' ? .184 : .11).add(raise.oneMinus().mul(foldable)).sub(foldable*.12)).mul(stiff))
+      .add(median.mul(sway.mul(hover).add(raise.oneMinus().mul(foldable)).sub(foldable.mul(.12))).mul(stiff))
       .add(tail.mul(h).mul(pose.w.oneMinus().mul(.3).sub(.12)))
-      .add(ventral.mul(cos(finAngle).mul(.19)).mul(thread && specimen?.id!=='pearl' ? 1 : stiff));
+      .add(ventral.mul(cos(finAngle).mul(.19)).mul(mix(stiff,float(1),feeler.z)));
     const cy=cos(yaw), sy=sin(yaw), cp=cos(pitch), sp=sin(pitch);
     const rotateRay=(v:N)=>{
       const x=v.x.mul(cp).sub(v.y.mul(sp));
@@ -150,7 +158,7 @@ export function swimVertex({ phase, breath, swim, batch, tetra, waveShape, speci
     const lateral=offset.mul(ca).add(local.x.mul(sa));
     // A short delay from shoulder to tail stalk keeps the rear half in one
     // soft curve. Only the tail fin trails, more so towards its free edge.
-    const { onset, lag, displacement, roll } = waveShape;
+    const onset = wave0.x, lag = wave0.y, displacement = wave0.z, roll = wave0.w;
     const angle=phase.x.add(bodyAxis.mul(lag)).sub(tail.mul(film.pow2()).mul(caudalDelay));
     const wave=cos(angle).mul(strength);
     const end = WAVE_END;
@@ -159,9 +167,9 @@ export function swimVertex({ phase, breath, swim, batch, tetra, waveShape, speci
     const amplitude=swimWeights.z.mul(displacement);
     // Carry the specular frame through pivot, longitudinal shear, twist
     // and steering. Use the derivative of the same smoothstep as the mask.
-    const width=end-onset;
+    const width=float(end).sub(onset);
     const ramp=station.sub(onset).div(width).clamp(0,1);
-    const slope=ramp.mul(ramp.oneMinus()).mul(6/width).mul(wave)
+    const slope=ramp.mul(ramp.oneMinus()).mul(float(6).div(width)).mul(wave)
       .add(sin(angle).mul(tail.mul(film).mul(caudalDelay*10).add(lag)).mul(strength).mul(mask)).mul(amplitude);
     // Project the two half-interval chords onto X to compensate for
     // lateral travel. The tail follows the last bend through the fork.

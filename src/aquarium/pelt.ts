@@ -4,6 +4,7 @@ import {
   modelWorldMatrix, normalView, positionGeometry, positionView, positionWorld, reflect, sin, smoothstep, varying, vec2, vec3, vec4,
 } from 'three/tsl';
 import type { N } from '../tsl';
+import { told } from './told';
 import { lamp, sea, seconds, shimmer } from './light';
 import { canopy } from './nature/canopy';
 import { night } from './nature/nocturne';
@@ -40,20 +41,20 @@ export function pelt(material: MeshBasicNodeMaterial, id: string, plate: Plate, 
   const organ: N = attribute('organ', 'vec3'), aux: N = attribute('aux', 'vec4'), along: N = attribute('along', 'vec2');
   // Schools of crosses upload no traits: their size, unique to each animal, tells them apart.
   const traits: N = !hybrid ? varying(attribute('individual', 'vec4') as N)
-    : hybrid.batch ? varying(fract((attribute('fishCentre', 'vec4') as N).w.mul(vec4(911, 577, 313, 743)))) : vec4(hybrid.seed, 0.5, 0.5, hybrid.seed);
+    : hybrid.batch ? varying(fract((attribute('fishCentre', 'vec4') as N).w.mul(vec4(911, 577, 313, 743)))) : vec4(told(hybrid.seed), 0.5, 0.5, told(hybrid.seed));
   const region = (i: number) => float(1).sub(abs(organ.z.sub(i))).clamp(0, 1);
   const eye = region(1), web = smoothstep(1, 2, organ.z), film = aux.x;
   const flat: N = varying(attribute('skin', 'vec2') as N);
   const body = float(1).sub(web).mul(float(1).sub(eye));
   const p: N = positionGeometry;
-  const [eyeX, eyeY, eyeR] = plate.eye;
-  const socket = vec2(float(0.5).sub(p.x).sub(eyeX), p.y.div(hybrid?.height ?? 1).sub(eyeY)).length().div(eyeR);
+  const [eyeX, eyeY, eyeR] = plate.eye, globe = told(eyeX, eyeY, eyeR);
+  const socket = vec2(float(0.5).sub(p.x).sub(globe.x), (hybrid ? p.y.div(told(hybrid.height)) : p.y).sub(globe.y)).length().div(globe.z);
   // No two animals wear their markings in exactly the same place.
   const shift = vec2(sin(flat.y.mul(27).add(traits.x.mul(6.3))), sin(flat.x.mul(21).add(traits.y.mul(6.3))))
     .mul(0.0042).mul(body).mul(smoothstep(1.2, 2.6, socket));
   // The eye turns in its socket: it holds a point, jumps to the next, and makes up for
   // about six tenths of the pitch of the body. x forward, y up, in radii; z in radians.
-  const own: N = hybrid ? vec4(hybrid.seed, 0.4, 0.6, 0.5) : attribute('individual', 'vec4');
+  const own: N = hybrid ? vec4(told(hybrid.seed), 0.4, 0.6, 0.5) : attribute('individual', 'vec4');
   const pace = (seconds as N).mul(own.y.mul(0.32).add(0.34)).add(own.x.mul(31)), look = floor(pace);
   const aim = (n: N): N => fract(sin(vec2(n.mul(12.99).add(own.z.mul(78)), n.mul(39.35).add(own.w.mul(51)))).mul(437.6)).sub(0.5);
   const q: N = pulse.batch ? attribute('fishRotation', 'vec4') : undefined;
@@ -68,22 +69,22 @@ export function pelt(material: MeshBasicNodeMaterial, id: string, plate: Plate, 
   const seen = vec2(organ.x.mul(ct).sub(organ.y.mul(st)), organ.x.mul(st).add(organ.y.mul(ct))).sub(gaze.mul(held));
   // The pupil is a little longer in front: light enters there past the edge of the lens.
   const rolled = vec2(seen.x.mul(float(1).sub(smoothstep(0, 0.36, seen.x).mul(smoothstep(0.78, 0.4, seen.x)).mul(0.1))), seen.y);
-  const orb = rolled.sub(organ.xy).mul(vec2((eyeR * plate.unit) / 1536, (-eyeR * plate.unit) / 1024)).mul(eye);
+  const orb = rolled.sub(organ.xy).mul(told((eyeR * plate.unit) / 1536, (-eyeR * plate.unit) / 1024)).mul(eye);
 
   const uv = flat.add(shift).add(orb);
   const surface: N = relief.sample(uv);
   // Side on, an open pectoral lies over a flank of its own colour. Its membrane must dim what
   // is behind it, or the fin vanishes.
   const paddle = region(5);
-  let cover: N = smoothstep(0.02, mix(float(0.86), float(0.5), paddle), surface.b).mul(plate.dense ? 1 : 0.985);
+  let cover: N = smoothstep(0.02, mix(float(0.86), float(0.5), paddle), surface.b).mul(told(plate.dense ? 1 : 0.985));
   // Some pectorals are clear as glass, and on a silver flank pale rays vanish too. The film then
   // quietens the scales behind it, and the rays and the thick leading edge stand on that.
-  const { glass } = plate.pectoral;
+  const glass = plate.pectoral.glass && told(...plate.pectoral.glass);
   const strut = smoothstep(film.mul(-0.2).add(0.42), film.mul(-0.26).add(0.8), surface.b), brow = smoothstep(0.085, 0.025, organ.x);
   const hem = smoothstep(0.9, 0.97, film).mul(0.5);
-  // Between its rays a fin is a film of skin.
-  if (!plate.dense) cover = cover.mul(mix(float(1), smoothstep(0.35, 0.85, surface.b).mul(0.2).add(0.8), film.mul(paddle.oneMinus())));
-  if (glass) cover = mix(cover, strut.max(brow).max(hem).mul(1 - glass[3]).mul(0.92).add(glass[3]).mul(smoothstep(0, 0.1, surface.b)), paddle);
+  // Between its rays a fin is a film of skin, unless no light crosses it.
+  cover = cover.mul(mix(float(1), smoothstep(0.35, 0.85, surface.b).mul(0.2).add(0.8), film.mul(paddle.oneMinus()).mul(told(plate.dense ? 0 : 1))));
+  if (glass) cover = mix(cover, strut.max(brow).max(hem).mul(glass.w.oneMinus()).mul(0.92).add(glass.w).mul(smoothstep(0, 0.1, surface.b)), paddle);
   // Glass flesh: the plate says where the animal lets the tank show through.
   material.opacityNode = mix(plate.clear ? mix(surface.b, float(1), eye) : float(1), cover, web);
 
@@ -101,8 +102,9 @@ export function pelt(material: MeshBasicNodeMaterial, id: string, plate: Plate, 
     const world = (v: N): N => (cameraWorldMatrix as N).mul((v as N).toVec4(0)).xyz.normalize();
     // The nostrils are pits. The plate shows where, or they open between the eye and the lip.
     const [nu, ny] = plate.nostril ?? [eyeX - 1.55 * eyeR, eyeY + 0.35 * eyeR];
-    const nare: N = uv.sub(vec2((plate.snout[0] - nu * plate.unit) / 1536, (plate.snout[1] - ny * plate.unit) / 1024)).mul(vec2(1536, 1024).div(plate.unit * 0.0038));
-    const pit = nare.dot(nare).negate().exp().mul(body).mul(plate.mouth ? 1 : 0).toVar();
+    const hole = told((plate.snout[0] - nu * plate.unit) / 1536, (plate.snout[1] - ny * plate.unit) / 1024, 1536 / (plate.unit * 0.0038), 1024 / (plate.unit * 0.0038));
+    const nare: N = uv.sub(hole.xy).mul(hole.zw);
+    const pit = nare.dot(nare).negate().exp().mul(body).mul(told(plate.mouth ? 1 : 0)).toVar();
     const slope = surface.rg.sub(0.5).mul(mix(float(0.34), float(0.5), web)).mul(float(1).sub(eye)).add(nare.mul(vec2(-0.7, 0.7)).mul(pit));
     const normal = world(smooth.add(T.mul(size).mul(slope.x)).sub(B.mul(size).mul(slope.y))).toVar();
     const base = world(smooth).toVar();
@@ -128,7 +130,7 @@ export function pelt(material: MeshBasicNodeMaterial, id: string, plate: Plate, 
 
     // The iris lies behind the cornea: shift it against the line of sight.
     const view: N = toEye.transformDirection((cameraWorldMatrix as N).inverse());
-    const depth = float(1).sub(organ.xy.dot(organ.xy)).max(0).mul(eyeR * plate.unit * 0.24);
+    const depth = float(1).sub(organ.xy.dot(organ.xy)).max(0).mul(told(eyeR * plate.unit * 0.24));
     const tilt = vec2(dot(view, T.mul(size)).div(1536), dot(view, B.mul(size)).div(1024)).mul(depth).mul(eye);
     const albedo: N = pigment.sample(uv.sub(tilt)).rgb.toVar();
     if (hybrid) {
@@ -138,8 +140,8 @@ export function pelt(material: MeshBasicNodeMaterial, id: string, plate: Plate, 
       albedo.assign(mix(albedo, hybrid.dye.mul(albedo).max(0), stain));
     }
     // No two animals share a tone. In a shoal of one plain colour this is what tells them apart.
-    const vary = plate.vary ?? 1, cast = traits.z.sub(0.5).mul(vary);
-    const tone = traits.y.sub(0.5).mul(0.24 + 0.1 * vary).add(1);
+    const vary = told(plate.vary ?? 1), cast = traits.z.sub(0.5).mul(vary);
+    const tone = traits.y.sub(0.5).mul(vary.mul(0.1).add(0.24)).add(1);
     albedo.assign(albedo.mul(tone)
       .mul(vec3(cast.mul(0.1).add(1), cast.mul(0.05).add(1), cast.mul(-0.16).add(1))));
 
@@ -148,11 +150,12 @@ export function pelt(material: MeshBasicNodeMaterial, id: string, plate: Plate, 
 
     // Pale rays and a pale margin on a duskier membrane.
     const ribs = smoothstep(0.3, 0.8, surface.b).max(smoothstep(0.86, 0.95, film).mul(0.6));
-    if (glass) albedo.assign(mix(albedo, mix(vec3(glass[0], glass[1], glass[2]), albedo.mul(0.5).add(0.42), strut.max(brow).max(hem)), paddle));
+    if (glass) albedo.assign(mix(albedo, mix(glass.xyz, albedo.mul(0.5).add(0.42), strut.max(brow).max(hem)), paddle));
     else albedo.assign(albedo.mul(mix(float(1), mix(float(0.5), float(1.22), ribs), paddle)));
 
     // Structural colour is what reflects short wavelengths in a fish.
-    const crystal = smoothstep(0.05, 0.62, albedo.b.max(albedo.g.mul(0.72))).mul(body).mul(1 - (plate.matte ?? 0)).toVar();
+    const matte = told(plate.matte ?? 0);
+    const crystal = smoothstep(0.05, 0.62, albedo.b.max(albedo.g.mul(0.72))).mul(body).mul(matte.oneMinus()).toVar();
     const hue = albedo.div(albedo.r.max(albedo.g).max(albedo.b).max(0.04));
     const water: N = positionWorld;
     const open = (canopy(water) as N).toVar();
@@ -186,20 +189,21 @@ export function pelt(material: MeshBasicNodeMaterial, id: string, plate: Plate, 
     const gill = float(1).sub(smoothstep(0, 0.011, organ.x.sub(0.002).abs()).oneMinus().mul(0.3)
       .mul(smoothstep(0.95, 0.55, along.y.abs())));
     // Behind the cover runs the slit of the gills. It widens and darkens with every breath.
-    const flank = smoothstep(0.86, 0.5, along.y.abs()).mul(body).mul(plate.cover ? 1 : 0);
+    const flank = smoothstep(0.86, 0.5, along.y.abs()).mul(body).mul(told(plate.cover ? 1 : 0));
     const slit = smoothstep(-0.0005, 0.0015, organ.x).mul(smoothstep(breathing.mul(0.008).add(0.004), 0.001, organ.x)).mul(flank).toVar();
     // Between the lips no light comes in, and it is redder the deeper it goes.
     const cleft = smoothstep(0.02, 0.42, aux.z).mul(body).toVar();
     // An open pectoral stands between its flank and the lamp. Fins are darker where they leave the back.
-    const oar = along.x.sub(plate.gill + plate.pectoral.length * 0.36).div(plate.pectoral.length * 0.36), lee = along.y.sub(plate.pectoral.at - 0.14).div(0.26);
+    const blade = told(plate.gill + plate.pectoral.length * 0.36, plate.pectoral.length * 0.36, plate.pectoral.at - 0.14);
+    const oar = along.x.sub(blade.x).div(blade.y), lee = along.y.sub(blade.z).div(0.26);
     const lees = oar.mul(oar).add(lee.mul(lee)).negate().exp().mul(body).mul(0.26);
     const root = smoothstep(0.2, 0, film).mul(web).mul(paddle.oneMinus()).mul(0.3);
     const crease = mix(float(1), orbit.mul(gill), body).mul(lees.add(root).oneMinus()).mul(slit.mul(breathing.mul(0.25).add(0.3)).oneMinus()).mul(cleft.mul(0.6).oneMinus()).mul(pit.mul(0.62).oneMinus()).toVar();
     // Light that has crossed a fin, or the thin stalk of the tail, went through the pigment twice.
     const thin = web.mul(film.mul(0.5).add(0.5)).mul(float(1).sub(ribs.mul(0.5))).mul(0.42)
       .add(body.mul(smoothstep(0.42, 0.76, along.x)).mul(0.16));
-    const crossed = albedo.mul(hue).mul(lit(normal.negate())).mul(thin).mul(plate.dense ? 0.4 : 1);
-    const flesh = albedo.mul(mix(front, through, web)).add(crossed).mul(crease).mul(mail).mul(body.mul(-0.2 * (plate.matte ?? 0)).add(1));
+    const crossed = albedo.mul(hue).mul(lit(normal.negate())).mul(thin).mul(told(plate.dense ? 0.4 : 1));
+    const flesh = albedo.mul(mix(front, through, web)).add(crossed).mul(crease).mul(mail).mul(body.mul(matte.mul(-0.2)).add(1));
 
     const ray: N = reflect(toEye.negate(), normal);
     const gleam = surroundings(ray.y, float(0.2)).mul(shade);
@@ -247,7 +251,7 @@ export function pelt(material: MeshBasicNodeMaterial, id: string, plate: Plate, 
     if (plate.neon) {
       // Blue lines of a wrasse return more light than any pigment: they keep their colour in the shade.
       const blue = smoothstep(0.12, 0.5, albedo.b.sub(albedo.r)).mul(float(1).sub(eye));
-      colour.addAssign(albedo.mul(lamp as N).mul(glow).mul(blue).mul(plate.neon));
+      colour.addAssign(albedo.mul(lamp as N).mul(glow).mul(blue).mul(told(plate.neon)));
     }
 
     if (night) {
