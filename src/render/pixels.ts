@@ -12,5 +12,5 @@ export const phone = handheld && Math.min(screen.width, screen.height) < 820;
 export const creaturePixels: Pixels = phone ? { high: 2, medium: 2, low: 1.5 } : { high: 1.5, medium: 1.5, low: 1.15 };
 export const tankPixels: Pixels = phone ? { high: 1.9, medium: 1.9, low: 1.5 } : { high: 1.6, medium: 1.3, low: 1 };
 /** Pixels to a point of the print. Its price does not go down with the negative's, so on a slow computer with a fine screen it goes down too. */
-export const printPixels = (tier: Tier) => Math.min(window.devicePixelRatio || 1, tier === 'low' && !phone ? 1.5 : 3);
+export const printPixels = (tier: Tier) => Math.min(window.devicePixelRatio || 1, tier === 'low' && !handheld ? 1.5 : 3);
 export const floors: Floors = phone ? { high: 0.8, medium: 0.8, low: 0.67 } : { high: 0.6, medium: 0.6, low: 0.6 };

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 //   npm run bench                 all tiers, WebGPU and WebGL2, 1280x800 at pixel ratio 1.5
 //   npm run bench -- --seed 77    another species
 //   npm run bench -- --tier high  one tier only, for work in progress
-//   npm run bench -- --phone      also a 390x844 portrait frame at pixel ratio 3
+//   npm run bench -- --phone      also a 390x844 portrait frame at pixel ratio 3, with touch: a phone has budgets of its own
 //   npm run bench -- --fish 300   aquarium at the requested fish count
 //   npm run bench -- --fish 300 --scape ryuboku   select a specific planted tank
 //   npm run bench -- --fish 300 --scape ryuboku --macro crystal-red --auto   maximum tracked zoom
@@ -58,7 +58,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const auto = flag('auto');
 const frames = [auto ? { name: 'retina', width: 1440, height: 900, ratio: 2 }
   : { name: 'laptop', width: 1280, height: 800, ratio: 1.5 }];
-if (flag('phone')) frames.push({ name: 'phone', width: 390, height: 844, ratio: 3 });
+if (flag('phone')) frames.push({ name: 'phone', width: 390, height: 844, ratio: 3, touch: true });
 
 async function serve() {
   if (!flag('built')) {
@@ -138,7 +138,7 @@ try {
         for (const backend of ['webgpu', 'webgl2']) {
           for (const tier of auto ? ['auto'] : flag('tier') ? [value('tier')] : ['high', 'medium', 'low']) {
             const id = `${frame.name}-${backend}-${tier}`;
-            const context = await browser.newContext({ viewport: { width: frame.width, height: frame.height }, deviceScaleFactor: frame.ratio });
+            const context = await browser.newContext({ viewport: { width: frame.width, height: frame.height }, deviceScaleFactor: frame.ratio, hasTouch: !!frame.touch, isMobile: !!frame.touch });
             const page = await context.newPage();
             const errors = [];
             page.on('pageerror', (e) => errors.push(String(e)));

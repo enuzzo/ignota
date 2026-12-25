@@ -1669,7 +1669,7 @@ becomes a crest or a rubble bed, a wall a wall, a roof an overhang.
 - The microscope draws straight on the screen, so its picture has no print: two pixels to a point on a phone, enlarged by the browser.
 - The print costs the same whatever the negative: 0.6 ms at 2880x1800 on the owner's Mac (WebGL2, low tier 3.1 to 3.7 ms a frame, high
   tier 14.4 and 14.0; frames drawn back to back and waited for, both versions in turns). An integrated graphics card would pay several
-  times that, so at the low tier a computer prints 1.5 pixels to a point (`printPixels`).
+  times that, so at the low tier a computer prints 1.5 pixels to a point (`printPixels`); a phone or a tablet keeps all of its own.
 - `npm run bench -- --built --auto --phone` on the owner's Mac while it was rendering other work (load 25 to 75), before and after in
   the same minutes, two rounds: 59.9 paced on both backends, but for one of the after runs (WebGL2 at ratio 2 under load 75, 29.9; 59.9
   the time before). 390x844 at ratio 3, low tier: 269x582 pixels drawn before; now a print of 1170x2532 from a negative at 0.6 to 0.9.
@@ -1688,3 +1688,5 @@ becomes a crest or a rubble bed, a wall a wall, a roof an overhang.
   on WebGPU (8.7 before) and 11.2 s on WebGL2 (13.4 before, without gzip). A single creature was already near its floor and has not changed.
 - What a frame costs, 390x844 at ratio 3, before and after in turns: WebGPU 3.9 and 4.0 ms at the high tier, 3.5 and 3.3 at the low;
   WebGL2 5.9 and 5.0, 3.8 and 3.5.
+- `npm run bench -- --built --auto --phone --fish 72 --scape reef`: 59.9 paced at ratio 2 (1440x900) and on the phone, both backends, no
+  errors, low tier (load 30 to 80 from other work). The bench's phone now has touch: without it the page gave it a computer's budget.
