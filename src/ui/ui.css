@@ -246,7 +246,7 @@ body > .version { right: calc(var(--m) - 5px); bottom: max(1px, calc(env(safe-ar
   #turn, #coming { bottom: calc(var(--strip) + var(--foot) + 58px); }
   .tile em { left: 8px; font-size: 13px; }
   .form canvas { height: calc(100% - 23px); }
-  .form em { left: 0; bottom: 5px; }
+  .form em { left: 0; bottom: 5px; font-variation-settings: 'wdth' 84; }
   .form i { right: 4px; top: 4px; width: 24px; height: 24px; }
   .form i svg { width: 16px; height: 16px; }
 }
