@@ -1576,6 +1576,8 @@ Study and figures: `docs/library/fish-behaviour.md`.
 - 2026-12-24: a name never breaks. It takes smaller letters up to the big buttons, and one nearly as wide as a phone takes the whole line, so that no sliver of picture is left beside it.
 - 2026-12-24: the subject stands in the middle of the window, not of the screen (`room.middle`): with the sheet around it the two are a hundred pixels apart on a phone.
 - 2026-12-24: the paper tag is cream, and on a pale sheet it is cut from the ink instead.
+- 2026-12-25: the owner settled the three doubts left on `review/finestra`. The present door stays a filled pill, not a line under the word. The menu of the creatures keeps one large species that turns into the next, not a still group. And "All" changes place with the drawer: open, it stands on the drawer's line; closed, that line is gone, "All" stands beside "Surprise me" as large as it, and the picture is 66 pixels taller on a computer, 54 on a phone.
+- 2026-12-25: closed, "All" is outlined like the drawer's button: only what one comes for is filled. Where the row is too narrow the die keeps its word, the drawer's button keeps its arrow, and "All" gives up first its count, then its sign, never its word. Over a closed drawer in a tank on a phone there are four buttons, so they are words alone. Of a closed drawer there is nothing left to pull, so a pull on the big buttons opens it.
 
 ### 2026-12-24 | Who lives anchored, and to what
 

@@ -35,8 +35,8 @@
 @media (max-height: 700px) and (min-width: 700px) { :root { --top: 60px; --big: 50px; --bar: 54px; --tile: 140px; --high: 100px; } }
 /* A phone on its side. */
 @media (max-height: 560px) { :root { --cut: 18px; --top: 50px; --big: 44px; --bar: 46px; --tile: 92px; --high: 66px; --low: max(14px, env(safe-area-inset-bottom)); } }
-/* Folded, the drawer leaves its line. */
-body.folded:not(.stocking) { --strip: calc(var(--bar) + var(--low)); }
+/* Closed, the drawer leaves only the margin, with the stamp in it: its button for everything stands with the big ones. */
+body.folded:not(.stocking) { --strip: max(20px, var(--low)); }
 
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; overflow: hidden; background: var(--page); }
@@ -200,13 +200,13 @@ body > .version { right: calc(var(--m) - 5px); }
 #grip span { line-height: 44px; }
 #grip small { font-size: 15px; font-weight: 600; font-variation-settings: 'wdth' 100; }
 /* The way to everything there is. */
-#all { position: relative; display: flex; align-items: center; gap: 9px; height: 40px; padding: 0 16px 0 13px; border-radius: 20px; font-weight: 750; color: var(--page); background: var(--ink); transition: transform .15s; }
+#strip #all { position: relative; display: flex; align-items: center; gap: 9px; height: 40px; padding: 0 16px 0 13px; border-radius: 20px; font-weight: 750; color: var(--page); background: var(--ink); transition: transform .15s; }
 #all small { margin-left: 3px; font-size: 15px; font-weight: 600; }
-#all:active { transform: scale(.96); }
+#strip #all:active { transform: scale(.96); }
 /* A thumb lands above and beside the word more often than on it. */
-#all::after { content: ''; position: absolute; inset: -5px -10px -8px -24px; }
-#all svg { width: 20px; height: 20px; }
-@media (hover: hover) { #all:hover { background: color-mix(in srgb, var(--ink) 84%, var(--page)); } }
+#strip #all::after { content: ''; position: absolute; inset: -5px -10px -8px -24px; }
+:is(#strip, #acts) #all svg { width: 20px; height: 20px; }
+@media (hover: hover) { #strip #all:hover { background: color-mix(in srgb, var(--ink) 84%, var(--page)); } }
 .words { display: flex; gap: 6px; min-width: 0; overflow: auto hidden; scrollbar-width: none; touch-action: pan-x; overscroll-behavior: contain; }
 :is(.words, #strip .row)::-webkit-scrollbar { display: none; }
 .word { flex: none; height: 44px; padding: 0 16px; border-radius: 22px; font-size: 17px; font-weight: 700; white-space: nowrap; }
@@ -214,8 +214,8 @@ body > .version { right: calc(var(--m) - 5px); }
 .word[aria-pressed=true] { color: var(--page); background: var(--ink); }
 @media (hover: hover) { .word:not([aria-pressed=true]):hover { background: var(--faint); } }
 #strip .row { display: flex; gap: 8px; padding: 0 var(--m); overflow: auto hidden; scrollbar-width: none; touch-action: pan-x; overscroll-behavior: contain; }
-.folded:not(.stocking) #strip .row { visibility: hidden; }
-.sliding #strip .row { visibility: visible; }
+.folded:not(.stocking) #strip :is(.bar, .row) { visibility: hidden; }
+.sliding #strip :is(.bar, .row) { visibility: visible; }
 .tile { position: relative; flex: none; overflow: hidden; border-radius: 16px; background: var(--faint); }
 .tile :is(img, canvas) { display: block; width: 100%; height: 100%; object-fit: cover; }
 .tile em { position: absolute; left: 12px; right: 6px; bottom: 9px; text-align: left; font-style: normal; font-size: 16px; font-weight: 750; line-height: 1; color: #fff; text-shadow: 0 1px 5px #000c, 0 0 12px #0009; }
@@ -232,6 +232,8 @@ body > .version { right: calc(var(--m) - 5px); }
 @media (hover: hover) { .form:hover { background: var(--faint); } .tile:hover img { filter: brightness(1.12); } }
 #strip .tile { width: var(--tile); height: var(--high); }
 
+/* A tablet held upright: three big buttons leave the name its size. */
+@media (max-width: 999px) { .folded:not(.stocking, .tuning) #fold b { display: none; } }
 /* A phone held upright: the big buttons have a line of their own, as wide as the window. */
 @media (max-width: 699px) and (min-height: 561px) {
   #label, #tank-name { min-height: 54px; padding: 8px 18px 0 0; }
@@ -243,8 +245,12 @@ body > .version { right: calc(var(--m) - 5px); }
   .act { flex: 1 1 auto; padding: 0 16px 0 12px; font-size: 16px; }
   #fold { flex: 0 0 auto; }
   #fold b { display: none; }
-  .aquarium #fold { width: var(--big); padding: 0; }
-  .aquarium #fold span { display: none; }
+  :is(.aquarium, .folded:not(.stocking, .tuning)) #fold { width: var(--big); padding: 0; }
+  :is(.aquarium, .folded:not(.stocking, .tuning)) #fold span { display: none; }
+  #acts #all { flex: 0 0 auto; padding: 0 14px 0 11px; gap: 7px; }
+  /* Four in a row over a closed drawer: words are enough. */
+  .aquarium #acts:has(#all) .act:not(#fold) { flex: 1 1 auto; padding: 0 12px; }
+  .aquarium #acts:has(#all) :is(.act:not(#fold) > svg, small) { display: none; }
   #turn, #coming { bottom: calc(var(--strip) + var(--foot) + 70px); }
   #grip { font-size: 19px; }
   .tile em { font-size: 14px; }
@@ -261,8 +267,13 @@ body > .version { right: calc(var(--m) - 5px); }
   .hours button { aspect-ratio: 2; }
   .tools { grid-auto-columns: minmax(0, 1fr); }
 }
+/* The die keeps its word: the way to everything gives up its count first, then its sign. */
+@media (max-width: 399px) and (min-height: 561px) { :lang(it) #acts #all small { display: none; } }
+@media (max-width: 374px) and (min-height: 561px) { #acts #all small, :lang(it) #acts #all svg { display: none; } :lang(it) #acts #all { padding: 0 12px; } }
 @media (max-width: 359px) {
   .act { padding: 0 12px 0 9px; gap: 7px; font-size: 15px; }
+  #acts #all svg { display: none; }
+  #acts #all, :lang(it) #acts #all { min-width: 48px; padding: 0 10px; }
   #record #record-tabs { gap: 12px; }
   #record #record-tabs button { font-size: 14px; }
   .tool { padding-inline: 0; font-size: 12px; letter-spacing: -.01em; }

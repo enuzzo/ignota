@@ -10,7 +10,8 @@ import { itemOf, items, meet, tile, tr, worlds, type Item, type World } from './
  * The way around, the same on every screen: a sheet with a window on the picture, the doors at the top (doors.ts) and, along
  * the bottom, a drawer with the pictures of the present kind. A picture goes there. The first of the big buttons folds the
  * drawer away and brings it back, and so do its title and a pull; a pull upwards when it is open, or the button at its end,
- * opens the wall. The page puts its own big buttons beside the first, in `acts`.
+ * opens the wall. Closed, the drawer leaves no line behind: that button stands with the big ones, and the picture takes the
+ * height. The page puts its own big buttons after them, in `acts`.
  */
 export function strip(go: (item: Item) => void, opening?: () => void) {
   const root = document.createElement('nav'), bar = document.createElement('div'), row = document.createElement('div');
@@ -49,12 +50,14 @@ export function strip(go: (item: Item) => void, opening?: () => void) {
   all.onclick = rise;
   // On its way before the finger is up: an answer that comes late is asked for twice.
   all.addEventListener('pointerdown', () => void import('./wall'), { once: true });
-  bar.append(grip, all);
+  bar.append(grip);
   root.append(bar, row);
   acts.append(fold);
   document.body.append(pane, root, acts);
   drag(row);
   pull(root, () => (drawer.shut ? drawer.open(true) : rise()), () => drawer.open(false));
+  // Of a closed drawer there is nothing left to pull but the buttons above it.
+  pull(acts, () => guest.open || drawer.open(true), () => guest.open || drawer.open(false));
   const reflect = () => {
     const on = guest.open || !drawer.shut;
     grip.setAttribute('aria-expanded', String(on));
@@ -63,6 +66,9 @@ export function strip(go: (item: Item) => void, opening?: () => void) {
     fold.innerHTML = `${glyph('up')}<span>${on ? tr('Close', 'Chiudi') : tr('Open', 'Apri')}<b> ${tr('drawer', 'cassetto')}</b></span>`;
     fold.setAttribute('aria-label', fold.textContent!);
     row.inert = drawer.shut;
+    all.className = on ? '' : 'act line';
+    if (on) bar.append(all);
+    else fold.after(all);
   };
   window.addEventListener('drawer', reflect);
   root.addEventListener('click', (e) => {

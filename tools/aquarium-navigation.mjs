@@ -194,6 +194,18 @@ async function exercise(backend, touch) {
     }, groups);
     assert.deepEqual(report, []);
   };
+  // Closed, the drawer leaves no line: the way to everything stands beside the big buttons, as large as they are.
+  const shut = async (name) => {
+    const closed = () => page.evaluate(() => document.body.classList.contains('folded')), began = await closed();
+    if (!began) await click('#fold');
+    await page.waitForFunction(() => document.querySelector('#acts > #fold + #all') && !document.body.classList.contains('sliding'));
+    await legible('#doors', '#corner', name, '#acts');
+    const row = await page.evaluate(() => [...document.querySelectorAll('#acts > button')].map((b) => b.getBoundingClientRect().height));
+    assert.equal(new Set(row).size, 1);
+    assert(await page.evaluate(() => document.querySelector('#strip').getBoundingClientRect().height < 48));
+    if (!began) await click('#fold');
+    if (!began) await page.waitForFunction(() => document.querySelector('#strip .bar > #all') && !document.body.classList.contains('sliding'));
+  };
   const strolling = async () => {
     await go('?biome=aquatic#100405');
     await ready('specimen');
@@ -262,15 +274,17 @@ async function exercise(backend, touch) {
     await page.reload();
     await ready('specimen');
     assert((await high()) < tall / 2);
-    await legible('#doors', '#corner', '#label h1', '#acts', '#strip .bar');
     // The button of the drawer is as large as the die, and does what the title does.
-    const [fold, die] = await page.evaluate(() => ['#fold', '#new'].map((q) => document.querySelector(q).getBoundingClientRect().height));
-    assert.equal(fold, die);
+    await shut('#label h1');
+    await click('#all');
+    await wall(tanks.length + families);
+    await click('#leave');
+    await page.locator('#wall').waitFor({ state: 'detached' });
     await click('#fold');
     await page.waitForFunction((tall) => document.querySelector('#strip').getBoundingClientRect().height === tall, tall);
     await click('#fold');
     await page.waitForFunction((tall) => document.querySelector('#strip').getBoundingClientRect().height < tall / 2, tall);
-    await click('#grip');
+    await click('#fold');
     await page.waitForFunction((tall) => document.querySelector('#strip').getBoundingClientRect().height === tall, tall);
     // A family by hand: always one of that family, and the old narrowing of the link is over.
     await click('#strip [data-id=ammonite]');
@@ -417,6 +431,7 @@ async function exercise(backend, touch) {
         await page.setViewportSize({ width, height });
         await wait(120);
         await legible('#doors', '#corner', '#strip', '#tank-name', '#acts');
+        await shut('#tank-name');
         await shelf();
         await legible('#doors', '#corner', '#shelf .cap', '#tank-name', '#acts');
         await click('#choose');
@@ -450,6 +465,7 @@ async function exercise(backend, touch) {
       await page.setViewportSize({ width, height });
       await wait(120);
       await legible('#doors', '#corner', '#label h1', '#acts', '#strip');
+      await shut('#label h1');
     }
     await page.setViewportSize(viewport);
     await click('#tune');

@@ -30,9 +30,10 @@ movement), so the same seed always gives the same animal, and every animal has a
 ## Field guide
 
 The two doors at the top open every kind of creature and every tank. The drawer at the bottom holds the
-photographs of the world on screen, and **All** opens them together. The big button draws another creature
-from the same world, and the address keeps that world in `?biome=aquatic|terrestrial|micro|both|all` and
-`&family=`. A shared seed opens directly whatever the address says about the rest.
+families of the world on screen, and **All**, on its line or beside the big button when it is closed, opens
+everything together. The big button draws another creature from the same world, and the address keeps that
+world in `?biome=aquatic|terrestrial|micro|both|all` and `&family=`. A shared seed opens directly whatever
+the address says about the rest.
 Try [Cephalopoda](https://enuzzo.github.io/ignota/?biome=aquatic&family=cephalopods#2000001685).
 Check format compatibility with `node tools/biomes.mjs`.
 

@@ -107,6 +107,8 @@ Chosen on `review/navigazione/`: **four doors** for the menu, the drawer **open*
   with its name, its count, `All` and an arrow. The line or a pull downwards folds it: the tops of the photographs stay in
   sight, the name and the big button come down, and the creature takes the room. Folded stays folded on the next screens
   (`localStorage` `ignota.drawer`) until it is opened by hand or a kind is chosen above.
+- Since 2026-12-25 a closed drawer leaves no line at all: `All` moves up beside the big button, and the picture takes the height
+  (`docs/DECISIONS.md`, "The window").
 - What moved: the six worlds of the strip are the six cards of the menu (and still the words of the wall). `All` and the pull
   upwards still open the wall. The bar with a followed animal stands under the doors, and on a phone so does `#whole`.
 
