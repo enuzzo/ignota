@@ -1,7 +1,8 @@
 /*
- * A flat sheet in the two inks of the animal (inks.ts), with a window cut in it: behind the window, the picture. On the
- * sheet, along one left and one right edge: the doors and the round buttons at the top (doors.css), the name on a tab, the big
- * buttons on another, and the drawer. The same on a creature and on a tank, so this file is shared; the wall has its own.
+ * A flat sheet in the two inks of the animal (inks.ts), with a window cut in it: behind the window, the picture. The sheet
+ * is as thin as it can be: one line at the top for the doors and the round buttons (doors.css), the name and the big buttons on
+ * tabs cut in the window, and under them the drawer, which is its pictures and nothing else. All stand along one left and one
+ * right edge. The same on a creature and on a tank, so this file is shared; the wall has its own.
  * A phone held upright gives the big buttons a line of their own. A phone on its side has no height to spare.
  */
 /* The cross of a hybrid, and nothing else: Anybody draws it too small to be read. */
@@ -16,27 +17,29 @@
   --text: Cross, Anybody, system-ui, sans-serif;
   --caption: 'Newsreader', 'Iowan Old Style', Palatino, Georgia, serif;
   /* The one margin: whatever stands at the left or at the right stands on it. */
-  --m: max(20px, env(safe-area-inset-left), env(safe-area-inset-right));
-  --cut: 28px;
-  --top: 72px;
-  --big: 56px;
+  --m: max(12px, env(safe-area-inset-left), env(safe-area-inset-right));
+  --cut: 20px;
+  --top: 52px;
+  --big: 44px;
+  /* On a phone, the line of the big buttons. */
   --foot: 0px;
-  --bar: 66px;
-  --tile: 184px;
-  --high: 136px;
-  --low: max(20px, env(safe-area-inset-bottom));
+  /* The drawer: a breath, a picture, the edge of the screen. */
+  --gap: 10px;
+  --tile: 132px;
+  --high: 92px;
+  --low: max(16px, env(safe-area-inset-bottom));
   --head: calc(var(--top) + env(safe-area-inset-top));
-  --strip: calc(var(--bar) + var(--high) + var(--low));
+  --strip: calc(var(--gap) + var(--high) + var(--low));
   color-scheme: dark;
 }
 :root.dyed { transition: --page .7s, --sheet-ink .7s; }
-@media (max-width: 699px) and (min-height: 561px) { :root { --m: 16px; --cut: 22px; --top: 60px; --big: 52px; --foot: 72px; --bar: 54px; --tile: 124px; --high: 104px; } }
+@media (max-width: 699px) and (min-height: 561px) { :root { --m: 8px; --cut: 18px; --top: 50px; --foot: 56px; --gap: 2px; --tile: 96px; --high: 78px; } }
 /* A low window. */
-@media (max-height: 700px) and (min-width: 700px) { :root { --top: 60px; --big: 50px; --bar: 54px; --tile: 140px; --high: 100px; } }
+@media (max-height: 700px) and (min-width: 700px) { :root { --top: 50px; --gap: 8px; --tile: 118px; --high: 82px; } }
 /* A phone on its side. */
-@media (max-height: 560px) { :root { --cut: 18px; --top: 50px; --big: 44px; --bar: 46px; --tile: 92px; --high: 66px; --low: max(14px, env(safe-area-inset-bottom)); } }
-/* Closed, the drawer leaves only the margin, with the stamp in it: its button for everything stands with the big ones. */
-body.folded:not(.stocking) { --strip: max(20px, var(--low)); }
+@media (max-height: 560px) { :root { --cut: 16px; --top: 46px; --gap: 6px; --tile: 92px; --high: 66px; } }
+/* Closed, the drawer leaves only the margin, with the stamp in it. */
+body.folded:not(.stocking) { --strip: max(18px, var(--low)); }
 
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; overflow: hidden; background: var(--page); }
@@ -48,8 +51,8 @@ button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 :is(.chrome, dialog) svg { width: 24px; height: 24px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .version { font-family: var(--text); color: var(--ink); background: var(--page); border-radius: 6px; }
 :is(.bare, .immersed, .submerged) .version { color: #fff; background: #0006; }
-/* The stamp ends on the margin too. */
-body > .version { right: calc(var(--m) - 5px); }
+/* The stamp ends on the margin too, and lies whole in what is left under the drawer. */
+body > .version { right: calc(var(--m) - 5px); bottom: max(1px, calc(env(safe-area-inset-bottom) - 12px)); padding: 2px 5px; }
 
 /* The window. It opens on the whole screen when the picture is left alone. */
 #pane { position: fixed; z-index: 1; inset: var(--head) var(--m) calc(var(--strip) + var(--foot)); border-radius: var(--cut); box-shadow: 0 0 0 100vmax var(--page); pointer-events: none; transition: inset .5s cubic-bezier(.3,.8,.2,1), border-radius .5s; }
@@ -65,13 +68,13 @@ body > .version { right: calc(var(--m) - 5px); }
 /* The name, on a tab of the sheet. */
 #label, #tank-name {
   left: var(--m); bottom: calc(var(--strip) + var(--foot)); z-index: 3; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; margin: 0;
-  min-height: calc(var(--big) + 12px); padding: 12px 24px 0 0; background: var(--page); border-radius: 0 var(--cut) 0 0; white-space: nowrap;
+  min-height: calc(var(--big) + 10px); padding: 10px 18px 0 0; background: var(--page); border-radius: 0 var(--cut) 0 0; white-space: nowrap;
 }
-#label h1, #tank-name { margin: 0; font: 850 44px/1 var(--text); font-variation-settings: 'wdth' 74; }
+#label h1, #tank-name { margin: 0; font: 850 32px/1 var(--text); font-variation-settings: 'wdth' 74; }
 #tank-name { pointer-events: none; }
 #kind { font-size: 14px; }
 #kind:empty { display: none; }
-#tag { display: flex; align-items: center; gap: 12px; width: max-content; height: var(--big); }
+#tag { display: flex; align-items: center; gap: 10px; width: max-content; height: var(--big); }
 /* Where a tab leaves the edge of the window, the window keeps its round corner. */
 :is(#label, #tank-name, #acts)::before, :is(#label, #tank-name, #acts)::after {
   content: ''; position: absolute; width: var(--cut); height: var(--cut); pointer-events: none;
@@ -87,7 +90,7 @@ body > .version { right: calc(var(--m) - 5px); }
 
 /* The paper tag hangs from its string beside the name: the way to the record. It swings when an animal arrives and,
    until somebody has read one, stirs now and then. */
-#tag svg { flex: none; width: 35px; height: 51px; margin-top: 4px; transform-origin: 50% 2%; transform: rotate(4deg); }
+#tag svg { flex: none; width: 27px; height: 40px; margin-top: 2px; transform-origin: 50% 2%; transform: rotate(4deg); }
 #tag .string { fill: none; stroke: var(--paper); stroke-width: 1.4; }
 #tag .paper { fill: var(--paper); stroke: none; }
 #tag .ink { fill: none; stroke: #7a3b29; stroke-width: 1.8; }
@@ -104,7 +107,7 @@ body > .version { right: calc(var(--m) - 5px); }
 
 /* What the picture is told over it: turn the phone, somebody is on the way. */
 #turn, #coming {
-  z-index: 4; left: 50%; bottom: calc(var(--strip) + var(--foot) + 92px); translate: -50% 0; display: flex; align-items: center; gap: 12px; height: 52px; max-width: calc(100vw - 2 * var(--m) - 24px); margin: 0;
+  z-index: 4; left: 50%; bottom: calc(var(--strip) + var(--foot) + 72px); translate: -50% 0; display: flex; align-items: center; gap: 12px; height: 52px; max-width: calc(100vw - 2 * var(--m) - 24px); margin: 0;
   padding: 0 22px 0 14px; border-radius: 26px; white-space: nowrap; background: var(--page); animation: arrive .5s cubic-bezier(.2,.8,.2,1) both;
 }
 #turn.gone { opacity: 0; pointer-events: none; }
@@ -118,24 +121,26 @@ body > .version { right: calc(var(--m) - 5px); }
 
 /* The tank left to look at one animal by itself: its picture leads back, the button beside it takes the animal along. */
 #from { z-index: 3; left: calc(var(--m) + 10px); top: calc(var(--head) + 10px); display: flex; gap: 8px; }
-#from button { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 18px 0 5px; border-radius: 24px; white-space: nowrap; background: var(--page); }
-#from img { width: 58px; height: 38px; border-radius: 19px; object-fit: cover; }
+#from button { display: flex; align-items: center; gap: 9px; height: 44px; padding: 0 16px 0 4px; border-radius: 22px; white-space: nowrap; background: var(--page); }
+#from img { width: 54px; height: 36px; border-radius: 18px; object-fit: cover; }
 #from .back svg { margin-left: 8px; }
-#from .put { padding: 0 20px 0 14px; color: var(--page); background: var(--ink); }
+#from .put { padding: 0 18px 0 13px; color: var(--page); background: var(--ink); }
 
 /* The big buttons. The filled one is what one comes for; the others open and close. */
-#acts { right: var(--m); bottom: var(--strip); z-index: 3; display: flex; gap: 8px; padding: 12px 0 0 14px; background: var(--page); border-radius: var(--cut) 0 0; }
+#acts { right: var(--m); bottom: var(--strip); z-index: 3; display: flex; gap: 6px; padding: 10px 0 0 12px; background: var(--page); border-radius: var(--cut) 0 0; }
 .act {
-  position: relative; display: flex; align-items: center; justify-content: center; gap: 10px; height: var(--big); padding: 0 24px 0 18px; border-radius: 28px;
-  font-size: 17px; font-weight: 750; white-space: nowrap; color: var(--page); background: var(--ink); transition: transform .15s, background-color .15s, color .15s;
+  position: relative; display: flex; align-items: center; justify-content: center; gap: 9px; height: var(--big); padding: 0 17px 0 13px; border-radius: 22px;
+  font-size: 15px; font-weight: 750; white-space: nowrap; color: var(--page); background: var(--ink); transition: transform .15s, background-color .15s, color .15s;
 }
 /* Anybody stands high in its line: what is centred is the capital letter. */
-:is(.act, #all, .door, #from button) > span, .word, #wall .sieve button { text-box: trim-both cap alphabetic; }
+:is(.act, .door, #from button) > span, .word, #wall .sieve button { text-box: trim-both cap alphabetic; }
 .act.line { color: var(--ink); background: none; box-shadow: inset 0 0 0 2.5px var(--ink); }
 .act:active { transform: scale(.96); }
 .act b { font-weight: inherit; }
-#acts svg { width: 26px; height: 26px; }
-#fold svg { width: 22px; height: 22px; stroke-width: 2.6; transition: transform .3s; }
+#acts svg { width: 23px; height: 23px; }
+#acts #all svg { width: 20px; height: 20px; }
+#acts #all small { margin-left: 2px; font-size: 14px; font-weight: 600; }
+#acts #fold svg { width: 20px; height: 20px; stroke-width: 2.6; transition: transform .3s; }
 #fold[aria-expanded=true] svg { transform: rotate(180deg); }
 .act.line[aria-pressed=true] { color: var(--page); background: var(--ink); }
 #new:active svg { transform: rotate(90deg); }
@@ -151,7 +156,7 @@ body > .version { right: calc(var(--m) - 5px); }
 @keyframes roll { 0% { transform: none; } 35%, 50% { transform: translateY(-3px) rotate(.25turn); } 85%, 100% { transform: rotate(.5turn); } }
 
 /* The corner, and the panel behind its first button. The drawings, not their buttons, end on the margin. */
-#corner { right: calc(var(--m) - 10px); top: env(safe-area-inset-top); z-index: 6; display: flex; align-items: center; gap: 2px; height: var(--top); }
+#corner { right: max(0px, calc(var(--m) - 10px)); top: env(safe-area-inset-top); z-index: 6; display: flex; align-items: center; gap: 2px; height: var(--top); }
 .round { position: relative; display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 50%; }
 .round[aria-expanded=true] { color: var(--page); background: var(--ink); }
 @media (hover: hover) { .round:not([aria-expanded=true]):hover { background: var(--faint); } }
@@ -194,19 +199,7 @@ body > .version { right: calc(var(--m) - 5px); }
 .tool:disabled { opacity: .4; cursor: default; }
 @media (hover: hover) { .tool:not(:disabled, [aria-pressed=true], [aria-expanded=true]):hover { background: var(--faint); } }
 /* The drawer. */
-#strip { inset: auto 0 0; height: var(--strip); z-index: 2; overflow: hidden; touch-action: pan-x; }
-#strip .bar { display: flex; align-items: center; justify-content: space-between; height: var(--bar); padding: 0 var(--m); }
-#grip { display: flex; align-items: baseline; gap: 8px; min-height: 44px; font-size: 21px; font-weight: 800; font-variation-settings: 'wdth' 82; }
-#grip span { line-height: 44px; }
-#grip small { font-size: 15px; font-weight: 600; font-variation-settings: 'wdth' 100; }
-/* The way to everything there is. */
-#strip #all { position: relative; display: flex; align-items: center; gap: 9px; height: 40px; padding: 0 16px 0 13px; border-radius: 20px; font-weight: 750; color: var(--page); background: var(--ink); transition: transform .15s; }
-#all small { margin-left: 3px; font-size: 15px; font-weight: 600; }
-#strip #all:active { transform: scale(.96); }
-/* A thumb lands above and beside the word more often than on it. */
-#strip #all::after { content: ''; position: absolute; inset: -5px -10px -8px -24px; }
-:is(#strip, #acts) #all svg { width: 20px; height: 20px; }
-@media (hover: hover) { #strip #all:hover { background: color-mix(in srgb, var(--ink) 84%, var(--page)); } }
+#strip { inset: auto 0 0; height: var(--strip); padding-top: var(--gap); z-index: 2; overflow: hidden; touch-action: pan-x; }
 .words { display: flex; gap: 6px; min-width: 0; overflow: auto hidden; scrollbar-width: none; touch-action: pan-x; overscroll-behavior: contain; }
 :is(.words, #strip .row)::-webkit-scrollbar { display: none; }
 .word { flex: none; height: 44px; padding: 0 16px; border-radius: 22px; font-size: 17px; font-weight: 700; white-space: nowrap; }
@@ -214,50 +207,48 @@ body > .version { right: calc(var(--m) - 5px); }
 .word[aria-pressed=true] { color: var(--page); background: var(--ink); }
 @media (hover: hover) { .word:not([aria-pressed=true]):hover { background: var(--faint); } }
 #strip .row { display: flex; gap: 8px; padding: 0 var(--m); overflow: auto hidden; scrollbar-width: none; touch-action: pan-x; overscroll-behavior: contain; }
-.folded:not(.stocking) #strip :is(.bar, .row) { visibility: hidden; }
-.sliding #strip :is(.bar, .row) { visibility: visible; }
-.tile { position: relative; flex: none; overflow: hidden; border-radius: 16px; background: var(--faint); }
+.folded:not(.stocking) #strip .row { visibility: hidden; }
+.sliding #strip .row { visibility: visible; }
+.tile { position: relative; flex: none; overflow: hidden; border-radius: 14px; background: var(--faint); }
 .tile :is(img, canvas) { display: block; width: 100%; height: 100%; object-fit: cover; }
-.tile em { position: absolute; left: 12px; right: 6px; bottom: 9px; text-align: left; font-style: normal; font-size: 16px; font-weight: 750; line-height: 1; color: #fff; text-shadow: 0 1px 5px #000c, 0 0 12px #0009; }
-.tile[aria-current]::after { content: ''; position: absolute; inset: 0; border: 4px solid var(--ink); border-radius: inherit; box-shadow: inset 0 0 0 3px var(--page); pointer-events: none; }
+.tile em { position: absolute; left: 10px; right: 6px; bottom: 8px; text-align: left; font-style: normal; font-size: 14px; font-weight: 750; line-height: 1; color: #fff; text-shadow: 0 1px 5px #000c, 0 0 12px #0009; }
+.tile[aria-current]::after { content: ''; position: absolute; inset: 0; border: 3px solid var(--ink); border-radius: inherit; box-shadow: inset 0 0 0 3px var(--page); pointer-events: none; }
 /* A family is drawn on the sheet, not photographed. The present one holds a die: touched again, it gives another of its kind. */
 .form { background: none; }
-.form canvas { position: absolute; left: 0; top: 4px; height: calc(100% - 34px); }
-.form em { left: 0; right: 0; bottom: 10px; text-align: center; color: inherit; text-shadow: none; }
-.form[aria-current]::after { border-width: 3px; box-shadow: none; }
-.form i { position: absolute; right: 8px; top: 8px; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: var(--page); background: var(--ink); transform: scale(0); transition: transform .28s cubic-bezier(.3,1.5,.5,1); }
-.form i svg { width: 21px; height: 21px; }
+.form canvas { position: absolute; left: 0; top: 2px; height: calc(100% - 25px); }
+.form em { left: 0; right: 0; bottom: 6px; font-size: 13px; text-align: center; color: inherit; text-shadow: none; }
+.form[aria-current]::after { box-shadow: none; }
+.form i { position: absolute; right: 5px; top: 5px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: var(--page); background: var(--ink); transform: scale(0); transition: transform .28s cubic-bezier(.3,1.5,.5,1); }
+.form i svg { width: 18px; height: 18px; }
 .form:is([aria-current], .cast) i { transform: none; }
 .form.cast i svg { animation: roll 1s cubic-bezier(.5,0,.3,1) infinite; }
 @media (hover: hover) { .form:hover { background: var(--faint); } .tile:hover img { filter: brightness(1.12); } }
 #strip .tile { width: var(--tile); height: var(--high); }
 
-/* A tablet held upright: three big buttons leave the name its size. */
-@media (max-width: 999px) { .folded:not(.stocking, .tuning) #fold b { display: none; } }
+/* A tablet held upright: the big buttons leave the name its size. */
+@media (max-width: 999px) { #fold b { display: none; } }
 /* A phone held upright: the big buttons have a line of their own, as wide as the window. */
 @media (max-width: 699px) and (min-height: 561px) {
-  #label, #tank-name { min-height: 54px; padding: 8px 18px 0 0; }
-  #label h1, #tank-name { font-size: 34px; }
-  #tag { height: 46px; gap: 10px; }
-  #tag svg { width: 30px; height: 44px; margin-top: 2px; }
+  #label, #tank-name { min-height: 42px; padding: 5px 12px 0 4px; }
+  #label h1, #tank-name { font-size: 27px; }
+  /* As high as a finger, in a tab that is lower. */
+  #tag { height: 44px; margin: -5px 0 -2px; gap: 8px; }
+  #tag svg { width: 24px; height: 35px; }
   #acts { left: var(--m); height: var(--foot); align-items: center; padding: 0; border-radius: 0; }
   #acts::before, #acts::after { display: none; }
-  .act { flex: 1 1 auto; padding: 0 16px 0 12px; font-size: 16px; }
-  #fold { flex: 0 0 auto; }
-  #fold b { display: none; }
-  :is(.aquarium, .folded:not(.stocking, .tuning)) #fold { width: var(--big); padding: 0; }
-  :is(.aquarium, .folded:not(.stocking, .tuning)) #fold span { display: none; }
-  #acts #all { flex: 0 0 auto; padding: 0 14px 0 11px; gap: 7px; }
-  /* Four in a row over a closed drawer: words are enough. */
-  .aquarium #acts:has(#all) .act:not(#fold) { flex: 1 1 auto; padding: 0 12px; }
-  .aquarium #acts:has(#all) :is(.act:not(#fold) > svg, small) { display: none; }
-  #turn, #coming { bottom: calc(var(--strip) + var(--foot) + 70px); }
-  #grip { font-size: 19px; }
-  .tile em { font-size: 14px; }
-  .form canvas { top: 2px; height: calc(100% - 29px); }
-  .form em { bottom: 8px; }
-  .form i { right: 5px; top: 5px; width: 28px; height: 28px; }
-  .form i svg { width: 18px; height: 18px; }
+  .act { flex: 1 1 auto; padding: 0 14px 0 11px; }
+  #fold { flex: 0 0 var(--big); padding: 0; }
+  #fold span { display: none; }
+  #acts #all { flex: 0 0 auto; gap: 7px; }
+  /* Four in a row: words are enough. */
+  .aquarium #acts .act:not(#fold) { flex: 1 1 auto; padding: 0 12px; }
+  .aquarium #acts :is(.act:not(#fold) > svg, small) { display: none; }
+  #turn, #coming { bottom: calc(var(--strip) + var(--foot) + 58px); }
+  .tile em { left: 8px; font-size: 13px; }
+  .form canvas { height: calc(100% - 23px); }
+  .form em { left: 0; bottom: 5px; }
+  .form i { right: 4px; top: 4px; width: 24px; height: 24px; }
+  .form i svg { width: 16px; height: 16px; }
 }
 @media (max-width: 699px) and (min-height: 561px) {
   #tuning { gap: 8px; padding-top: 8px; }
@@ -271,7 +262,7 @@ body > .version { right: calc(var(--m) - 5px); }
 @media (max-width: 399px) and (min-height: 561px) { :lang(it) #acts #all small { display: none; } }
 @media (max-width: 374px) and (min-height: 561px) { #acts #all small, :lang(it) #acts #all svg { display: none; } :lang(it) #acts #all { padding: 0 12px; } }
 @media (max-width: 359px) {
-  .act { padding: 0 12px 0 9px; gap: 7px; font-size: 15px; }
+  .act { padding: 0 12px 0 9px; gap: 7px; }
   #acts #all svg { display: none; }
   #acts #all, :lang(it) #acts #all { min-width: 48px; padding: 0 10px; }
   #record #record-tabs { gap: 12px; }
@@ -282,11 +273,10 @@ body > .version { right: calc(var(--m) - 5px); }
 }
 /* A phone on its side. */
 @media (max-height: 560px) {
-  #label, #tank-name { padding: 8px 18px 0 0; min-height: calc(var(--big) + 8px); }
-  #label h1, #tank-name { font-size: 28px; }
-  #tag svg { width: 28px; height: 41px; }
+  #label, #tank-name { padding: 8px 16px 0 0; min-height: calc(var(--big) + 8px); }
+  #label h1, #tank-name { font-size: 27px; }
+  #tag svg { width: 26px; height: 38px; }
   #acts { padding: 8px 0 0 10px; }
-  .act { padding: 0 18px 0 13px; font-size: 15px; }
   #fold { width: var(--big); padding: 0; }
   #fold span { display: none; }
   #tuning { gap: 4px 20px; padding-top: 6px; padding-bottom: var(--low); max-height: 52dvh; }
@@ -296,8 +286,7 @@ body > .version { right: calc(var(--m) - 5px); }
   .tools { grid-auto-columns: minmax(0, 50px); }
   .aquarium .tools { grid-auto-columns: minmax(0, 60px); }
   .tool { min-height: 54px; padding: 5px 2px; }
-  #strip .bar { justify-content: flex-start; gap: 18px; }
-  #turn, #coming { bottom: calc(var(--strip) + 66px); }
+  #turn, #coming { bottom: calc(var(--strip) + 60px); }
   .tile em { left: 8px; bottom: 6px; font-size: 13px; }
   .form canvas { top: 0; height: calc(100% - 20px); }
   .form em { left: 0; bottom: 4px; font-variation-settings: 'wdth' 80; }

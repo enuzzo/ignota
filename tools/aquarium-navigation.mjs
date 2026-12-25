@@ -194,7 +194,7 @@ async function exercise(backend, touch) {
     }, groups);
     assert.deepEqual(report, []);
   };
-  // Closed, the drawer leaves no line: the way to everything stands beside the big buttons, as large as they are.
+  // Open or closed, the way to everything stands beside the big buttons, as large as they are.
   const shut = async (name) => {
     const closed = () => page.evaluate(() => document.body.classList.contains('folded')), began = await closed();
     if (!began) await click('#fold');
@@ -204,7 +204,7 @@ async function exercise(backend, touch) {
     assert.equal(new Set(row).size, 1);
     assert(await page.evaluate(() => document.querySelector('#strip').getBoundingClientRect().height < 48));
     if (!began) await click('#fold');
-    if (!began) await page.waitForFunction(() => document.querySelector('#strip .bar > #all') && !document.body.classList.contains('sliding'));
+    if (!began) await page.waitForFunction(() => !document.body.classList.contains('folded') && !document.body.classList.contains('sliding'));
   };
   const strolling = async () => {
     await go('?biome=aquatic#100405');
@@ -224,7 +224,7 @@ async function exercise(backend, touch) {
     assert(!(await page.locator('#menu').isVisible()));
     await menu('creatures');
     await click('#menu [data-world=aquatic]');
-    await page.waitForFunction(() => document.querySelector('#grip small').textContent === String(document.querySelectorAll('#strip .tile').length) && document.querySelector('#strip [data-id=ammonite]'));
+    await page.waitForFunction(() => document.querySelector('#strip [data-id=ammonite]'));
     assert(!(await page.locator('#menu').isVisible()));
     // The third door: every tip has its scene, Escape closes, a tip does what it says.
     const guide = async () => {
@@ -268,13 +268,13 @@ async function exercise(backend, touch) {
     // The drawer: folded it stays folded, and the subject gets its room.
     const high = () => page.evaluate(() => document.querySelector('#strip').getBoundingClientRect().height);
     const tall = await high();
-    await click('#grip');
+    await click('#fold');
     await page.waitForFunction((tall) => document.querySelector('#strip').getBoundingClientRect().height < tall / 2, tall);
-    assert.equal(await page.locator('#grip').getAttribute('aria-expanded'), 'false');
+    assert.equal(await page.locator('#fold').getAttribute('aria-expanded'), 'false');
     await page.reload();
     await ready('specimen');
     assert((await high()) < tall / 2);
-    // The button of the drawer is as large as the die, and does what the title does.
+    // The button of the drawer is as large as the die.
     await shut('#label h1');
     await click('#all');
     await wall(tanks.length + families);
@@ -295,13 +295,13 @@ async function exercise(backend, touch) {
     await pick('sanzon');
     for (const id of ['vespera', 'thalassa', 'galene']) assert((await pick(id)).has('alien'));
     // The door to the tanks: a kind opens one of its own, and brings the folded drawer back with it.
-    await click('#grip');
+    await click('#fold');
     await menu('tanks');
     assert.equal(await page.locator('#menu [aria-current]').getAttribute('data-world'), 'ignota');
     await travel('#menu [data-world=fresh]', 'tank');
     assert.equal(await page.locator('#strip .tile').count(), tanks.filter((t) => t.kind === 'fresh').length);
     assert.equal(await page.locator('#strip .tile[aria-current]').count(), 1);
-    assert.equal(await page.locator('#grip').getAttribute('aria-expanded'), 'true');
+    assert.equal(await page.locator('#fold').getAttribute('aria-expanded'), 'true');
     assert.equal(await page.locator('.door[aria-current]').getAttribute('data-side'), 'tanks');
     // A surprise: another tank, whichever.
     const last = page.url();
@@ -493,7 +493,9 @@ async function exercise(backend, touch) {
     await key('r');
     await mode('front');
     await wait(850);
-    assert(distance((await state()).pos, [0, 0, 42]) < 1e-5);
+    // From the front, straight on, as high as the window of the sheet asks (`stand` in aquarium/view.ts).
+    const [x, y, z] = (await state()).pos;
+    assert(Math.hypot(x, z - 42) < 1e-5 && Math.abs(y) < 0.8);
     assert(!new URL(page.url()).searchParams.has('view'));
     await key('o');
     await wait(860);

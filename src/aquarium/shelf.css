@@ -1,8 +1,14 @@
 /* The animals stand where the drawer was, on the same sheet. */
-body.stocking { --strip: calc(var(--bar) + var(--high) + var(--low)); }
-/* On a phone both the tanks and their animals ask for a little more. */
-@media (max-width: 699px) and (min-height: 561px) { body.aquarium { --high: 122px; --tile: 156px; --strip: calc(var(--bar) + var(--high) + var(--low)); } }
-#shelf { inset: auto 0 0; z-index: 2; height: var(--strip); display: flex; flex-direction: column; --band: calc(var(--high) - 66px); }
+body { --bar: 46px; --shelf: 130px; }
+body.stocking { --strip: calc(var(--bar) + var(--shelf) + var(--low)); }
+@media (max-width: 699px) and (min-height: 561px) {
+  body { --shelf: 118px; }
+  /* A photograph asks for a little more than a drawing. */
+  body.aquarium { --high: 82px; --tile: 108px; }
+  body.aquarium:not(.stocking, .folded) { --strip: calc(var(--gap) + var(--high) + var(--low)); }
+}
+@media (max-height: 700px) and (min-width: 700px) { body { --shelf: 108px; } }
+#shelf { inset: auto 0 0; z-index: 2; height: var(--strip); display: flex; flex-direction: column; --band: calc(var(--shelf) - 64px); }
 #shelf .cap { display: flex; flex: none; align-items: center; gap: 22px; height: var(--bar); padding: 0 var(--m); }
 #shelf .cap button { position: relative; display: flex; align-items: center; justify-content: center; gap: 9px; min-width: 44px; height: 44px; font-size: 16px; font-weight: 700; }
 #shelf .cap svg { width: 20px; height: 20px; }
@@ -52,7 +58,8 @@ body.stocking { --strip: calc(var(--bar) + var(--high) + var(--low)); }
 @media (max-width: 699px) { #shelf li { min-width: 118px; } #shelf .portrait em { font-size: 14px; } }
 /* A phone on its side: the count stands beside the animal. */
 @media (max-height: 560px) {
-  #shelf { --band: 44px; }
+  body { --bar: 44px; --shelf: 62px; }
+  #shelf { --band: 42px; }
   #shelf li { flex-direction: row; min-width: 0; margin-right: 10px; }
   #shelf .portrait em { font-size: 13px; }
   #shelf li > div { height: 100%; }
