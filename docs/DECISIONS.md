@@ -1674,3 +1674,17 @@ becomes a crest or a rubble bed, a wall a wall, a roof an overhang.
   the same minutes, two rounds: 59.9 paced on both backends, but for one of the after runs (WebGL2 at ratio 2 under load 75, 29.9; 59.9
   the time before). 390x844 at ratio 3, low tier: 269x582 pixels drawn before; now a print of 1170x2532 from a negative at 0.6 to 0.9.
 - Not measured on a real iPhone.
+
+### A tank opens in a light coat (2026-12-25)
+
+- A tank waited for the full plates of its fish (4.9 MB for the reef) before it started a single shader. It now opens with plates of
+  640 pixels (`public/aquarium/skin/light/`, about 50 KB a species instead of 290) while the shaders are being made, and the full ones
+  follow one at a time once the picture is live (`refineSkins`, aquarium/specimen.ts). At arm's length nobody can tell; close up the
+  full plate is there within seconds. If the line drops, the light plates stay on.
+- Every species compiled a shader of its own, because its measures were written into the text as numbers. They are uniforms now
+  (`aquarium/told.ts`), so all plain fish share one: in the reef 81 pipelines instead of 102, 60 different texts instead of 81. Fish with
+  glass fins, neon, clown scales or a guppy's tail, hybrids and night species keep their own.
+- `tools/loading.mjs dist --cases reef --mbps 20 --slow 2 --size 390x844`, served gzipped as Pages does, on a busy Mac: ready at 6.1 s
+  on WebGPU (8.7 before) and 11.2 s on WebGL2 (13.4 before, without gzip). A single creature was already near its floor and has not changed.
+- What a frame costs, 390x844 at ratio 3, before and after in turns: WebGPU 3.9 and 4.0 ms at the high tier, 3.5 and 3.3 at the low;
+  WebGL2 5.9 and 5.0, 3.8 and 3.5.

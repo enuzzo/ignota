@@ -71,6 +71,7 @@ try {
     page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
     await page.goto(base + path, { waitUntil: 'commit' });
     await settled(page);
+    await page.evaluate(() => window.__ignota?.dressed?.());
     await page.addStyleTag({ content: bare });
     await page.evaluate(() => window.dispatchEvent(new Event('resize')));
     return page;

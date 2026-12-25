@@ -5,9 +5,11 @@
 Reads tools/specimens/<id>.json (landmarks in plate pixels, 1536 x 1024) and the plate it names.
 Writes  public/aquarium/skin/<id>.avif         pigment, colour bled past every margin
         public/aquarium/skin/<id>-relief.avif  slope along the body, slope upward, coverage
+        public/aquarium/skin/light/<id>*.avif  the same two at 640 pixels, for the first picture of a tank
         src/aquarium/specimens/<id>.json       outline and fin rays in body lengths
 Needs avifenc. --check <dir> also writes an overlay to inspect the landmarks.
 --muzzle only measures the lips again and leaves the pictures as they are.
+--light  only makes the light versions, of the ids named or of every skin there is (no plates needed).
 """
 import json, subprocess, sys, tempfile
 from pathlib import Path
@@ -22,6 +24,28 @@ args = sys.argv[1:]
 check = None
 if '--check' in args:
     i = args.index('--check'); check = Path(args[i + 1]); del args[i:i + 2]; check.mkdir(parents=True, exist_ok=True)
+skins = root / 'public/aquarium/skin'
+
+def light(name):
+    """A sixth of the weight: a fish seen through the glass covers fewer pixels than this."""
+    (skins / 'light').mkdir(exist_ok=True)
+    sizes = []
+    with tempfile.TemporaryDirectory() as tmp:
+        for suffix, quality in (('', '50'), ('-relief', '40')):
+            png, out = Path(tmp) / f'{name}{suffix}.png', skins / 'light' / f'{name}{suffix}.avif'
+            Image.open(skins / f'{name}{suffix}.avif').convert('RGB').resize((640, 427), Image.LANCZOS).save(png)
+            subprocess.run(['avifenc', '-q', quality, '-y', '444', '-s', '4', '-j', '2', str(png), str(out)], check=True, stdout=subprocess.DEVNULL)
+            sizes.append(out.stat().st_size // 1024)
+    return name, sizes
+
+if '--light' in args:
+    args.remove('--light')
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(3) as pool:
+        for name, sizes in pool.map(light, args or sorted(p.stem for p in skins.glob('*.avif') if not p.stem.endswith('-relief'))):
+            print(name, 'light KiB', sizes)
+    sys.exit()
+
 only_muzzle = '--muzzle' in args
 if only_muzzle: args.remove('--muzzle')
 plates = Path(args[0])
@@ -333,13 +357,14 @@ for name in ids:
     longest = max(v[1] for v in rays)
 
     relief = np.stack([np.clip(.5 - gx, 0, 1), np.clip(.5 + gy, 0, 1), cover], -1)
-    out = root / 'public/aquarium/skin'
+    out = skins
     with tempfile.TemporaryDirectory() as tmp:
         for suffix, image, quality in (('', skin, '55'), ('-relief', relief, '50')):
             png = Path(tmp) / f'{name}{suffix}.png'
             Image.fromarray((image * 255 + .5).astype(np.uint8)).save(png)
             subprocess.run(['avifenc', '-q', quality, '-y', '444', '-s', '4', '-j', 'all', str(png), str(out / f'{name}{suffix}.avif')],
                            check=True, stdout=subprocess.DEVNULL)
+    light(name)
     R = lambda v: round(float(v), 4)
     X = lambda x: R((sx - x) / unit)
     Y = lambda y: R((axis - y) / unit)

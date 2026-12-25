@@ -15,7 +15,7 @@ import { nocturne } from '../nature/nocturne';
 import { stream } from '../nature/stream';
 import { shadows } from '../penumbra';
 import { room } from '../room';
-import { skinsReady } from '../specimen';
+import { refineSkins } from '../specimen';
 import { printFrom, sunprint } from '../sunprint';
 import { suspension } from '../suspension';
 import { viewfinder, type Animal } from '../view';
@@ -50,7 +50,7 @@ for (const [name, value] of Object.entries(sunprint)) if (query.has(name)) value
 const flow = pump(nature, kit.sea);
 const food = feeder(seed, nature.terrain, flow.at);
 const school = stream(seed, 'rummy', nature.terrain, nature.front, undefined, [], scape.people ?? {}, warm, food);
-await skinsReady();
+await refineSkins();
 const illuminate = (hour: number) => {
   const [bright, tint] = scape.water.lighting[hour];
   lamp.value.copy(bright);

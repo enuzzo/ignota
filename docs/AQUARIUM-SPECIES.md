@@ -76,6 +76,7 @@ A plate is a 1536x1024 lateral picture of one animal, head to the right, fins er
 
 - `public/aquarium/skin/<id>.avif`: pigment, bled past its outline so mipmaps stay clean.
 - `public/aquarium/skin/<id>-relief.avif`: slope of scales and rays in red and green, fin coverage in blue.
+- `public/aquarium/skin/light/<id>.avif` and `-relief.avif`: the same two at 640 pixels, which a tank opens with. `--light` makes them alone.
 - `src/aquarium/specimens/<id>.json`: outline and fin rays in body lengths.
 
 `src/aquarium/cast.ts` lofts the swimming body from that outline and `src/aquarium/pelt.ts` lights it. The full-size plates and their prompts are kept in `refs/pesci/` on the author's disk, outside the repository. To rebuild one species:

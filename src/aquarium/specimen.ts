@@ -68,9 +68,20 @@ export function measure(plate: Plate, girth: number[]) {
   };
 }
 
-// Pictures load once, while the splash covers the tank. Small screens keep half the
-// linear resolution: there a fish never fills enough pixels to show the difference.
+// Pictures load twice. While the splash covers the tank, at 640 pixels: a sixth of the weight, and as much as a fish
+// seen through the glass can show. Then the full ones, one after the other, while the tank already swims. Small
+// screens keep two thirds of those: there a fish never fills enough pixels to show the difference.
 const pending = new Map<string, Promise<unknown>>();
+const compact = typeof screen !== 'undefined' && Math.min(screen.width, screen.height) < 600;
+async function plate(file: string, full: boolean) {
+  const reply = await fetch(`${import.meta.env.BASE_URL}aquarium/skin/${full ? '' : 'light/'}${file}.avif`, full ? { priority: 'low' } as RequestInit : undefined);
+  if (!reply.ok) throw new Error(`Skin ${file}: ${reply.status}`);
+  return createImageBitmap(await reply.blob(), {
+    premultiplyAlpha: 'none',
+    colorSpaceConversion: 'none',
+    ...(full && compact ? { resizeWidth: 1024, resizeHeight: 683, resizeQuality: 'high' as const } : {}),
+  });
+}
 function picture(id: string, colour: boolean) {
   const map = new Texture();
   map.flipY = false;
@@ -80,23 +91,34 @@ function picture(id: string, colour: boolean) {
   map.anisotropy = 8;
   if (colour) map.colorSpace = SRGBColorSpace;
   if (typeof createImageBitmap === 'function') {
-    const compact = Math.min(screen.width, screen.height) < 600;
-    const load = async () => {
-      const reply = await fetch(`${import.meta.env.BASE_URL}aquarium/skin/${id}${colour ? '' : '-relief'}.avif`);
-      if (!reply.ok) throw new Error(`Skin ${id}: ${reply.status}`);
-      map.image = await createImageBitmap(await reply.blob(), {
-        premultiplyAlpha: 'none',
-        colorSpaceConversion: 'none',
-        ...(compact ? { resizeWidth: 1024, resizeHeight: 683, resizeQuality: 'high' as const } : {}),
-      });
+    const file = id + (colour ? '' : '-relief');
+    const wear = async (full: boolean) => {
+      const image = await plate(file, full), worn = map.image as ImageBitmap | null;
+      // Another size is another texture on the graphics card.
+      if (worn) map.dispose();
+      map.image = image;
       map.needsUpdate = true;
+      worn?.close?.();
     };
-    const both = Promise.all([pending.get(id), load()]);
+    const both = Promise.all([pending.get(id), wear(false)]);
     both.catch(() => skins.delete(id));
     pending.set(id, both);
+    // One that does not arrive leaves the light one where it is.
+    both.then(() => calm).then(() => (refining = refining.then(() => wear(true)).then(rest, () => {})), () => {});
   }
   return texture(map) as N;
 }
+let refining: Promise<unknown> = Promise.resolve();
+const rest = () => new Promise((done) => setTimeout(done, 60));
+let refine = () => {};
+const calm = new Promise<void>((done) => (refine = done));
+/** The tank is on the screen: from now on the full plates may come. Resolves when those asked for so far are worn. */
+export const refineSkins = async () => {
+  refine();
+  await Promise.all(pending.values());
+  await rest();
+  return refining;
+};
 const skins = new Map<string, { pigment: N; relief: N }>();
 export function skinOf(id: string) {
   let skin = skins.get(id);

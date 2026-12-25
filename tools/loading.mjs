@@ -11,12 +11,14 @@
 // Each case has its own browser and profile. That is not cold yet: macOS keeps every shader it ever compiled for an
 // application, whatever the profile. So each run also shifts one constant of every shader by a few millionths, and
 // the driver meets a shader it has never seen, as on a first visit. --warm leaves the shaders alone.
+//   node tools/loading.mjs dist --files                         and every file it asked for, with when
 //   node tools/loading.mjs dist --slow 2                         a main thread half as fast
 // Take /tmp/ignota-bench.lock before running it.
 import { mkdirSync, rmSync, writeFileSync, existsSync, readFileSync, readdirSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { homedir } from 'node:os';
 import { extname, join, normalize } from 'node:path';
+import { gzipSync } from 'node:zlib';
 import { chromium } from 'playwright-core';
 
 const args = process.argv.slice(2);
@@ -40,12 +42,16 @@ const backends = value('backends', 'webgpu,webgl2').split(',');
 
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp',
   '.avif': 'image/avif', '.jpg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.txt': 'text/plain' };
+const squeezed = new Map();
 function serve(root) {
   const server = createServer((request, reply) => {
     let path = join(root, normalize(decodeURIComponent(new URL(request.url, 'http://x').pathname)));
     if (path.endsWith('/')) path += 'index.html';
     if (!existsSync(path)) return reply.writeHead(404).end();
-    reply.writeHead(200, { 'content-type': types[extname(path)] ?? 'application/octet-stream' }).end(readFileSync(path));
+    // Packed like on GitHub Pages: through a slow line the weight of the code is what it is there.
+    const type = types[extname(path)] ?? 'application/octet-stream', packed = /text|json|svg|wasm/.test(type);
+    if (packed && !squeezed.has(path)) squeezed.set(path, gzipSync(readFileSync(path)));
+    reply.writeHead(200, { 'content-type': type, ...(packed && { 'content-encoding': 'gzip' }) }).end(packed ? squeezed.get(path) : readFileSync(path));
   });
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server)));
 }
@@ -130,7 +136,8 @@ async function look(base, name, backend) {
     await cdp.send('Page.stopScreencast');
     const trace = args.includes('--trace') ? await browser.stopTracing() : null;
     const story = await page.evaluate(() => ({ ...window.__load, origin: performance.timeOrigin, now: performance.timeOrigin + performance.now(), clock: performance.now(),
-      backend: window.__ignota?.backend?.() }));
+      backend: window.__ignota?.backend?.(),
+      files: performance.getEntriesByType('resource').map((r) => [r.name.split('/').pop(), r.startTime, r.responseEnd, r.encodedBodySize]) }));
     const seen = shots.filter((s, i) => s.at >= story.origin - 5 && (!i || s.data !== shots[i - 1].data));
     const dir = join(out, `${name}-${backend}`);
     rmSync(dir, { recursive: true, force: true });
@@ -146,6 +153,8 @@ async function look(base, name, backend) {
       `   stages ${story.stages.filter(([s], i, all) => typeof s !== "number" || !i || Math.floor(s / 8) !== Math.floor(all[i - 1][0] / 8)).map(([s, t]) => `${typeof s === "number" ? Math.round(s) : s}@${at(t)}`).join(' ')}`,
       `   stops  ${longest.slice(0, 8).map((s) => `${Math.round(s.ms)}@${at(s.from)}`).join(' ')}`,
       `   main thread ${story.tasks.sort((a, b) => b[1] - a[1]).slice(0, 8).map(([t, d]) => `${Math.round(d)}@${at(t)}`).join(' ')}`];
+    if (args.includes('--files')) for (const [file, from, to, size] of story.files.filter((f) => f[1] < at(end) - 820).sort((a, b) => a[1] - b[1]))
+      lines.push(`   ${String(Math.round(from)).padStart(6)} to ${String(Math.round(to)).padStart(6)} ${(size / 1024).toFixed(0).padStart(5)} KB  ${file.slice(0, 60)}`);
     if (errors.length) lines.push(`   errors ${errors.slice(0, 3).join(' | ')}`);
     if (trace) {
       const parsed = trace.toString();

@@ -29,7 +29,7 @@ import { communityOf, stocking, tetras, type Resident } from './stocking';
 import { drain, inside as underwater, nibble, plop, pour } from './sound';
 import { toHash, type Genome } from '../genome/genome';
 import { makeSchool } from './school';
-import { skinsReady } from './specimen';
+import { refineSkins, skinsReady } from './specimen';
 import { makeShoal } from './shoal';
 import { glass, waterColumn } from './glass';
 import { darkroom } from './darkroom';
@@ -163,7 +163,9 @@ export async function aquarium() {
   }
   const residentGenes = readStock(query);
   const school=life ? { group:life.water, fish:life.drifters as Animal[], update:() => {} } : community();
-  if (!life || residentGenes.length) await skinsReady();
+  // The skins arrive while the shaders are built: those need to know that there is a picture, not which.
+  const skinned = life && !residentGenes.length ? undefined : skinsReady();
+  skinned?.catch(() => {});
   const initial = life ? life.drifters.length : defaultCount[layout];
   let count = people ? headcount(people) : Math.max(0, Math.min(life?.drifters.length ?? 300, Math.floor(Number(query.get('fish') ?? initial) || 0)));
   if (life) {
@@ -442,6 +444,7 @@ export async function aquarium() {
     renderFrame(0, occlusion());
     reflect(high);
   }, prepared);
+  await skinned;
   // A link to a view from inside, or round the tank, opens on it.
   if (board) view.dive();
   else if (!query.has('tour')) {
@@ -488,6 +491,8 @@ export async function aquarium() {
       illuminate: (i: number) => (light = i),
       flow,
       layout,
+      /** Resolves when every fish wears its full plate, for the photographers. */
+      dressed: refineSkins,
       scene: () => scene,
       camera: () => camera,
       backend: () => (isWebGPU() ? 'webgpu' : 'webgl2'),
@@ -496,6 +501,7 @@ export async function aquarium() {
   });
   // The first pinch, the first bubbles, the first turn and the first dive must not wait for their shaders.
   // One after the other: the renderer compiles one list at a time.
+  void refineSkins();
   void (async () => {
     for (const mesh of [food.mesh, bubbles.mesh, ...reflect.unseen()]) await warm(mesh);
     // Then the guests one may still invite.
