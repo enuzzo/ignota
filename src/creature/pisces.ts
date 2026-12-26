@@ -40,7 +40,9 @@ export function pisces(g: Genome): Plan {
     const head = (lip + .018 * (1 - forehead)) * sqrt(smooth(0, .012, u));
     const neck = (.024 + .014 * p.gap) * smooth(.36, .71, u);
     const width = (breadth * torso + .42 * neck + .52 * head) * sqrt(1 - fanTail * fanTail);
-    const height = depth * torso * ((moon ? .61 : .53) + (moon ? .39 : .47) * forehead) + neck + .62 * head;
+    // The head of a moonfish is one round line from lip to back, as a discus has it: a step at the forehead cut it into straight sides.
+    const brim = moon ? .72 + .28 * sin(Math.min(u / .3, 1) * PI / 2) : .53 + .47 * forehead;
+    const height = depth * torso * brim + neck + .62 * head;
     const axis = (moon ? -.018 : .014) * sin(u * PI) + (wing ? .009 : sail ? -.037 : .002) * bell(u / .119)
       + (ribbon ? .043 * sin(u * 7) : 0);
     const dorsal = sail ? (.245 + .115 * p.reach) * fan(u, .18, .299, .754) * (.91 + .09 * cos(34*u + 1.9))
