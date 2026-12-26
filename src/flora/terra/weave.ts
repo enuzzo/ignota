@@ -1,4 +1,4 @@
-import { BufferGeometry, Color, InterleavedBuffer, InterleavedBufferAttribute, Uint32BufferAttribute, Vector3 } from 'three/webgpu';
+import { BufferGeometry, Color, InterleavedBuffer, InterleavedBufferAttribute, Quaternion, Uint32BufferAttribute, Vector3 } from 'three/webgpu';
 import { along } from '../shapes';
 import { SLICE } from '../../slices';
 
@@ -99,6 +99,22 @@ export class Weave {
   /** Surfaces large enough to carry down and dew (`dress`). */
   private skins: { start: number; columns: number; rows: number; wrap: boolean; area: number }[] = [];
   private spots: Vector3[] = [];
+  /** How each round part was held when it was woven, by its first vertex: along itself, and towards its first column. */
+  private readonly held = new Map<number, [Vector3, Vector3]>();
+
+  /**
+   * A round part takes its first column from a fixed direction of the world. Where the trip to the drawn-in pose crosses
+   * that direction the column would jump to the other side, and half way the part would be flat as a leaf: there it is
+   * carried over from the first pose instead. Drops are not held yet: how they look is being chosen (docs/DECISIONS.md).
+   */
+  private hold(way: Vector3, x: Vector3): Vector3 {
+    if (this.ink.glow >= 10) return x;
+    const before = this.twin?.held.get(this.count);
+    if (!this.twin) this.held.set(this.count, [way.clone(), x.clone()]);
+    if (!before) return x;
+    const carried = before[1].clone().applyQuaternion(new Quaternion().setFromUnitVectors(before[0], way));
+    return carried.dot(x) < 0.25 ? carried.addScaledVector(way, -carried.dot(way)).normalize() : x;
+  }
 
   /** Sets part of the current ink. */
   set(change: Partial<Ink>): this {
@@ -211,7 +227,9 @@ export class Weave {
       if (j) length += points[j].distanceTo(points[j - 1]);
       wide = Math.max(wide, radius(j / rows));
     }
-    let last = o.up ?? (Math.abs(t.subVectors(points[1], points[0]).normalize().y) < 0.9 ? new Vector3(0, 1, 0) : new Vector3(1, 0, 0));
+    t.subVectors(points[1], points[0]).normalize();
+    let last = o.up ?? (Math.abs(t.y) < 0.9 ? new Vector3(0, 1, 0) : new Vector3(1, 0, 0));
+    if (!o.up) last = this.hold(t, last.addScaledVector(t, -last.dot(t)).normalize());
     for (let j = 0; j <= rows; j++) {
       t.subVectors(points[Math.min(j + 1, rows)], points[Math.max(j - 1, 0)]).normalize();
       const m = last.clone().addScaledVector(t, -last.dot(t)).normalize();
@@ -250,8 +268,8 @@ export class Weave {
   turn(at: Vector3, axis: Vector3, profile: [number, number][], o: { rows?: number; radial?: number; dye?: Dye; lump?: (u: number, v: number) => number; spin?: number; lift?: (u: number, v: number) => number; mould?: (p: Vector3) => void } = {}) {
     const rows = o.rows ?? 14, radial = o.radial ?? 16;
     const y = axis.clone().normalize();
-    const x = new Vector3(Math.abs(y.y) > 0.9 ? 1 : 0, Math.abs(y.y) > 0.9 ? 0 : 1, 0);
-    x.addScaledVector(y, -x.dot(y)).normalize();
+    let x = new Vector3(Math.abs(y.y) > 0.9 ? 1 : 0, Math.abs(y.y) > 0.9 ? 0 : 1, 0);
+    x = this.hold(y, x.addScaledVector(y, -x.dot(y)).normalize());
     const z = new Vector3().crossVectors(x, y);
     const ctrl = profile.map(([r, h]) => new Vector3(r, h, 0));
     let wide = 0, tall = 0;
@@ -271,7 +289,7 @@ export class Weave {
     const axis = o.axis ?? UP;
     side.set(1, 0, 0);
     if (Math.abs(axis.x) > 0.9 * axis.length()) side.set(0, 0, 1);
-    const y = axis.clone().normalize(), x = side.clone().addScaledVector(y, -side.dot(y)).normalize(), z = new Vector3().crossVectors(x, y);
+    const y = axis.clone().normalize(), x = this.hold(y, side.clone().addScaledVector(y, -side.dot(y)).normalize()), z = new Vector3().crossVectors(x, y);
     this.grid(rows + 3, rows, [TAU * r, Math.PI * long], (u, v, out) => {
       const e = v * Math.PI, s = Math.sin(e) * r;
       out.copy(at).addScaledVector(x, Math.cos(u * TAU) * s).addScaledVector(z, Math.sin(u * TAU) * s).addScaledVector(y, -Math.cos(e) * long);

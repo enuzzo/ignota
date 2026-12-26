@@ -1720,3 +1720,5 @@ becomes a crest or a rubble bed, a wall a wall, a roof an overhang.
 - 2026-12-26: a crawler's legs, feelers and jaws begin well inside the body, its papillae and wool on the hide as woven. From the skin on, a leg is shaped and bends as it did.
 - 2026-12-26: the clear heads of an urchin crystal swell out of their needles, as a crystal with two ends does.
 - 2026-12-26: the bell of a ghost flower opens out of the end of its stalk, and the buds beside it close round a heart.
+- 2026-12-26: a round part keeps its hold from one pose to the other (`Weave.hold`). Tubes, turned bodies and balls took their first column from a fixed direction of the world; when the drawn-in pose lay on the other side of it, the part was turned over and went flat half way: the pouch of a slipper orchid was a thread for most of a touch. Drops are not held yet, how they look is still to be chosen: beads of sundew and dew on croziers do go flat half way through a touch.
+- 2026-12-26: the pouch of a slipper orchid hangs from a claw that comes out of the column, and the hairs of a combed lip go through the tongue instead of standing on its edge.

@@ -82,6 +82,8 @@ export const orchid: Builder = (s) => {
     ink.colour.lerp(blush, clamp01(0.85 * m + 0.6 * ease(0.6, 0, v) * s.range('throat', 0.2, 1) + 0.4 * ease(0.8, 1, a)));
   };
 
+  /** Where the claw of each slipper takes hold, round its pouch. */
+  const claws: number[] = [];
   function* bloom(w: Weave, b: Bloom, pose: number, ovary: Body): Slices<void> {
     const F = b.out.clone().normalize(), R = new Vector3().crossVectors(UP, F).normalize(), U = new Vector3().crossVectors(F, R);
     const z = b.size, at = (r: number, u: number, f: number) => b.at.clone().addScaledVector(R, r * z).addScaledVector(U, u * z).addScaledVector(F, f * z);
@@ -170,6 +172,12 @@ export const orchid: Builder = (s) => {
         rows: 34, radial: 36, lump: (u, v) => 0.05 * Math.cos(u * TAU) + 0.025 * wob(u * TAU, v * 8, 3),
         dye: (ink, u, v) => { ink.colour.lerp(blush, 0.8 * ease(0.8, 1, Math.cos(u * TAU * 9 + Math.sin(v * 7)) * 0.5 + 0.5) + 0.5 * ease(0.3, 0.1, v)); ink.colour.lerp(sepal, 0.4 * ease(0.6, 1, v)); },
       });
+      // A claw carries it: from within the column to the nearest place of its back, and into it.
+      const pouch = w.nets.length - 3, heel = at(0, 0.045, 0.13), wall = (k: number) => spot(w, k / 36, 0.32, pouch).at;
+      // The same place of it in both poses.
+      claws[b.i] ??= Array.from({ length: 36 }, (_, k) => k).reduce((a, k) => (wall(k).distanceToSquared(heel) < wall(a).distanceToSquared(heel) ? k : a));
+      const back = wall(claws[b.i]), within = back.clone().lerp(mouth.clone().addScaledVector(down, 0.2 * z), 0.4);
+      w.tube([heel, heel.clone().lerp(back, 0.6).addScaledVector(down, -0.03 * z), back, within], (t) => z * (0.05 + 0.05 * ease(0.2, 0.62, t) - 0.055 * ease(0.66, 0.95, t)), { rows: 14, radial: 12, flat: 0.6 });
     } else {
       // A combed lip: a tongue with a deep fringe.
       const len = 0.52;
@@ -179,13 +187,14 @@ export const orchid: Builder = (s) => {
       const tongue = w.nets.length - 3;
       for (let i = 0; i < 74; i++) {
         const v = 0.16 + 0.84 * (i / 73), e = i % 2 ? 1 : -1, x = v > 0.93 ? (s.u('endX', i) - 0.5) * 2 * half(1) : e * half(v);
-        const hem = spot(w, 0.5 - 0.485 * Math.max(-1, Math.min(1, x / half(v))), Math.min(0.985, v), tongue, lipUp), root = hem.at;
-        const dir = R.clone().multiplyScalar(e * (1.1 - v)).addScaledVector(lipAxis, 0.35 + v).addScaledVector(lipUp, 0.15);
+        const across = Math.max(-1, Math.min(1, x / half(v))), on = (u: number, v2: number) => spot(w, 0.5 - u * across, Math.min(0.985, v2), tongue, lipUp), hem = on(0.485, v);
+        const dir = R.clone().multiplyScalar(e * (1.1 - v)).addScaledVector(lipAxis, 0.35 + v).addScaledVector(lipUp, 0.15).normalize(), far = z * s.range('comb', 0.14, 0.34, i), end = hem.at.clone().addScaledVector(dir, far).addScaledVector(lipUp, -0.12 * z);
         w.set({ colour: fur, layer: 'wax', grain: 0, thick: 0.004, gloss: 0.5, ...hem.moves });
-        root.addScaledVector(dir.normalize(), -0.012 * z);
-        w.hair(root, dir, z * s.range('comb', 0.14, 0.34, i), 0.0055 * z * 2, lipUp.clone().multiplyScalar(-0.12 * z), 5);
+        // Threaded through the tongue: from over it, down through it a little way in, then out from under its edge.
+        const over = on(0.435, v - 0.02), under = on(0.45, v - 0.012), hair = 0.0055 * z * 2;
+        w.tube([over.at.addScaledVector(over.n, 0.014 * z), under.at.addScaledVector(under.n, -0.012 * z), hem.at.clone().addScaledVector(dir, far * 0.45).addScaledVector(lipUp, -0.02 * z), end], (t) => hair * (1 - 0.82 * t), { rows: 7, radial: 3 });
         w.set({ colour: mirror, gloss: 0.9 });
-        w.ball(root.clone().addScaledVector(dir.normalize(), z * s.range('comb', 0.14, 0.34, i)).addScaledVector(lipUp, -0.12 * z), 0.013 * z, { detail: 3 });
+        w.ball(end, 0.013 * z, { detail: 3 });
       }
     }
     if (w.due()) yield;
