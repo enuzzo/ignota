@@ -121,6 +121,7 @@ Passing from one creature to the next is a clean cut after a wait of up to about
 |---|---|---|---|
 | Home, WebGPU | 52 ms | 1.8 s | 33 ms |
 | Home, WebGL2 | 117 ms | 2.4 s | 567 ms |
+| Home, WebGPU, phone window 390x844, line at 20 Mbit/s | 21 ms | 2.0 s | 217 ms |
 | A shared link (1239355), WebGPU | 74 ms | 3.0 s | 283 ms |
 | A shared link (1239355), WebGL2 | 80 ms | 5.8 s | 2150 ms |
 
@@ -156,7 +157,7 @@ that no prototype is clearly heavier. `npm run bench` on a quiet machine is stil
   resolution are unknown.
 - Colours on the owner's screens.
 - Movement longer than 1.6 s, and slow events of the tanks.
-- The first seconds on a slow phone line: measured on this Mac only.
+- The first seconds on a real phone: the phone case above ran on this Mac.
 
 ## The prototypes
 
