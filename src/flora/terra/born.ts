@@ -160,7 +160,11 @@ export function born(w: Weave, body: Body, o: Foot = {}) {
   turned = turned < 0 ? -1 : 1;
 
   // It opens, and lies down on the skin.
-  const lies = Array.from({ length: W }, () => new Vector3()), stop = o.ring ? ring.girth * 1.02 : wide, at0 = lines[0].at.clone();
+  const lies = Array.from({ length: W }, () => new Vector3()), at0 = lines[0].at.clone();
+  // A sheet starts inside the stalk it goes on from; a tube starts round it.
+  const stop = o.ring ? ring.girth * (closed ? 1.02 : 0.9) : wide;
+  // Between two vertices of a round body the skin is a flat facet, a little under the curve the foot is laid on.
+  const sink = 0.1 * Math.min(wide, step) + (shut ? 1.1 * ring.girth * (1 - Math.cos(Math.PI / bodyColumns)) : 0);
   for (let j = 0; j < last; j++) {
     const x = Math.min(1, stand[j] / reach), k = (1 - x) ** 2, down = (1 - x) ** 3, now = row(d, start, columns, j);
     for (let i = 0; i < W; i++) {
@@ -169,7 +173,7 @@ export function born(w: Weave, body: Body, o: Foot = {}) {
       if (o.ring) p.addScaledVector(a.copy(ring.at).sub(at0), k);
       else {
         const high = over(p);
-        p.addScaledVector(m, (-high - 0.1 * Math.min(wide, step)) * down);
+        p.addScaledVector(m, (-high - sink) * down);
         if (j === 0) lies[i].copy(m);
       }
       p.toArray(d, c);

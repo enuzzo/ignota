@@ -39,19 +39,20 @@ export const seedhead: Builder = (s) => {
   else if (habit === 'pair') { add(0, -0.3, 0.04, tall, 0.32, state); add(1, 0.33, -0.1, tall * 0.74, 0.29, s.u('state2') < 0.5 ? 0.12 : 0.7); }
   else { add(0, 0, 0, tall * 1.05, 0.3, state); add(1, -0.44, -0.08, tall * 0.72, 0.25, 1); add(2, 0.42, 0.04, tall * 0.6, 0.22, 0.25); }
 
-  /** One seed with its flight gear; `d` is outward. `open` 0 folded, 1 spread. */
-  const seed = (w: Weave, foot: Vector3, d: Vector3, R: number, open: number, id: number) => {
+  /** One seed with its flight gear; `d` is outward. `open` 0 folded, 1 spread. Gives the place where a drop would hold. */
+  const seed = (w: Weave, foot: Vector3, d: Vector3, R: number, open: number, id: number): Vector3 => {
     const x = V(d.y, d.z, d.x).cross(d).normalize(), y = new Vector3().crossVectors(d, x);
     const at = (r: number, a: number, h: number) => foot.clone().addScaledVector(d, h * R).addScaledVector(x, Math.cos(a) * r * R).addScaledVector(y, Math.sin(a) * r * R);
     w.set({ colour: seedTone.clone().multiplyScalar(s.range('sc', 0.75, 1.25, id)), layer: 'paper', repeat: 0.06, grain: 0.8, gloss: 0.3, fuzz: 0, thick: 0.01, glow: 0 });
-    w.tube([at(0, 0, 0), at(0, 0, 0.12), at(0, 0, 0.27)], (t) => R * 0.026 * Math.sin(Math.PI * clamp01(0.12 + 0.83 * t)), { rows: 6, radial: 6, lump: (u) => 0.16 * Math.cos(u * TAU * 3), dye: (ink, _u, v) => { ink.colour.lerp(silk, 0.8 * ease(0.6, 1, v)); } });
+    // Its foot stands in the pit it grew in, and stays there when the head shuts.
+    w.tube([at(0, 0, -0.05), at(0, 0, 0.1), at(0, 0, 0.27)], (t) => R * 0.026 * Math.sin(Math.PI * clamp01(0.07 + 0.88 * t)), { rows: 6, radial: 6, lump: (u) => 0.16 * Math.cos(u * TAU * 3), dye: (ink, _u, v) => { ink.colour.lerp(silk, 0.8 * ease(0.6, 1, v)); } });
     w.set({ colour: silk, layer: 'wax', grain: 0, gloss: 0.55, fuzz: 0.2, thick: 0.0015 });
     if (kind === 'plume') {
       // A long tail, curled and feathered.
       const tail = [0.25, 0.5, 0.75, 1.05].map((h, k) => at(0.09 * k * k * 0.35, id + k * 0.7, h));
       w.tube(tail, (t) => R * 0.008 * (1 - 0.6 * t), { rows: 10, radial: 4 });
       for (let i = 0; i < 26; i++) { const t = 0.1 + 0.9 * i / 26, p = along(tail, t, new Vector3()), a = i * 2.4 + id; w.hair(p, d.clone().multiplyScalar(0.7).addScaledVector(x, Math.cos(a)).addScaledVector(y, Math.sin(a)), R * 0.19 * (0.4 + open * 0.6), R * 0.0032, undefined, 2); }
-      return;
+      return along(tail, 0.72, new Vector3());
     }
     const beak = kind === 'star' ? 0.3 : 0.62;
     w.hair(at(0, 0, 0.25), d, (beak - 0.25) * R, R * 0.0062, undefined, 2);
@@ -62,7 +63,7 @@ export const seedhead: Builder = (s) => {
         w.set({ colour: silk, layer: 'paper', repeat: 0.12, grain: 0.6, gloss: 0.45, thick: 0.002 });
         blade(w, [hub, at(span * 0.55 * reach, a, beak + 0.2 * reach), at(span * reach, a + 0.12 * s.s('starT', q), beak + 0.32 * reach)], d, (t) => R * 0.055 * Math.sin(Math.PI * clamp01(0.08 + 0.92 * t ** 0.85)) ** 0.7, { columns: 2, rows: 6, cup: () => 0.6, dye: (ink, _u, v) => { ink.colour.lerp(seedTone, 0.55 * ease(0.35, 0, v)); } });
       }
-      return;
+      return hub;
     }
     for (let i = 0; i < rays; i++) {
       const a = (i + 0.3 * s.s('ray', i)) / rays * TAU + id, tip = at(span, a, beak + 0.16 + 0.05 * s.s('rl', i + id * 20) + 0.3 * (1 - open));
@@ -74,6 +75,7 @@ export const seedhead: Builder = (s) => {
         for (const e of kind === 'web' ? [1] : [-1, 1]) w.hair(p, across.clone().multiplyScalar(e).addScaledVector(dir, kind === 'web' ? 0 : 0.9 / len * 0.6), kind === 'web' ? span * R * t * TAU / rays : R * 0.08, R * 0.003, undefined, 1);
       }
     }
+    return hub;
   };
 
   /** A ribbed urn under a crown, with holes that shake seed like a censer. */
@@ -102,28 +104,78 @@ export const seedhead: Builder = (s) => {
     w.framed = framed;
     w.set({ bone: -1 });
   };
-  /** Honesty: side twigs hung with panes of paper, the seeds showing through. */
+  /**
+   * Honesty: side twigs that end in panes of silk, the seeds showing through. As in Lunaria a pane is one skin stretched
+   * in a wire: a short neck goes on from the twig, the foot is round, the wire runs all round it and leaves in a beak.
+   */
   function* coins(w: Weave, h: Head, pts: Vector3[], pose: number, stalk: Body): Slices<void> {
     // Moons, lances or fat hearts, by the plant.
     const n = Math.round(lerp(9, 20, P.count)), purse = s.pick('purse', ['moon', 'lance', 'heart'] as const);
     for (let k = 0; k < n; k++) {
       if (w.due()) yield;
-      const id = h.i * 40 + k, t = 0.34 + 0.66 * (k + 0.5) / n, p = along(pts, t, new Vector3()), a = k * 2.4 + h.blown, out = V(Math.cos(a), 0.55, Math.sin(a) * 0.8).normalize(), R = h.R * s.range('coin', 0.24, 0.42, id) * (purse === 'lance' ? 0.52 : 1), j = p.clone().addScaledVector(out, h.R * 0.32), long = s.range('coinL', 1.05, 1.4, id) * (purse === 'lance' ? 2.5 : purse === 'heart' ? 0.85 : 1);
-      const face = V(0.5 * s.s('cf', id), 0.2 * s.s('cg', id), 1).normalize().applyAxisAngle(UP, 0.35 * pose), down = V(out.x * 0.5, 0.8 - 1.2 * s.u('hang', id), 0.2).addScaledVector(face, 0).normalize();
+      const id = h.i * 40 + k, t = 0.34 + 0.66 * (k + 0.5) / n, last = k === n - 1, p = along(pts, last ? 1 : t, new Vector3()), a = k * 2.4 + h.blown, out = V(Math.cos(a), last ? 1.6 : 0.55, Math.sin(a) * 0.8).normalize(), R = h.R * s.range('coin', 0.24, 0.42, id) * (purse === 'lance' ? 0.6 : 1), j = p.clone().addScaledVector(out, h.R * 0.32), long = s.range('coinL', 1.05, 1.4, id) * (purse === 'lance' ? 1.95 : purse === 'heart' ? 0.92 : 1);
+      const down = V(out.x * 0.5, 0.8 - 1.2 * s.u('hang', id), 0.2).normalize(), face = V(0.5 * s.s('cf', id), 0.2 * s.s('cg', id), 1).normalize().applyAxisAngle(UP, 0.35 * pose);
+      face.addScaledVector(down, -face.dot(down)).normalize();
+      const thin = h.R * 0.012;
       w.set({ colour: stem.clone().lerp(bract, 0.5), layer: 'wax', repeat: 0.1, grain: 0.4, gloss: 0.3, fuzz: 0.1, thick: 0.01, glow: 0, sway: 0.03 * t, worn: 0, phase: id });
-      w.tube([p, j, j.clone().addScaledVector(down, R * 0.2)], (q) => h.R * 0.014 * (1.25 - 0.4 * q), { rows: 8, radial: 5 });
+      const neck = R * s.range('neck', 0.16, 0.3, id), foot = j.clone().addScaledVector(down, R * 0.2);
+      // It runs on into the neck of the pane, and thins out there.
+      w.tube([p, p.clone().lerp(j, 0.6).addScaledVector(UP, h.R * 0.03 * s.s('sag', id)), j, foot, foot.clone().addScaledVector(down, neck * 0.8)], (q) => thin * (1.3 - 0.4 * q) * (1 - 0.7 * ease(0.75, 1, q)), { rows: 12, radial: 5 });
       const twig: Body = woven(w);
-      born(w, stalk, { wide: 1.9, reach: h.R * 0.05 });
-      const torn = s.chance('torn', 0.3, id), c0 = j.clone().addScaledVector(down, R * 0.15), end = c0.clone().addScaledVector(down, R * 2 * long);
-      w.set({ colour: silk, layer: 'vein', repeat: R * 2.2, grain: 0.75, gloss: 0.75, fuzz: 0.15, thick: 0.0022, worn: torn ? 0.5 : 0, glow: s.chance('film', 0.4, id) ? -0.35 : 0 });
-      const fat = s.range('fat', 0.52, 0.7, id), lop = 0.16 * s.s('lop', id);
-      const seeds = Array.from({ length: s.int('inside', 3, 6, id) }, (_, q) => [0.5 + 0.24 * s.s('sx', id * 7 + q), 0.25 + 0.5 * s.u('sy', id * 7 + q)]);
-      blade(w, [c0, c0.clone().lerp(end, 0.5).addScaledVector(face, R * 0.1), end], face, (q) => R * (purse === 'heart' ? 1.32 * (q < fat ? (0.5 - 0.5 * Math.cos(Math.PI * q / fat)) ** 0.72 : Math.sqrt(Math.max(0, 1 - ((q - fat) / (1 - fat)) ** 2))) : purse === 'lance' ? Math.sin(Math.PI * q) ** 1.3 : Math.sqrt(Math.max(0, 1 - (2 * q - 1) ** 2))) + 0.0005, { columns: 18, rows: 26, cup: () => 0.12 + 0.16 * s.s('bowl', id), twist: (q) => 0.35 * s.s('warp', id) * q, margin: (e, q) => 1 + e * lop * Math.sin(Math.PI * q) + 0.035 * wob(q * 5 + e, e * 2, id), dye: (ink, u, v) => {
-        const e = Math.max(Math.abs(u * 2 - 1), Math.abs(v * 2 - 1) > 0.97 ? 1 : 0);
-        ink.colour.lerp(seedTone, 0.7 * ease(0.86, 1, e));
-        for (const q of seeds) { const d = Math.hypot((u - q[0]) * 1.0, (v - q[1]) * long); ink.colour.lerp(seedTone, 0.85 * ease(0.13, 0.09, d)); ink.thick += 0.01 * ease(0.13, 0.09, d); }
-      } });
-      born(w, twig, { ring: true, reach: R * 0.16, blush: 2.4 });
+      // The last one is the stalk itself, going on.
+      born(w, stalk, last ? { ring: true, reach: h.R * 0.14 } : { wide: 1.6, reach: h.R * 0.05 });
+
+      const fat = s.range('fat', 0.52, 0.7, id), lop = 0.12 * s.s('lop', id), bowl = 0.1 + 0.12 * s.s('bowl', id), warp = 0.5 * s.s('warp', id), tall2 = R * 2 * long, beak = R * s.range('beak', 0.14, 0.26, id), lean = s.s('lean', id), lap = s.u('lap', id) * TAU;
+      const side = new Vector3().crossVectors(down, face), peak = Math.log(0.5) / Math.log(fat), columns = 22, rows = 40, foremost = 5, hindmost = 37;
+      /** A place on the pane: `e` across it from wire to wire, `o` from foot (0) to tip (PI). */
+      const spot = (e: number, o: number, to: Vector3) => {
+        const q = 0.5 - 0.5 * Math.cos(o), r = 1 - (1 - e * e) * Math.sin(o) ** 2;
+        const broad = purse === 'heart' ? 1.28 * Math.sqrt(Math.max(0, 1 - (2 * q ** peak - 1) ** 2)) : purse === 'lance' ? Math.sin(o) ** 1.2 : Math.sin(o);
+        const half = Math.hypot(R * broad * (1 + e * lop * Math.sin(o) + 0.03 * wob(q * 4 + e, e * 1.5, id)), thin * 0.9), turn = warp * (q - 0.2), x = e * half;
+        // Silk dries: a shallow bowl, a slow wave from end to end, and the wire standing a little over it.
+        const lift = R * (bowl * e * e * Math.sin(o) + 0.09 * Math.sin(q * 5 + lap) * Math.sin(o) + 0.035 * ease(0.8, 0.97, r) * Math.min(1, broad * 3));
+        return to.copy(foot).addScaledVector(down, neck + tall2 * q).addScaledVector(side, x * Math.cos(turn) - lift * Math.sin(turn) + R * 0.12 * lean * q * q).addScaledVector(face, lift * Math.cos(turn) + x * Math.sin(turn));
+      };
+      // The seeds: flat kidneys pressed in the silk, now on one side and now on the other, each on its thread from the wire; some never filled.
+      const m = s.int('inside', 3, 6, id), near = new Vector3(), way = new Vector3();
+      const seeds = Array.from({ length: m }, (_, q) => {
+        const z = id * 7 + q, hand = (q % 2 ? 1 : -1) * (s.u('hand', id) < 0.5 ? -1 : 1), e = hand * (0.16 + 0.36 * Math.abs(s.s('sx', z))), o = Math.acos(1 - 2 * clamp01(0.16 + 0.68 * (q + 0.5) / m + 0.16 * (s.u('sy', z) - 0.5)));
+        return { z, hand, e, o, at: spot(e, o, new Vector3()), hold: spot(hand * 0.96, Math.max(0.5, o - 0.3), new Vector3()), size: Math.min(R * 0.17, tall2 * 0.075) * (s.chance('blind', 0.22, z) ? 0.5 : s.range('sr', 0.85, 1.2, z)) };
+      });
+      w.set({ colour: silk, layer: 'vein', repeat: R * 2.2, grain: 0.5, gloss: 0.8, fuzz: 0.1, thick: 0.0022, worn: s.chance('torn', 0.3, id) ? 0.5 : 0, glow: s.chance('film', 0.4, id) ? -0.35 : 0 });
+      const end = spot(0, Math.PI, new Vector3()), husk = seedTone.clone().lerp(bract, 0.4);
+      w.grid(columns, rows, [R * 2, neck + tall2], (u, v, to) => {
+        const row = Math.round(v * rows), e = 0.5 * (2 * u - 1) + 0.5 * Math.sin(Math.PI / 2 * (2 * u - 1));
+        if (row < foremost) { const f = row / foremost; spot(0, 0, to).lerp(foot, 1 - f).addScaledVector(side, e * thin * (1 - 0.1 * f)); return; }
+        if (row > hindmost) { const f = (row - hindmost) / (rows - hindmost); to.copy(end).addScaledVector(down, beak * f).addScaledVector(face, beak * 0.25 * f * f).addScaledVector(side, e * thin * 0.9 * (1 - 0.8 * f)); return; }
+        spot(e, Math.PI * (row - foremost) / (hindmost - foremost), to);
+      }, false, (ink, u, v, place) => {
+        const row = Math.round(v * rows), e = 0.5 * (2 * u - 1) + 0.5 * Math.sin(Math.PI / 2 * (2 * u - 1)), o = Math.PI * clamp01((row - foremost) / (hindmost - foremost)), r = 1 - (1 - e * e) * Math.sin(o) ** 2, wire = ease(0.84, 0.97, r);
+        ink.colour.multiplyScalar(1 - 0.12 * ease(-0.3, 0.8, wob(e * 3, v * 7, id + 3))).lerp(husk, 0.12 * ease(0.45, 0.9, r) + 0.62 * wire);
+        ink.thick += 0.006 * wire;
+        if (wire > 0.4) { ink.worn = 0; ink.glow = 0; }
+        // Silk tears between the seeds: it never leaves one hanging in a hole.
+        if (ink.worn) for (const q of seeds) {
+          near.subVectors(q.at, q.hold);
+          const f = clamp01(near.dot(way.subVectors(place, q.hold)) / near.lengthSq()), off = near.multiplyScalar(f).add(q.hold).distanceTo(place);
+          ink.worn *= ease(q.size * 1.3, q.size * 1.3 + R * 0.22, off);
+        }
+      });
+      born(w, twig, { ring: true, reach: neck * 0.8, blush: 2.2 });
+
+      const next = new Vector3(), beside = new Vector3();
+      for (const { z, hand, e, o, at: here, hold, size } of seeds) {
+        spot(e, o + 0.05, next); spot(e + 0.05, o, beside);
+        const ahead = next.sub(here).normalize(), across = beside.sub(here).normalize(), up = new Vector3().crossVectors(across, ahead).normalize(), tilt = s.s('st', z);
+        ahead.addScaledVector(across, 0.5 * tilt).normalize(); across.crossVectors(ahead, up);
+        w.set({ colour: seedTone.clone().lerp(silk, 0.12 + 0.2 * s.u('sv', z)), layer: 'skin', repeat: 0.05, grain: 0.5, gloss: 0.35, fuzz: 0.1, thick: 0.008, worn: 0, glow: 0 });
+        w.grid(8, 6, [size * 4, size * 2.6], (u, v, to) => {
+          const g = v * Math.PI, c = u * TAU, wide = Math.sin(g) * size;
+          to.copy(here).addScaledVector(ahead, -Math.cos(g) * size * 1.12).addScaledVector(across, Math.cos(c) * wide * 0.92 - hand * 0.3 * size * Math.sin(g) ** 3 * Math.max(0, hand * Math.cos(c))).addScaledVector(up, Math.sin(c) * wide * 0.3);
+        }, true, (ink, u) => { ink.colour.multiplyScalar(1 - 0.3 * Math.abs(Math.cos(u * TAU))); });
+        w.set({ colour: husk.clone().lerp(silk, 0.35), layer: 'wax', grain: 0, gloss: 0.4, thick: 0.002 });
+        w.hair(hold, here.clone().sub(hold), here.distanceTo(hold), thin * 0.3, undefined, 2);
+      }
       w.set({ glow: 0, worn: 0 });
     }
   }
@@ -205,8 +257,8 @@ export const seedhead: Builder = (s) => {
       const foot = dome(e, a, r0 * 0.96), d = foot.clone().sub(at.clone().addScaledVector(axis, -r0 * 0.25)).normalize().addScaledVector(X, 0.07 * s.s('jx', i)).addScaledVector(Z, 0.07 * s.s('jz', i)).normalize();
       w.set({ ...base, phase: h.i * 2.1 + i * 0.7, sway: 0.03 });
       const spread = clamp01(s.range('spread', 0.8, 1, i) - 0.3 * pose);
-      seed(w, foot.addScaledVector(d, pose * R * 0.03), d.addScaledVector(axis, -0.07 * pose).normalize(), R, spread, i);
-      if (i % 11 === 0 && s.chance('dew', 0.5, i)) dew(w, foot.clone().addScaledVector(d, R * 0.66), d, R * 0.022);
+      const perch = seed(w, foot.addScaledVector(d, pose * R * 0.03), d.addScaledVector(axis, -0.07 * pose).normalize(), R, spread, i);
+      if (i % 11 === 0 && s.chance('dew', 0.5, i)) dew(w, perch, d, R * 0.022);
     }
     void kept;
     // Those on their way.
