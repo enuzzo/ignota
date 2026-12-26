@@ -273,8 +273,12 @@ function comb({ parts, P, U }: Make): Made {
   // sea gooseberry trails two fringed lines.
   const kind = Math.floor(U(1) * 3), L = kind === 0 ? 2.1 + 0.6 * P.tall : kind === 1 ? 1.9 : 1.6, R = (kind === 0 ? 0.62 : kind === 1 ? 0.68 : 0.66) * (0.85 + 0.3 * P.size), flat = kind === 2 ? 0.95 : 0.72;
   const axis = V(-1, 0.18 + 0.3 * U(2), 0).normalize(), base = axis.clone().multiplyScalar(-L / 2), up = V(0, 1, 0);
-  const prof = (u: number) => (kind === 0 ? Math.sin(Math.PI * clamp01(0.13 + 0.87 * u) ** 1.15) ** 0.62 * (0.92 + 0.12 * (1 - u)) : kind === 1 ? Math.sin(Math.PI * clamp01(0.05 + 0.95 * u) ** 0.85) ** 0.7 : Math.sin(Math.PI * u) ** 0.62);
+  // The far pole closes in a dome, with a dimple where the sense organ sits: a sine that starts late leaves it cut open.
+  const pole = (u: number) => Math.sqrt(1 - (1 - Math.min(u / 0.25, 1)) ** 2), ph = U(30) * TAU;
+  const prof = (u: number) => (kind === 2 ? 1 : pole(u)) * (kind === 0 ? Math.sin(Math.PI * clamp01(0.13 + 0.87 * u) ** 1.15) ** 0.62 * (0.92 + 0.12 * (1 - u)) : kind === 1 ? Math.sin(Math.PI * clamp01(0.05 + 0.95 * u) ** 0.85) ** 0.7 : Math.sin(Math.PI * u) ** 0.62);
   const groove = (a: number) => Math.cos(8 * a);
+  /** The lips of a sack are soft and never lie in one plane. */
+  const wave = (a: number) => 0.6 * Math.sin(2 * a + ph) + 0.32 * Math.sin(3 * a - 1.7 * ph) + 0.08 * Math.sin(5 * a + 2.3 * ph);
   // Stomach and canals first: seen through the body.
   parts.push(turned({ base, axis, dorsal: up, rows: 40, sides: 26, g: 0.4, ring: (u, a, q) => { q[0] = R * 0.4 * Math.sin(Math.PI * u) ** 0.7 * (1 + 0.16 * Math.cos(2 * a) + 0.05 * Math.sin(u * 30)); q[1] = L * (0.08 + 0.72 * u); }, paint: (u, _a, _s, p) => { p.mark = 0.85; p.deep = 0.4 * u; p.thin = 0.3; p.glow = 0.04; } }));
   const f = (u: number, a: number, k = 1) => { const x = up.clone().addScaledVector(axis, -up.dot(axis)).normalize(), z = new Vector3().crossVectors(axis, x), r = R * prof(u) * k; return base.clone().addScaledVector(axis, L * u).addScaledVector(x, Math.cos(a) * r).addScaledVector(z, Math.sin(a) * r * flat); };
@@ -282,10 +286,10 @@ function comb({ parts, P, U }: Make): Made {
   const body = turned({
     base, axis, dorsal: up, rows: 150, sides: 64, g: 0.4, thick: R * 0.4,
     ring: (u, a, q) => {
-      const t = Math.min(u / 0.86, 1), inn = clamp01((u - 0.86) / 0.14), r = R * prof(t) * (1 - 0.035 * (0.5 - 0.5 * groove(a - TAU / 16)) * 2) * Math.sqrt(Math.cos(a) ** 2 + (Math.sin(a) * flat) ** 2);
+      const x = u / 0.86, t = x < 0.25 ? 2 * x * x + x / 2 : Math.min(x, 1), inn = clamp01((u - 0.86) / 0.14), r = R * prof(t) * (1 - 0.035 * (0.5 - 0.5 * groove(a - TAU / 16)) * 2) * Math.sqrt(Math.cos(a) ** 2 + (Math.sin(a) * flat) ** 2);
       // The mouth end turns in; the lobes of a Bolinopsis run on past it and flare.
       const lip = kind === 0 ? 0.55 * ease(0.86, 1, t) * R * Math.sqrt(Math.cos(a) ** 2 + (Math.sin(a) * flat) ** 2) : 0;
-      q[0] = (r + lip * 0.75 + R * 0.75 * lobeAt(t, a)) * (1 - 0.35 * inn); q[1] = L * (t + 0.38 * lobeAt(t, a) - 0.2 * inn);
+      q[0] = (r + lip * 0.75 + R * 0.75 * lobeAt(t, a)) * (1 - 0.35 * inn) * (kind === 0 ? 1 + 0.07 * wave(a + 1) * ease(0.84, 1, t) : 1); q[1] = L * (t + 0.38 * lobeAt(t, a) - 0.2 * inn + (kind === 2 ? 0 : 0.018 * bump(t, 0.04))) + (kind === 0 ? 0.13 * R * wave(a) * ease(0.8, 1, t) : 0);
     },
     paint: (u, a, _s, p) => { const e = bump(u - 0.86, 0.05); p.thin = 0.95; p.pale = 0.25 * e; p.tip = 0.5 * e; p.mark = 0.4 * bump(u, 0.08) + 0.25 * e; p.hollow = 0.15 * (0.5 - 0.5 * groove(a - TAU / 16)); const m = 0.05 * ease(0.5, 1, u); p.fy = m; p.fz = m * 0.5; p.phase = a * 2; },
   });
