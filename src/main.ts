@@ -339,7 +339,7 @@ const corner = new Vector3(), right = new Vector3(), up = new Vector3();
  * Half the width and half the height of the subject as it was first seen through this lens. It turns and walks: measured
  * again in another pose, it would change size whenever its name gets its typeface or the drawer moves.
  */
-const firstSight = { of: null as typeof creature, focal: 0, soil: null as number | null, wide: 0, tall: 0 };
+const firstSight = { of: null as typeof creature, focal: 0, soil: null as number | null, upright: false, wide: 0, tall: 0 };
 /** Where the subject stands without the room before its gaze, and how much of that room there is (shares of the window). */
 const home = new Vector2();
 const lead = { most: 0, now: 0 };
@@ -392,22 +392,47 @@ function gazeAcross() {
   if (!creature || facing.lengthSq() === 0) return 0;
   return corner.copy(walking()?.ahead ?? facing).applyQuaternion(creature.group.quaternion).dot(right.setFromMatrixColumn(camera.matrixWorld, 0));
 }
+/** Half of what the subject covers across and up, seen from `direction` in the pose `turn`. */
+function silhouette(direction: Vector3, turn: Quaternion) {
+  let across = 0, high = 0;
+  const afar = framingDistance(creature!.size * .6);
+  for (const p of creature!.outline) {
+    corner.copy(p).applyQuaternion(turn);
+    // What is nearer the lens than the middle of the animal is drawn larger.
+    const near = 1 / (1 - corner.dot(direction) / afar);
+    across = Math.max(across, Math.abs(corner.dot(right)) * near);
+    high = Math.max(high, Math.abs(corner.dot(up)) * near);
+  }
+  return { across, high };
+}
+
+/**
+ * A long swimmer lies small in a tall window, with water over and under it. There it swims up across it, by the least
+ * that makes it nearly as large as it can be, and only if that is worth a change of pose.
+ */
+const CLIMBS = [0, .3, .38, .46, .54, .62], slant = new Quaternion();
+function climbFor(direction: Vector3) {
+  if (!behaviour!.climbs || innerWidth >= innerHeight || soil !== null || cutout || facing.lengthSq() === 0) return 0;
+  const size = CLIMBS.map((a) => { const { across, high } = silhouette(direction, behaviour!.poseAt(a, slant)); return Math.min(innerWidth / across, .66 * innerHeight / high); });
+  const best = Math.max(...size);
+  return best < 1.12 * size[0] ? 0 : CLIMBS[size.findIndex((s) => s > .97 * best)];
+}
+
 function measureFraming(direction: Vector3) {
   if (!creature || !behaviour) return;
   right.crossVectors(camera.up, direction).normalize();
   up.crossVectors(direction, right).normalize();
   // Again on land, once it stands on its ground: before that it was measured as it lies in water.
-  if (firstSight.of !== creature || firstSight.focal !== lens.focal || firstSight.soil !== soil) {
-    let across = 0, high = 0;
-    const afar = framingDistance(creature.size * .6);
-    for (const p of creature.outline) {
-      corner.copy(p).applyQuaternion(behaviour.quaternion);
-      // What is nearer the lens than the middle of the animal is drawn larger.
-      const near = 1 / (1 - corner.dot(direction) / afar);
-      across = Math.max(across, Math.abs(corner.dot(right)) * near);
-      high = Math.max(high, Math.abs(corner.dot(up)) * near);
+  const upright = innerWidth < innerHeight, turned = firstSight.upright !== upright, fresh = firstSight.of !== creature;
+  if (fresh || turned || firstSight.focal !== lens.focal || firstSight.soil !== soil) {
+    let pose = behaviour.quaternion;
+    if ((fresh || turned) && behaviour.climbs) {
+      const climb = climbFor(direction);
+      behaviour.climb(climb, fresh);
+      pose = behaviour.poseAt(climb, slant);
     }
-    Object.assign(firstSight, { of: creature, focal: lens.focal, soil, wide: across, tall: high });
+    const { across, high } = silhouette(direction, pose);
+    Object.assign(firstSight, { of: creature, focal: lens.focal, soil, upright, wide: across, tall: high });
   }
   // Both sides of the optical axis alike: the animal turns, and so does the camera. One that walks fills the
   // frame itself, not the ground it may walk on: the camera goes along with it.

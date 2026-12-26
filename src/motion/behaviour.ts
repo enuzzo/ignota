@@ -30,7 +30,7 @@ const MOODS: Record<Mood, { rate: number; reach: number; min: number; max: numbe
   startle: { rate: 2.4, reach: 1.35, min: 0.9, max: 1.5 },
 };
 
-const UPWARD = new Vector3(0, 1, 0);
+const UPWARD = new Vector3(0, 1, 0), slanted = new Euler();
 
 export class Behaviour {
   /** Orientation and place of the creature's group, updated every frame. */
@@ -76,8 +76,9 @@ export class Behaviour {
   private readonly euler = new Euler(0, 0, 0, 'YZX');
   private readonly bob = { x: 0, y: 0, z: 0 };
   private retract = 0;
-  /** A long animal lies across a wide frame and stands in a tall one. */
+  /** How far up its body points (rad), now and soon: a long animal lies across a wide frame and swims up across a tall one. */
   private posture = 0;
+  private wish = 0;
   private readonly follows: boolean;
   /** What it leans towards, and for how much longer (s). */
   private lure = { x: 0, y: 0, left: 0 };
@@ -105,9 +106,27 @@ export class Behaviour {
     this.baseYaw = this.fish ? 0 : 0.5;
     this.yaw = this.baseYaw;
     // The pose it is born in, so the camera can frame it before the first frame.
-    if (body.family === 'umbra' && globalThis.innerWidth > globalThis.innerHeight) this.posture = 0.5;
+    if (body.family === 'umbra' && globalThis.innerWidth > globalThis.innerHeight) this.posture = this.wish = 0.5;
     this.euler.set(body.mode === 'rooted' ? 0.32 : 0, this.yaw, this.posture);
     this.quaternion.setFromEuler(this.euler);
+  }
+
+  /** Whether whoever frames it may choose how far up it points (main.ts). */
+  get climbs() { return this.body.mode !== 'rooted' && !this.bell && !this.arms && this.body.family !== 'umbra'; }
+
+  /** The pose it would have now if it pointed `up` by so much (rad). */
+  poseAt(up: number, out: Quaternion) {
+    const { x, y, z } = this.euler;
+    return out.setFromEuler(slanted.set(x, y, z - this.posture + up, 'YZX'));
+  }
+
+  /** Points it `up` by so much: at once before it is seen, else as it swims on. */
+  climb(up: number, now: boolean) {
+    this.wish = up;
+    if (!now) return;
+    this.poseAt(up, this.quaternion);
+    this.euler.z += up - this.posture;
+    this.posture = up;
   }
 
   /** A cephalopod watches: `x`, `y` is where, in animal widths from its centre on the screen. */
@@ -271,7 +290,8 @@ export class Behaviour {
       const pitch = Math.sin(time * 0.1 + move.field * 0.3) * (rooted ? 0.03 : 0.16) * move.restless;
       this.euler.set(rooted ? 0.32 : this.yawRate * -0.9, this.yaw - recoil * 0.4, pitch + recoil);
     }
-    if (umbra) this.euler.z += this.posture;
+    this.posture += (this.wish - this.posture) * (1 - Math.exp(-dt / 0.6));
+    if (!rooted) this.euler.z += this.posture;
     if (this.follows) {
       // The whole animal turns a little after its eyes, and slowly forgets.
       this.lure.left = Math.max(0, this.lure.left - dt);
