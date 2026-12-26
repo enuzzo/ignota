@@ -67,12 +67,12 @@ export const lichen: Builder = (s) => {
   type Bed = ReturnType<typeof lay>;
 
   /** One lobe: it creeps outward on the seat, forks into rounded ends, and lifts them a little. */
-  const lobe = (w: Weave, bed: Bed, r0: number, a: number, ring: number, len: number, wide: number, salt: number, pose: number) => {
+  const lobe = (w: Weave, bed: Bed, r0: number, a: number, ring: number, len: number, wide: number, salt: number, pose: number, phase: number) => {
     const lift = (bend * s.range('lift', 0.25, 1.1, salt) + 0.28 * pose) * [1, 0.55, 0.3][ring], ca = Math.cos(a), sa = Math.sin(a), age = s.u('age', salt), forks = s.range('forks', 2.2, 4.2, salt), split = s.u('split', salt) * Math.PI;
     // The skin of the seat under it, by three lines from its root to its tip; between them it bends as the seat does.
     const lines = [-1, 0, 1].map((e) => [0, 0.25, 0.5, 0.75, 1].map((q) => { const x = r0 + len * q * 1.1, y = e * wide; return bed.to(ca * x - sa * y, sa * x + ca * y, 0); }));
     const skins = lines.map((l) => l.map((q) => q.p)), ways = lines[1].map((q) => q.n), at = [new Vector3(), new Vector3(), new Vector3()], n = new Vector3();
-    w.set({ colour: top, layer: 'thallus', repeat: 0.42, grain: 0.85, gloss: 0.16, fuzz: 0.25, thick: 0.02, worn: s.chance('bitten', 0.12, salt) ? 0.42 : 0, glow: 0, swell: 0, phase: salt, sway: 0.002, breath: 0.35, shy: 1, pace: 0.5, bone: -1 });
+    w.set({ colour: top, layer: 'thallus', repeat: 0.42, grain: 0.85, gloss: 0.16, fuzz: 0.25, thick: 0.02, worn: s.chance('bitten', 0.12, salt) ? 0.42 : 0, glow: 0, swell: 0, phase, sway: 0.002, breath: 0.35, shy: 1, pace: 0.5, bone: -1 });
     // Always more than two knobs across: with a single one, in the middle, the lobe came to a point like a kite.
     const scallop = (e: number) => 0.5 + 0.5 * Math.cos(2 * (e * (forks + 1.3) + split));
     w.grid(20, 34, [2 * wide, len], (u, v, out) => {
@@ -95,8 +95,8 @@ export const lichen: Builder = (s) => {
   let crust: Body = [0, 0];
   /** Where each shield stands, and how wide it is, for the other pose. */
   const stood: { seat: number; wide: number }[] = [], lean = new Vector3();
-  const disc = (w: Weave, at: Vector3, n: Vector3, r: number, i: number, stalk: number, walls: { n: Vector3; far: number }[]) => {
-    w.set({ colour: rim, layer: 'thallus', repeat: 0.2, grain: 0.6, gloss: 0.25, thick: 0.02, worn: 0, phase: i, breath: 0.35, shy: 0.6, sway: 0, fuzz: 0.1 });
+  const disc = (w: Weave, at: Vector3, n: Vector3, r: number, i: number, stalk: number, walls: { n: Vector3; far: number }[], phase: number) => {
+    w.set({ colour: rim, layer: 'thallus', repeat: 0.2, grain: 0.6, gloss: 0.25, thick: 0.02, worn: 0, phase, breath: 0.35, shy: 1, pace: 0.5, sway: 0.002, fuzz: 0.1 });
     const cup = s.range('cup', 0.15, 0.6, i);
     w.turn(at, n, [[r * 0.16, -stalk], [r * 0.74, r * 0.1], [r * 1.04, r * (0.24 + cup * 0.3)], [r * 0.95, r * (0.3 + cup * 0.3)], [r * 0.8, r * 0.22], [r * 0.4, r * 0.15], [0.0005, r * 0.17]], {
       rows: 17, radial: 30, lump: (u, v) => 0.09 * Math.sin(u * TAU * 2 + i) * v * (1 - v) * 4 + 0.035 * Math.sin(u * TAU * 3 + i * 3) + 0.02 * Math.sin(u * TAU * 5 + i * 1.7),
@@ -178,13 +178,15 @@ export const lichen: Builder = (s) => {
       for (let k = 0; k < leafy; k++) {
         if (habit === 'leafy') w.tally++;
         // A rosette: rings of lobes, the outer ones first, each ring lying over the last.
-        const bed = lay((k - (leafy - 1) / 2) * 0.62 + 0.15 * s.s('rx', k), s.range('ra', 0.35, 1.0, k)), R = s.range('rr', 0.24, 0.4, k) * lerp(0.85, 1.2, small), leaves: Leaf[] = [], mat = w.count;
+        const bed = lay((k - (leafy - 1) / 2) * 0.62 + 0.15 * s.s('rx', k), s.range('ra', 0.35, 1.0, k)), R = s.range('rr', 0.24, 0.4, k) * lerp(0.85, 1.2, small), leaves: Leaf[] = [], mat = w.count,
+          // It breathes as one, shields and all: lobes with a beat each came up through the floors of the shields that lie on them.
+          beat = k * 2.1;
         for (let ring = 0; ring < 3; ring++) {
           const m = Math.round([13, 9, 6][ring] * lobesPer);
           for (let i = 0; i < m; i++) {
             if (w.due()) yield;
             const id = k * 100 + ring * 30 + i, a = (i + 0.6 * s.u('la', id)) / m * TAU;
-            lobe(w, bed, R * [0.45, 0.2, -0.06][ring], a, ring, R * s.range('ll', 0.42, 0.72, id), R * s.range('lw', 0.14, 0.24, id) / Math.sqrt(lobesPer), id, pose);
+            lobe(w, bed, R * [0.45, 0.2, -0.06][ring], a, ring, R * s.range('ll', 0.42, 0.72, id), R * s.range('lw', 0.14, 0.24, id) / Math.sqrt(lobesPer), id, pose, beat);
             leaves.push(leafOf(w));
           }
         }
@@ -247,7 +249,7 @@ export const lichen: Builder = (s) => {
           stood[i + k * 20] ??= { seat, wide };
           tuck(w, { root: head, up, wide }, laid);
           const first = w.count;
-          disc(w, head, up, wide, i, clear + 0.004, walls);
+          disc(w, head, up, wide, i, clear + 0.004, walls, beat);
           cups.push({ at: head.clone().addScaledVector(up, 0.25 * wide), root: head, up, wide, first, last: w.count });
           born(w, rosette, { wide: 0.4, reach: wide * 0.24, blush: 1.8 });
         }
