@@ -647,7 +647,7 @@ export function drawnLine(part: Sweep): (u: number, out: Vector3) => Vector3 {
 /** Fewer rows and sides for animals that stand small in the picture. What is round enough to show corners (a bead has 8 sides or more) keeps 8. */
 export function coarse(parts: Part[], k: number): void {
   cuts++;
-  for (const p of parts) { if (!RUNS.has(p)) p.rows = Math.max(Math.round(p.rows * k), Math.min(p.rows, 8)); p.sides = Math.max(Math.round(p.sides * k), Math.min(p.sides, RUNS.has(p) ? (p.sides > 7 ? 8 : 4) : 7)); }
+  for (const p of parts) { if (!RUNS.has(p)) p.rows = Math.max(Math.round(p.rows * k), Math.min(p.rows, 8)); p.sides = Math.max(Math.round(p.sides * k), Math.min(p.sides, RUNS.has(p) ? (p.sides > 7 ? 8 : p.least ?? 4) : 7)); }
 }
 
 /** Sets finished parts down elsewhere: a place, three axes at right angles, a size. */

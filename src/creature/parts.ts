@@ -83,6 +83,8 @@ export interface Part {
   longitude?(angle: number): number;
   /** u of mesh row i (default: even). */
   rowU?(i: number, rows: number): number;
+  /** The fewest sides its stems are drawn with where the animal stands small (default 4). Four are square to the eye if a stem is thick. */
+  least?: number;
   /** Fills `out` except `part`; `g` only if `ownG`. */
   sample(u: number, around: number, out: SurfaceSample): SurfaceSample;
   /** Signed distance to the part's skin, negative inside (approximate, exact near the skin). */
