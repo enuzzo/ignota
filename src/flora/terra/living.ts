@@ -207,9 +207,9 @@ function build(kind: Kind): FleshMaterial {
   const glazed: N = mix(colour, vec3(0.01), clear.mul(float(0.85).sub(lying.mul(0.27))));
   m.colorNode = set ? mix(glazed, colour.mul(0.7), water).mul(planted(positionWorld)) : glazed;
   // A closed skin turns its back to the lens (`Weave.grid`). Of clear salt that near wall is not drawn: only its edges are,
-  // frayed, and the clouds where it is frosted.
+  // frayed, and the clouds where it is frosted. No gloss up to 1 is ever left out, whatever the noise says.
   const there: N = lost.greaterThan(0).or(T.w.lessThan(0.02));
-  m.maskNode = set ? there : there.and(M.x.lessThan(gnawed.sub(0.5).mul(2).add(h0.sub(0.5).mul(1.2)).add(1.55)).or(frontFacing));
+  m.maskNode = set ? there : there.and(M.x.lessThan(gnawed.sub(0.5).mul(2).add(h0.sub(0.5).mul(1.2)).add(1.55).max(1.05)).or(frontFacing));
   m.roughnessNode = mix(float(0.86), float(0.16), gloss).add(h0.sub(0.5).mul(-0.35).mul(grain)).clamp(0.04, 1).mul(mix(float(1), float(0.3), clear));
   m.specularIntensityNode = mix(float(0.35), float(1), gloss);
   m.clearcoatNode = smoothstep(0.62, 1, gloss).mul(0.85).mul(smoothstep(1.5, 1.3, M.x));
