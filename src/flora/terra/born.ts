@@ -1,5 +1,5 @@
 import { Vector3 } from 'three/webgpu';
-import { HAIR, STRIDE, type Weave } from './weave';
+import { HAIR, type Ink, STRIDE, type Weave } from './weave';
 
 /**
  * Where a part comes out of a body.
@@ -58,8 +58,51 @@ function rowsOf(w: Weave, net: number): Row[] {
   return lines;
 }
 
+/**
+ * Which way the flesh of a closed surface looks: 1 when its normals leave it, -1 when they enter it. Asked of the volume it
+ * holds, because a cup has two walls, and on the inner one "away from the middle" is into the flesh.
+ */
+const sides = new WeakMap<Weave, Map<number, number>>();
+function facing(w: Weave, net: number): number {
+  let seen = sides.get(w);
+  if (!seen) sides.set(w, seen = new Map());
+  const [start, columns, rows] = [w.nets[net], w.nets[net + 1], w.nets[net + 2]], d = w.data, W = columns + 1;
+  let side = seen.get(start);
+  if (side !== undefined) return side;
+  const heart = new Vector3(), lines = rowsOf(w, net);
+  for (const l of lines) heart.addScaledVector(l.at, 1 / lines.length);
+  let hold = 0;
+  for (let j = 0; j < rows; j++) for (let i = 0; i < columns; i++) {
+    const c = (start + j * W + i) * STRIDE, up = c + W * STRIDE;
+    // The face of a quad, from its two diagonals, turned as its own normal is.
+    a.fromArray(d, up + STRIDE).sub(p.fromArray(d, c)); b.fromArray(d, up).sub(q.fromArray(d, c + STRIDE)); m.crossVectors(a, b);
+    if (m.dot(q.fromArray(d, c + 6)) < 0) m.negate();
+    hold += m.dot(p.sub(heart));
+  }
+  seen.set(start, side = hold < 0 ? -1 : 1);
+  return side;
+}
+
 /** Everything woven since vertex `first` as a body, or the surface drawn last. */
 export const woven = (w: Weave, first = w.nets.at(-3)!): Body => [first, w.count];
+
+/** A place on a surface already woven: where it is, the way out of it, and how it moves there. */
+export interface Spot { at: Vector3; n: Vector3; moves: Pick<Ink, 'phase' | 'sway' | 'bone' | 'breath' | 'swell' | 'along' | 'shy' | 'pace'> }
+
+/**
+ * The place at u across or round a surface and v along it, both 0 to 1, in the one drawn last or in `net`. A drop or a
+ * bristle put there with its `moves` never leaves it: worked out a second time, from the shape as it was meant, it stands off
+ * wherever the surface is cupped, lumpy or ruffled.
+ */
+export function spot(w: Weave, u: number, v: number, net = w.nets.length - 3, face?: Vector3): Spot {
+  const [start, columns, rows] = [w.nets[net], w.nets[net + 1], w.nets[net + 2]], d = w.data;
+  const i = Math.min(columns - 1, Math.max(0, Math.floor(u * columns))), j = Math.min(rows - 1, Math.max(0, Math.floor(v * rows))), x = Math.min(1, Math.max(0, u * columns - i)), y = Math.min(1, Math.max(0, v * rows - j)), first = start + j * (columns + 1) + i;
+  // The two triangles of a mesh: the skin is there, not on the curve they stand for.
+  const share: [number, number][] = x + y <= 1 ? [[first, 1 - x - y], [first + 1, x], [first + columns + 1, y]] : [[first + columns + 2, x + y - 1], [first + columns + 1, 1 - x], [first + 1, 1 - y]];
+  const mix = (at: number) => share.reduce((sum, [k, s]) => sum + d[k * STRIDE + at] * s, 0), way = new Vector3(mix(6), mix(7), mix(8)).normalize();
+  if (face && way.dot(face) < 0) way.negate();
+  return { at: new Vector3(mix(0), mix(1), mix(2)), n: way, moves: { phase: mix(24), sway: mix(25), bone: d[first * STRIDE + 26], breath: mix(27), swell: mix(28), along: mix(29), shy: mix(30), pace: mix(31) } };
+}
 
 /** Gives the surface drawn last a foot on `body`. */
 export function born(w: Weave, body: Body, o: Foot = {}) {
@@ -97,7 +140,9 @@ export function born(w: Weave, body: Body, o: Foot = {}) {
   const first = (bodyStart + line * (bodyColumns + 1)) * STRIDE, shut = p.fromArray(d, first).distanceToSquared(q.fromArray(d, first + bodyColumns * STRIDE)) < 1e-14;
   const out = new Vector3().fromArray(d, near * STRIDE + 6);
   p.fromArray(d, near * STRIDE);
-  if ((shut ? a.copy(p).sub(ring.at).dot(out) : a.copy(lines[Math.min(rows, Math.ceil(rows / 3))].at).sub(p).dot(out)) < 0) out.negate();
+  if (shut) out.multiplyScalar(facing(w, net));
+  else if (a.copy(lines[Math.min(rows, Math.ceil(rows / 3))].at).sub(p).dot(out) < 0) out.negate();
+  p.fromArray(d, near * STRIDE);
   const sign = Math.sign(out.dot(a.fromArray(d, near * STRIDE + 6))) || 1;
 
   // The skin round it, as a smooth sheet: every vertex near by says how high a point is over it, the nearest the loudest.
@@ -172,8 +217,10 @@ export function born(w: Weave, body: Body, o: Foot = {}) {
       p.fromArray(d, c).addScaledVector(spread[i], (stop - now.girth) * k);
       if (o.ring) p.addScaledVector(a.copy(ring.at).sub(at0), k);
       else {
-        const high = over(p);
-        p.addScaledVector(m, (-high - sink) * down);
+        const high = over(p), want = high * (1 - down) - sink * down;
+        p.addScaledVector(m, want - high);
+        // From high up the sheet is only guessed: rough bark is asked again from close by.
+        if (down > 0.3) for (let again = 0; again < 2; again++) { const off = want - over(p); if (Math.abs(off) < 0.02 * own) break; p.addScaledVector(m, off); }
         if (j === 0) lies[i].copy(m);
       }
       p.toArray(d, c);
