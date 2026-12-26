@@ -359,8 +359,9 @@ export function laid<P extends Part>(part: P, host: Part): P {
   return part;
 }
 
-/** `sink`: how far the edge of the fillet goes under the skin, as a share of its width; more where the skin bends as it moves. */
-export interface Foot { rings?: number; flare?: number; rise?: number; blend?: number; sink?: number }
+/** `sink`: how far the edge of the fillet goes under the skin, as a share of its width; more where the skin bends as it moves.
+ * `deep`: how far the root runs on inside, in radii of the neck. In clear flesh it is seen: a flat end there reads as a sawn pipe. */
+export interface Foot { rings?: number; flare?: number; rise?: number; blend?: number; sink?: number; deep?: number }
 /** One stem of a thicket: a bent line from its root to its tip. */
 export interface Stem {
   /** The skin it grows from. Its root is then that place, it leaves along the normal there, and its first rings are the fillet. */
@@ -418,7 +419,7 @@ export function thicket(stems: Stem[], o: {
     const x = s.dorsal ? s.dorsal.clone() : basis(root ? root.n : t.subVectors(via, s.from).normalize())[0].clone();
     for (let i = 0; i < m; i++) {
       const j = Math.max(i - B, 0), q = place(j), w = 1 - q, foot = i <= B;
-      if (root) { let l = q; if (o.profile) { o.profile(q, k, z); l = z[0]; } T.push(i === 0 ? 0 : q0 + (1 - q0) * l); along(s, i === 0 ? 0 : q0 + (1 - q0) * l, p, t); if (i === 0) p.addScaledVector(root.n, -0.2 * s.r * girth(0)); }
+      if (root) { let l = q; if (o.profile) { o.profile(q, k, z); l = z[0]; } T.push(i === 0 ? 0 : q0 + (1 - q0) * l); along(s, i === 0 ? 0 : q0 + (1 - q0) * l, p, t); if (i === 0) p.addScaledVector(root.n, -(o.foot?.deep ?? 0.2) * s.r * girth(0)); }
       else {
         let l = q, v = w; if (o.profile) { o.profile(q, k, z); l = z[0]; v = 1 - l; }
         T.push(l);
@@ -436,7 +437,7 @@ export function thicket(stems: Stem[], o: {
       if (o.solid && j > 1 && j % 2 === 0 && i < m - 1) balls.push(p.x, p.y, p.z, s.r * girth(q));
     }
     const first = run.length - m, end = run[first + m - 1] || 1, reach = blend * end + run[first + neck];
-    for (let i = 0; i < m; i++) share.push(root ? 1 - ease(0, reach, i <= B ? run[first + neck] * (Math.max(i - 1, 0) / Math.max(B, 1)) ** 2 : run[first + i]) : 0);
+    for (let i = 0; i < m; i++) share.push(root && !(i === 0 && o.foot?.deep) ? 1 - ease(0, reach, i <= B ? run[first + neck] * (Math.max(i - 1, 0) / Math.max(B, 1)) ** 2 : run[first + i]) : 0);
   });
   const row = (u: number) => Math.min(Math.max(Math.round(u * R), 0), R);
   const len = stems.map((s) => s.from.distanceTo(s.to)), side = stems.map((s) => basis(t.subVectors(s.to, s.from).normalize())[0].clone());

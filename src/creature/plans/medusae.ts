@@ -132,8 +132,11 @@ function crown({ P, U, parts, H }: Make): Made {
     paint: (t, a, i, p) => { p.hollow = 0.8 * bump(t - g, 0.03); p.mark = (i ? 0.9 : 0.55 * bump(t - g, 0.06) + 0.35 * (1 - ease(0, 0.5, t)) * (helmet ? 0.6 : 1)); p.pale = 0.45 * ease(0.9, 1, t); p.tip = 0.35 * ease(g, 0.8, t) * line(n, a, 0.5); },
   });
   parts.push(turned({ base: V(0, -H * 0.05, 0), axis: V(0, -1, 0), rows: 40, sides: 48, ring: (u, a, q) => { q[0] = R * (helmet ? 0.55 : 0.52) * Math.sin(Math.PI * clamp01(0.03 + 0.94 * u)) ** (helmet ? 0.55 : 0.4) * (1 + 0.1 * Math.cos(4 * a) * u); q[1] = H * (helmet ? 0.9 : 0.75) * u; }, paint: (u, a, _s, p) => { p.mark = 0.95; p.deep = 0.35 * (0.5 + 0.5 * Math.sin(8 * a)) * u; p.glow = 0.12 * bump(u - 0.8, 0.12); } }));
-  // Frilled mouth, below the stomach.
-  parts.push(turned({ base: V(0, -H * 0.8, 0), axis: V(0, -1, 0), rows: 24, sides: 40, ring: (u, a, q) => { q[0] = R * (0.2 + 0.16 * u + 0.05 * u * Math.cos(4 * a) + 0.03 * u * Math.sin(13 * a)); q[1] = H * 0.38 * u; }, paint: (u, _a, _s, p) => { p.mark = 0.8 * (1 - u); p.tip = 0.6 * u; } }));
+  // The mouth goes on from the end of the stomach: a neck, then four lips that hang unevenly and turn back in, none of it cut across.
+  parts.push(turned({ base: V(0, -H * 0.74, 0), axis: V(0, -1, 0), rows: 26, sides: 44, ring: (u, a, q) => {
+    const k = Math.min(u / 0.82, 1), i = clamp01((u - 0.82) / 0.18), lips = 1 + (0.26 * Math.cos(4 * a + 0.4) + 0.09 * Math.sin(3 * a) + 0.1 * Math.sin(13 * a) * k) * k * k;
+    q[0] = R * (0.2 * Math.sqrt(1 - (1 - Math.min(k / 0.16, 1)) ** 2) * (1 - 0.25 * bump(k - 0.4, 0.2)) + 0.17 * k ** 2.6) * lips * (1 - 0.35 * i); q[1] = H * (0.42 * k + 0.06 * k ** 3 * Math.cos(4 * a + 0.4) - 0.14 * i);
+  }, paint: (u, _a, _s, p) => { p.mark = 0.9 - 0.6 * u; p.tip = 0.6 * ease(0.3, 0.85, u); p.hollow = 0.6 * ease(0.86, 1, u); } }));
   const stems: Stem[] = [], giant = Math.floor(U(3) * n);
   for (let k = 0; k < n; k++) {
     const a = ((k + 0.5) / n) * TAU, o = out(a), big = !helmet && k === giant, L = R * (helmet ? 1.6 + 0.9 * P.reach : big ? 3.6 : 0.9 + 0.8 * P.reach) * (0.85 + 0.3 * U(20, k)), b = o.clone().multiplyScalar(R * 0.88).setY(-H * (helmet ? 0.8 : 0.72));
@@ -141,7 +144,7 @@ function crown({ P, U, parts, H }: Make): Made {
     stems.push(helmet ? { on, from: b, via: b.clone().addScaledVector(o, L * 0.62).add(V(0, L * 0.12, 0)), to: b.clone().addScaledVector(o, L * 0.42).add(V(0, L * 0.85, 0)), r: R * 0.05 }
       : { on, from: b, via: b.clone().addScaledVector(o, L * 0.5).add(V(0, big ? 0 : 0.1 * L, 0)), to: b.clone().addScaledVector(o, L * (big ? 0.55 : 0.72)).add(V(0, big ? -L * 0.75 : -L * (0.5 - 0.7 * U(21, k)), 0)), r: R * (big ? 0.05 : 0.026) });
   }
-  parts.push(trails(stems, { rows: 26, sides: 7, waves: 0.8, swing: 0.07, paint: (q, _a, _k, p) => { p.mark = 0.6 * (1 - q); p.tip = 0.5 * q; p.thin = 0.3; } }));
+  parts.push(trails(stems, { rows: 24, sides: 10, foot: { rings: 4, flare: 1, rise: 2, blend: 0.24, deep: 3 }, waves: 0.8, swing: 0.07, r: (q) => (1.15 - 0.85 * q) * (1 + 0.4 * (1 - ease(0, 0.12, q))), paint: (q, _a, _k, p) => { p.mark = 0.6 * (1 - q); p.tip = 0.5 * q; p.thin = 0.3; } }));
   parts.push(bell);
   return { R, tissue: { soft: 'jelly', scale: 0.6, print: 0.06, stain: 0.15, clear: 0.92, relief: 0.7, rate: 1 } };
 }
@@ -308,9 +311,16 @@ function plate({ P, U, parts, H }: Make): Made {
     low: (t, a) => H * 0.14 * (0.5 - 0.5 * Math.cos(n * a)) * ease(0.75, 1, t),
     paint: (t, a, _i, p) => { p.pale = 0.6 * line(n, a, 0.12) * ease(t0, t0 + 0.1, t) + 0.5 * ease(0.96, 1, t); p.mark = 0.12; p.thin = 1; },
   });
-  parts.push(turned({ base: V(0, -H * 0.42, 0), axis: V(0, -1, 0), rows: 26, sides: n * 8, ring: (u, a, q) => { q[0] = R * (few ? 0.5 : 0.6) * Math.sin(Math.PI * clamp01(0.03 + 0.94 * u)) ** 0.45 * (1 + 0.15 * Math.sqrt(Math.abs(Math.sin((n * a) / 2))) - 0.1); q[1] = H * 0.26 * u; }, paint: (u, a, _s, p) => { const c = Math.abs(Math.sin((n * a) / 2)); p.pale = 0.8 * c; p.tip = 0.55 * (1 - c) + 0.2 * u; p.thin = 0.2; } }));
+  // The stomach lies in the ceiling of the bell and follows its curve: a pouch goes out to the root of every tentacle, which runs in to meet it through the clear jelly, a short mouth hangs from the middle.
+  const roof = (r: number) => { const th = Math.asin(clamp01((r / (0.95 * R)) * Math.sin(few ? Math.PI / 2 : tm))); return H * (0.5 + 0.5 * (1 - Math.cos(th)) / (1 - Math.cos(few ? Math.PI / 2 : tm))); };
+  const pouch = (a: number) => (0.5 + 0.5 * Math.cos(n * a)) ** 0.6, reach = R * (few ? 0.58 : 0.74);
+  parts.push(turned({ base: V(0, 0, 0), axis: V(0, -1, 0), rows: 34, sides: n * (few ? 14 : 8), ring: (u, a, q) => {
+    const k = u < 0.4 ? u / 0.4 : u < 0.82 ? 1 - (u - 0.4) / 0.42 * 0.86 : 0.14, r = Math.sin((k * Math.PI) / 2) ** 0.85, m = clamp01((u - 0.82) / 0.18), c = pouch(a);
+    q[0] = reach * r * lerp(1, 0.66 + 0.34 * c, ease(0.25, 1, r)) * (m > 0 ? 1 - 0.42 * m + 0.5 * m ** 3 * (1 + 0.3 * Math.cos(4 * a)) : 1);
+    q[1] = roof(q[0]) + H * (u < 0.4 ? -0.17 * (1 - r * r) - 0.02 * r : 0.13 * Math.sqrt(Math.max(0, 1 - r ** 2.4)) * (0.8 + 0.2 * c) - 0.02 * r) + H * 0.24 * (m - 0.15 * m * m);
+  }, paint: (u, a, _s, p) => { const c = pouch(a); p.pale = 0.75 * (1 - c); p.tip = 0.5 * c * ease(0, 0.4, u) + 0.35 * ease(0.8, 1, u); p.mark = 0.35 * ease(0.8, 1, u); p.thin = 0.3; } }));
   for (let k = 0; k < n; k++) { const a = (k / n) * TAU, o = out(a), L = R * (few ? 2.1 : 1.15) * (0.75 + 0.5 * P.reach) * (0.85 + 0.3 * U(20, k)), b = o.clone().multiplyScalar(R * Math.sin(t0 * tm) * 0.97).setY(-H * (1 - Math.cos(t0 * tm))), up = 0.35 + 0.75 * P.lean; stems.push({ on: top(bell, t0, a), from: b.clone().addScaledVector(o, -R * 0.12), via: b.clone().addScaledVector(o, L * 0.55).add(V(0, L * up * 0.5, 0)), to: b.clone().addScaledVector(o, L * 0.85).add(V(0, L * (up * 0.5 - 0.35 + 0.35 * U(21, k)), 0)), r: R * (few ? 0.042 : 0.024) }); }
-  parts.push(trails(stems, { rows: 30, sides: 8, waves: 0.7, swing: 0.06, r: (q) => 1.2 - 0.95 * q, paint: (q, _a, _k, p) => { p.pale = 0.6 * (1 - q); p.tip = 0.75 * q; p.thin = 0.4; } }));
+  parts.push(trails(stems, { rows: 27, sides: few ? 14 : 9, foot: { rings: 5, flare: 1.1, rise: 2.2, blend: 0.24, deep: few ? 5 : 3 }, waves: 0.7, swing: 0.06, r: (q) => (1.2 - 0.95 * q) * (1 + 0.45 * (1 - ease(0, 0.12, q))), paint: (q, _a, _k, p) => { p.pale = 0.6 * (1 - q); p.tip = 0.75 * q; p.thin = 0.4; } }));
   parts.push(bell);
   return { R, tissue: { soft: 'jelly', scale: 0.8, print: 0, stain: 0.04, clear: 1.6, relief: 0.25, rate: 1, turns: 5, canals: [n, 2, 2, 0.005] } };
 }
