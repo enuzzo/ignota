@@ -210,9 +210,9 @@ function crystal({ P, U, parts, H }: Make): Made {
 function moon({ P, U, parts, H }: Make): Made {
   // Aurelia: horseshoes of gonads seen through a saucer, canals that fork on their way out, a
   // short fringe. Four horseshoes as a rule, five or six in one animal of five.
-  const R = H / (0.3 + 0.5 * U(1) ** 1.5), odd = U(2), g = odd < 0.8 ? 4 : odd < 0.92 ? 5 : 6, fringe: Stem[] = [], filaments: Stem[] = [];
+  const R = H / (0.3 + 0.5 * U(1) ** 1.5), odd = U(2), g = odd < 0.8 ? 4 : odd < 0.92 ? 5 : 6, fringe: Stem[] = [], filaments: Stem[] = [], notch = (a: number) => 1 - 0.034 * line(8, a + 0.2, 0.34);
   const bell = umbrella({
-    R, H, sides: 160, full: 0.98, hollow: 0.42, wide: (t, a) => 1 - 0.035 * ease(0.8, 1, t) * line(8, a + 0.2, 0.12), low: (t, a) => H * 0.03 * Math.cos(8 * a) * ease(0.85, 1, t),
+    R, H, sides: 184, full: 0.98, hollow: 0.42, wide: (t, a) => lerp(1, notch(a), ease(0.75, 1, t)), low: (t, a) => H * 0.03 * Math.cos(8 * a) * ease(0.85, 1, t),
     paint: (t, _a, _i, p) => { p.mark = 0.12 * ease(0.86, 1, t); p.thin = 1; },
   });
   for (let k = 0; k < g; k++) {
@@ -234,7 +234,7 @@ function moon({ P, U, parts, H }: Make): Made {
   for (let k = 0; k < n; k++) {
     const a = ((k + 0.7 * (U(22, k) - 0.5)) / n) * TAU, o = out(a), s = V(-o.z, 0, o.x), tuft = 0.65 + 0.35 * Math.sin(9 * a + 2 * Math.sin(4 * a)), L = full * tuft * (0.35 + 1.25 * U(20, k) ** 2.2), lean = (U(21, k) - 0.5) * 0.5 * L;
     // Rooted on the scalloped margin itself, in at the notches and down at the lobes.
-    const b = o.clone().multiplyScalar(R * 0.985 * (1 - 0.035 * line(8, a + 0.2, 0.12))).setY(-H * (0.995 + 0.03 * Math.cos(8 * a)));
+    const b = o.clone().multiplyScalar(R * 0.985 * notch(a)).setY(-H * (0.995 + 0.03 * Math.cos(8 * a)));
     fringe.push({ on: { host: bell, u: 0.57 + 0.02 * U(26, k), a }, from: b, via: b.clone().addScaledVector(o, L * (0.1 + 0.3 * U(23, k))).addScaledVector(s, -lean).add(V(0, -L * 0.5, 0)), to: b.clone().addScaledVector(o, L * 0.12).addScaledVector(s, lean).add(V(0, -L, 0)), r: R * (0.0026 + 0.0022 * U(24, k)), phase: a * 5 + U(25, k) });
   }
   parts.push(thicket(filaments, { rows: 4, sides: 4, foot: { rings: 1 }, r: (q) => 1.2 - 0.7 * q, paint: (_q, _a, _k, p) => { p.pale = 0.8; p.tip = 0.35; p.thin = 0.4; } }));
