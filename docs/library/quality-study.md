@@ -22,6 +22,50 @@ Everything was judged by eye on pictures of the real engine (WebGPU, headless Ch
 No page of any set failed to open or wrote an error to the console. Framing was measured on 174 creatures on the
 computer: 3 leave the window by less than 3% (sea angel 7013722, hat medusa 2146898, moon medusa 2535845).
 
+## Random round: twelve seeds of each family
+
+Asked by the owner on 2026-12-26: "verifica tutte le forme che capitano cercando vari random .. e poi valuta se sono
+realistiche in natura". Twelve seeds of each of the 50 families, 600 in all, drawn by `draw()` in
+`src/genome/collection.ts`, the function behind "Surprise me", and none of them among the seeds of the first round. Each one was
+photographed whole, again 0.9 s later, and close up after a touch. The doubtful ones were photographed again from three
+sides. Contact sheets: `review/qualita/fogli/` (gitignored).
+
+How to read the tables: families run from the least to the most believable inside each world. "Breaks the belief" lists only
+what was seen on a picture, with the seeds that show it. **F** is a part that hangs in nothing or ends in a cut, **A** is a
+straight edge, a facet or a trapezoid, **C** is identical copies, **P** is a proportion or a joint that could not work.
+
+### Sea (19 families, 228 seeds)
+
+| # | Family | Close to, in nature | Verdict | Breaks the belief |
+|---|---|---|---|---|
+| 1 | knot | salp chain, hagfish, sea snake, ribbon worm, fireworm, brittle star | Half and half: hagfish, snake and fireworm could live, the salp chain is a stack of plastic cups | **A C** salps: every animal is the same truncated cone with a flat open mouth, 8743096 is a fan of trapezoids, 5624138 and 3142234 are the same barrel about twenty times. **P** 5110759: smooth red sticks come straight out of a plated body, with no joint |
+| 2 | siphon | Physophora, Velella, Porpita, Apolemia, Marrus | The colonies are right, the parts are made of glassware | **C A** swimming bells are one wine glass repeated in two flat rows on a rod: 8444261, 496228, 4587655, 936150, 2528424, 4088421. **A** the sail is a flat pane with ruled straight lines, set on the disc without a root: 2931309, 543632. The spiral 7006204 and the button 2511472 are good |
+| 3 | frond | Chondrocladia (harp), whip coral, sea pen, soft coral | Soft corals, whips and pens are good, the harp is a comb | **A C** straight base, parallel straight rods at one distance, one ball on each: 5957694, 302030, 1609665. **A** 8635969: the side branches of the plume are ruled lines that cross like a grid |
+| 4 | basket | Clathrina, Clavelina, Euplectella | Sea squirts are among the best things in the sea, the net is a wire model | **A** straight struts with a corner at every knot, where Clathrina has round tubes that melt together: 8662632, 9583071, 4946998. **A** 4574740: pointed torn sheets at the feet |
+| 5 | tube | anemones: carpet, dahlia, flytrap, jewel | Heads are strong, folds and feet are not | **F** 1866254: adrift in open water with a black sheared stump instead of a foot. **A** discs folded into flat triangles: 1724734, 3501080, 924807. **A F** broken flakes around the foot, seen after a touch: 924807, 1724734, 4752750 |
+| 6 | bell | Aequorea, box jelly, moon jelly, Periphylla, Narcomedusae | Moon, nettle and box could live, the two with arms on the bell are toys | **F** arms are open pipes that end in a cut, angular collar on the glass: 1545312, 3245812, 2203997. In 2203997 two of them end in a flat cut inside the bell. **F** the stomach is a coin that hangs alone in the bell, tied to nothing: 1545312, 3245812 |
+| 7 | angel | Clione | The body is convincing, the wings are glued on | **F A** the wing starts from a straight cut edge with a sharp corner that lies on the skin; nothing swells or thickens at the root: 3451334, 4256096, 6851894, 8289300, the same in all twelve |
+| 8 | serpulid | Protula, Spirobranchus, Filograna | Tubes and tree worms are good, the lace crown is a net | **A C** crown of straight rays crossed by perfect rings, equal all the way round: 9105888, 5489304, 7403849, 9204642, 772787, 3221367. **F** flat yellow rings scattered on the stone, joined to no worm: 4199856 |
+| 9 | radiolarian | Saturnalis, Spumellaria, Acantharia | Real ones are this geometric: it holds | **F** 1215969: beads hang around the core and the thin needles begin in mid-air with a blunt end. **A** 2522988: a cube on the tip of each arm |
+| 10 | umbra | vampire squid, Dumbo octopus, glass squid | Lives. One look in twelve is broken | **A** 2005358409: the web ends in one straight cut, a purple trapezoid. **F** the web leaves the head with a hard step seen after a touch, same seed |
+| 11 | swimmer | Anomalocaris, giant isopod, Tomopteris, Beroe, Enypniastes | Lives. The armoured ones are excellent | **A** the comb jelly 7891128 has a mouth cut flat, with two sharp corners |
+| 12 | crinoid | feather stars, stalked crinoids, blastoids | Lives | **A** cup like a cut stone with hard corners: 9409258, 3605885. **F** stalked ones drift upright with the stalk leaving the picture, on no ground: 7919271, 391741 |
+| 13 | velifer | blanket octopus | Lives, though the face has no mouth and tiny eyes | **A** steps like torn paper where the veils overlap near the neck: 1346453, 4587623. The twelve have the same pose |
+| 14 | trumpet | Haliclystus, Tubularia, Megalodicopia, tube sponges, horn corals | Lives | **P** 8252153: the orange gut stands loose in the hood |
+| 15 | veiled | a squid with many fins, no close animal | Could live, by its own rules | **P** a beak like a bird's with no mouth. The twelve have the same pose and the same body |
+| 16 | pisces | wrasse, surgeonfish, dragonet | Lives | **A** the tall ones have a forehead and a chin made of three straight lines: 2028712648, 2021292934 |
+| 17 | curler | leafy sea dragon with the horns of a sea slug | Lives, very good skin | **C** only the colours change: same pose, crest and tail in all twelve |
+| 18 | ammonite | Nautilus, Ancyloceras, Turrilites | Lives, among the best | Nothing found |
+| 19 | urchin | pencil, flower, shingle and heart urchins | Lives, the best family of the sea | Nothing found |
+
+What to rebuild first in the sea, by how often it is met and how much it hurts:
+
+1. One joint for everything that leaves a body: a root that swells, blends its colour and closes. Today bell arms, angel wings,
+   squid web and stomach coins all end in an open cut.
+2. The swimming bells of the siphonophores and the salps: a round, soft mouth, and no two alike.
+3. The harp, the net and the lace crown: bend the rods, round the knots, vary the distances.
+4. The torn sheets at the feet, already number 1 of the first ranking.
+
 ## Ranking
 
 Cost is for the frame, size is for the work. Only the costs in the table further down were measured, the others are
