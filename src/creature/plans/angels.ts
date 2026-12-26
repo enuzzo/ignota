@@ -126,9 +126,8 @@ export function seaAngel(genome: Genome, pk: number, oddity: Oddity): Plan {
   // What is left of the foot it crept on: a small tongue between the wings, underneath.
   {
     const b = axis(0.2).addScaledVector(above, -girth(0.2) * 0.86);
-    const tongue = sprung(limb({ points: curve([b, b.clone().addScaledVector(ahead, -R * 0.3).addScaledVector(above, -R * 0.26), b.clone().addScaledVector(ahead, -R * 0.72).addScaledVector(above, -R * 0.42)]), dorsal: above, oval: [0.3, 1], rows: 22, sides: 18, g: 0.2, r: (u) => R * 0.2 * (1 - 0.7 * u) * (0.7 + 0.6 * Math.sin(Math.PI * clamp01(u * 1.1))), paint: (u, _a, _s, p) => { p.thin = 0.7; p.pale = 0.25 + 0.25 * u; } }), skin);
-    // Where it never rises from the belly it lies along it, and draws in with it.
-    parts.push(tongue.grown ? tongue : laid(tongue, skin));
+    // It lies along the belly from a round end that begins under the skin, and draws in with it.
+    parts.push(laid(limb({ points: curve([b, b.clone().addScaledVector(ahead, -R * 0.3).addScaledVector(above, -R * 0.26), b.clone().addScaledVector(ahead, -R * 0.72).addScaledVector(above, -R * 0.42)]), dorsal: above, oval: [0.3, 1], rows: 22, sides: 18, g: 0.2, r: (u) => R * 0.2 * (1 - 0.7 * u) * (0.7 + 0.6 * Math.sin(Math.PI * clamp01(u * 1.1))) * Math.sqrt(1 - (1 - Math.min(u / 0.35, 1)) ** 2), paint: (u, _a, _s, p) => { p.thin = 0.7; p.pale = 0.25 + 0.25 * u; } }), skin));
   }
 
   // ----- the wings, last: each a closed blade on a short hinge along the shoulder
@@ -139,26 +138,33 @@ export function seaAngel(genome: Genome, pk: number, oddity: Oddity): Plan {
     // Front and back edge at v: a short neck, then a blade that is broadest past its middle and round at the end.
     const share = (v: number) => lerp(root / wide, 1, ease(0.02, 0.62, v)) * Math.sqrt(Math.max(1 - clamp01((v - 0.62) / 0.38) ** 2.4, 0));
     // The hinge is one straight line, parallel to the trunk: on a slanted one the tip, where all of the blade meets, would be drawn out into a hook. Where the flank lies further in, the skin of the wing runs in to it.
-    const flank = Math.max(...[0, 0.5, 1].map((q) => girth(from + (root / L) * q))) * 0.99, gap = (q: number) => flank - girth(from + (root / L) * q) * 0.99, hinge = (q: number) => axis(from + (root / L) * q).addScaledVector(side, z * flank);
+    const flank = Math.max(...[0, 0.5, 1].map((q) => girth(from + (root / L) * q))) * 0.99, hinge = (q: number) => axis(from + (root / L) * q).addScaledVector(side, z * flank);
     /** Across the blade: 0 at the front edge, 1 at the back, on either face. */
     const chord = (a: number) => 0.5 - 0.5 * Math.cos(a);
+    /** How much of the root there is at v: the shoulder swells out of the flank, thick and long, and is spent before the blade begins to bend. */
+    const START = -0.03, swell = (v: number) => (1 - ease(START, 0.17, v)) ** 1.7;
     const at = (u: number, a: number, out: number[]) => {
-      // It begins a little inside the flank, so no gap opens at the root.
-      const v = lerp(-0.05, 1, u), q = chord(a), h = hinge(q), k = share(Math.max(v, 0)), mid = splay * span * Math.max(v, 0);
-      const e = (0.5 - q) * wide * k - (0.5 - q) * root + mid, t = thick * Math.sin(a) * z * (0.35 + 0.65 * Math.sqrt(1 - clamp01(v))) * (k > 0 ? 1 : 0) * (1 + 1.2 * (1 - ease(0, 0.22, v)));
-      h.addScaledVector(side, z * (v * span - gap(q) * (1 - ease(0, 0.2, v)))).addScaledVector(ahead, e).addScaledVector(above, -t); out[0] = h.x; out[1] = h.y; out[2] = h.z;
+      const v = lerp(START, 1, u), q = chord(a), h = hinge(q), k = share(Math.max(v, 0)), mid = splay * span * Math.max(v, 0), f = swell(v);
+      const e = (0.5 - q) * wide * k - (0.5 - q) * root * (1 - 0.75 * f) + mid, t = Math.sin(a) * z * (thick * (0.35 + 0.65 * Math.sqrt(1 - clamp01(v))) * (k > 0 ? 1 : 0) * (1 + 1.2 * (1 - ease(0, 0.3, v))) + root * 0.3 * f);
+      // At the root it lies on the skin of the trunk, wherever that is under this point: the edge of it is nowhere seen, not even through clear flesh.
+      const g = girth(from + (root / L) * q - e / L), skinned = g * Math.sqrt(Math.max(0, 1 - (t / (0.96 * g)) ** 2));
+      h.addScaledVector(side, z * (v * span - (flank - skinned) * (1 - ease(0, 0.2, v)))).addScaledVector(ahead, e).addScaledVector(above, -t); out[0] = h.x; out[1] = h.y; out[2] = h.z;
     };
     const blade = skinPart({
-      rows: 44, sides: 40, balls: [0.2, 0.45, 0.7, 0.92].flatMap((v) => { const p = [0, 0, 0]; at(v, Math.PI / 2, p); return [...p, thick * 2]; }), at, thick: () => thick * 1.6, free: (u) => clamp01(lerp(-0.05, 1, u)),
+      rows: 44, sides: 40, balls: [0.2, 0.45, 0.7, 0.92].flatMap((v) => { const p = [0, 0, 0]; at(v, Math.PI / 2, p); return [...p, thick * 2]; }), at, thick: (u) => thick * 1.6 * ease(0.02, 0.28, u) ** 3, free: (u) => clamp01(lerp(START, 1, u)),
       core: (_u, a, out) => { const h = hinge(chord(a)); out[0] = h.x; out[1] = h.y; out[2] = h.z; },
       paint: (u, a, _s, p) => {
         // Clear, with the strands of muscle that bend it fanning out from the root, and a paler hem.
         const q = chord(a), hem = Math.max(ease(0.93, 1, u), bump(q, 0.035), bump(1 - q, 0.035));
-        p.thin = 1 - 0.12 * (1 - ease(0, 0.25, u)); p.pale = 0.35 * hem + 0.12 * (1 - ease(0, 0.2, u)); p.grow = 0.25 + 0.7 * u;
+        // Towards the root it clears and thins to nothing (`thick`): clear flesh laid twice shows where the second sheet begins.
+        const own = ease(0.03, 0.2, u);
+        p.thin = 1; p.pale = 0.35 * hem * own + 0.1 * bump(u - 0.2, 0.09); p.grow = 0.25 + 0.7 * u;
       },
     });
-    const { site, sample } = blade, tie = (u: number, a: number) => WING + (0.5 + (chord(a) - 0.5) * share(Math.max(lerp(-0.05, 1, u), 0)) + l) / lobes + 1.1 * w;
+    const { site, sample } = blade, tie = (u: number, a: number) => WING + (0.5 + (chord(a) - 0.5) * share(Math.max(lerp(START, 1, u), 0)) + l) / lobes + 1.1 * w;
     blade.ownG = true;
+    // The rings gather at the root and at the tip, where the outline turns.
+    blade.rowU = (i, n) => i / n - 0.1 * Math.sin((i / n) * TAU);
     blade.site = (u, a, s) => { site!(u, a, s); s.g = tie(u, a); };
     blade.sample = (u, a, s) => { sample(u, a, s); s.g = tie(u, a); return s; };
     parts.push(blade);
