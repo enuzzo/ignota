@@ -282,21 +282,40 @@ function comb({ parts, P, U }: Make): Made {
   // Stomach and canals first: seen through the body.
   parts.push(turned({ base, axis, dorsal: up, rows: 40, sides: 26, g: 0.4, ring: (u, a, q) => { q[0] = R * 0.4 * Math.sin(Math.PI * u) ** 0.7 * (1 + 0.16 * Math.cos(2 * a) + 0.05 * Math.sin(u * 30)); q[1] = L * (0.08 + 0.72 * u); }, paint: (u, _a, _s, p) => { p.mark = 0.85; p.deep = 0.4 * u; p.thin = 0.3; p.glow = 0.04; } }));
   const f = (u: number, a: number, k = 1) => { const x = up.clone().addScaledVector(axis, -up.dot(axis)).normalize(), z = new Vector3().crossVectors(axis, x), r = R * prof(u) * k; return base.clone().addScaledVector(axis, L * u).addScaledVector(x, Math.cos(a) * r).addScaledVector(z, Math.sin(a) * r * flat); };
-  const lobeAt = (u: number, a: number) => (kind === 1 ? ease(0.45, 0.95, u) * ease(0.1, 0.85, Math.cos(a) ** 2) : 0);
+  /**
+   * The outside of a Bolinopsis at (t, a): radius and place along the axis. The two lobes are round paddles, neither quite as long
+   * as the other, and the skin arrives at their margin going straight inwards, so that the lip rolls over it without an edge.
+   */
+  const wall = (t: number, a: number, q: number[]) => {
+    const c = Math.cos(a) ** 2, k = 1 + 0.06 * Math.cos(a + ph), late = clamp01((t - 0.72) / 0.28), grown = ease(0.32, 1, t);
+    q[0] = R * (Math.hypot(prof(t), 0.38 * ease(0.4, 1, t)) * Math.hypot(Math.cos(a), Math.sin(a) * flat) + (0.62 * ease(0.3, 0.92, t) - 0.24 * late ** 2) * c * k);
+    q[1] = L * (t - 0.14 * late ** 2 + 0.44 * grown * (0.5 * ease(0, 1, c) + 0.5 * c) * k);
+  };
   const body = turned({
-    base, axis, dorsal: up, rows: 150, sides: 64, g: 0.4, thick: R * 0.4,
+    base, axis, dorsal: up, rows: kind === 1 ? 120 : 150, sides: kind === 1 ? 80 : 64, g: 0.4, thick: R * 0.4,
     ring: (u, a, q) => {
-      const x = u / 0.86, t = x < 0.25 ? 2 * x * x + x / 2 : Math.min(x, 1), inn = clamp01((u - 0.86) / 0.14), r = R * prof(t) * (1 - 0.035 * (0.5 - 0.5 * groove(a - TAU / 16)) * 2) * Math.sqrt(Math.cos(a) ** 2 + (Math.sin(a) * flat) ** 2);
-      // The mouth end turns in; the lobes of a Bolinopsis run on past it and flare.
-      const lip = kind === 0 ? 0.55 * ease(0.86, 1, t) * R * Math.sqrt(Math.cos(a) ** 2 + (Math.sin(a) * flat) ** 2) : 0;
-      q[0] = (r + lip * 0.75 + R * 0.75 * lobeAt(t, a)) * (1 - 0.35 * inn) * (kind === 0 ? 1 + 0.07 * wave(a + 1) * ease(0.84, 1, t) : 1); q[1] = L * (t + 0.38 * lobeAt(t, a) - 0.2 * inn + (kind === 2 ? 0 : 0.018 * bump(t, 0.04))) + (kind === 0 ? 0.13 * R * wave(a) * ease(0.8, 1, t) : 0);
+      if (kind === 1) {
+        const x = u / 0.76, t = x < 0.25 ? 2 * x * x + x / 2 : Math.min(x, 1), roll = clamp01((u - 0.76) / 0.08) * (Math.PI / 2), in2 = clamp01((u - 0.84) / 0.16), e = 0.14 * R;
+        wall(t, a, q); q[0] = q[0] * (1 - 0.035 * (1 - groove(a - TAU / 16)) * (1 - ease(0.6, 0.95, t))) - e * Math.sin(roll); q[1] += L * 0.018 * bump(t, 0.04) - e * (1 - Math.cos(roll));
+        // From the lip the inside of the lobes runs down to the throat.
+        if (in2) { q[0] = lerp(q[0], 0.07 * R, in2 ** 2); q[1] = lerp(q[1], 0.74 * L, 1 - (1 - in2) ** 2); }
+        return;
+      }
+      const x = u / 0.86, t = x < 0.25 ? 2 * x * x + x / 2 : Math.min(x, 1), oval = Math.hypot(Math.cos(a), Math.sin(a) * flat), rib = 1 - 0.035 * (1 - groove(a - TAU / 16));
+      if (kind === 2) { q[0] = R * prof(t) * rib * oval; q[1] = L * t; return; }
+      // The sack flares to a soft lip, which rolls over and runs back in: its margin is as thick as a finger, never an edge.
+      const w = prof(t), roll = clamp01((u - 0.86) / 0.06) * Math.PI, inn = clamp01((u - 0.92) / 0.08), e = 0.045 * R;
+      q[0] = R * oval * ((w * w) / Math.hypot(w, 0.14 * ease(0.8, 1, t), 1e-4) * rib + 0.41 * ease(0.86, 1, t)) * (1 + 0.07 * wave(a + 1) * ease(0.84, 1, t)) * (1 - 0.3 * inn ** 2) - e * (1 - Math.cos(roll));
+      q[1] = L * (t - 0.2 * inn + 0.018 * bump(t, 0.04)) + 0.13 * R * wave(a) * ease(0.8, 1, t) + e * Math.sin(roll);
     },
-    paint: (u, a, _s, p) => { const e = bump(u - 0.86, 0.05); p.thin = 0.95; p.pale = 0.25 * e; p.tip = 0.5 * e; p.mark = 0.4 * bump(u, 0.08) + 0.25 * e; p.hollow = 0.15 * (0.5 - 0.5 * groove(a - TAU / 16)); const m = 0.05 * ease(0.5, 1, u); p.fy = m; p.fz = m * 0.5; p.phase = a * 2; },
+    paint: (u, a, _s, p) => { const e = bump(u - (kind === 1 ? 0.79 : 0.86), 0.05); p.thin = 0.95; p.pale = 0.25 * e; p.tip = 0.5 * e; p.mark = 0.4 * bump(u, 0.08) + 0.25 * e; p.hollow = 0.15 * (0.5 - 0.5 * groove(a - TAU / 16)); const m = 0.05 * ease(0.5, 1, u); p.fy = m; p.fz = m * 0.5; p.phase = a * 2; },
   });
+  /** A point of the wall of a Bolinopsis, `k` of the way out. */
+  const on = (t: number, a: number, k: number) => { const x = up.clone().addScaledVector(axis, -up.dot(axis)).normalize(), z = new Vector3().crossVectors(axis, x), q = [0, 0]; wall(t, a, q); return base.clone().addScaledVector(axis, q[1]).addScaledVector(x, Math.cos(a) * q[0] * k).addScaledVector(z, Math.sin(a) * q[0] * k); };
   // The canals draw in with the wall they run along, or they would come out through it. Drawn before it: they are seen through it.
   for (let i = 0; i < 8; i++) {
     const a = ((i + 0.5) / 8) * TAU, pts: Vector3[] = [];
-    for (let k = 0; k <= 20; k++) pts.push(f(0.1 + 0.8 * (k / 20), a + 0.05 * Math.sin(k), 0.8));
+    for (let k = 0; k <= 20; k++) { const u = k / 20, b = a + 0.05 * Math.sin(k); pts.push(kind === 1 ? on(0.1 + 0.68 * u, b, 0.84) : f(0.1 + 0.8 * u, b, 0.8)); }
     parts.push(laid(limb({ points: pts, rows: 60, sides: 8, g: 0.4, r: (u) => 0.022 * (1 + 0.6 * Math.sin(u * 34 + i)), paint: (_u, _a, _s, p) => { p.mark = 0.8; p.thin = 0.3; } }), body));
   }
   parts.push(body);
@@ -304,7 +323,9 @@ function comb({ parts, P, U }: Make): Made {
   const plates = 26 + Math.round(16 * P.fringe), from = 0.07, to = kind === 0 ? 0.84 : 0.8;
   for (let i = 0; i < 8; i++) {
     const a = ((i + 0.5) / 8) * TAU, pts: Vector3[] = [], out: Vector3[] = [];
-    for (let k = 0; k <= 40; k++) { const u = lerp(from, to, k / 40), c = f(u, a, 0); let p = f(u, a, 1.0); if (kind === 1) p = p.addScaledVector(p.clone().sub(c).normalize(), R * 0.7 * lobeAt(u, a)).addScaledVector(axis, L * 0.36 * lobeAt(u, a)); pts.push(p); out.push(p.clone().sub(c).normalize()); }
+    for (let k = 0; k <= 40; k++) { const u = lerp(from, to, k / 40);
+      if (kind === 1) { const p = on(u, a, 1), c = on(u, a, 0), along = on(u + 0.01, a, 1).sub(on(u - 0.01, a, 1)).normalize(), o = p.clone().sub(c); pts.push(p); out.push(o.addScaledVector(along, -o.dot(along)).normalize()); continue; }
+      const c = f(u, a, 0), p = f(u, a, 1.0); pts.push(p); out.push(p.clone().sub(c).normalize()); }
     parts.push(laid(sweep({
       points: pts, dorsal: (k) => out[k], rows: plates * 5, sides: 12, g: 0.4, radius: () => 0.03,
       section: (u, b, w) => { const k = (u * plates) % 1, e = Math.sin(Math.PI * u) ** 0.35, on = k < 0.72 ? Math.sin((Math.PI * k) / 0.72) ** 0.5 : 0; w[1] = Math.sin(b) * e * (0.018 + 0.05 * on); w[0] = Math.cos(b) * e * (0.01 + 0.03 * on) + 0.012 * on; w[2] = 0.015 * on * Math.cos(b); },

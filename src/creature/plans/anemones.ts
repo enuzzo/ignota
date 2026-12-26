@@ -180,8 +180,11 @@ function carpet(m: Make): Made {
   const wave = (t: number, a: number) => fold * (0.24 * D * t ** 2 * crest(t, a) + 0.035 * D * t ** 3 * Math.sin((2 * f + 1) * a - ph)) + (lie < 0.35 ? 0.5 * t ** 2.2 : lie < 0.65 ? 0.12 * t : -0.42 * t ** 2.4) * D;
   const at = column(parts, { H, foot: 0.45, waist: 0.36, disc: D, spread: 0.25, sides: 160, rows: 96, fold: (t, a) => 0.08 * t * t * Math.cos(f * a + ph) + 0.09 * fold * t ** 5 * crest(t, a) + oval * Math.cos(2 * a + ph) * t - (lie < 0.35 ? 0.24 * t * t : 0), dish: (t, a) => wave(t, a) - 0.05 * D * t ** 14, skin: (h, a, p) => { p.mark = 0.5 * (1 - h); p.pale = 0.5 * ease(0.8, 0.97, Math.sin(26 * a) * Math.sin(24 * h)); }, face: (t, a, p) => { p.mark = 0.55; p.tip = 0.75 * (1 - ease(0.1, 0.2, t)); p.pale = 0.3 * ease(0.8, 1, Math.cos(30 * a)); } });
   for (let i = 0; i < n; i++) { const t = 0.2 + 0.79 * Math.sqrt((i + 0.5) / n), a = i * 2.39996, l = D * (long ? 0.09 + 0.07 * P.reach : 0.045 + 0.03 * P.reach) * (0.8 + 0.4 * U(20, i)); stems.push(arch(at(t, a), l, 0.15 + 0.35 * t, D * 0.0165 * m.D ** -0.3)); patch.push(spots < 0.35 ? ease(0, 0.5, Math.sin(3 * a + 5 * t + ph) * Math.sin(5 * t - 2 * a)) : spots < 0.65 ? ease(0.2, 0.7, Math.cos(6 * a + 2 * t)) : ease(0.75, 0.95, t)); }
+  // Most rows go to the face, closest at its margin: a foot stands on the flat faces of the mesh, and where they are long one corner of it lifts as the sheet folds at a touch.
+  at.skin.rowU = (i, R) => { const q = i / R, x = (q - 0.32) / 0.68; return x < 0 ? (0.55 * q) / 0.32 : 0.55 + 0.45 * x * (0.6 + 0.4 * x); };
   // The sheet is thin where it folds: a deep foot would come out of its underside.
-  parts.push(crown(stems, { fillet: 1, sink: 0.08, rows: 6, sides: 6, swing: 0.16, r: (q) => (long ? 1 - 0.35 * q : 0.85 + 0.3 * q) * Math.sqrt(1 - 0.93 * ease(0.45, 1, q) ** 2), paint: (q, _a, k, p) => { p.tip = 0.85 * ease(0.4, 0.9, q) * (1 - patch[k]); p.pale = 0.75 * ease(0.4, 0.9, q) * patch[k]; p.mark = 0.45 * (1 - q); } })); rooted(parts, 0.15, H + 0.5, 0.75);
+  const beads = crown(stems, { fillet: 1, sink: 0.08, rows: 4, sides: 6, swing: 0.16, r: (q) => (long ? 1 - 0.35 * q : 0.85 + 0.3 * q) * Math.sqrt(1 - 0.93 * ease(0.45, 1, q) ** 2), paint: (q, _a, k, p) => { p.tip = 0.85 * ease(0.4, 0.9, q) * (1 - patch[k]); p.pale = 0.75 * ease(0.4, 0.9, q) * patch[k]; p.mark = 0.45 * (1 - q); } });
+  beads.least = 6; parts.push(beads); rooted(parts, 0.15, H + 0.5, 0.75);
   return { soft: 'mantle', scale: 0.3, print: 0.04, stain: 0.35, relief: 0.8, rate: 0.7 };
 }
 

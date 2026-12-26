@@ -582,6 +582,83 @@ export function sprung<S extends Sweep>(part: S, host: Part, o: { rings?: number
   return part;
 }
 
+/** A round stem as its neighbours feel it: a line, the girth at each of its points, and whether it closes in a ring. */
+export interface Strand { points: Vector3[]; girth: number[]; ring?: boolean }
+
+/**
+ * Stems that grow into each other as flesh does. Where two come near, the skin of each is drawn out to the one soft
+ * surface that wraps them all: at a knot every skin lies on that same surface, and no seam or crease shows where they
+ * meet. `soft` is the reach of the softness (a fillet about 2.4 times as wide). The answer, for stem `own` at place `x`
+ * along its points and the direction (dx, dy, dz): how far from its line the skin stands, how much of it is the others'
+ * flesh, and which way the common surface looks there. It never stands further out than `most` of its own girths.
+ */
+export function woven(strands: Strand[], soft: number, most = 1.7) {
+  const BLOCK = 4, far = 5 * soft, blocks: { of: number; from: number; to: number; x: number; y: number; z: number; r: number; near: number[] }[] = [], first: number[] = [];
+  strands.forEach(({ points, girth }, of) => {
+    first.push(blocks.length);
+    for (let from = 0; from < points.length - 1; from += BLOCK) {
+      const to = Math.min(from + BLOCK, points.length - 1), a = points[from], b = points[to], x = (a.x + b.x) / 2, y = (a.y + b.y) / 2, z = (a.z + b.z) / 2;
+      let r = 0; for (let i = from; i <= to; i++) r = Math.max(r, Math.hypot(points[i].x - x, points[i].y - y, points[i].z - z) + most * girth[i]);
+      blocks.push({ of, from, to, x, y, z, r, near: [] });
+    }
+  });
+  blocks.forEach((a, i) => { for (let j = 0; j < i; j++) {
+    const b = blocks[j], reach = a.r + b.r + far;
+    if ((a.x - b.x) ** 2 + (a.y - b.y) ** 2 + (a.z - b.z) ** 2 > reach * reach) continue;
+    // A stem does not feel its own flesh, unless it comes round to itself.
+    if (a.of === b.of) { const s = strands[a.of], n = Math.ceil((s.points.length - 1) / BLOCK), d = i - j; if (Math.min(d, s.ring ? n - d : d) < 3) continue; }
+    a.near.push(j); b.near.push(i);
+  } });
+  for (const b of blocks) b.near.sort((x, y) => x - y);
+  // Every stretch of every line, eleven numbers in a row: where it starts, where it goes, its length squared, the girth, how it changes and its most, the stem.
+  const lines = new Float64Array(blocks.reduce((n, b) => n + b.to - b.from, 0) * 11), start: number[] = []; let N = 0;
+  for (const b of blocks) {
+    start.push(N); const { points, girth } = strands[b.of];
+    for (let i = b.from; i < b.to; i++) {
+      const a = points[i], ex = points[i + 1].x - a.x, ey = points[i + 1].y - a.y, ez = points[i + 1].z - a.z;
+      lines.set([a.x, a.y, a.z, ex, ey, ez, Math.max(ex * ex + ey * ey + ez * ez, 1e-12), girth[i], girth[i + 1] - girth[i], Math.max(girth[i], girth[i + 1]), b.of], N); N += 11;
+    }
+  }
+  start.push(N);
+  // The points of a ring are asked for one after the other: what is too far from its middle is left out for them all.
+  const close: number[] = [], mid = new Vector3(NaN), out3 = [0, 0, 0]; let room = 0, asked = -1;
+  const gather = (near: number[], p: Vector3): void => {
+    close.length = 0; mid.copy(p);
+    for (const b of near) for (let o = start[b]; o < start[b + 1]; o += 11) {
+      const px = p.x - lines[o], py = p.y - lines[o + 1], pz = p.z - lines[o + 2], ex = lines[o + 3], ey = lines[o + 4], ez = lines[o + 5], t = clamp01((px * ex + py * ey + pz * ez) / lines[o + 6]);
+      const qx = px - ex * t, qy = py - ey * t, qz = pz - ez * t, most = room + far + lines[o + 9]; if (qx * qx + qy * qy + qz * qz < most * most) close.push(o);
+    }
+  };
+  /** The sum over the neighbours of exp(-gap / soft) at a point, and the way out of them. */
+  const pull = (x: number, y: number, z: number): number => {
+    let sum = 0; out3[0] = out3[1] = out3[2] = 0;
+    for (let k = 0; k < close.length;) {
+      const of = lines[close[k] + 10]; let least = far, ox = 0, oy = 0, oz = 0;
+      for (; k < close.length && lines[close[k] + 10] === of; k++) {
+        const o = close[k], px = x - lines[o], py = y - lines[o + 1], pz = z - lines[o + 2], ex = lines[o + 3], ey = lines[o + 4], ez = lines[o + 5], t = clamp01((px * ex + py * ey + pz * ez) / lines[o + 6]);
+        const qx = px - ex * t, qy = py - ey * t, qz = pz - ez * t, l = Math.sqrt(qx * qx + qy * qy + qz * qz), d = l - lines[o + 7] - lines[o + 8] * t; if (d < least) { least = d; ox = qx / l; oy = qy / l; oz = qz / l; }
+      }
+      if (least < far) { const e = Math.exp(-least / soft) - Math.exp(-far / soft); sum += e; out3[0] += ox * e; out3[1] += oy * e; out3[2] += oz * e; }
+    }
+    return sum;
+  };
+  return (own: number, x: number, p: Vector3, dx: number, dy: number, dz: number, r: number, out: number[]): void => {
+    const near = blocks[first[own] + Math.min(Math.floor(x / BLOCK), Math.ceil((strands[own].points.length - 1) / BLOCK) - 1)].near, end = most * r;
+    out[0] = r; out[1] = 0; out[2] = dx; out[3] = dy; out[4] = dz; if (!near.length) return;
+    if (asked !== own || end > room || p.x !== mid.x || p.y !== mid.y || p.z !== mid.z) { asked = own; room = 1.1 * end; gather(near, p); }
+    if (!close.length) return;
+    for (let k = 0, t = r; k < 8; k++) {
+      const others = pull(p.x + dx * t, p.y + dy * t, p.z + dz * t), sum = Math.exp((r - t) / soft) + others;
+      if (k === 0) out[1] = others / sum;
+      const own1 = sum - others, nx = out3[0] + dx * own1, ny = out3[1] + dy * own1, nz = out3[2] + dz * own1, l = Math.hypot(nx, ny, nz) || 1; out[2] = nx / l; out[3] = ny / l; out[4] = nz / l;
+      // Halfway down the fillet the skin goes a hair under the neighbour's, which goes on from there.
+      const step = soft * Math.log(sum) - 0.16 * r * ease(0.45, 0.85, others / sum);
+      if (step < 0.01 * r) break;
+      t = out[0] = Math.min(t + 1.1 * step, end); if (t === end) break;
+    }
+  };
+}
+
 /** The line of a limb as it is drawn, from ring to ring: where it bends hard, what stands on the true curve stands beside it. */
 export function drawnLine(part: Sweep): (u: number, out: Vector3) => Vector3 {
   const at = Array.from({ length: part.rows + 1 }, (_v, i) => { const w = part.rowU ? part.rowU(i, part.rows) : i / part.rows, u = part.was?.(w) ?? w; return { u, p: part.frame(u).point.clone() }; });
@@ -590,7 +667,7 @@ export function drawnLine(part: Sweep): (u: number, out: Vector3) => Vector3 {
 /** Fewer rows and sides for animals that stand small in the picture. What is round enough to show corners (a bead has 8 sides or more) keeps 8. */
 export function coarse(parts: Part[], k: number): void {
   cuts++;
-  for (const p of parts) { if (!RUNS.has(p)) p.rows = Math.max(Math.round(p.rows * k), Math.min(p.rows, 8)); p.sides = Math.max(Math.round(p.sides * k), Math.min(p.sides, RUNS.has(p) ? (p.sides > 7 ? 8 : 4) : 7)); }
+  for (const p of parts) { if (!RUNS.has(p)) p.rows = Math.max(Math.round(p.rows * k), Math.min(p.rows, 8)); p.sides = Math.max(Math.round(p.sides * k), Math.min(p.sides, RUNS.has(p) ? (p.sides > 7 ? 8 : p.least ?? 4) : 7)); }
 }
 
 /** Sets finished parts down elsewhere: a place, three axes at right angles, a size. */
@@ -598,7 +675,7 @@ export function placed(parts: Part[], o: { p: Vector3; x: Vector3; y: Vector3; z
   const { p: c, x: X, y: Y, z: Z, s: k } = o, w = [0, 0, 0];
   const turn = (x: number, y: number, z: number, m: number) => { w[0] = (X.x * x + Y.x * y + Z.x * z) * m; w[1] = (X.y * x + Y.y * y + Z.y * z) * m; w[2] = (X.z * x + Y.z * y + Z.z * z) * m; };
   for (const part of parts) {
-    const { at, site, sample, sd, paint, furl, den, bound: b } = part, size = (s: SurfaceSample) => { turn(s.cx, s.cy, s.cz, k); s.cx = w[0] + c.x; s.cy = w[1] + c.y; s.cz = w[2] + c.z; s.r *= k; };
+    const { at, site, sample, sd, paint, furl, face, den, bound: b } = part, size = (s: SurfaceSample) => { turn(s.cx, s.cy, s.cz, k); s.cx = w[0] + c.x; s.cy = w[1] + c.y; s.cz = w[2] + c.z; s.r *= k; };
     if (at) part.at = (u, a, out) => { at(u, a, out); turn(out[0], out[1], out[2], k); out[0] = w[0] + c.x; out[1] = w[1] + c.y; out[2] = w[2] + c.z; };
     if (site) part.site = (u, a, s) => { site(u, a, s); size(s); };
     part.sample = (u, a, s) => {
@@ -612,6 +689,7 @@ export function placed(parts: Part[], o: { p: Vector3; x: Vector3; y: Vector3; z
     part.sd = (x, y, z) => { const dx = x - c.x, dy = y - c.y, dz = z - c.z; return k * sd((dx * X.x + dy * X.y + dz * X.z) / k, (dx * Y.x + dy * Y.y + dz * Y.z) / k, (dx * Z.x + dy * Z.y + dz * Z.z) / k); };
     if (paint) part.paint = (u, a, s, p) => { paint(u, a, s, p); if (p.fx || p.fy || p.fz) { turn(p.fx, p.fy, p.fz, k); p.fx = w[0]; p.fy = w[1]; p.fz = w[2]; } };
     if (den) { const moved = new Map<Den, Den>(); part.den = (u) => { const d = den(u); let m = moved.get(d); if (!m) { turn(d.at.x, d.at.y, d.at.z, k); m = { ...d, at: new Vector3(w[0] + c.x, w[1] + c.y, w[2] + c.z), dir: new Vector3(), bore: d.bore * k, deep: d.deep * k }; turn(d.dir.x, d.dir.y, d.dir.z, 1); m.dir.fromArray(w); moved.set(d, m); } return m; }; }
+    if (face) part.face = (u, a, o) => { face(u, a, o); turn(o[0], o[1], o[2], 1); o[0] = w[0]; o[1] = w[1]; o[2] = w[2]; };
     if (furl) part.furl = (u, a, o) => { furl(u, a, o); for (const [i, m] of [[0, k], [4, k], [9, 1]]) { turn(o[i], o[i + 1], o[i + 2], m); o[i] = w[0]; o[i + 1] = w[1]; o[i + 2] = w[2]; } o[0] += c.x; o[1] += c.y; o[2] += c.z; };
     turn(b.x, b.y, b.z, k); part.bound = { x: w[0] + c.x, y: w[1] + c.y, z: w[2] + c.z, r: b.r * k };
   }
@@ -743,8 +821,9 @@ export function tilted(parts: Part[], angle: number, axis = new Vector3(1, 0, 0)
     for (const [x, y, z] of keys) { v.set(s[x] as number, s[y] as number, s[z] as number).applyAxisAngle(axis, angle); (s[x] as number) = v.x; (s[y] as number) = v.y; (s[z] as number) = v.z; }
   };
   for (const part of parts) {
-    const { at, site, sample, sd } = part;
+    const { at, site, sample, sd, face } = part;
     part.at = at && ((u, a, out) => { at(u, a, out); v.fromArray(out).applyAxisAngle(axis, angle).toArray(out); });
+    part.face = face && ((u, a, out) => { face(u, a, out); v.fromArray(out).applyAxisAngle(axis, angle).toArray(out); });
     part.site = site && ((u, a, s) => { site(u, a, s); turnBy(s, [['cx', 'cy', 'cz']]); });
     part.sample = (u, a, s) => { sample(u, a, s); turnBy(s, [['px', 'py', 'pz'], ['nx', 'ny', 'nz'], ['cx', 'cy', 'cz'], ['tx', 'ty', 'tz'], ['ax', 'ay', 'az']]); return s; };
     part.sd = (x, y, z) => { v.set(x, y, z).applyAxisAngle(axis, -angle); return sd(v.x, v.y, v.z); };

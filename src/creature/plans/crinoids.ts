@@ -3,7 +3,7 @@ import type { Genome } from '../../genome/genome';
 import { unitAt } from '../../genome/hash';
 import { Body, type Paint, type Part, type SurfaceSample } from '../parts';
 import type { TissueSpec } from '../tissue';
-import { BARE, ODD, along, bare, bump, clamp01, curve, drawnLine, dyed, ease, flank, held, lerp, limb, loose, nearest, oared, slivers, sprung, thicket, tilted, turned, waver, type Dye, type Grip, type Hair, type Stem } from './kit';
+import { BARE, ODD, along, bare, bump, clamp01, curve, drawnLine, dyed, ease, flank, held, lerp, limb, loose, nearest, oared, slivers, sprung, thicket, tilted, turned, turnTo, waver, type Dye, type Grip, type Hair, type Stem } from './kit';
 import { TAU, V, walk } from './shared';
 import type { Plan } from './types';
 
@@ -262,13 +262,16 @@ function fist({ P, U, parts }: Make): Made {
     const s = 1.1 * (0.85 + 0.3 * P.size), b = V(0, 0, 0), T = V(0, 1, 0), R = 0.34 * s, H = (0.45 + 0.5 * P.tall) * s, grip = 0.2 + 0.8 * U(11);
     const x = V(1, 0, 0).addScaledVector(T, -T.x).normalize(), y = new Vector3().crossVectors(T, x);
     // Warts in staggered rows, no two of a size, on a goblet with round buttresses and a rolled lip.
-    const wart = (t: number, a: number) => { const v = t * 6.5, c = Math.floor(v), g = (a / TAU) * 10 + 0.5 * (c % 2), n = Math.floor(g), big = unitAt(ODD + 3, ((n % 10) + 10) % 10 + 10 * c); return big * clamp01(1 - ((g - n - 0.5) ** 2 + (v - c - 0.5) ** 2) * 4.5) ** 1.5 * ease(0.06, 0.25, t) * ease(1, 0.86, t); };
+    const wart = (t: number, a: number) => { const v = t * 6.5, c = Math.floor(v), g = (a / TAU) * 18 + 0.5 * (c % 2), n = Math.floor(g), big = 0.35 + 0.65 * unitAt(ODD + 3, ((n % 18) + 18) % 18 + 18 * c); return big * clamp01(1 - ((g - n - 0.5) ** 2 + (v - c - 0.5) ** 2) * 4.5) ** 1.5 * ease(0.06, 0.25, t) * ease(1, 0.86, t); };
+    // The wings are swellings of a round cup, each with its own breadth, height and lean: a ridge as sharp as the others made it a cut stone.
+    const fins = Array.from({ length: keel }, (_v, j) => ({ a: ((j + 0.16 * (unitAt(ODD, j, 50) - 0.5)) / keel) * TAU, far: wings * (0.34 + 0.26 * unitAt(ODD, j, 51)), wide: (keel > 5 ? 0.17 : 0.27) * (0.85 + 0.35 * unitAt(ODD, j, 52)), high: 1 + 0.5 * unitAt(ODD, j, 53), lean: 0.3 * (unitAt(ODD, j, 54) - 0.5) }));
+    const wing = (t: number, a: number) => { let w = 0; for (const f of fins) w += f.far * bump(turnTo(a, f.a + f.lean * t), f.wide) * Math.sin(Math.PI * Math.min(t, 1) ** f.high) ** 1.3; return w; };
     const lip = 0.1 * R;
     const cup = turned({
-      base: b, axis: T, dorsal: x, rows: 46, sides: 80, thick: R * 0.6,
+      base: b, axis: T, dorsal: x, rows: 46, sides: 108, thick: R * 0.6,
       ring: (u, a, q) => {
-        const t = Math.min(u / 0.68, 1), roll = clamp01((u - 0.68) / 0.16) * Math.PI, k = clamp01((u - 0.84) / 0.16), rib = Math.abs(Math.cos((keel * a) / 2)) ** 4, uneven = 1 + 0.035 * Math.sin(2 * a + 1) + 0.03 * Math.cos(5 * a) * t;
-        q[0] = (R * (0.06 + 0.94 * Math.sin((t * Math.PI) / 2) ** 0.62) * uneven * (1 + 0.075 * wart(t, a) + wings * 0.8 * rib * Math.sin(Math.PI * t ** 1.3) ** 1.5) - lip * (1 - Math.cos(roll))) * (1 - 0.8 * k);
+        const t = Math.min(u / 0.68, 1), roll = clamp01((u - 0.68) / 0.16) * Math.PI, k = clamp01((u - 0.84) / 0.16), uneven = 1 + 0.035 * Math.sin(2 * a + 1) + 0.03 * Math.cos(5 * a) * t;
+        q[0] = (R * (0.06 + 0.94 * Math.sin((t * Math.PI) / 2) ** 0.5) * uneven * (1 + 0.16 * Math.sin(Math.PI * t ** 0.75) + 0.05 * wart(t, a) + wing(t, a)) - lip * (1 - Math.cos(roll))) * (1 - 0.8 * k);
         q[1] = H * t + lip * Math.sin(roll) * (1 + 0.5 * Math.cos(5 * a)) - H * 0.3 * Math.sin((k * Math.PI) / 2);
       },
       paint: (u, a, _s, p) => { const knob = wart(Math.min(u / 0.68, 1), a); p.shell = 1; p.pale = 0.75 * ease(0.2, 0.7, knob); p.mark = 0.6 * (1 - knob) * ease(0.1, 0.5, u); p.deep = 0.8 * ease(0.84, 1, u) + 0.3 * (1 - ease(0, 0.25, u)); p.hollow = 0.3 * (1 - knob); },

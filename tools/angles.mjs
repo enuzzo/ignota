@@ -19,6 +19,7 @@
  *           The two corners of a cut end turn by about 90, and so do those of a trapezoid: they stay in. Dents (a corner
  *           that goes inwards) count half: they are the folds of a joint, seen less.
  *           A corner spoils its line for one width of the part on either side of it. Broken stone has edges: not counted there.
+ *           Where two skins grow into one (`Part.face`) the outline goes on along the neighbour: the way down under it is none.
  * facet     A chord that leaves the arc its neighbours ask for by more than 0.75 px: the polygon is seen.
  * straight  A part, more than 10 px wide, whose wall and line stay within 3 degrees of straight for more than 55% of the
  *           way and then turn by more than 35 within a tenth of it: a cylinder, a cone, a trapezoid.
@@ -162,7 +163,7 @@ function fromParts(creature, parts) {
   const { g, P } = skin(creature), kinds = [];
   if (parts.reduce((s, p) => s + (p.rows + 1) * (p.sides + 1), 0) !== P.length / 3) return null;
   // The three stones of a reef come together, the first carries its habit (plans/reef.ts).
-  let v = 0; const reef = parts.findIndex((p) => p.habit);
+  let v = 0; const reef = parts.findIndex((p) => p.habit), shared = [], look = [0, 0, 0, 0];
   parts.forEach((p, k) => {
     const width = p.sides + 1, run = p.run ?? p.rows + 1;
     if (!p.sliver) {
@@ -170,13 +171,14 @@ function fromParts(creature, parts) {
       for (let i = 0; i + run <= p.rows + 1; i += run) pieces.push({ from: v + i * width, rows: run - 1, sides: p.sides, round: true, foot: foot(p, i, run) });
       kinds.push({ key: `${p.role} ${p.run ? `stems of ${run}` : p.rows} x ${p.sides}`, name: `part ${k} (${p.run ? `${pieces.length} stems of ${run}` : p.rows} x ${p.sides}${p.lodger ? ', lodger' : ''})`, stone: !!p.crust || p.role === 'pebble' || (reef >= 0 && k >= reef && k < reef + 3), pieces });
     }
+    if (p.face) for (let i = 0; i <= p.rows; i++) for (let j = 0; j < width; j++) { p.face(p.rowU ? p.rowU(i, p.rows) : i / p.rows, (j / p.sides) * Math.PI * 2, look); if (look[3] >= 1) shared.push(v + i * width + j); }
     v += (p.rows + 1) * width;
   });
   // Parts drawn one by one that are the same organ many times (the arms of a star) are one kind.
   const by = new Map();
   for (const k of kinds) { const key = k.pieces.length > 1 ? k.name : k.key, had = by.get(key); if (had) { had.pieces.push(...k.pieces); had.many = (had.many ?? 1) + 1; } else by.set(key, k); }
   for (const k of by.values()) if (k.many) k.name = k.name.replace(' (', ` and ${k.many - 1} more (`);
-  return { P, index: g.index.array, kinds: [...by.values()] };
+  return { P, index: g.index.array, kinds: [...by.values()], shared };
 }
 
 /** Pieces of a woven specimen of the land: its nets, round or open, as `position` holds them. */
@@ -202,9 +204,10 @@ function flare(P, start, rows, columns) {
   return n;
 }
 
-function judge({ P, index, kinds }, creature) {
+function judge({ P, index, kinds, shared }, creature) {
   const b = creature.bounds, px = 3 * 0.8 * Math.min(390 / (b.max.x - b.min.x), 844 / (b.max.y - b.min.y));
   const { seen, area } = sight(P, index);
+  if (shared) for (const v of shared) seen[v] = 0;
   const out = { corner: 0, facet: 0, straight: 0, alike: 0, corner3: 0, facet3: 0, mark: 0, vertices: P.length / 3, parts: [], spots: [] };
   let whole = 0;
   for (const k of kinds) for (const p of k.pieces) { p.area = 0; for (let v = p.from, e = p.from + (p.rows + 1) * (p.sides + 1); v < e; v++) p.area += area[v]; whole += p.area; }
