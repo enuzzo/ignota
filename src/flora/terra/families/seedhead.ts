@@ -260,7 +260,7 @@ export const seedhead: Builder = (s) => {
       w.set({ ...base, phase: base.phase + (i * 0.7 + Math.PI) % TAU - Math.PI, sway: 0.03 });
       const spread = clamp01(s.range('spread', 0.8, 1, i) - 0.3 * pose);
       const perch = seed(w, foot.addScaledVector(d, pose * R * 0.03), d.addScaledVector(axis, -0.07 * pose).normalize(), R, spread, i, base);
-      if (i % 11 === 0 && s.chance('dew', 0.5, i)) dew(w, perch, d, R * 0.022);
+      if (i % 11 === 0 && s.chance('dew', 0.5, i)) dew(w, perch, d, R * 0.022, w.ink.colour);
     }
     void kept;
     // Those on their way.

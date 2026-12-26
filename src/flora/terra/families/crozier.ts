@@ -138,7 +138,7 @@ export const crozier: Builder = (s) => {
       });
       born(w, stalk, { wide: 1.5, reach: wid * 1.1, blush: 3 });
       // A few drops caught in the crooks.
-      if (!f.dead && s.chance('dew', 0.2, i * 2 + (side + 1) / 2 + index * 60)) { const crook = perch(w, 0.5, Math.floor(lerp(4, 11, s.u('dewAt', i))) / steps1, undefined, N.clone().negate()); w.set({ ...crook.moves }); dew(w, crook.at, crook.n, size * s.range('dewR', 0.03, 0.075, i)); }
+      if (!f.dead && s.chance('dew', 0.2, i * 2 + (side + 1) / 2 + index * 60)) { const crook = perch(w, 0.5, Math.floor(lerp(4, 11, s.u('dewAt', i))) / steps1, undefined, N.clone().negate()); w.set({ ...crook.moves }); dew(w, crook.at, crook.n, size * s.range('dewR', 0.03, 0.075, i), crook.skin); }
     }
 
     // Chaffy scales: overlapping, papery, pressed to the stem and thick on the back of the coil.

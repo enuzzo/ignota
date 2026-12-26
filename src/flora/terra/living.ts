@@ -171,11 +171,20 @@ function build(kind: Kind): FleshMaterial {
   // Above the horizon the wood itself, discs and all, folded small; below it the floor.
   const wood = farWorld(atan(through.x, through.z).div(Math.PI).add(0.5), through.y.mul(0.3).add(0.66).clamp(0.55, 0.96), 2) as N;
   const seen0 = mix(living.floor as N, mix(living.sky as N, wood.mul(1.7), 0.7), smoothstep(-0.35, 0.2, through.y));
-  // A drop on a hair is a tiny lens: it gathers sky from all round and never shows a dark floor.
+  // A tiny piece gathers sky from all round and never shows a dark floor.
   const tiny = smoothstep(0.03, 0.016, thick);
   const crescent = smoothstep(0.55, 0.95, dot(through, lamp)).mul(1.6).add(smoothstep(0.93, 0.99, dot(through, lamp)).mul(3));
 
-  // It shows the skin under it, gathers the sun on the side away from it, and has the sky along its edge: without these
+  // A drop that hangs free is a lens too. The leaf it hangs from fills it, dark at the top and bright at the foot, since a
+  // lens turns the picture over; the light gathers low, on the side away from the sun; a dark line runs inside the edge.
+  const free: N = clear.mul(smoothstep(9.96, 9.995, glow)).mul(float(1).sub(lying));
+  const foot = smoothstep(0.8, -0.75, worldN.y), ring = smoothstep(0.45, 0.82, rimAt).mul(smoothstep(1, 0.86, rimAt));
+  const low = normalize(vec3(lamp.x.negate(), -0.75, lamp.z.negate())), sunny = smoothstep(0.35, 1, dot(worldN, low));
+  const behind = mix(I.rgb, (living.sky as N).mul(max(I.r, max(I.g, I.b))), 0.12);
+  const pearl = behind.mul(foot.mul(0.95).add(0.42)).mul(ring.mul(-0.55).add(1))
+    .add(I.rgb.mul(0.8).add((living.sky as N).mul(0.3)).mul(sunny.mul(sunny)).mul(1.5)).add((living.sky as N).mul(rimAt.pow(4)).mul(0.45));
+
+  // One that lies on a skin shows that skin under it, gathers the sun on the side away from it, and has the sky along its edge: without these
   // two, one that lies on a dark joint is an eye.
   const away = normalize(vec3(lamp.x.negate(), -0.25, lamp.z.negate())), gathered = smoothstep(0.05, 0.95, dot(worldN, away));
   const dome = I.rgb.mul(gathered.mul(1.5).add(0.1)).add((living.sky as N).mul(gathered.mul(gathered).mul(0.1).add(rimAt.mul(rimAt).mul(rimAt).mul(0.22))));
@@ -204,7 +213,7 @@ function build(kind: Kind): FleshMaterial {
   colour = mix(colour, vec3(0.13, 0.065, 0.025), scorched.mul(0.9));
   // No living skin sends back all the light: pale and vivid tissue is held under the sun, so it keeps its relief.
   colour = colour.div(max(colour.r, max(colour.g, colour.b)).mul(0.65).add(1));
-  const glazed: N = mix(colour, vec3(0.01), clear.mul(float(0.85).sub(lying.mul(0.27))));
+  const glazed: N = mix(mix(colour, vec3(0.01), clear.mul(float(0.85).sub(lying.mul(0.27)))), vec3(0.004), free);
   m.colorNode = set ? mix(glazed, colour.mul(0.7), water).mul(planted(positionWorld)) : glazed;
   // A closed skin turns its back to the lens (`Weave.grid`). Of clear salt that near wall is not drawn: only its edges are,
   // frayed, and the clouds where it is frosted. No gloss up to 1 is ever left out, whatever the noise says.
@@ -225,7 +234,8 @@ function build(kind: Kind): FleshMaterial {
     m.roughnessNode = mix(m.roughnessNode as N, float(0.12), trodden(positionWorld).mul(slime).mul(0.8));
   }
   const lit: N = I.rgb.mul(max(glow, 0).mul(glow.lessThan(8.9).select(float(1), float(0))))
-    .add(mix(seen0, (living.sky as N).mul(smoothstep(-0.7, 0.8, through.y).mul(0.34).add(0.12)), tiny.mul(0.75)).mul(0.8).mul(float(1).sub(rimAt.mul(rimAt).mul(rimAt).mul(0.8))).mul(float(1).sub(lying)).add(crescent.mul(0.7)).mul(mix(I.rgb, body, solid)).mul(clear))
+    .add(mix(seen0, (living.sky as N).mul(smoothstep(-0.7, 0.8, through.y).mul(0.34).add(0.12)), tiny.mul(0.75)).mul(0.8).mul(float(1).sub(rimAt.mul(rimAt).mul(rimAt).mul(0.8))).mul(float(1).sub(lying)).add(crescent.mul(0.7)).mul(mix(I.rgb, body, solid)).mul(clear.sub(free)))
+    .add(pearl.mul(free))
     .add(dome.mul(lying).mul(water.oneMinus()));
   if (set) {
     // Over the wet bed the far world is mirrored, more the flatter one looks along it (Schlick).

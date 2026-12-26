@@ -1,4 +1,4 @@
-import { Vector3 } from 'three/webgpu';
+import { Color, Vector3 } from 'three/webgpu';
 import { HAIR, type Ink, STRIDE, type Weave } from './weave';
 
 /**
@@ -108,7 +108,7 @@ function above(d: Float32Array, a: number, b: number, c: number, x: Vector3, way
 export const woven = (w: Weave, first = w.nets.at(-3)!): Body => [first, w.count];
 
 /** A place on a surface already woven: where it is, the way out of it, and how it moves there. */
-export interface Spot { at: Vector3; n: Vector3; moves: Pick<Ink, 'phase' | 'sway' | 'bone' | 'breath' | 'swell' | 'along' | 'shy' | 'pace'> }
+export interface Spot { at: Vector3; n: Vector3; skin: Color; moves: Pick<Ink, 'phase' | 'sway' | 'bone' | 'breath' | 'swell' | 'along' | 'shy' | 'pace'> }
 
 /**
  * The place at u across or round a surface and v along it, both 0 to 1, in the one drawn last or in `net`. A drop or a
@@ -122,7 +122,7 @@ export function spot(w: Weave, u: number, v: number, net = w.nets.length - 3, fa
   const share: [number, number][] = x + y <= 1 ? [[first, 1 - x - y], [first + 1, x], [first + columns + 1, y]] : [[first + columns + 2, x + y - 1], [first + columns + 1, 1 - x], [first + 1, 1 - y]];
   const mix = (at: number) => share.reduce((sum, [k, s]) => sum + d[k * STRIDE + at] * s, 0), way = new Vector3(mix(6), mix(7), mix(8)).normalize();
   if (face && way.dot(face) < 0) way.negate();
-  return { at: new Vector3(mix(0), mix(1), mix(2)), n: way, moves: { phase: mix(24), sway: mix(25), bone: d[first * STRIDE + 26], breath: mix(27), swell: mix(28), along: mix(29), shy: mix(30), pace: mix(31) } };
+  return { at: new Vector3(mix(0), mix(1), mix(2)), n: way, skin: new Color(mix(16), mix(17), mix(18)), moves: { phase: mix(24), sway: mix(25), bone: d[first * STRIDE + 26], breath: mix(27), swell: mix(28), along: mix(29), shy: mix(30), pace: mix(31) } };
 }
 
 /** Gives the surface drawn last a foot on `body`. */

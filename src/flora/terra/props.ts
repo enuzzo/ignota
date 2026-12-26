@@ -6,6 +6,7 @@ import { type Dye, type Ink, SWEPT, UP, type Weave } from './weave';
 
 /** Shapes the families share: blades, dew, twigs, logs, stones, fallen leaves. */
 export const TAU = Math.PI * 2;
+const CLEAR = new Color(1, 1, 1);
 export const V = (x: number, y: number, z: number) => new Vector3(x, y, z);
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 export const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
@@ -88,10 +89,10 @@ export function trumpet(w: Weave, path: Vector3[], radius: (t: number) => number
   }, true, o.dye && ((ink, u, v) => { const j = Math.round(v * rows); o.dye!(ink, u, when[j], j > lip); }));
 }
 
-/** A drop of clear water lying on a surface, or hanging from it. */
-export function dew(w: Weave, at: Vector3, normal: Vector3, r: number, tint = new Color(1, 1, 1), detail = 6) {
+/** A drop that hangs from a surface. It is a lens, filled by the colour of the `skin` it hangs from, or by its own. */
+export function dew(w: Weave, at: Vector3, normal: Vector3, r: number, skin: Color, detail = 6) {
   const keep = { ...w.ink, colour: w.ink.colour.clone() };
-  w.set({ colour: tint, glow: 10, gloss: 1, grain: 0, fuzz: 0, thick: r, layer: 'wax', worn: 0, swell: 0 });
+  w.set({ colour: skin.clone().lerp(CLEAR, 0.12), glow: 10, gloss: 1, grain: 0, fuzz: 0, thick: r, layer: 'wax', worn: 0, swell: 0 });
   w.ball(at.clone().addScaledVector(normal, r * 0.55), r, { detail, axis: normal, long: 0.86 });
   w.set(keep);
 }

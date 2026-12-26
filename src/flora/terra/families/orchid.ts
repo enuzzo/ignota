@@ -209,7 +209,7 @@ export const orchid: Builder = (s) => {
       // On the sepal as it was woven, cupped and crimped, and it goes where the sepal goes.
       const drop = spot(w, 0.5 + 0.14 * s.s('dewU', i + b.i * 9), s.range('dewT', 0.4, 0.85, i + b.i * 9), lower[i % 2 ? 0 : 1], F);
       w.set({ ...drop.moves });
-      dew(w, drop.at, drop.n, z * s.range('dewR', 0.014, 0.034, i));
+      dew(w, drop.at, drop.n, z * s.range('dewR', 0.014, 0.034, i), drop.skin);
     }
   }
 

@@ -27,7 +27,7 @@ export const sundew: Builder = (s) => {
   const leaf = c(L.leaf), stalk = c(L.stalk), drop = c(L.drop), gland = c(L.gland);
   const { habit, n } = sundewCount(s);
   const tall = lerp(0.75, 1.25, P.tall), plenty = s.range('plenty', 0.7, 1.25), reachOut = s.range('stalks', 0.75, 1.5);
-  interface Leaf { spine: Vector3[]; fold: Vector3[]; face: Vector3; width: (t: number) => number; from: number; petiole: number; i: number; prey: boolean; old: boolean }
+  interface Leaf { spine: Vector3[]; fold: Vector3[]; face: Vector3; width: (t: number) => number; from: number; petiole: number; i: number; prey: boolean; old: boolean; drops: Map<number, { at: Vector3; r: number }> }
   const leaves: Leaf[] = [];
   const add = (i: number, root: Vector3, a: number, len: number, up: number, kind: 'round' | 'strap' | 'wedge', coil = 0, w0 = 1) => {
     const d = V(Math.cos(a), 0, Math.sin(a)), n = 10;
@@ -46,7 +46,7 @@ export const sundew: Builder = (s) => {
     };
     const wd = len * w0 * (kind === 'round' ? 0.2 : kind === 'wedge' ? 0.2 : 0.045);
     leaves.push({
-      spine: run(0), fold: run(1), face: UP.clone().multiplyScalar(Math.cos(up)).addScaledVector(d, -Math.sin(up)), i, old: s.chance('old', 0.14, i), prey: s.chance('prey', 0.25, i),
+      spine: run(0), fold: run(1), face: UP.clone().multiplyScalar(Math.cos(up)).addScaledVector(d, -Math.sin(up)), i, old: s.chance('old', 0.14, i), prey: s.chance('prey', 0.25, i), drops: new Map(),
       from: kind === 'round' ? 0.62 : kind === 'wedge' ? 0.5 : 0.2, petiole: len * 0.018 + 0.006,
       width: (t) => kind === 'round' ? wd * (t > 0.82 ? Math.sqrt(Math.max(0, 1 - ((t - 0.82) / 0.18) ** 2)) : (0.5 + 0.5 * Math.cos(Math.PI * Math.min(1, (0.82 - t) / 0.3))) ** 0.8) : kind === 'wedge' ? wd * ease(0.45, 0.95, t) * Math.sqrt(clamp01((1.0002 - t) * 14)) : wd * ease(0.12, 0.3, t) * (1 - 0.62 * ease(0.3, 1, t)),
     });
@@ -61,7 +61,7 @@ export const sundew: Builder = (s) => {
     for (let i = 0; i < n; i++) {
       const a = (i / n) * TAU + s.u('a', i), root = V(0, 0, 0), h = tall * s.range('l', 0.6, 0.95, i), d = V(Math.cos(a), 0, Math.sin(a));
       const fork = root.clone().addScaledVector(UP, h).addScaledVector(d, h * 0.25);
-      leaves.push({ spine: [root, V(0, h * 0.5, 0).addScaledVector(d, h * 0.05), fork], fold: [root, V(0, h * 0.5, 0).addScaledVector(d, h * 0.05), fork], face: d.clone().negate(), width: () => 0, from: 2, petiole: 0.016, i: 50 + i, prey: false, old: false });
+      leaves.push({ spine: [root, V(0, h * 0.5, 0).addScaledVector(d, h * 0.05), fork], fold: [root, V(0, h * 0.5, 0).addScaledVector(d, h * 0.05), fork], face: d.clone().negate(), width: () => 0, from: 2, petiole: 0.016, i: 50 + i, prey: false, old: false, drops: new Map() });
       for (let k = 0; k < 4; k++) add(i * 4 + k, fork, a + (k - 1.5) * 0.75, h * s.range('arm', 0.55, 0.85, i * 4 + k), 0.75 - 0.35 * Math.abs(k - 1.5), 'strap', 0.05 * s.s('coil', i * 4 + k), 1.1);
     }
   }
@@ -98,6 +98,7 @@ export const sundew: Builder = (s) => {
     blade(w, spine, face, (t) => l.width(t), { columns: 12, rows: 34, cup: () => 0.28 + 0.75 * pose, dye: (ink, u, v) => { const e = Math.abs(u * 2 - 1); green(ink, v); ink.colour.lerp(stalk, 0.55 * ease(0.5, 1, e) * ease(l.from - 0.08, l.from + 0.22, v)); ink.thick = 0.014 - 0.006 * e; void v; } });
     const pad = woven(w), sheet = w.nets.length - 3;
     // The glands.
+    if (!pose) l.drops.clear();
     const T = new Vector3(), at = new Vector3(), N = new Vector3(), S = new Vector3();
     const frame = (t: number) => { along(spine, Math.min(1, t + 0.02), T).sub(along(spine, Math.max(0, t - 0.02), at)).normalize(); along(spine, t, at); N.copy(face).addScaledVector(T, -face.dot(T)).normalize(); S.crossVectors(T, N); };
     let area = 0;
@@ -120,11 +121,18 @@ export const sundew: Builder = (s) => {
       w.set({ colour: old ? tone : stalk, layer: 'wax', grain: 0, gloss: 0.45, fuzz: 0, thick: 0.005, worn: 0, glow: 0, phase: l.i * 1.1 + 0.8 * s.u('gp', id), breath: 0.14, shy: 1.2 });
       w.hair(root, dir, len, 0.0042, bend, 4);
       born(w, pad, { wide: 2.4, reach: Math.min(0.016, len * 0.4), blush: 2.2 });
-      const tip = root.clone().addScaledVector(dir, len).add(bend), r = (rim ? s.range('gr', 0.0115, 0.0185, id) : s.range('gr', 0.007, 0.012, id)) * (old ? 0.42 : 1.35);
-      if (old) { w.set({ colour: gland.clone().multiplyScalar(0.3), gloss: 0.6 }); w.ball(tip, r, { detail: 5 }); continue; }
-      // The drop: a red gland seen through clear glue.
-      w.set({ colour: drop, glow: 10, gloss: 1, thick: r });
-      w.ball(tip, r, { detail: 5, axis: dir, long: 1.12, dye: (ink, _u, v) => { ink.colour.lerp(gland, 0.6 * ease(0.45, 0.1, v)); } });
+      const tip = root.clone().addScaledVector(dir, len).add(bend), full = (rim ? s.range('gr', 0.0115, 0.0185, id) : s.range('gr', 0.007, 0.012, id)) * (old ? 0.42 : rim ? 0.84 : 0.97);
+      if (old) { w.set({ colour: gland.clone().multiplyScalar(0.3), gloss: 0.6 }); w.ball(tip, full, { detail: 5 }); continue; }
+      // One drop stands on each hair and leaves room for those already there: larger, they ran together into bunches. The size
+      // is found with the leaf open, which is drawn first, and kept as it folds.
+      let r = l.drops.get(id)?.r ?? full;
+      if (!pose) {
+        for (const d of l.drops.values()) r = Math.min(r, Math.max(full * 0.5, d.at.distanceTo(tip) - d.r));
+        l.drops.set(id, { at: tip, r });
+      }
+      // A red gland seen through clear glue, which is filled by the colour of its leaf.
+      w.set({ colour: drop.clone().lerp(leaf, rim ? 0.8 : 0.92), glow: 10, gloss: 1, thick: r });
+      w.ball(tip, r, { detail: 7, axis: dir, long: 1.12, dye: (ink, _u, v) => { ink.colour.lerp(gland, 0.6 * ease(0.45, 0.1, v)); } });
     }
     if (l.prey) { frame(lerp(l.from, 1, 0.55)); gnat(w, at.clone(), N.clone(), T.clone().applyAxisAngle(N, s.u('gnat', l.i) * 6), 0.055); }
   }

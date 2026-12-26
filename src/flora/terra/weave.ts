@@ -388,7 +388,7 @@ export class Weave {
         x.copy(n0).multiplyScalar(r).addScaledVector(e, (low - 1) * r * Math.cos(b));
         if (lying) { n0.addScaledVector(e, (1 / low - 1) * Math.cos(b)).normalize(); n1.copy(n0); }
         vertex(from, a.copy(c0).add(x), b1.copy(c1).add(x), (d, o) => {
-          for (let c = 16; c < 19; c++) d[o + c] = lying ? d[o + c] * 0.9 + 0.025 : 1;
+          for (let c = 16; c < 19; c++) d[o + c] = lying ? d[o + c] * 0.9 + 0.025 : 0.12 + 0.88 * d[o + c];
           d[o + 15] = 0; d[o + 19] = r; d[o + 20] = 1; d[o + 21] = lying ? 11 : 10; d[o + 22] = 0; d[o + 23] = 0; d[o + 28] = 0;
         });
         if (i && j) { const k = first + j * (around + 1) + i; this.index.push(k - around - 2, k - 1, k, k - around - 2, k, k - around - 1); }
