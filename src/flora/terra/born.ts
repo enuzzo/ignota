@@ -174,7 +174,12 @@ export function born(w: Weave, body: Body, o: Foot = {}) {
     gap = over(lines[0].at);
     for (let j = 0, low = gap; low < 0 && j < rows >> 1; j++) {
       const high = over(lines[j + 1].at);
-      if (high >= 0) { from = far[j] + (far[j + 1] - far[j]) * (low / (low - high)); gap = 0; break; }
+      if (high >= 0) {
+        // A leaf has no heart: a hair that leaves its margin sideways and a little under it still starts at the margin.
+        const come = far[j] + (far[j + 1] - far[j]) * (low / (low - high));
+        if (shut || come < own * 3) from = come;
+        gap = 0; break;
+      }
       low = high;
     }
   }
@@ -224,6 +229,14 @@ export function born(w: Weave, body: Body, o: Foot = {}) {
         if (j === 0) lies[i].copy(m);
       }
       p.toArray(d, c);
+    }
+  }
+  // At the very tip of a blade its normals swirl, and a foot laid by them would slide off into the air: it is called back.
+  if (!o.ring) {
+    const slid = row(d, start, columns, 0).at.sub(at0), most = Math.abs(gap) + from + own * 0.8 + sink, far2 = slid.length();
+    if (far2 > most) for (let j = 0; j < last; j++) {
+      const k = (1 - Math.min(1, stand[j] / reach)) ** 2 * (1 - most / far2);
+      for (let i = 0; i < W; i++) { const c = (start + j * W + i) * STRIDE; p.fromArray(d, c).addScaledVector(slid, -k).toArray(d, c); }
     }
   }
   // Normals of the new shape, and on the skin the skin's own.

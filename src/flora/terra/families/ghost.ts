@@ -3,7 +3,7 @@ import { Vector3 } from 'three/webgpu';
 import { oklch } from '../../../creature/palette';
 import { along } from '../../shapes';
 import { blade, clamp01, ease, lerp, TAU, trumpet, V, wob } from '../props';
-import { born, woven, type Body } from '../born';
+import { born, spot, woven, type Body } from '../born';
 import type { Builder } from '../specimen';
 import { UP, type Weave } from '../weave';
 import type { Slices } from '../../../slices';
@@ -122,11 +122,13 @@ export const ghost: Builder = (s) => {
       born(w, axis, { wide: 1.15, reach: l * 0.18, blush: 1.4 });
       // Hooded flowers push out between the scales.
       if (!q.old && t > 0.3 && t < 0.92 && k % 3 === 0) {
-        const f = p.clone().addScaledVector(o, R * 0.22).addScaledVector(up, l * 0.5), out = o.clone().addScaledVector(up, 0.35).normalize();
+        const f = p.clone().addScaledVector(o, R * 0.22).addScaledVector(up, l * 0.5), out = o.clone().addScaledVector(up, 0.35).normalize(), heel = q.root.clone().addScaledVector(up, H * t + l * 0.2).addScaledVector(o, prof(t) * 0.7);
         w.set({ colour: heart, layer: 'wax', thick: 0.007, gloss: 0.55 });
         const m = s.range('tubeL', 0.8, 1.2, q.i * 200 + k), c = s.range('tubeW', 0.85, 1.15, q.i * 200 + k);
-        trumpet(w, [f, f.clone().addScaledVector(out, R * 0.4 * m), f.clone().addScaledVector(out, R * 0.62 * m).addScaledVector(up, -R * 0.12 * m)], (v) => R * c * (0.09 + 0.04 * Math.sin(Math.PI * v) + 0.075 * v * v), { rows: 10, columns: 12, deep: 0.22, salt: k, dye: (ink, _u, v, inside) => { ink.colour.lerp(blush, 0.6 * v); if (inside) ink.colour.multiplyScalar(0.7); } });
-        w.hair(f.clone().addScaledVector(out, R * 0.5), out, R * 0.5, 0.0035, up.clone().multiplyScalar(-R * 0.12));
+        trumpet(w, [heel, f, f.clone().addScaledVector(out, R * 0.4 * m), f.clone().addScaledVector(out, R * 0.62 * m).addScaledVector(up, -R * 0.12 * m)], (v) => R * c * (0.09 + 0.04 * Math.sin(Math.PI * clamp01(v * 1.4 - 0.4)) + 0.075 * v * v), { rows: 10, columns: 12, deep: 0.22, salt: k, dye: (ink, _u, v, inside) => { ink.colour.lerp(blush, 0.6 * v); if (inside) ink.colour.multiplyScalar(0.7); } });
+        const throat = spot(w, 0.5, 0.99);
+        born(w, axis, { wide: 1.3, reach: l * 0.16, blush: 1.4 });
+        w.set({ ...throat.moves }); w.hair(throat.at, out, R * 0.55, 0.0035, up.clone().multiplyScalar(-R * 0.12));
       }
     }
   }
@@ -151,10 +153,13 @@ export const ghost: Builder = (s) => {
       born(w, stem, { wide: 1.5, reach: l * 0.2 });
       // The lobes go on from the lip in its own colour: a foot of theirs would be too small to see and there are a thousand of them.
       const mouth = wax.clone().lerp(blush, 0.7);
+      const lip = bud || q.old ? [] : Array.from({ length: 24 }, (_, a) => spot(w, a / 24, 0.68).at);
       if (!bud && !q.old) for (let e = 0; e < 5; e++) {
         const m = e / 5 * TAU, x = V(o.z, 0, -o.x).normalize(), y = new Vector3().crossVectors(o, x), r = x.multiplyScalar(Math.cos(m)).addScaledVector(y, Math.sin(m));
         w.set({ colour: e === 0 ? heart : blush });
-        blade(w, [tip.clone().addScaledVector(r, l * 0.19), tip.clone().addScaledVector(r, l * 0.32).addScaledVector(o, l * 0.12), tip.clone().addScaledVector(r, l * (0.3 + 0.22 * gape * (1 - pose))).addScaledVector(o, l * 0.24)], o, (v) => l * 0.12 * s.range('lobeW', 0.85, 1.2, e + id * 5) * Math.sqrt(clamp01((1 - v) * 1.8)), { columns: 4, rows: 6, cup: () => 0.3, dye: (ink, _u, v) => { ink.colour.lerp(mouth, 0.92 * ease(0.5, 0, v)); } });
+        // From inside the wall of the tube just under its lip, wherever the lip waves to; narrow there, for the wall is round.
+        const hold = lip.reduce((a, b) => (b.clone().sub(tip).normalize().dot(r) > a.clone().sub(tip).normalize().dot(r) ? b : a)).clone().addScaledVector(r, -l * 0.025);
+        blade(w, [hold, tip.clone().addScaledVector(r, l * 0.32).addScaledVector(o, l * 0.12), tip.clone().addScaledVector(r, l * (0.3 + 0.22 * gape * (1 - pose))).addScaledVector(o, l * 0.24)], o, (v) => l * 0.12 * s.range('lobeW', 0.85, 1.2, e + id * 5) * lerp(0.6, 1, ease(0, 0.4, v)) * Math.sqrt(clamp01((1 - v) * 1.8)), { columns: 4, rows: 6, cup: () => 0.3, dye: (ink, _u, v) => { ink.colour.lerp(mouth, 0.92 * ease(0.5, 0, v)); } });
       }
       w.set({ colour: q.old ? age : blush }); scale(w, p, o, UP.clone().multiplyScalar(-1), l * 0.6, l * 0.12, 0.2); born(w, stem, { wide: 1.3, reach: l * 0.12, blush: 1.8 });
     }
@@ -192,12 +197,12 @@ export const ghost: Builder = (s) => {
         w.tube(pts, (t) => 0.0098 * (1.05 - 0.6 * ease(0.85, 1, t)), { rows: n * 2 + 14, radial: 7, dye: (ink, _u, v) => { ink.colour.lerp(blush, 0.5 + 0.5 * Math.sin(v * 30)); ink.sway = 0.02 * lerp(from, to, v) ** 2 + 0.05 * ease(0.9, 1, v); } });
         for (let i = 0, m = s.int('knots', 2, 5, k + h * 5); i < m; i++) {
           if (w.due()) yield;
-          const at = pts[Math.round(n * (0.15 + 0.75 * s.u('knot', i + k * 9 + h * 40)))], out = at.clone().sub(along(host, lerp(from, to, 0.5), new Vector3())).setY(0).normalize(), R = s.range('knotR', 0.05, 0.1, i + k * 9);
+          const here = Math.round(n * (0.15 + 0.75 * s.u('knot', i + k * 9 + h * 40))), at = pts[here], out = at.clone().sub(along(host, lerp(from, to, 0.5), new Vector3())).setY(0).normalize(), R = s.range('knotR', 0.05, 0.1, i + k * 9);
           for (let e = 0; e < 16; e++) {
             const g = e * 2.4, y = 1 - (e + 0.5) / 9, q = Math.sqrt(Math.max(0, 1 - y * y)), dd = V(Math.cos(g) * q, y, Math.sin(g) * q).addScaledVector(out, 0.7).normalize(), r = R * 0.27 * s.range('beadR', 0.72, 1.2, e + i * 20), p = at.clone().addScaledVector(dd, R * 0.72);
-            w.set({ colour: s.pick('bead', [wax, heart, heart.clone().lerp(wax, 0.5)], e + i * 20), layer: 'wax', gloss: 0.55, thick: 0.01, sway: 0.012 });
+            w.set({ colour: s.pick('bead', [wax, heart, heart.clone().lerp(wax, 0.5)], e + i * 20), layer: 'wax', gloss: 0.55, thick: 0.01, sway: 0.02 * lerp(from, to, here / n) ** 2 });
             // A bell no wider than its share of the knot, five pointed lobes turned out, the throat deep in colour.
-            w.turn(p, dd, [[r * 0.26, -r * 1.7], [r * 0.7, -r * 0.7], [r * 0.72, r * 0.1], [r * 0.6, r * 0.45], [r * 1.12, r * (0.85 - 0.15 * pose)], [r * 0.5, r * 0.4], [0.001, -r * 0.1]], { rows: 9, radial: 10, spin: e * 1.3, lump: (u, v) => 0.34 * ease(0.5, 0.68, v) * ease(0.95, 0.75, v) * Math.cos(u * TAU * 5), dye: (ink, _u, v) => { ink.colour.lerp(blush, 0.75 * ease(0.74, 0.95, v)); } });
+            w.turn(p, dd, [[r * 0.16, -R * 0.72], [r * 0.7, -r * 0.7], [r * 0.72, r * 0.1], [r * 0.6, r * 0.45], [r * 1.12, r * (0.85 - 0.15 * pose)], [r * 0.5, r * 0.4], [0.001, -r * 0.1]], { rows: 9, radial: 10, spin: e * 1.3, lump: (u, v) => 0.34 * ease(0.5, 0.68, v) * ease(0.95, 0.75, v) * Math.cos(u * TAU * 5), dye: (ink, _u, v) => { ink.colour.lerp(blush, 0.75 * ease(0.74, 0.95, v)); } });
           }
         }
       }
@@ -205,27 +210,47 @@ export const ghost: Builder = (s) => {
   }
 
   function* star(w: Weave, pose: number): Slices<void> {
-    const R = 0.62 * lerp(0.85, 1.2, P.size), n = many, H = 0.12, at = V(0, H, 0), warts = s.range('warts', 0.3, 1), curl = s.range('curl', -0.2, 0.45);
+    const R = 0.62 * lerp(0.85, 1.2, P.size), n = many, H = 0.12, warts = s.range('warts', 0.3, 1), curl = s.range('curl', -0.2, 0.45);
     live(w, 0, 0);
-    // Lobes, thick and warted, over a bowl with a lid.
+    // The cup first: a flank the lobes leave from, a domed roof with one round door, a dark room, and in it the disc with its spikes.
+    const r = R * 0.42, mouth = s.range('mouth', 0.4, 0.62) * (1 - 0.22 * pose), top = H + r * 0.56, lid = wax.clone().lerp(blush, 0.75), dark = heart.clone().lerp(age, 0.55).multiplyScalar(0.5);
+    w.set({ colour: lid, layer: 'skin', repeat: 0.34, grain: 0.7, thick: 0.03, gloss: 0.5, fuzz: 0.15 });
+    w.turn(V(0, -0.03, 0), UP, [[r * 0.9, 0], [r * 1.08, H * 0.9], [r * 1.02, H + r * 0.2], [r * 0.84, H + r * 0.44], [r * (0.42 + mouth * 0.5), top], [r * mouth * 1.02, top + r * 0.02], [r * mouth, top - r * 0.05], [r * mouth * 1.2, top - r * 0.14], [r * 0.88, H + r * 0.1], [r * 0.7, H * 0.45], [r * 0.36, H * 0.6], [r * 0.36, H + r * 0.02], [r * 0.5, H + r * 0.13], [r * 0.4, H + r * 0.18], [0.001, H + r * 0.15]], { rows: 72, radial: 56, lump: (u, v) => 0.022 * wob(Math.cos(u * TAU) * 3, Math.sin(u * TAU) * 3 + v * 2, 3) + 0.012 * wob(u * TAU * 4, v * 26, 5), dye: (ink, u, v) => {
+      // Pale blisters on the roof, windows in rings on the wall inside.
+      const roof = ease(0.2, 0.28, v) * ease(0.42, 0.36, v), room = ease(0.41, 0.47, v), wall = room * ease(0.62, 0.56, v), m = ease(0.1, 0.5, wob(u * TAU * 3, v * 60, 2) + 0.35 * Math.sin(u * TAU * 13 + 3 * Math.sin(v * 50)));
+      ink.colour.lerp(heart, 0.6 * m * roof * warts).lerp(blush, 0.6 * ease(0.33, 0.4, v)).lerp(dark, room * 0.92).lerp(wax, 0.4 * wall * ease(0.3, 0.8, Math.sin(u * TAU * 17) * Math.sin(v * 90)));
+      ink.colour.lerp(heart, 0.7 * ease(0.8, 0.88, v)); ink.gloss = 0.5 + 0.2 * room; ink.glow = 0.05 * (1 - room); } });
+    const cup = woven(w), floor = w.nets.length - 3;
+    for (let k = 0; k < 34; k++) {
+      const a = k * 2.4, g = spot(w, ((a / TAU) % 1 + 1) % 1, 1 - 0.1 * Math.sqrt((k + 0.5) / 34), floor), lean = V(Math.cos(a), 0, Math.sin(a)).multiplyScalar(r * 0.05 * Math.sqrt(k / 34)), l = r * s.range('sh', 0.3, 0.48, k) * 0.75;
+      w.set({ colour: heart, layer: 'wax', gloss: 0.6, thick: 0.012, ...g.moves });
+      w.tube([g.at.clone().addScaledVector(UP, -0.004), g.at.clone().addScaledVector(UP, l * 0.5).addScaledVector(lean, 0.5), g.at.clone().addScaledVector(UP, l).add(lean).add(V(0.02 * s.s('sp', k), 0, 0))], (t) => 0.0125 * (1.1 - 0.75 * t) * Math.sqrt(clamp01((1.02 - t) * 6)), { rows: 6, radial: 6 });
+    }
+    // The lobes: flesh as thick as a finger, blunt at the margin, blistered above, one edge over the next lobe and one under the last.
     for (let k = 0; k < n; k++) {
       if (w.due()) yield;
       w.tally++;
-      const a = k / n * TAU + 0.3, d = V(Math.cos(a), 0, Math.sin(a)), up = lerp(curl, curl + 0.8, pose), rot = s.chance('rot', 0.25, k), l = R * s.range('lobe', 0.85, 1.05, k);
-      w.set({ colour: wax.clone().lerp(blush, 0.55), layer: 'skin', repeat: 0.34, grain: 0.8, gloss: 0.4, fuzz: 0.25, thick: 0.05, phase: k * 0.4, worn: rot ? 0.42 : 0, breath: 0.3 });
-      const base = at.clone().addScaledVector(d, R * 0.34);
-      const spine = [base, base.clone().addScaledVector(d, l * 0.35).addScaledVector(UP, l * (0.1 + 0.2 * up)), base.clone().addScaledVector(d, l * (0.7 - 0.1 * up)).addScaledVector(UP, l * (0.06 + 0.45 * up)), base.clone().addScaledVector(d, l * (0.9 - 0.3 * up)).addScaledVector(UP, l * (-0.08 + 0.75 * up))];
-      const wide = l * 1.75 * Math.sin(Math.PI / n), spots = Array.from({ length: 22 }, (_, i) => [s.u('wx', i + k * 30), s.u('wy', i + k * 30), s.range('wr', 0.03, 0.085, i + k * 30)]);
-      const wart = (u: number, v: number) => { let m = 0; for (const q of spots) m = Math.max(m, ease(q[2], q[2] * 0.55, Math.hypot(u - q[0], v - q[1]))); return m; };
-      blade(w, spine, UP, (t) => wide * 0.62 * Math.sin(Math.PI * clamp01(0.2 + 0.76 * t)) ** 0.6, { columns: 26, rows: 30, cup: () => 0.16, ruffle: 0.12, waves: 4, salt: k, twist: () => 0.05 * s.s('tw', k), dye: (ink, u, v) => { const m = wart(u, v) * warts; ink.colour.lerp(heart, m * 0.85).lerp(age, 0.5 * ease(0.9, 1, Math.abs(u * 2 - 1)) + (rot ? 0.4 * ease(0.6, 1, v) : 0)); ink.gloss = 0.4 + 0.2 * m; } });
-      w.set({ colour: blush, worn: 0 });
-      blade(w, spine.map((p) => p.clone().addScaledVector(UP, -0.024)), UP, (t) => wide * 0.6 * Math.sin(Math.PI * clamp01(0.2 + 0.76 * t)) ** 0.6, { columns: 14, rows: 16, cup: () => 0.16, ruffle: 0.12, waves: 4, salt: k });
+      const a = k / n * TAU + 0.3, d = V(Math.cos(a), 0, Math.sin(a)), up = lerp(curl, curl + 0.8, pose), rot = s.chance('rot', 0.25, k), l = R * s.range('lobe', 0.85, 1.05, k), side = V(-d.z, 0, d.x);
+      w.set({ colour: wax.clone().lerp(blush, 0.55), layer: 'skin', repeat: 0.34, grain: 0.8, gloss: 0.45, fuzz: 0.2, thick: 0.05, phase: k * 0.4, worn: 0, breath: 0.3 });
+      const base = V(0, H + r * 0.02, 0).addScaledVector(d, r * 0.92), limp = rot ? 0.1 : 0;
+      const spine = [base, base.clone().addScaledVector(d, l * 0.3).addScaledVector(UP, l * (0.1 + 0.16 * up)), base.clone().addScaledVector(d, l * (0.66 - 0.1 * up)).addScaledVector(UP, l * (0.09 + 0.42 * up - limp * 0.4)), base.clone().addScaledVector(d, l * (0.97 - 0.32 * up)).addScaledVector(UP, l * (-0.07 + 0.74 * up - limp))];
+      const wide = l * Math.min(0.6, 1.1 * Math.sin(Math.PI / n)), flesh = R * 0.04, spots = Array.from({ length: 22 }, (_, i) => [s.u('wx', i + k * 30), s.u('wy', i + k * 30), s.range('wr', 0.03, 0.085, i + k * 30) * 1.15 + 0.02]);
+      const wart = (x: number, v: number) => { let m = 0; const dx = 0.02 * wob(x * 9, v * 11, k), dv = 0.02 * wob(v * 10, x * 8, k + 4); for (const q of spots) m = Math.max(m, ease(q[2], q[2] * 0.45, Math.hypot((x - q[0]) * 1.1 + dx, v - q[1] + dv))); return m; };
+      const rows = 56, line = Array.from({ length: rows + 1 }, (_, j) => { const f = j / rows, v = f < 0.7 ? f * 0.8 / 0.7 : 0.8 + 0.2 * Math.sin((f - 0.7) / 0.3 * Math.PI / 2), p = along(spine, v, new Vector3()), way = along(spine, Math.min(1, v + 0.02), new Vector3()).sub(along(spine, Math.max(0, v - 0.02), new Vector3())).normalize(); return { v, p, face: new Vector3().crossVectors(way, side).normalize().multiplyScalar(-1) }; });
+      for (const q of line) if (q.face.y < 0) q.face.negate();
+      // Round as a spoon: a broad neck, widest past the middle, closed in a half circle.
+      const half = (v: number) => wide * (v < 0.44 ? lerp(0.7, 1, ease(-0.1, 0.44, v)) : Math.sqrt(Math.max(0, 1 - ((v - 0.44) / 0.56) ** 2)));
+      const thick = (x: number, v: number) => flesh * lerp(1.5, 0.8, ease(0, 0.6, v)) * Math.sqrt(Math.max(0, 1 - Math.abs(x) ** 5)) * Math.sqrt(clamp01((1 - v) * 9));
+      w.grid(50, rows, [4 * wide, l], (u, f, out) => {
+        const g = line[Math.round(f * rows)], v = g.v, x = Math.cos(u * TAU), above = Math.sin(u * TAU) > 0, m = above ? wart(0.5 + x / 2, v) * (1 - x ** 6) : 0, far = ease(0.15, 0.6, v);
+        const edge = 1 + 0.05 * far * Math.sin(v * 6 + (x > 0 ? 3 : 0) + k * 1.7), roll = (0.12 * (1 - far) - 0.2 * far) * x * x + 0.07 * far * x * Math.sin(v * 5 + k * 2.1) + 0.05 * wob(x * 2, v * 4, k + 2), lap = 0.075 * x * ease(0.75, 0.2, v) * ease(0, 0.15, v);
+        out.copy(g.p).addScaledVector(side, x * half(v) * edge).addScaledVector(g.face, (roll + lap) * half(v) + (above ? 1 : -1) * thick(x, v) + m * flesh * 0.75 * warts);
+      }, true, (ink, u, f) => {
+        const v = line[Math.round(f * rows)].v, x = Math.cos(u * TAU), above = Math.sin(u * TAU) > -0.05, m = above ? wart(0.5 + x / 2, v) * warts : 0, rim = Math.max(ease(0.86, 1, Math.abs(x)), ease(0.93, 1, v));
+        ink.colour.lerp(blush, above ? 0.35 * ease(0.5, 0, v) : 0.7).lerp(heart, m * 0.85).lerp(age, 0.4 * rim + (rot ? 0.65 * ease(0.5, 1, v + 0.12 * wob(x * 4, v * 6, k)) : 0)); ink.gloss = 0.42 + 0.2 * m;
+      });
+      born(w, cup, { wide: 1.04, reach: r * 0.34, blush: 1.8 });
     }
-    const r = R * 0.4, mouth = s.range('mouth', 0.4, 0.62) * (1 - 0.22 * pose);
-    w.set({ colour: blush, layer: 'skin', repeat: 0.3, thick: 0.03, gloss: 0.55, phase: 0 });
-    w.turn(V(0, -0.02, 0), UP, [[r * 0.8, 0], [r * 1.12, H * 1.2], [r * 1.02, H + r * 0.42], [r * mouth * 1.1, H + r * 0.62], [r * mouth, H + r * 0.55], [r * mouth * 1.12, H + r * 0.3], [r * 0.8, H * 0.7], [0.001, H * 0.5]], { rows: 56, radial: 60, lump: (u, v) => 0.012 * wob(u * 30, v * 12, 3), dye: (ink, u, v) => {
-      const m = ease(0.35, 0.6, Math.sin(u * TAU * 11 + Math.sin(v * 40)) * Math.sin(v * 46)); ink.colour.lerp(heart, 0.75 * m * ease(0.1, 0.25, v) * ease(0.6, 0.45, v)); if (v > 0.55) { ink.colour.lerp(age, 0.7 * ease(0.55, 0.75, v)); ink.glow = 0.0; } } });
-    for (let k = 0; k < 34; k++) { const q = r * 0.62 * Math.sqrt((k + 0.5) / 34), a = k * 2.4, p = V(Math.cos(a) * q, H * 0.6, Math.sin(a) * q); w.set({ colour: heart, layer: 'wax', gloss: 0.6, thick: 0.012 }); w.tube([p, p.clone().add(V(0, r * 0.2, 0)), p.clone().add(V(0.02 * s.s('sp', k), r * s.range('sh', 0.3, 0.48, k), 0))], (t) => 0.013 * (1.15 - t), { rows: 6, radial: 6 }); }
     // The vine it lives on, and buds like cabbages.
     w.framed = false;
     w.set({ colour: oklch(0.45, 0.05, 55), layer: 'bark', repeat: 0.35, grain: 1, gloss: 0.2, glow: 0, thick: 0.1, breath: 0, shy: 0 });
