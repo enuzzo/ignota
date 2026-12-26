@@ -119,7 +119,11 @@ try {
     await Promise.all(Array.from({ length: Math.min(4, jobs.length) }, async () => {
       const page = await open({ width: 800, height: 608 }, '?tier=high#' + jobs[0].seed);
       for (let job; (job = jobs.shift()); ) {
-        await page.evaluate((seed) => (location.hash = '#' + seed), job.seed);
+        // `show` ends when the specimen is on the screen. A plant takes a while to build, and the one before it stays until then.
+        await page.evaluate(async (seed) => {
+          const { fromSeed } = await import(/* @vite-ignore */ '/src/genome/genome.ts');
+          await window.__ignota.show(fromSeed(seed));
+        }, job.seed);
         await page.waitForTimeout(400);
         await page.evaluate((z) => window.__ignota.zoomTo(z), CLOSER[job.id] ?? 1);
         await page.waitForTimeout(2200);
