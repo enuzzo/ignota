@@ -155,7 +155,7 @@ function arms({ P, U, parts }: Make): Made {
     // A bead of glass from lid to lid closes the end of the arm, and the last spine stands on it.
     ends.push({ from: place(1, 0, -flat * 1.2), to: place(1, 0, flat * 1.2), r: 0.075 }); spines.push({ from: place(1, 0, 0), to: place(1.3 + 0.2 * P.fringe, 0, 0), r: 0.029 });
   }
-  parts.push(lattice([...hoops, ...bars], 0.5, 5, 4), thicket(ends, { rows: 10, sides: 14, tip: 0, spread: (q) => 0.5 - 0.5 * Math.cos(Math.PI * q), r: (q) => 1.12 * Math.sqrt(Math.max(0, 1 - (2 * q - 1) ** 2)), paint: (q, _a, _k, p) => { glass(p, 0.4); p.mark = 0.2 * Math.sin(Math.PI * q); } }), needles(spines, 6)); cell(parts, 0.13);
+  parts.push(lattice([...hoops, ...bars], 0.5, 5, 4), thicket(ends, { rows: 10, sides: 14, tip: 0, spread: (q) => 0.5 - 0.5 * Math.cos(Math.PI * q), r: (q) => 1.12 * Math.sqrt(Math.max(0, 1 - (2 * q - 1) ** 2)), paint: (q, _a, _k, p) => { glass(p, 0.4); p.mark = 0.2 * Math.sin(Math.PI * q); } }), needles(spines, 6, 0, 0.35)); cell(parts, 0.13);
   // The web between the arms.
   parts.push(turned({ base: V(0, 0, 0), axis: pt(0, 1, 0), dorsal: pt(1, 0, 0), rows: 36, sides: 96, thick: 0.1, ring: (u, a, q) => { const t = u < 0.5 ? u * 2 : 2 - 2 * u, k = lerp(0.62, 0.94, ease(-0.7, 1, Math.cos(n * a + bend * t * 3))); q[0] = L * k * t; q[1] = (u < 0.5 ? -1 : 1) * 0.05 * (1 - t * t) + 0.02 * Math.sin(5 * a) * t; }, paint: (u, a, _s, p) => { const t = u < 0.5 ? u * 2 : 2 - 2 * u; p.thin = 0.95; p.pale = 0.4 * ease(0.9, 1, t) + 0.3 * ease(0.9, 1, Math.cos(60 * a)) * t; p.tip = 0.3 * (1 - t); } }));
   return { soft: 'jelly', hard: 'nacre', scale: 0.4, hardScale: 0.3, print: 0, stain: 0.08, relief: 0.4, nacre: 0.4, clear: 1.2, rate: 0.7 };
