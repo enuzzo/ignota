@@ -212,9 +212,10 @@ export const succulent: Builder = (s) => {
         }
         for (let i = 0; i < n; i++) {
           w.tally++;
+          // The youngest leaves of a fan are born under the top of the stem, not over it.
           const inner = i / n, a = fan ? (i % 2) * Math.PI + 0.1 * s.s('la', i) + Math.floor(i / 2) % ranks * 0.12 : habit === 'rosette' ? i * 2.39996 : i * Math.PI + Math.floor(i / 2) * (Math.PI / 2) + 0.12 * s.s('la', i);
           const d = V(Math.cos(a), 0, Math.sin(a)), up = lerp(0.2, 1.25, inner ** 1.1) + (habit === 'rosette' ? shut * (1 - inner) : 0) + (fan ? 0.16 * (1 - inner) : 0) + 0.22 * pose, len = R * lerp(1, 0.5, inner) * (star ? 1.45 : fan ? 0.8 : 1);
-          const root = fan ? V(0.0042 * (n - i) * Math.cos(a), 0.004 * i, 0.15 * ((Math.floor(i / 2) % ranks) - (ranks - 1) / 2)) : V(0, 0.015 * i, 0), axis = d.clone().multiplyScalar(Math.cos(up)).addScaledVector(UP, Math.sin(up)), nrm = UP.clone().multiplyScalar(Math.cos(up)).addScaledVector(d, -Math.sin(up)), side = new Vector3().crossVectors(axis, nrm);
+          const root = fan ? V(0.0042 * (n - i) * Math.cos(a), Math.min(0.004 * i, 0.054), 0.15 * ((Math.floor(i / 2) % ranks) - (ranks - 1) / 2)) : V(0, 0.015 * i, 0), axis = d.clone().multiplyScalar(Math.cos(up)).addScaledVector(UP, Math.sin(up)), nrm = UP.clone().multiplyScalar(Math.cos(up)).addScaledVector(d, -Math.sin(up)), side = new Vector3().crossVectors(axis, nrm);
           const wide = len * (habit === 'jaws' ? 0.34 : tongue), deep = len * (habit === 'jaws' ? 0.3 : 0.22);
           body(w, i * 0.7, wide);
           const prof = (v: number) => fan ? (0.8 + 0.3 * v) * lerp(0.6, 1, ease(0.02, 0.5, v)) * (v > FAN ? Math.max(0, 1 - ((v - FAN) / (1 - FAN)) ** 2) ** (1 / 2.6) : 1) : habit === 'rosette' ? Math.sin(Math.PI * clamp01(0.2 + 0.62 * v)) ** 0.6 * Math.max(0, 1 - v ** 4.4) ** 0.74 : clamp01((1 - v) * 1.7) ** 0.62 * (0.75 + 0.3 * v);
