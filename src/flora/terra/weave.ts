@@ -15,6 +15,8 @@ import { SLICE } from '../../slices';
 /** Photographed tissues, in the order of their layers (tissue.ts). */
 export const LAYERS = ['vein', 'velvet', 'skin', 'bark', 'paper', 'thallus', 'stone', 'wax', 'shell'] as const;
 export type Layer = (typeof LAYERS)[number];
+/** A gloss above one: a wall of clear mineral. The one towards the lens is left out, those behind are seen through it. */
+export const CLEAR = 2;
 
 /** Floats per vertex: two positions, two normals, and five groups of four. */
 export const STRIDE = 32;

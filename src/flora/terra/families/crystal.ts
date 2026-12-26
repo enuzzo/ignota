@@ -4,7 +4,7 @@ import { oklch } from '../../../creature/palette';
 import { along } from '../../shapes';
 import { blade, clamp01, ease, lerp, stone, TAU, V, wob } from '../props';
 import type { Builder } from '../specimen';
-import { type Dye, UP, type Weave } from '../weave';
+import { CLEAR, type Dye, UP, type Weave } from '../weave';
 import type { Slices } from '../../../slices';
 
 /**
@@ -120,85 +120,110 @@ export const crystal: Builder = (s) => {
           }
         }
       } else if (habit === 'salt') {
-        // Halite: cubes grown into one another on a crust of their own, each of its own size, proportions and turn, the way
-        // salt sets round a wet stalk. What is alive sits in the deepest pits and in the feet of the oldest ones.
-        const still = (i: number) => { set(w, i); w.set({ phase: 0.4, sway: 0, breath: 0.12, thick: 0.03 }); };
-        still(0);
-        const hem = (u: number) => 0.34 * wob(Math.cos(u * TAU) * 1.7, Math.sin(u * TAU) * 1.7, 3) + 0.12 * wob(Math.cos(u * TAU) * 6, Math.sin(u * TAU) * 6, 5);
-        w.set({ colour: glass.clone().lerp(core, 0.35).multiplyScalar(0.8), layer: 'stone', glow: 0, repeat: 0.14, grain: 0.9, gloss: 0.7 });
-        w.turn(V(0, 0, 0), UP, [[0.33, -0.05], [0.3, -0.012], [0.22, 0.022], [0.12, 0.05], [0.001, 0.055]], { rows: 14, radial: 48, lump: (u, v) => 0.3 * hem(u) * (1 - v) + 0.014 * wob(u * 23, v * 9, 7), dye: (ink, _u, v) => { ink.colour.lerp(core, 0.5 * ease(0.4, 1, v)); } });
-        interface Cube { at: Vector3; axes: [Vector3, Vector3, Vector3]; half: [number, number, number]; id: number }
-        /** Salt sets in the lattice of what it sets on: a neighbour keeps the turn of its host but for a few degrees of its own. */
-        const turned = (on: Cube['axes'], a: number, b: number, c: number, d: number): Cube['axes'] => {
-          const put = (x: number, y: number, z: number) => new Vector3().addScaledVector(on[0], x).addScaledVector(on[1], y).addScaledVector(on[2], z);
-          const X = put(1, 0.3 * a, 0.5 * b).normalize(), Y = put(0.25 * c, 1, 0.25 * d), Z = new Vector3().crossVectors(X, Y).normalize();
-          return [X, Y.crossVectors(Z, X).normalize(), Z];
-        };
-        const level: Cube['axes'] = [V(1, 0, 0), V(0, 1, 0), V(0, 0, 1)];
-        /** One face with its rounded edge: flat, or sunk in square steps that are never the same twice. */
-        const side = (q: Cube, k: number, steps: number): Vector3 => {
-          const e = k % 2 ? 1 : -1, a = k >> 1, f = q.axes[a], g = q.axes[(a + 1) % 3], h = q.axes[(a + 2) % 3], F = q.half[a], G = q.half[(a + 1) % 3], H = q.half[(a + 2) % 3], least = Math.min(F, G, H), cut = 0.055 * least, id = q.id * 6 + k;
-          // How far in from the edge and down from the face each ring lies, and which way the nest leans.
-          let inset = cut, down = 0;
-          const leanG = 0.4 * s.s('nestG', id), leanH = 0.4 * s.s('nestH', id), pose1 = 1 - 0.06 * pose;
-          const ring = (inx: number, dip: number, u: number, out: Vector3) => {
-            const l = u * 4 % 4, seg = Math.floor(l), x = l - seg, [px, py] = seg === 0 ? [-1 + 2 * x, -1] : seg === 1 ? [1, -1 + 2 * x] : seg === 2 ? [1 - 2 * x, 1] : [-1, 1 - 2 * x], slip = Math.max(0, inx - cut);
-            return out.copy(q.at).addScaledVector(f, e * (F - dip) * pose1).addScaledVector(g, (px * (G - inx) + leanG * slip) * pose1).addScaledVector(h, (py * (H - inx) + leanH * slip) * pose1);
-          };
-          w.grid(4, 1, [least, cut], (u, v, out) => { ring(cut * lerp(0.3, 1, v), cut * lerp(0.3, 0, v), u, out); }, false, (ink) => { ink.colour.lerp(edge, 0.75); ink.glow = 9.5; });
-          // Steps are narrow at the edge and lose themselves in the depth: the bottom is small, never a window.
-          const room = (least - cut) * 0.86, deep = steps ? least * s.range('pitDeep', 0.22, 0.6, id) : 0, wide = Array.from({ length: steps }, (_, m) => s.range('tread', 0.6, 1.4, id * 9 + m) * (0.7 + 0.6 * m / steps)), all = wide.reduce((x, y) => x + y, 0);
+        // Halite on a living stalk: the salt climbs it from the foot, many small crystals and few large ones, close below and
+        // thin above. The stalk leads: no crystal is wider than two and a half of it.
+        const stout = lerp(1, 1.3, P.size), pts = [V(0, -0.02, 0), V(0.1 * s.s('b1'), tall * 0.4, 0.04), V(-0.12 * s.s('b2'), tall * 0.8, 0), V(0.06, tall * 1.15, -0.05)], girth = (t: number) => 0.03 * stout * (1.25 - 0.8 * t), loose = (t: number) => 0.008 * t * t;
+        set(w, 0);
+        const still = { phase: 0.4, breath: 0.12 };
+        w.set({ colour: core, glow: 0.04, layer: 'vein', gloss: 0.5, fuzz: 0.3, grain: 0.6, ...still });
+        w.tube(pts, girth, { rows: 40, radial: 14, dye: (ink, _u, v) => { ink.sway = loose(v); ink.colour.lerp(glass, 0.25 * ease(0.5, 1, v)); } });
+
+        /**
+         * One crystal: a box of three lengths of its own with rounded edges, some corners broken off, a ledge where growth
+         * stopped for a while, and on the counted ones a hollow face that sinks in uneven steps. `y` is the way its hollow or
+         * its top looks. Returns the bottom of the hollow.
+         */
+        interface Ring { y: number; round: number; left: number; up: number; rim: number; deep: number }
+        const grow = (at: Vector3, y: Vector3, spin: number, half: [number, number, number], id: number, steps: number, root: Vector3, tiny = false): Vector3 => {
+          const Y = y.clone().normalize(), X = (Math.abs(Y.y) > 0.9 ? V(1, 0, 0) : V(0, 1, 0)).cross(Y).normalize().applyAxisAngle(Y, spin), Z = new Vector3().crossVectors(X, Y), least = Math.min(...half), pose1 = 1 - 0.06 * pose;
+          const b = s.range('worn', 0.09, 0.26, id), per = steps ? 4 : tiny ? 2 : 3, C = per * 4;
+          // How high, how far round the edge (0 the side, 1 the top), how much of the top is left, whether above the ledge, how bright, how deep in the hollow.
+          const ledge = s.range('ledge', -0.35, 0.5, id), back = steps && s.chance('terrace', 0.6, id) ? s.range('ledgeIn', 0.04, 0.16, id) : 0, sx = s.chance('ledgeX', 0.5, id) ? 1 : -1, sz = s.chance('ledgeZ', 0.5, id) ? 1 : -1;
+          const rings: Ring[] = [], put = (y1: number, round: number, left: number, up: number, rim: number, deep = 0) => rings.push({ y: y1, round, left, up, rim, deep });
+          // The small ones stand on a short root narrower than themselves.
+          if (steps) put(-1, 1, 0, 0, 0); else put(-1.35, 0, 0.36, 0, 0);
+          if (steps) { put(-1, 1, 1, 0, 0); put(-1, 0.5, 1, 0, 1); }
+          put(-1, 0, 1, 0, 0);
+          if (steps) { put(ledge, 0, 1, 0, 0); put(ledge + 0.05, 0, 1, 1, 0.6); }
+          put(1, 0, 1, 1, 0);
+          if (!tiny) put(1, 0.5, 1, 1, 1);
+          put(1, 1, 1, 1, tiny ? 0.5 : 0);
+          let left = 1, down = 0;
+          const floor = s.range('pitDeep', 0.25, 0.7, id), treads = Array.from({ length: steps }, (_, m) => s.range('tread', 0.4, 1.6, id * 9 + m)), all = treads.reduce((p, q) => p + q, 0.9);
           for (let m = 0; m < steps; m++) {
-            const tread = room * wide[m] / all, drop = deep / steps * s.range('riser', 0.5, 1.5, id * 9 + m), dark = (m + 1) / (steps + 1), from = inset, high = down;
-            w.grid(4, 1, [least, tread], (u, v, out) => { ring(from + tread * v, high, u, out); }, false, (ink) => { ink.colour.lerp(edge, 0.5 - 0.4 * dark).lerp(core, 0.6 * dark * dark); });
-            w.grid(4, 1, [least, drop], (u, v, out) => { ring(from + tread, high + drop * v, u, out); }, false, (ink) => { ink.colour.lerp(edge, 0.7 - 0.5 * dark).lerp(core, 0.6 * dark * dark); ink.glow = 9.35; });
-            inset += tread; down += drop;
+            left -= m ? 0.8 * treads[m] / all : s.range('brim', 0.1, 0.3, id); put(1 - down, 1, left, 1, 0.8, m / steps);
+            down += floor / steps * s.range('riser', 0.5, 1.5, id * 9 + m); left -= 0.05; put(1 - down, 1, left, 1, 0, (m + 1) / steps);
           }
-          const low = down, inner = inset;
-          w.grid(1, 1, [least, least], (u, v, out) => { const slip = inner - cut; out.copy(q.at).addScaledVector(f, e * (F - low) * pose1).addScaledVector(g, ((u * 2 - 1) * (G - inner) + leanG * slip) * pose1).addScaledVector(h, ((v * 2 - 1) * (H - inner) + leanH * slip) * pose1); }, false, (ink) => { ink.colour.lerp(edge, steps ? 0 : 0.3).lerp(core, steps ? 0.7 : 0.08); if (steps) ink.glow = 9.2; });
-          return q.at.clone().addScaledVector(f, e * (F - low) * pose1).addScaledVector(g, leanG * (inner - cut) * pose1).addScaledVector(h, leanH * (inner - cut) * pose1);
+          put(1 - down, 1, 0, 1, 0, steps ? 1 : 0);
+          const leanX = 0.35 * s.s('nestG', id), leanZ = 0.35 * s.s('nestH', id), skewX = 0.09 * s.s('skewX', id), skewZ = 0.09 * s.s('skewZ', id), R = rings.length - 1;
+          // Corners that broke off, and one edge that the damp has eaten: flat cuts across the box.
+          const cuts: { n: Vector3; far: number }[] = [];
+          for (let q = 0; q < 4; q++) if (s.chance('chip', 0.42, id * 8 + q)) cuts.push({ n: V(q & 1 ? 1 : -1, s.range('chipUp', 0.5, 1.4, id * 8 + q), q & 2 ? 1 : -1).normalize(), far: s.range('chipAt', 1.18, 1.52, id * 8 + q) });
+          if (s.chance('eatenEdge', 0.5, id)) { const g = s.int('eatenAt', 0, 3, id) * Math.PI / 2; cuts.push({ n: V(Math.cos(g), s.range('eatenUp', 0.7, 1.2, id), Math.sin(g)).normalize(), far: s.range('eatenFar', 1.12, 1.3, id) }); }
+          const p = new Vector3(), flat: [number, number] = [0, 0], inner = 1 - b;
+          const place = (u: number, v: number) => {
+            const i = Math.round(u * C) % C, q = rings[Math.round(v * R)], side = Math.floor(i / per), x = i - side * per, soft = Math.cos(q.round * Math.PI / 2);
+            // From corner to corner: the round of the corner (not on the smallest), the face from its first end to its last.
+            const corner = per > 2 && x === 0, out = corner ? inner + b * soft * Math.SQRT1_2 : inner + b * soft, on = corner ? out : x === (per > 2 ? 1 : 0) ? inner : x === per - 1 ? -inner : 0, turn = side * Math.PI / 2, ct = Math.round(Math.cos(turn)), st = Math.round(Math.sin(turn));
+            p.set((out * ct + on * st) * q.left, q.round === 1 && Math.abs(q.y) < 1 ? q.y : Math.abs(q.y) === 1 ? q.y * (inner + b * Math.sin(q.round * Math.PI / 2)) : q.y, (out * st - on * ct) * q.left);
+            // Every face is a cut through one lump of tissue: its own two lengths, never drawn out.
+            flat[0] = q.round === 1 ? p.x * half[0] : (side * 2.3 - on) * half[side % 2 ? 0 : 2]; flat[1] = q.round === 1 ? p.z * half[2] : p.y * half[1];
+            const shift = back * q.up, slip = 1 - q.left;
+            p.x = p.x * (1 - shift) + sx * shift * inner + leanX * slip; p.z = p.z * (1 - shift) + sz * shift * inner + leanZ * slip;
+            p.x *= 1 + skewX * p.y; p.z *= 1 + skewZ * p.y;
+            for (const cut of cuts) { const over = p.dot(cut.n) - cut.far; if (over > 0) p.addScaledVector(cut.n, -over); }
+            return q;
+          };
+          const world = (out: Vector3) => { const [a, h, d] = [p.x * half[0] * pose1, p.y * half[1] * pose1, p.z * half[2] * pose1]; return out.copy(at).addScaledVector(X, a).addScaledVector(Y, h).addScaledVector(Z, d); };
+          const milk = s.u('milk', id) ** 2, clear = least > 0.017 && milk < 0.6, lit = s.range('lit', 0.5, 1, id), tint = s.range('tint', 0.3, 0.75, id), base = Math.max(0, at.distanceTo(root) - half[1]), reach = at.distanceTo(root) + half[1];
+          w.grid(C, R, [least * 8, least * 4], (u, v, out) => { place(u, v); world(out); }, true, (ink, u, v, where) => {
+            const q = rings[Math.round(v * R)], corner = per > 2 && Math.round(u * C) % per === 0 && q.left === 1, rim = Math.max(q.rim, corner ? 1 : 0) * lit * (0.7 + 0.3 * Math.sin(u * TAU * 2 + id * 1.7 + v * 5)), near = ease(reach, base, where.distanceTo(root));
+            // The longer the way through, the more of its colour, and at its foot the stalk shines through; light comes out again along the edges.
+            ink.colour.lerp(core, clamp01(0.35 * tint + 0.95 * near + 0.5 * q.deep) * (1 - 0.35 * milk)).lerp(edge, rim * (1 - 0.6 * q.deep) * (1 - 0.7 * near));
+            ink.glow = lerp(clear ? 9.95 - 0.2 * milk : 9.86 - 0.3 * milk, 9.4, rim * (1 - 0.5 * q.deep)); ink.thick = clear ? 0.03 : 0.018;
+            // Clear salt has no near wall: one looks in between its bright edges, at the far ones and at the stalk (living.ts).
+            if (clear && !corner && q.rim < 0.5) ink.gloss = CLEAR;
+          }, (u, v) => { place(u, v); return [flat[0] + id * 0.031, flat[1] + id * 0.017]; });
+          return at.clone().addScaledVector(X, leanX * half[0] * pose1).addScaledVector(Y, (1 - down) * half[1] * pose1).addScaledVector(Z, leanZ * half[2] * pose1);
         };
-        const cubes: Cube[] = [];
+        // Wax is brushed all one way: the grain of a mineral is that of stone.
+        const matter = (t: number, id: number, size: number) => { set(w, id); w.set({ ...still, layer: 'stone', sway: loose(t), grain: 0.1, repeat: 0.02 + size * 0.5, gloss: s.range('polish', 0.72, 0.92, id) }); };
+        const stalk = (t: number, a: number) => { const p = along(pts, t, new Vector3()), up = along(pts, Math.min(1, t + 0.02), new Vector3()).sub(along(pts, Math.max(0, t - 0.02), new Vector3())).normalize(), d = V(Math.cos(a), 0, Math.sin(a)).addScaledVector(up, -Math.cos(a) * up.x - Math.sin(a) * up.z).normalize(); return { p, up, d }; };
+        const looks = V(0.25, 0.5, 1).normalize(), big: { t: number; a: number }[] = [];
         for (let i = 0; i < n; i++) {
-          const t = i / Math.max(1, n - 1), size = 0.17 * lerp(1.3, 0.5, t ** 0.7) * s.range('cube', 0.7, 1.25, i) * lerp(0.85, 1.25, P.size), half = [0, 1, 2].map((a) => size * s.range('proportion', 0.8, 1.16, i * 3 + a)) as Cube['half'];
-          let axes = turned(level, 0.6 * s.s('q1', i), 2.2 * s.s('q2', i), 0.7 * s.s('q3', i), 0.7 * s.s('q4', i));
-          const at = V(0.05 * s.s('b1'), half[1] * 0.62, 0.05 * s.s('b2'));
-          if (i) {
-            // It starts on a face of an older one, most often the highest that is still free, a third of it inside.
-            let best = -Infinity, host = cubes[0], way = 0;
-            for (const c of cubes) for (let k = 0; k < 6; k++) { const up = c.axes[k >> 1].y * (k % 2 ? 1 : -1), score = up * lerp(0.15, 0.7, P.tall) - 0.5 * Math.hypot(c.at.x, c.at.z) + s.u('perch', i * 97 + c.id * 6 + k); if (up > -0.35 && score > best) { best = score; host = c; way = k; } }
-            const a = way >> 1, b = (a + 1) % 3, c = (a + 2) % 3;
-            axes = turned(host.axes, 0.5 * s.s('q1', i), 0.5 * s.s('q2', i), 0.6 * s.s('q3', i), 0.6 * s.s('q4', i));
-            at.copy(host.at).addScaledVector(host.axes[a], (way % 2 ? 1 : -1) * (host.half[a] + half[a] * 0.12)).addScaledVector(host.axes[b], host.half[b] * 0.62 * s.s('slideB', i)).addScaledVector(host.axes[c], host.half[c] * 0.62 * s.s('slideC', i));
-            at.y = Math.min(Math.max(at.y, half[1] * 0.4), half[1] * 0.62 + (at.y > host.at.y ? 9 : 0));
-          }
-          cubes.push({ at, axes, half, id: i });
-        }
-        for (const q of cubes) {
           if (w.due()) yield;
           w.tally++;
-          still(q.id);
-          const deepest = s.int('steps', 3, 6, q.id);
-          let pit = q.at, most = 0, out = UP;
-          for (let k = 0; k < 6; k++) {
-            const steps = s.chance('plain', 0.4, q.id * 6 + k) ? 0 : deepest + 1 - s.int('fewer', 0, 2, q.id * 6 + k), foot = side(q, k, steps), up = q.axes[k >> 1].y * (k % 2 ? 1 : -1);
-            if (steps && up > 0.6 && steps > most) { most = steps; pit = foot; out = q.axes[k >> 1].clone().multiplyScalar(k % 2 ? 1 : -1); }
-          }
-          // Its own young, half in its edges.
-          for (let m = 0, many = s.int('young', 4, 8, q.id); m < many; m++) {
-            const id = q.id * 9 + m, k = s.int('youngOn', 0, 5, id), a = k >> 1, b = (a + 1) % 3, c = (a + 2) % 3, least = Math.min(...q.half), r = least * lerp(0.12, 0.55, s.u('youngSize', id) ** 2), hold = q.at.clone().addScaledVector(q.axes[a], (k % 2 ? 1 : -1) * (q.half[a] - r * s.range('youngSunk', 0.1, 0.7, id))).addScaledVector(q.axes[b], q.half[b] * s.range('youngIn', 0.72, 1, id) * (s.chance('youngEdge', 0.5, id) ? 1 : -1)).addScaledVector(q.axes[c], q.half[c] * 0.8 * s.s('youngAt', id));
-            still(q.id);
-            const young: Cube = { at: hold, axes: turned(q.axes, 0.35 * s.s('y1', id), 0.35 * s.s('y2', id), 0.4 * s.s('y3', id), 0.4 * s.s('y4', id)), half: [r, r * s.range('youngP', 0.75, 1.2, id), r * s.range('youngQ', 0.75, 1.2, id)], id: 100 + id };
-            for (let k2 = 0; k2 < 6; k2++) side(young, k2, r > least * 0.3 && s.chance('youngPit', 0.4, id * 6 + k2) ? 3 : 0);
-          }
-          if (most > 1 && s.chance('shoot', 0.6, q.id)) sprout(w, pit, out, Math.min(...q.half) * 0.24, q.id, pose);
+          // The counted ones stand where they always stood on it, against the stalk and a little into it, the last one round its tip.
+          const t = 0.18 + 0.82 * i / (n - 1), a = i * 2.4, last = i === n - 1, r = girth(t), { p, up, d } = stalk(Math.min(t, 0.99), a), size = r * lerp(1, 2.2, s.u('cube', i) ** 1.4), half = [0, 1, 2].map((q) => size * s.range('proportion', 0.72, 1.12, i * 3 + q)) as [number, number, number];
+          const way = d.clone().addScaledVector(up, 0.35 + 0.3 * s.s('q1', i)).add(V(0.3 * s.s('q2', i), 0, 0.3 * s.s('q3', i))).normalize(), at = p.clone().addScaledVector(d, last ? 0 : r * 0.5 + size * 0.6).addScaledVector(up, last ? size * 0.45 : 0);
+          // Of its faces the one that looks out to us is the hollow one.
+          const spin = 0.5 * s.s('q4', i), X = (Math.abs(way.y) > 0.9 ? V(1, 0, 0) : V(0, 1, 0)).cross(way).normalize().applyAxisAngle(way, spin), Z = new Vector3().crossVectors(X, way);
+          const face = [way, X, X.clone().negate(), Z, Z.clone().negate()].reduce((q, k) => (k.dot(looks) > q.dot(looks) ? k : q));
+          matter(t, i, size);
+          grow(at, face, 0.12 * s.s('turned', i), half, i, Math.max(2, s.int('steps', 3, 6, i) - 2), p);
+          big.push({ t, a });
         }
-        for (let i = 0; i < 56; i++) {
+        // The crust: grains set into one another and into the stalk, most of them low down, many round the feet of the large ones.
+        for (let i = 0; i < 112; i++) {
           if (w.due()) yield;
-          const a = i * 2.4 + 1, far = 0.34 * Math.sqrt((i + 0.6) / 56) * s.range('bedR', 0.85, 1.12, i), r = s.range('bed', 0.014, 0.05, i) * lerp(1.3, 0.55, far / 0.34);
-          still(0);
-          const small: Cube = { at: V(Math.cos(a) * far, 0.05 * (1 - (far / 0.36) ** 2) + r * 0.3, Math.sin(a) * far), axes: turned(level, 1.5 * s.s('b3', i), 2.5 * s.s('b4', i), s.s('b5', i), s.s('b6', i)), half: [r, r * s.range('bedP', 0.7, 1.2, i), r * s.range('bedQ', 0.7, 1.2, i)], id: 400 + i };
-          for (let k = 0; k < 6; k++) side(small, k, 0);
+          const id = 100 + i, by = s.chance('beside', 0.4, i) ? big[s.int('besideOf', 0, big.length - 2, i)] : undefined, t = by ? by.t + 0.035 * s.s('grainT', i) * (1.3 - by.t) : 0.012 + 0.8 * s.u('grainT', i) ** 2.2, a = by ? by.a + 1.6 * s.s('grainA', i) : TAU * s.u('grainA', i), r = girth(t), { p, up, d } = stalk(Math.min(0.99, Math.max(0.01, t)), a);
+          const size = r * lerp(0.16, 1.1, s.u('grain', i) ** 3) * lerp(1.2, 0.7, t), half = [0, 1, 2].map((q) => size * s.range('grainP', 0.62, 1.25, i * 3 + q)) as [number, number, number];
+          matter(t, id, size);
+          const way = d.clone().addScaledVector(up, 0.8 * s.s('grainUp', i)).add(V(0.45 * s.s('grainX', i), 0, 0.45 * s.s('grainZ', i))).normalize();
+          // Its foot is always in the stalk.
+          grow(p.clone().addScaledVector(d, Math.min(r * 0.88 + size * s.range('grainOut', -0.1, 0.5, i), r * 0.7 + half[1] * way.dot(d))), way, TAU * s.u('grainSpin', i), half, id, 0, p, size < r * 0.36);
+        }
+        // At the foot it has spread over the ground: a low swelling of the same salt, dull with earth, that ends among its own grains.
+        const broad = 0.17 * stout, hem = (u: number) => 0.3 * wob(Math.cos(u * TAU) * 1.7, Math.sin(u * TAU) * 1.7, 3) + 0.2 * wob(Math.cos(u * TAU) * 5, Math.sin(u * TAU) * 5, 5);
+        set(w, 0);
+        w.set({ colour: glass.clone().lerp(core, 0.45).multiplyScalar(0.4), layer: 'stone', glow: 0, repeat: 0.09, grain: 1, gloss: 0.55, sway: 0, ...still });
+        w.turn(V(0, 0, 0), UP, [[broad, -0.05], [broad * 0.94, -0.014], [broad * 0.72, 0.016], [broad * 0.4, 0.034], [0.001, 0.045]], { rows: 14, radial: 48, lump: (u, v) => hem(u) * (1 - v) + 0.05 * wob(u * 19, v * 7, 7), dye: (ink, _u, v) => { ink.colour.multiplyScalar(lerp(0.7, 1.15, v)); } });
+        for (let i = 0; i < 54; i++) {
+          if (w.due()) yield;
+          const a = TAU * s.u('bedA', i), close = s.u('bedR', i) ** 0.7, far = broad * lerp(0.2, 0.93, close) * (1 + hem(a / TAU) * close), size = 0.034 * stout * lerp(0.18, 1.15, s.u('bed', i) ** 2.8) * lerp(1.2, 0.65, close), half = [0, 1, 2].map((q) => size * s.range('bedP', 0.62, 1.25, i * 3 + q)) as [number, number, number], on = V(Math.cos(a) * far, 0.036 * (1 - close * close) - 0.004, Math.sin(a) * far);
+          matter(0, 400 + i, size);
+          const way = V(0.9 * s.s('b3', i), 1, 0.9 * s.s('b4', i)).normalize();
+          grow(on.clone().addScaledVector(UP, Math.min(size * s.range('bedUp', -0.15, 0.45, i), half[1] * way.y - 0.008)), way, TAU * s.u('b5', i), half, 400 + i, 0, on, size < 0.012);
         }
       } else {
         // Frost: feathers that branch at one angle, again and again.
@@ -225,7 +250,7 @@ export const crystal: Builder = (s) => {
         }
       }
       w.framed = false;
-      crust(w, habit === 'urchin' ? 0.3 : habit === 'salt' ? 0.55 : 0.42, habit === 'salt' ? 14 : 46);
+      crust(w, habit === 'urchin' ? 0.3 : habit === 'salt' ? 0.5 : 0.42, habit === 'salt' ? 5 : 46);
       for (let i = 0; i < 4; i++) { w.set({ colour: oklch(0.42, 0.02, 250), glow: 0, layer: 'stone', repeat: 0.3, grain: 0.9, gloss: 0.3, breath: 0, shy: 0 }); stone(w, V(0.6 * Math.cos(i * 1.9 + 1), 0, 0.5 * Math.sin(i * 1.9 + 1)), V(0.12, 0.07, 0.1).multiplyScalar(s.range('rock', 0.7, 1.7, i)), i * 3, 12); }
       w.framed = true;
     },
