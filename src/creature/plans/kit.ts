@@ -610,15 +610,33 @@ export function woven(strands: Strand[], soft: number, most = 1.7) {
     a.near.push(j); b.near.push(i);
   } });
   for (const b of blocks) b.near.sort((x, y) => x - y);
+  // Every stretch of every line, eleven numbers in a row: where it starts, where it goes, its length squared, the girth, how it changes and its most, the stem.
+  const lines = new Float64Array(blocks.reduce((n, b) => n + b.to - b.from, 0) * 11), start: number[] = []; let N = 0;
+  for (const b of blocks) {
+    start.push(N); const { points, girth } = strands[b.of];
+    for (let i = b.from; i < b.to; i++) {
+      const a = points[i], ex = points[i + 1].x - a.x, ey = points[i + 1].y - a.y, ez = points[i + 1].z - a.z;
+      lines.set([a.x, a.y, a.z, ex, ey, ez, Math.max(ex * ex + ey * ey + ez * ez, 1e-12), girth[i], girth[i + 1] - girth[i], Math.max(girth[i], girth[i + 1]), b.of], N); N += 11;
+    }
+  }
+  start.push(N);
+  // The points of a ring are asked for one after the other: what is too far from its middle is left out for them all.
+  const close: number[] = [], mid = new Vector3(NaN), out3 = [0, 0, 0]; let room = 0, asked = -1;
+  const gather = (near: number[], p: Vector3): void => {
+    close.length = 0; mid.copy(p);
+    for (const b of near) for (let o = start[b]; o < start[b + 1]; o += 11) {
+      const px = p.x - lines[o], py = p.y - lines[o + 1], pz = p.z - lines[o + 2], ex = lines[o + 3], ey = lines[o + 4], ez = lines[o + 5], t = clamp01((px * ex + py * ey + pz * ez) / lines[o + 6]);
+      const qx = px - ex * t, qy = py - ey * t, qz = pz - ez * t, most = room + far + lines[o + 9]; if (qx * qx + qy * qy + qz * qz < most * most) close.push(o);
+    }
+  };
   /** The sum over the neighbours of exp(-gap / soft) at a point, and the way out of them. */
-  const out3 = [0, 0, 0];
-  const pull = (near: number[], x: number, y: number, z: number): number => {
+  const pull = (x: number, y: number, z: number): number => {
     let sum = 0; out3[0] = out3[1] = out3[2] = 0;
-    for (let k = 0; k < near.length;) {
-      const of = blocks[near[k]].of, { points, girth } = strands[of]; let least = far, ox = 0, oy = 0, oz = 0;
-      for (; k < near.length && blocks[near[k]].of === of; k++) for (let i = blocks[near[k]].from; i < blocks[near[k]].to; i++) {
-        const a = points[i], b = points[i + 1], ex = b.x - a.x, ey = b.y - a.y, ez = b.z - a.z, px = x - a.x, py = y - a.y, pz = z - a.z, t = clamp01((px * ex + py * ey + pz * ez) / Math.max(ex * ex + ey * ey + ez * ez, 1e-12));
-        const qx = px - ex * t, qy = py - ey * t, qz = pz - ez * t, l = Math.sqrt(qx * qx + qy * qy + qz * qz), d = l - girth[i] - (girth[i + 1] - girth[i]) * t; if (d < least) { least = d; ox = qx / l; oy = qy / l; oz = qz / l; }
+    for (let k = 0; k < close.length;) {
+      const of = lines[close[k] + 10]; let least = far, ox = 0, oy = 0, oz = 0;
+      for (; k < close.length && lines[close[k] + 10] === of; k++) {
+        const o = close[k], px = x - lines[o], py = y - lines[o + 1], pz = z - lines[o + 2], ex = lines[o + 3], ey = lines[o + 4], ez = lines[o + 5], t = clamp01((px * ex + py * ey + pz * ez) / lines[o + 6]);
+        const qx = px - ex * t, qy = py - ey * t, qz = pz - ez * t, l = Math.sqrt(qx * qx + qy * qy + qz * qz), d = l - lines[o + 7] - lines[o + 8] * t; if (d < least) { least = d; ox = qx / l; oy = qy / l; oz = qz / l; }
       }
       if (least < far) { const e = Math.exp(-least / soft) - Math.exp(-far / soft); sum += e; out3[0] += ox * e; out3[1] += oy * e; out3[2] += oz * e; }
     }
@@ -627,8 +645,10 @@ export function woven(strands: Strand[], soft: number, most = 1.7) {
   return (own: number, x: number, p: Vector3, dx: number, dy: number, dz: number, r: number, out: number[]): void => {
     const near = blocks[first[own] + Math.min(Math.floor(x / BLOCK), Math.ceil((strands[own].points.length - 1) / BLOCK) - 1)].near, end = most * r;
     out[0] = r; out[1] = 0; out[2] = dx; out[3] = dy; out[4] = dz; if (!near.length) return;
+    if (asked !== own || end > room || p.x !== mid.x || p.y !== mid.y || p.z !== mid.z) { asked = own; room = 1.1 * end; gather(near, p); }
+    if (!close.length) return;
     for (let k = 0, t = r; k < 8; k++) {
-      const others = pull(near, p.x + dx * t, p.y + dy * t, p.z + dz * t), sum = Math.exp((r - t) / soft) + others;
+      const others = pull(p.x + dx * t, p.y + dy * t, p.z + dz * t), sum = Math.exp((r - t) / soft) + others;
       if (k === 0) out[1] = others / sum;
       const own1 = sum - others, nx = out3[0] + dx * own1, ny = out3[1] + dy * own1, nz = out3[2] + dz * own1, l = Math.hypot(nx, ny, nz) || 1; out[2] = nx / l; out[3] = ny / l; out[4] = nz / l;
       // Halfway down the fillet the skin goes a hair under the neighbour's, which goes on from there.
