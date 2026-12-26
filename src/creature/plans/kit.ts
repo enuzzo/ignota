@@ -54,14 +54,14 @@ export function limb(o: LimbSpec): Sweep {
 /** A form turned about a straight axis: rings (radius, height) at u, each point of a ring free to move. */
 export function turned(o: Omit<SkinSpec, 'at' | 'core' | 'thick' | 'balls'> & {
   base: Vector3; axis: Vector3; dorsal?: Vector3;
-  /** Radius and height at (u, a), world units. */
+  /** Radius and height at (u, a), world units, and if wanted a turn (radians) that moves the point round its ring. */
   ring(u: number, a: number, out: number[]): void;
   thick?: number;
 }): Part {
   const y = o.axis.clone().normalize();
   const ref = o.dorsal ?? (Math.abs(y.y) < 0.9 ? new Vector3(0, 1, 0) : new Vector3(1, 0, 0));
   const x = ref.clone().addScaledVector(y, -ref.dot(y)).normalize(), z = new Vector3().crossVectors(y, x);
-  const q = [0, 0], b = o.base, balls: number[] = [];
+  const q = [0, 0, 0], b = o.base, balls: number[] = [];
   let thick = 0;
   for (let i = 0; i <= 10; i++) {
     let r = 0, h = 0;
@@ -75,7 +75,7 @@ export function turned(o: Omit<SkinSpec, 'at' | 'core' | 'thick' | 'balls'> & {
     ...o, balls, thick: () => o.thick ?? thick,
     at: (u, a, out) => {
       o.ring(u, a, q);
-      const c = Math.cos(a) * q[0], s = Math.sin(a) * q[0], h = q[1];
+      const w = a + q[2], c = Math.cos(w) * q[0], s = Math.sin(w) * q[0], h = q[1];
       out[0] = b.x + x.x * c + z.x * s + y.x * h; out[1] = b.y + x.y * c + z.y * s + y.y * h; out[2] = b.z + x.z * c + z.z * s + y.z * h;
     },
     core: (u, _a, out) => { o.ring(u, 0, q); const h = q[1]; out[0] = b.x + y.x * h; out[1] = b.y + y.y * h; out[2] = b.z + y.z * h; },
@@ -651,15 +651,15 @@ export interface Seat { p: Vector3; n: Vector3; r: number; phase?: number; /** T
  * Open polyps or cups, one a seat: a stalk, a flare of `lobes` tentacles, a mouth. `lift` is the
  * height of the flare over its width. All in one part.
  */
-export function blooms(seats: Seat[], o: { /** Rings of the fillet of a polyp that has a skin to be born from. */ fillet?: number; lobes?: number; sides?: number; lift?: number; deep?: number; cut?: number; curl?: number; sway?: number; fold?: Vector3; paint(row: number, a: number, k: number, p: Paint): void; move?(k: number, p: Paint): void }): Part {
+export function blooms(seats: Seat[], o: { /** A thick cushion with a dimple, not a saucer with a thin edge. */ plump?: boolean; /** Rings of the fillet of a polyp that has a skin to be born from. */ fillet?: number; lobes?: number; sides?: number; lift?: number; deep?: number; cut?: number; curl?: number; sway?: number; fold?: Vector3; paint(row: number, a: number, k: number, p: Paint): void; move?(k: number, p: Paint): void }): Part {
   const lift = o.lift ?? 1, lobes = o.lobes ?? 8, cut = o.cut ?? 0.55, curl = o.curl ?? 0;
   // Rows: foot, neck, cup, rim, petals, back in over the lip to the mouth.
-  const R = [0.34, 0.26, 0.5, 1, 0.92, 0.4, 0.14], H = [-0.15, 0.45, 0.72, 0.98 + curl, 1.03 + curl, 0.86, 0.86 - (o.deep ?? 0.25)];
+  const top = 0.86 - (o.deep ?? 0.25), R = o.plump ? [0.34, 0.36, 0.78, 1, 0.84, 0.46, 0.14] : [0.34, 0.27, 0.64, 1, 0.9, 0.44, 0.14], H = o.plump ? [-0.15, 0.3, 0.46, 0.74, 0.99, 0.99, top] : [-0.15, 0.42, 0.72, 0.95 + curl, 1.03 + curl, 0.89, top];
   const stems = seats.map((s): Stem => ({ on: s.on, from: s.p, to: s.p.clone().addScaledVector(s.n, s.r * lift), r: s.r, phase: s.phase }));
   const m = R.length - 1, rowOf = (q: number) => { let b = 0; for (let i = 1; i <= m; i++) if (Math.abs(clamp01(H[i]) + i * 1e-4 - q) < Math.abs(clamp01(H[b]) + b * 1e-4 - q)) b = i; return b; };
   return thicket(stems, {
     rows: m, sides: Math.max(o.sides ?? lobes * 2, cut ? 0 : 12), sway: o.sway ?? 0, tip: 0, foot: { rings: o.fillet ?? 2, flare: 0.9, rise: 0.8, blend: 0.3 }, spread: (q) => { const i = Math.round(q * m); return clamp01(H[i]) + i * 1e-4; },
-    r: (q) => R[rowOf(q)], form: (q, a, k) => { const i = rowOf(q); return i === 3 || i === 4 ? 1 - cut * (0.5 - 0.5 * Math.cos(lobes * a + k)) : 1; },
+    r: (q) => R[rowOf(q)], form: (q, a, k) => { const i = rowOf(q); return i === 3 || i === 4 || (o.plump && i === 2) ? 1 - cut * (0.7 + 0.6 * unitAt(ODD, 61, k)) * (0.5 - 0.5 * Math.cos(lobes * a + k)) + 0.05 * Math.cos(a + 2.4 * k) : 1; },
     // The cup nods, its foot stays where it is set.
     paint: (q, a, k, p) => { const row = rowOf(q); if (o.move) { o.move(k, p); const w = ease(0.5, 3, row); p.fx *= w; p.fy *= w; p.fz *= w; } o.paint(row, a, k, p); },
   });
