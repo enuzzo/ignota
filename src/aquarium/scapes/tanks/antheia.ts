@@ -60,9 +60,9 @@ export const scape: Scape = {
     ([[1000710, 5.35, -0.4, 1.7], [1000343, 4.7, -0.7, 0.6]] as number[][]).forEach(([seed, x, z, size], i) => kit.settlers.push({ seed, x, z, y: spur(x) - 0.2, size, up: [-0.25, -1, 0.15], turn: i + 0.6, glow: 0.75 }));
     // Out of the wall itself, where the roots have held long enough.
     ([[1000343, -4.55, -0.75, 0.55], [1000185, -3.1, -0.55, 0.45], [1000343, 5.35, -0.35, 0.5]] as number[][]).forEach(([seed, x, y, size], i) => kit.settlers.push({ seed, x, y, z: -2.2, size, up: [0.1, 0.25, 1], turn: i * 2, glow: 0.8 }));
-    // Beards of thread from the lip of the ledge.
+    // Beards of thread from the lip of the ledge, each from the stone that is over it.
     kit.blades((b) => {
-      for (let i = 0; i < 70; i++) { const q = (k: number) => b.random(i, k), x = -5.6 + 6.9 * q(0), z = -1.6 + 1.9 * q(1) * reach(x), y = roof(x) + 0.1, l = 0.35 + 1.15 * q(2) ** 2, from = new Vector3(x, y, z); b.cord(Array.from({ length: 12 }, (_, k) => new Vector3(x + 0.05 * sin(k * 0.8 + i), y - (l * k) / 11, z + 0.05 * cos(k * 0.7 + i))), (t) => 0.012 * (1 - 0.5 * t) + 0.012 * step(0.9, 0.96, t), (t) => [0.12 + 0.5 * t, 0.42 + 0.3 * t, 0.36], 0.16, 5, from, 0); }
+      for (let i = 0; i < 70; i++) { const q = (k: number) => b.random(i, k), x = -5.6 + 6.9 * q(0), z = -1.6 + 1.9 * q(1) * reach(x), y = (kit.hold.above(new Vector3(x, roof(x) - 0.75, z), 1.9) ?? 9) + 0.04, l = 0.35 + 1.15 * q(2) ** 2, from = new Vector3(x, y, z); if (y < 3) b.cord(Array.from({ length: 12 }, (_, k) => new Vector3(x + 0.05 * sin(k * 0.8 + i), y - (l * k) / 11, z + 0.05 * cos(k * 0.7 + i))), (t) => 0.012 * (1 - 0.5 * t) + 0.012 * step(0.9, 0.96, t), (t) => [0.12 + 0.5 * t, 0.42 + 0.3 * t, 0.36], 0.16, 5, from, 0); }
     });
     const planted = (x: number, z: number) => step(0.02, 0.3, way(x, z)), wide = (x: number, z: number) => 0.5 + 0.5 * noise(x * 0.8 + 11, z);
     // What falls from the garden takes root below: open cups that wait for it, and feathers.

@@ -82,8 +82,12 @@ export const scape: Scape = {
         skein(x, y - 0.4 * girth, z + 0.5 * girth * (r(1) - 0.3), 0.35 + 1.5 * r(2) ** 2, 2 + Math.floor(3 * r(3)), 0.017, 70 + k);
       }
       for (let k = 0; k < 17; k++) {
-        const r = (n: number) => b.random(900 + k, n), x = -5.2 + 4.5 * ((k + 0.7 * r(0)) / 17) ** 0.85, z = max(-2.2, lip(x) - 0.17 - 0.5 * r(1));
-        skein(x, roof(x, z) + 0.16, z, (0.5 + 2.3 * r(2) ** 2) * step(-6.5, -1, x) + 0.25, 3 + Math.floor(4 * r(3)), 0.02, k + 1);
+        const r = (n: number) => b.random(900 + k, n), x = -5.2 + 4.5 * ((k + 0.7 * r(0)) / 17) ** 0.85;
+        // Where the vault is over it: behind the lip the stone does not follow its plan to the finger.
+        let z = max(-2.2, lip(x) - 0.17 - 0.5 * r(1)), top = kit.hold.above(new Vector3(x, roof(x, z) - 0.6, z), 1.7);
+        while (top === undefined && z > -2.1) (z -= 0.12), (top = kit.hold.above(new Vector3(x, roof(x, z) - 0.6, z), 1.7));
+        if (top === undefined) continue;
+        skein(x, top + 0.13, z, (0.5 + 2.3 * r(2) ** 2) * step(-6.5, -1, x) + 0.25, 3 + Math.floor(4 * r(3)), 0.02, k + 1);
       }
       // What the wind drops through the hole lies under it.
       b.litter(420, (i) => { const x = -5.6 + 11.2 * b.random(i, 60), z = -2.2 + 4.3 * b.random(i, 61); return b.random(i, 62) < 0.5 * foot(x, z) + 0.02 ? [x, z] : undefined; }, 0.2, [[0.24, 0.13, 0.05], [0.36, 0.22, 0.08], [0.14, 0.075, 0.03]]);

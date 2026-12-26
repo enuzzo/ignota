@@ -23,6 +23,7 @@ import { Rock, type Look } from './rock';
 import { coil, type Coil } from './shell';
 import { spores, type Spores } from './spores';
 import type { Strings } from './strings';
+import { Hold } from './hold';
 import { sward, type Sward } from './sward';
 import type { Water } from './water';
 
@@ -160,6 +161,9 @@ export class Kit {
     const turn = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), new Vector3(...at.up).normalize());
     growAt(new Matrix4().compose(new Vector3(at.x, at.y, at.z), turn, new Vector3(1, 1, 1)), () => grow(beds, every));
   }
+
+  /** Asks the stone and the wood that stand so far where something can hang or hold. */
+  readonly hold = new Hold(() => this.hard);
 
   private seen?: Facade;
   /** The rock as the visitor sees it. Ask for it when all of it stands. */
