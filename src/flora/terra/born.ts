@@ -233,7 +233,7 @@ export function born(w: Weave, body: Body, o: Foot = {}) {
   }
   // At the very tip of a blade its normals swirl, and a foot laid by them would slide off into the air: it is called back.
   if (!o.ring) {
-    const slid = row(d, start, columns, 0).at.sub(at0), most = Math.abs(gap) + from + own * 0.8 + sink, far2 = slid.length();
+    const slid = row(d, start, columns, 0).at.sub(at0), most = Math.abs(gap) + from + own * (shut ? 0.8 : 0.25) + sink, far2 = slid.length();
     if (far2 > most) for (let j = 0; j < last; j++) {
       const k = (1 - Math.min(1, stand[j] / reach)) ** 2 * (1 - most / far2);
       for (let i = 0; i < W; i++) { const c = (start + j * W + i) * STRIDE; p.fromArray(d, c).addScaledVector(slid, -k).toArray(d, c); }

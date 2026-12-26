@@ -2,7 +2,7 @@ import { crozierCount } from '../../../genome/landCounts';
 import { Color, Vector3 } from 'three/webgpu';
 import { oklch } from '../../../creature/palette';
 import { blade, clamp01, dew, ease, lerp, TAU, V, wob } from '../props';
-import { born, woven } from '../born';
+import { born, spot as perch, woven } from '../born';
 import type { Builder } from '../specimen';
 import { UP, type Weave } from '../weave';
 import type { Slices } from '../../../slices';
@@ -93,7 +93,7 @@ export const crozier: Builder = (s) => {
         ink.sway = 0.05 * v * v * f.open;
       },
     });
-    const stalk = woven(w);
+    const stalk = woven(w), rachis = w.nets.length - 3;
     const spot = (t: number) => {
       const i = Math.min(steps, Math.max(0, Math.round(t * steps)));
       return { p: g.points[i], T: g.tangents[i], N: g.normals[i], r: radius(t) };
@@ -138,7 +138,7 @@ export const crozier: Builder = (s) => {
       });
       born(w, stalk, { wide: 1.5, reach: wid * 1.1, blush: 3 });
       // A few drops caught in the crooks.
-      if (!f.dead && s.chance('dew', 0.2, i * 2 + (side + 1) / 2 + index * 60)) { const e = spine[Math.floor(lerp(4, 11, s.u('dewAt', i)))]; dew(w, e, N.clone().negate(), size * s.range('dewR', 0.03, 0.075, i)); }
+      if (!f.dead && s.chance('dew', 0.2, i * 2 + (side + 1) / 2 + index * 60)) { const crook = perch(w, 0.5, Math.floor(lerp(4, 11, s.u('dewAt', i))) / steps1, undefined, N.clone().negate()); w.set({ ...crook.moves }); dew(w, crook.at, crook.n, size * s.range('dewR', 0.03, 0.075, i)); }
     }
 
     // Chaffy scales: overlapping, papery, pressed to the stem and thick on the back of the coil.
@@ -164,6 +164,8 @@ export const crozier: Builder = (s) => {
     for (let i = 0; i < hairs; i++) {
       const t = 0.1 + 0.88 * s.u('woolT', i), { p, T, N, r } = spot(t);
       const a = s.u('woolA', i) * TAU, dir = N.clone().multiplyScalar(Math.cos(a)).addScaledVector(g.side, Math.sin(a));
+      // Wool goes with the stalk it stands on.
+      w.set({ ...perch(w, 0.5, t, rachis).moves });
       w.hair(p.clone().addScaledVector(dir, r * 0.9), dir.clone().addScaledVector(T, 0.8 * s.s('woolD', i)), f.thick * s.range('woolL', 0.5, 1.3, i), 0.0011, T.clone().multiplyScalar(f.thick * 0.6 * s.s('woolB', i)));
     }
   }
