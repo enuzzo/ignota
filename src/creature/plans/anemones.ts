@@ -77,6 +77,8 @@ interface Column {
 }
 /** What closes at a touch: everything from the column on, round the middle of the disc. */
 const CLOSING = new WeakMap<Part[], { from: number; home: Den }>();
+/** How much of the column a closed foot takes. */
+const SOLE = 0.34;
 /** Foot, column and oral disc in one skin, with the lips and throat in the middle. */
 function column(parts: Part[], o: Column) {
   const b = o.base ?? V(0, -0.04, 0), bow = o.bow ?? 0, bend = (y: number) => bow * (y < o.H ? (y / o.H) ** 2 : 1 + 0.35 * (1 - Math.exp((-2 / 0.35) * (y / o.H - 1)))); // above the disc it levels off, or what stands there is sheared into a long point
@@ -87,7 +89,11 @@ function column(parts: Part[], o: Column) {
       if (u < 0.55) {
         const h = u / 0.55, top = ease(o.spread ?? 0.8, 1, h); at(1, a, q); const rim = q[0], y = q[1];
         q[0] = lerp(lerp(o.waist, o.foot, (1 - ease(0, 0.2, h)) ** 1.5), rim, top ** 1.4) * (1 + (o.relief?.(h, a) ?? 0) * (1 - top)) + (o.collar ?? 0) * bump(h - (o.spread ?? 0.8), 0.025); q[1] = y * h;
-        if (o.sole && h < 0.2) { const k = 1 - h / 0.2, w = 1 + 0.06 * Math.cos(12 * a) * k * (1 - k) * 4; q[0] = q[0] * Math.sqrt(Math.max(0, 1 - k ** 2.4)) * w; q[1] -= o.sole * k ** 1.6 * (1 - 0.35 * k ** 6); }
+        if (o.sole && h < SOLE) {
+          // A ball that draws in under itself to a pucker, with folds that run to it and are not all as deep.
+          const k = 1 - h / SOLE, fold = (0.6 * Math.cos(11 * a) + 0.4 * Math.cos(17 * a + 1.3)) * bump(k - 0.72, 0.26);
+          q[0] = q[0] * Math.cos((Math.PI / 2) * k) ** 0.8 * (1 + 0.1 * fold); q[1] = y * SOLE - (y * SOLE + o.sole) * Math.sin((Math.PI / 2) * k) + o.sole * (0.55 * bump(1 - k, 0.17) + 0.08 * fold);
+        }
       } else {
         const t = 1 - (u - 0.55) / 0.45, lip = 0.16; at(Math.max(t, lip * 0.6), a, q);
         if (t < lip * 1.6) { const k = 1 - t / (lip * 1.6); q[0] = o.disc * t * (1 + 0.12 * Math.cos(2 * a)); q[1] += o.disc * (0.1 * Math.sin(Math.PI * clamp01(k * 1.5)) * (1 + 0.15 * Math.cos(14 * a)) - 0.3 * ease(0.6, 1, k)); }
