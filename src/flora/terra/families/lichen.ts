@@ -73,11 +73,11 @@ export const lichen: Builder = (s) => {
     const lines = [-1, 0, 1].map((e) => [0, 0.25, 0.5, 0.75, 1].map((q) => { const x = r0 + len * q * 1.1, y = e * wide; return bed.to(ca * x - sa * y, sa * x + ca * y, 0); }));
     const skins = lines.map((l) => l.map((q) => q.p)), ways = lines[1].map((q) => q.n), at = [new Vector3(), new Vector3(), new Vector3()], n = new Vector3();
     w.set({ colour: top, layer: 'thallus', repeat: 0.42, grain: 0.85, gloss: 0.16, fuzz: 0.25, thick: 0.02, worn: s.chance('bitten', 0.12, salt) ? 0.42 : 0, glow: 0, swell: 0, phase: salt, sway: 0.002, breath: 0.35, shy: 1, pace: 0.5, bone: -1 });
-    // Always more than one knob across: with a single one, in the middle, the lobe came to a point like a kite.
-    const scallop = (e: number) => 0.5 + 0.5 * Math.cos(2 * (e * (forks + 0.4) + split));
+    // Always more than two knobs across: with a single one, in the middle, the lobe came to a point like a kite.
+    const scallop = (e: number) => 0.5 + 0.5 * Math.cos(2 * (e * (forks + 1.3) + split));
     w.grid(20, 34, [2 * wide, len], (u, v, out) => {
-      const e = Math.sin((u - 0.5) * Math.PI) * 0.5 + (u - 0.5), front = 1 - Math.sqrt(1 - 0.985 * Math.abs(e) ** 2.2), knob = scallop(e);
-      const t = v * (1 - v * v * (0.45 * front + 0.085 * (1 - knob) * (1 - 0.6 * e * e))), half = (0.45 + 0.85 * ease(0, 0.75, t)) * (1 + 0.07 * Math.sin(t * 13 + salt + e) * t), x = e * half;
+      const e = Math.sin((u - 0.5) * Math.PI) * 0.5 + (u - 0.5), front = 1 - Math.sqrt(1 - 0.985 * Math.abs(e) ** 2.6), knob = scallop(e);
+      const t = v * (1 - v * v * (0.45 * front + 0.08 * (1 - knob) * (1 - 0.35 * e * e))), half = (0.45 + 0.85 * ease(0, 0.75, t)) * (1 + 0.07 * Math.sin(t * 13 + salt + e) * t), x = e * half;
       for (let q = 0; q < 3; q++) along(skins[q], t / 1.1, at[q]);
       along(ways, t / 1.1, n);
       out.copy(at[1]).addScaledVector(at[0], 0.5 * x * (x - 1)).addScaledVector(at[2], 0.5 * x * (x + 1)).addScaledVector(at[1], -x * x);
@@ -104,6 +104,19 @@ export const lichen: Builder = (s) => {
       mould: (p) => { for (const l of walls) { const x = lean.copy(p).sub(at).dot(l.n), from = 0.7 * l.far, room = 0.27 * l.far; if (x > from) p.addScaledVector(l.n, from + room * (1 - Math.exp((from - x) / room)) - x); } },
       dye: (ink, _u, v) => { const k = ease(0.62, 0.72, v); ink.colour.lerp(fruit, k); ink.gloss = lerp(0.2, 0.62, k); ink.layer = v > 0.67 ? 'velvet' : 'thallus'; ink.grain = lerp(0.6, 0.35, k); },
     });
+  };
+  interface Cup { at: Vector3; root: Vector3; up: Vector3; wide: number; first: number; last: number }
+  /** The ends of lobes that would come up through the floor of a shield lie down under it. */
+  const tuck = (w: Weave, { root: at, up, wide }: Pick<Cup, 'root' | 'up' | 'wide'>, from: number, to: number, cups: Cup[]) => {
+    const d = w.data;
+    for (let v = from; v < to; v++) {
+      const shield = cups.find((g) => v >= g.first && v < g.last);
+      if (shield) { v = shield.last - 1; continue; }
+      const o = v * STRIDE, dx = d[o] - at.x, dy = d[o + 1] - at.y, dz = d[o + 2] - at.z;
+      if (dx * dx + dy * dy + dz * dz > 9 * wide * wide) continue;
+      const h = dx * up.x + dy * up.y + dz * up.z, out = Math.sqrt(Math.max(0, dx * dx + dy * dy + dz * dz - h * h)) / wide, over = h - (0.05 + 0.1 * out * out) * wide;
+      if (over > 0 && out < 1.35) for (let e = 0; e < 3; e++) d[o + e] = d[o + 3 + e] -= up.getComponent(e) * over * ease(1.35, 1.08, out);
+    }
   };
   const goblet = (w: Weave, at: Vector3, n: Vector3, h: number, r: number, i: number, pose: number) => {
     const dir = n.clone().multiplyScalar(0.5).add(V(0.16 * s.s('gx', i), 1, 0.16 * s.s('gz', i))).normalize(), a = 0.7 + 0.3 * s.u('ga', i);
@@ -152,7 +165,7 @@ export const lichen: Builder = (s) => {
       else { w.set({ colour: s.pick('rock', [oklch(0.5, 0.012, 250), oklch(0.44, 0.04, 45), oklch(0.62, 0.02, 80)]), layer: 'stone', repeat: 0.6, grain: 1, gloss: 0.15 }); stone(w, V(0, 0, 0), dome, rockSalt, 56); }
       w.framed = true;
       const leafy = habit === 'leafy' ? 3 : habit === 'discs' ? 2 : habit === 'garden' ? 2 : habit === 'goblets' ? 1 : 0;
-      const cups: { at: Vector3; wide: number; first: number; last: number }[] = [];
+      const cups: Cup[] = [], laid = w.count;
       for (let k = 0; k < leafy; k++) {
         if (habit === 'leafy') w.tally++;
         // A rosette: rings of lobes, the outer ones first, each ring lying over the last.
@@ -165,6 +178,8 @@ export const lichen: Builder = (s) => {
             lobe(w, bed, R * [0.45, 0.2, -0.06][ring], a, ring, R * s.range('ll', 0.42, 0.72, id), R * s.range('lw', 0.14, 0.24, id) / Math.sqrt(lobesPer), id, pose);
           }
         }
+        // It creeps under the shields that stand there already.
+        for (const g of cups) tuck(w, g, mat, w.count, []);
         const leaves: Body = [mat, w.count], nd = habit === 'discs' ? 15 : habit === 'leafy' ? s.int('nd', 0, 7, k) : 3;
         for (let i = 0; i < nd; i++) {
           if (w.due()) yield;
@@ -216,14 +231,10 @@ export const lichen: Builder = (s) => {
             if (known || wide >= least) break;
           }
           stood[i + k * 20] ??= { seat, wide };
-          // The ends that would still come through its floor lie down under it.
-          for (let v = leaves[0]; v < leaves[1]; v++) {
-            const o = v * STRIDE, dx = d[o] - head.x, dy = d[o + 1] - head.y, dz = d[o + 2] - head.z, h = dx * up.x + dy * up.y + dz * up.z, out = Math.sqrt(Math.max(0, dx * dx + dy * dy + dz * dz - h * h)) / wide, over = h - (0.05 + 0.1 * out * out) * wide;
-            if (over > 0 && over < wide * 2 && out < 1.35) for (let e = 0; e < 3; e++) d[o + e] = d[o + 3 + e] -= up.getComponent(e) * over * ease(1.35, 1.08, out);
-          }
+          tuck(w, { root: head, up, wide }, laid, w.count, cups);
           const first = w.count;
           disc(w, head, up, wide, i, clear + 0.004, walls);
-          cups.push({ at: head.clone().addScaledVector(up, 0.25 * wide), wide, first, last: w.count });
+          cups.push({ at: head.clone().addScaledVector(up, 0.25 * wide), root: head, up, wide, first, last: w.count });
           born(w, leaves, { wide: 0.4, reach: wide * 0.24, blush: 1.8 });
         }
       }
