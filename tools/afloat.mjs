@@ -1,5 +1,5 @@
 /**
- * Builds every tank of the collection without a browser and looks for pieces that touch nothing: stones, wood, corals,
+ * Builds every tank without a browser and looks for pieces that touch nothing: stones, wood, corals,
  * leaves, cords and threads that hang in the water. A piece is what its own triangles hold together. It is held when it
  * reaches the ground, the glass or the surface, or another piece that is held. What no visitor
  * can see, because stone or wood stands before it from every side, is left out.
@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 
 const args = process.argv.slice(2), flag = (name, or) => args.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? or;
 const near = Number(flag('near', 0.05)), jobs = Number(flag('jobs', 6)), root = new URL('..', import.meta.url);
-const tanks = args.find((a) => !a.startsWith('--'))?.split(',') ?? readdirSync(new URL('src/aquarium/scapes/tanks', root)).map((f) => f.replace('.ts', ''));
+const tanks = args.find((a) => !a.startsWith('--'))?.split(',') ?? ['iwagumi', 'ryuboku', 'sanzon', 'reef', ...readdirSync(new URL('src/aquarium/scapes/tanks', root)).map((f) => f.replace('.ts', ''))];
 
 if (process.send) await work(Number(flag('job', 0)));
 else {
@@ -49,8 +49,16 @@ async function work(job) {
     const { Kit } = await vite.ssrLoadModule('/src/aquarium/scapes/kit.ts');
     for (const [i, tank] of tanks.entries()) if (i % jobs === job) {
       try {
-        const { scape } = await vite.ssrLoadModule(`/src/aquarium/scapes/tanks/${tank}.ts`), kit = new Kit(scape);
-        scape.build(kit);
+        let kit;
+        if (tank === 'reef') {
+          const { Group } = await import('three'), { makeRocks } = await vite.ssrLoadModule('/src/aquarium/rocks.ts'), { makeCoral } = await vite.ssrLoadModule('/src/aquarium/coral.ts');
+          kit = { group: new Group().add(makeRocks(), makeCoral()), bed: () => -2.6 };
+        } else if (['iwagumi', 'ryuboku', 'sanzon'].includes(tank)) kit = (await vite.ssrLoadModule('/src/aquarium/nature/garden.ts')).garden(tank);
+        else {
+          const { scape } = await vite.ssrLoadModule(`/src/aquarium/scapes/tanks/${tank}.ts`);
+          kit = new Kit(scape);
+          scape.build(kit);
+        }
         process.send({ tank, ...look(kit) });
       } catch (e) { process.send({ tank, error: String(e.stack).split('\n').slice(0, 3).join(' ') }); }
     }
