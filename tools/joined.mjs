@@ -447,16 +447,16 @@ class Joints {
 
   /**
    * The shells a point is inside of. A line from it crosses the skin of such a shell once more outwards than inwards;
-   * two lines of three have to say so, for a bell that is open below is no closed skin.
+   * two lines of three have to say so, for a bell that is open below is no closed skin. `round`: both ways along each, half of the six (the cup of an eye is open on one side).
    */
-  within(x, y, z, own, only = -1) {
+  within(x, y, z, own, only = -1, round = false) {
     const { p, index, shellOf, lo, h, D, start, list, stamp } = this, at = [x, y, z], say = new Map();
     for (let k = 0; k < 3; k++) {
       // A hair beside the point: a line through an edge would count two faces or none.
       const a = (k + 1) % 3, b = (k + 2) % 3, A = at[a] + 3.1e-6 * this.size, B = at[b] + 1.7e-6 * this.size, ia = Math.floor((A - lo[a]) / h), ib = Math.floor((B - lo[b]) / h);
       if (ia < 0 || ib < 0 || ia >= D[a] || ib >= D[b]) continue;
-      const turn = ++this.turn, sum = new Map(), cell = [0, 0, 0]; cell[a] = ia; cell[b] = ib;
-      for (cell[k] = Math.max(Math.floor((at[k] - lo[k]) / h), 0); cell[k] < D[k]; cell[k]++) {
+      const turn = ++this.turn, sum = new Map(), back = new Map(), cell = [0, 0, 0]; cell[a] = ia; cell[b] = ib;
+      for (cell[k] = round ? 0 : Math.max(Math.floor((at[k] - lo[k]) / h), 0); cell[k] < D[k]; cell[k]++) {
         const c = cell[0] + D[0] * (cell[1] + D[1] * cell[2]);
         for (let q = start[c]; q < start[c + 1]; q++) {
           const t = list[q]; if (stamp[t] === turn) continue; stamp[t] = turn;
@@ -465,13 +465,14 @@ class Joints {
           const ua = p[u + a] - A, ub = p[u + b] - B, va = p[v + a] - A, vb = p[v + b] - B, wa = p[w + a] - A, wb = p[w + b] - B;
           const e = va * wb - vb * wa, f = wa * ub - wb * ua, g = ua * vb - ub * va;
           if ((e < 0 || f < 0 || g < 0) && (e > 0 || f > 0 || g > 0)) continue;
-          const n = e + f + g; if (n === 0 || (e * p[u + k] + f * p[v + k] + g * p[w + k]) / n < at[k]) continue;
-          sum.set(s, (sum.get(s) ?? 0) + Math.sign(n));
+          const n = e + f + g; if (n === 0) continue;
+          const way = (e * p[u + k] + f * p[v + k] + g * p[w + k]) / n < at[k] ? back : sum;
+          way.set(s, (way.get(s) ?? 0) + Math.sign(n));
         }
       }
-      for (const [s, n] of sum) if (n) say.set(s, (say.get(s) ?? 0) + 1);
+      for (const way of round ? [sum, back] : [sum]) for (const [s, n] of way) if (n) say.set(s, (say.get(s) ?? 0) + 1);
     }
-    const out = []; for (const [s, n] of say) if (n > 1) out.push(s);
+    const out = []; for (const [s, n] of say) if (n > (round ? 2 : 1)) out.push(s);
     return out;
   }
 
@@ -524,8 +525,10 @@ class Joints {
   /** Signed distance to the nearest skin of the shells that `stands` marks. */
   depth(x, y, z, from, stands) {
     for (let R = Math.max(from, this.h * 0.5); ; R *= 2.5) {
-      let best = Infinity;
-      for (const { d, side } of this.around(x, y, z, R, -1, -1, stands).values()) if (d < Math.abs(best)) best = side < 0 ? -d : d;
+      let best = Infinity, vague = false;
+      for (const { d, side } of this.around(x, y, z, R, -1, -1, stands).values()) if (d < Math.abs(best)) { best = side < 0 ? -d : d; vague = Math.abs(side) < 0.3; }
+      // Behind the tip of a tail, or below the hole in the cup of an eye, the nearest face is seen edge on and its side means nothing.
+      if (vague) return this.within(x, y, z, -1, -1, true).some((s) => !stands || stands[s]) ? -Math.abs(best) : Math.abs(best);
       // Outside the nearest skin it may still lie inside another one: an eye in its cup, with the edge of a scale beside it.
       if (best < Infinity) return best > 0 && this.within(x, y, z, -1).some((s) => !stands || stands[s]) ? -best : best;
       if (R > this.size * 2) return this.size;
