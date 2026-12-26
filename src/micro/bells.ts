@@ -4,7 +4,7 @@ import { hornBeads, hornBells, pondKind, stalkBells } from '../genome/microKinds
 import { Axis } from './axis';
 import { phase } from './corona';
 import { relief } from './lancea';
-import { CLEAR, Pump, Swimmer, TAU, absorb, atan2, cos, ease, exp, floor, keyOf, lerp, max, min, PI, sin, sqrt, wave, type Bench, type Drop, type Life, type Point } from './life';
+import { CLEAR, Pump, Swimmer, TAU, absorb, atan2, cos, ease, exp, floor, hypot, keyOf, lerp, max, min, PI, sin, sqrt, wave, type Bench, type Drop, type Life, type Point } from './life';
 import type { Ink } from './optics';
 
 /** Contraction of a cell on a spring: shut in a few thousandths of a second, open again over many seconds. */
@@ -35,6 +35,18 @@ function crown(b: Bench, axis: Axis, open: number, beat: number, n: number, leng
     b.threads.stop();
   }
 }
+/** How much from above the slide is seen: the tilt of every ring round a body. */
+const SLANT = .26;
+/** A body with an open mouth, as a skin: seen a little from above the mouth is an oval, and the far lip stands over the near one. */
+const bowl = (axis: Axis) => (u: number, v: number, out: Point) => {
+  const lip = .87, end = sqrt(max(.0009, 1 - min(u, lip) ** 2)), q = max(-1, min(1, v / end)), w = axis.at(min(1, u / lip), q, o);
+  const rise = u > lip ? SLANT * w * sqrt(1 - q * q) * (u - lip) / max(1e-6, sqrt(max(0, 1 - v * v)) - lip) : 0;
+  out.x = o.x + cos(o.a) * rise; out.y = o.y + sin(o.a) * rise; return w / end * .9;
+};
+/** Nothing stands on nothing: the grains of silt under one foot, in a small heap. */
+function heap(b: Bench, x: number, top: number, z: number, at: (m: number, k: number) => number, tint: Ink) {
+  for (let m = 0; m < 6; m++) { const e = (m + .5) / 6 * 2 - 1, r = .055 + .05 * at(m, 41); b.nuclei.put(x + e * .16 + .04 * (at(m, 42) - .5), top - r * (.75 + .5 * e * e), z, r, .55, m % 3 ? CLEAR : tint, 0, .8, m + x, 1.3); }
+}
 /** Two eddies beside every mouth: water comes down the middle and leaves at the sides. */
 function eddies(x: number, y: number, mx: number, my: number, a: number, size: number, power: number, out: Point) {
   for (const s of [-1, 1]) {
@@ -64,17 +76,24 @@ function stalked(g: Genome, tree: boolean): Life {
     const f = (u + 1) / 2, bell = f < .5 ? .97 * sqrt(1 - (1 - f / .5) ** 2) ** .85 : f < .82 ? .97 - .13 * p.gap * ease((f - .5) / .3) : lerp(.97 - .13 * p.gap, lip, ease((f - .82) / .12));
     return w * lerp(bell, 1.02 * sqrt(max(.01, 1 - (u * .99) ** 2)), c);
   };
-  /** A thread that is straight when it rests and winds into a tight coil when it pulls. */
+  /** A thread that is straight when it rests and winds into a tight coil when it pulls. It winds up from few turns to many, and pulled tight it is seen a little from above, so that its turns are loops. It leaves its foot and reaches the cell on the open side of a turn: on the tight one it would end in a cusp. */
   const thread = (base: Point, a: number, long: number, c: number, f: number, bow: number, turns: number, out: Point) => {
-    const h = long * (1 - .74 * c) * f, coil = .075 * (tree ? .6 : 1) * ease(c * 1.3), e = TAU * turns * f, side = coil * sin(e) * min(1, f * 9) * min(1, (1 - f) * 9) + bow * sin(f * PI) * (1 - c);
-    out.x = base.x + cos(a) * h - sin(a) * side; out.y = base.y + sin(a) * h + cos(a) * side; return coil * .3 * cos(e);
+    const h = long * (1 - .74 * c) * f, coil = .075 * (tree ? .6 : 1) * ease(c * 1.3), e = TAU * turns * lerp(.3, 1, ease(c / .35)) * min(1, max(0, (f - .1) / .8)) - PI / 2, held = ease(f * 10) * ease((1 - f) * 10), side = coil * sin(e) * held + bow * sin(f * PI) * (1 - c), up = h + .66 * ease((c - .35) / .2) * coil * cos(e) * held;
+    out.x = base.x + cos(a) * up - sin(a) * side; out.y = base.y + sin(a) * up + cos(a) * side; return coil * .09 * cos(e);
   };
   const root = { x: .1 * (p.lean - .5), y: floorY };
   function rope(b: Bench, base: Point, a: number, long: number, c: number, bow: number, turns: number, z: number, w: number, from = 0) {
-    const m = 14 + floor(turns * (7 + 9 * ease(c * 2)));
-    for (const s of [-1, 1]) { b.threads.start(.16, tinge); for (let i = 0; i <= m; i++) { const f = lerp(from, 1, i / m), dz = thread(base, a, long, c, f, bow, turns, o); b.threads.to(o.x - sin(a) * w * s, o.y + cos(a) * w * s, z + dz, .0045); } b.threads.stop(); }
+    const m = 18 + floor(turns * (8 + 20 * ease(c * 2))), line: { x: number; y: number; z: number; u: number; v: number; w: number }[] = [];
+    for (let i = 0; i <= m; i++) { const dz = thread(base, a, long, c, lerp(from, 1, i / m), bow, turns, o); line.push({ x: o.x, y: o.y, z: z + dz, u: 0, v: 0, w }); }
+    // The walls stand off along the normal of the line itself, not of the axis it winds about, and in a tight turn they draw in, or the inner one would fold.
+    line.forEach((q, i) => { const j = line[max(0, i - 1)], k = line[min(m, i + 1)], d = hypot(k.x - j.x, k.y - j.y) || 1; q.u = (j.y - k.y) / d; q.v = (k.x - j.x) / d; });
+    const step = (i: number) => hypot(line[i].x - line[i - 1].x, line[i].y - line[i - 1].y);
+    for (let i = 1; i < m; i++) { const j = line[i - 1], q = line[i], k = line[i + 1], turn = 2 * Math.abs((q.x - j.x) * (k.y - q.y) - (q.y - j.y) * (k.x - q.x)); if (turn) q.w = min(w, max(w * .3, .5 * step(i) * step(i + 1) * hypot(k.x - j.x, k.y - j.y) / turn)); }
+    for (let i = 1; i <= m; i++) line[i].w = min(line[i].w, line[i - 1].w + .2 * step(i));
+    for (let i = m; i > 0; i--) line[i - 1].w = min(line[i - 1].w, line[i].w + .2 * step(i));
+    for (const s of [-1, 1]) { b.threads.start(.16, tinge); for (const q of line) b.threads.to(q.x + q.u * q.w * s, q.y + q.v * q.w * s, q.z, .0045); b.threads.stop(true); }
     // The spring inside winds loosely round the axis of the sheath.
-    b.threads.start(.5, CLEAR); for (let i = 0; i <= m * 2; i++) { const f = lerp(from, 1, i / m / 2), dz = thread(base, a, long, c, f, bow, turns, o), k = w * .55 * sin(f * long * 24) * (1 - .6 * c); b.threads.to(o.x - sin(a) * k, o.y + cos(a) * k, z + dz, w * .3 * (1 + .7 * c)); } b.threads.stop();
+    b.threads.start(.5, CLEAR); line.forEach((q, i) => { const k = q.w * .55 * sin(lerp(from, 1, i / m) * long * 24) * (1 - .6 * c); b.threads.to(q.x + q.u * k, q.y + q.v * k, q.z, q.w * .3 * (1 + .7 * c)); }); b.threads.stop(true);
   }
   return {
     light: phase(p.gap * .4 + .6 * g.palette.light), span: (tree ? 420 : 190) * (.8 + .4 * p.size), motus: tree ? ['Shrinks back as one', 'Si ritrae tutta insieme'] : ['Snaps back, then unwinds', 'Scatta indietro, poi si srotola'],
@@ -89,6 +108,7 @@ function stalked(g: Genome, tree: boolean): Life {
       // What they stand on.
       for (let i = 0; i < 46; i++) { const x = 5 * at(i, 20) - 2.5; if (tree && Math.abs(x) > .5 + .5 * at(i, 24)) continue; b.nuclei.put(x, floorY - .06 - .12 * at(i, 21), .5 * (at(i, 22) - .5), .05 + .1 * at(i, 23), .55, i % 3 ? CLEAR : meal[1], 0, .7, i, 1.3); }
       const c = shared?.c ?? 0, trunk = PI / 2 + lean + .05 * wave(t * .5, 3), bow = .16 * (p.curve - .5) + .03 * wave(t * .6, 1);
+      if (tree) heap(b, root.x, floorY + .02, 0, at, meal[1]); else bells.forEach((q, i) => heap(b, q.base.x, floorY + .02, q.z, (m, k) => at(i * 6 + m, k), meal[1]));
       if (tree) rope(b, root, trunk, high * 1.06, c * .8, bow, coils, 0, .02);
       bells.forEach((bell, i) => {
         const k = bell.spring.c; let a: number, z = bell.z;
@@ -100,8 +120,8 @@ function stalked(g: Genome, tree: boolean): Life {
         const w = bell.size, tilt = a - sway * 2 * (1 - k) + .16 * wave(t * .7, i + 9) * (1 - k), length = w * 2.25 * tall * (1 - .28 * k);
         const axis = bell.axis.set(o.x, o.y, length, u => tilt + .08 * u * sin(t * .8 + i), u => girth(u, k, w * (1 + .14 * k)));
         axis.at(1, 0, q0); bell.mx = q0.x; bell.my = q0.y; bell.ma = q0.a;
-        b.skins.add(axis.skin, { path: .95 / sqrt(w * 6), rim: .16, edge: .09, ink: tinge, rough: .14, grain: 9, sx: length / 2, sy: w, seed: i + key % 50 }, 10, 64);
-        crown(b, axis, 1 - ease(k * 1.4), t * 13 + i, hairs, w * .62, .26);
+        b.skins.add(bowl(axis), { path: .95 / sqrt(w * 6), rim: .16, edge: .09, ink: tinge, rough: .14, grain: 9, sx: length / 2, sy: w, seed: i + key % 50 }, 10, 64);
+        crown(b, axis, 1 - ease(k * 1.4), t * 13 + i, hairs, w * .62, SLANT);
         // Meals go round, the vacuole pumps, the nucleus is a band bent like a horseshoe.
         for (let m = 0; m < 5; m++) { const f = (t * .035 + at(i * 5 + m, 11)) % 1, e = TAU * f, r = w * (.17 + .07 * at(i * 5 + m, 12)) * ease(f / .06) * (1 - ease((f - .92) / .08)); axis.at(.05 + .48 * cos(e), .55 * sin(e), o); b.grains.put(o.x, o.y, z + .4 * w * sin(e * 2), r, -.05, CLEAR, .6); b.nuclei.put(o.x, o.y, z, r * .75, .18, meal[(i + m) % 3], 0, .9, m, 1.2, 1 - .6 * f); }
         if (!tree) for (let m = 0; m < 8; m++) { const e = -1.7 + 3.4 * m / 7; axis.at(.1 + .5 * cos(e) * (p.rise > .5 ? 1 : -1), .6 * sin(e), o); b.nuclei.put(o.x, o.y, z, w * .19, .2, CLEAR, 0, .8, o.a + e, 1); }
@@ -120,6 +140,12 @@ function lodge(g: Genome): Life {
   let t = 0;
   const homes = Array.from({ length: n }, (_, i) => ({ x: (i - (n - 1) / 2) * 1.02 + .12 * (at(i, 1) - .5), z: i === floor(n / 2) ? 0 : .5 * (at(i, 2) - .5), a: PI / 2 + .35 * (at(i, 3) - .5) + (i - (n - 1) / 2) * -.12, k: .85 + .3 * at(i, 4), vase: new Axis(28), who: [0, 1].slice(0, two ? 2 : 1).map(j => ({ s: new Spring(key + i * 31 + j * 7, 7, 12), axis: new Axis(30), m: { x: 0, y: 9, a: 0 } })) }));
   const vase = (u: number) => { const f = (u + 1) / 2; return wide * (f < .42 ? sqrt(max(.02, 1 - (1 - f / .42) ** 2)) : lerp(1, neck, ease((f - .42) / .42)) + .22 * ease((f - .88) / .12)); };
+  /** A line round the glass at the height u: its near side, or the far one. */
+  const hoop = (b: Bench, axis: Axis, u: number, side: number, z: number, path: number, w: number, tint: Ink) => {
+    b.threads.start(path, tint);
+    for (let j = 0; j <= 24; j++) { const e = PI * j / 24, half = axis.at(u, -.985 * cos(e), o), lift = side * SLANT * half * sin(e); b.threads.to(o.x + cos(o.a) * lift, o.y + sin(o.a) * lift, z, w * (.6 + .4 * sin(e + u * 9))); }
+    b.threads.stop();
+  };
   return {
     light: phase(p.gap * .4 + .6 * g.palette.light), span: 170 + 90 * p.size, motus: ['Drops into its vase, then rises', 'Si ritira nel vaso, poi risale'], company: { specks: 190, bacteria: 22, neighbours: 1, strength: .7 }, spread: .15,
     centre(out) { const h = homes[floor(n / 2)]; out.x = h.x; out.y = base + .85 * tall; },
@@ -130,17 +156,20 @@ function lodge(g: Genome): Life {
       for (let i = 0; i < 44; i++) b.nuclei.put(5 * at(i, 20) - 2.5, base - .16 - .12 * at(i, 21), .5 * (at(i, 22) - .5), .05 + .1 * at(i, 23), .55, i % 3 ? CLEAR : meal[1], 0, .7, i, 1.3);
       homes.forEach((h, i) => {
         const H = tall * h.k, by = base + (foot ? .1 : 0); h.vase.set(h.x, by, H, u => h.a + .06 * u, u => vase(u) * h.k);
-        b.skins.add(h.vase.skin, { path: .16, rim: .42, edge: .07, ink: dimmed(glass, .35), rimInk: glass, rough: .12, grain: 18, sx: H / 2, sy: wide, seed: i }, 10, 80);
+        b.skins.add(bowl(h.vase), { path: .16, rim: .42, edge: .07, ink: dimmed(glass, .35), rimInk: glass, rough: .12, grain: 18, sx: H / 2, sy: wide, seed: i }, 10, 80);
+        heap(b, h.x, base - (foot ? .1 : .02), h.z, (m, k) => at(i * 6 + m, k), meal[1]);
         if (foot) { b.threads.start(.6, glass); b.threads.to(h.x, base - .1, h.z, .05); b.threads.to(h.x, by + .02, h.z, .025); b.threads.stop(); }
-        if (p.ribs > .45) for (let m = 1; m < 11; m++) { b.threads.start(.1, glass); for (let j = 0; j <= 8; j++) { h.vase.at(-.8 + 1.7 * m / 11, j / 4 - 1, o); b.threads.to(o.x, o.y, h.z, .006); } b.threads.stop(); }
+        hoop(b, h.vase, 1, -1, h.z, .16, .007, glass);
+        // Rings of growth: laid down one after the other, never at the same distance nor equally thick.
+        if (p.ribs > .45) for (let m = 1; m < 11; m++) { const k = i * 20 + m, u = -.8 + 1.7 * (m + .7 * (at(k, 43) - .5)) / 11, k1 = .6 + .8 * at(k, 44); hoop(b, h.vase, u, -1, h.z, .1 * k1, .006 * k1, glass); hoop(b, h.vase, u, 1, h.z, .035 * k1, .006 * k1, dimmed(glass, .4)); }
         h.who.forEach((w, j) => {
           const c = w.s.c, side = h.who.length > 1 ? j * 2 - 1 : 0, long = H * lerp(1.5, .62, c) * (1 - .14 * j), fat = wide * h.k * (side ? .52 : .66);
-          h.vase.at(-.97, 0, o); const out = h.a + side * .1 * (1 - c), nod = .2 * wave(t * .5, i * 3 + j) * (1 - c);
-          w.axis.set(o.x, o.y, long, u => out + ease(u) * (nod + side * .34 * (1 - c)) + side * .12 * sin((u + 1) * 2.6), u => { const f = (u + 1) / 2; return fat * lerp(.1 + .9 * f ** 1.35 * (1 - .2 * ease((f - .75) / .1) + .52 * ease((f - .88) / .12)), .95 * sqrt(max(.01, 1 - (u * .99) ** 2)), c); });
+          h.vase.at(-.97, 0, o); const room = max(0, vase(.7) * h.k - fat * .62) / H, out = h.a + side * min(.1, room) * (1 - c), nod = .2 * wave(t * .5, i * 3 + j) * (1 - c);
+          w.axis.set(o.x, o.y, long, u => out + ease((u - .25) / .75) * (nod + side * .5 * (1 - c)) + side * .03 * sin((u + 1) * 2.6), u => { const f = (u + 1) / 2; return fat * lerp(.1 + .9 * f ** 1.35 * (1 - .2 * ease((f - .75) / .1) + .52 * ease((f - .88) / .12)), .95 * sqrt(max(.01, 1 - (u * .99) ** 2)), c); });
           w.axis.at(1, 0, w.m);
-          b.skins.add(w.axis.skin, { path: 1.25, rim: .14, edge: .08, ink: tinge, rough: .15, grain: 9, sx: long / 2, sy: fat, seed: i * 3 + j }, 10, 84);
-          crown(b, w.axis, 1 - ease(c * 1.4), t * 13 + i + j, 60, fat * .78, .26);
-          b.threads.start(.13, CLEAR); for (let m = 0; m <= 30; m++) { w.axis.at(-.7 + m / 30 * 1.3, .28 * sin(m * .5), o); b.threads.to(o.x, o.y, h.z, fat * .16); } b.threads.stop();
+          b.skins.add(bowl(w.axis), { path: 1.25, rim: .14, edge: .08, ink: tinge, rough: .15, grain: 9, sx: long / 2, sy: fat, seed: i * 3 + j }, 10, 84);
+          crown(b, w.axis, 1 - ease(c * 1.4), t * 13 + i + j, 60, fat * .78, SLANT);
+          b.threads.start(.13, CLEAR); for (let m = 0; m <= 90; m++) { w.axis.at(-.7 + m / 90 * 1.3, .28 * sin(m / 6), o); b.threads.to(o.x, o.y, h.z, fat * .16 * sqrt(1 - (m / 45 - 1) ** 8)); } b.threads.stop(true);
           for (let m = 0; m < 6; m++) { const f = (t * .03 + at(m + j * 7, 11)) % 1, e = TAU * f, r = fat * (.2 + .1 * at(m, 12)) * ease(f / .06) * (1 - ease((f - .92) / .08)); w.axis.at(.3 + .5 * cos(e), .5 * sin(e), o); b.grains.put(o.x, o.y, h.z, r, -.05, CLEAR, .6); b.nuclei.put(o.x, o.y, h.z, r * .75, .18, meal[m % 2], 0, .9, m, 1.2, 1 - .6 * f); }
           for (let m = 0; m < 24; m++) { w.axis.at(1.8 * at(m, 14) - .9, 1.4 * at(m, 15) - .7, o); b.grains.put(o.x + .01 * wave(t, m), o.y + .01 * wave(t, m + 7), h.z, .007 + .01 * at(m, 16), .2, CLEAR); }
           const s = new Pump(9, at(i, 13 + j)).at(t).size; w.axis.at(.58, .4, o); b.grains.put(o.x, o.y, h.z, fat * .26 * s, -.4, CLEAR); b.grains.put(o.x, o.y, h.z, fat * .26 * s, .05, CLEAR, 1);

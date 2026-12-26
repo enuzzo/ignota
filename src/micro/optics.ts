@@ -97,8 +97,9 @@ export class Grains {
     const wall = soft.mul(.62).add(.085);
     const ring = exp(r.sub(.92).div(wall).pow(2).negate()).mul(float(.13).div(wall));
     let body: N = mix(solid, ring, look.y);
-    // Rings of diffraction open round a drop that is well out of focus.
-    body = body.mul(cos(r.mul(7.5)).mul(min(soft, .55)).mul(.4).add(1));
+    // Rings of diffraction open round a drop that is well out of focus: two or three soft ones, however far it is.
+    const spreadOut = max(wide.div(2.2), 1);
+    body = body.mul(cos(r.mul(7.5).div(spreadOut)).mul(min(soft, .55)).mul(float(.4).div(spreadOut.sqrt())).add(1));
     if (rough) {
       const id = varying(vec2(a.w.mul(977), c.w)) as N;
       const n = (mx_noise_float as N)(vec3(at.mul(2.3), id.x)).add((mx_noise_float as N)(vec3(at.mul(6.1), id.x.add(9))).mul(.7));
@@ -197,6 +198,7 @@ export class Threads {
   private z: number[] = [];
   private w: number[] = [];
   private k: number[] = [];
+  private room: number[] = [];
   private path = 0;
   private ink: Ink = [0, 0, 0];
   constructor(private limit: number, private focus: Focus) {
@@ -228,16 +230,32 @@ export class Threads {
     }
     this.n++;
   }
-  stop() {
+  /**
+   * Ends the line. `winds`: it bends back on itself and in and out of focus. Its blur then changes without a kink where
+   * it crosses the plane of focus, and is never wider than the bend, or the inner side would fold into a fan.
+   */
+  stop(winds = false) {
     const { x, y, z, w } = this, last = x.length - 1;
     if (last < 1 || this.n + last + 3 > this.limit) return;
     this.write(0, 0, 0, 0, 0);
     const plane = this.focus.plane.value, spread = this.focus.spread.value, px = this.focus.pixel.value;
+    for (let i = 0; i <= last; i++) { const far = Math.abs(z[i] - plane); z[i] = w[i] + (winds ? Math.hypot(far, .15) - .15 : far) * spread + px * .75; }
+    if (winds) {
+      const step = (i: number) => Math.hypot(x[i] - x[i - 1], y[i] - y[i - 1]), room = this.room;
+      room.length = last + 1; room.fill(1);
+      for (let i = 1; i < last; i++) {
+        const turn = 2 * Math.abs((x[i] - x[i - 1]) * (y[i + 1] - y[i]) - (y[i] - y[i - 1]) * (x[i + 1] - x[i]));
+        if (turn) room[i] = Math.min(1, .9 * step(i) * step(i + 1) * Math.hypot(x[i + 1] - x[i - 1], y[i + 1] - y[i - 1]) / turn);
+      }
+      // It narrows towards the bend little by little: a coil is as soft on the open side of a turn as on the tight one.
+      for (let i = 1; i <= last; i++) room[i] = Math.min(room[i], room[i - 1] + .06 * step(i));
+      for (let i = last; i > 0; i--) room[i - 1] = Math.min(room[i - 1], room[i] + .06 * step(i));
+      for (let i = 0; i <= last; i++) z[i] = Math.min(z[i], Math.max(room[i], w[i] * .3 + px * .75));
+    }
     for (let i = 0; i <= last; i++) {
       const a = Math.max(0, i - 1), b = Math.min(last, i + 1);
       const dx = x[b] - x[a], dy = y[b] - y[a], d = Math.hypot(dx, dy) || 1;
-      const wide = w[i] + Math.abs(z[i] - plane) * spread + px * .75;
-      this.write(i, -dy / d, dx / d, wide, w[i] / wide * this.k[i]);
+      this.write(i, -dy / d, dx / d, z[i], Math.min(1, w[i] / z[i]) * this.k[i]);
     }
     this.write(last, 0, 0, 0, 0);
   }
@@ -269,9 +287,13 @@ export interface Matter {
   /** Rows of cilia roots along the body, and the roll that carries them. */
   roll?: number;
   seed?: number;
+  /** The shape says itself where in the body the texture is read (s and t): for outlines far from a disc, where it would be combed. */
+  own?: boolean;
+  /** A slice of even thickness: it does not thin out towards the rim of the disc, so two of them side by side are one. */
+  even?: boolean;
 }
 /** Writes the place of the point (u, v) of the unit disc and returns the half thickness of the body there. */
-export type Shape = (u: number, v: number, out: { x: number; y: number }) => number;
+export type Shape = (u: number, v: number, out: { x: number; y: number; s: number; t: number }) => number;
 
 const circles = new Map<number, Float64Array>();
 /** Cosine and sine of each sector, worked out once. */
@@ -329,14 +351,14 @@ export class Skins {
     if (start + total > this.limit) return;
     const [p, k, c, e, s] = this.list.map(a => a.array as Float32Array);
     const ink = m.ink ?? [0, 0, 0], rimInk = m.rimInk ?? ink, grain = m.grain ?? 7;
-    const o = { x: 0, y: 0 }, ring = circle(sectors);
+    const o = { x: 0, y: 0, s: 0, t: 0 }, ring = circle(sectors);
     const write = (u: number, v: number) => {
       const i = this.n++, h = shape(u, v, o), i3 = i * 3, i4 = i * 4;
       p[i3] = o.x; p[i3 + 1] = o.y; p[i3 + 2] = m.edge ?? .05;
-      k[i4] = u; k[i4 + 1] = v; k[i4 + 2] = h; k[i4 + 3] = m.roll ?? 0;
+      k[i4] = m.even ? 0 : u; k[i4 + 1] = m.even ? 0 : v; k[i4 + 2] = h; k[i4 + 3] = m.roll ?? 0;
       c[i4] = ink[0]; c[i4 + 1] = ink[1]; c[i4 + 2] = ink[2]; c[i4 + 3] = m.path;
       e[i4] = rimInk[0]; e[i4 + 1] = rimInk[1]; e[i4 + 2] = rimInk[2]; e[i4 + 3] = m.rim;
-      s[i4] = u * (m.sx ?? .8) * grain - (m.flowX ?? 0); s[i4 + 1] = v * (m.sy ?? m.sx ?? .8) * grain - (m.flowY ?? 0); s[i4 + 2] = m.seed ?? 0; s[i4 + 3] = m.rough ?? .5;
+      s[i4] = (m.own ? o.s : u * (m.sx ?? .8)) * grain - (m.flowX ?? 0); s[i4 + 1] = (m.own ? o.t : v * (m.sy ?? m.sx ?? .8)) * grain - (m.flowY ?? 0); s[i4 + 2] = m.seed ?? 0; s[i4 + 3] = m.rough ?? .5;
     };
     write(0, 0);
     for (let j = 1; j <= rings; j++) {

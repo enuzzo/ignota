@@ -1,7 +1,7 @@
 import type { Genome } from '../genome/genome';
 import { coronaKind, coronaLobes, coronaRays } from '../genome/microKinds';
 import { unitAt } from '../genome/hash';
-import { CLEAR, Cytoplasm, Pump, Swimmer, TAU, absorb, clamp, cos, ease, exp, floor, hypot, keyOf, lerp, max, min, PI, sin, sqrt, wave, type Life, type Point } from './life';
+import { CLEAR, Cytoplasm, Pump, Swimmer, TAU, absorb, atan2, cos, ease, exp, floor, hypot, keyOf, lerp, max, min, PI, sin, sqrt, wave, type Life, type Point } from './life';
 import type { Illumination, Ink } from './optics';
 
 
@@ -181,19 +181,75 @@ function wheel(g: Genome): Life {
   };
 }
 
-/** After the coenobia of green algae: a plate of cells that opens like a flower and closes again. */
+/** One cell of the plate at rest: where it stands (rim cells at 1 from the middle), and its wall when the pores are shut and open. */
+interface Tile { x: number; y: number; r: number; a: number; fit: number; edge: boolean; shut: Float32Array; open: Float32Array }
+/** Sides of a cell: a rim cell carries horns and needs more of them. */
+const SIDES = [72, 144] as const;
+
+/**
+ * A plate of cells pressed wall to wall. Rings of seats from the rim to the middle push each other into even
+ * places, then every cell grows until it meets its neighbours: a wall lies halfway between two seats, so both
+ * cells draw the same line, and only the corners stay a little behind. There the pores are.
+ */
+function mosaic(rim: number, horn: number, loose: number, fewer: boolean, at: (i: number, k: number) => number): Tile[] {
+  const step = 2 * sin(PI / rim), rings = max(1, Math.round(1 / (.86 * step)));
+  const seats: { x: number; y: number }[] = [];
+  for (let k = rings; k >= 0; k--) {
+    const n = k === rings ? rim : k ? Math.round(rim * k / rings) - (fewer && k > 1 ? 1 : 0) : 1;
+    for (let i = 0; i < n; i++) {
+      const a = TAU * (i + .5 * ((rings - k) % 2) + (k === rings ? .1 : .3) * (at(seats.length, 5) - .5)) / n, r = k / rings;
+      seats.push({ x: cos(a) * r, y: sin(a) * r });
+    }
+  }
+  for (let turn = 0; turn < 80; turn++) for (let i = rim; i < seats.length - 1; i++) {
+    const c = seats[i]; let fx = 0, fy = 0;
+    for (const s of seats) { const dx = c.x - s.x, dy = c.y - s.y, d = hypot(dx, dy); if (s === c || d > 2.2 * step) continue; const f = (step / d) ** 5 / d; fx += dx * f; fy += dy * f; }
+    const k = min(.02 * step, .06 * step * hypot(fx, fy)) / (hypot(fx, fy) || 1); c.x += fx * k; c.y += fy * k;
+  }
+  // Living walls are never ruled: the whole plane is drawn a little out of true, and both sides of a wall with it.
+  const bent = (x: number, y: number, out: Float32Array, j: number) => {
+    const k = 3.6 / step, w = .035 * step;
+    out[j] = x + w * (sin(y * k + TAU * at(1, 6)) + .6 * sin(y * k * 1.9 - x * k + TAU * at(2, 6)));
+    out[j + 1] = y + w * (sin(x * k + TAU * at(3, 6)) + .6 * sin(x * k * 1.7 + y * k + TAU * at(4, 6)));
+  };
+  return seats.map((c, n) => {
+    const edge = n < rim, sides = SIDES[+edge], a = atan2(c.y, c.x), walls: { a: number; h: number }[] = [];
+    const wall = (x: number, y: number, k = .515) => walls.push({ a: atan2(y - c.y, x - c.x), h: k * hypot(x - c.x, y - c.y) });
+    for (const s of seats) if (s !== c && hypot(s.x - c.x, s.y - c.y) < 2.1 * step) wall(s.x, s.y);
+    // Outwards a rim cell ends in a shallow bay between two shoulders.
+    if (edge) for (const [q, d, k] of [[0, .92, .42], [.8, 1.15, .5], [-.8, 1.15, .5]]) wall(c.x + cos(a + q) * d * step, c.y + sin(a + q) * d * step, k);
+    const horns = edge ? [-1, 1].map((side, k) => ({ q: side * (.5 + .1 * (at(2 * n + k, 7) - .5)), l: horn * (.8 + .4 * at(2 * n + k, 8)), w: .19 + .05 * at(2 * n + k, 9) })) : [];
+    const table = (hard: number) => {
+      const out = new Float32Array(2 * sides + 2);
+      for (let i = 0; i < sides; i++) {
+        const e = TAU * i / sides, q = edge ? e - .55 * sin(e) : e; let sum = 0;
+        for (const w of walls) { const k = cos(a + q - w.a) / w.h; if (k > 0) sum += k ** hard; }
+        const turn = q > PI ? q - TAU : q, r = sum ** (-1 / hard) + horns.reduce((l, h) => l + .5 * step * h.l * exp(-(((turn - h.q) / h.w) ** 2)), 0);
+        bent(c.x + cos(a + q) * r, c.y + sin(a + q) * r, out, 2 * i);
+      }
+      bent(c.x, c.y, out, 2 * sides);
+      return out;
+    };
+    return { x: c.x, y: c.y, r: hypot(c.x, c.y), a, fit: min(...walls.map(w => w.h)), edge, shut: table(18), open: table(loose) };
+  });
+}
+
+/** After the coenobia of green algae: a plate of cells, wall to wall, whose pores open like a flower and close again. */
 function rosette(g: Genome): Life {
   const p = g.plan, key = keyOf(g), at = (i: number, k = 0) => unitAt(key, i, 580 + k);
-  const outer = coronaLobes(g), horn = .35 + .8 * p.skirt, R = .6 + .12 * p.flare;
-  const pigment: Ink = absorb(.7, .17, [128, 142, 78, 158, 112][floor(p.curve * 5)], .42), reach = .1 + .17 * p.reach;
-  const cells: { r: number; a: number; s: number; n: number }[] = [];
-  const s0 = R * PI / outer * 1.04, stride = 1.8 * s0 / R;
-  for (let radius = 1, ring = outer, k = 0; radius > .12; radius -= stride, ring = floor(PI * radius * R / s0) - (p.gap > .6 ? 1 : 0), k++) {
-    if (ring < 3) { cells.push({ r: 0, a: 0, s: min(s0 * 1.25, max(s0, radius * R)), n: cells.length }); break; }
-    for (let i = 0; i < ring; i++) cells.push({ r: radius, a: TAU * (i + .5 * (k % 2)) / ring, s: min(s0 * 1.2, radius * R * PI / ring * 1.04), n: cells.length });
-  }
+  const horn = .35 + .8 * p.skirt, R = .6 + .12 * p.flare;
+  const pigment: Ink = absorb(.7, .17, [128, 142, 78, 158, 112][floor(p.curve * 5)], .42), reach = .1 + .17 * p.reach, wall = pigment.map(i => i * 1.6) as unknown as Ink;
+  const cells = mosaic(coronaLobes(g), .75 * horn, lerp(9, 5.5, p.gap), p.gap > .6, at);
   const swimmer = new Swimmer(key, { speed: .07, roll: .3, wander: .5, graze: .3, startle: 0 });
   let t = 0, turn = 0;
+  // A slow breath that starts at the centre and reaches the rim last.
+  const breath = (r: number) => ease(.5 + .75 * sin(t * .42 - r * 1.3));
+  /** From the plate at rest to the slide. One smooth map for all, so walls that meet stay together. */
+  const lay = (x: number, y: number, out: Point) => {
+    const r = hypot(x, y), open = breath(r), k = R * (1.04 + .14 * open), a = turn + .06 * open * (1 - r), c = cos(a) * k, s = sin(a) * k;
+    out.x = swimmer.x + x * c - y * s; out.y = swimmer.y + x * s + y * c;
+  };
+  const line = new Float32Array(2 * SIDES[1]), mid = { x: 0, y: 0 };
   return {
     light: phase(p.lean * .4 + .6 * g.palette.light), span: 60 + 60 * p.size, motus: ['Opens and closes', 'Si apre e si chiude'],
     company: { specks: 80, bacteria: 14, neighbours: 3, strength: .7 },
@@ -206,29 +262,27 @@ function rosette(g: Genome): Life {
     draw(b) {
       b.cilia.ink.value.set(.2, 0, 0, 0);
       const beat = t * 5.2;
-      for (const c of cells) {
-        // A slow breath that starts at the centre and reaches the rim last.
-        const open = ease(.5 + .75 * sin(t * .42 - c.r * 1.3)), a = c.a + turn + .06 * open * (1 - c.r), d = R * c.r * (1 + .22 * open);
-        const x = swimmer.x + cos(a) * d, y = swimmer.y + sin(a) * d, z = .3 * (1 - open) * c.r * c.r - .08, edge = c.r > .99;
-        const s = c.s * (1 + .03 * sin(t * .8 + c.n));
+      cells.forEach((c, n) => {
+        const open = breath(c.r), sides = SIDES[+c.edge], z = .3 * (1 - open) * c.r * c.r - .08, s = c.fit * R * 1.1, a = c.a + turn;
+        for (let i = 0; i < sides; i++) { lay(lerp(c.shut[2 * i], c.open[2 * i], open), lerp(c.shut[2 * i + 1], c.open[2 * i + 1], open), o); line[2 * i] = o.x; line[2 * i + 1] = o.y; }
+        lay(c.shut[2 * sides], c.shut[2 * sides + 1], mid);
+        const { x, y } = mid;
         b.skins.add((u, v, out) => {
-          const q = Math.atan2(v, u), r = hypot(u, v);
-          // Rim cells carry two horns, the others are pressed into polygons.
-          const w = edge ? 1 + horn * .75 * (exp(-(((q - .5) / .24) ** 2)) + exp(-(((q + .5) / .24) ** 2))) - .16 * exp(-((q / .3) ** 2))
-            : 1 + .06 * cos(5 * q + c.n) + .04 * cos(6 * q);
-          const m = s * w * r; out.x = x + cos(a + q) * m; out.y = y + sin(a + q) * m;
+          const i = 2 * ((Math.round(atan2(v, u) / TAU * sides) + sides) % sides), r = hypot(u, v);
+          out.x = lerp(x, line[i], r); out.y = lerp(y, line[i + 1], r);
+          out.s = R * lerp(c.shut[2 * sides], c.shut[i], r); out.t = R * lerp(c.shut[2 * sides + 1], c.shut[i + 1], r);
           return s * .75;
-        }, { path: 2, rim: .16, edge: .1, ink: pigment.map(i => i * 1.6) as unknown as Ink, rough: .18, grain: 26, sx: s, seed: c.n }, 7, 40);
-        const f = t * .25 + c.n;
-        b.nuclei.put(x + cos(a + 2.4) * s * .32, y + sin(a + 2.4) * s * .32, z, s * .28, .22, CLEAR, 0, 1, 0, .6);
+        }, { path: 2, rim: .16, edge: .1, ink: wall, rough: .18, grain: 26, own: true, seed: n }, 3, sides);
+        const f = t * .25 + n;
+        b.nuclei.put(x + cos(a + 2.4) * s * .32, y + sin(a + 2.4) * s * .32, z, s * (.25 + .06 * at(n, 10)), .22, CLEAR, 0, 1, 0, .6);
         b.grains.put(x + cos(a - .7) * s * .26, y + sin(a - .7) * s * .26, z, s * .2, .2, CLEAR, .7);
         for (let k = 0; k < 6; k++) {
-          const q = f * (k % 2 ? .6 : -.5) + k * 1.9, m = s * (.35 + .3 * at(c.n * 7 + k, 3));
-          b.grains.put(x + cos(q) * m, y + sin(q) * m, z, s * (.05 + .06 * at(c.n * 7 + k, 4)), .1, CLEAR);
+          const q = f * (k % 2 ? .6 : -.5) + k * 1.9, m = s * (.35 + .3 * at(n * 7 + k, 3));
+          b.grains.put(x + cos(q) * m, y + sin(q) * m, z, s * (.05 + .06 * at(n * 7 + k, 4)), .1, CLEAR);
         }
-        if (edge) for (let k = -1; k <= 1; k++) b.cilia.put(x + cos(a) * s * .86, y + sin(a) * s * .86, z, a + k * .35, reach * 1.35, beat - c.a * 5 + k, .65, 1);
-        else if (c.r > 0) { const pore = s * .16 * clamp(open); b.grains.put(x + cos(a) * s, y + sin(a) * s, z, pore, -.1, CLEAR); }
-      }
+        // The hairs leave from the bay between the horns.
+        if (c.edge) for (let k = -1; k <= 1; k++) { const i = (2 * (sides + 5 * k)) % (2 * sides); b.cilia.put(lerp(x, line[i], .93), lerp(y, line[i + 1], .93), z, a + k * .35, reach * 1.35, beat - c.a * 5 + k, .65, 1); }
+      });
     },
   };
 }
