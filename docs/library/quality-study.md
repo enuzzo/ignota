@@ -73,7 +73,7 @@ What to rebuild first in the sea, by how often it is met and how much it hurts:
 | 1 | crystal | halite, quartz, selenite, on a plant | Prisms, blades and feathers hold; the cubes are an object, not a being | **A C** one cube with the same square maze on every face, five or six times, threaded on a rod: 9045627, 5352006, 3296842. **A** ruled horizontal bands on blunt slabs: 2071087, 1769658 |
 | 2 | plasmodium | Physarum, Stemonitis, Trichia | The film and the net are right, their ends are not | **F** veins stop in an open cut pipe, with the hole in sight: 7032972. **F** the stalks of the fruit bodies show their feet in front of the bark, not on it: 7032972, 6926136. **P** thick fingers that stop dead on a trunk: 6926136 |
 | 3 | bracket | Trametes, Fomes, Stereum | Thick ones are very good, thin ones are torn paper | **A** corners and points where a shelf should be a round lobe: 3972672, 7563689, 8343904, 9681807, 2206383. **P** 3972672 has no thickness where it meets the trunk. The hoof-like ones 6440165 and 9564062 are excellent |
-| 4 | walker | stick insect, leaf insect, harvestman | Bodies, joints and feet are excellent, the leaf on the back is a table | **F A** the leaf stands on a hard trapezoid stool and does not touch the back: 4658800, 1546653, 9570003. **P** 4830859: loose discs planted upright on the bark |
+| 4 | walker | stick insect, leaf insect, harvestman | Bodies, joints and feet are excellent, the leaf on the back is a table | **A P** the leaf rests on a hard trapezoid stool, so it stays above the back like a table: 4658800, 1546653, 9570003. **P** 4830859: coloured discs stuck upright along the back, like stickers |
 | 5 | succulent | Lithops, Haworthia, Fenestraria, Kalanchoe | Rosettes and stems with leaves live, the window plants are pipes | **A C** straight cylinders cut flat, with a lens dropped in: 3100463, 7751433, 2756599. **A** upright walls and a knife edge around the top: 9621224, 9121232, 2225248. **F** white teeth laid on the leaf, not grown from its edge: 8825172, 9323631 |
 | 6 | orchid | Ophrys, Dracula, Bulbophyllum | Lives | **F** withered flower with crumbs of petal that hang beside it: 3272505. **A** 2187251: petals in one flat triangle |
 | 7 | lantern | hellebore, Tacca | Lives | **A** bright triangular chips on the tips of the petals, seen close: 1068215, 1230470, 6259799. **C** round petals all alike |
@@ -123,6 +123,52 @@ What to rebuild first under the microscope:
 1. The rosette: walls that meet, with small gaps only where four cells come together.
 2. The bends of the spirilla: keep the radius of the tube smaller than the radius of the bend, or squeeze the inner wall.
 3. The membrane at the pits: one smooth curve, and the grain of the cell clipped by that same curve.
+
+### Tanks (36, a quick look)
+
+Only a quick look, as agreed: each tank once whole at pixel ratio 2 and once from near after a tap, 24 doubtful corners
+enlarged and 15 of them photographed again from three sides. Not looked at: every corner of every tank, long movement, the
+animals one by one.
+
+All 36 hold as a picture, and the fish are excellent from near. In the 21 tanks of real species (fresh water and sea) four
+have a fault; the 15 Ignota ones have most of the others.
+
+| Tank | Part | What is seen |
+|---|---|---|
+| Corallium (`scape=reef`) | the stony corals, from near | **A** the worst case of all the tanks: fingers and plates are hard blocks with flat faces and cut tips, the stones behind have ruled ridges, the red fan is made of straight bars. From the room it is fine. These are the corals of `src/aquarium/coral.ts`; those of `scapes/madrepore.ts` in the other reefs are round and can take their place |
+| Themis, Leuke, Galene | mushroom caps | **A** from the room each cap has about six flat sides and a straight rim, like a folded lampshade. From near the same caps are round |
+| Amalthea | curled ferns | **A** from the room every curl is an octagon. From near it is a true spiral |
+| Antheia | blue plants and green tables that hang | **F** the thick foot ends in a flat disc in the water, in front of the pillar and under the vault, without touching the stone; two blue ones and at least one green table |
+| Arachne | loose cords | **F** the free ends of the short cords start in the water in front of the stone, and short bits hang between two cords |
+| Izumi | roots under the vault | **F** some start with a blunt cut in front of the wall |
+| Kohaku | branch at the surface, on the right | **A** it ends in one straight vertical cut |
+| Conca | the giant clam | **A** the mantle meets the shell along a ruled line |
+| 12 of the 15 Ignota tanks (all but Vespera, Selene and Nemea) | white flakes in the water | **C** a few star shapes, all alike and very white: read as snow, not as spores |
+
+The caps and the curls are one cause and one small repair, the best value of this list: `carpet()` in
+`src/aquarium/scapes/carpet.ts` (called by `sward.ts`) draws one single mesh with the plainest form for the whole tank while the zoom is under 1.45
+(tier high), whatever the size of the plant on the screen. The steps by size (`NEAR`, `MACRO`) only work beyond that zoom. A cap 100
+pixels wide is drawn as if it were 10. Give the large plants a rounder far form, or let the size decide from the room too. Measure it
+with `npm run bench`: this mesh is there to save vertices.
+
+### All fifty families, from the least to the most believable
+
+The order in which to rebuild. It joins the three tables above, weighing how many of the twelve seeds are touched and how much the
+fault hurts on the first look. It is one pair of eyes: neighbours could swap places.
+
+- **Rebuild a part**: 1 knot, 2 crystal, 3 siphon, 4 frond, 5 basket, 6 plasmodium, 7 corona, 8 tube, 9 bell, 10 bracket, 11
+  walker, 12 angel, 13 succulent, 14 serpulid, 15 radiolarian, 16 helix, 17 capsid.
+- **Correct one detail**: 18 umbra, 19 orchid, 20 swimmer, 21 crinoid, 22 velifer, 23 lantern, 24 trumpet, 25 sundew, 26
+  veiled, 27 spindle, 28 stalk, 29 pisces, 30 lobe, 31 tuft, 32 slug, 33 curler, 34 horn.
+- **Leave alone**: 35 seedhead, 36 crozier, 37 maw, 38 ghost, 39 ammonite, 40 phage, 41 valve, 42 crawler, 43 flow, 44 rod,
+  45 sporangia, 46 rotor, 47 lichen, 48 lance, 49 urchin, 50 mitosis.
+
+Maw, in the last group, has one weak point (its side mouths are copies). What all three worlds share:
+
+1. **Ends and joints.** Most of the floating parts are attached in the code and still look detached, because the root is a cut
+   edge with no swelling and no change of colour. A measure of distance will not find them: look for open rims at the joints.
+2. **Rods and rings.** Straight bars at equal distances, crossed by perfect circles: harp, net, lace crown, sail, lodge, collar.
+3. **One mould.** Salps, swimming bells, crystal cubes, petals, particles round a vesicle: vary size, turn and age of each copy.
 
 ## Ranking
 
@@ -233,7 +279,7 @@ repeated on a quiet machine before anybody works on it.
 
 ## What is strong: leave it alone
 
-All 36 tanks, on the computer and on the phone. Medusae, sea angels, umbra, veiled and velifer, urchins, curlers.
+The 36 tanks as pictures, on the computer and on the phone (their few faults are in the random round). Medusae, sea angels, umbra, veiled and velifer, urchins, curlers.
 Slugs, walkers and crawlers in their places. Diatoms, rods, mitosis, rotifers and stalked bells. Movement: in the 50
 strips I saw no part come off a body and no leg go through one.
 
