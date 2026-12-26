@@ -7,7 +7,7 @@
  *   node tools/afloat.mjs [tank,tank...] [--near=0.05] [--jobs=6] [--all]
  *
  * `--near` is how far apart two pieces may be and still count as touching, in units of the tank (one is a decimetre).
- * Not read: plants drawn as many copies of one (they are sown on the ground map), animals, and what moves.
+ * Not read: plants drawn as many copies of one (they are sown on the ground map), and what swims.
  * `--all` lists every loose piece, not only the largest of each kind. Exit code 1 when something is loose.
  */
 import { fork } from 'node:child_process';
@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 
 const args = process.argv.slice(2), flag = (name, or) => args.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? or;
 const near = Number(flag('near', 0.05)), jobs = Number(flag('jobs', 6)), root = new URL('..', import.meta.url);
-const tanks = args.find((a) => !a.startsWith('--'))?.split(',') ?? ['iwagumi', 'ryuboku', 'sanzon', 'reef', ...readdirSync(new URL('src/aquarium/scapes/tanks', root)).map((f) => f.replace('.ts', ''))];
+const tanks = args.find((a) => !a.startsWith('--'))?.split(',') ?? ['iwagumi', 'ryuboku', 'sanzon', 'reef', 'thalassa', ...readdirSync(new URL('src/aquarium/scapes/tanks', root)).map((f) => f.replace('.ts', ''))];
 
 if (process.send) await work(Number(flag('job', 0)));
 else {
@@ -50,26 +50,34 @@ async function work(job) {
     for (const [i, tank] of tanks.entries()) if (i % jobs === job) {
       try {
         let kit;
-        if (tank === 'reef') {
+        if (tank === 'reef' || tank === 'thalassa') {
           const { Group } = await import('three'), { makeRocks } = await vite.ssrLoadModule('/src/aquarium/rocks.ts'), { makeCoral } = await vite.ssrLoadModule('/src/aquarium/coral.ts');
-          kit = { group: new Group().add(makeRocks(), makeCoral()), bed: () => -2.6 };
+          kit = { group: new Group().add(makeRocks(), ...(tank === 'reef' ? [makeCoral()] : [])), bed: () => -2.6 };
         } else if (['iwagumi', 'ryuboku', 'sanzon'].includes(tank)) kit = (await vite.ssrLoadModule('/src/aquarium/nature/garden.ts')).garden(tank);
         else {
           const { scape } = await vite.ssrLoadModule(`/src/aquarium/scapes/tanks/${tank}.ts`);
           kit = new Kit(scape);
           scape.build(kit);
         }
-        process.send({ tank, ...look(kit) });
+        // What lives fixed to the ground of an Ignota tank, where the page itself puts it.
+        let life;
+        if (tank === 'thalassa' || kit.settlers?.length) {
+          (await vite.ssrLoadModule('/src/aquarium/ignota/realm.ts')).enter('thalassa');
+          life = await (await vite.ssrLoadModule('/src/aquarium/ignota/index.ts')).inhabit('thalassa', 4821, tank === 'thalassa' ? undefined : kit);
+        }
+        process.send({ tank, ...look(kit, life?.shade.map((g, k) => [`animal ${life.colonies[k].cast.seed ?? k}`, g]) ?? []) });
       } catch (e) { process.send({ tank, error: String(e.stack).split('\n').slice(0, 3).join(' ') }); }
     }
   } finally { await vite.close(); }
   process.exit(0);
 }
 
-function look(kit) {
+function look(kit, animals) {
   const sheets = [];
   kit.group.traverse((o) => { const g = o.geometry; if (g?.index && !g.isInstancedBufferGeometry && !o.isInstancedMesh && !Object.values(g.attributes).some((a) => a.isInstancedInterleavedBuffer || a.data?.isInstancedInterleavedBuffer || a.isInstancedBufferAttribute)) sheets.push([o.name || 'plants', g]); });
   for (const [surface, colony] of Object.entries(kit.reef ?? {})) { const g = colony.geometry(); if (g.index.count) sheets.push([`coral ${surface}`, g]); }
+  // An animal is one piece here: tools/joined.mjs looks after its parts.
+  const whole = sheets.push(...animals) - animals.length;
   const pieces = [], cell = near / 2, cells = new Map(), code = (x, y, z) => (Math.floor(x / cell) + 1024) * 4194304 + (Math.floor(y / cell) + 1024) * 2048 + Math.floor(z / cell) + 1024;
   for (const [sheet, [mesh, g]] of sheets.entries()) {
     const p = (g.attributes.core ?? g.attributes.position), n = p.count, up = new Int32Array(n).map((_, i) => i), ids = g.index.array;
@@ -78,6 +86,7 @@ function look(kit) {
     // Two sides of a seam are two vertices in one place.
     const spots = new Map();
     for (let i = 0; i < n; i++) { const key = `${Math.round(p.getX(i) * 5000)},${Math.round(p.getY(i) * 5000)},${Math.round(p.getZ(i) * 5000)}`, o = spots.get(key); o === undefined ? spots.set(key, i) : join(i, o); }
+    if (sheet >= whole) for (let i = 1; i < n; i++) join(i, 0);
     const own = new Map(), piece = (i) => { const r = find(i); let q = own.get(r); if (!q) own.set(r, (q = { id: pieces.length, mesh, sheet, spots: [], has: (i) => find(i) === r, lo: [9, 9, 9], hi: [-9, -9, -9], held: false, touch: new Set() })), pieces.push(q); return q; };
     const put = (q, x, y, z) => {
       if (![x, y, z].every(Number.isFinite)) throw new Error(`not a number in ${mesh}`);
