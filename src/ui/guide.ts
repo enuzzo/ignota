@@ -42,7 +42,7 @@ export async function welcome(around: Around) {
     <p>${tank
       ? tr('Nobody filmed it: it is happening now. Come closer, feed them, make night fall.', 'Nessuno l’ha filmata: succede adesso. Avvicinati, dai da mangiare, fai scendere la notte.')
       : tr('Every number brings one to life, and this one is alive now. Drag to look around it. Touch it and it feels you.', 'Ogni numero ne fa nascere uno, ed è vivo adesso. Trascina per girargli intorno, toccalo e ti sente.')}</p>
-    <div class="goes"><button class="solid" id="enter">${tr('Come in', 'Entra')}</button><button class="plain" id="learn">${tr('What can I do here?', 'Che cosa posso fare?')}</button></div></div>`;
+    <div class="goes"><button class="solid" id="enter">${tr('Come in', 'Entra')}</button><span><button class="plain" id="learn">${tr('What can I do here?', 'Che cosa posso fare?')}</button><a class="plain" href="${story}">${tr('How it is made', 'Come è fatto')}</a></span></div></div>`;
   document.body.append(box);
   document.body.classList.add('welcoming');
   const say = box.querySelector<HTMLElement>('.say')!, sheet = box.querySelector<HTMLElement>('.sheet')!;

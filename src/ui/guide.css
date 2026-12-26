@@ -19,7 +19,8 @@
 #welcome .tongue { position: absolute; top: calc(10px + env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); min-height: 48px; padding: 0 12px; font-size: 18px; font-weight: 650; pointer-events: auto; text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 2px; animation: speak .5s .35s both; }
 #welcome.open .tongue { opacity: 0; animation: none; }
 #welcome .goes { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; }
-#welcome .plain { min-height: 52px; font-size: 18px; font-weight: 650; text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 2px; }
+#welcome .goes span { display: flex; flex-wrap: wrap; gap: 0 min(24px, 4.6vw); }
+#welcome .plain { min-height: 52px; display: grid; place-items: center; color: inherit; font-size: min(18px, 4.4vw); font-weight: 650; text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 2px; }
 .welcoming .chrome { visibility: hidden; }
 .welcoming .version { background: none; color: #fff; mix-blend-mode: difference; z-index: 21; }
 

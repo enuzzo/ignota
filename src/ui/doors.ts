@@ -11,12 +11,17 @@ import { items, met, tr, worlds, type Item, type World } from './worlds';
  * The way around, at the top of every screen: a door to the creatures and one to the tanks. Each opens on four cards: a
  * surprise, or one of its three kinds, drawn with the lines of the loader: a tank's as a group, a creature's as one large
  * drawing that becomes the next family, so that nobody takes it for one animal. A card goes somewhere at once; the photographs of that kind then wait in the drawer below. The third door is
- * the guide (guide.ts), which also greets whoever comes for the first time.
+ * the guide (guide.ts), which also greets whoever comes for the first time. Beside them, in its own outline, the page that tells
+ * how a creature is made (how/): on a phone the bar has room only for its sign, and its words stand in both menus.
  */
 const sides: Record<string, { name: string; kinds: World[] }> = {
   creatures: { name: tr('Creatures', 'Creature'), kinds: ['aquatic', 'terrestrial', 'micro'] },
   tanks: { name: tr('Tanks', 'Vasche'), kinds: ['fresh', 'sea', 'ignota'] },
 };
+
+/** The way to the story, by its name and its sign: a line that coils. */
+export const made = (className: string, tag = 'b') =>
+  `<a class="${className} made" href="${import.meta.env.BASE_URL}how/">${glyph('coil')}<${tag}>${tr('How it is made', 'Come è fatto')}</${tag}></a>`;
 
 export function doors(go: (item: Item) => void, opening: () => void = () => {}) {
   const bar = document.createElement('nav'), menu = document.createElement('section'), shade = document.createElement('div');
@@ -80,6 +85,7 @@ export function doors(go: (item: Item) => void, opening: () => void = () => {}) 
       }
       if (kind === here?.world) b.setAttribute('aria-current', 'true');
     }
+    menu.insertAdjacentHTML('beforeend', made('card'));
     etch(still.matches ? 0 : 900);
   }
 
@@ -110,6 +116,7 @@ export function doors(go: (item: Item) => void, opening: () => void = () => {}) 
     void import('./guide').then((m) => m.guide(around));
   };
   bar.append(ask);
+  bar.insertAdjacentHTML('beforeend', made('door', 'span'));
   document.body.append(bar, menu, shade);
   // Once the picture is up: what a tip asked for on the page before, or a welcome. A robot needs none, unless it asks.
   const query = new URLSearchParams(location.search);
