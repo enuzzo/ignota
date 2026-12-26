@@ -243,7 +243,7 @@ function lodgers(r: Reef, U: Grow['U'], turf: number): Part[] {
   }
   const out: Part[] = [];
   if (tufts.length) out.push(thicket(tufts, { rows: 3, sides: 4, r: (q) => 1.1 - 0.7 * q, paint: (q, _a, k, p) => { p.grow = -1; p.tip = k % 4 ? 0.6 : 0; p.mark = k % 4 ? 0 : 0.9; p.pale = 0.3 * q; p.fx = 0.01 * q; p.phase = k; } }));
-  if (cones.length) out.push(thicket(cones, { rows: 4, sides: 7, tip: -1, r: (q) => (q < 0.8 ? 1 - 0.65 * q : 0.22), form: (q, a) => 1 + 0.12 * (1 - q) * Math.cos(6 * a), paint: (q, _a, _k, p) => { p.grow = -1; p.pale = 0.95; p.hollow = q > 0.85 ? 1 : 0; } }));
+  if (cones.length) out.push(thicket(cones, { rows: 5, sides: 12, tip: -1, r: (q) => (q < 0.85 ? 1 - 0.65 * q : 0.22), form: (q, a, k) => 1 + 0.09 * (1 - q) * (Math.cos(3 * a + k) + 0.5 * Math.cos(2 * a - 2 * k)), paint: (q, _a, _k, p) => { p.grow = -1; p.pale = 0.95; p.hollow = q > 0.85 ? 1 : 0; } }));
   for (const p of out) { const site = p.site!; p.site = (u, a, s) => { site(u, a, s); s.f = 0; }; }
   return out;
 }
@@ -314,10 +314,28 @@ export function colony<T>(P: Genome['plan'], U: Grow['U'], parts: Part[], o: Set
     made = grow({ P: { ...P, tall: vary('tall', 18), flare: vary('flare', 19), reach: vary('reach', 20) }, U: (i, j = 0) => U(i < 10 ? 100 + i : 120 + i, i < 10 ? j : j + i0), parts: own, D, ground }) ?? made;
     if (o.crust) {
       const f = o.foot, lobes = 3 + Math.floor(4 * U(21, k)), ph = U(22, k) * TAU, wish = (a: number) => f * (1.15 + 0.22 * Math.sin(lobes * a + ph) + 0.12 * Math.sin((2 * lobes + 1) * a - ph));
-      // Where the stone falls away the crust stops at the rim.
-      const rim = Array.from({ length: 30 }, (_v, i) => { const a = (i / 30) * TAU; let e = wish(a); for (; e > 0.05 * f; e *= 0.88) { const gx = Math.cos(a) * e, gz = -Math.sin(a) * e, h = ground(gx, gz); if (h > -0.5 * f && holds(gx, gz, h - 0.05 * f)) break; } return e; });
-      const edge = (a: number) => { const k = (a / TAU) * 30, i = Math.floor(k); return lerp(rim[i % 30], rim[(i + 1) % 30], k - i); };
-      own.push(skinPart({ rows: 9, sides: 30, free: 0, balls: [0, 0, 0, f * 0.7], thick: () => f * 0.3, core: (_u, _a, q) => { q[0] = 0; q[1] = -0.1; q[2] = 0; }, at: (u, a, q) => { const e = edge(a) * (1 - u), x0 = Math.cos(a) * e, z0 = -Math.sin(a) * e; q[0] = x0; q[2] = z0; q[1] = Math.max(ground(x0, z0), -0.6 * f) + f * (0.42 * ease(0.1, 1, u) ** 2 + 0.15 * ease(0, 0.16, u) - 0.09); }, paint: (u, a, _s, p) => { o.crust!(u, a, p); p.hollow = Math.max(p.hollow, 0.5 * bump(u, 0.12)); } }));
+      // It creeps outwards from the foot in small steps and stops where the stone rises or falls too steeply to follow, breaks off, or is not there:
+      // flesh spreads, it does not hang from a crest like a torn sheet.
+      const SPOKES = 36, RINGS = 12, middle = ground(0, 0), rim = Array.from({ length: SPOKES }, (_v, i) => {
+        const a = (i / SPOKES) * TAU, far = wish(a), step = 0.07 * f; let e = 0.05 * f, last = middle;
+        for (let d = step; d <= far; d += step) { const gx = Math.cos(a) * d, gz = -Math.sin(a) * d, h = ground(gx, gz); if (Math.abs(h - last) > 1.1 * step || h < -0.6 * f || !holds(gx, gz, h - 0.05 * f)) break; e = d; last = h; }
+        return e;
+      });
+      // A round outline: no spoke stands out from its neighbours.
+      for (let pass = 0; pass < 6; pass++) for (let i = 0; i < SPOKES; i++) rim[i] = Math.min(rim[i], (rim[(i + SPOKES - 1) % SPOKES] + rim[(i + 1) % SPOKES]) / 2 + 0.035 * f);
+      // The ground under it, smoothed ring by ring, so that one point never lands on a crest and the next at its foot.
+      const under: number[][] = Array.from({ length: RINGS + 1 }, (_v, j) => Array.from({ length: SPOKES }, (_w, i) => { const a = (i / SPOKES) * TAU, d = (rim[i] * j) / RINGS; return j ? ground(Math.cos(a) * d, -Math.sin(a) * d) : middle; }));
+      for (let j = 1; j <= RINGS; j++) {
+        const row = under[j], reach = (i: number) => rim[i] / RINGS;
+        for (let i = 0; i < SPOKES; i++) row[i] = Math.min(Math.max(row[i], under[j - 1][i] - 1.2 * reach(i)), under[j - 1][i] + 1.2 * reach(i));
+        for (let pass = 0; pass < 14; pass++) for (let i = 0; i < SPOKES; i++) { const m = (row[(i + SPOKES - 1) % SPOKES] + row[(i + 1) % SPOKES]) / 2, slack = (0.3 * rim[i] * j * TAU) / (RINGS * SPOKES); row[i] = Math.min(Math.max(row[i], m - slack), m + slack); }
+      }
+      const round = (row: number[], a: number) => { const q = (((a / TAU) % 1) + 1) % 1 * SPOKES, i = Math.floor(q); return lerp(row[i % SPOKES], row[(i + 1) % SPOKES], q - i); };
+      own.push(skinPart({ rows: RINGS, sides: SPOKES, free: 0, balls: [0, 0, 0, f * 0.7], thick: () => f * 0.3, core: (_u, _a, q) => { q[0] = 0; q[1] = -0.1; q[2] = 0; }, at: (u, a, q) => {
+        // The margin is a rolled lip that dives into the stone.
+        const t = 1 - u, e = round(rim, a) * t, j = Math.min(Math.floor(t * RINGS), RINGS - 1), h = lerp(round(under[j], a), round(under[j + 1], a), t * RINGS - j);
+        q[0] = Math.cos(a) * e; q[2] = -Math.sin(a) * e; q[1] = h + f * (0.42 * ease(0.1, 1, u) ** 2 + 0.2 * ease(0, 0.2, u) - 0.14);
+      }, paint: (u, a, _s, p) => { o.crust!(u, a, p); p.hollow = Math.max(p.hollow, 0.5 * bump(u, 0.12)); } }));
     }
     // Its share of the vertices of the picture, whatever the builder spent.
     const v = own.reduce((t, q) => t + (q.rows + 1) * (q.sides + 1), 0), share = (VERTICES * age ** 1.3) / sum;
