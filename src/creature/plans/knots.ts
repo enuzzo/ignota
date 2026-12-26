@@ -285,15 +285,23 @@ function salp({ parts, P, U }: Make): Made {
   const beat = (i: number, u: number, p: Paint) => { const m = 0.1 * s * arc[i].k * Math.sin(Math.PI * u), { d } = arc[i]; p.fx = -d.x * m; p.fy = -d.y * m; p.fz = -d.z * m; p.phase = -i * 0.5; };
   for (let i = 0; i < n; i++) {
     const { p: c, d, l, k } = arc[i], r = s * k, L = long * k, b = c.clone().addScaledVector(d, -L / 2), side = l.clone().addScaledVector(d, -l.dot(d)).normalize(), g = i / n;
-    const pulse = (p: Paint, u: number) => beat(i, u, p);
+    const pulse = (p: Paint, u: number) => beat(i, u, p), girth = 0.94 + 0.14 * U(20, i), skew = 0.85 + 0.3 * U(21, i), turn = TAU * U(22, i), reach = 0.08 * (U(23, i) - 0.5);
+    // Muscle bands: not one spacing for all, they crowd towards the mouths.
+    const band = (t: number) => bump((((t + 0.035 * Math.sin(TAU * t + turn) + 0.02 * Math.sin(2 * TAU * t)) * hoops) % 1 + 1) % 1 - 0.5, 0.24);
     const gut = b.clone().addScaledVector(d, L * 0.17).addScaledVector(side, -r * 0.45);
     inner.push(turned({ base: gut.clone().addScaledVector(d, -r * 0.3), axis: d, rows: 22, sides: 22, g, ring: (u, a, q) => { q[0] = r * 0.36 * Math.sin(Math.PI * u) ** 0.6 * (1 + 0.1 * Math.cos(3 * a + u * 6)); q[1] = r * 0.72 * u; }, paint: (u, a, _s, p) => { p.tip = 0.95; p.deep = 0.35 * ease(0, 1, Math.sin(3 * a + 7 * u)); pulse(p, 0.2); } }));
     // The gill bar, slung from floor to roof across the whole barrel.
     inner.push(limb({ points: [gut.clone().addScaledVector(d, r * 0.2), c.clone(), b.clone().addScaledVector(d, L * 0.86).addScaledVector(side, r * 0.62)], rows: 72, sides: 7, g, r: () => r * 0.075, form: (u) => 1 + 0.35 * Math.sin(u * 90), paint: (u, _a, _s, p) => { p.pale = 0.85; p.mark = 0.3 * Math.max(0, Math.sin(u * 90)); pulse(p, 0.5); } }));
     outer.push(turned({
       base: b, axis: d, dorsal: side, rows: 44, sides: 26, g,
-      ring: (u, a, q) => { const t = clamp01((u - 0.1) / 0.8), in0 = clamp01((0.1 - u) / 0.1), in1 = clamp01((u - 0.9) / 0.1), e = 0.62 + 0.4 * Math.sin(Math.PI * clamp01(0.08 + 0.84 * t)) ** 0.7; q[0] = r * e * (1 - 0.3 * (in0 + in1)) * (1 - 0.05 * bump((((t * hoops) % 1) + 1) % 1 - 0.5, 0.16)) * (1 + 0.05 * Math.cos(2 * a)); q[1] = L * (t + 0.12 * in0 - 0.12 * in1) + 0.09 * L * Math.cos(a) * ease(0.8, 1, t); },
-      paint: (u, a, _s, p) => { const t = clamp01((u - 0.1) / 0.8), hoop = bump((((t * hoops) % 1) + 1) % 1 - 0.5, 0.12) * ease(-0.75, -0.3, Math.cos(a)) * ease(0.03, 0.1, t) * ease(0.99, 0.93, t); p.thin = 0.95; p.pale = 0.8 * Math.max(hoop, bump(u - 0.1, 0.025), bump(u - 0.9, 0.025)); p.mark = 0.12; pulse(p, u); },
+      ring: (u, a, q) => {
+        // Drawn in towards both mouths, each with a soft rolled lip that is never level; every animal its own girth, belly and bands.
+        const t = clamp01((u - 0.14) / 0.72), end = clamp01(Math.abs(u - 0.5) * (1 / 0.14) - 0.36 / 0.14), z = u < 0.5 ? -1 : 1, roll = clamp01(end / 0.6) * Math.PI, deep = clamp01((end - 0.6) / 0.4), near = z > 0 ? ease(0.7, 1, t) : ease(0.3, 0, t);
+        const wide = 0.6 + 0.42 * Math.sin(Math.PI * clamp01(0.1 + 0.8 * t ** skew)) ** 0.9 + 0.05 * near, wave = near * (Math.cos(2 * a + turn * z) + 0.6 * Math.cos(3 * a - 2 * turn * z));
+        q[0] = r * (girth * wide * (1 - 0.045 * band(t)) * (1 + 0.05 * Math.cos(2 * a) + 0.06 * Math.cos(a - turn) * Math.sin(Math.PI * t) + 0.035 * wave) - 0.05 * (1 - Math.cos(roll)) - 0.12 * deep);
+        q[1] = L * (t + 2 * reach * (t - 0.4) - 0.12 * z * deep) + z * r * (0.07 * Math.sin(roll) + 0.05 * wave) + 0.09 * L * Math.cos(a) * ease(0.75, 1, t);
+      },
+      paint: (u, a, _s, p) => { const t = clamp01((u - 0.14) / 0.72), hoop = band(t) ** 2 * ease(-0.75, -0.3, Math.cos(a)) * ease(0.03, 0.1, t) * ease(0.99, 0.93, t); p.thin = 0.95; p.pale = 0.8 * Math.max(hoop, bump(u - 0.1, 0.03), bump(u - 0.9, 0.03)); p.mark = 0.12; pulse(p, u); },
     }));
   }
   // Pegs of flesh hold the chain: two from the flank of each animal into the next, or a touch would part them.
