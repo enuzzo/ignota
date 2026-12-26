@@ -107,10 +107,9 @@ export class Weave {
   /**
    * A round part takes its first column from a fixed direction of the world. Where the trip to the drawn-in pose crosses
    * that direction the column would jump to the other side, and half way the part would be flat as a leaf: there it is
-   * carried over from the first pose instead. Drops are not held yet: how they look is being chosen (docs/DECISIONS.md).
+   * carried over from the first pose instead.
    */
   private hold(way: Vector3, x: Vector3): Vector3 {
-    if (this.ink.glow >= 10) return x;
     const before = this.twin?.held.get(this.count);
     if (!this.twin) this.held.set(this.count, [way.clone(), x.clone()]);
     if (!before) return x;
