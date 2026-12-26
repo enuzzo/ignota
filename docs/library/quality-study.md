@@ -174,7 +174,7 @@ Maw, in the last group, has one weak point (its side mouths are copies). What al
 ## Ranking
 
 This is the first round, made before the random one. Two things now stand above it, because the owner called them the most
-important and the random round found them in half of the families: **parts that look detached** and **forms too hard and all
+important and the random round found them in 30 of the 50 families: **parts that look detached** and **forms too hard and all
 alike**. They are cards 1 and 2 of the page, already being repaired by the session that asked for this study, so they carry
 no button. Numbers 1 to 6 below are cards 3 to 8. Numbers 7 and 8 left the page: their faults are examples in cards 1 and 2.
 
