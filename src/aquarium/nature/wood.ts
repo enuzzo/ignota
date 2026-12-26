@@ -316,7 +316,7 @@ export function driftwood(relief: Relief, own?: { limbs: Limb[]; roots?: Limb[];
         const pos = a
           .clone()
           .addScaledVector(tip, u * reach * 0.69)
-          .addScaledVector(dir, (u * 0.58 + sin(3.9 * u) * 0.166 + noise(i + id, u * 4) * 0.084) * reach);
+          .addScaledVector(dir, (u * 0.58 + sin(3.9 * u) * 0.166 + (noise(i + id, u * 4) - noise(i + id, 0)) * 0.084) * reach);
         pos.y += (down ? -0.51 : 0.24) * u * u * reach;
         if (abs(pos.x) > 5.92 || pos.y > 2.58 || pos.y < -2.53 || pos.z > 1.93) break;
         fork.push([pos.x, pos.y, pos.z, size * (1 - 0.93 * u)]);
