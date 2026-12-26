@@ -72,12 +72,16 @@ interface Column {
   dish?(t: number, a: number): number; fold?(t: number, a: number): number;
   skin(h: number, a: number, p: Paint): void; face(t: number, a: number, p: Paint): void;
   relief?(h: number, a: number): number; collar?: number; rows?: number; sides?: number; bow?: number; spread?: number;
+  /** Depth of a round sole, for one that lets go of the rock: its foot closes like a purse. */
+  sole?: number;
 }
 /** What closes at a touch: everything from the column on, round the middle of the disc. */
 const CLOSING = new WeakMap<Part[], { from: number; home: Den }>();
+/** How much of the column a closed foot takes. */
+const SOLE = 0.34;
 /** Foot, column and oral disc in one skin, with the lips and throat in the middle. */
 function column(parts: Part[], o: Column) {
-  const b = o.base ?? V(0, -0.04, 0), bow = o.bow ?? 0, bend = (y: number) => bow * (y / o.H) ** 2;
+  const b = o.base ?? V(0, -0.04, 0), bow = o.bow ?? 0, bend = (y: number) => bow * (y < o.H ? (y / o.H) ** 2 : 1 + 0.35 * (1 - Math.exp((-2 / 0.35) * (y / o.H - 1)))); // above the disc it levels off, or what stands there is sheared into a long point
   const at = (t: number, a: number, q: number[]) => { q[0] = o.disc * t * (1 + (o.fold?.(t, a) ?? 0)); q[1] = o.H + (o.dish?.(t, a) ?? 0) * 1; };
   const part = turned({
     base: b, axis: V(0, 1, 0), dorsal: V(1, 0, 0), rows: o.rows ?? 110, sides: o.sides ?? 120, thick: o.waist,
@@ -85,6 +89,11 @@ function column(parts: Part[], o: Column) {
       if (u < 0.55) {
         const h = u / 0.55, top = ease(o.spread ?? 0.8, 1, h); at(1, a, q); const rim = q[0], y = q[1];
         q[0] = lerp(lerp(o.waist, o.foot, (1 - ease(0, 0.2, h)) ** 1.5), rim, top ** 1.4) * (1 + (o.relief?.(h, a) ?? 0) * (1 - top)) + (o.collar ?? 0) * bump(h - (o.spread ?? 0.8), 0.025); q[1] = y * h;
+        if (o.sole && h < SOLE) {
+          // A ball that draws in under itself to a pucker, with folds that run to it and are not all as deep.
+          const k = 1 - h / SOLE, fold = (0.6 * Math.cos(11 * a) + 0.4 * Math.cos(17 * a + 1.3)) * bump(k - 0.72, 0.26);
+          q[0] = q[0] * Math.cos((Math.PI / 2) * k) ** 0.8 * (1 + 0.1 * fold); q[1] = y * SOLE - (y * SOLE + o.sole) * Math.sin((Math.PI / 2) * k) + o.sole * (0.55 * bump(1 - k, 0.17) + 0.08 * fold);
+        }
       } else {
         const t = 1 - (u - 0.55) / 0.45, lip = 0.16; at(Math.max(t, lip * 0.6), a, q);
         if (t < lip * 1.6) { const k = 1 - t / (lip * 1.6); q[0] = o.disc * t * (1 + 0.12 * Math.cos(2 * a)); q[1] += o.disc * (0.1 * Math.sin(Math.PI * clamp01(k * 1.5)) * (1 + 0.15 * Math.cos(14 * a)) - 0.3 * ease(0.6, 1, k)); }
@@ -166,21 +175,25 @@ function dahlia(m: Make): Made {
 function carpet(m: Make): Made {
   // Stichodactyla: a wide sheet laid in deep folds, close-set with tentacles no longer than beads.
   const { P, U, parts } = m, D = 1.2 + 0.4 * P.flare, H = 0.4 + (U(4) < 0.65 ? 0.3 : 0.9) * P.tall + (U(4) < 0.65 ? 0 : 0.3), f = 2 + Math.floor(5 * P.count), ph = U(2) * TAU, lie = U(4), fold = 0.3 + 1 * U(5), oval = 0.3 * U(16), spots = U(7), n = Math.round(1050 * m.D ** 0.8), stems: Stem[] = [], patch: number[] = [], long = U(3) < 0.35;
-  const wave = (t: number, a: number) => fold * (0.24 * D * t ** 2 * Math.sin(f * a + ph + 1.4 * t) + 0.07 * D * t ** 3 * Math.sin((2 * f + 1) * a - ph)) + (lie < 0.35 ? 0.62 * t ** 2.2 : lie < 0.65 ? 0.12 * t : -0.42 * t ** 2.4) * D;
-  const at = column(parts, { H, foot: 0.45, waist: 0.36, disc: D, spread: 0.25, sides: 160, rows: 96, fold: (t, a) => 0.12 * t * t * Math.cos(f * a + ph) + oval * Math.cos(2 * a + ph) * t - (lie < 0.35 ? 0.3 * t * t : 0), dish: wave, skin: (h, a, p) => { p.mark = 0.5 * (1 - h); p.pale = 0.5 * ease(0.8, 0.97, Math.sin(26 * a) * Math.sin(24 * h)); }, face: (t, a, p) => { p.mark = 0.55; p.tip = 0.75 * (1 - ease(0.1, 0.2, t)); p.pale = 0.3 * ease(0.8, 1, Math.cos(30 * a)); } });
+  // A fold is broad and round at its crest, none as high as the next, and its margin rolls outwards: a fold that runs up to a point is a folded napkin.
+  const crest = (t: number, a: number) => { const x = Math.sin(f * a + ph + 1.4 * t + 0.35 * Math.sin(a + 2 * ph)); return x * (1.2 - 0.36 * x * x) * (0.84 + 0.24 * Math.sin(2 * a - ph)); };
+  const wave = (t: number, a: number) => fold * (0.24 * D * t ** 2 * crest(t, a) + 0.035 * D * t ** 3 * Math.sin((2 * f + 1) * a - ph)) + (lie < 0.35 ? 0.5 * t ** 2.2 : lie < 0.65 ? 0.12 * t : -0.42 * t ** 2.4) * D;
+  const at = column(parts, { H, foot: 0.45, waist: 0.36, disc: D, spread: 0.25, sides: 160, rows: 96, fold: (t, a) => 0.08 * t * t * Math.cos(f * a + ph) + 0.09 * fold * t ** 5 * crest(t, a) + oval * Math.cos(2 * a + ph) * t - (lie < 0.35 ? 0.24 * t * t : 0), dish: (t, a) => wave(t, a) - 0.05 * D * t ** 14, skin: (h, a, p) => { p.mark = 0.5 * (1 - h); p.pale = 0.5 * ease(0.8, 0.97, Math.sin(26 * a) * Math.sin(24 * h)); }, face: (t, a, p) => { p.mark = 0.55; p.tip = 0.75 * (1 - ease(0.1, 0.2, t)); p.pale = 0.3 * ease(0.8, 1, Math.cos(30 * a)); } });
   for (let i = 0; i < n; i++) { const t = 0.2 + 0.79 * Math.sqrt((i + 0.5) / n), a = i * 2.39996, l = D * (long ? 0.09 + 0.07 * P.reach : 0.045 + 0.03 * P.reach) * (0.8 + 0.4 * U(20, i)); stems.push(arch(at(t, a), l, 0.15 + 0.35 * t, D * 0.0165 * m.D ** -0.3)); patch.push(spots < 0.35 ? ease(0, 0.5, Math.sin(3 * a + 5 * t + ph) * Math.sin(5 * t - 2 * a)) : spots < 0.65 ? ease(0.2, 0.7, Math.cos(6 * a + 2 * t)) : ease(0.75, 0.95, t)); }
   // The sheet is thin where it folds: a deep foot would come out of its underside.
-  parts.push(crown(stems, { fillet: 1, sink: 0.08, rows: 6, sides: 6, swing: 0.16, r: (q) => (long ? 1 - 0.35 * q : 0.85 + 0.3 * q) * Math.sqrt(1 - 0.62 * ease(0.62, 1, q) ** 2), paint: (q, _a, k, p) => { p.tip = 0.85 * ease(0.4, 0.9, q) * (1 - patch[k]); p.pale = 0.75 * ease(0.4, 0.9, q) * patch[k]; p.mark = 0.45 * (1 - q); } })); rooted(parts, 0.15, H + 0.5, 0.75);
+  parts.push(crown(stems, { fillet: 1, sink: 0.08, rows: 6, sides: 6, swing: 0.16, r: (q) => (long ? 1 - 0.35 * q : 0.85 + 0.3 * q) * Math.sqrt(1 - 0.93 * ease(0.45, 1, q) ** 2), paint: (q, _a, k, p) => { p.tip = 0.85 * ease(0.4, 0.9, q) * (1 - patch[k]); p.pale = 0.75 * ease(0.4, 0.9, q) * patch[k]; p.mark = 0.45 * (1 - q); } })); rooted(parts, 0.15, H + 0.5, 0.75);
   return { soft: 'mantle', scale: 0.3, print: 0.04, stain: 0.35, relief: 0.8, rate: 0.7 };
 }
 
 function flytrap(m: Make): Made {
   // Actinoscyphia: the disc folds in two like a trap, a double fringe along its edge, held out
   // to the current on a bent stem.
-  const { P, U, parts } = m, H = 0.7 + 0.7 * P.tall, D = 0.72 + 0.25 * P.flare, shut = 0.55 + 0.5 * U(2), stems: Stem[] = [], n = 2 * Math.round((46 + 34 * P.fringe) * m.D ** 0.4);
+  const { P, U, parts } = m, H = 0.7 + 0.7 * P.tall, D = 0.72 + 0.25 * P.flare, shut = 0.55 + 0.5 * U(2), uneven = 0.3 * (U(6) - 0.5), askew = 0.5 * (U(7) - 0.5), stems: Stem[] = [], n = 2 * Math.round((46 + 34 * P.fringe) * m.D ** 0.4);
+  // Two round halves on a hinge shorter than they are wide, one a little larger, each hollow as a hand, as the leaf of a Venus flytrap: |cos| draws half circles, cos squared drew two long points.
+  const half = (a: number) => (Math.hypot(Math.cos(a - askew * 0.3), 0.27) - 0.27) / 0.77 * (1 + uneven * Math.cos(a));
   const at = column(parts, {
-    H, foot: 0.3, waist: 0.17, disc: D, spread: 0.42, bow: 0.35 * (U(3) < 0.5 ? 1 : -1), sides: 144, rows: 130, fold: (t, a) => -0.38 * shut * t * t * Math.cos(a) ** 2 + 0.03 * Math.cos(16 * a) * t ** 4,
-    dish: (t, a) => D * (0.95 * shut * Math.cos(a) ** 2 * t ** 1.7 - 0.35 * Math.sin(a) ** 2 * t * t + 0.02 * Math.sin(9 * a) * t ** 3),
+    H, foot: 0.3, waist: 0.17, disc: D, spread: 0.42, bow: 0.35 * (U(3) < 0.5 ? 1 : -1), sides: 144, rows: 130, fold: (t, a) => -0.52 * shut * t ** 3 * half(a) - 0.12 * t * t * Math.sin(a) ** 4 + 0.022 * Math.cos(16 * a) * t ** 4 + 0.03 * Math.sin(5 * a + 9 * askew) * t ** 3,
+    dish: (t, a) => D * (0.9 * shut * half(a) * t ** 2.4 - 0.16 * Math.sin(a) ** 4 * t * t + 0.022 * Math.sin(9 * a) * t ** 3 + 0.03 * Math.sin(4 * a + 12 * askew) * t ** 3 - 0.05 * t ** 14),
     relief: (h, a) => 0.05 * Math.sin(h * 40 + Math.sin(3 * a)) * (1 - h), skin: (h, a, p) => { p.mark = 0.55 * (1 - ease(0.1, 0.7, h)) + 0.45 * ease(0.5, 1, Math.cos(24 * a)) * ease(0.4, 0.8, h); p.pale = 0.25 * ease(0.5, 1, -Math.cos(24 * a)) * h; p.thin = 0.5 * h; }, face: (t, a, p) => { p.pale = 0.45 * ease(0.6, 1, Math.cos(24 * a)); p.mark = 0.6 * bump(t - 0.2, 0.08); p.tip = 0.55 * ease(0.8, 1, t) + 0.6 * (1 - ease(0.1, 0.18, t)); p.thin = 0.45; },
   });
   for (let i = 0; i < n; i++) { const a = (i / n) * TAU, row = i % 2, s = at(row ? 0.95 : 0.995, a), l = D * (0.22 + 0.24 * P.reach) * (0.85 + 0.3 * U(20, i)); const d = row ? s.n.clone().multiplyScalar(0.9).addScaledVector(s.o, 0.25).normalize() : s.o.clone().multiplyScalar(0.8).add(V(0, 0.55, 0)).normalize(); stems.push({ on: s.on, from: s.p.clone().addScaledVector(d, -0.01), via: s.p.clone().addScaledVector(d, l * 0.6), to: s.p.clone().addScaledVector(d, l).add(V(0, row ? 0 : -l * 0.12, 0)), r: D * 0.017 }); }
@@ -203,7 +216,7 @@ function pompom(m: Make): Made {
   // to a button, the mouth above it, and ranks of long tentacles that all beat down at once.
   const { P, U, parts } = m, R = 0.5 + 0.12 * P.size, n = 110 + Math.round(70 * P.count), stems: Stem[] = [], cone = U(2) < 0.5, bands = Math.floor(3 * U(3)), tilt = U(5), span = 0.95 + 0.75 * P.reach, warts = 9 + Math.floor(6 * U(6));
   const at = column(parts, {
-    base: V(0, 0, 0), H: R * 0.95, foot: R * 0.42, waist: R * 0.4, disc: R, spread: 0.3, rows: 100, sides: 90, dish: (t) => 0.3 * R * (1 - t * t), fold: (t, a) => 0.03 * Math.cos(12 * a) * t * t,
+    base: V(0, 0, 0), H: R * 0.95, sole: R * 0.2, foot: R * 0.42, waist: R * 0.4, disc: R, spread: 0.3, rows: 100, sides: 90, dish: (t) => 0.3 * R * (1 - t * t), fold: (t, a) => 0.03 * Math.cos(12 * a) * t * t,
     relief: (h, a) => 0.05 * Math.cos(warts * a) * Math.sin(h * 26) * (1 - ease(0.3, 0.6, h)) - 0.55 * bump(h, 0.05), skin: (h, a, p) => { p.mark = 0.6 * (1 - ease(0.1, 0.8, h)); p.pale = 0.6 * ease(0.55, 0.95, Math.cos(warts * a) * Math.sin(h * 26)) * (1 - h) + 0.25 * ease(0.7, 1, Math.cos(24 * a)) * h; p.thin = 0.35; }, face: (t, a, p) => { p.mark = 0.45 * ease(0.2, 0.8, Math.cos(12 * a)); p.pale = 0.5 * ease(0.75, 1, -Math.cos(12 * a)) * ease(0.2, 0.4, t); p.tip = 0.75 * (1 - ease(0.13, 0.24, t)); p.thin = 0.3; },
   });
   // The stroke, caught at its widest: inner ranks still rise, the outer ones already sweep down.

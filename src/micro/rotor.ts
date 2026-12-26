@@ -187,8 +187,10 @@ function crown(g: Genome): Life {
     },
     draw(b) {
       // The tube of jelly, with what has stuck to it.
-      const H = L * .82; b.skins.add((u, v, out) => { const f = (u + 1) / 2, w = W * (1.45 + .6 * p.skirt) * (.75 + .25 * f) * min(1, (1 - Math.abs(u)) * 9) ** .4, y = v / sqrt(max(.001, 1 - u * u)) * w; out.x = base.x + y + .05 * sin(f * 3); out.y = base.y - .08 + f * H; return w * .6; }, { path: .22, rim: .045, edge: .09, ink: dim(d.skin, .5), rough: .55, grain: 9, sx: H / 2, sy: W * 2 }, 8, 72);
-      for (let i = 0; i < 60; i++) { const s = i % 2 ? 1 : -1, f = at(i, 10); b.grains.put(base.x + s * W * (1.45 + .6 * p.skirt) * (.72 + .25 * f) + .03 * (at(i, 11) - .5), base.y + f * H * .95, .3 * (at(i, 12) - .5), .006 + .022 * at(i, 13) ** 2, .09, i % 3 ? i % 5 ? CLEAR : d.gut[3] : dim(d.meal, .6), .2, .5 + .5 * at(i, 14), i); }
+      // A soft sack: a round foot, a slack belly, lumps where it was laid down in turns, and its two sides unlike.
+      const H = L * .82, lump = key % 63 / 10, slack = (f: number, s: number) => W * (1.45 + .6 * p.skirt) * (.7 + .2 * sin(.5 + 2 * f) + .045 * sin(9 * f + lump + s * .9) + .03 * sin(17 * f + 2 * lump - s * 1.7)), lean = (f: number) => .05 * sin(f * 3) + .035 * sin(f * 5 + lump);
+      b.skins.add((u, v, out) => { const f = (u + 1) / 2, y = v / sqrt(max(.001, 1 - u * u)), w = slack(f, y) * sqrt(max(0, 1 - Math.abs(u) ** (u < 0 ? 3 : 8))); out.x = base.x + y * w + lean(f); out.y = base.y - .08 + f * H; return w * .6; }, { path: .22, rim: .045, edge: .09, ink: dim(d.skin, .5), rough: .55, grain: 9, sx: H / 2, sy: W * 2 }, 8, 72);
+      for (let i = 0; i < 60; i++) { const s = i % 2 ? 1 : -1, f = at(i, 10); b.grains.put(base.x + s * slack(f, s) * .98 * sqrt(1 - Math.abs(2 * f - 1) ** (f < .5 ? 3 : 8)) + lean(f) + .03 * (at(i, 11) - .5), base.y - .08 + f * H, .3 * (at(i, 12) - .5), .006 + .022 * at(i, 13) ** 2, .09, i % 3 ? i % 5 ? CLEAR : d.gut[3] : dim(d.meal, .6), .2, .5 + .5 * at(i, 14), i); }
       b.skins.add(cuticle(axis, key, .13), { path: 1.05, rim: .13, edge: .07, ink: d.skin, rough: .2, grain: 14, sx: L / 2, sy: W, seed: key % 60 }, 10, 100);
       wall(b, axis, key, -.95, .85); for (let i = 0; i < 9; i++) { b.threads.start(.05, CLEAR); for (let j = 0; j <= 6; j++) { const q = j / 3 - 1; axis.at(-.93 + .07 * i, q, o); b.threads.to(o.x, o.y, .03, .004, .2 + 1.3 * grit(i * 8 + q * 3)); } b.threads.stop(); }
       organs(b, axis, d, { t, w: W * 1.05, jaws: .52, gut: .16, long: .24, key });

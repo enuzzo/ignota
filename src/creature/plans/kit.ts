@@ -54,14 +54,14 @@ export function limb(o: LimbSpec): Sweep {
 /** A form turned about a straight axis: rings (radius, height) at u, each point of a ring free to move. */
 export function turned(o: Omit<SkinSpec, 'at' | 'core' | 'thick' | 'balls'> & {
   base: Vector3; axis: Vector3; dorsal?: Vector3;
-  /** Radius and height at (u, a), world units. */
+  /** Radius and height at (u, a), world units, and if wanted a turn (radians) that moves the point round its ring. */
   ring(u: number, a: number, out: number[]): void;
   thick?: number;
 }): Part {
   const y = o.axis.clone().normalize();
   const ref = o.dorsal ?? (Math.abs(y.y) < 0.9 ? new Vector3(0, 1, 0) : new Vector3(1, 0, 0));
   const x = ref.clone().addScaledVector(y, -ref.dot(y)).normalize(), z = new Vector3().crossVectors(y, x);
-  const q = [0, 0], b = o.base, balls: number[] = [];
+  const q = [0, 0, 0], b = o.base, balls: number[] = [];
   let thick = 0;
   for (let i = 0; i <= 10; i++) {
     let r = 0, h = 0;
@@ -75,7 +75,7 @@ export function turned(o: Omit<SkinSpec, 'at' | 'core' | 'thick' | 'balls'> & {
     ...o, balls, thick: () => o.thick ?? thick,
     at: (u, a, out) => {
       o.ring(u, a, q);
-      const c = Math.cos(a) * q[0], s = Math.sin(a) * q[0], h = q[1];
+      const w = a + q[2], c = Math.cos(w) * q[0], s = Math.sin(w) * q[0], h = q[1];
       out[0] = b.x + x.x * c + z.x * s + y.x * h; out[1] = b.y + x.y * c + z.y * s + y.y * h; out[2] = b.z + x.z * c + z.z * s + y.z * h;
     },
     core: (u, _a, out) => { o.ring(u, 0, q); const h = q[1]; out[0] = b.x + y.x * h; out[1] = b.y + y.y * h; out[2] = b.z + y.z * h; },
@@ -85,15 +85,17 @@ export function turned(o: Omit<SkinSpec, 'at' | 'core' | 'thick' | 'balls'> & {
 /** An eye set on a bulb of its own. The ring that draws it (a bead of tone 4) goes in `rings`. */
 export function eye(rings: Ring[], index: number, at: Vector3, out: Vector3, r: number, o: { g?: number; lid?: number; stalk?: number; /** The body it sits on: it draws in with that. */ on?: Part; paint?: PaintFn } = {}): Part {
   const n = out.clone().normalize(), stalk = o.stalk ?? 1;
+  // A cuff of skin rises to a thick round lid and turns in under the eyeball. The rim is a roll, a little uneven, whose
+  // inner side goes well into the globe: the line where they meet is a clean curve and not a row of teeth.
+  const high = 0.5 + 0.55 * stalk, C = 0.45, was = (u: number) => (u < C ? (0.6 * u) / C : u < 0.9 ? 0.6 + (0.6 * (u - C)) / 0.9 : 0.9 + (u - 0.9));
   const part = turned({
-    base: at.clone().addScaledVector(n, -r * 0.5), axis: n, rows: 14, sides: 16, g: o.g, thick: r,
-    ring: (u, _a, q) => {
-      // A cuff of skin that rises to a thick round lid and turns in under the eyeball.
-      const t = u * 1.15;
-      q[0] = r * (t < 1 ? lerp(1.32, 1.08, ease(0, 1, t)) - 0.12 * ease(0.8, 1, t) : lerp(0.96, 0.5, (t - 1) / 0.15));
-      q[1] = r * (t < 1 ? (0.5 + 0.55 * stalk) * Math.sin((t * Math.PI) / 2) : (0.5 + 0.55 * stalk) - 0.35 * ((t - 1) / 0.15));
+    base: at.clone().addScaledVector(n, -r * 0.5), axis: n, rows: 16, sides: 32, g: o.g, thick: r,
+    ring: (u, a, q) => {
+      const roll = 0.105 * (1 + 0.16 * Math.cos(a + 0.4) + 0.07 * Math.cos(3 * a + 1)), top = high + 0.02 * Math.cos(2 * a + 0.7) - roll, t = Math.min(u / C, 1), b = clamp01((u - C) / (0.9 - C)) * Math.PI * 1.12, under = clamp01((u - 0.9) / 0.1);
+      q[0] = r * (1 + roll * Math.cos(b) + 0.21 * (1 - t) ** 2 - 0.3 * under);
+      q[1] = r * (top * (1 - (1 - t) ** 1.7) + roll * Math.sin(b) - 0.24 * under);
     },
-    paint: (u, a, s, p) => { o.paint?.(u, a, s, p); p.deep = Math.max(p.deep, 0.7 * ease(0.62, 0.95, u)); p.hollow = ease(0.86, 1, u); },
+    paint: (u, a, s, p) => { const w = was(u); o.paint?.(w, a, s, p); p.deep = Math.max(p.deep, 0.7 * ease(0.62, 0.95, w)); p.hollow = ease(0.86, 1, w); },
   });
   const wide = r * 1.9;
   rings.push({ part: index, u: 1, count: 1, phase: 0, kind: 'bead', width: wide, length: wide, ragged: 0, slot: 0, tone: 4, axis: (_s, d) => { d[0] = n.x; d[1] = n.y; d[2] = n.z; } });
@@ -357,8 +359,9 @@ export function laid<P extends Part>(part: P, host: Part): P {
   return part;
 }
 
-/** `sink`: how far the edge of the fillet goes under the skin, as a share of its width; more where the skin bends as it moves. */
-export interface Foot { rings?: number; flare?: number; rise?: number; blend?: number; sink?: number }
+/** `sink`: how far the edge of the fillet goes under the skin, as a share of its width; more where the skin bends as it moves.
+ * `deep`: how far the root runs on inside, in radii of the neck. In clear flesh it is seen: a flat end there reads as a sawn pipe. */
+export interface Foot { rings?: number; flare?: number; rise?: number; blend?: number; sink?: number; deep?: number }
 /** One stem of a thicket: a bent line from its root to its tip. */
 export interface Stem {
   /** The skin it grows from. Its root is then that place, it leaves along the normal there, and its first rings are the fillet. */
@@ -416,7 +419,7 @@ export function thicket(stems: Stem[], o: {
     const x = s.dorsal ? s.dorsal.clone() : basis(root ? root.n : t.subVectors(via, s.from).normalize())[0].clone();
     for (let i = 0; i < m; i++) {
       const j = Math.max(i - B, 0), q = place(j), w = 1 - q, foot = i <= B;
-      if (root) { let l = q; if (o.profile) { o.profile(q, k, z); l = z[0]; } T.push(i === 0 ? 0 : q0 + (1 - q0) * l); along(s, i === 0 ? 0 : q0 + (1 - q0) * l, p, t); if (i === 0) p.addScaledVector(root.n, -0.2 * s.r * girth(0)); }
+      if (root) { let l = q; if (o.profile) { o.profile(q, k, z); l = z[0]; } T.push(i === 0 ? 0 : q0 + (1 - q0) * l); along(s, i === 0 ? 0 : q0 + (1 - q0) * l, p, t); if (i === 0) p.addScaledVector(root.n, -(o.foot?.deep ?? 0.2) * s.r * girth(0)); }
       else {
         let l = q, v = w; if (o.profile) { o.profile(q, k, z); l = z[0]; v = 1 - l; }
         T.push(l);
@@ -434,7 +437,7 @@ export function thicket(stems: Stem[], o: {
       if (o.solid && j > 1 && j % 2 === 0 && i < m - 1) balls.push(p.x, p.y, p.z, s.r * girth(q));
     }
     const first = run.length - m, end = run[first + m - 1] || 1, reach = blend * end + run[first + neck];
-    for (let i = 0; i < m; i++) share.push(root ? 1 - ease(0, reach, i <= B ? run[first + neck] * (Math.max(i - 1, 0) / Math.max(B, 1)) ** 2 : run[first + i]) : 0);
+    for (let i = 0; i < m; i++) share.push(root && !(i === 0 && o.foot?.deep) ? 1 - ease(0, reach, i <= B ? run[first + neck] * (Math.max(i - 1, 0) / Math.max(B, 1)) ** 2 : run[first + i]) : 0);
   });
   const row = (u: number) => Math.min(Math.max(Math.round(u * R), 0), R);
   const len = stems.map((s) => s.from.distanceTo(s.to)), side = stems.map((s) => basis(t.subVectors(s.to, s.from).normalize())[0].clone());
@@ -649,15 +652,15 @@ export interface Seat { p: Vector3; n: Vector3; r: number; phase?: number; /** T
  * Open polyps or cups, one a seat: a stalk, a flare of `lobes` tentacles, a mouth. `lift` is the
  * height of the flare over its width. All in one part.
  */
-export function blooms(seats: Seat[], o: { /** Rings of the fillet of a polyp that has a skin to be born from. */ fillet?: number; lobes?: number; sides?: number; lift?: number; deep?: number; cut?: number; curl?: number; sway?: number; fold?: Vector3; paint(row: number, a: number, k: number, p: Paint): void; move?(k: number, p: Paint): void }): Part {
+export function blooms(seats: Seat[], o: { /** A thick cushion with a dimple, not a saucer with a thin edge. */ plump?: boolean; /** Rings of the fillet of a polyp that has a skin to be born from. */ fillet?: number; lobes?: number; sides?: number; lift?: number; deep?: number; cut?: number; curl?: number; sway?: number; fold?: Vector3; paint(row: number, a: number, k: number, p: Paint): void; move?(k: number, p: Paint): void }): Part {
   const lift = o.lift ?? 1, lobes = o.lobes ?? 8, cut = o.cut ?? 0.55, curl = o.curl ?? 0;
   // Rows: foot, neck, cup, rim, petals, back in over the lip to the mouth.
-  const R = [0.34, 0.26, 0.5, 1, 0.92, 0.4, 0.14], H = [-0.15, 0.45, 0.72, 0.98 + curl, 1.03 + curl, 0.86, 0.86 - (o.deep ?? 0.25)];
+  const top = 0.86 - (o.deep ?? 0.25), R = o.plump ? [0.34, 0.36, 0.78, 1, 0.84, 0.46, 0.14] : [0.34, 0.27, 0.64, 1, 0.9, 0.44, 0.14], H = o.plump ? [-0.15, 0.3, 0.46, 0.74, 0.99, 0.99, top] : [-0.15, 0.42, 0.72, 0.95 + curl, 1.03 + curl, 0.89, top];
   const stems = seats.map((s): Stem => ({ on: s.on, from: s.p, to: s.p.clone().addScaledVector(s.n, s.r * lift), r: s.r, phase: s.phase }));
   const m = R.length - 1, rowOf = (q: number) => { let b = 0; for (let i = 1; i <= m; i++) if (Math.abs(clamp01(H[i]) + i * 1e-4 - q) < Math.abs(clamp01(H[b]) + b * 1e-4 - q)) b = i; return b; };
   return thicket(stems, {
     rows: m, sides: Math.max(o.sides ?? lobes * 2, cut ? 0 : 12), sway: o.sway ?? 0, tip: 0, foot: { rings: o.fillet ?? 2, flare: 0.9, rise: 0.8, blend: 0.3 }, spread: (q) => { const i = Math.round(q * m); return clamp01(H[i]) + i * 1e-4; },
-    r: (q) => R[rowOf(q)], form: (q, a, k) => { const i = rowOf(q); return i === 3 || i === 4 ? 1 - cut * (0.5 - 0.5 * Math.cos(lobes * a + k)) : 1; },
+    r: (q) => R[rowOf(q)], form: (q, a, k) => { const i = rowOf(q); return i === 3 || i === 4 || (o.plump && i === 2) ? 1 - cut * (0.7 + 0.6 * unitAt(ODD, 61, k)) * (0.5 - 0.5 * Math.cos(lobes * a + k)) + 0.05 * Math.cos(a + 2.4 * k) : 1; },
     // The cup nods, its foot stays where it is set.
     paint: (q, a, k, p) => { const row = rowOf(q); if (o.move) { o.move(k, p); const w = ease(0.5, 3, row); p.fx *= w; p.fy *= w; p.fz *= w; } o.paint(row, a, k, p); },
   });

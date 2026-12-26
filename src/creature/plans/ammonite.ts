@@ -149,9 +149,9 @@ export function ammonite(genome: Genome, pk: number): Plan {
     if (ribs === 0) return 0;
     // Ribs sweep forward over the outer side, and on many ammonites split in two there.
     const v = Math.abs(turnTo(a, 0)), bend = 0.35 * Math.sin(v * 1.3) + 0.25 * v * v * 0.2;
-    const ph = (x * grown * ribs + bend) * TAU, one = Math.max(0, Math.cos(ph)), two = Math.max(0, Math.cos(ph * 2 - 0.4));
+    const ph = (x * grown * ribs + bend) * TAU, one = 0.5 + 0.5 * Math.cos(ph), two = 0.5 + 0.5 * Math.cos(ph * 2 - 0.4);
     const split = ribs2 * ease(1.7, 2.2, v);
-    return lerp(one ** 1.6, two ** 1.6 * 0.8, split) * ease(0.35, 1, v);
+    return lerp(one ** 1.8, two ** 1.5 * 0.8, split) * ease(0.35, 1, v);
   };
   const bands = Math.floor(U(6) * 4), nb = 9 + Math.round(8 * U(7));
   const flare = 0.1 + 0.25 * P.flare;
@@ -163,11 +163,13 @@ export function ammonite(genome: Genome, pk: number): Plan {
       const c = Math.cos(a), s = Math.sin(a), p = (v: number) => Math.sign(v) * Math.abs(v) ** square;
       const v = Math.abs(turnTo(a, Math.PI));
       let k = 1 + depth * 1.6 * (ribAt(x, a) - 0.35) * (1 - inside);
-      k += collar * Math.max(0, Math.cos(x * grown * TAU * 2.2)) ** 30 * (1 - inside);
-      k *= 1 + flare * bump(x, 0.012) * (0.5 + 0.5 * Math.cos(a - Math.PI)) - 0.1 * inside + 0.05 * Math.sin(Math.PI * inside);
+      k += collar * Math.max(0, Math.cos(x * grown * TAU * 2.2)) ** 14 * (1 - inside);
+      k *= 1 + flare * bump(x, 0.012) * (0.5 + 0.5 * Math.cos(a - Math.PI)) - 0.1 * (0.5 - 0.5 * Math.cos(Math.PI * inside));
       k *= Math.sqrt(1 - Math.min(Math.max(0, (x - 0.985) / 0.015), 1) ** 2);
       w[0] = r * round1[0] * p(c) * k - r * keel * bump(v, 0.3) * (1 - inside * 0.6);
       w[1] = r * round1[1] * p(s) * k * (1 - (keel > 0 ? 0.25 * bump(v, 0.7) : 0));
+      // The lip is a roll as thick as the lime, not a cut.
+      w[2] = -0.055 * r * Math.sin(Math.PI * inside);
     },
     paint: (u, a, _s, p) => {
       const x = lineAt(u), inside = u < IN, v = Math.abs(turnTo(a, 0)), rib = ribAt(x, a);
@@ -189,6 +191,8 @@ export function ammonite(genome: Genome, pk: number): Plan {
       p.pale *= 1 - 0.5 * ease(0.3, 1, x);
     },
   });
+  // Ten rings for the chamber, ten round the lip; the others lie closer on the last whorl, where the ribs are large, than on the oldest.
+  shell.rowU = (i, R) => { if (i <= 10) return (IN * i) / 10; if (i <= 20) return IN + ((LIP - IN) * (i - 10)) / 10; const t = (i - 20) / (R - 20); return LIP + (1 - LIP) * t * (0.62 + 0.38 * t); };
   const parts: Part[] = [shell], rings: Ring[] = [];
 
   // Tubercles and spines stand on the ribs of the last whorls (Kosmoceras, Douvilleiceras).

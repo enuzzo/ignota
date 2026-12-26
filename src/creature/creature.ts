@@ -136,7 +136,7 @@ function coatMesh(kind: ElementKind, variant: number, list: Element[]): Mesh {
   };
   // The number of copies belongs to the geometry: a mesh that carries its own never shares its shaders in three.
   const [full, light] = (['full', 'light'] as const).map((detail) => {
-    const shape = elementGeometry(kind, variant, detail), geometry = new InstancedBufferGeometry();
+    const shape = elementGeometry(kind, variant, detail, sorted[0].look[0] === 4), geometry = new InstancedBufferGeometry();
     geometry.setIndex(shape.index);
     for (const [name, attribute] of Object.entries({ ...shape.attributes, ...instanced })) geometry.setAttribute(name, attribute);
     geometry.instanceCount = n;
@@ -226,7 +226,8 @@ export function* raiseCreature(genome: Genome): Slices<Creature> {
   if (plan.rig?.way === 1) for (const e of coat.elements) e.look[3] = 0;
   const shapes = new Map<string, Element[]>();
   for (const e of coat.elements) {
-    const id = `${e.kind}:${e.variant}`;
+    // Eyes have a finer mesh of their own.
+    const id = `${e.kind}:${e.variant}:${e.look[0] === 4}`;
     let list = shapes.get(id);
     if (!list) shapes.set(id, (list = []));
     list.push(e);

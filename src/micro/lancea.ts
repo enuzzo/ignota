@@ -15,7 +15,8 @@ export function relief(unit: number, target = .24, strength = .05): Illumination
 }
 
 
-const N = 40;
+// Stations of the body, close together at both ends, where the outline turns fastest.
+const N = 64, U = Float64Array.from({ length: N + 1 }, (_, j) => sin(PI * (j / N - .5)));
 
 /** Long free ciliates: a slipper, a hunter with an extensible neck, a contractile worm, an armoured barrel. */
 export function lancea(g: Genome): Life {
@@ -38,8 +39,9 @@ export function lancea(g: Genome): Life {
     if (slipper) return W * end ** (.8 + .3 * blunt) * (1 - .17 * u - .13 * u * u);
     if (worm) return W * min(1, (1 - Math.abs(u)) * 9) ** .55 * (1 - .22 * u);
     if (barrel) {
-      const body = (1 - Math.abs(u) ** (2.6 + 3 * blunt)) ** .5 * (1 - .1 * u);
-      return W * (snout && u > .5 ? lerp(body, .3 * sqrt(max(0, 1 - u)) + .05, ease((u - .5) / .18)) : body);
+      // The hunter's front closes in a round shoulder, and the cone of its mouth rises out of it.
+      if (snout && u > 0) return W * (((max(0, 1 - (u / .7) ** (2.3 + blunt)) ** .5 * (1 - .1 * u)) ** 2 + (.52 * (1 - u) ** .7 * ease((u - .2) / .4)) ** 2) ** .5);
+      return W * (1 - Math.abs(u) ** (2.6 + 3 * blunt)) ** .5 * (1 - .1 * u);
     }
     const belly = end ** .9 * (1 - .1 * u);
     return u < .12 ? W * belly : lerp(W * belly, .021 + .026 * exp(-(((u - .95) / .05) ** 2)) * sqrt(max(0, 1 - u)) * 4, ease((u - .12) / .3)) * min(1, (1 - u) * 30) ** .5;
@@ -50,25 +52,25 @@ export function lancea(g: Genome): Life {
     let x = 0, y = 0;
     const stretch = worm ? 1 - .5 * squeeze : 1;
     for (let j = 0; j <= N; j++) {
-      const u = 2 * j / N - 1;
+      const u = U[j];
       const front = ease((u - .15) / .5);
       const a = slipper ? .16 * (p.lean - .5) + .13 * sin(2.4 * u - t * 1.1)
         : worm ? (.34 + .3 * p.lean) * sin(2.6 * u - t * .8 + 6 * p.curve) * (1 - squeeze) + .25 * wave(t * .5, p.gap * 9)
         : swan ? front * (1.15 * wave(t * .55 - u * 1.1, p.lean * 5) + .5 * sin(t * 1.4 - 3 * u) * front) + .1 * sin(u * 2 - t * .5)
         : .05 * sin(2 * u - t);
-      const ds = 2 / N * L * stretch * (swan && u > .12 ? 1 + 5.4 * neck : 1);
+      const ds = (u - U[j ? j - 1 : 0]) * L * stretch * (swan && u > .12 ? 1 + 5.4 * neck : 1);
       if (j) { x += cos(a) * ds; y += sin(a) * ds; }
       sx[j] = x; sy[j] = y; sa[j] = a;
       wide[j] = girth(u) * (worm ? 1 + .55 * squeeze : swan && u > .3 ? 1.25 - .45 * neck : 1);
     }
     // The frame of the cell sits on its heavy part, so a probing neck does not swing the whole body.
-    const k = swan ? floor(N * .3) : N / 2, ox = sx[k], oy = sy[k];
+    const k = swan ? floor(N * .37) : N / 2, ox = sx[k], oy = sy[k];
     for (let j = 0; j <= N; j++) { sx[j] -= ox; sy[j] -= oy; }
   }
   const o = { x: 0, y: 0 };
   /** (u, v) of the unit disc to the slide. Returns the half thickness. */
   function place(u: number, v: number, out: Point) {
-    const f = clamp((u + 1) / 2) * N, j = min(N - 1, floor(f)), k = f - j;
+    const f = (Math.asin(clamp(u, -1, 1)) / PI + .5) * N, j = min(N - 1, floor(f)), k = f - j;
     const a = lerp(sa[j], sa[j + 1], k), w = lerp(wide[j], wide[j + 1], k), end = sqrt(max(.0009, 1 - u * u));
     let q = v / end * w;
     // The mouth groove turns with the body: a notch on one flank, then on the other.

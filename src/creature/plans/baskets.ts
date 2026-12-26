@@ -1,4 +1,4 @@
-import { Vector3 } from 'three/webgpu';
+import { CatmullRomCurve3, Vector3 } from 'three/webgpu';
 import type { Genome } from '../../genome/genome';
 import { unitAt } from '../../genome/hash';
 import { cirriRig, PAIRS, type Netter } from '../../motion/crust';
@@ -190,12 +190,55 @@ function net({ P, U, parts, D, ground }: Make): Made {
   const habit = Math.floor(U(2) * 4), fine = U(3), n = Math.round(lerp(60, 165, fine) * D ** 0.7), R = (habit === 1 ? 0.5 : habit === 2 ? 0.98 : habit === 3 ? 0.95 : 0.74) * (0.9 + 0.25 * P.size), tall = habit === 1 ? 1.9 + 0.7 * P.tall : habit === 2 ? 0.42 : habit === 3 ? 0.95 + 0.4 * P.tall : 0.85 + 0.35 * P.tall, w = lerp(0.072, 0.034, fine) * D ** -0.25 * (0.85 + 0.35 * P.gap), waist = habit === 1 ? 0.3 : 0, c = V(0, 0.12 + R * tall * 0.72, 0), nodes: Vector3[] = [];
   for (let i = 0; i < n; i++) { let best = V(0, 0, 0), far = -1; for (let t = 0; t < 12; t++) { const y = 1 - 2 * U(20 + t, i), a = U(40 + t, i) * TAU, r = Math.sqrt(1 - y * y), k = (habit === 3 ? 0.96 : 0.72 + 0.28 * U(60 + t, i)) * (habit === 3 ? 1 + 0.3 * y : 1) * R * (1 + 0.14 * Math.sin((habit === 2 ? 5 : 3) * a + 2 * y) - waist * Math.cos(y * 5 + 6 * U(4))), p = c.clone().add(V(Math.cos(a) * r * k, y * k * tall, Math.sin(a) * r * k)); if (p.y < 0.08 || (habit === 3 && y > 0.25)) continue; let d = 9; for (const q of nodes) d = Math.min(d, q.distanceTo(p)); if (d > far) { far = d; best = p; } } nodes.push(best); }
   const seen = new Set<number>(), degree = new Array(n).fill(0);
-  const tube = (a: Vector3, b: Vector3, ra: number, rb: number, id: number) => { const m = a.clone().lerp(b, 0.5), o = m.clone().sub(c).normalize(), L = a.distanceTo(b); m.addScaledVector(o, L * 0.12 * Math.sin(id)); const e = b.clone().sub(a).normalize().multiplyScalar(w * 0.55); parts.push(limb({ points: curve([a.clone().sub(e), m, b.clone().add(e)], 8), rows: 9, sides: fine > 0.5 ? 8 : 10, balls: 4, r: (u) => lerp(ra, rb, u) * (0.82 + 0.42 * (2 * u - 1) ** 4), form: (u, q) => 1 + 0.05 * Math.sin(9 * u + 2 * q + id), paint: (u, q, _s, p) => { p.pale = 0.25 * ease(0.2, 1, Math.sin(3 * q + 8 * u + id)); p.mark = 0.35 * (2 * u - 1) ** 4; p.thin = 0.35; } })); };
-  for (let i = 0; i < n; i++) { const near = nodes.map((q, j) => [q.distanceTo(nodes[i]), j]).sort((x, y) => x[0] - y[0]); for (let k = 1; k <= Math.min(3, n - 1); k++) { const j = near[k][1], key = Math.min(i, j) * 1000 + Math.max(i, j); if (seen.has(key) || degree[j] > 4) continue; seen.add(key); degree[i]++; degree[j]++; const s = (q: number) => w * (0.8 + 0.5 * U(80, q)); tube(nodes[i], nodes[j], s(i), s(j), i + j); } }
-  const order = nodes.map((q, i) => [q.y, i]).sort((x, y) => y[0] - x[0]);
+  const edges: [number, number][] = [], girth = (q: number) => w * (0.8 + 0.5 * U(80, q));
+  for (let i = 0; i < n; i++) { const near = nodes.map((q, j) => [q.distanceTo(nodes[i]), j]).sort((x, y) => x[0] - y[0]); for (let k = 1; k <= Math.min(3, n - 1); k++) { const j = near[k][1], key = Math.min(i, j) * 1000 + Math.max(i, j); if (seen.has(key) || degree[j] > 4) continue; seen.add(key); degree[i]++; degree[j]++; edges.push([i, j]); } }
+  // A tube that found no neighbour with room for it reaches for the nearest one of the others: the net is one animal.
+  const kin = nodes.map((_q, i) => i), root = (i: number): number => (kin[i] === i ? i : (kin[i] = root(kin[i]))); for (const [a, b] of edges) kin[root(a)] = root(b);
+  for (;;) { let far = 99, a = -1, b = -1; for (let i = 1; i < n; i++) if (root(i) !== root(0)) for (let j = 0; j < n; j++) if (root(j) === root(0) && nodes[i].distanceTo(nodes[j]) < far) { far = nodes[i].distanceTo(nodes[j]); a = i; b = j; } if (a < 0) break; edges.push([a, b]); kin[root(a)] = root(b); }
+  // Feet: the lowest knots reach down to the stone.
+  const order = nodes.map((q, i) => [q.y, i]).sort((x, y) => y[0] - x[0]), knots = nodes.map((q) => q.clone()), thick = nodes.map((_q, i) => girth(i)), feet = new Set<number>();
+  for (let k = 0; k < Math.min(12, n); k++) { const i = order[n - 1 - k][1], b = nodes[i], y = ground(b.x * 0.8, b.z * 0.8); if (y > -0.3) { feet.add(knots.length); edges.push([i, knots.length]); thick.push(w * 1.2); knots.push(V(b.x * 0.8, Math.max(y, -0.4) - 0.07, b.z * 0.8)); } }
+  // The tubes run on through the knots: at each the two that lie straightest are one tube, and a third is born from its side.
+  const at = knots.map(() => [] as number[]), next = new Map<string, number>(), done = new Set<number>();
+  edges.forEach(([a, b], e) => { at[a].push(e); at[b].push(e); });
+  const away = (q: number, e: number) => knots[edges[e][0] === q ? edges[e][1] : edges[e][0]].clone().sub(knots[q]).normalize();
+  at.forEach((es, q) => { const left = [...es]; while (left.length > 1) { let best = 2, x = 0, y = 1; for (let i = 0; i < left.length; i++) for (let j = 0; j < i; j++) { const d = away(q, left[i]).dot(away(q, left[j])); if (d < best) { best = d; x = j; y = i; } } if (best > -0.25 && left.length < es.length) break; next.set(`${q} ${left[x]}`, left[y]); next.set(`${q} ${left[y]}`, left[x]); left.splice(y, 1); left.splice(x, 1); } });
+  // A tube takes a corner on the inside, and what is born at that knot goes with it.
+  const other = (q: number, e: number) => knots[edges[e][0] === q ? edges[e][1] : edges[e][0]], cuts = knots.map((k, q) => { const e = at[q].find((x) => next.has(`${q} ${x}`)); return e === undefined ? V(0, 0, 0) : other(q, e).clone().add(other(q, next.get(`${q} ${e}`)!)).multiplyScalar(0.5).sub(k).multiplyScalar(0.5).clampLength(0, 0.6 * thick[q]); });
+  knots.forEach((k, q) => k.add(cuts[q]));
+  const run = (e0: number, q0: number) => {
+    const path = [q0]; let e = e0, q = q0;
+    while (!done.has(e)) { done.add(e); q = edges[e][0] === q ? edges[e][1] : edges[e][0]; path.push(q); const f = next.get(`${q} ${e}`); if (f === undefined) break; e = f; }
+    const pts: Vector3[] = [], r: number[] = [], m = path.length - 1;
+    path.forEach((k, i) => {
+      pts.push(knots[k]); r.push(thick[k] * (at[k].length > 2 ? 1.12 : 1));
+      if (i === m) return;
+      // Between two knots a tube is slimmer and never straight.
+      const a = knots[k], b = knots[path[i + 1]], id = k + path[i + 1], mid = a.clone().lerp(b, 0.5), out = mid.clone().sub(c).normalize(), across = new Vector3().crossVectors(out, b.clone().sub(a)).normalize(), L = a.distanceTo(b);
+      pts.push(mid.addScaledVector(out, L * 0.12 * Math.sin(id)).addScaledVector(across, L * 0.3 * (U(83, id) - 0.5))); r.push(Math.min(thick[k], thick[path[i + 1]]) * (0.72 + 0.16 * U(84, id)));
+    });
+    // An end that is born from another tube begins within it, and leaves it through a skirt.
+    const born = (k: number) => (at[k].length > 1 && !feet.has(k) ? 1 : 0), first = born(path[0]), last = born(path[m]), line = new CatmullRomCurve3(pts, false, 'centripetal'), points = Array.from({ length: m * 8 + 1 }, (_v, i) => line.getPoint(i / (m * 8)));
+    const span = points.slice(1).reduce((t, p, i) => t + p.distanceTo(points[i]), 0), along = [0]; for (let i = 1; i < points.length; i++) along.push(along[i - 1] + points[i].distanceTo(points[i - 1]) / span);
+    const girthAt = (u: number) => { let i = 1; while (i < along.length - 1 && along[i] < u) i++; const t = (i - 1 + clamp01((u - along[i - 1]) / (along[i] - along[i - 1]))) / 4, k = Math.min(Math.floor(t), r.length - 2), f = t - k; return lerp(r[k], r[k + 1], f * f * (3 - 2 * f)); };
+    const skirt = (u: number, k: number) => 0.72 + 0.28 * ease(0, 0.9, (u * span) / thick[k]) + 0.3 * bump((u * span) / thick[k] - 1.35, 0.7);
+    parts.push(limb({
+      points, rows: m * 9 + 2, sides: fine > 0.5 ? 8 : 10, balls: m * 4, close: 'both', spread: 'even',
+      r: (u) => girthAt(u) * (first ? skirt(u, path[0]) : 1) * (last ? skirt(1 - u, path[m]) : 1), form: (u, q) => 1 + 0.06 * Math.sin(9 * u * m + 2 * q + e0),
+      paint: (u, q, _s, p) => { p.pale = 0.25 * ease(0.2, 1, Math.sin(3 * q + 8 * u * m + e0)); p.mark = 0.35 * bump(u, 0.08 / m) + 0.35 * bump(1 - u, 0.08 / m); p.thin = 0.35; },
+    }));
+  };
+  // First the tubes with a loose end, from it; then what goes round.
+  at.forEach((es, q) => es.forEach((e) => { if (!done.has(e) && !next.has(`${q} ${e}`)) run(e, q); }));
+  edges.forEach(([a], e) => { if (!done.has(e)) run(e, a); });
+
   // The youngest of a colony is woven of a few knots only: its vents stand closer, never past the last knot.
-  const vents = Math.min(habit === 2 ? 7 : habit === 1 ? 1 : 2 + Math.floor(3 * U(5)), n), apart = Math.min(habit === 2 ? 5 : 2, Math.floor((n - 1) / Math.max(vents - 1, 1))); for (let k = 0; k < vents; k++) { const b = nodes[order[k * apart][1]], h = (habit === 1 ? 0.35 : 0.16) + 0.24 * U(81, k), w = (0.045 + 0.03 * U(82, k)) * (habit === 1 ? 1.7 : 1), d = b.clone().sub(c).setY(0).multiplyScalar(0.25).add(V(0, 1, 0)).normalize(); parts.push(turned({ base: b.clone().addScaledVector(d, -w), axis: d, rows: 26, sides: 18, ring: (u, a, q) => { const t = Math.min(u / 0.75, 1), i = clamp01((u - 0.75) / 0.25); const out = ease(0, 0.12, t); q[0] = w * (1.15 + 0.5 * t ** 3) * (1 - 0.35 * i) * (1 + 0.04 * Math.sin(5 * a)) * lerp(0.3, 1, out); q[1] = (h + w) * t + w * 0.6 * (1 - out) - h * 0.75 * i; }, paint: (u, _a, _s, p) => { p.thin = 0.5 * ease(0.5, 0.75, u); p.deep = 0.85 * ease(0.8, 0.95, u); p.pale = 0.6 * bump(u - 0.75, 0.06); } })); }
-  for (let k = 0; k < Math.min(12, n); k++) { const i = order[n - 1 - k][1], b = nodes[i]; if (ground(b.x * 0.8, b.z * 0.8) > -0.3) tube(b, V(b.x * 0.8, Math.max(ground(b.x * 0.8, b.z * 0.8), -0.4) - 0.03, b.z * 0.8), Math.min(w, w * (0.8 + 0.5 * U(80, i))), w * 1.2, k); }
+  const vents = Math.min(habit === 2 ? 7 : habit === 1 ? 1 : 2 + Math.floor(3 * U(5)), n), apart = Math.min(habit === 2 ? 5 : 2, Math.floor((n - 1) / Math.max(vents - 1, 1))); for (let k = 0; k < vents; k++) { const b = knots[order[k * apart][1]], h = (habit === 1 ? 0.35 : 0.16) + 0.24 * U(81, k), w = (0.045 + 0.03 * U(82, k)) * (habit === 1 ? 1.7 : 1), d = b.clone().sub(c).setY(0).multiplyScalar(0.25).add(V(0, 1, 0)).normalize(); const lean = V(U(85, k) - 0.5, 0, U(86, k) - 0.5), hem = 0.05 + 0.07 * U(87, k); parts.push(turned({ base: b.clone().addScaledVector(d, -w), axis: d, dorsal: lean.clone().addScaledVector(d, -lean.dot(d)).normalize(), rows: 26, sides: 20, ring: (u, a, q) => {
+    // A chimney: born wide from the net, narrow in the middle, a thin lip that opens and rolls over, and the dark inside. It leans, and no lip is a circle.
+    const t = Math.min(u / 0.68, 1), lip = ease(0.68, 0.8, u), i = clamp01((u - 0.8) / 0.2), roll = Math.sin(Math.PI * clamp01((u - 0.62) / 0.2)), wave = Math.cos(2 * a + k) + 0.6 * Math.sin(3 * a + 2 * k);
+    q[0] = w * (0.9 + 0.55 * bump(t, 0.3) - 0.4 * (1 - ease(0, 0.1, t)) + 0.38 * ease(0.45, 1, t) + 0.1 * roll - 0.3 * lip - 0.15 * i) * (1 + hem * wave * ease(0.3, 1, t)); q[1] = (h + w) * t + 0.12 * w * roll + hem * w * 1.4 * wave * ease(0.7, 1, t) * (1 - i) - h * 0.75 * i;
+    q[0] += 0.5 * w * ease(0.1, 1, t) * lean.length() * Math.cos(a);
+  }, paint: (u, _a, _s, p) => { p.thin = 0.5 * ease(0.5, 0.75, u); p.deep = 0.85 * ease(0.82, 0.96, u); p.pale = 0.6 * bump(u - 0.72, 0.06); } })); }
   rooted(parts, 0.2, 2, 0.3);
   return { soft: 'sponge', scale: 0.3, print: 0.12, stain: 0.55, relief: 1.5, rate: 0.5 };
 }
@@ -207,16 +250,16 @@ function squirt({ P, U, parts, D, ground }: Make): Made {
   for (let i = 0; i < n; i++) {
     const a = i * 2.399 + U(3), k = Math.sqrt((i + 0.3) / n), o = V(Math.cos(a), 0, Math.sin(a) * 0.85), h = H * (1.15 - 0.45 * k) * (0.8 + 0.35 * U(10, i)), r = wide * (0.8 + 0.4 * U(11, i)), b = foot(o.x * 0.4 * k, o.z * 0.4 * k, 0.7 * r).add(V(0, -0.03 - 0.2 * r, 0)), d = o.clone().multiplyScalar(0.62 * k).add(V(0, 1, 0)).normalize(), nod = i * 1.3;
     const face = V(Math.sin(nod), 0, Math.cos(nod)), prof = (u: number) => 0.42 + 0.62 * ease(0.08, 0.5, u) - 0.14 * ease(0.75, 1, u), move = (h2: number, p: import('../parts').Paint) => { p.fx = 0.02 * h2; p.fz = 0.015 * h2; p.phase = nod; };
-    inner.push(turned({ base: b.clone().addScaledVector(d, h * 0.4), axis: d, dorsal: face, rows: 30, sides: 24, ring: (u, q, w) => { w[0] = r * 0.72 * Math.sin(Math.PI * clamp01(0.06 + 0.88 * u)) ** 0.5 * (1 + 0.05 * Math.cos(12 * q)); w[1] = h * 0.53 * u; }, paint: (u, q, _s, p) => { const weave = Math.max(ease(0.5, 0.9, Math.cos(12 * q)), ease(0.5, 0.9, Math.cos(u * TAU * 7))); p.mark = 0.95 * weave; p.thin = 0.75; p.tip = 0.35 * (1 - weave); p.pale = 0.6 * bump(q > Math.PI ? turnTo(q, TAU) : q, 0.14) ; p.tip = Math.max(p.tip, 0.6 * bump(u - 1, 0.1)); move(0.4 + 0.5 * u, p); } }));
+    inner.push(turned({ base: b.clone().addScaledVector(d, h * 0.4), axis: d, dorsal: face, rows: 30, sides: 24, ring: (u, q, w) => { w[0] = r * 0.72 * Math.sin(Math.PI * clamp01(0.06 + 0.9 * u)) ** 0.5 * (1 + 0.05 * Math.cos(12 * q) * (1 - ease(0.85, 0.97, u))); w[1] = h * 0.53 * u; }, paint: (u, q, _s, p) => { const weave = Math.max(ease(0.5, 0.9, Math.cos(12 * q)), ease(0.5, 0.9, Math.cos(u * TAU * 7))); p.mark = 0.95 * weave; p.thin = 0.75; p.tip = 0.35 * (1 - weave); p.pale = 0.6 * bump(q > Math.PI ? turnTo(q, TAU) : q, 0.14) ; p.tip = Math.max(p.tip, 0.6 * bump(u - 1, 0.1)); move(0.4 + 0.5 * u, p); } }));
     inner.push(limb({ points: curve([V(0, 0.42, 0.25), V(0.3, 0.3, -0.2), V(-0.2, 0.2, 0), V(0.15, 0.12, 0.2), V(0, 0.34, -0.3)].map((v) => b.clone().addScaledVector(d, v.y * h).add(V(v.x * r, 0, v.z * r)))), rows: 34, sides: 9, selfRoom: true, r: (u) => r * (0.19 + 0.1 * bump(u - 0.45, 0.2)), paint: (u, _a, _s, p) => { p.deep = 0.5; p.mark = 0.2; p.tip = 0.9 * bump(u - 0.5, 0.22); move(0.25, p); } }));
     outer.push(turned({
-      base: b, axis: d, dorsal: face, rows: 46, sides: 26,
-      ring: (u, q, w) => { const t = Math.min(u / 0.82, 1), in1 = clamp01((u - 0.82) / 0.18), neck = ease(0.86, 1, t); w[0] = r * (prof(t) + 0.3 * (1 - ease(0, 0.12, t))) * (1 - 0.42 * neck + 0.14 * bump(t - 1, 0.03)) * (1 - 0.3 * in1); w[1] = h * (0.94 * t + 0.1 * neck - 0.1 * in1) + 0.02 * h * Math.cos(q) * neck; },
+      base: b, axis: d, dorsal: face, rows: 46, sides: 28,
+      ring: (u, q, w) => { const t = Math.min(u / 0.82, 1), in1 = clamp01((u - 0.82) / 0.18), neck = ease(0.86, 1, t), roll = Math.sin(Math.PI * clamp01((u - 0.74) / 0.16)); w[0] = r * (prof(t) + 0.3 * (1 - ease(0, 0.12, t))) * (1 - 0.42 * neck + 0.05 * roll + 0.02 * Math.cos(6 * q + i) * neck * (1 - 0.6 * in1)) * (1 - 0.22 * ease(0, 0.4, in1) - 0.1 * in1); w[1] = h * (0.94 * t + 0.1 * neck - 0.1 * in1 * in1) + 0.02 * h * Math.cos(q) * neck + r * (0.09 * roll + 0.02 * Math.cos(6 * q + i) * neck * (1 - in1)); },
       paint: (u, q, _s, p) => { let ring = 0; for (let j = 0; j < rings; j++) ring = Math.max(ring, bump(u - 0.68 - 0.055 * j, 0.012)); p.thin = 0.95; p.pale = 0.9 * Math.max(ring, bump(u - 0.82, 0.02), 0.6 * bump(q > Math.PI ? turnTo(q, TAU) : q, 0.07) * ease(0.3, 0.45, u) * (1 - ease(0.6, 0.66, u))); p.mark = 0.35 * (1 - ease(0, 0.2, u)); p.glow = 0.05 * ring; move(u, p); },
     }));
     // The second spout leaves the shoulder of the bottle, and the bottle swells towards it.
     const sf = spot(outer[outer.length - 1], 0.69, 0), sd = face.clone().addScaledVector(d, 1.1).normalize();
-    outer.push(grafted(turned({ base: sf.p.clone().addScaledVector(sd, r * 0.1), axis: sd, rows: 16, sides: 16, ring: (u, _q, w) => { const t = Math.min(u / 0.7, 1), k2 = clamp01((u - 0.7) / 0.3); w[0] = r * (0.42 - 0.12 * t) * (1 - 0.3 * k2); w[1] = r * 0.75 * t - r * 0.4 * k2; }, paint: (u, _q, _s, p) => { p.thin = 0.9; p.pale = 0.9 * bump(u - 0.7, 0.07); move(0.85, p); } }), sf.on, { flare: 0.4, blend: 0.3 }));
+    outer.push(grafted(turned({ base: sf.p.clone().addScaledVector(sd, r * 0.1), axis: sd, rows: 16, sides: 20, ring: (u, q, w) => { const t = Math.min(u / 0.7, 1), k2 = clamp01((u - 0.7) / 0.3), roll = Math.sin(Math.PI * clamp01((u - 0.5) / 0.32)); w[0] = r * (0.42 - 0.14 * ease(0, 0.85, t) + 0.035 * roll + 0.008 * Math.cos(6 * q + i) * t) * (1 - 0.24 * ease(0, 0.4, k2) - 0.1 * k2); w[1] = r * (0.75 * t + 0.07 * roll + 0.012 * Math.cos(6 * q + i) * t * (1 - k2) - 0.4 * k2 * k2); }, paint: (u, _q, _s, p) => { p.thin = 0.9; p.pale = 0.9 * bump(u - 0.7, 0.07); move(0.85, p); } }), sf.on, { flare: 0.4, blend: 0.3 }));
     rooted([...inner.slice(-2), ...outer.slice(-2)], b.y + 0.3 * r + 0.06, 1.5, 0.7);
   }
   parts.push(...inner, ...outer);
