@@ -1,5 +1,6 @@
 import { type Color, Vector3 } from 'three/webgpu';
 import { bone } from './bones';
+import { spot } from './born';
 import { groundAt } from './footing';
 import type { Gauge } from './gauge';
 import { blade, clamp01, ease, lerp, V } from './props';
@@ -195,8 +196,10 @@ export function weaveLeg(w: Weave, p: LegPlan, first: number, o: LegLook) {
     rows: 46, radial: 12, lump: (u, t) => 0.055 * Math.cos(u * Math.PI * 8) + 0.3 * ease(0.93, 0.98, t) * (Math.sin(u * Math.PI * 2) ** 2 - 0.55) + 0.035 * Math.sin(t * 60 + Math.cos(u * 6.28) * 2) * ease(0.1, 0.2, t),
     dye: (ink, u, v) => { ink.colour.lerp(o.band, 0.8 * ease(0.52, 0.72, Math.sin(v * 19) * 0.5 + 0.5)).lerp(o.dark, 0.75 * Math.max(ease(0.92, 0.97, v), ease(0.07, 0.03, v)) + 0.18 * ease(0.2, -0.8, Math.cos(u * Math.PI * 2))); },
   });
+  // The bristles stand on the skin as it was woven: the swelling of the thigh and the bend of the shin are not where a formula has them.
+  const thighNet = w.nets.length - 3, bristle = (net: number, u: number, t: number, dir: Vector3, long: number, r: number) => { const on = spot(w, u, t, net, dir); w.hair(on.at.addScaledVector(on.n, -r), dir, long, r, undefined, 2); };
   if (o.lobes > 0) lobe(k0 + A * 0.12, k0 + A * 0.93, A * o.lobes);
-  for (let q = 0; q < 9; q++) { w.set({ colour: o.dark, layer: 'wax', grain: 0, gloss: 0.5, thick: 0.004 }); w.hair(V(k0 + A * (0.14 + 0.09 * q), femur(0.14 + 0.09 * q) * 0.9, 0), V(0.8, 1, q % 2 ? 0.6 : -0.6), thin * 1.5, thin * 0.13, undefined, 2); }
+  for (let q = 0; q < 9; q++) { w.set({ colour: o.dark, layer: 'wax', grain: 0, gloss: 0.5, thick: 0.004 }); bristle(thighNet, q % 2 ? 0.985 : 0.015, 0.14 + 0.09 * q, V(0.8, 1, q % 2 ? 0.6 : -0.6), thin * 1.4, thin * 0.13); }
   joint(k1, thin * 0.98, first + 1, 1.15);
   // Tibia: a bent neck under the knee, a slender shaft, spurs at the end.
   shell(first + 2);
@@ -205,9 +208,10 @@ export function weaveLeg(w: Weave, p: LegPlan, first: number, o: LegLook) {
     rows: 46, radial: 10, lump: (u, t) => 0.05 * Math.cos(u * Math.PI * 6) + 0.03 * Math.sin(t * 70 + u * 6.28),
     dye: (ink, _u, v) => { ink.colour.lerp(o.band, 0.8 * ease(0.52, 0.72, Math.sin(v * 24) * 0.5 + 0.5)).lerp(o.dark, 0.8 * Math.max(ease(0.05, 0.02, v), ease(0.93, 0.98, v))); },
   });
+  const shinNet = w.nets.length - 3;
   if (o.shins > 0) lobe(k1 + B * 0.1, k1 + B * 0.6, A * o.shins);
-  for (let q = 0; q < 12; q++) { w.set({ colour: o.dark, layer: 'wax', grain: 0, gloss: 0.55 }); const t = 0.1 + 0.072 * q; w.hair(V(k1 + B * t, -tibia(t) * 0.7, 0), V(1, -0.9, q % 2 ? 0.55 : -0.55), thin * (1.1 + 0.05 * q), thin * 0.12, undefined, 2); }
-  for (const e of [-1, 0, 1]) { w.set({ colour: o.dark, gloss: 0.7 }); w.hair(V(k2 - thin * 0.4, -thin * 0.3, e * thin * 0.35), V(1, -0.55, e * 0.7), thin * 1.9, thin * 0.2, V(0, -thin * 0.2, 0), 3); }
+  for (let q = 0; q < 12; q++) { w.set({ colour: o.dark, layer: 'wax', grain: 0, gloss: 0.55 }); const t = 0.1 + 0.072 * q; bristle(shinNet, q % 2 ? 0.515 : 0.485, t, V(1, -0.9, q % 2 ? 0.55 : -0.55), thin * (1 + 0.05 * q), thin * 0.12); }
+  for (const e of [-1, 0, 1]) { w.set({ colour: o.dark, gloss: 0.7 }); w.hair(V(k2 - thin * 0.7, -thin * 0.1, e * thin * 0.18), V(1, -0.55, e * 0.7), thin * 2.2, thin * 0.2, V(0, -thin * 0.2, 0), 3); }
   // Tarsus: one long joint and three short ones, each wider where it holds the next, with a pale sole.
   const T = p.tarsus, ends = [0, PARTS[0], PARTS[0] + PARTS[1] * 0.52, PARTS[0] + PARTS[1], 1], bones = [3, 4, 4, 5];
   for (let j = 0; j < 4; j++) {
