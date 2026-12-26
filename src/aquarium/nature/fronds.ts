@@ -34,12 +34,14 @@ export class Herbarium {
     const broad=habit==='nana', wavy=habit==='wendtii';
     const narrow=habit==='trident';
     const petiole=stem || small ? 0 : broad ? .29 : narrow ? .196 : .18;
-    const rows = stem ? 3 : small ? 4 : narrow ? 13 : 18;
+    const rows = stem ? 3 : small ? 4 : narrow ? 13 : wavy ? 26 : 18;
     const ribs = stem ? 1 : small || narrow ? 2 : 6;
     const twist = night && !stem ? 1.56 : broad ? .42 : .71;
     const sway = stem ? 0 : (broad?.213:narrow?.591:wavy?.517:small?.733:.446)*(.51+.68*age);
     const sx=cos(a), sz=sin(a);
-    this.patch.grid(ribs,rows,(s,t)=>{
+    this.patch.grid(ribs,rows,(s,even)=>{
+      // The rows crowd towards the tip, where the outline bends most: a leaf thins out, it is not cut off.
+      const t = stem ? even : even+.38*even*(1-even);
       const m = max(0,(t-petiole)/(1-petiole));
       const q = s*2-1;
       const curl = sin(t*2.87+phase);
@@ -48,9 +50,11 @@ export class Herbarium {
       const reach = span*(cos(zenith)-cos(tilt))/arch;
       const lift = span*(sin(tilt)-sin(zenith))/arch;
       const turn = twist*(curl*.63 + t*sin(phase));
-      const ripple = sin(phase+t*(wavy?58:21) + .82*q);
+      // Never fewer than five rows to a wave, or a soft margin becomes a saw.
+      const ripple = sin(phase+t*(wavy?29:narrow?14:21) + .82*q);
       const ridge = wavy ? .15*abs(q)*ripple : (narrow ? .057 : .038)*ripple;
-      const blade = sin(PI*m)**(broad ? .46 : wavy ? .66 : narrow ? .49 : .69) * (broad ? 1.26-.53*m : 1.12-.215*m);
+      const blunt = broad ? .46 : wavy ? .66 : narrow ? .49 : .69;
+      const blade = sin(PI*m)**(blunt+((broad ? .95 : 1.2)-blunt)*step(.42,1,m)) * (broad ? 1.26-.53*m : 1.12-.215*m);
       const lobes = night && !small ? .97+.49*cos(m*PI*(broad?6:9)+.31*q) : 1;
       const half = stem ? width : max(.0022, (.062*(1-m)+blade*lobes*(1+ridge))*width);
       const wave = sin(phase+6.94*t)*t*t*span*(small?.067:.041);
@@ -156,7 +160,9 @@ export class Herbarium {
     const flex=flow.mul(.451).add(stalk.mul(.549));
     const elastic=stalk.mul(support.w).add(flex.mul(tint.w));
     const curl=tint.w.mul(twist);
-    const hinge=vec3(wave(phase).mul(.183),a.x.mul(.712).add(.29),wave(phase.add(1.571)).mul(.37));
+    // It rolls about its midrib, so an edge moves by its distance from it: none at the tip, or the tip would open into a cut.
+    const breadth=a.y.mul(a.y.oneMinus()).mul(4).max(0).sqrt();
+    const hinge=vec3(wave(phase).mul(.183),a.x.mul(breadth).mul(.712).add(.29),wave(phase.add(1.571)).mul(.37));
     const fall=elastic.xz.dot(elastic.xz).mul(.32);
     mat.positionNode=withinPanes(p.add(elastic.mul(vec3(1,.481,1))).add(hinge.mul(curl)).sub(vec3(0,fall,0)));
     const u=a.x.abs(),v=a.y;
