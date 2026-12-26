@@ -32,6 +32,7 @@ number from it lands in code.
 | [nature-photography.md](nature-photography.md) | How macro, jellyfish, insect and aquarium photographers place camera, light and focus, and print; what was wrong in ours | main.ts (camera), stage.ts, pipeline.ts |
 | [sea-rock.md](sea-rock.md) | What sea rock looks like under a macro lens, what grows on which side of it, how each anchored animal holds on | render/reefShape.ts, render/reefRock.ts, creature/holdfast.ts, creature/grip.ts |
 | [layout-seams.md](layout-seams.md) | The joints of a layout: rubble and small plants at every foot, litter in three ages, dead wood that branches, cover of a cliff and of a cave, an event that shows in pale water | aquarium/scapes (joints.ts, moment.ts, tanks) |
+| [quality-study.md](quality-study.md) | Every family and tank looked at on 2026-12-26: faults ranked with seeds, causes and sizes, what is strong | all worlds (study, no code) |
 
 ## Highest-value findings (2026-12-11)
 
