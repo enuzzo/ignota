@@ -34,8 +34,11 @@ export interface FrillSpec {
    * each root point (its spine point), so the sheet strokes with the body under it. They
    * replace `g` and `centre`.
    */
-  /** Keep ribs from steering the fin. Fans use parallel rays along a fixed axis. */
-  ruling?: 'spinal' | 'fan';
+  /**
+   * Keep ribs from steering the fin. Fans use parallel rays along a fixed axis. The ribs of a supple veil turn over
+   * as long a way as they are long: where its root bends within a row, wide ribs crossed and the edge ran backwards.
+   */
+  ruling?: 'spinal' | 'fan' | 'supple';
   gs?: number[];
   centres?: Vector3[];
 }
@@ -69,6 +72,7 @@ export function frillGeometry(specs: FrillSpec[]): BufferGeometry {
       const s = (TAU * f.folds) / Math.max(phase[rows - 1] - phase[0], 1e-6);
       for (let i = 0; i < rows; i++) { phase[i] = f.phase + (phase[i] - f.phase) * s; rate[i] *= s; }
     }
+    const eased = f.ruling === 'supple' ? supple(f, arc) : null;
     const base = position.length / 3;
     for (let i = 0; i < rows; i++) {
       const p = at(i), j = f.closed ? i % n : Math.min(i, n - 1);
@@ -77,6 +81,7 @@ export function frillGeometry(specs: FrillSpec[]): BufferGeometry {
       if (f.ruling === 'spinal' && f.centres) {
         T.subVectors(f.centres[Math.min(j + 1, n - 1)], f.centres[Math.max(j - 1, 0)]).normalize();
       }
+      if (eased) { T.copy(eased[i].along); O.copy(eased[i].out); }
       if (f.ruling === 'fan') T.addScaledVector(O, -T.dot(O)).normalize();
       else O.addScaledVector(T, -O.dot(T)).normalize();
       S.crossVectors(T, O).normalize();
@@ -104,7 +109,7 @@ export function frillGeometry(specs: FrillSpec[]): BufferGeometry {
     }
     for (let from = 0; from < rows - 1; from += STRIP) {
       const to = Math.min(rows - 1, from + STRIP), j = Math.floor((from + to) / 2) % n, row = ACROSS * 6;
-      sheets.push({ first: start + from * row, count: (to - from) * row, middle: f.points[j].clone().addScaledVector(f.out[j], 0.5 * f.width[j]), depth: 0 });
+      sheets.push({ of: specs.indexOf(f), first: start + from * row, count: (to - from) * row, middle: f.points[j].clone().addScaledVector(f.out[j], 0.5 * f.width[j]), depth: 0 });
     }
   }
   const geometry = new BufferGeometry();
@@ -121,24 +126,49 @@ export function frillGeometry(specs: FrillSpec[]): BufferGeometry {
   return geometry;
 }
 
-interface Sheet { first: number; count: number; middle: Vector3; depth: number }
+/** The heading of an open root line and its ribs, each the mean of those about as far as the ribs are long. */
+function supple(f: FrillSpec, arc: number[]): { along: Vector3; out: Vector3 }[] {
+  const n = f.points.length;
+  const heading = f.points.map((_, i) => new Vector3().subVectors(f.points[Math.min(i + 1, n - 1)], f.points[Math.max(i - 1, 0)]).normalize());
+  return f.points.map((_, i) => {
+    const along = new Vector3(), out = new Vector3(), reach = Math.max(f.width[i], 1e-6);
+    const add = (j: number) => {
+      const d = Math.abs(arc[j] - arc[i]) / reach;
+      if (d >= 1) return false;
+      const w = (1 - d * d) ** 2; along.addScaledVector(heading[j], w); out.addScaledVector(f.out[j], w);
+      return true;
+    };
+    for (let j = i; j < n && add(j); j++);
+    for (let j = i - 1; j >= 0 && add(j); j--);
+    return { along: along.normalize(), out: out.normalize() };
+  });
+}
+
+interface Sheet { of: number; first: number; count: number; middle: Vector3; depth: number }
 
 /**
- * Sheets are see-through, so the far ones must be drawn first: strips of them change places in the
- * index when the camera or the animal has turned by a degree or two. Returned as the mesh's onBeforeRender.
+ * Sheets are see-through, so the far ones must be drawn first, and within each its far strips: they change places
+ * in the index when the camera or the animal has turned by a degree or two. Two sheets never trade strips: where
+ * one strip lay above the other sheet and the next below it, a square patch showed. Returned as the mesh's onBeforeRender.
  */
 export function farSheetsFirst(mesh: Mesh) {
   const sheets = mesh.geometry.userData.sheets as Sheet[], index = mesh.geometry.index!;
   const source = index.array.slice(), way = new Vector3(), last = new Vector3(), home = new Matrix4();
   let order = sheets.map((_, i) => i).join();
+  const whole: number[] = [], strips: number[] = [];
+  for (const s of sheets) strips[s.of] = (strips[s.of] ?? 0) + 1;
   return (_renderer: unknown, scene: Scene, camera: Camera) => {
     // A lamp's view needs no order.
     if (scene.name.startsWith('Shadow')) return;
     camera.getWorldDirection(way).transformDirection(home.copy(mesh.matrixWorld).invert());
     if (way.dot(last) > 0.9996) return;
     last.copy(way);
-    for (const s of sheets) s.depth = s.middle.dot(way);
-    const sorted = sheets.map((_, i) => i).sort((a, b) => sheets[b].depth - sheets[a].depth), now = sorted.join();
+    whole.length = 0;
+    for (const s of sheets) { s.depth = s.middle.dot(way); whole[s.of] = (whole[s.of] ?? 0) + s.depth / strips[s.of]; }
+    const sorted = sheets.map((_, i) => i).sort((a, b) => {
+      const p = sheets[a], q = sheets[b];
+      return p.of === q.of ? q.depth - p.depth : whole[q.of] - whole[p.of] || p.of - q.of;
+    }), now = sorted.join();
     if (now === order) return;
     order = now;
     let o = 0;
