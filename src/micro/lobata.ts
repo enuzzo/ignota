@@ -1,7 +1,7 @@
 import type { Genome } from '../genome/genome';
 import { lobeKind, lobeArms } from '../genome/microKinds';
 import { unitAt } from '../genome/hash';
-import { CLEAR, Pump, Swimmer, TAU, atan2, cos, ease, exp, floor, hypot, ink, keyOf, lerp, max, outward, PI, ramp, sin, sqrt, wave, type Bench, type Life, type Point } from './life';
+import { CLEAR, Pump, Swimmer, TAU, atan2, cos, ease, exp, floor, hypot, ink, keyOf, lerp, max, min, outward, PI, ramp, sin, sqrt, wave, type Bench, type Life, type Point } from './life';
 import type { Illumination, Ink } from './optics';
 
 
@@ -191,18 +191,20 @@ function collars(g: Genome): Life {
         }
         // The collar: a palisade of fine rods round the whip, with catch creeping down to its base.
         if (!ring) continue;
-        const base = s * .98, tall = s * 1.5;
+        // It leaves the cell in a neck, opens like a bell and draws in again at the rim, and no two rods end together.
+        const base = s * .98, tall = s * 1.5, bell = (f: number) => s * (.15 + .4 * sin(2.05 * f) * f ** .35 + .05 * f * sin(t * 2 + i));
         for (let k = 0; k < 11; k++) {
           const q = (k - 5) / 5;
           b.threads.start(0, dim(collar, dimmer));
-          for (let j = 0; j <= 5; j++) {
-            const f = j / 5, w = s * (.2 + .34 * f + .05 * sin(t * 2 + i)) * sin(q * 1.45), l = (base + tall * f) * flat;
-            b.threads.to(x + c * l - e * w, y + e * l + c * w, z + s * .2 * cos(q * 1.5), .005);
+          const rod = .9 + .16 * cos(q * 1.5) * (.6 + .4 * sin(i)) - .14 * at(i * 15 + k, 8);
+          for (let j = 0; j <= 7; j++) {
+            const f = j / 7, w = bell(f) * sin(q * 1.45), l = (base + tall * f * rod) * flat;
+            b.threads.to(x + c * l - e * w, y + e * l + c * w, z + s * .2 * cos(q * 1.5), .0055 * (1 - .4 * f * f) * min(1, 5 * (1 - f) + .15));
           }
           b.threads.stop();
         }
         for (let k = 0; k < 3; k++) {
-          const f = 1 - (at(i * 3 + k, 7) + t * .05) % 1, w = s * (.2 + .34 * f) * (k - 1) * .9, l = (base + tall * f) * flat;
+          const f = 1 - (at(i * 3 + k, 7) + t * .05) % 1, w = bell(f) * (k - 1) * .9, l = (base + tall * f) * flat;
           b.grains.put(x + c * l - e * w, y + e * l + c * w, z, .013, .06, collar, 0, .55, k, 0, dimmer);
         }
         const beat = t * (4.9 + 2.1 * p.curve) + i * 2;
