@@ -1,7 +1,7 @@
 /* The story page: two flat colours, one voice. --page and --ink belong to each chapter. */
 * { box-sizing: border-box; margin: 0; }
 html { font-family: Anybody, system-ui, sans-serif; font-variation-settings: 'wdth' 100; font-weight: 500; -webkit-text-size-adjust: 100%; }
-body { --edge: clamp(18px, 2.6vw, 40px); background: var(--page); color: var(--ink); overflow-x: clip; }
+body { --edge: max(clamp(18px, 2.6vw, 40px), env(safe-area-inset-left), env(safe-area-inset-right)); --head: max(84px, 9svh); color: var(--line); overflow-x: clip; }
 a { color: inherit; }
 button, input { font: inherit; color: inherit; }
 button { background: none; border: 0; padding: 0; cursor: pointer; }
@@ -9,30 +9,42 @@ button { background: none; border: 0; padding: 0; cursor: pointer; }
 h1, h2 { font-size: clamp(44px, 8.3vw, min(128px, 17svh)); line-height: .9; font-weight: 850; font-variation-settings: 'wdth' 74; letter-spacing: -.01em; text-wrap: balance; }
 .lead { font-size: clamp(18px, 1.55vw, 23px); line-height: 1.34; max-width: 27em; text-wrap: pretty; }
 .version { position: fixed; z-index: 9; right: 10px; bottom: 6px; margin: 0; font-size: 11px; color: var(--stamp, currentColor); pointer-events: none; font-variant-numeric: tabular-nums; }
-
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
-section { position: relative; background: var(--page); color: var(--ink); }
-.screen { position: relative; height: 100svh; min-height: 540px; overflow: clip; }
-.words, .foot, .top { position: relative; z-index: 3; }
+/* The way back stands over every chapter. */
+#back { position: fixed; z-index: 9; left: var(--edge); top: max(14px, env(safe-area-inset-top)); height: 44px; padding: 0 18px 0 13px; border-radius: 22px; display: flex; align-items: center; gap: 7px; background: var(--line); color: var(--back); font-size: 17px; font-weight: 700; text-decoration: none; transition: font-variation-settings .25s; }
+#back:hover { font-variation-settings: 'wdth' 112; }
+#back:focus-visible { outline-color: var(--line); border-radius: 22px; }
+#back.slim span { display: none; }
+#back.slim { padding: 0 12px; }
+#back svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round; }
 
-/* The one living animal. Its rail takes the place of the chapter it belongs to; the page takes the hand. */
-#rail { position: absolute; left: 0; right: 0; z-index: 2; pointer-events: none; }
-#perch { position: sticky; top: 0; height: 100svh; min-height: 540px; overflow: clip; }
-#perch > div { position: absolute; inset: 0; transform: translate(var(--x, 0), var(--y, 0)) scale(var(--k, 1)); }
-#perch iframe, #perch canvas { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
-#perch iframe { opacity: 0; scale: .94; transition: opacity .16s, scale .16s; color-scheme: light; }
-#perch iframe.here { opacity: 1; scale: 1; transition: opacity .3s, scale .6s cubic-bezier(.2, .8, .2, 1); }
+main { position: relative; overflow-x: clip; }
+section { position: relative; background: var(--page); color: var(--ink); }
+/* A chapter is as tall as the window, or taller where a small one cannot hold it: nothing is cut. */
+.screen { position: relative; min-height: max(100svh, 540px); overflow: clip; }
+.words, .foot { position: relative; z-index: 3; }
+
+/* An animal stands in a circle: --cx and --cy are its middle, --r its radius. Its still is placed by the same radii. */
+.stand { position: absolute; z-index: 2; left: calc(var(--cx, 50%) - var(--r)); top: calc(var(--cy, 50%) - var(--r)); width: calc(2 * var(--r)); height: calc(2 * var(--r)); pointer-events: none; }
+.still { position: absolute; display: block; }
+.still img { display: block; width: 100%; height: 100%; -webkit-user-select: none; user-select: none; }
+.being { position: absolute; inset: 0; width: 100%; height: 100%; --rim: var(--page); }
+#photo .being { --rim: var(--ink); }
+/* The living one (engine.ts). Until it has a place it waits in the corner of the window: out of the window, Safari would not let it load,
+   and over all of it Safari would not tell the page of the wheel. */
+#engine { position: fixed; z-index: 2; left: 0; top: 0; width: 160px; height: 90px; border: 0; opacity: 0; pointer-events: none; color-scheme: light; transition: opacity .16s; }
+#engine.here { opacity: 1; transition: opacity .3s; }
+.alive :is(.still, .being) { visibility: hidden; }
 
 /* The number */
-#number { --page: #2743b8; --ink: #ffc27d; }
-#number .screen { height: 100svh; min-height: 560px; touch-action: pan-y; }
-.wash { position: absolute; inset: 0; clip-path: circle(0 at var(--cx, 50%) var(--cy, 50%)); }
-.wash.go { transition: clip-path .8s cubic-bezier(.3, .7, .2, 1); clip-path: circle(150% at var(--cx, 50%) var(--cy, 50%)); }
-.top { display: flex; justify-content: space-between; padding: 22px var(--edge); font-size: 17px; font-weight: 650; }
-.top a, .top button { text-decoration: none; min-height: 44px; display: grid; place-items: center; margin-top: -12px; }
+/* A little of the next chapter shows under it: the page goes on. */
+#number { min-height: max(100svh - 26px, 540px); --r: min(53svh, 46vw); --cy: 49svh; }
+.wash { position: absolute; inset: 0; clip-path: circle(0 at var(--wx, 50%) var(--wy, 50%)); }
+.wash.go { transition: clip-path .8s cubic-bezier(.3, .7, .2, 1); clip-path: circle(150% at var(--wx, 50%) var(--wy, 50%)); }
+#tongue { position: absolute; z-index: 4; right: var(--edge); top: max(14px, env(safe-area-inset-top)); min-height: 44px; font-size: 17px; font-weight: 650; }
 .digits { position: absolute; z-index: 1; left: 0; right: 0; top: 50%; transform: translateY(-52%); display: flex; padding: 0 1.6vw; font-weight: 850; font-variation-settings: 'wdth' 62; font-size: min(27.5vw, 74svh); line-height: .8; user-select: none; -webkit-user-select: none; transition: color .5s; }
-.digit { position: relative; flex: 1; cursor: ns-resize; touch-action: none; }
+.digit { position: relative; flex: 1; cursor: ns-resize; touch-action: pan-y pinch-zoom; }
 .reel { position: relative; height: .78em; overflow: hidden; }
 .reel i { position: absolute; left: 0; right: 0; top: 0; font-style: normal; text-align: center; height: .8em; will-change: transform; }
 .arrow { position: absolute; left: 50%; width: 74px; height: 58px; margin-left: -37px; display: grid; place-items: center; opacity: 0; transition: opacity .18s; }
@@ -43,31 +55,43 @@ section { position: relative; background: var(--page); color: var(--ink); }
 .foot { position: absolute; left: var(--edge); right: var(--edge); bottom: 30px; display: flex; justify-content: space-between; align-items: end; gap: 24px; }
 .foot p { font-size: clamp(20px, 2.1vw, 32px); line-height: 1.16; font-weight: 650; max-width: 20em; text-wrap: pretty; }
 .foot output, .foot .name { font-size: 17px; font-weight: 650; }
+.side .name { text-align: right; }
+.name small { display: block; font-size: 15px; line-height: 1.3; font-weight: 550; max-width: 21em; text-wrap: balance; }
+.name i { font-style: normal; animation: dot 1.5s infinite; }
+.name i:nth-child(2) { animation-delay: .25s; }
+.name i:nth-child(3) { animation-delay: .5s; }
+@keyframes dot { 0%, 20% { opacity: 0; } 50%, 80% { opacity: 1; } }
 .solid { display: inline-grid; place-items: center; min-height: 56px; padding: 0 26px; border-radius: 28px; background: var(--ink); color: var(--page); font-size: 19px; font-weight: 700; text-decoration: none; white-space: nowrap; }
 .solid:hover { font-variation-settings: 'wdth' 112; }
 .solid { transition: font-variation-settings .25s, background .5s, color .5s; }
 .side { display: grid; justify-items: end; gap: 14px; }
 
-/* The birth, told by scrolling, and the dials after it: the same shell stays in its place */
+/* The birth: five drawings, one under the other, in the same place */
 #shell { --page: #43207a; --ink: #ffd23f; }
-#birth { height: 460svh; }
-/* What is pinned makes a layer of its own: above the animal, with no ground of its own. */
-#birth .screen, #light .screen { position: sticky; top: 0; z-index: 3; }
-.steps { position: absolute; z-index: 3; left: var(--edge); top: 13svh; width: min(44vw, 640px); }
-.steps li { list-style: none; position: absolute; inset: 0 auto auto 0; width: 100%; opacity: 0; visibility: hidden; transition: opacity .22s, visibility 0s .22s; }
-.steps { padding: 0; }
-.steps li.on { opacity: 1; visibility: visible; transition: opacity .3s .08s; }
-.steps h2 { margin-bottom: 28px; }
-.steps .lead, .side-by .lead { max-width: min(21em, 32vw); }
-.side-by { display: grid; grid-template-columns: min(44vw, 640px) 1fr; }
-.side-by .words { padding: 9svh 0 40px var(--edge); display: flex; flex-direction: column; gap: 26px; }
-.side-by h2 { font-size: clamp(42px, 6.4vw, min(100px, 13svh)); }
-.dials { display: grid; gap: 14px; margin-top: auto; max-width: 460px; }
+#birth { padding: 0 0 6svh; }
+.step { display: grid; grid-template-columns: min(44vw, 640px) 1fr; align-items: center; min-height: min(70svh, 78vw); --r: min(60svh, 48vw); }
+.step:first-child { min-height: min(50svh, 78vw); padding-top: var(--head); }
+.step .words { padding-left: var(--edge); display: grid; gap: 22px; }
+.step .lead { max-width: min(21em, 34vw); }
+.step .stage { position: relative; align-self: stretch; }
+.step canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* They are only what the canvas paints with. */
+.step .still { visibility: hidden; }
+
+#dials { display: grid; grid: auto 1fr auto / min(44vw, 640px) 1fr; gap: 18px 2vw; padding: var(--head) var(--edge) 40px; --r: min(54svh, 45vw); }
+#dials .words { display: grid; gap: 24px; align-content: start; }
+#dials h2 { font-size: clamp(42px, 6.4vw, min(100px, 13svh)); }
+#dials .lead { max-width: min(21em, 36vw); }
+#dials .stage { position: relative; grid-area: 1 / 2 / 4 / 3; --cx: 54%; --cy: 44%; }
+#dials .still { opacity: 0; transition: opacity .25s; }
+#dials .still.on { opacity: 1; }
+.wires { position: absolute; z-index: 3; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.dials { position: relative; z-index: 4; grid-area: 3 / 1; display: grid; gap: 14px; max-width: 460px; }
 .dials label, .iris { display: grid; grid-template-columns: 1fr auto; font-size: 19px; font-weight: 650; row-gap: 2px; font-variant-numeric: tabular-nums; }
 input[type=range] { grid-column: 1 / -1; appearance: none; -webkit-appearance: none; width: 100%; height: 44px; margin: 0; background: linear-gradient(currentColor, currentColor) center / 100% 10px no-repeat; border-radius: 22px; cursor: pointer; touch-action: pan-y; }
 input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 40px; height: 40px; border-radius: 50%; background: var(--ink); border: 7px solid var(--page); }
 input[type=range]::-moz-range-thumb { width: 40px; height: 40px; border-radius: 50%; background: var(--ink); border: 7px solid var(--page); box-sizing: border-box; }
-.kin { position: absolute; z-index: 3; right: var(--edge); bottom: 34px; display: flex; gap: 10px; }
+.kin { position: relative; z-index: 4; grid-area: 3 / 2; justify-self: end; align-self: end; display: flex; gap: 10px; }
 .kin button { width: 72px; height: 72px; border-radius: 50%; }
 .kin button[aria-pressed=true] { background: var(--ink); color: var(--page); }
 .kin canvas { width: 100%; height: 100%; display: block; }
@@ -75,46 +99,77 @@ input[type=range]::-moz-range-thumb { width: 40px; height: 40px; border-radius: 
 .water { position: absolute; inset: 0; width: 100%; height: 100%; }
 #swim { --page: #a8ecd0; --ink: #1b2a8c; }
 #school { --page: #bb2b1b; --ink: #fff0d9; }
+#pulse { --page: #9fd3ff; --ink: #86202f; --cx: 73%; --cy: 47svh; --r: min(51svh, 40vw); }
 #pulse .foot { color: var(--page); }
-#pulse { --page: #9fd3ff; --ink: #86202f; }
+#pulse .still { transform-origin: 50% 30%; }
 .over { pointer-events: none; }
-.over .words { padding: 9svh var(--edge) 0; }
+.over .words { padding: var(--head) var(--edge) 0; }
 .over h2 { max-width: 10.5em; }
+#pulse h2 { max-width: 7em; }
 .over button, .over input { pointer-events: auto; }
 .pick { display: flex; gap: 8px; }
 .pick button { min-width: 56px; min-height: 56px; padding: 0 20px; border-radius: 28px; font-size: 19px; font-weight: 700; box-shadow: inset 0 0 0 3px currentColor; }
 .pick button[aria-pressed=true] { background: var(--ink); color: var(--page); }
 .pick span { align-self: center; font-size: 17px; font-weight: 650; margin-right: 8px; }
 
-/* The colour opens on the photograph */
-#light { height: 300svh; }
-#light h2 { max-width: 5.2em; }
-#light .words { padding: 9svh var(--edge) 0; transition: opacity .25s; }
-.plaque { position: absolute; z-index: 3; left: 0; bottom: 0; width: min(100%, 560px); padding: 26px var(--edge) 34px; background: var(--page); color: var(--ink); border-radius: 0 34px 0 0; display: grid; gap: 14px; translate: 0 104%; visibility: hidden; transition: translate .5s cubic-bezier(.2, .8, .2, 1), visibility 0s .5s; }
-.plaque.on { translate: 0 0; visibility: visible; transition: translate .5s cubic-bezier(.2, .8, .2, 1); }
+/* The title, and under it the photograph that opens as it comes up */
+#light > .words { min-height: 40svh; padding: var(--head) var(--edge) 4svh; }
+.disc { position: absolute; inset: 0; background: #020614; color: var(--page); --r: min(42svh, 46vw); }
+.unborn .disc { background: var(--ink); }
+.print { inset: 0; }
+.print img { object-fit: cover; }
+.unborn .print, #photo:not(.unborn) .being { display: none; }
+.plaque { position: absolute; z-index: 3; left: 0; bottom: 0; width: min(100%, 560px); padding: 26px var(--edge) 34px; background: var(--page); color: var(--ink); border-radius: 0 34px 0 0; display: grid; gap: 14px; }
 .plaque p { font-size: 17px; line-height: 1.35; }
+/* The lens can only be turned while somebody is looking through it. */
+.iris { max-height: 0; margin-top: -14px; opacity: 0; visibility: hidden; transition: max-height .4s, margin .4s, opacity .4s, visibility 0s .4s; }
+.alive .iris { max-height: 90px; margin-top: 0; opacity: 1; visibility: visible; transition: max-height .4s, margin .4s, opacity .4s; }
 .goes { display: flex; flex-wrap: wrap; gap: 12px 22px; align-items: center; }
-.goes a:not(.solid) { font-weight: 650; }
+.goes a:not(.solid) { font-weight: 650; min-height: 44px; display: inline-grid; place-items: center; }
 
-@media (max-width: 760px) {
-  .digits { top: 86px; transform: none; font-size: 30vw; padding: 0 2vw; font-variation-settings: 'wdth' 52; }
+/* Held upright, a phone or a tablet: one thing under the other */
+@media (max-aspect-ratio: 1/1) {
+  #number { --r: min(80vw, calc((100svh - 30vw - 290px) * .86)); --cy: calc(50svh + 14vw - 44px + .08 * var(--r)); }
+  .digits { top: max(86px, 10vw); transform: none; font-size: 30vw; padding: 0 2vw; font-variation-settings: 'wdth' 52; }
   .arrow { width: 48px; margin-left: -24px; height: 48px; }
   .arrow svg { width: 26px; }
   .arrow.up { display: none; }
   .arrow.down { top: 100%; }
-  .foot { flex-direction: column; align-items: start; gap: 14px; bottom: 34px; }
-  .side { justify-items: start; }
-  .steps { width: auto; right: var(--edge); top: 8svh; }
-  .steps h2, .side-by h2 { margin-bottom: 14px; font-size: clamp(40px, 13vw, 60px); }
-  .side-by { display: block; }
-  .side-by .words { padding: 6svh var(--edge) 0; gap: 12px; }
-  .steps .lead, .side-by .lead { font-size: 17px; max-width: none; }
-  #light h2 { max-width: none; }
-  .side-by .words { height: 100%; padding-bottom: 30px; }
-  .dials { max-width: none; gap: 0; }
-  .dials label { font-size: 17px; }
-  .kin { bottom: 252px; gap: 4px; }
-  .kin button { width: 52px; height: 52px; }
-  .over h2, #light h2 { font-size: clamp(38px, 12.4vw, 58px); }
+  .step, .step:first-child { min-height: 62vw; }
+  #light > .words { min-height: 30svh; }
+  #dials { grid: auto minmax(min(66vw, 40svh), 1fr) auto auto / 1fr; row-gap: 10px; padding-bottom: 34px; --r: min(62vw, 33svh); }
+  #dials .stage { grid-area: 2 / 1; --cx: 53%; --cy: 51%; }
+  .kin { grid-area: 3 / 1; justify-self: center; }
+  .dials { grid-area: 4 / 1; justify-self: center; width: 100%; max-width: 620px; gap: 4px; }
+  #dials .lead { max-width: 27em; }
+  #pulse { --cx: 50%; --cy: 54svh; --r: min(84vw, 40svh); }
+  #pulse h2 { max-width: none; }
 }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@media (max-width: 760px) {
+  body { --head: 76px; }
+  .foot { flex-direction: column; align-items: start; gap: 12px; bottom: 32px; }
+  .foot p { font-size: 18px; }
+  .foot .solid { min-height: 50px; }
+  .side { justify-items: start; }
+  .side .name { text-align: left; }
+  .step h2, #dials h2 { font-size: clamp(40px, 13vw, 60px); }
+  .step .lead, #dials .lead { font-size: 17px; max-width: none; }
+  .over h2, #light h2 { font-size: clamp(38px, 12.4vw, 58px); }
+  #dials .words { gap: 12px; }
+  .dials label { font-size: 17px; }
+  .kin { gap: 4px; }
+  .kin button { width: 52px; height: 52px; }
+}
+@media (max-width: 760px) and (max-aspect-ratio: 1/1) {
+  /* With its bars on, a phone's browser leaves about 660 px. */
+  .screen { min-height: max(100svh, 600px); }
+  #pulse { --cy: calc(max(100svh, 600px) * .57); --r: min(84vw, 38svh); }
+  #number { --h: max(100svh, 626px); min-height: calc(var(--h) - 26px); --r: min(80vw, calc((var(--h) - 30vw - 282px) * .7)); --cy: calc(var(--h) / 2 + 15vw - 40px + .02 * var(--r)); }
+  .step, .step:first-child { display: block; min-height: 0; padding-top: 5svh; --r: min(88vw, 56svh); }
+  .step:first-child { padding-top: var(--head); }
+  .step .words { padding-right: var(--edge); gap: 12px; }
+  .step .stage { height: calc(var(--r) * 1.04); --cx: 49%; }
+  /* Around a point there is only room for a point. */
+  .step:first-child .stage { height: calc(var(--r) * .5); }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

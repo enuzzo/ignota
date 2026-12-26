@@ -37,7 +37,7 @@ import { cover } from './ui/cover';
 import { initUi, setSpecimen, showLens, showReticle, type Specimen } from './ui/ui';
 import { underLens, underScope } from './ui/observation';
 import { composePlate } from './ui/plate';
-import { measureRoom, placeInRoom } from './ui/room';
+import { measureRoom, placeInRoom, room } from './ui/room';
 import { gate } from './render/gate';
 import { creaturePixels, floors, handheld, phone, printPixels } from './render/pixels';
 import { setFlesh } from './creature/flesh';
@@ -1029,19 +1029,44 @@ function teach() {
  */
 async function presenter() {
   const { cage, uncover, wire } = await import('./story/matter');
-  let ink = '#fff';
+  let ink = '#fff', asked = 0;
   return {
-    /** Another animal: a number, or that number with its shell dialled by hand. Null if there is none. */
-    grow(seed: number, coil?: { W: number; D: number; T: number }) {
-      const genome = fromHash('#' + seed);
+    /** Where the animal stands in the frame: the middle and the radius of a circle, in CSS pixels. Without one it has the whole frame. */
+    stand(circle?: { x: number; y: number; r: number }) { room.hole = circle; if (creature) placeCamera(); },
+    /** Whether a number lives on land. Null if it is no animal for this page. */
+    lands(seed: number) {
+      const kind = fromHash('#' + seed)?.habitat.kind;
+      return !kind || kind === 'micro' ? null : kind === 'terrestrial';
+    },
+    /**
+     * Another animal: a number, or that number with its shell dialled by hand. A new one is held in the pose it is born in, which is
+     * the one its still was taken in (tools/story-stills.mjs), until `go`. Resolves when nothing of it is missing, with null if there
+     * is none or if another was asked for meanwhile.
+     */
+    async grow(seed: number, coil?: { W: number; D: number; T: number }) {
+      const mine = ++asked, genome = fromHash('#' + seed);
       if (!genome || genome.habitat.kind === 'micro') return null;
       if (coil) genome.plan.coil = coil;
       const from = coil && creature ? camera.position.clone().sub(controls.target).normalize() : null;
+      if (!from) { held = true; time = orbit.idle = orbit.speed = 0; }
       show(genome, false);
       const { skin, mark, tip, inner } = creature!.palette, hex = (c: typeof skin) => '#' + c.getHexString();
+      const born = { name: specimen.name, land: genome.habitat.kind === 'terrestrial', coat: { skin: hex(skin), mark: hex(mark), tip: hex(tip), inner: hex(inner) } };
       // The hand is on the dial, not on the animal: it keeps the side it shows.
       if (from) camera.position.copy(from.multiplyScalar(camera.position.distanceTo(controls.target)).add(controls.target));
-      return { name: specimen.name, land: genome.habitat.kind === 'terrestrial', coat: { skin: hex(skin), mark: hex(mark), tip: hex(tip), inner: hex(inner) } };
+      await moored;
+      rise(1);
+      // One that was on its way may have been made ready before this one came.
+      await making;
+      await make();
+      return mine === asked ? born : null;
+    },
+    /** It begins to move. */
+    go() { held = false; },
+    /** The graphics card took its memory back, as a tablet does when it runs short. */
+    lost(tell: () => void) {
+      const { onDeviceLost } = renderer;
+      renderer.onDeviceLost = (info) => { onDeviceLost.call(renderer, info); tell(); };
     },
     /** The page behind it: soft edges and clear bells take its colour. */
     sheet(page: string, line: string) { sheet.colour.value.set(page); ink = line; },

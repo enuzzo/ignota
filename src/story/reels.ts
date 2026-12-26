@@ -67,19 +67,20 @@ export function reels(root: HTMLElement, start: number, settled: (n: number, fro
       } else return;
       e.preventDefault();
     };
-    // Up and down turns the wheel, sideways turns the animal in front of it.
+    // With a mouse, up and down turns the wheel, and sideways turns the animal in front of it. A finger that goes up or down
+    // scrolls the page, here as everywhere; a tap turns the digit one up.
     let from = 0, x = 0, y = 0, x0 = 0, y0 = 0, way = '';
     w.el.addEventListener('pointerdown', (e) => { if (e.button || (e.target as Element).closest('.arrow')) return; w.el.setPointerCapture(e.pointerId); from = w.at; x0 = x = e.clientX; y0 = y = e.clientY; way = ''; });
     w.el.addEventListener('pointermove', (e) => {
       if (!w.el.hasPointerCapture(e.pointerId)) return;
       const dx = e.clientX - x, dy = e.clientY - y;
-      if (!way && Math.hypot(e.clientX - x0, e.clientY - y0) > 7) { way = Math.abs(e.clientX - x0) > Math.abs(e.clientY - y0) ? 'side' : 'turn'; if (way === 'turn') { w.held = true; w.spin = 0; run(); } }
+      if (!way && Math.hypot(e.clientX - x0, e.clientY - y0) > 7) { way = Math.abs(e.clientX - x0) > Math.abs(e.clientY - y0) ? 'side' : 'turn'; if (way === 'turn' && e.pointerType === 'mouse') { w.held = true; w.spin = 0; run(); } }
       if (way === 'side') sideways(dx, dy);
-      if (way === 'turn') { w.at = from + (y0 - e.clientY) / (w.el.offsetHeight * 0.62); w.v = 0; w.to = Math.round(w.at); }
+      if (w.held) { w.at = from + (y0 - e.clientY) / (w.el.offsetHeight * 0.62); w.v = 0; w.to = Math.round(w.at); }
       x = e.clientX; y = e.clientY;
     });
     const up = () => { if (w.held) { w.held = false; run(); tell(w, 60); } };
-    w.el.addEventListener('pointerup', up);
+    w.el.addEventListener('pointerup', (e) => { if (!way && w.el.hasPointerCapture(e.pointerId)) turn(w, 1); up(); });
     w.el.addEventListener('pointercancel', up);
   });
 

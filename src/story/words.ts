@@ -4,11 +4,18 @@ import { tr } from '../ui/tongue';
 export const words = {
   title: tr('Vita Ignota: how it is made', 'Vita Ignota: come è fatta'),
   other: tr('Italiano', 'English'),
+  back: tr('Creatures', 'Creature'),
+  backFull: tr('Back to the creatures', 'Torna alle creature'),
+  backTank: tr('Tanks', 'Vasche'),
+  backTankFull: tr('Back to the tank', 'Torna alla vasca'),
   hero: tr('Every number is a species. Turn a digit and another one is born.', 'Ogni numero è una specie. Gira una cifra e ne nasce un’altra.'),
   digit: (i: number) => tr(`Digit ${i} of 7`, `Cifra ${i} di 7`),
   next: tr('One up', 'Una in più'),
   last: tr('One down', 'Una in meno'),
   chance: tr('Surprise me', 'Sorprendimi'),
+  being: tr('Being born', 'Sta nascendo'),
+  unseen: tr('Nobody has seen it yet. This device cannot draw it, but its number is taken.', 'Nessuno l’ha ancora vista. Questo dispositivo non riesce a disegnarla, ma il suo numero è già occupato.'),
+  tiny: tr('Too small for this page. It lives under the microscope.', 'Troppo piccola per questa pagina. Vive sotto il microscopio.'),
   birth: [
     [tr('A point', 'Un punto'), tr('No animal is stored anywhere. There is only a number, and out of the number comes a point.', 'Nessun animale è conservato da nessuna parte. C’è solo il suo numero, e dal numero nasce un punto.')],
     [tr('A line', 'Una linea'), tr('The point sets off and begins to coil. This is the line the animal grows along.', 'Il punto si mette in cammino e si avvolge. È la linea lungo cui l’animale cresce.')],

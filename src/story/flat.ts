@@ -72,10 +72,21 @@ export function canvas(el: HTMLCanvasElement, draw: (x: Pen, w: number, h: numbe
   return { again: () => paint(0) };
 }
 
-/** A drag along an element, 0 to 1 across and down. The page still scrolls under a finger that goes up or down, unless `held`. */
-export function drag(el: HTMLElement, move: (x: number, y: number) => void, held = false) {
-  el.style.touchAction = held ? 'none' : 'pan-y';
+/**
+ * A drag along an element, 0 to 1 across and down. A finger that goes up or down scrolls the page and changes nothing here:
+ * it has to go sideways first, or to touch and leave.
+ */
+export function drag(el: HTMLElement, move: (x: number, y: number) => void) {
+  el.style.touchAction = 'pan-y pinch-zoom';
+  let from: PointerEvent | null = null, on = false;
   const at = (e: PointerEvent) => { const r = el.getBoundingClientRect(); move(clamp((e.clientX - r.left) / r.width), clamp((e.clientY - r.top) / r.height)); };
-  el.addEventListener('pointerdown', (e) => { if (e.button) return; el.setPointerCapture(e.pointerId); at(e); });
-  el.addEventListener('pointermove', (e) => { if (el.hasPointerCapture(e.pointerId)) at(e); });
+  el.addEventListener('pointerdown', (e) => { if (e.button) return; from = e; on = e.pointerType === 'mouse'; el.setPointerCapture(e.pointerId); if (on) at(e); });
+  el.addEventListener('pointermove', (e) => {
+    if (!from || e.pointerId !== from.pointerId) return;
+    const dx = Math.abs(e.clientX - from.clientX);
+    if (!on && dx > 7 && dx > Math.abs(e.clientY - from.clientY)) on = true;
+    if (on) at(e);
+  });
+  el.addEventListener('pointerup', (e) => { if (from && !on) at(e); from = null; });
+  el.addEventListener('pointercancel', () => { from = null; });
 }
