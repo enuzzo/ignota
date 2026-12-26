@@ -213,8 +213,9 @@ export function paperNode(): N {
 }
 
 /**
- * Depth in the water behind the animal, all of it wider than the lens would blur: slanting beams
- * from the surface, fans of one point above the frame, that wander and swell over many seconds; the
+ * Depth in the water behind the animal, all of it wider than the lens would blur: the surface seen from
+ * below, a sheet that runs away overhead and lets the sky through where its swells face it; slanting beams
+ * that come down from it, fans of one point above the frame, that wander and swell over many seconds; the
  * pool of light the lamps leave round the animal, which lifts its dark side off the ground; and the
  * blue that comes back from below, so the far corner is deep and not empty. The beams turn with the
  * camera (whole turns only, so nothing jumps behind the animal).
@@ -228,17 +229,28 @@ function column(paper: N): N {
     .add(sin(ray.mul(12.7).sub(t.mul(0.037)).add(turn.mul(2)).add(1.9)).mul(0.32))
     .add(sin(ray.mul(21.1).add(t.mul(0.061)).sub(turn).add(4.1)).mul(0.18)) as N;
   const breath = sin(t.mul(0.11)).mul(0.5).add(sin(t.mul(0.067).add(2)).mul(0.5)) as N;
-  const beam = smoothstep(-0.35, 0.95, beams).mul(exp(y.mul(-1.7))).mul(breath.mul(0.18).add(1));
+  const beam = smoothstep(-0.25, 1, beams).mul(exp(y.mul(-1.35))).mul(breath.mul(0.18).add(1));
+  // The surface: `far` is how far away the sheet is at this height, and the swells crowd together with it. A tall
+  // window is narrow, so its swells are finer. Of the whole sheet only the part under the open sky is bright.
+  const fine = mix(float(2.3), float(1.15), smoothstep(0.6, 1.4, ratio)) as N;
+  const far = float(1).div(y.mul(1.5).add(0.13)) as N, u = x.sub(0.1).mul(far).mul(fine) as N, v = far.mul(1.35).mul(fine.mul(0.5).add(0.5)) as N;
+  const swell = sin(u.mul(1.5).add(t.mul(0.31)).add(sin(v.mul(1.9).sub(t.mul(0.23))).mul(1.5)))
+    .add(sin(v.mul(2.6).add(t.mul(0.27)).add(sin(u.mul(1.2).add(t.mul(0.19))).mul(1.7))))
+    .add(sin(u.mul(2.9).sub(v.mul(1.1)).add(t.mul(0.36))).mul(0.55)).add(sin(u.mul(5.3).add(v.mul(2.2)).sub(t.mul(0.4))).mul(0.4)) as N;
+  const sky = exp(x.sub(0.08).mul(x.sub(0.08)).mul(-1.5).sub(y.mul(7.5))) as N;
+  const sheet = sky.mul(smoothstep(-0.6, 2.2, swell).mul(1.5).add(0.3)) as N;
   // Set to the side away from the key: the shaded flank stands against the lighter water and the lit one
   // against the darker, so the outline reads all the way round without any line drawn on it.
   const px = x.sub(0.17), py = y.sub(0.56);
   const pool = exp(px.mul(px).add(py.mul(py).mul(1.6)).mul(-3.4)) as N;
   const light = (vec3 as N)(backdrop.centre) as N;
-  const dark = light.mul(beam.mul(0.5).add(pool.mul(0.36))).add(light.mul(vec3(0.45, 0.8, 1.1)).mul(smoothstep(0.2, 1.1, y).mul(0.05).add(0.045)));
+  const dark = paper.mul(mix(vec3(1), vec3(0.5, 0.62, 0.78), smoothstep(0.35, 1.1, y)))
+    .add(light.mul(beam.mul(0.95).add(pool.mul(0.36)))).add(light.mul(vec3(0.45, 0.8, 1.1)).mul(smoothstep(0.2, 1.1, y).mul(0.05).add(0.045)))
+    .add(light.mul(vec3(2.33, 4.19, 4.65)).add(vec3(0.02, 0.055, 0.075)).mul(sheet)) as N;
   // By day the beams take light as much as they give it, and the water deepens and turns bluer below.
-  const day = paper.mul(beam.sub(0.26).mul(0.36).add(1)).mul(mix(vec3(1.05), vec3(0.6, 0.78, 0.9), smoothstep(0.15, 1.15, y)))
-    .add(light.mul(pool.mul(0.07))) as N;
-  return mix(day, paper.add(dark), studioDark);
+  const day = paper.mul(beam.sub(0.2).mul(0.5).add(1)).mul(mix(vec3(0.86, 1.02, 1.08), vec3(0.16, 0.36, 0.5), smoothstep(0.05, 1.05, y)))
+    .add(vec3(0.5, 0.69, 0.72).mul(sheet)) as N;
+  return mix(day, dark, studioDark);
 }
 
 /**
