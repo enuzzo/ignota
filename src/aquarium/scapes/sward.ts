@@ -125,5 +125,6 @@ export function sward(spec: Sward, bed: Bed, relief: Pick<Relief, 'top' | 'acces
     if (moment) glimmer = glimmer.add((moment.tint ? vec3(...moment.tint).mul(Math.max(...glow)) : hue).mul(came).mul(moment.gain ?? 1.6).mul(dusk(moment.day ?? day)));
     mat.colorNode = (mat.colorNode as N).add(glimmer.mul(light).mul(depth).mul(own));
   }
-  return carpet('Sward ' + habit, records, mat, forms, 2 * max(width, 0.11));
+  // The hoops of a globe are thinner than a pixel from the room: there it keeps the few that hold.
+  return carpet('Sward ' + habit, records, mat, forms, 2 * max(width, 0.11), 0.6, habit !== 'globe');
 }

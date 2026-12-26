@@ -120,7 +120,9 @@ const draw: Record<Habit, (f: Form, d: Detail, w: number) => void> = {
       return at.set(0.05 * w * u, 1 - wide + r * sin(a), wide - r * cos(a));
     };
     const girth = (t: number) => { const u = max(0, (t - split) / (1 - split)); return w * (0.16 - 0.055 * min(1, t / split) - 0.07 * u ** 0.7) + 0.05 * w * step(0.94, 1, u) * (1 - step(0.985, 1, u) * 0.8); };
-    f.limb([4, 8, 14][d], [22, 44, 84][d], spot, (t, at, a) => { const u = max(0, (t - split) / (1 - split)); at.matter(0.95 * u ** 1.4, 0.35 + 0.65 * u, 0.4 + 0.4 * u, 0.6 + 0.4 * min(1, t * 2)); if (d) at.rib = (a / (2 * PI)) * 6; return girth(t) * (d && t > split ? 1 + 0.06 * sin(t * 260) : 1); });
+    // From the room the stalk needs few rings and the coil many, or it turns with corners.
+    const pace = (t: number) => (d ? t : t < 0.2 ? (t / 0.2) * split : split + ((t - 0.2) / 0.8) * (1 - split));
+    f.limb([4, 8, 14][d], [30, 44, 84][d], (t, at) => spot(pace(t), at), (own, at, a) => { const t = pace(own); { const u = max(0, (t - split) / (1 - split)); at.matter(0.95 * u ** 1.4, 0.35 + 0.65 * u, 0.4 + 0.4 * u, 0.6 + 0.4 * min(1, t * 2)); if (d) at.rib = (a / (2 * PI)) * 6; return girth(t) * (d && t > split ? 1 + 0.06 * sin(t * 260) : 1); } });
     if (!d) return;
     const at0 = new Vector3(), n = [0, 19, 34][d];
     for (let i = 0; i < n; i++) for (const side of [-1, 1]) {
@@ -174,7 +176,7 @@ const draw: Record<Habit, (f: Form, d: Detail, w: number) => void> = {
       const a = (k / n) * PI, c = cos(a), e = sin(a);
       const loop = (t: number, at: Vector3) => { const b = t * 2 * PI, q = 1 + 0.045 * sin(2 * b + 2.3 * k) * sin(b); return at.set(c * sin(b) * wide * q, y0 - r * cos(b) * q, e * sin(b) * wide * q); };
       if (d) f.limb([0, 4, 6][d], [0, 24, 48][d], loop, (_, at) => { at.matter(0.6, 1, 0.95, 0.9); return thick * 0.8; });
-      else f.sheet(1, 12, (u, t, at) => { loop(t, at); const v = (u * 2 - 1) * thick * 1.35; at.x -= e * v; at.z += c * v; at.matter(0.6, 1, 0.9); });
+      else f.sheet(1, 26, (u, t, at) => { loop(t, at); const v = (u * 2 - 1) * thick * 1.35; at.x -= e * v; at.z += c * v; at.matter(0.6, 1, 0.9); });
     }
     if (d) for (const h of d === 2 ? [-0.62, -0.22, 0.22, 0.62] : [-0.42, 0.42]) { const q = sqrt(1 - h * h); f.limb([0, 3, 5][d], [0, 24, 48][d], (t, at) => at.set(cos(t * 2 * PI) * q * wide, y0 + h * r, sin(t * 2 * PI) * q * wide), (_, at) => { at.matter(0.5, 1, 0.95, 0.9); return thick * 0.55; }); }
     // The animal: a drop with arms that reach for the glass.

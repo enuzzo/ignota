@@ -78,11 +78,13 @@ export function clam(kit: Kit, x: number, z: number, size: number, turn: number,
     rim(u, side, p);
     // From the slit in the middle over the rim, and a little down the outside, in ruffles.
     const wide = p.z * side, reach = t * 1.42, ruffle = 0.02 * sin(u * PI * 34 + side) * t * t;
-    p.z = side * (wide * reach + ruffle);
+    // The hem is a living edge: it hangs lower here than there, in lobes of no two sizes, and turns up at its very end.
+    const hem = step(0.72, 1, t) * max(0, sin(PI * u)) ** 0.5, lobe = 0.5 * sin(u * PI * 13 + 1.3 * side) + 0.32 * sin(u * PI * 29 + 2 * side) + 0.18 * sin(u * PI * 53);
+    p.z = side * (wide * reach + ruffle + hem * (0.012 * sin(u * PI * 53 + 1) + 0.016 * step(0.93, 1, t)));
     p.x *= 0.96 + 0.05 * t;
     // The folds belong to the rim. Along the middle the flesh lies flat.
     p.y -= 0.04 * wave * max(0, sin(PI * u)) ** 0.62 * (1 - min(1, t * 1.4)) ** 1.5;
-    p.y += -0.035 * (1 - t) - 0.055 * step(0.68, 1, t) ** 2 + 0.018 * sin(PI * t) + 0.012 * wave * t + ruffle * 0.6;
+    p.y += -0.035 * (1 - t) - 0.055 * step(0.68, 1, t) ** 2 + 0.018 * sin(PI * t) + 0.012 * wave * t + ruffle * 0.6 - hem * (0.03 * lobe + 0.012) + 0.012 * step(0.94, 1, t) * hem;
     // Where a mouth opens, the flesh goes down into the dark.
     let hole = 0;
     for (const [x0, r, , long] of mouths) hole = max(hole, step(1.05, 0.5, Math.hypot((p.x - x0) / (r * long), p.z / (r * 0.85))));
