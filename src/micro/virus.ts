@@ -314,9 +314,13 @@ export function fusiformia(g: Genome): Life {
   const p = g.plan, kind = spindleKind(g), key = keyOf(g), at = (i: number, k = 0) => unitAt(key, i, 890 + k), c = paint(g), { ribs, beads } = spindleRelief(p), { paired, strands } = spindleTails(p);
   const L = (kind === 'grower' ? .5 : .27) * (.9 + .25 * p.tall), girth = L * (.36 + .3 * p.flare), twist = (p.curve < .5 ? -1 : 1) * (.8 + 2 * p.whorl), sharp = .75 + .6 * p.skirt, bodies = kind === 'rosette' ? rosetteBodies(g) : 6;
   let t = 0;
-  function lemon(b: Bench, x: number, y: number, z: number, a: number, grow: number, light: number, id: number, size = 1) {
-    const l = L * size, fat = girth * size * (1.12 - .2 * grow), ca = cos(a), sa = sin(a), spin = t * .5 + id, wide = (u: number) => fat * max(0, 1 - u * u) ** sharp + .02;
-    const bend = .1 * sin(t * .6 + id), place = (u: number, v: number): [number, number] => { const w = v + bend * l * (u * u - .3); return [x + ca * u * l - sa * w, y + sa * u * l + ca * w]; };
+  const tail = (id: number, size: number, grow: number, own = 1) => (.3 + .85 * p.reach) * size * grow * (kind === 'grower' ? 1.1 : .8) * (1 + own * .5 * (at(id, 28) - .5));
+  // No two are the same: length, girth, which end is fuller, how pointed, how bent. `own` is how much of that a body shows.
+  const longer = (id: number, own = 1) => 1 + own * .34 * (at(id, 20) - .5);
+  function lemon(b: Bench, x: number, y: number, z: number, a: number, grow: number, light: number, id: number, size = 1, own = 1) {
+    const some = (k: number) => own * 2 * (at(id, k) - .5), l = L * size * longer(id, own), fat = girth * size * (1.12 - .2 * grow) * (1 + .24 * some(21)), ca = cos(a), sa = sin(a), spin = t * .5 + id + 2 * some(26);
+    const fuller = .2 * some(22), tip = 1 + .28 * some(23), wide = (u: number) => fat * max(0, 1 - u * u) ** (sharp * tip) * (1 + fuller * u + own * .035 * sin(u * 5 + id * 2)) + (paired || u < 0 ? .02 : .02 * sqrt(max(0, 1 - u ** 12)));
+    const bend = .1 * sin(t * .6 + id) + .22 * some(24), place = (u: number, v: number): [number, number] => { const w = v + bend * l * (u * u - .3); return [x + ca * u * l - sa * w, y + sa * u * l + ca * w]; };
     b.skins.add((u, v, out) => { const k = sqrt(max(1e-6, 1 - u * u)); const [px, py] = place(u, wide(u) * v / k * min(1, k * 6)); out.x = px; out.y = py; return wide(u); },
       { path: 1.4 * light, rim: .7 * light, edge: .1, ink: dim(c.shell, 1.1 * light), rimInk: dim(c.shell, .7 * light), rough: .2, grain: 20, sx: l, sy: fat, seed: id }, 9, 72);
     for (let i = 0; i < ribs; i++) for (let j = 0; j < beads; j++) {
@@ -325,9 +329,9 @@ export function fusiformia(g: Genome): Life {
       b.grains.put(px, py, z + .1 * near, w, .32 * light * (.3 + near), dim(i % 3 ? c.shell : c.tail, .9 * light * (.3 + near)), .2, .75, a);
     }
     // Core, and the genome wound along it.
-    b.threads.start(.4 * light, dim(c.dna, .8 * light)); for (let i = 0; i <= 60; i++) { const u = i / 30 - 1, [px, py] = place(u * .8, wide(u * .8) * .5 * sin(i * .9 + spin)); b.threads.to(px, py, z, .007); } b.threads.stop();
+    b.threads.start(.4 * light, dim(c.dna, .8 * light)); for (let i = 0; i <= 150; i++) { const u = i / 75 - 1, e = u * 27 * (1 + .12 * some(25)) + spin, [px, py] = place(u * .8 + .035 * cos(e), wide(u * .8) * .5 * sin(e)); b.threads.to(px, py, z + .05 * cos(e), .007, .75 + .25 * cos(e)); } b.threads.stop(true);
     for (const s of paired ? [-1, 1] : [-1]) {
-      const [rx, ry] = place(s, 0), reach = (.3 + .85 * p.reach) * size * grow * (kind === 'grower' ? 1.1 : .8), dir = a + (s < 0 ? PI : 0) + s * bend * 1.4; b.grains.put(rx, ry, z, .034 * size, .7 * light, dim(c.spike, light), 0, .8, a);
+      const [rx, ry] = place(s, 0), reach = tail(id, size, grow, own) * (s < 0 ? 1 : 1 + .4 * some(27)), dir = a + (s < 0 ? PI : 0) + s * bend * 1.4; b.grains.put(rx, ry, z, .034 * size, .7 * light, dim(c.spike, light), 0, .8, a);
       // A hollow tube first, frayed into filaments at the growing end.
       const m = 30, tx: number[] = [], ty: number[] = [], th: number[] = []; let px = rx, py = ry;
       for (let i = 0; i <= m; i++) { const f = i / m, h = dir + (.5 * sin(f * 3.4 - t * 1.1 + id + s) + .28 * sin(f * 7 + t * .8)) * f; tx.push(px); ty.push(py); th.push(h); px += cos(h) * reach / m; py += sin(h) * reach / m; }
@@ -347,13 +351,13 @@ export function fusiformia(g: Genome): Life {
       if (kind === 'grower') {
         const f = (t / 32 + .3) % 1, grow = .06 + .94 * ease((f - .05) / .55) * (1 - ease((f - .92) / .08));
         for (let i = 0; i < 3; i++) lemon(b, [1.65, -1.6, 1.2][i] + .08 * wave(t * .2, i), [.8, .62, -1.02][i] + .06 * wave(t * .24, i + 4), .8, at(i, 1) * TAU + t * .05, at(i, 2), .4, i + 5, .62);
-        lemon(b, .05 * wave(t * .3, 1), .05 * wave(t * .27, 5), 0, .5 + .8 * (p.rise - .5) + .15 * sin(t * .22), grow, 1, 1);
+        lemon(b, .05 * wave(t * .3, 1), .05 * wave(t * .27, 5), 0, .5 + .8 * (p.rise - .5) + .15 * sin(t * .22), grow, 1, 1, 1, 0);
       } else if (kind === 'rosette') {
         const r = .2 + .08 * p.size, a0 = t * .06; bilayer(b, 70, f => { const h = TAU * f, w = r * (1 + .05 * sin(3 * h + t * .6) + .03 * sin(5 * h - t * .8)); return [cos(h) * w, sin(h) * w]; }, c.lipid);
         for (let i = 0; i < 12; i++) b.grains.put(r * .6 * wave(t * .2, i), r * .6 * wave(t * .22, i + 20), 0, .025, .45, c.cell);
         for (let i = 0; i < bodies; i++) {
           // Each one lets go now and then, swings out and finds its place again.
-          const loose = ease(sin(t * .19 + i * 2.1) * 5 - 3.9), a = a0 + TAU * i / bodies + .14 * wave(t * .5, i), d = r + L * 1.45 + .4 * loose; lemon(b, cos(a) * d, sin(a) * d, .1 * sin(i * 2), a + loose * .7 * sin(t + i), .22 + .3 * loose, 1, i);
+          const loose = ease(sin(t * .19 + i * 2.1) * 5 - 3.9), a = a0 + TAU * (i + .3 * (at(i, 29) - .5)) / bodies + .14 * wave(t * .5, i), d = r + L * (.45 + longer(i)) + .4 * loose; lemon(b, cos(a) * d, sin(a) * d, .1 * sin(i * 2), a + loose * .7 * sin(t + i), .22 + .3 * loose, 1, i);
         }
       } else for (let i = 0; i < 9; i++) {
         const z = i < 4 ? .06 * i : .5 + .1 * i, w = (q: number, m: number) => ((q % (2 * m)) + 2 * m) % (2 * m) - m;
