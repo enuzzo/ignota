@@ -330,21 +330,27 @@ export function velifer(genome: Genome, pk: number): Plan {
     const hang = V(0, 0, 0), last = V(0, 0, 0), free = V(0, 0, 0);
     // The layers part behind the body: the upper pair rises, the lower one sinks, each to its side.
     const spread = V(0, 0.34 - 0.72 * ((0.35 - el) / 1.55), side * (0.1 + 0.16 * unitAt(pk, 224, id)));
+    /** Its root on the flank `d` from the shoulder. It hangs out and down from there, and a little back. */
+    const flank = (d: number) => {
+      body.sample(0, from + (1 - from) * (d / run), angle(el, side), s);
+      const dir = V(s.px - s.cx, s.py - s.cy, s.pz - s.cz).normalize();
+      last.set(s.cx, s.cy, s.cz).addScaledVector(dir, s.r * 0.8);
+      hang.copy(dir).multiplyScalar(0.75).add(V(0, -0.65, 0)).addScaledVector(V(s.tx, s.ty, s.tz), 0.35 + 1.4 * (1 - smooth(0, 0.26, d / total))).normalize();
+    };
     for (let i = 0; i < n; i++) {
       const t = i / (n - 1), d = t * total;
       let p: Vector3, c: Vector3, g: number;
       if (d <= run) {
-        body.sample(0, from + (1 - from) * (d / run), angle(el, side), s);
-        c = V(s.cx, s.cy, s.cz); g = s.g;
-        const dir = V(s.px - s.cx, s.py - s.cy, s.pz - s.cz).normalize();
-        p = c.clone().addScaledVector(dir, s.r * 0.8);
-        // It hangs out and down from the flank, and a little back.
-        hang.copy(dir).multiplyScalar(0.75).add(V(0, -0.65, 0)).addScaledVector(V(s.tx, s.ty, s.tz), 0.35 + 1.4 * (1 - smooth(0, 0.26, t))).normalize();
-        last.copy(p);
+        flank(d);
+        c = V(s.cx, s.cy, s.cz); g = s.g; p = last.clone();
       } else {
+        // From the very tip of the tail, wherever the rows fall: begun at the last row, the veil had a jog there.
+        if (d - run <= total / (n - 1)) flank(run);
         // Free water: on along the tail's heading, sinking and wandering, each ribbon its own way.
         const x = d - run, e = x / trail;
-        c = tail; g = 1;
+        c = tail;
+        // The stroke runs on into the veil and dies away along it. Held at the tail's own beat, the veil broke into a square fold there.
+        g = 1 + 0.45 * (1 - Math.exp(-x / (0.45 * L)));
         p = last.clone().addScaledVector(aft, x).addScaledVector(spread, trail * e ** 1.4)
           .add(V(0, 0.05 * L * Math.sin(waves * TAU * e + ph) * e, side * 0.06 * L * Math.sin(0.8 * waves * TAU * e + 2 * ph) * e));
         // The sheet turns slowly about its own length, showing now its face, now its edge.
@@ -357,7 +363,7 @@ export function velifer(genome: Genome, pk: number): Plan {
     frills.push({
       points, out: outs, width, closed: false, folds: Math.max(3, Math.round((total / wide) * (0.2 + 0.13 * unitAt(pk, 226, id)))),
       swing: 0.15 + 0.09 * unitAt(pk, 227, id), phase: unitAt(pk, 228, id) * TAU, free: 1, centre: V(0, 0, 0), g: 0.5,
-      thick: 0.01 * R, gs, centres,
+      thick: 0.01 * R, gs, centres, ruling: 'supple',
     });
   };
   const layers = lush > 0.3 ? 4 : 3, gain = 0.85 + 0.4 * lush;
