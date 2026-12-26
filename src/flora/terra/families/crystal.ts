@@ -115,7 +115,8 @@ export const crystal: Builder = (s) => {
             w.set({ phase: q + s.u('np', i) * 2, thick: 0.01 });
             const r = R * 0.017 * s.range('nr', 0.7, 1.5, i);
             w.tube([at.clone().addScaledVector(d, R * 0.2), at.clone().addScaledVector(d, R * 0.2 + l * 0.5), at.clone().addScaledVector(d, R * 0.2 + l)], (t) => r * Math.sqrt(clamp01((1.0005 - t) * 3)), { rows: 6, radial: 5, dye: (ink, _u, v) => { ink.colour.lerp(core, 0.8 * ease(0.5, 0, v)); ink.glow = lerp(clear, 9.1, ease(0.4, 0, v)); } });
-            if (i % 5 === 0) { w.set({ colour: edge, glow: 9.7 }); prism(w, at.clone().addScaledVector(d, R * 0.2 + l * 0.98), d, r * 2.6, r * 2, 4, { tip: r * 3 }); }
+            // The clear head swells out of the needle, as a crystal with two ends does: a box set over the point touched it nowhere.
+            if (i % 5 === 0) { w.set({ colour: edge, glow: 9.7 }); prism(w, at.clone().addScaledVector(d, R * 0.2 + l * 0.84), d, r * 0.6, l * 0.14 + r * 2, 4, { tip: r * 3, grow: 2.6 / 0.6 }); }
           }
         }
       } else if (habit === 'salt') {

@@ -1717,3 +1717,4 @@ becomes a crest or a rubble bed, a wall a wall, a roof an overhang.
 - 2026-12-26: a round surface always closes (`grid` leads its last quarter home, and its colour too). Lumps that did not come back to where they began had left a slit down logs, stumps, pots and caps, up to 12 px wide on a phone.
 - 2026-12-26: the leaf on a walker's back has no stool: a keel deepens out of the insect's back and runs on as the midrib. The leaves of twig walkers have a stalk, a blade that hangs and a turn of their own. What the legs are cut to is still the old shape, so the gait is unchanged. Bristles stand on the leg as woven.
 - 2026-12-26: a crawler's legs, feelers and jaws begin well inside the body, its papillae and wool on the hide as woven. From the skin on, a leg is shaped and bends as it did.
+- 2026-12-26: the clear heads of an urchin crystal swell out of their needles, as a crystal with two ends does.
