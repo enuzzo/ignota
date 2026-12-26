@@ -70,10 +70,12 @@ class Radioles {
   }
   private comb(rods: Part, { k, face, pins, long }: { k: number; face: Vector3; pins: number; long: number }) {
     const t = new Vector3(), side = new Vector3(), rod = this.rods[k], r = rod.r;
+    // Every ray sets its pinnules at a pace of its own: in step with its neighbours' they would join up into rings, and the crown into a doily.
+    const ahead = unitAt(ODD + 2, k, 9), pace = 0.9 + 0.24 * unitAt(ODD + 2, k, 10);
     for (let i = 0; i < pins; i++) {
-      const q = 0.12 + 0.86 * ((i + 0.5) / pins), p = new Vector3();
+      const x = clamp01((i + ahead + 0.5 * (unitAt(ODD + 2, k * 128 + i, 11) - 0.5)) / pins), q = 0.1 + 0.89 * x ** pace, p = new Vector3();
       along(rod, q, p, t); rods.line!(k, q, p); side.crossVectors(t, face).normalize();
-      const n = new Vector3().crossVectors(side, t), l = long * Math.min(1, 0.55 + 1.5 * q) * (1 - 0.75 * ease(0.6, 1, q));
+      const n = new Vector3().crossVectors(side, t), l = long * Math.min(1.25, 0.5 + 1.1 * q) * (1 - 0.7 * ease(0.74, 1, q));
       // Each curls in over the groove at its own pace: a comb of equal teeth is not a feather.
       for (const z of [-1, 1]) {
         const odd = (j: number) => unitAt(ODD + 2, k * 128 + i, z > 0 ? j : j + 4) - 0.5, s = l * (1 + 0.35 * odd(0)), up = n.clone().multiplyScalar(0.55 + 0.35 * odd(1)).addScaledVector(t, 0.45 + 0.35 * odd(2));
@@ -151,13 +153,15 @@ function tree({ P, U, parts, D }: Make): Made {
 function fan({ P, U, parts, D }: Make): Made {
   // Sabellastarte and its kin: soft tubes, wide funnels in two lobes, bands that run right round.
   const crown = new Radioles(2 + Math.floor(5 * U(2)), 0.2), m = 2 * Math.round(30 * D ** 0.45), open = 0.55 + 0.5 * P.flare, pins = Math.round(18 * D ** 0.4);
+  // No two rays of a crown bend or end alike.
+  const pk0 = ODD + 5;
   let home!: Den, first = 0;
   {
     const w = 0, a0 = U(10) * TAU, k = 0.25, s = 1, L = 0.75 + 0.75 * P.tall, o = V(Math.cos(a0), 0, Math.sin(a0) * 0.75), b = V(0, -0.06, 0), top = o.clone().multiplyScalar(0.55 * k).setY(L), rt = 0.085 * s;
     const t = tube(parts, curve([b, b.clone().lerp(top, 0.5).add(V(0.09 * Math.sin(a0 * 5), 0, 0.09 * Math.cos(a0 * 3))), top], 30), rt * 0.85, rt, { chalk: false, growth: 11, keels: 0, flare: 0.12, seed: w * 5 + 1 }), d = t.frame(1).tangent.clone().addScaledVector(V(0, 0, 1), 0.45).normalize(), { x, y } = across(d);
     throat(parts, top, d, rt, false); first = parts.length;
     const R = (0.62 + 0.4 * P.reach) * s; home = { at: top, dir: d, bore: rt, deep: R * 1.12 }; const flesh = front(parts, top, d, rt);
-    for (let i = 0; i < m; i++) { const z = i < m / 2 ? 0 : 1, f = ((i % (m / 2)) + 0.5) / (m / 2), a = (z + 0.035 + 0.93 * f) * Math.PI, out = x.clone().multiplyScalar(Math.cos(a)).addScaledVector(y, Math.sin(a)), l = R * (0.9 + 0.1 * Math.sin(f * Math.PI)), c = top.clone().addScaledVector(out, rt * 0.55); crown.add(c, c.clone().addScaledVector(d, l * 0.55).addScaledVector(out, l * 0.22 * open), c.clone().addScaledVector(d, l * (0.95 - 0.45 * open)).addScaledVector(out, l * (0.35 + 0.72 * open)), d.clone().addScaledVector(out, -0.5), 0.0165 * s, pins, 0.1 * s, a * 1.5 + w, 0, nearest(flesh, c)); }
+    for (let i = 0; i < m; i++) { const z = i < m / 2 ? 0 : 1, f = ((i % (m / 2)) + 0.5) / (m / 2), a = (z + 0.035 + 0.93 * f) * Math.PI, out = x.clone().multiplyScalar(Math.cos(a)).addScaledVector(y, Math.sin(a)), own = (j: number) => unitAt(pk0, i, j) - 0.5, l = R * (0.9 + 0.1 * Math.sin(f * Math.PI)) * (1 + 0.2 * own(0)), way = new Vector3().crossVectors(d, out), c = top.clone().addScaledVector(out, rt * 0.55); crown.add(c, c.clone().addScaledVector(d, l * (0.68 + 0.14 * own(1))).addScaledVector(out, l * 0.24 * open).addScaledVector(way, l * 0.16 * own(2)), c.clone().addScaledVector(d, l * (0.84 - 0.5 * open + 0.2 * own(3))).addScaledVector(out, l * (0.42 + 0.72 * open)).addScaledVector(way, l * 0.2 * own(4)), d.clone().addScaledVector(out, -0.5), 0.0165 * s, pins, 0.1 * s, a * 1.5 + w, 0, nearest(flesh, c)); }
     // The lips: a pair of pleated folds round the mouth, inside the funnel.
     parts.push(turned({ base: top.clone().addScaledVector(d, -rt * 0.1), axis: d, dorsal: x, rows: 22, sides: 60, ring: (u, a, q) => { const v = Math.min(u / 0.7, 1), i = clamp01((u - 0.7) / 0.3); q[0] = rt * (0.75 + 1.1 * v * v) * (1 - 0.85 * i) * (1 + 0.09 * v * Math.cos(16 * a)); q[1] = rt * 1.7 * v * (0.75 + 0.25 * Math.abs(Math.sin(a))) - rt * 1.2 * i; }, paint: (u, a, _s, p) => { p.thin = 0.6; p.tip = 0.6 * bump(u - 0.7, 0.12); p.mark = 0.45 * ease(0, 1, Math.cos(16 * a)); p.deep = 0.7 * ease(0.8, 1, u); } }));
   }
@@ -262,10 +266,22 @@ const MAKE: Record<Form, (m: Make) => Made> = { tree, fan, twist, stopper, snail
 /** One worm, without a stone (see `alone` in reef.ts). It takes its tube with it. */
 export const SERPULIDS = Object.fromEntries(FORMS.map((form) => [form, (m: Make) => { const made = MAKE[form](m); housed(m.parts); return made; }])) as typeof MAKE;
 
-/** The living coral the Christmas trees are sunk in: small polyps over the settled side. */
+/** The living coral the Christmas trees are sunk in: polyps in patches, shoulder to shoulder, old ones in the middle and buds at the rim. A cup by itself on bare stone reads as a ring that fell there. */
 function coral(parts: Part[], reef: Reef) {
-  const polyps: Seat[] = []; for (let i = 0; i < 520; i++) { const y = 1 - (2 * i + 1) / 520, a = i * 2.39996, r = Math.sqrt(1 - y * y), p = reef.skin(i % 4 ? 0 : 1 + ((i >> 2) % (reef.stones - 1)), V(r * Math.cos(a), y, r * Math.sin(a))); if (reef.sd(p) < -0.02) continue; const n = reef.normal(p); if (n.dot(reef.face) < 0.25) continue; const foot = bed(p, n, 0.016, reef.drawn); if (foot) polyps.push({ p: foot, n, r: 0.042, phase: i }); }
-  parts.push(blooms(polyps, { lobes: 6, sides: 9, cut: 0.2, lift: 0.55, deep: 0.45, paint: (row, _a, _k, p) => { p.shell = 1; p.pale = row === 3 || row === 4 ? 0.85 : 0.35; p.deep = row > 4 ? 0.7 : 0; p.mark = 0.2; } }));
+  const polyps: Seat[] = [], patches = 13, each = 40, x = V(0, 0, 0), y = V(0, 0, 0);
+  for (let c = 0; c < patches; c++) {
+    const h = 1 - (2 * c + 1) / patches, turn = c * 2.39996, o = Math.sqrt(1 - h * h), stone = c % 4 ? 0 : 1 + ((c >> 2) % (reef.stones - 1)), mid = V(o * Math.cos(turn), h, o * Math.sin(turn));
+    if (reef.normal(reef.skin(stone, mid)).dot(reef.face) < 0.05) continue;
+    x.set(-mid.z, 0.01, mid.x).normalize(); y.crossVectors(mid, x);
+    // How far apart two directions a tenth away come out on this stone.
+    const wide = reef.skin(stone, mid).distanceTo(reef.skin(stone, mid.clone().addScaledVector(x, 0.1).normalize())) / 0.1, step = 0.047 / Math.max(wide, 0.2), many = each * (0.6 + 0.8 * unitAt(ODD + 6, c, 0));
+    for (let i = 0; i < many; i++) {
+      const a = i * 2.39996, far = step * Math.sqrt(i + 0.4) * (1 + 0.16 * Math.sin(2 * a + c) + 0.1 * Math.sin(3 * a)), dir = mid.clone().addScaledVector(x, far * Math.cos(a)).addScaledVector(y, far * Math.sin(a)).normalize(), p = reef.skin(stone, dir);
+      if (reef.sd(p) < -0.02) continue; const n = reef.normal(p); if (n.dot(reef.face) < 0.1) continue;
+      const foot = bed(p, n, 0.016, reef.drawn), old = 1 - 0.45 * ease(0.55, 1, i / many); if (foot) polyps.push({ p: foot, n, r: 0.05 * old * (0.86 + 0.28 * unitAt(ODD + 6, c * 64 + i, 1)), phase: i });
+    }
+  }
+  parts.push(blooms(polyps, { lobes: 6, sides: 12, cut: 0.12, lift: 0.55, deep: 0.45, paint: (row, _a, _k, p) => { p.shell = 1; p.pale = row === 3 || row === 4 ? 0.85 : 0.35; p.deep = row > 4 ? 0.7 : 0; p.mark = 0.2; } }));
   const last = parts[parts.length - 1], site = last.site!; last.site = (u, a, q) => { site(u, a, q); q.f = 0; };
 }
 
