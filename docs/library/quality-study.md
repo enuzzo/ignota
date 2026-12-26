@@ -1,7 +1,8 @@
 # Quality study: what to improve next
 
 2026-12-26, on version `20261226-0047` (commit 780f93a). A study only: nothing in `src/` was changed. The owner's
-choice page is `review/qualita/index.html` (gitignored), with today and after side by side.
+choice page is `review/qualita/index.html` (gitignored), with today and after side by side. All fifty families, twelve random
+seeds each, are in order on `review/qualita/famiglie.html`, the seeds with a fault in a red frame.
 
 ## What was looked at
 
@@ -172,6 +173,11 @@ Maw, in the last group, has one weak point (its side mouths are copies). What al
 
 ## Ranking
 
+This is the first round, made before the random one. Two things now stand above it, because the owner called them the most
+important and the random round found them in half of the families: **parts that look detached** and **forms too hard and all
+alike**. They are cards 1 and 2 of the page, already being repaired by the session that asked for this study, so they carry
+no button. Numbers 1 to 6 below are cards 3 to 8. Numbers 7 and 8 left the page: their faults are examples in cards 1 and 2.
+
 Cost is for the frame, size is for the work. Only the costs in the table further down were measured, the others are
 expectations from the code. "Prototype" means a working one exists as a patch (see the end).
 
@@ -301,6 +307,8 @@ that no prototype is clearly heavier. `npm run bench` on a quiet machine is stil
 
 ## What could not be judged
 
+- The random round: one look at rest, one 0.9 s later, one from near after a touch. Movement longer than that was not seen.
+- The tanks: a quick look, see above.
 - A real iPhone or iPad: the phone was a 390x844 window at pixel ratio 3 on a Mac GPU. Heat, Safari and its real
   resolution are unknown.
 - Colours on the owner's screens.
