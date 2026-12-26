@@ -186,7 +186,8 @@ class Surface {
 
 function limestone() {
   const body = new Surface();
-  const templates = [new IcosahedronGeometry(1, 8), new IcosahedronGeometry(1, 6)];
+  // Fine enough for the smallest pits, a sixth of a stone: with fewer faces they turned into straight ridges.
+  const templates = [new IcosahedronGeometry(1, 15), new IcosahedronGeometry(1, 11)];
   stones.forEach(([cx, top, cz, w, d, h], index) => {
     const unit = templates[index < shelves.length ? 0 : 1].getAttribute('position');
     const ids = new Map<number, number>();
