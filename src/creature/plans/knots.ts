@@ -129,10 +129,19 @@ function hag({ parts, P, U }: Make): Made {
 function serpent({ parts, P, U }: Make): Made {
   parts.push(...perch(0.44, Math.floor(U(1) * 97), 0.5));
   const H = 2.6 + 0.5 * P.tall, bend = 0.3 * (U(2) - 0.5), rw = 0.065 + 0.02 * P.size, ra = 0.062 + 0.024 * P.size, line = curve([V(0, 0.05, 0), V(bend, H * 0.35, 0.08), V(-bend * 0.6, H * 0.7, -0.05), V(bend, H, 0.1)], 60);
-  const whip = limb({ points: line, dorsal: V(0, 0, 1), rows: 90, sides: 12, close: 'end', r: (u) => rw * (1.3 - 0.75 * u), form: (u, a) => 1 + 0.06 * Math.sin(u * 90 + a * 3), paint: (_u, a, _s, p) => { p.shell = 1; p.tip = 0.75; p.deep = 0.35 + 0.2 * Math.sin(a * 3); } });
+  // The whip and its twigs are one coral: a rind with rows of low cups, lean where it is old, and a fork that swells where a twig is born.
+  const born = (i: number) => 0.4 + 0.15 * i, cups = (u: number, a: number, k: number) => 0.05 * Math.sin(u * k + 3 * Math.sin(a + u * 9)) * Math.cos(2 * a + u * k * 0.37);
+  const whip = limb({ points: line, dorsal: V(0, 0, 1), rows: 110, sides: 14, close: 'end', r: (u) => { let fork = 0; for (let i = 0; i < 4; i++) fork = Math.max(fork, bump(u - born(i) - 0.004, 0.035)); return rw * (1.3 - 0.8 * u + 0.4 * ease(0.06, 0, u) + 0.24 * fork + 0.05 * Math.sin(u * 23 + 5 * U(2))); }, form: (u, a) => 1 + cups(u, a, 130), paint: (u, a, _s, p) => { p.shell = 1; p.tip = 0.75; p.deep = 0.32 + 0.16 * Math.sin(a * 3) + 2 * cups(u, a, 130); } });
   parts.push(whip);
-  // Twigs of the sea whip, so there is something to hold on to.
-  for (let i = 0; i < 4; i++) { const f = whip.frame(0.4 + 0.15 * i), a = i * 2.4 + 6 * U(3), d = f.dorsal.clone().multiplyScalar(Math.cos(a)).addScaledVector(f.side, Math.sin(a)), l = 0.5 + 0.4 * U(4, i); parts.push(grafted(limb({ points: curve([f.point, f.point.clone().addScaledVector(d, l * 0.6).add(V(0, l * 0.3, 0)), f.point.clone().addScaledVector(d, l * 0.75).add(V(0, l * 0.95, 0))], 10), rows: 24, sides: 8, close: 'end', r: (u) => rw * (0.6 - 0.3 * u), paint: (_u, _a, _s, p) => { p.shell = 1; p.tip = 0.75; p.deep = 0.3; } }), flank(whip, 0.4 + 0.15 * i, d), { rings: 3, flare: 0.6, from: Math.min((rw * 1.1) / l, 0.3) })); }
+  // Twigs of the sea whip, so there is something to hold on to: each leaves at a slant, bends up, thins out and forks once.
+  for (let i = 0; i < 4; i++) {
+    const at = born(i), f = whip.frame(at), a = i * 2.4 + 6 * U(3), d = f.dorsal.clone().multiplyScalar(Math.cos(a)).addScaledVector(f.side, Math.sin(a)), l = 0.5 + 0.4 * U(4, i), sway = V(U(40, i) - 0.5, 0, U(41, i) - 0.5).multiplyScalar(0.55 * l), to = (x: number, y: number, w: number) => f.point.clone().addScaledVector(d, l * x).add(V(0, l * y, 0)).addScaledVector(sway, w);
+    const twig = (points: Vector3[], thick: number, on: typeof whip, u: number, dir: Vector3, long: number) => { const t = limb({ points: curve(points, 24), rows: 34, sides: 10, close: 'end', r: (u) => rw * thick * (1 - 0.55 * u + 0.05 * Math.sin(u * 17 + i)), form: (u, a) => 1 + cups(u, a, 60 * long / 0.7), paint: (u, a, _s, p) => { p.shell = 1; p.tip = 0.75 + 0.2 * ease(0.9, 1, u); p.deep = 0.32 + 2 * cups(u, a, 60 * long / 0.7); } }); parts.push(grafted(t, flank(on, u, dir), { rings: 5, flare: 0.75, from: Math.min((rw * 1.6) / long, 0.32) })); return t; };
+    const main = twig([f.point.clone(), to(0.24, 0.2, 0.1), to(0.5, 0.46, 0.7), to(0.62, 0.8, 0.6), to(0.8 + 0.2 * U(42, i), 1.1, 1.2)], 0.72, whip, at, d, l);
+    const g = main.frame(0.42 + 0.16 * U(43, i)), hand = U(44, i) < 0.5 ? -1 : 1, e = g.side.clone().multiplyScalar(hand).addScaledVector(g.tangent, 0.9).normalize(), m = l * (0.32 + 0.3 * U(45, i));
+    const u1 = 0.42 + 0.16 * U(43, i), fork = (x: number, y: number) => g.point.clone().addScaledVector(e, m * x).add(V(0, m * y, 0)).addScaledVector(sway, 0.3 * x);
+    twig([g.point.clone(), fork(0.35, 0.05), fork(0.62, 0.3), fork(0.72, 0.75)], 0.5, main, u1, e, m);
+  }
   const seat = 0.5, f0 = whip.frame(seat), R = 0.21 + 0.07 * P.size, face = f0.dorsal.clone(), c = f0.point.clone().addScaledVector(face, rw + R * 0.25), bands = 7 + Math.round(16 * U(5)), duty = -0.3 + 0.9 * U(6);
   const spines: Stem[] = [], up = f0.tangent, side = f0.side;
   for (let i = 0; i < 5; i++) {
@@ -285,7 +294,7 @@ function salp({ parts, P, U }: Make): Made {
   const beat = (i: number, u: number, p: Paint) => { const m = 0.1 * s * arc[i].k * Math.sin(Math.PI * u), { d } = arc[i]; p.fx = -d.x * m; p.fy = -d.y * m; p.fz = -d.z * m; p.phase = -i * 0.5; };
   for (let i = 0; i < n; i++) {
     const { p: c, d, l, k } = arc[i], r = s * k, L = long * k, b = c.clone().addScaledVector(d, -L / 2), side = l.clone().addScaledVector(d, -l.dot(d)).normalize(), g = i / n;
-    const pulse = (p: Paint, u: number) => beat(i, u, p), girth = 0.94 + 0.14 * U(20, i), skew = 0.85 + 0.3 * U(21, i), turn = TAU * U(22, i), reach = 0.08 * (U(23, i) - 0.5);
+    const pulse = (p: Paint, u: number) => beat(i, u, p), girth = 0.94 + 0.14 * U(20, i), skew = 0.85 + 0.3 * U(21, i), turn = TAU * U(22, i), reach = 0.13 * (U(23, i) - 0.5), tip = Math.PI / 2 + 0.7 * (U(24, i) - 0.5);
     // Muscle bands: not one spacing for all, they crowd towards the mouths.
     const band = (t: number) => bump((((t + 0.035 * Math.sin(TAU * t + turn) + 0.02 * Math.sin(2 * TAU * t)) * hoops) % 1 + 1) % 1 - 0.5, 0.24);
     const gut = b.clone().addScaledVector(d, L * 0.17).addScaledVector(side, -r * 0.45);
@@ -295,11 +304,11 @@ function salp({ parts, P, U }: Make): Made {
     outer.push(turned({
       base: b, axis: d, dorsal: side, rows: 44, sides: 26, g,
       ring: (u, a, q) => {
-        // Drawn in towards both mouths, each with a soft rolled lip that is never level; every animal its own girth, belly and bands.
-        const t = clamp01((u - 0.14) / 0.72), end = clamp01(Math.abs(u - 0.5) * (1 / 0.14) - 0.36 / 0.14), z = u < 0.5 ? -1 : 1, roll = clamp01(end / 0.6) * Math.PI, deep = clamp01((end - 0.6) / 0.4), near = z > 0 ? ease(0.7, 1, t) : ease(0.3, 0, t);
-        const wide = 0.6 + 0.42 * Math.sin(Math.PI * clamp01(0.1 + 0.8 * t ** skew)) ** 0.9 + 0.05 * near, wave = near * (Math.cos(2 * a + turn * z) + 0.6 * Math.cos(3 * a - 2 * turn * z));
-        q[0] = r * (girth * wide * (1 - 0.045 * band(t)) * (1 + 0.05 * Math.cos(2 * a) + 0.06 * Math.cos(a - turn) * Math.sin(Math.PI * t) + 0.035 * wave) - 0.05 * (1 - Math.cos(roll)) - 0.12 * deep);
-        q[1] = L * (t + 2 * reach * (t - 0.4) - 0.12 * z * deep) + z * r * (0.07 * Math.sin(roll) + 0.05 * wave) + 0.09 * L * Math.cos(a) * ease(0.75, 1, t);
+        // A barrel that closes to two small mouths, one drawn up towards the back and one down, each with a soft rolled lip that is never level.
+        const t = clamp01((u - 0.14) / 0.72), end = clamp01(Math.abs(u - 0.5) * (1 / 0.14) - 0.36 / 0.14), z = u < 0.5 ? -1 : 1, roll = clamp01(end / 0.6) * Math.PI, deep = clamp01((end - 0.6) / 0.4), near = z > 0 ? ease(0.74, 1, t) : ease(0.26, 0, t);
+        const belly = Math.sin(Math.PI * clamp01(0.04 + 0.92 * t ** skew)) ** 0.72, flare = z > 0 ? ease(0.9, 1, t) : ease(0.1, 0, t), wide = 0.46 + 0.54 * belly + 0.07 * flare, wave = near * (Math.cos(2 * a + turn * z) + 0.6 * Math.cos(3 * a - 2 * turn * z));
+        q[0] = r * (girth * wide * (1 - 0.045 * band(t)) * (1 + 0.05 * Math.cos(2 * a) + 0.06 * Math.cos(a - turn) * Math.sin(Math.PI * t) + 0.05 * wave) + 0.17 * near * z * Math.cos(a - tip) - 0.05 * (1 - Math.cos(roll)) - 0.1 * deep);
+        q[1] = L * (t + 2 * reach * (t - 0.4) - 0.1 * z * deep) + z * r * (0.07 * Math.sin(roll) + 0.025 * wave) + 0.14 * r * near * Math.cos(a - tip);
       },
       paint: (u, a, _s, p) => { const t = clamp01((u - 0.14) / 0.72), hoop = band(t) ** 2 * ease(-0.75, -0.3, Math.cos(a)) * ease(0.03, 0.1, t) * ease(0.99, 0.93, t); p.thin = 0.95; p.pale = 0.8 * Math.max(hoop, bump(u - 0.1, 0.03), bump(u - 0.9, 0.03)); p.mark = 0.12; pulse(p, u); },
     }));
