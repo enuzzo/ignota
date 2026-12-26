@@ -4,6 +4,12 @@
 choice page is `review/qualita/index.html` (gitignored), with today and after side by side. All fifty families, twelve random
 seeds each, are in order on `review/qualita/famiglie.html`, the seeds with a fault in a red frame.
 
+**What came of it, the same day.** Loose parts and hard forms (the random round) and the feet of colonies (1): done in the
+round on joined and rounder forms. A place for land plants (3), the diagonal on the phone (4), a nearer field under the
+microscope (5): done, see `docs/DECISIONS.md` of 2026-12-26. The water (2) and the drops (6) wait for the owner's eye: three
+versions of each are on the choice page, none of them in `src/`. The slime moulds were redone in the same round; the crystals
+(8) got their salt redone, their glass is as it was. The pictures of `famiglie.html` are from before all this.
+
 ## What was looked at
 
 Everything was judged by eye on pictures of the real engine (WebGPU, headless Chrome, Apple GPU), never from code alone.
