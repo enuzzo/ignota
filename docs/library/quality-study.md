@@ -66,6 +66,36 @@ What to rebuild first in the sea, by how often it is met and how much it hurts:
 3. The harp, the net and the lace crown: bend the rods, round the knots, vary the distances.
 4. The torn sheets at the feet, already number 1 of the first ranking.
 
+### Land (17 families, 204 seeds)
+
+| # | Family | Close to, in nature | Verdict | Breaks the belief |
+|---|---|---|---|---|
+| 1 | crystal | halite, quartz, selenite, on a plant | Prisms, blades and feathers hold; the cubes are an object, not a being | **A C** one cube with the same square maze on every face, five or six times, threaded on a rod: 9045627, 5352006, 3296842. **A** ruled horizontal bands on blunt slabs: 2071087, 1769658 |
+| 2 | plasmodium | Physarum, Stemonitis, Trichia | The film and the net are right, their ends are not | **F** veins stop in an open cut pipe, with the hole in sight: 7032972. **F** the stalks of the fruit bodies show their feet in front of the bark, not on it: 7032972, 6926136. **P** thick fingers that stop dead on a trunk: 6926136 |
+| 3 | bracket | Trametes, Fomes, Stereum | Thick ones are very good, thin ones are torn paper | **A** corners and points where a shelf should be a round lobe: 3972672, 7563689, 8343904, 9681807, 2206383. **P** 3972672 has no thickness where it meets the trunk. The hoof-like ones 6440165 and 9564062 are excellent |
+| 4 | walker | stick insect, leaf insect, harvestman | Bodies, joints and feet are excellent, the leaf on the back is a table | **F A** the leaf stands on a hard trapezoid stool and does not touch the back: 4658800, 1546653, 9570003. **P** 4830859: loose discs planted upright on the bark |
+| 5 | succulent | Lithops, Haworthia, Fenestraria, Kalanchoe | Rosettes and stems with leaves live, the window plants are pipes | **A C** straight cylinders cut flat, with a lens dropped in: 3100463, 7751433, 2756599. **A** upright walls and a knife edge around the top: 9621224, 9121232, 2225248. **F** white teeth laid on the leaf, not grown from its edge: 8825172, 9323631 |
+| 6 | orchid | Ophrys, Dracula, Bulbophyllum | Lives | **F** withered flower with crumbs of petal that hang beside it: 3272505. **A** 2187251: petals in one flat triangle |
+| 7 | lantern | hellebore, Tacca | Lives | **A** bright triangular chips on the tips of the petals, seen close: 1068215, 1230470, 6259799. **C** round petals all alike |
+| 8 | sundew | Drosera, round and forked leaves | Lives | **P** drops too many, too large and grey: 8243481, 7987655 (number 6 of the first ranking) |
+| 9 | tuft | small daisies, Mycena, sea-fan flowers | Lives, by its own rules | Nothing hangs. Stems very thin for the heads: 8182744 |
+| 10 | slug | leopard slug, snail, sea slugs | Lives, very good skin | **A** white splinters come through where the snail's neck enters the shell: 7143270 |
+| 11 | seedhead | honesty, dandelion, scabious, poppy | Lives, among the best | Seeds that fly are right here |
+| 12 | crozier | fern fiddlehead | Lives | Nothing found |
+| 13 | maw | pitcher plants, Hydnora, stapelia | Lives | **C** the side mouths are the main one made smaller |
+| 14 | ghost | Monotropa, Rafflesia, dodder | Lives | Nothing found |
+| 15 | crawler | centipede, caterpillar, velvet worm | Lives, among the best | Nothing found |
+| 16 | sporangia | Lycogala, coral fungi | Lives | Nothing found |
+| 17 | lichen | Cladonia, Xanthoria, Usnea | Lives, the best of the land | Nothing found |
+
+What to rebuild first on land:
+
+1. The leaf of the walkers: grow it from the back with a midrib, as the leaf insect does, without the stool.
+2. Ends of the slime moulds: a closed round tip on every vein, and feet that spread on the bark.
+3. Shelves without corners: round lobes, and a thickness that grows towards the trunk.
+4. Window plants: round the rim, taper the body, melt the lens into the skin.
+5. The crystal cubes: grown into each other on a crust, each of its own size, instead of threaded.
+
 ## Ranking
 
 Cost is for the frame, size is for the work. Only the costs in the table further down were measured, the others are
