@@ -64,7 +64,11 @@ interface Bell { at: Vector3; dir: Vector3; up: Vector3; r: number; long: number
  * the top of the sac. No two are cast in one mould: each bulges to a side of its own and its mouth is cut aslant.
  */
 /** Share of the rows of a bell that is its outer wall; the rest is the roll of the mouth and the veil. */
-const WALL = 0.76;
+const WALL = 0.64;
+/** Where the roll of the mouth takes over from the wall, which by then leans in: the one runs on into the other without an edge. */
+const TURN = 0.95;
+/** How firmly two bells flatten where they meet: a high number folds an edge there, a low one leaves a cushion. */
+const PRESS = 4.5;
 function bells(inner: Part[], outer: Part[], pack: Bell[], stem: Part): void {
   const c = V(0, 0, 0), e = V(0, 0, 0), d = V(0, 0, 0), v = V(0, 0, 0);
   for (const b of pack) b.dir.normalize();
@@ -85,13 +89,13 @@ function bells(inner: Part[], outer: Part[], pack: Bell[], stem: Part): void {
     /** The girth `g` at a height and an angle, as far as the neighbours leave room for it. */
     const pressed = (g: number, h: number, a: number): number => {
       c.copy(at).addScaledVector(dir, h); e.copy(x).multiplyScalar(Math.cos(a)).addScaledVector(z, Math.sin(a));
-      let tight = g ** -8;
+      let tight = g ** -PRESS;
       for (const o of near) {
         d.copy(c).sub(o.at); const t = Math.min(Math.max(d.dot(o.dir), 0), o.long * 0.86);
         d.copy(o.at).addScaledVector(o.dir, t).sub(c); const l = d.length(), cos = d.dot(e) / Math.max(l, 1e-6);
-        if (cos > 0.05) tight += ((0.97 * l * r) / ((r + o.r) * cos)) ** -8;
+        if (cos > 0.05) tight += ((0.97 * l * r) / ((r + o.r) * cos)) ** -PRESS;
       }
-      return tight ** -0.125;
+      return tight ** (-1 / PRESS);
     };
     const beat = (s: SurfaceSample, p: Paint, narrow: number, shift: number) => {
       v.set(s.px, s.py, s.pz).sub(at); const h = v.dot(dir);
@@ -106,9 +110,9 @@ function bells(inner: Part[], outer: Part[], pack: Bell[], stem: Part): void {
       base: at, axis: dir, dorsal: b.up, rows: r > 0.35 ? 48 : 30, sides: r > 0.35 ? 56 : 28,
       ring: (u, a, q) => {
         // The wall closes in towards the mouth, turns over in a soft roll and goes back inside as the veil, a thin shelf with a small hole.
-        const t = Math.min(u / WALL, 1), k = clamp01((u - WALL) / (1 - WALL)), roll = clamp01(k / 0.55) * Math.PI, veil = clamp01((k - 0.55) / 0.45); q[1] = long * (0.97 * t + lip(a, t) - 0.07 * veil) + 0.085 * r * Math.sin(roll);
+        const t = Math.min(u / WALL, 1), k = clamp01((u - WALL) / (1 - WALL)), roll = lerp(TURN, Math.PI, clamp01(k / 0.64)), veil = clamp01((k - 0.64) / 0.36); q[1] = long * (0.96 * t + lip(a, t) - 0.07 * veil) + 0.2 * r * (Math.sin(roll) - Math.sin(TURN));
         // Ridges of jelly, not corners: low, and lost before the mouth. The shoulder closes in a round dome.
-        q[0] = pressed(r * (0.3 + 0.75 * Math.sin(Math.PI * clamp01(0.04 + 0.83 * t ** 0.92)) ** 0.8) * (1 + 0.6 * b.angled * Math.cos(4 * a + twist) * (1 - t) ** 0.7 * t ** 0.3) * odd(a, t), long * t, a) * Math.sqrt(1 - (1 - clamp01((t + 0.004) / 0.2)) ** 2) - 0.055 * r * (1 - Math.cos(roll)) - 0.16 * r * veil;
+        q[0] = pressed(r * (0.3 + 0.75 * Math.sin(Math.PI * clamp01(0.04 + 0.87 * t ** 0.92)) ** 0.8) * (1 + 0.6 * b.angled * Math.cos(4 * a + twist) * (1 - t) ** 0.7 * t ** 0.3) * odd(a, t), long * t, a) * Math.sqrt(1 - (1 - clamp01((t + 0.004) / 0.2)) ** 2) - 0.13 * r * (Math.cos(TURN) - Math.cos(roll)) - 0.11 * r * veil;
       },
       paint: (u, a, s, p) => { const t = clamp01(u / WALL), k = clamp01((u - WALL) / (1 - WALL)); p.thin = 1; p.pale = 0.5 * bump(k - 0.2, 0.3) + 0.25 * b.angled * 5 * ease(0.8, 1, Math.cos(4 * a + twist)) * ease(1, 0.5, t); beat(s, p, 0.05 + 0.15 * t + 0.32 * k, 0.1 * k - 0.05 * t); },
     });
@@ -232,7 +236,9 @@ function skirt({ P, U, parts }: Make): Made {
   bells(inner, outer, pack, core);
   parts.push(...inner);
   parts.push(baited(threads));
-  parts.push(trails(fingers, { rows: 15, sides: 14, waves: 0.35, swing: 0.07, tip: 0, foot: { flare: 0.8, rise: 1.2, blend: 0.22 }, r: (q) => (0.5 + 0.75 * Math.sin(Math.PI * clamp01(0.08 + 0.72 * q))) * Math.sqrt(1 - ease(0.82, 1, q) ** 2 * 0.98), paint: (q, _a, _k, p) => { const b = rings ? ease(0, 0.5, Math.sin(q * rings * TAU)) : 0; p.mark = Math.max(0.75 * (1 - 0.7 * q), 0.8 * b); p.pale = 0.45 * bump(q - 0.6, 0.25) * (1 - b); p.tip = 0.8 * ease(0.82, 0.96, q); p.thin = 0.25; } }));
+  // Each finger closes over a length of its own, one in a round tip and the next in a slender one; its colour deepens towards the end without a line.
+  const tips = fingers.map((_f, k) => ({ from: 0.5 + 0.22 * unitAt(ODD, k, 40), slim: 0.5 + 0.4 * unitAt(ODD, k, 41), girth: 0.92 + 0.16 * unitAt(ODD, k, 42), dyed: 0.66 + 0.14 * unitAt(ODD, k, 43) }));
+  parts.push(trails(fingers, { rows: 17, sides: 14, waves: 0.35, swing: 0.07, tip: 0.5, foot: { flare: 0.8, rise: 1.2, blend: 0.22 }, r: (q, k) => { const c = tips[k]; return c.girth * (0.5 + 0.75 * Math.sin(Math.PI * clamp01(0.08 + 0.72 * q))) * Math.max(1 - clamp01((q - c.from) / (1 - c.from)) ** 2, 0.004) ** c.slim; }, paint: (q, _a, k, p) => { const b = rings ? ease(0, 0.5, Math.sin(q * rings * TAU)) : 0; p.mark = Math.max(0.75 * (1 - 0.7 * q), 0.8 * b); p.pale = 0.45 * bump(q - 0.6, 0.25) * (1 - b); p.tip = 0.8 * ease(tips[k].dyed, 1.02, q); p.thin = 0.25; } }));
   parts.push(...outer);
   return { mode: 'jet', tissue: { soft: 'jelly', scale: 0.5, print: 0, stain: 0.08, clear: 1.35, relief: 0.35, rate: 1.6 } };
 }
