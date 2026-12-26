@@ -280,12 +280,12 @@ export function radiodont({ parts, rings, P, U }: Make): Made {
     parts.push(strung(thread, threaded(at, n, bones)));
     spec.feelers.push({ body: n, bones, at: at.map((u) => thread.frame(u).point), up: end.up, side: end.side, z, k: z });
   }
-  // Eyes on stalks.
+  // Eyes on stalks: the stalk swells into the bulb that carries the eye and closes under its lid, with no edge of its own.
   const er = 0.09 + 0.03 * U(6), st = 0.2 + 0.25 * U(7), brow = s.at(0.1);
   [-1, 1].forEach((z, i) => {
     const b = s.off(0.1, z * 0.7, 0.45), d = s.dir(0.1, z, 0.55, -0.25).normalize(), e = b.clone().addScaledVector(d, st);
-    parts.push(tied(limb({ points: curve([b.clone().addScaledVector(d, -0.08), b.clone().addScaledVector(d, st * 0.5), e]), rows: 18, sides: 14, g: 0.1, close: 'start', r: (u) => er * (0.62 + 0.5 * bump(u, 0.25) + 0.8 * ease(0.4, 0.82, u)), form: (u) => 1 + 0.06 * Math.sin(u * 40), paint: (u, _a, _s, p) => { p.mark = 0.5; p.pale = 0.5 * u; } }), heads[i]));
-    parts.push(tied(eye(rings, parts.length, e, d, er, { g: 0.1, stalk: 0.8, paint: (_u, _a, _s, p) => { p.mark = 0.4; } }), heads[i]));
+    parts.push(tied(limb({ points: curve([b.clone().addScaledVector(d, -0.08), b.clone().addScaledVector(d, st * 0.5), e]), rows: 24, sides: 28, g: 0.1, close: 'start', r: (u) => { const d = ((1 - u) * (st + 0.08)) / er; return er * (0.62 + 0.5 * bump(u, 0.25) + 0.8 * ease(2.6, 0.6, d) - 0.36 * (1 - Math.sqrt(1 - clamp01((0.5 - d) / 0.36) ** 2))); }, form: (u) => 1 + 0.06 * Math.sin(u * 40) * ease(0.6, 0.4, u), paint: (u, _a, _s, p) => { p.mark = 0.5; p.pale = 0.5 * u; } }), heads[i]));
+    parts.push(tied(eye(rings, parts.length, e, d, er, { g: 0.1, stalk: 0.8, paint: (u, _a, _s, p) => { const w = ease(0, 0.5, u); p.mark = 0.5 - 0.1 * w; p.pale = 0.5 * (1 - w); } }), heads[i]));
     spec.stalks.push({ bone: heads[i], at: b, up: brow.up, side: brow.side, z });
   });
   // The great appendages: rings that taper, a blade of spines under each.

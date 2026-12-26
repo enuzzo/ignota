@@ -85,15 +85,17 @@ export function turned(o: Omit<SkinSpec, 'at' | 'core' | 'thick' | 'balls'> & {
 /** An eye set on a bulb of its own. The ring that draws it (a bead of tone 4) goes in `rings`. */
 export function eye(rings: Ring[], index: number, at: Vector3, out: Vector3, r: number, o: { g?: number; lid?: number; stalk?: number; /** The body it sits on: it draws in with that. */ on?: Part; paint?: PaintFn } = {}): Part {
   const n = out.clone().normalize(), stalk = o.stalk ?? 1;
+  // A cuff of skin rises to a thick round lid and turns in under the eyeball. The rim is a roll, a little uneven, whose
+  // inner side goes well into the globe: the line where they meet is a clean curve and not a row of teeth.
+  const high = 0.5 + 0.55 * stalk, C = 0.45, was = (u: number) => (u < C ? (0.6 * u) / C : u < 0.9 ? 0.6 + (0.6 * (u - C)) / 0.9 : 0.9 + (u - 0.9));
   const part = turned({
-    base: at.clone().addScaledVector(n, -r * 0.5), axis: n, rows: 14, sides: 16, g: o.g, thick: r,
-    ring: (u, _a, q) => {
-      // A cuff of skin that rises to a thick round lid and turns in under the eyeball.
-      const t = u * 1.15;
-      q[0] = r * (t < 1 ? lerp(1.32, 1.08, ease(0, 1, t)) - 0.12 * ease(0.8, 1, t) : lerp(0.96, 0.5, (t - 1) / 0.15));
-      q[1] = r * (t < 1 ? (0.5 + 0.55 * stalk) * Math.sin((t * Math.PI) / 2) : (0.5 + 0.55 * stalk) - 0.35 * ((t - 1) / 0.15));
+    base: at.clone().addScaledVector(n, -r * 0.5), axis: n, rows: 16, sides: 32, g: o.g, thick: r,
+    ring: (u, a, q) => {
+      const roll = 0.105 * (1 + 0.16 * Math.cos(a + 0.4) + 0.07 * Math.cos(3 * a + 1)), top = high + 0.02 * Math.cos(2 * a + 0.7) - roll, t = Math.min(u / C, 1), b = clamp01((u - C) / (0.9 - C)) * Math.PI * 1.12, under = clamp01((u - 0.9) / 0.1);
+      q[0] = r * (1 + roll * Math.cos(b) + 0.21 * (1 - t) ** 2 - 0.3 * under);
+      q[1] = r * (top * (1 - (1 - t) ** 1.7) + roll * Math.sin(b) - 0.24 * under);
     },
-    paint: (u, a, s, p) => { o.paint?.(u, a, s, p); p.deep = Math.max(p.deep, 0.7 * ease(0.62, 0.95, u)); p.hollow = ease(0.86, 1, u); },
+    paint: (u, a, s, p) => { const w = was(u); o.paint?.(w, a, s, p); p.deep = Math.max(p.deep, 0.7 * ease(0.62, 0.95, w)); p.hollow = ease(0.86, 1, w); },
   });
   const wide = r * 1.9;
   rings.push({ part: index, u: 1, count: 1, phase: 0, kind: 'bead', width: wide, length: wide, ragged: 0, slot: 0, tone: 4, axis: (_s, d) => { d[0] = n.x; d[1] = n.y; d[2] = n.z; } });
