@@ -6,6 +6,8 @@ import { TAU, absorb, atan2, clamp, cos, ease, floor, hypot, keyOf, lerp, max, m
 import { dim } from './lobata';
 import type { Illumination, Ink } from './optics';
 
+const { abs, acos, sign } = Math;
+
 /**
  * Viruses are smaller than light can show and die under an electron beam. What the eye can follow is what
  * laboratories publish: frozen states solved by electron tomography, coloured part by part and played in order.
@@ -20,26 +22,26 @@ function paint(g: Genome): Paint {
 }
 
 /** Two leaflets of lipid along a line. */
-function bilayer(b: Bench, n: number, at: (f: number) => [number, number], ink: Ink, thick = .02, light = 1) {
+function bilayer(b: Bench, n: number, at: (f: number) => [number, number], ink: Ink, thick = .02, light = 1, much?: (f: number) => number) {
   const x: number[] = [], y: number[] = [];
   for (let i = 0; i <= n; i++) { const [px, py] = at(i / n); x.push(px); y.push(py); }
   for (const s of [-1, 0, 1]) {
     b.threads.start(s ? .75 * light : .12 * light, s ? dim(ink, light) : dim(ink, .35 * light));
     for (let i = 0; i <= n; i++) {
       const j = max(0, i - 1), k = min(n, i + 1), dx = x[k] - x[j], dy = y[k] - y[j], d = hypot(dx, dy) || 1;
-      b.threads.to(x[i] - dy / d * s * thick, y[i] + dx / d * s * thick, 0, s ? thick * .42 : thick * .9);
+      b.threads.to(x[i] - dy / d * s * thick, y[i] + dx / d * s * thick, 0, s ? thick * .42 : thick * .9, much ? much(i / n) : 1);
     }
     b.threads.stop();
   }
 }
 
 /** Host cell below: envelope, wall, crowded cytoplasm. */
-function host(b: Bench, key: number, t: number, level: (x: number) => number, c: Paint, walls: number, bulk = level) {
+function host(b: Bench, key: number, t: number, level: (x: number) => number, c: Paint, walls: number) {
   const at = (i: number, k: number) => unitAt(key, i, 840 + k);
   for (let w = 0; w < walls; w++) bilayer(b, 90, f => { const x = -3.4 + 6.8 * f; return [x, level(x) - w * .17]; }, c.lipid);
   if (walls > 1) { b.threads.start(.2, dim(c.lipid, .5)); for (let i = 0; i <= 90; i++) { const x = -3.4 + 6.8 * i / 90; b.threads.to(x, level(x) - .085 + .006 * sin(i * 3), 0, .012); } b.threads.stop(); }
   // The crowd of protein makes the cytoplasm denser than the water outside.
-  b.skins.add((u, v, out) => { out.x = u * 5; const top = bulk(max(-3.4, min(3.4, out.x))) - walls * .17 + (walls ? .17 : 0); out.y = v > 0 ? top - .03 : top + v * 6; return .5; }, { path: .32, rim: 0, ink: dim(c.cell, .3), rough: .8, grain: 60, sx: 3, seed: key % 40 }, 5, 120);
+  b.skins.add((u, v, out) => { out.x = u * 5; const top = level(max(-3.4, min(3.4, out.x))) - walls * .17 + .17; out.y = v > 0 ? top - .03 : top + v * 6; return .5; }, { path: .32, rim: 0, ink: dim(c.cell, .3), rough: .8, grain: 60, sx: 3, seed: key % 40 }, 5, 120);
   for (let i = 0; i < 150; i++) {
     const x = -3.2 + 6.4 * at(i, 1) + .03 * wave(t * .5, i), y = level(x) - walls * .17 - .08 - 1.5 * at(i, 2) + .03 * wave(t * .6, i + 50), r = .036 + .012 * at(i, 3);
     // Ribosomes: a large and a small part.
@@ -49,12 +51,83 @@ function host(b: Bench, key: number, t: number, level: (x: number) => number, c:
   for (let i = 0; i < 30; i++) { const x = -3 + 6 * at(i, 7) + .05 * wave(t * .2, i); b.grains.put(x, level(x) + .01, 0, .022, .55, c.spike, 0, 1.7, 0); }
 }
 
+/** What sits in the membrane and how far it dips, for a cell that takes something in. */
+interface Pit { x: number; y: number; round: number; level: (x: number) => number; closed: number; filled: number; dip: number }
+
+/**
+ * A cell with a soft skin, and a ball that sinks into it. The membrane is one line without a corner: it runs round the
+ * ball as far as the ball has sunk, turns back in a bend of its own, and is level again. When the neck is so narrow
+ * that the two sides touch, it closes (`closed`) into a membrane that is whole and a bubble round the ball. Returns how far round the ball it runs, in radians from below.
+ */
+function cell(b: Bench, key: number, t: number, c: Paint, { x, y, round: W, level, closed, filled, dip }: Pit): number {
+  const at = (i: number, k: number) => unitAt(key, i, 840 + k), D = .045, sky = level(x), neck = NECK.bend + (.24 - NECK.bend) * clamp((y - NECK.end(W, sky)) / (2 * W));
+  const end = acos((NECK.end(W, sky) + NECK.bend - sky) / (W + NECK.bend)), th = min(end, acos(clamp((y + neck - sky) / (W + neck), -1, 1)));
+  // Where the bend starts, seen from the ball, and the height of its centre.
+  const foot = sin(th) * (W + neck), pivot = sky - neck, inner = neck - D, C = W + D, past = th > PI / 2;
+  const swell = (px: number) => (level(max(-3.4, min(3.4, px))) - sky) * ease((abs(px - x) - W * .6) / W), dent = (d: number) => dip * Math.exp(-((d / .17) ** 2));
+  const flat = (px: number) => sky + swell(px) - dent(px - x) * closed;
+  const wrap = th * W, bend = 2 * th * neck, whole = wrap + bend + (3.4 - foot) / 5;
+  /** The point at `e` along one side (0 to 1), and its slope. */
+  const line = (e: number, side: number): [number, number, number] => {
+    const s = e * whole;
+    let d: number, h: number, slope = 0;
+    if (s < wrap) { slope = s / W; d = sin(slope) * W; h = y - cos(slope) * W; }
+    else if (s < wrap + bend) { slope = th - (s - wrap) / 2 / neck; d = foot - sin(slope) * neck; h = pivot + cos(slope) * neck; }
+    else { d = foot + (s - wrap - bend) * 5; h = sky; }
+    return [x + side * d, h + swell(x + side * d), side * slope];
+  };
+  if (closed < 1) bilayer(b, 260, f => { const s = f * 2 - 1, [px, py] = line(abs(s), s < 0 ? -1 : 1); return [px, py]; }, c.lipid, .02, 1 - closed);
+  if (closed > 0) bilayer(b, 160, f => { const s = f * 2 - 1, px = x + sign(s) * 3.4 * abs(s) ** 1.8; return [px, sky + swell(px) - dent(px - x)]; }, c.lipid, .02, closed);
+
+  // The crowd of protein makes the cytoplasm denser than the water outside. It fills the cell up to the membrane, in slabs that meet edge to edge.
+  const fill = (k: number) => ({ path: .32 * k, rim: 0, ink: dim(c.cell, .3 * k), rough: .8, grain: 60, own: true, even: true, seed: key % 40 });
+  const mark = (out: { x: number; y: number; s: number; t: number }) => { out.s = out.x * .6; out.t = (out.y - sky) * .5; return .5; };
+  const slab = (place: (a: number) => number, low: (d: number) => number, high: (d: number) => number, sectors: number) => b.skins.add((u, v, out) => {
+    const m = max(abs(u), abs(v)), k = m ? hypot(u, v) / m : 0, d = place(u * k);
+    out.x = x + d; out.y = lerp(low(abs(d)), high(abs(d)) + swell(x + d), .5 + .5 * v * k); return mark(out);
+  }, fill(1), 5, sectors);
+  const under = (d: number) => y - sqrt(max(0, C * C - d * d)), over = (d: number) => y + sqrt(max(0, C * C - d * d)), arch = (d: number) => sqrt(max(0, inner * inner - (d - foot) ** 2));
+  const top = (d: number) => (d >= foot ? sky - D : pivot + arch(d)) - dent(d) * closed, deep = () => -6;
+  const hole = filled < 1 && th > .02, X = !hole ? 0 : past ? C : sin(th) * C;
+  for (const s of [-1, 1]) slab(a => s * lerp(X, 5, (.5 + .5 * a) ** 3), deep, top, 96);
+  if (hole) {
+    slab(a => X * sin(a * PI / 2), deep, under, 120);
+    const tip = foot - inner, wide = tip * (1 - closed);
+    if (past) for (const s of [-1, 1]) slab(a => s * lerp(wide, C, .5 + .5 * sin(a * PI / 2)),
+      d => { const e = max(d, tip); return lerp(e < sin(th) * C ? pivot - arch(e) : over(e), over(d), closed); },
+      d => lerp(top(max(d, tip)), sky - D - dent(d) * closed, closed), 96);
+    if (filled > 0) b.skins.add((u, v, out) => { out.x = x + u * C; out.y = y + v * C; return mark(out); }, fill(filled), 5, 96);
+  }
+
+  for (let i = 0; i < 150; i++) {
+    // Ribosomes, a large and a small part. What comes in pushes them aside.
+    const r = .036 + .012 * at(i, 3); let px = -3.2 + 6.4 * at(i, 1) + .03 * wave(t * .5, i), py = level(px) - .24 - 1.5 * at(i, 2) + .03 * wave(t * .6, i + 50);
+    const dx = px - x, dy = py - y, far = hypot(dx, dy) || 1, need = (W + .1) ** 2 - (max(0, y - sky) + .1) ** 2, k = hypot(far, sqrt(max(0, need * (1 - filled)))) / far;
+    px = x + dx * k; py = min(y + dy * k, flat(px) - .1);
+    if (past && py > pivot - .1 && abs(px - x) < foot + .1) px = x + sign(dx) * lerp(foot + .1, abs(px - x), closed);
+    b.nuclei.put(px, py, .3 * (at(i, 4) - .5), r, .5, c.cell, 0, .85, at(i, 5) * 6 + .3 * wave(t * .4, i), .8);
+    b.grains.put(px + cos(i) * r * .8, py + sin(i) * r * .8, .3 * (at(i, 4) - .5), r * .62, .45, c.cell);
+  }
+  // Proteins of the membrane, seated in it and carried along where it bends.
+  for (let i = 0; i < 30; i++) {
+    const px = -3 + 6 * at(i, 7) + .05 * wave(t * .2, i), d = abs(px - x), s = px < x ? -1 : 1, [lx, ly, slope] = d < foot ? line(d / foot * (wrap + bend) / whole, s) : [px, flat(px), 0];
+    if (closed < 1) b.grains.put(lx, ly, 0, .022, .55 * (1 - closed), dim(c.spike, 1 - closed), 0, 1.7, slope);
+    if (closed > 0) b.grains.put(px, flat(px), 0, .022, .55 * closed, dim(c.spike, closed), 0, 1.7, 0);
+  }
+  // Those that shape the pit gather under it.
+  const coat = ease(th * 1.5) * (1 - closed);
+  if (coat > .01) for (let i = 0; i < 18; i++) { const h = ((i + .5) / 18 * 2 - 1) * th, w = W + .05; b.grains.put(x + sin(h) * w, y - cos(h) * w, 0, .02, .5 * coat, dim(c.tail, 1 - closed), 0, 1.5, h); }
+  return th;
+}
+/** The narrowest neck: the bend of the membrane there, and how high above it the ball sits when its two sides touch. */
+const NECK = { bend: .07, end: (W: number, sky: number) => sky - .07 - sqrt((W + .07) ** 2 - .105 ** 2) };
+
 /** Head of a phage: a faceted outline, rows of tiles, and the genome wound inside in layers. */
 function head(b: Bench, x: number, y: number, a: number, r: number, tall: number, full: number, c: Paint, light: number, key: number) {
   const ca = cos(a), sa = sin(a);
   const facet = (e: number) => { const k = PI / 3, q = ((e % k) + k) % k - k / 2; return cos(k / 2) / cos(q); };
   const at = (e: number, m: number): [number, number] => {
-    const q = facet(e) * m * r, u = cos(e) * q, v = sin(e) * q, w = u + Math.sign(u) * r * (tall - 1) * min(1, Math.abs(u) / (r * .5));
+    const q = facet(e) * m * r, u = cos(e) * q, v = sin(e) * q, w = u + sign(u) * r * (tall - 1) * min(1, abs(u) / (r * .5));
     return [x + ca * w - sa * v, y + sa * w + ca * v];
   };
   b.skins.add((u, v, out) => { const [px, py] = at(atan2(v, u), hypot(u, v)); out.x = px; out.y = py; return .2; }, { path: .5 * light, rim: .9 * light, edge: .09, ink: dim(c.shell, 2.2 * light), rimInk: dim(c.shell, .9 * light), rough: .25, grain: 22, sx: r, seed: key % 50 }, 9, 72);
@@ -92,12 +165,12 @@ function drawPhage(b: Bench, g: Genome, x: number, ground: number, f: number, t:
     const [px, py, q] = axis((i + .5) / rows * length), w = wide * (1 + .5 * (kind === 'spring' ? fire : 0));
     b.grains.put(px, py, .05, w, .6 * light, dim(c.tail, light), .15, min(.9, .48 * length / rows / w * 1.5), q + PI / 2);
     if (kind === 'spring') for (const s of [-1, 1]) b.grains.put(px - sin(q) * w * s * .8, py + cos(q) * w * s * .8, .05, w * .36, .5 * light, dim(c.tail, 1.2 * light));
-  } else for (let i = 0; i < 4; i++) { const [px, py, q] = axis(i * .045); b.grains.put(px, py, .05, .085 - .014 * Math.abs(i - 2.4), .5 * light, dim(c.tail, light), .2, .32, q + PI / 2); }
+  } else for (let i = 0; i < 4; i++) { const [px, py, q] = axis(i * .045); b.grains.put(px, py, .05, .085 - .014 * abs(i - 2.4), .5 * light, dim(c.tail, light), .2, .32, q + PI / 2); }
   // Collar, whiskers and base plate.
   { const [px, py, q] = axis(length); b.grains.put(px, py, .06, wide * 1.7, .7 * light, dim(c.spike, light), 0, .28, q + PI / 2); }
   { const [px, py, q] = axis(0); b.grains.put(px, py, .06, wide * (2 + .5 * fire), .8 * light, dim(c.spike, light), .1, .34, q + PI / 2); }
   for (let i = 0; i < n; i++) {
-    const side = (i + .5) / n * 2 - 1, step = Math.sign(side) * (.3 + .7 * Math.abs(side)), reach = (.3 + .16 * p.skirt) * (kind === 'plug' ? .6 : 1);
+    const side = (i + .5) / n * 2 - 1, step = sign(side) * (.3 + .7 * abs(side)), reach = (.3 + .16 * p.skirt) * (kind === 'plug' ? .6 : 1);
     // In the water the fibres are folded up along the tail and flail; on the wall each foot takes its own steps.
     const probe = .5 + .5 * sin(t * (2.2 + at(8)) + i * 2.4), lift = walk * .16 * max(0, sin(t * 2.6 + i * 2.1));
     const fx = bx + step * reach + walk * .07 * sin(t * 2.6 + i * 2.1), fy = ground + .02 + lift;
@@ -149,7 +222,7 @@ export function phagi(g: Genome): Life {
 function lattice(n: number) {
   const phi = (1 + sqrt(5)) / 2, v: number[][] = [];
   for (const s of [-1, 1]) for (const q of [-phi, phi]) v.push([0, s, q], [s, q, 0], [q, 0, s]);
-  const near = (a: number[], b: number[]) => Math.abs(hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) - 2) < .01;
+  const near = (a: number[], b: number[]) => abs(hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) - 2) < .01;
   const seen = new Map<string, { x: number; y: number; z: number; five: boolean }>();
   for (let i = 0; i < 12; i++) for (let j = 0; j < i; j++) for (let k = 0; k < j; k++) {
     if (!near(v[i], v[j]) || !near(v[j], v[k]) || !near(v[i], v[k])) continue;
@@ -177,7 +250,7 @@ export function capsida(g: Genome): Life {
     const breath = 1 + .025 * sin(t * 1.3);
     if (core > 0) {
       b.nuclei.put(x, y, 0, r * .74, .5 * core * light, dim(c.dna, .35 * core * light), 0, 1, a, 1);
-      for (let k = 0; k < 3; k++) { b.threads.start(.35 * core * light, dim(c.dna, .8 * core * light)); for (let i = 0; i <= 44; i++) { const f = i / 44, h = f * TAU * 2.6 + t * .12, w = r * .6 * sin(f * TAU * (1.5 + k * .37) + k * 2 + t * .1); b.threads.to(x + cos(h + k * 2.1) * w, y + sin(h + k * 2.1) * w, 0, .0065); } b.threads.stop(); }
+      for (let k = 0; k < 3; k++) { b.threads.start(.35 * core * light, dim(c.dna, .8 * core * light)); for (let i = 0; i <= 140; i++) { const f = i / 140, h = f * TAU * 2.6 + t * .12, w = r * .6 * sin(f * TAU * (1.5 + k * .37) + k * 2 + t * .1); b.threads.to(x + cos(h + k * 2.1) * w, y + sin(h + k * 2.1) * w, 0, .0065); } b.threads.stop(); }
     }
     tiles.forEach((v, i) => {
       const away = apart(i); turn(v, a, e);
@@ -194,12 +267,13 @@ export function capsida(g: Genome): Life {
       }
     });
   }
-  /** Envelope with club-shaped spikes that swing on their hips. */
-  function coat(b: Bench, x: number, y: number, r: number, a: number, light: number) {
-    bilayer(b, 72, f => { const h = TAU * f, w = r * (1 + .025 * sin(3 * h + t * .7) + .015 * sin(5 * h - t)); return [x + cos(h) * w, y + sin(h) * w]; }, c.lipid, .018, light);
+  /** Envelope with club-shaped spikes that swing on their hips. Up to the angle `lost` from below it is one with the membrane of the cell, and no spike reaches under the `ground`. */
+  function coat(b: Bench, x: number, y: number, r: number, a: number, light: number, lost = 0, ground = -9) {
+    const bare = (dx: number, dy: number) => lost ? ease((acos(-dy / (hypot(dx, dy) || 1)) - lost) / .3) : 1;
+    bilayer(b, 120, f => { const h = TAU * f, w = r * (1 + .025 * sin(3 * h + t * .7) + .015 * sin(5 * h - t)); return [x + cos(h) * w, y + sin(h) * w]; }, c.lipid, .018, light, f => bare(cos(TAU * f), sin(TAU * f)));
     for (let i = 0; i < spikes; i++) {
       const z = 1 - 2 * (i + .5) / spikes, k = sqrt(1 - z * z), h = i * 2.39996; turn({ x: k * cos(h), y: k * sin(h), z }, a, .4);
-      const l = light * (.55 + .45 * q.z), hip = .25 * wave(t * .9, i), len = .13 + .08 * p.reach, dx = q.x - q.y * hip, dy = q.y + q.x * hip, sx = x + q.x * r * 1.03, sy = y + q.y * r * 1.03;
+      const len = .13 + .08 * p.reach, l = light * (.55 + .45 * q.z) * bare(q.x, q.y) * ease((y + q.y * (r * 1.03 + len) - ground + .05) / .06), hip = .25 * wave(t * .9, i), dx = q.x - q.y * hip, dy = q.y + q.x * hip, sx = x + q.x * r * 1.03, sy = y + q.y * r * 1.03;
       b.threads.start(.5 * l, dim(c.spike, .8 * l)); b.threads.to(sx, sy, q.z * .3, .011); b.threads.to(sx + dx * len, sy + dy * len, q.z * .3, .011); b.threads.stop();
       for (let j = 0; j < 3; j++) { const m = TAU * j / 3 + i + a; b.grains.put(sx + dx * len + cos(m) * .022, sy + dy * len + sin(m) * .022, q.z * .3, buds ? .03 : .024, .5 * l, dim(c.spike, .9 * l)); }
     }
@@ -219,38 +293,22 @@ export function capsida(g: Genome): Life {
         for (let i = 0; i < 4; i++) { const x = (i % 2 ? 1 : -1) * (1.4 + .5 * at(i, 5)), y = (i < 2 ? 1 : -1) * (.5 + .5 * at(i, 6)) + .06 * wave(t * .3, i), s = clamp(.35 + .7 * sin(t * .13 + i * 1.7)); shell(b, x, y, R * .8, a * .8 + i, i, .42, j => 1 - ease((s * 1.35 - at(j + i * 50, 3) * .85) / .5), s); }
         return;
       }
-      const reach = R + (kind === 'crown' ? .16 : stalk * .8), base = -.1;
+      const reach = R + (kind === 'crown' ? .16 : stalk), base = -.1;
       // One way in, the other way out: the same wrapping played in the opposite order.
-      const g0 = kind === 'crown' ? 1 - f : f, touch = ease((g0 - .06) / .2), sink = ease((g0 - .3) / .3), cut = ease((g0 - .6) / .05), deep = ease((g0 - .64) / .3), light = ease(g0 / .05) * (1 - ease((g0 - .95) / .05));
-      const y = lerp(lerp(1.5, base + reach, touch), base - (kind === 'crown' ? R : reach) * 1.12, sink) - deep * .42, x = (1 - touch) * .7 * (at(1) - .5) + .02 * sin(t);
-      const wrap = kind === 'crown' ? R * 1.0 : reach * .98;
+      const g0 = kind === 'crown' ? 1 - f : f, touch = ease((g0 - .06) / .2), sink = ease((g0 - .3) / .3), cut = ease((g0 - .6) / .05), deep = ease((g0 - .65) / .3), light = ease(g0 / .05) * (1 - ease((g0 - .95) / .05));
+      const wrap = kind === 'crown' ? R : reach + .02, x = (1 - touch) * .7 * (at(1) - .5) + .02 * sin(t);
       const level = (px: number) => base - .02 * px * px + .01 * sin(px * 4 + t * .7);
-      // The membrane leaves its level, runs round the shell, and closes above it.
-      const angle = sink * 2.75, m = 120;
-      const open = cut < .02 && sink > .01, dip = 1 - cut;
-      bilayer(b, m, fr => {
-        const s = fr * 2 - 1, core = .62;
-        if (!open || Math.abs(s) > core) {
-          const px = open ? Math.sign(s) * lerp(max(.05, sin(angle) * wrap * 1.03), 3.4, (Math.abs(s) - core) / (1 - core)) : s * 3.4;
-          const foot = open ? y - cos(angle) * wrap : 0, k = open ? Math.exp(-(((Math.abs(px) - sin(angle) * wrap) / .16) ** 2)) : 0;
-          return [px, lerp(level(px), foot, k) - (cut > 0 ? .14 * (1 - deep) * Math.exp(-((px / .3) ** 2)) * dip : 0)];
-        }
-        const h = s / core * angle; return [x + sin(h) * wrap, y - cos(h) * wrap];
-      }, c.lipid);
-      const vesicle = kind === 'guest' ? cut * (1 - ease((g0 - .86) / .08)) : 0;
-      if (vesicle > .02) bilayer(b, 70, k => { const h = TAU * k, w = wrap * (1 + .03 * sin(3 * h + t)); return [x + cos(h) * w, y + sin(h) * w]; }, c.lipid, .02, vesicle);
+      const y = lerp(lerp(1.5, base + reach, touch), NECK.end(wrap, level(x)), sink) - deep * .42;
+      const gone = ease((g0 - .86) / .08), vesicle = kind === 'guest' ? cut * (1 - gone) : 0;
+      if (vesicle > .02) bilayer(b, 120, k => { const h = TAU * k, w = wrap * (1 + .03 * cut * sin(3 * h + t)); return [x + cos(h) * w, y + sin(h) * w]; }, c.lipid, .02, vesicle);
       const inside = ease((g0 - .84) / .12);
+      const held = cell(b, key, t, c, { x, y, round: wrap, level, closed: cut, filled: kind === 'guest' ? gone : cut, dip: .05 * (1 - deep) });
       if (kind === 'guest') shell(b, x, y, R, a * (1 - sink), e, light, i => inside * (.25 + .5 * at(i, 4)), 1 - inside * .4);
-      else { const worn = light * (1 - ease(sink * 1.7)); if (worn > .01) coat(b, x, y, R, a, worn); b.nuclei.put(x, y, 0, R * .66, .5 * light, dim(c.dna, .4 * light), 0, .94, a, 1); for (let i = 0; i < 26; i++) { const h = i * 2.4 + a * .5, w = R * .62 * sqrt((i + .5) / 26); b.grains.put(x + cos(h) * w, y + sin(h) * w, 0, .035, .5 * light, dim(c.dna, .8 * light), .3); } }
-      // Coated pit proteins gather under the dent.
-      if (sink > .05 && cut < .9) for (let i = 0; i < 18; i++) { const h = ((i + .5) / 18 * 2 - 1) * angle, w = wrap + .06; b.grains.put(x + sin(h) * w, y - cos(h) * w, 0, .02, .5 * ease(sink * 5) * (1 - cut), dim(c.tail, 1 - cut), 0, 1.5, h); }
-      host(b, key, t, px => min(level(px) - .16, abs(px - x) < wrap + .1 ? y - sqrt(max(0, (wrap + .1) ** 2 - (px - x) ** 2)) : 9), c, 0, px => level(px) - .05);
+      else { const worn = light * (1 - cut); if (worn > .01) coat(b, x, y, R, a, worn, held, level(x)); b.nuclei.put(x, y, 0, R * .66, .5 * light, dim(c.dna, .4 * light), 0, .94, a, 1); for (let i = 0; i < 26; i++) { const h = i * 2.4 + a * .5, w = R * .62 * sqrt((i + .5) / 26); b.grains.put(x + cos(h) * w, y + sin(h) * w, 0, .035, .5 * light, dim(c.dna, .8 * light), .3); } }
       for (let i = 0; i < 2; i++) { const px = (i ? 1 : -1) * (1.25 + .3 * at(i, 7)) + .05 * wave(t * .3, i), py = .75 + .35 * at(i, 8) + .06 * wave(t * .4, i + 3); if (kind === 'guest') shell(b, px, py, R * .92, a + i * 2, i + .5, .5, () => 0, 1); else { coat(b, px, py, R * .92, a + i, .5); b.nuclei.put(px, py, 0, R * .6, .25, dim(c.dna, .25), 0, .94, a, 1); } }
     },
   };
 }
-const { abs } = Math;
-
 /** After the lemon-shaped viruses of hot springs, whose tails grow in the water, far from any cell. */
 export function fusiformia(g: Genome): Life {
   const p = g.plan, kind = spindleKind(g), key = keyOf(g), at = (i: number, k = 0) => unitAt(key, i, 890 + k), c = paint(g), { ribs, beads } = spindleRelief(p), { paired, strands } = spindleTails(p);

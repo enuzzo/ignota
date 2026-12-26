@@ -289,6 +289,8 @@ export interface Matter {
   seed?: number;
   /** The shape says itself where in the body the texture is read (s and t): for outlines far from a disc, where it would be combed. */
   own?: boolean;
+  /** A slice of even thickness: it does not thin out towards the rim of the disc, so two of them side by side are one. */
+  even?: boolean;
 }
 /** Writes the place of the point (u, v) of the unit disc and returns the half thickness of the body there. */
 export type Shape = (u: number, v: number, out: { x: number; y: number; s: number; t: number }) => number;
@@ -353,7 +355,7 @@ export class Skins {
     const write = (u: number, v: number) => {
       const i = this.n++, h = shape(u, v, o), i3 = i * 3, i4 = i * 4;
       p[i3] = o.x; p[i3 + 1] = o.y; p[i3 + 2] = m.edge ?? .05;
-      k[i4] = u; k[i4 + 1] = v; k[i4 + 2] = h; k[i4 + 3] = m.roll ?? 0;
+      k[i4] = m.even ? 0 : u; k[i4 + 1] = m.even ? 0 : v; k[i4 + 2] = h; k[i4 + 3] = m.roll ?? 0;
       c[i4] = ink[0]; c[i4 + 1] = ink[1]; c[i4 + 2] = ink[2]; c[i4 + 3] = m.path;
       e[i4] = rimInk[0]; e[i4 + 1] = rimInk[1]; e[i4 + 2] = rimInk[2]; e[i4 + 3] = m.rim;
       s[i4] = (m.own ? o.s : u * (m.sx ?? .8)) * grain - (m.flowX ?? 0); s[i4 + 1] = (m.own ? o.t : v * (m.sy ?? m.sx ?? .8)) * grain - (m.flowY ?? 0); s[i4 + 2] = m.seed ?? 0; s[i4 + 3] = m.rough ?? .5;
