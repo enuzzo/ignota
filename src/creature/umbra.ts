@@ -35,9 +35,9 @@ const MANTLE = 72, WEB = 34, ROWS = MANTLE + WEB;
 const STEPS = 40, ROUND = 12;
 const DISC = 7;
 /** Place between two arms, 0 to 1, of a column of the web: the columns gather at the arms, where the hem turns. */
-const between = (phi: number, t: number) => phi - 0.38 * smooth(0, 0.3, t) * Math.sin(TAU * phi) / TAU;
-/** How far the hem of the web hangs back between two arms: it leaves each arm along it, in a hollow curve, never square to it. */
-const hollow = (phi: number) => Math.max(0, 4 * phi * (1 - phi)) ** 0.68;
+const between = (phi: number, t: number) => phi - 0.24 * smooth(0, 0.3, t) * Math.sin(TAU * phi) / TAU;
+/** How far the hem of the web hangs back between two arms: a sheet drawn tight bends evenly from arm to arm, with no straight stretch in the middle. */
+const hollow = (phi: number) => 1.45 * Math.max(0, 4 * phi * (1 - phi)) ** 0.94;
 /** Height of the eyes on the head (share of the mantle rows) and their angle above the side. */
 const EYE = 0.885, ORBIT = 0.68;
 
