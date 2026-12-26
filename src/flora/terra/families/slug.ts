@@ -61,7 +61,8 @@ export const slug: Builder = (s) => {
       if (spots === 'bands') ink.colour.lerp(mark, 0.8 * ease(0.25, 0.1, Math.abs(a - 0.8)) + 0.8 * ease(0.12, 0.04, Math.abs(a - 1.25)));
       ink.colour.lerp(foot, hem).lerp(mark, 0.6 * hem * (1 - groove)).lerp(mantle, 0.35 * hem);
       // The pedal wave: it runs forward along the hem while the slug goes.
-      ink.swell = R * 0.05 * ease(1.2, 1.62, a); ink.along = v * waves * TAU; ink.pace = 1.5;
+      // The wave dies away before the ends: there the ring is small, and it opened the tip of the tail.
+      ink.swell = R * 0.05 * ease(1.2, 1.62, a) * ease(0, 0.05, v) * ease(1, 0.95, v); ink.along = v * waves * TAU; ink.pace = 1.5;
       ink.thick = lerp(R * 0.4, 0.02, hem);
     });
     const hide = woven(w);
