@@ -222,6 +222,10 @@ export function* meshTissue(body: Body, rigged = false): Slices<BufferGeometry> 
           s.px = pos[k]; s.py = pos[k + 1]; s.pz = pos[k + 2];
           if (p.site) { p.site(u, around, s); s.part = pi; if (!p.ownG) s.g = body.place(s.px, s.py, s.pz); }
           if (l > 1e-14) { s.nx = nx / l; s.ny = ny / l; s.nz = nz / l; }
+          if (p.face) {
+            p.face(u, around, tie); const q = tie[3];
+            if (q > 0) { const fx = s.nx * (1 - q) + tie[0] * q, fy = s.ny * (1 - q) + tie[1] * q, fz = s.nz * (1 - q) + tie[2] * q, f = hyp(fx, fy, fz) || 1; s.nx = fx / f; s.ny = fy / f; s.nz = fz / f; }
+          }
         }
         Object.assign(paint, blank);
         p.paint?.(u, around, s, paint);

@@ -120,6 +120,8 @@ export interface Part {
   tag?: [organ: string, row: number, side: number];
   /** Of an animal with cirri (way 2): the root of the cirrus (3), how far along it (1), its line times its length (3), its row, how free the root is, the side it curls to (3). */
   furl?(u: number, around: number, out: number[]): void;
+  /** Where the skin is shared with a neighbour: which way the common surface looks (3), and how much of that to take (0..1), or the seam would show as a crease in the light. */
+  face?(u: number, around: number, out: number[]): void;
   /** Anatomical pigment and tissue at a point (anatomy.ts `Paint`), read by tissue plans only. */
   paint?(u: number, around: number, at: SurfaceSample, out: Paint): void;
 }
