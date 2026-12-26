@@ -83,6 +83,27 @@ function facing(w: Weave, net: number): number {
   return side;
 }
 
+/** Moves one line of a foot by `m` where it stands, and less and less above. */
+function settle(d: Float32Array, start: number, W: number, i: number, last: number, stand: number[], reach: number) {
+  for (let j = 0; j < last; j++) {
+    const c = (start + j * W + i) * STRIDE;
+    q.fromArray(d, c).addScaledVector(m, (1 - Math.min(1, stand[j] / reach)) ** 3).toArray(d, c);
+  }
+}
+
+const hit = { u: 0, v: 0 };
+/** How far `x` is over the triangle a b c (offsets in the weave), along `way`; Infinity if the line misses it. `hit` gets the place in it. */
+function above(d: Float32Array, a: number, b: number, c: number, x: Vector3, way: Vector3): number {
+  const e1x = d[b] - d[a], e1y = d[b + 1] - d[a + 1], e1z = d[b + 2] - d[a + 2], e2x = d[c] - d[a], e2y = d[c + 1] - d[a + 1], e2z = d[c + 2] - d[a + 2];
+  const px = way.y * e2z - way.z * e2y, py = way.z * e2x - way.x * e2z, pz = way.x * e2y - way.y * e2x, det = e1x * px + e1y * py + e1z * pz;
+  if (Math.abs(det) < 1e-16) return Infinity;
+  const tx = x.x - d[a], ty = x.y - d[a + 1], tz = x.z - d[a + 2], u = (tx * px + ty * py + tz * pz) / det;
+  if (u < -1e-3 || u > 1.001) return Infinity;
+  const qx = ty * e1z - tz * e1y, qy = tz * e1x - tx * e1z, qz = tx * e1y - ty * e1x, v = (way.x * qx + way.y * qy + way.z * qz) / det;
+  hit.u = u; hit.v = v;
+  return v < -1e-3 || u + v > 1.001 ? Infinity : -(e2x * qx + e2y * qy + e2z * qz) / det;
+}
+
 /** Everything woven since vertex `first` as a body, or the surface drawn last. */
 export const woven = (w: Weave, first = w.nets.at(-3)!): Body => [first, w.count];
 
@@ -177,7 +198,10 @@ export function born(w: Weave, body: Body, o: Foot = {}) {
       if (high >= 0) {
         // A leaf has no heart: a hair that leaves its margin sideways and a little under it still starts at the margin.
         const come = far[j] + (far[j + 1] - far[j]) * (low / (low - high));
-        if (shut || come < own * 3) from = come;
+        // Out of the open end of a stalk it leaves without passing its skin: what grows there starts where it was drawn, in the end itself.
+        q.copy(lines[j].at).lerp(lines[j + 1].at, low / (low - high));
+        const skirt = (step * 1.3 + own * 0.5) ** 2, beside = skin.some((at) => (d[at] - q.x) ** 2 + (d[at + 1] - q.y) ** 2 + (d[at + 2] - q.z) ** 2 < skirt);
+        if (beside && (shut || come < own * 3)) from = come;
         gap = 0; break;
       }
       low = high;
@@ -239,6 +263,47 @@ export function born(w: Weave, body: Body, o: Foot = {}) {
       for (let i = 0; i < W; i++) { const c = (start + j * W + i) * STRIDE; p.fromArray(d, c).addScaledVector(slid, -k).toArray(d, c); }
     }
   }
+  // The sheet above is a guess between vertices, and where the net of the body is wide a foot laid on it hovers over a ridge:
+  // the first ring is let down to the very facets, and the rows over it follow.
+  // In the other pose it stands on the same places of the same facets: on others it would lift between the two.
+  const n = near * STRIDE, under = Array.from({ length: W }, () => [n, n, n, 0, 0]);
+  if (!o.ring) {
+    const before = w.twin?.feet.get(start), places = new Float64Array(W * 5);
+    w.feet.set(start, places);
+    const B = bodyColumns + 1, close = (step * 2.5) ** 2, deep = (shut ? 0.1 : 0.03) * Math.min(wide, step);
+    for (let i = 0; i < W; i++) {
+      p.fromArray(d, (start + i) * STRIDE);
+      const l = lies[i];
+      let high = Infinity;
+      if (before) {
+        const [f0, f1, f2, fu, fv] = under[i] = Array.from(before.subarray(i * 5, i * 5 + 5));
+        a.fromArray(d, f0).multiplyScalar(1 - fu - fv).addScaledVector(q.fromArray(d, f1), fu).addScaledVector(q.fromArray(d, f2), fv);
+        if (a.distanceTo(p) < (wide + step) * 1.5) { m.copy(a).sub(p).addScaledVector(l, -deep); settle(d, start, W, i, last, stand, reach); places.set(under[i], i * 5); continue; }
+      }
+      for (const at of skin) {
+        const k = at / STRIDE - bodyStart;
+        if (k % B === bodyColumns || k >= bodyRows * B || (d[at] - p.x) ** 2 + (d[at + 1] - p.y) ** 2 + (d[at + 2] - p.z) ** 2 > close) continue;
+        for (let half = 0; half < 2; half++) {
+          const from = half ? at + (B + 1) * STRIDE : at, h = above(d, from, at + STRIDE, at + B * STRIDE, p, l);
+          if (Math.abs(h) < Math.abs(high)) { high = h; under[i] = [from, at + STRIDE, at + B * STRIDE, hit.u, hit.v]; }
+        }
+      }
+      if (high === Infinity) {
+        // Past the margin of a leaf there is nothing under it: it is called back to the margin.
+        let far2 = (wide + step) ** 2;
+        for (const at of skin) {
+          const k = at / STRIDE - bodyStart;
+          for (const to of [k % B < bodyColumns ? at + STRIDE : at, k < bodyRows * B ? at + B * STRIDE : at]) {
+            a.fromArray(d, at); b.fromArray(d, to).sub(a);
+            const t = Math.min(1, Math.max(0, q.copy(p).sub(a).dot(b) / Math.max(b.lengthSq(), 1e-16))), gone = a.addScaledVector(b, t).distanceToSquared(p);
+            if (gone < far2) { far2 = gone; m.copy(a); under[i] = [at, to, to, t, 0]; }
+          }
+        }
+        if (far2 < (wide + step) ** 2) { m.sub(p); settle(d, start, W, i, last, stand, reach); }
+      } else if ((high > -deep || !shut) && Math.abs(high) < wide + step) { m.copy(l).multiplyScalar(-high - deep); settle(d, start, W, i, last, stand, reach); }
+      places.set(under[i], i * 5);
+    }
+  }
   // Normals of the new shape, and on the skin the skin's own.
   for (let j = 0; j < last; j++) {
     const k = Math.max(0, 1 - stand[j] / reach) ** 2;
@@ -256,15 +321,15 @@ export function born(w: Weave, body: Body, o: Foot = {}) {
     }
   }
   known.get(w)?.delete(start);
-  // Colour and movement come up from the body. Glass and water keep their own.
-  const n = near * STRIDE, long = reach * (o.blush ?? 2.4), stain = o.stain ?? 0.92;
+  // Colour and movement come up from the body, from the very place each side of the foot stands on. Glass and water keep their own.
+  const long = reach * (o.blush ?? 2.4), stain = o.stain ?? 0.92;
   for (let j = 0; j <= rows; j++) {
     const s = j <= last ? stand[j] : far[j] - from;
     if (s >= long) break;
     const c1 = stain * (1 - s / long) ** 1.6, c2 = Math.max(0, 1 - s / reach) ** 2;
     for (let i = 0; i < W; i++) {
-      const c = (start + j * W + i) * STRIDE, to = (at: number, k: number) => { d[c + at] += (d[n + at] - d[c + at]) * k; };
-      if (d[c + 21] < 8 && d[n + 21] < 8) { for (let e = 16; e < 19; e++) to(e, c1); for (let e = 20; e < 24; e++) to(e, c1); }
+      const c = (start + j * W + i) * STRIDE, [f0, f1, f2, fu, fv] = under[i], to = (at: number, k: number) => { d[c + at] += (d[f0 + at] * (1 - fu - fv) + d[f1 + at] * fu + d[f2 + at] * fv - d[c + at]) * k; };
+      if (d[c + 21] < 8 && d[f0 + 21] < 8 && d[f1 + 21] < 8 && d[f2 + 21] < 8) { for (let e = 16; e < 19; e++) to(e, c1); for (let e = 20; e < 24; e++) to(e, c1); }
       d[c + 15] *= 1 - c2;
       to(24, c2); to(25, c2); for (let e = 27; e < 32; e++) to(e, c2);
     }

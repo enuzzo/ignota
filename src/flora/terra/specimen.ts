@@ -97,6 +97,7 @@ export function* raiseSpecimen(genome: Genome, family: LandFamily, builder: Buil
   }
   layGround(options, unitAt(seed.key, 0, 200) * 20);
   const rest = new Weave(), closed = new Weave();
+  closed.twin = rest;
   for (const [w, pose] of [[rest, 0], [closed, 1]] as const) {
     const work = species.draw(w, pose);
     if (work) yield* watch.over(work);
