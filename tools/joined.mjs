@@ -171,6 +171,14 @@ function weaver(creature, mesh, { living, boneRows }) {
   for (const { start, columns, rows } of nets) own.fill(1, start, start + (columns + 1) * (rows + 1));
   // Down and dew are sown on the skin itself (Weave.dress), after the last net.
   const index = g.index.array.slice(0, g.userData.woven).filter((_v, i, all) => { const t = i - (i % 3); return all[t] < end && own[all[t]]; });
+  // A net says nothing about which way round it is woven, and most tubes come out with their faces inwards: turned, so that a point
+  // behind the skin is in the flesh, as in the sea. Without it a hair beside a limb was taken for one inside it.
+  const netOf = new Int32Array(own.length), volume = new Float64Array(nets.length); nets.forEach(({ start, columns, rows }, k) => netOf.fill(k, start, start + (columns + 1) * (rows + 1)));
+  for (let i = 0; i < index.length; i += 3) {
+    const k = netOf[index[i]], from = nets[k].start * stride, [a, b, c] = [0, 1, 2].map((j) => [0, 1, 2].map((x) => data[index[i + j] * stride + x] - data[from + x]));
+    volume[k] += a[0] * (b[1] * c[2] - b[2] * c[1]) + a[1] * (b[2] * c[0] - b[0] * c[2]) + a[2] * (b[0] * c[1] - b[1] * c[0]);
+  }
+  for (let i = 0; i < index.length; i += 3) { const k = netOf[index[i]]; if (nets[k].wrap && volume[k] < 0) [index[i + 1], index[i + 2]] = [index[i + 2], index[i + 1]]; }
   const animal = mesh.userData.tread === 1, wind = living.wind.value, reach = living.reach.value, from = clock.now;
   let last = 0; const tap = [0, 1, 2].map((k) => data[(nets[0]?.start ?? 0) * stride + k]), step = (a, b, x) => { const t = Math.min(Math.max((x - a) / (b - a), 0), 1); return t * t * (3 - 2 * t); };
   return {
@@ -228,10 +236,11 @@ function look(creature, genome, plan, move, { Behaviour, Vector3, terra }) {
   for (let i = 0; i < N; i++) if (drawn[i]) { const r = find(i); let s = shells.get(r); if (!s) shells.set(r, (s = { id: shells.size, part: 0, rings: [], area: 0, vertices: [] })); shellOf[i] = s.id; if (!known) s.vertices.push(i); }
   const all = [...shells.values()];
   for (const r of rings) { const s = all[shellOf[r.from]]; s.part = r.part; s.rings.push(r); }
+  const open = land && new Uint8Array(all.length); if (land) for (const { start, wrap } of land.nets) if (!wrap && shellOf[start + 1] >= 0) open[shellOf[start + 1]] = 1;
   const P = (a, i, out) => { out[0] = a[i * 3]; out[1] = a[i * 3 + 1]; out[2] = a[i * 3 + 2]; };
   for (let i = 0; i < index.length; i += 3) if (shellOf[index[i]] >= 0) all[shellOf[index[i]]].area += area(rest, index[i], index[i + 1], index[i + 2]);
 
-  const joints = new Joints(index, shellOf, size, LIFT / px), tests = { shells: all.length, organs: 0 };
+  const joints = new Joints(index, shellOf, size, LIFT / px), tests = { shells: all.length, organs: 0 }; joints.flat = open; joints.all = all;
   const loose = new Map(), thin = new Map();
   const kinds = plan ? (plan.tissue ? 'tissue' : plan.family === 'pisces' ? 'fish' : plan.family === 'curler' ? 'curler' : 'body') : undefined;
   const report = (key, part, share, gap, of, when, n = 1, ring) => {
@@ -286,6 +295,11 @@ function look(creature, genome, plan, move, { Behaviour, Vector3, terra }) {
         const box = joints.box(s.id);
         for (const o of all) if (top(o.id) === top(main) && joints.near(box, o.id) && ends(o).some((r) => joints.seated(now, r, o.id, s.id))) { tie(s.id, o.id); again = true; break; }
       }
+    }
+    // What is loose may hold together too: a drop on its hair is one piece with it, and out of place only where the hair is.
+    if (land) for (const s of all) if (!s.skip && top(s.id) !== top(main)) {
+      const box = joints.box(s.id);
+      for (const o of all) if (!o.skip && top(o.id) !== top(main) && top(o.id) !== top(s.id) && joints.near(box, o.id) && ends(o).some((r) => joints.seated(now, r, o.id, s.id))) tie(s.id, o.id);
     }
     main = top(main);
     // Where a picture holds more than one animal, the next largest pieces are the others.
@@ -438,8 +452,8 @@ class Joints {
         if (stands) R = Math.min(R, hit.d + 1e-6 * this.size);
         const old = found.get(s);
         // On an edge two faces are equally near: the one that looks at the point most squarely knows its side.
-        if (!old) found.set(s, { d: hit.d, side: hit.side, square: Math.abs(hit.side) });
-        else if (hit.d < old.d - 1e-7 * this.size || (hit.d < old.d + 1e-7 * this.size && Math.abs(hit.side) > old.square)) { old.d = Math.min(hit.d, old.d); old.side = hit.side; old.square = Math.abs(hit.side); }
+        if (!old) found.set(s, { d: hit.d, side: hit.side, square: Math.abs(hit.side), face: hit.face });
+        else if (hit.d < old.d - 1e-7 * this.size || (hit.d < old.d + 1e-7 * this.size && Math.abs(hit.side) > old.square)) { old.d = Math.min(hit.d, old.d); old.side = hit.side; old.square = Math.abs(hit.side); old.face = hit.face; }
       }
     }
     return found;
@@ -488,12 +502,24 @@ class Joints {
       const deep = had && i !== points[0] ? [] : this.within(x, y, z, own, only); for (const s of deep) on.add(s);
       if (had || deep.length) held++;
       // The mouth of an open tube holds what stands in it: its wall is near, and the point is behind it.
-      else if (!r.sliver && w > 0 && [...this.around(x, y, z, w, own, only)].filter(([, o]) => o.side < -0.3).map(([s]) => on.add(s)).length) held++;
+      else if (!r.sliver && w > 0 && [...this.around(x, y, z, w, own, only)].filter(([s, o]) => o.side < -0.3 && !this.flat?.[s]).map(([s]) => on.add(s)).length) held++;
+      // A leaf has no inside: what goes through it is held by it, a foot on one side of it and the rest on the other.
+      else if (this.flat && w > 0 && this.through(p, x, y, z, Math.max(w, 2 * this.lift), own, only).map((s) => on.add(s)).length) held++;
       else if (!r.sliver) { if (++lifted * 2 > points.length || !this.around(x, y, z, Math.max(tol, this.lift), own, only).size) return null; }
       else { const close = this.around(x, y, z, Math.max(tol, this.lift), own, only); if (close.size) { held++; for (const s of close.keys()) on.add(s); } }
     }
     // A hair is one long triangle: its root is one side of it, or one corner.
     return r.sliver && !held ? null : { on, wide: w };
+  }
+
+  /** The leaves within `R` of a point that part it from the middle of its own shell. */
+  through(p, x, y, z, R, own, only) {
+    const { rings } = this.all[own], middle = rings[rings.length >> 1].from * 3, out = [];
+    // The face it is nearest to, and on which side of its plane the two lie.
+    for (const [s, { side, face: [hx, hy, hz, nx, ny, nz] }] of this.around(x, y, z, R, own, only)) {
+      if (this.flat[s] && Math.abs(side) > 0.3 && side * ((p[middle] - hx) * nx + (p[middle + 1] - hy) * ny + (p[middle + 2] - hz) * nz) < 0) out.push(s);
+    }
+    return out;
   }
 
   /** Does one side of a shell, a line from end to end, lie on or in other shells for half its length or more? Which side, and in which shells. */
@@ -525,12 +551,13 @@ class Joints {
   /** Signed distance to the nearest skin of the shells that `stands` marks. */
   depth(x, y, z, from, stands) {
     for (let R = Math.max(from, this.h * 0.5); ; R *= 2.5) {
-      let best = Infinity, vague = false;
-      for (const { d, side } of this.around(x, y, z, R, -1, -1, stands).values()) if (d < Math.abs(best)) { best = side < 0 ? -d : d; vague = Math.abs(side) < 0.3; }
+      let best = Infinity, vague = false, flat = false;
+      for (const [s, { d, side }] of this.around(x, y, z, R, -1, -1, stands)) if (d < Math.abs(best)) { best = side < 0 ? -d : d; vague = Math.abs(side) < 0.3; flat = !!this.flat?.[s]; }
       // Behind the tip of a tail, or below the hole in the cup of an eye, the nearest face is seen edge on and its side means nothing.
       if (vague) return this.within(x, y, z, -1, -1, true).some((s) => !stands || stands[s]) ? -Math.abs(best) : Math.abs(best);
       // Outside the nearest skin it may still lie inside another one: an eye in its cup, with the edge of a scale beside it.
-      if (best < Infinity) return best > 0 && this.within(x, y, z, -1).some((s) => !stands || stands[s]) ? -best : best;
+      // Behind a leaf there is air, not flesh: only a skin that closes has an inside.
+      if (best < Infinity) return (best > 0 || flat) && this.within(x, y, z, -1).some((s) => !stands || stands[s]) ? -Math.abs(best) : flat ? Math.abs(best) : best;
       if (R > this.size * 2) return this.size;
     }
   }
@@ -566,7 +593,7 @@ function closest(p, a, b, c, x, y, z, out) {
     side(0, 0, 1, 0); side(0, 0, 0, 1); side(1, 0, 0, 1);
   }
   const dx = wx - s * ux - t * vx, dy = wy - s * uy - t * vy, dz = wz - s * uz - t * vz, d = Math.hypot(dx, dy, dz), nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, n = Math.hypot(nx, ny, nz);
-  out.d = d; out.side = d < 1e-12 || n < 1e-20 ? 0 : (dx * nx + dy * ny + dz * nz) / (d * n);
+  out.face = [x - dx, y - dy, z - dz, nx, ny, nz]; out.d = d; out.side = d < 1e-12 || n < 1e-20 ? 0 : (dx * nx + dy * ny + dz * nz) / (d * n);
 }
 
 if (process.send) await work(Number(flag('job', 0)));
