@@ -418,6 +418,8 @@ export class Weave {
     const full = this.index.length, less = thrift ? this.thrifty() : [], index = new Uint32Array(full + less.length);
     index.set(this.index); index.set(less, full);
     g.setIndex(new Uint32BufferAttribute(index, 1));
+    // How it was woven, for tools/joined.mjs: which rows are the two ends of a part.
+    g.userData.nets = this.nets; g.userData.woven = full;
     if (thrift) {
       g.userData.full = [0, full]; g.userData.thrifty = [full, less.length];
       g.setDrawRange(0, full);

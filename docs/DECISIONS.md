@@ -1695,3 +1695,5 @@ becomes a crest or a rubble bed, a wall a wall, a roof an overhang.
   WebGL2 5.9 and 5.0, 3.8 and 3.5.
 - `npm run bench -- --built --auto --phone --fish 72 --scape reef`: 59.9 paced at ratio 2 (1440x900) and on the phone, both backends, no
   errors, low tier (load 30 to 80 from other work). The bench's phone now has touch: without it the page gave it a computer's budget.
+- 2026-12-26: `tools/joined.mjs` reads the thirteen woven families of the land too. A plant is what hangs together with the ground, an animal what hangs together with its largest skin; both are asked again as they sway, walk and after a touch, by a copy of the vertex stage of `living.ts` kept in the tool. First run, twelve of each: 7 families with parts apart by more than a pixel. The first three families and the microscope are still not read.
+- 2026-12-26: the iOS simulator is not a judge of light. Its GPU answers 0 to every shadow comparison (a depth of 0.5 against 0.25 must give 1), so the key lamp is always hidden and every animal is dark there. The same page in WebKit on the Mac compares well and shows the right colours. The simulator is good for the interface only.
