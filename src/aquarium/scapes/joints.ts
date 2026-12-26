@@ -73,12 +73,15 @@ export function spray(parent: Limb, key: number, levels = 2, each = 5): Limb[] {
     const way = [on[0] - from[0], on[1] - from[1], on[2] - from[2]], w = Math.hypot(...way) || 1, reach = long * (0.2 + 0.3 * q(1)) * (1.15 - 0.6 * t), open = 0.55 + 0.5 * q(2), deep = 1.3 * (q(3) - 0.5);
     const dx = way[0] / w - side * open * (way[1] / w), dy = way[1] / w + side * open * (way[0] / w), dz = way[2] / w + deep, r = from[3] * (0.5 + 0.2 * q(4));
     if (r < 0.012) continue;
+    // It begins inside the wood that carries it, a little further back, and runs with it before it leaves.
+    const back = at(max(0, t - min(0.1, (0.11 * reach) / long)));
     const twig = Array.from({ length: 6 }, (_, k) => {
-      const u = k / 5, bend = 0.16 * reach * noise(key + i * 3.1, u * 2.4), l = reach * u;
+      const u = k / 5, bend = 0.16 * reach * (noise(key + i * 3.1, u * 2.4) - noise(key + i * 3.1, 0)), l = reach * u;
       // The tips turn up to the light they grew in, and stop short of the air.
       const y = from[1] + dy * l + 0.16 * reach * u * u, over = max(0, y - 1.6);
-      return [from[0] + dx * l * (1 - 0.15 * u) + bend, y - over + (0.6 * over) / (0.6 + over), max(-2.3, min(2.2, from[2] + dz * l + bend)), max(0.007, r * (1 - 0.85 * u))] as Limb[0];
+      return [from[0] + dx * l * (1 - 0.15 * u) + bend, y - over + (0.6 * over) / (0.6 + over), max(-2.3, min(2.2, from[2] + dz * l + bend)), max(0.007, r * (1 - 0.85 * u) * (1 + 0.35 * (1 - u) ** 6))] as Limb[0];
     });
+    twig.unshift([back[0], back[1], back[2], r * 1.2]);
     out.push(twig, ...(levels > 1 ? spray(twig, key + 31 * (i + 1), levels - 1, 3) : []));
   }
   return out;

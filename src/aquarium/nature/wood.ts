@@ -240,7 +240,8 @@ export function driftwood(relief: Relief, own?: { limbs: Limb[]; roots?: Limb[];
     const frame = curve.computeFrenetFrames(steps, false);
     const phase = r(0) * 31;
     const b = new Vector3();
-    const tear = twig || id >= upper.length ? 0.004 : 0.019 + 0.049 * r(51);
+    // Dead limbs end where they broke, unless they were drawn to a point.
+    const broke = 0.019 + 0.049 * r(51), tear = twig || id >= upper.length ? 0.004 : own ? min(broke, 0.006 + 0.9 * rings[rings.length - 1][3]) : broke;
     let radius = 0;
     const axis = new Vector3(),
       lateral = new Vector3();
