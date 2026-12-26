@@ -253,9 +253,11 @@ function rooted(limb: Limb, stems: Limb[]): Limb {
     return [at(0) + side * q.x, at(1) + side * q.y, at(2) + side * q.z, r];
   };
   // First under the skin, then a low ridge on it, then the limb itself: it swells out of the stem and has no beginning.
-  const start: Limb = [inner(1.7 * thick, 0.6, 0.26), inner(0.85 * thick, 0.84, 0.36)], gap = (u: Ring, v: Ring) => Math.hypot(u[0] - v[0], u[1] - v[1], u[2] - v[2]);
-  if (gap(start[0], start[1]) < 0.3 * thick) start.shift();
-  if (gap(start[start.length - 1], first) < 0.3 * thick) start.pop();
+  const gap = (u: Ring, v: Ring) => Math.hypot(u[0] - v[0], u[1] - v[1], u[2] - v[2]), start: Limb = [];
+  for (const [far, edge, share] of [[1.7, 0.6, 0.26], [0.85, 0.84, 0.36]]) {
+    const ring = inner(far * thick, edge, share);
+    if (gap(ring, first) > 0.3 * thick && (!start.length || gap(ring, start[start.length - 1]) > 0.3 * thick)) start.push(ring);
+  }
   return [...start, [first[0], first[1], first[2], first[3] * 1.15], [next[0], next[1], next[2], next[3] * 1.06], ...limb.slice(2)];
 }
 
@@ -263,7 +265,7 @@ function rooted(limb: Limb, stems: Limb[]): Limb {
  * `own` replaces the limbs. `twigs` is how readily they fork, `shadow` keeps hanging wood out of the height map. */
 export function driftwood(relief: Relief, own?: { limbs: Limb[]; roots?: Limb[]; twigs?: number; hanging?: boolean; tone?: [number, number, number]; key?: number; bark?: number }) {
   const surface = new Surface();
-  const upper = own ? own.limbs.map((l, i) => rooted(l, own.limbs.slice(0, i))) : crown, lower = own ? own.roots ?? [] : feet, lush = own?.twigs ?? 1, wood0 = own?.key ?? 617, rind0 = own?.bark ?? 0;
+  const upper = own ? own.limbs.map((l, i) => rooted(l, own.limbs.slice(0, i))) : crown, lower = own ? (own.roots ?? []).map((l) => rooted(l, own.limbs)) : feet, lush = own?.twigs ?? 1, wood0 = own?.key ?? 617, rind0 = own?.bark ?? 0;
   const tau = 2 * PI;
   function limb(rings: Limb, id: number, twig = false) {
     const r = (k: number) => unitAt(wood0, id, k);
@@ -271,8 +273,11 @@ export function driftwood(relief: Relief, own?: { limbs: Limb[]; roots?: Limb[];
     const curve = new CatmullRomCurve3(points, false, 'centripetal');
     const length = curve.getLength();
     const steps = max(9, Math.round(length * (twig ? 22 : 38)));
-    const girth = max(...rings.map((r) => r[3])), sides = twig ? 7 : rind0 && girth > 0.1 ? Math.round(min(96, 26 + girth * 130)) : rings[0][3] > 0.22 ? 37 : 22;
-    const turns = twig ? 1 : rind0 ? max(1, Math.round(girth * 5.2)) : rings[0][3] > 0.25 ? 2 : 1;
+    // As it was drawn, before it was rooted in its trunk: the part inside asks for no finer mesh.
+    const drawn = own && !twig ? own.limbs[id] ?? own.roots![id - upper.length] : rings, inside = rings.length - drawn.length;
+    const girth = max(...drawn.map((r) => r[3])), sides = twig ? 7 : rind0 && girth > 0.1 ? Math.round(min(96, 26 + girth * 130)) : drawn[0][3] > 0.22 ? 37 : 22;
+    const turns = twig ? 1 : rind0 ? max(1, Math.round(girth * 5.2)) : drawn[0][3] > 0.25 ? 2 : 1;
+    const kept = Array.from({ length: steps + 1 }, (_, j) => j).filter((j) => j % 3 === 0 || j === steps || curve.getUtoTmapping(j / steps, 0) * (rings.length - 1) >= inside);
     const frame = curve.computeFrenetFrames(steps, false);
     const phase = r(0) * 31;
     const b = new Vector3();
@@ -282,8 +287,8 @@ export function driftwood(relief: Relief, own?: { limbs: Limb[]; roots?: Limb[];
     let radius = 0;
     const axis = new Vector3(),
       lateral = new Vector3();
-    surface.grid(sides, steps, (s, t) => {
-      const j = Math.round(t * steps);
+    surface.grid(sides, kept.length - 1, (s, row) => {
+      const j = kept[Math.round(row * (kept.length - 1))], t = j / steps;
       if (s === 0) {
         const station = curve.getUtoTmapping(t, 0) * (rings.length - 1);
         const start = min(rings.length - 2, Math.floor(station));
