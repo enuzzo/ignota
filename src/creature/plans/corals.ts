@@ -111,7 +111,8 @@ function soft({ P, U, parts }: Make): Made {
       for (let j = 0; j < 7; j++) { const y = 1 - (j + 0.3) / 6, rr = Math.sqrt(Math.max(0, 1 - y * y)), c = j * 2.399 + k, x = Math.abs(d.y) < 0.9 ? V(0, 1, 0) : V(1, 0, 0); x.addScaledVector(d, -x.dot(d)).normalize(); const z = new Vector3().crossVectors(d, x), dir = d.clone().multiplyScalar(y).addScaledVector(x, Math.cos(c) * rr).addScaledVector(z, Math.sin(c) * rr); const at = end.clone().addScaledVector(dir, 0.02), on = nearest(twig, at); polyps.push({ on, p: at, n: dir, r: 0.045 * (0.8 + 0.4 * U(13, i * 90 + k * 10 + j)), phase: i + k + j }); if (j % 2) beds.push(on), needles.push({ from: end.clone().addScaledVector(dir, 0.02), to: end.clone().addScaledVector(dir, 0.115), r: 0.006 }); }
     }
   }
-  parts.push(blooms(polyps, { lobes: 8, sides: 8, fillet: 1, cut: 0, lift: 1.9, deep: 0.1, paint: (row, a, _k, p) => { p.tip = row >= 2 ? 0.95 : 0.6; p.pale = row === 3 ? 0.35 * (0.5 + 0.5 * Math.cos(4 * a)) : 0; p.deep = row === 6 ? 0.5 : 0; p.thin = 0.4; }, move: (k, p) => { p.fx = 0.008; p.fy = 0.006; p.phase = polyps[k].phase!; } }));
+  // Eight tentacles, as every octocoral has: a point and a notch each, on sixteen sides.
+  parts.push(blooms(polyps, { lobes: 8, sides: 16, fillet: 1, cut: 0.42, lift: 1.9, deep: 0.1, paint: (row, a, _k, p) => { p.tip = row >= 2 ? 0.95 : 0.6; p.pale = row === 3 ? 0.35 * (0.5 + 0.5 * Math.cos(4 * a)) : 0; p.deep = row === 6 ? 0.5 : 0; p.thin = 0.4; }, move: (k, p) => { p.fx = 0.008; p.fy = 0.006; p.phase = polyps[k].phase!; } }));
   parts.push(inlaid(thicket(needles, { rows: 2, sides: 4, r: (q) => 0.5 + 0.9 * Math.sin(Math.PI * q), paint: (_q, _a, _k, p) => { p.shell = 1; p.pale = 0.95; } }), beds));
   rooted(parts, 0.2, L * 1.2);
   return { soft: 'jelly', hard: 'stereom', scale: 0.6, hardScale: 0.4, print: 0, stain: 0.15, clear: 0.62, relief: 0.6, rate: 0.7 };
