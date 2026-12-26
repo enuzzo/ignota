@@ -269,9 +269,11 @@ export interface Matter {
   /** Rows of cilia roots along the body, and the roll that carries them. */
   roll?: number;
   seed?: number;
+  /** The shape says itself where in the body the texture is read (s and t): for outlines far from a disc, where it would be combed. */
+  own?: boolean;
 }
 /** Writes the place of the point (u, v) of the unit disc and returns the half thickness of the body there. */
-export type Shape = (u: number, v: number, out: { x: number; y: number }) => number;
+export type Shape = (u: number, v: number, out: { x: number; y: number; s: number; t: number }) => number;
 
 const circles = new Map<number, Float64Array>();
 /** Cosine and sine of each sector, worked out once. */
@@ -329,14 +331,14 @@ export class Skins {
     if (start + total > this.limit) return;
     const [p, k, c, e, s] = this.list.map(a => a.array as Float32Array);
     const ink = m.ink ?? [0, 0, 0], rimInk = m.rimInk ?? ink, grain = m.grain ?? 7;
-    const o = { x: 0, y: 0 }, ring = circle(sectors);
+    const o = { x: 0, y: 0, s: 0, t: 0 }, ring = circle(sectors);
     const write = (u: number, v: number) => {
       const i = this.n++, h = shape(u, v, o), i3 = i * 3, i4 = i * 4;
       p[i3] = o.x; p[i3 + 1] = o.y; p[i3 + 2] = m.edge ?? .05;
       k[i4] = u; k[i4 + 1] = v; k[i4 + 2] = h; k[i4 + 3] = m.roll ?? 0;
       c[i4] = ink[0]; c[i4 + 1] = ink[1]; c[i4 + 2] = ink[2]; c[i4 + 3] = m.path;
       e[i4] = rimInk[0]; e[i4 + 1] = rimInk[1]; e[i4 + 2] = rimInk[2]; e[i4 + 3] = m.rim;
-      s[i4] = u * (m.sx ?? .8) * grain - (m.flowX ?? 0); s[i4 + 1] = v * (m.sy ?? m.sx ?? .8) * grain - (m.flowY ?? 0); s[i4 + 2] = m.seed ?? 0; s[i4 + 3] = m.rough ?? .5;
+      s[i4] = (m.own ? o.s : u * (m.sx ?? .8)) * grain - (m.flowX ?? 0); s[i4 + 1] = (m.own ? o.t : v * (m.sy ?? m.sx ?? .8)) * grain - (m.flowY ?? 0); s[i4 + 2] = m.seed ?? 0; s[i4 + 3] = m.rough ?? .5;
     };
     write(0, 0);
     for (let j = 1; j <= rings; j++) {
