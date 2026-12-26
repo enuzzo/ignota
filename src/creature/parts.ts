@@ -83,6 +83,8 @@ export interface Part {
   longitude?(angle: number): number;
   /** u of mesh row i (default: even). */
   rowU?(i: number, rows: number): number;
+  /** The fewest sides its stems are drawn with where the animal stands small (default 4). Four are square to the eye if a stem is thick. */
+  least?: number;
   /** Fills `out` except `part`; `g` only if `ownG`. */
   sample(u: number, around: number, out: SurfaceSample): SurfaceSample;
   /** Signed distance to the part's skin, negative inside (approximate, exact near the skin). */
@@ -120,6 +122,8 @@ export interface Part {
   tag?: [organ: string, row: number, side: number];
   /** Of an animal with cirri (way 2): the root of the cirrus (3), how far along it (1), its line times its length (3), its row, how free the root is, the side it curls to (3). */
   furl?(u: number, around: number, out: number[]): void;
+  /** Where the skin is shared with a neighbour: which way the common surface looks (3), and how much of that to take (0..1), or the seam would show as a crease in the light. */
+  face?(u: number, around: number, out: number[]): void;
   /** Anatomical pigment and tissue at a point (anatomy.ts `Paint`), read by tissue plans only. */
   paint?(u: number, around: number, at: SurfaceSample, out: Paint): void;
 }

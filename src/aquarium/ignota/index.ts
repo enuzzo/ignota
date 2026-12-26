@@ -1,3 +1,4 @@
+import { lie, soles, type Hold } from '../scapes/hold';
 import { BufferAttribute, BufferGeometry, Group, InstancedMesh, Matrix4, Quaternion, Raycaster, Vector2, Vector3, type Material, type PerspectiveCamera } from 'three/webgpu';
 import { unitAt } from '../../genome/hash';
 import type { Tier } from '../../render/pacer';
@@ -65,9 +66,10 @@ const drum: Swimmer[] = [
   [1004440, 'feather', 0.95, -4.7, -1.35, 0.8, 0.9], [1001482, 'feather', 0.8, 0.7, 1.7, -0.9, 0.9],
   [1003216, 'chain', 1.25, -4.7, 1.3, -1.0, 1], [1000224, 'bell', 1.45, 2.0, 0.55, 0.7, 0.8],
 ];
-const plankton = [1002213, 1004202];
+/** Five builds of radiolarian: a star, a ball in a ring, a jointed tower, a shrub of spines, a ball in a ball. Two of them, repeated, looked like snow. */
+const plankton = [1002213, 1001431, 1005511, 1004202, 1000819];
 /** Who lives in a tank of the collection, and the solid ground they stand on. */
-export interface Company { settlers: Settler[]; swimmers: Swimmer[]; height: (x: number, z: number) => number; moment?: Moment }
+export interface Company { settlers: Settler[]; swimmers: Swimmer[]; height: (x: number, z: number) => number; bed?: (x: number, z: number) => number; moment?: Moment; hold?: Hold }
 
 /** On the reef the tubes call and the tree lets go of its eggs. In the drum a light goes from the great bell to all the others. */
 const events: Record<Realm, Moment> = {
@@ -103,11 +105,32 @@ export async function inhabit(realm: Realm, seed: number, company?: Company) {
   const skin = (c: Cast): Material => (c.clear > 0 ? glassy : solid);
   const garden = new Group(), water = new Group(), shade: BufferGeometry[] = [];
   const upright = new Vector3(0, 1, 0), up = new Vector3(), roll = new Quaternion();
-  const colonies: Living[] = seats.map(({ seed: id, x, y, z, size, turn = 0, sink = 0.08, glow = 0.6, up: way = [0, 1, 0] }, i) => {
+  const colonies: Living[] = [];
+  for (const [i, { seed: id, x, y, z, size, turn = 0, sink = 0.08, glow = 0.6, up: [ux, uy, uz] = [0, 1, 0] }] of seats.entries()) {
+    await pause();
     const c = library.get(id)!, a = living(c, size, 700 + i, skin(c), glow);
-    up.set(...way).normalize();
+    up.set(ux, uy, uz).normalize();
     a.group.quaternion.setFromUnitVectors(upright, up).multiply(roll.setFromAxisAngle(upright, turn));
-    a.group.position.set(x, y ?? height(x, z), z).addScaledVector(up, (c.height / c.size) * size * 0.5 - sink);
+    // The foot asks what it stands on. Hanging, it goes to the nearest stone that holds it. Standing where the stone falls away, to a better place within a hand.
+    const scale = size / c.size, tall = c.height * scale, least = y === undefined ? Math.max(0.03, sink) : 0.03;
+    const sole = soles(c.levels[2].getAttribute('position').array, c.plan.mode === 'rooted' ? c.pivot : c.pivot.clone().setY(c.pivot.y - c.height / 2), c.height).map((q) => q.multiplyScalar(scale).applyQuaternion(a.group.quaternion));
+    const seat = y !== undefined ? company?.hold?.seat(new Vector3(x, y, z), up, Math.max(...sole.map((q) => q.length()))) : undefined, base = seat?.at ?? new Vector3(x, y ?? 0, z);
+    let foot = seat && lie(sole, up, tall, seat.rise);
+    if (y === undefined) {
+      const hold = company?.hold, ground = hold && company?.bed ? (x: number, z: number, from: number) => Math.max(company.bed!(x, z), hold.top(x, z, from + 0.7) ?? -9) : height;
+      const stand = (x: number, z: number) => { const at = new Vector3(x, ground(x, z, height(x, z)), z); return { at, ...lie(sole, up, tall, (q) => ground(x + q.x, z + q.z, at.y) - at.y - q.y + q.dot(up)) }; };
+      let best = stand(x, z);
+      if (best.deep > least + 0.05) for (let k = 0, first = best.deep; k < 16; k++) {
+        const r = k < 8 ? 0.13 : 0.27, other = stand(x + r * Math.cos(k * 0.785), z + r * Math.sin(k * 0.785));
+        if (other.deep + 0.2 * r < Math.min(first, best.deep)) best = other;
+      }
+      base.copy(best.at);
+      foot = best;
+    }
+    if (foot) a.group.quaternion.premultiply(roll.setFromUnitVectors(up, foot.up)), up.copy(foot.up);
+    const deep = Math.max(least, Math.min(0.4 * tall, (foot?.deep ?? 0) + 0.015));
+    a.group.position.copy(base);
+    a.group.position.addScaledVector(up, tall * 0.5 - deep);
     a.group.updateMatrixWorld(true);
     garden.add(a.group);
     // What stands on the rock keeps light and swimmers out of its own volume.
@@ -116,8 +139,8 @@ export async function inhabit(realm: Realm, seed: number, company?: Company) {
     g.setAttribute('position', new BufferAttribute(p, 3));
     g.setIndex(c.levels[2].index);
     shade.push(g);
-    return a;
-  });
+    colonies.push(a);
+  }
   const calm = realm === 'thalassa', moment = company ? company.moment : events[realm];
   /** What the front of the moment adds to an animal as it goes by. In the drum it climbs as it spreads. */
   const called = ({ x, y, z }: Vector3) => (moment ? passes(Math.hypot(x - moment.from[0], company || calm ? z - moment.from[1] : y - moment.from[1]), moment) : 0);
@@ -139,7 +162,7 @@ export async function inhabit(realm: Realm, seed: number, company?: Company) {
 
   // Skeletons of glass, a few millimetres wide, drifting everywhere: the plankton of the place.
   const dust = plankton.map((id, k) => {
-    const c = library.get(id)!, n = company ? 12 : realm === 'galene' ? 22 : 26, m = new InstancedMesh(c.levels[2], spicule, n);
+    const c = library.get(id)!, n = company ? 5 : realm === 'galene' ? 9 : 10, m = new InstancedMesh(c.levels[2], spicule, n);
     m.frustumCulled = false;
     m.userData.sites = Float32Array.from({ length: n * 5 }, (_, i) => unitAt(6011 + k, i));
     const shell = living(c, 1, 9 + k, spicule, company ? 0.5 : realm === 'galene' ? 1.6 : 1.1);
@@ -242,7 +265,7 @@ export async function inhabit(realm: Realm, seed: number, company?: Company) {
         for (let i = 0; i < m.count; i++) {
           const k = i * 5, f = 6.283 * s[k + 3];
           at.set((((s[k] + time * 0.0016 * (0.4 + s[k + 4])) % 1) - 0.5) * 11.2, -1.4 + 3.7 * s[k + 1] + 0.16 * Math.sin(time * 0.17 + f), (s[k + 2] - 0.5) * 4.5);
-          const w = (0.05 + 0.13 * s[k + 4] ** 3) / m.userData.size;
+          const w = (0.038 + 0.125 * s[k + 4] ** 3.4) / m.userData.size;
           q.setFromAxisAngle(spin.set(Math.sin(f), Math.cos(f), 0.4).normalize(), f + time * 0.12);
           matrix.compose(at, q, scale.setScalar(w));
           m.setMatrixAt(i, matrix);

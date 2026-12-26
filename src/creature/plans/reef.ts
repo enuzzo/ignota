@@ -80,6 +80,8 @@ export interface Reef {
   /** A point of the skin of stone `i`, seen from its middle along `d`. */
   skin(i: number, d: Vector3): Vector3;
   stones: number;
+  /** The small life of the stone, where `open` leaves room for it. */
+  life(open: (p: Vector3) => boolean): Part[];
 }
 
 function stand(habit: Habit, U: Grow['U'], S: number): Omit<Stone, 'q' | 'p' | 'id'>[] {
@@ -134,9 +136,10 @@ export function reef(U: Grow['U'], S: number, only: Habit[] = HABITS): Reef {
   const normal = (p: Vector3) => { const h = 0.07, q = p.clone(), f = (x: number, y: number, z: number) => { q.set(p.x + x, p.y + y, p.z + z); return sd(q); }; return V(f(h, 0, 0) - f(-h, 0, 0), f(0, h, 0) - f(0, -h, 0), f(0, 0, h) - f(0, 0, -h)).normalize(); };
   parts[0].habit = habit;
   parts[0].crust = crust;
-  const out: Reef = { habit, parts, sd, drawn, normal, face, skin, stones: stones.length };
-  parts.push(...lodgers(out, U, turf));
-  parts.push(...settlers((i, j = 0) => lattice(i, j, 11, seed), 58, 0.5 * S, (i) => { const p = skin(i % stones.length, dirOf(lattice(20, i, 11, seed), lattice(21, i, 11, seed))); return sd(p) < -0.02 ? null : { p, n: normal(p) }; }, drawn));
+  const out: Reef = {
+    habit, parts, sd, drawn, normal, face, skin, stones: stones.length,
+    life: (open) => [...lodgers(out, U, turf, open), ...settlers((i, j = 0) => lattice(i, j, 11, seed), 58, 0.5 * S, (i) => { const p = skin(i % stones.length, dirOf(lattice(20, i, 11, seed), lattice(21, i, 11, seed))); return sd(p) < -0.02 || !open(p) ? null : { p, n: normal(p) }; }, drawn)],
+  };
   return out;
 }
 
@@ -234,16 +237,16 @@ function into(p: Vector3, n: Vector3, d: number, r: number, sd: (p: Vector3) => 
 }
 
 /** What settles first: tufts of red and green turf in the cracks, and small volcanoes of lime. */
-function lodgers(r: Reef, U: Grow['U'], turf: number): Part[] {
+function lodgers(r: Reef, U: Grow['U'], turf: number, open: (p: Vector3) => boolean): Part[] {
   const tufts: Stem[] = [], cones: Stem[] = [], many = Math.round(30 + 60 * turf);
   for (let i = 0; i < many; i++) {
-    const p = r.skin(i % r.stones, dirOf(U(8, i * 3), U(8, i * 3 + 1))), n = r.normal(p); if (n.z < -0.3 || r.sd(p) < -0.05) continue;
+    const p = r.skin(i % r.stones, dirOf(U(8, i * 3), U(8, i * 3 + 1))), n = r.normal(p); if (n.z < -0.3 || r.sd(p) < -0.05 || !open(p)) continue;
     if (i % 5 === 0) for (let k = 0; k < 4; k++) { const q = p.clone().add(V(U(9, i * 8 + k) - 0.5, U(9, i * 8 + k + 4) - 0.5, U(9, i * 8 + k + 2) - 0.5).multiplyScalar(0.22)); const s = 0.018 + 0.02 * U(9, i + k * 91); if (bed(q, n, s, r.drawn)) cones.push({ from: q.clone().addScaledVector(n, -0.4 * s), to: q.clone().addScaledVector(n, 1.7 * s), r: s }); }
     else { const root = bed(p.clone(), n, 0.012, r.drawn); for (let k = 0; k < 7; k++) { const a = k * 2.4, l = 0.05 + 0.07 * U(9, i * 8 + k), t = V(Math.cos(a), 0.4, Math.sin(a)).addScaledVector(n, 1.1).normalize(); if (root) tufts.push({ from: root.clone().addScaledVector(t, -0.008), via: p.clone().addScaledVector(t, l * 0.6), to: p.clone().addScaledVector(t, l * 0.8).addScaledVector(V(Math.cos(a), -0.2, Math.sin(a)), l * 0.4), r: 0.009 }); } }
   }
   const out: Part[] = [];
   if (tufts.length) out.push(thicket(tufts, { rows: 3, sides: 4, r: (q) => 1.1 - 0.7 * q, paint: (q, _a, k, p) => { p.grow = -1; p.tip = k % 4 ? 0.6 : 0; p.mark = k % 4 ? 0 : 0.9; p.pale = 0.3 * q; p.fx = 0.01 * q; p.phase = k; } }));
-  if (cones.length) out.push(thicket(cones, { rows: 4, sides: 7, tip: -1, r: (q) => (q < 0.8 ? 1 - 0.65 * q : 0.22), form: (q, a) => 1 + 0.12 * (1 - q) * Math.cos(6 * a), paint: (q, _a, _k, p) => { p.grow = -1; p.pale = 0.95; p.hollow = q > 0.85 ? 1 : 0; } }));
+  if (cones.length) out.push(thicket(cones, { rows: 5, sides: 12, tip: -1, r: (q) => (q < 0.85 ? 1 - 0.65 * q : 0.22), form: (q, a, k) => 1 + 0.09 * (1 - q) * (Math.cos(3 * a + k) + 0.5 * Math.cos(2 * a - 2 * k)), paint: (q, _a, _k, p) => { p.grow = -1; p.pale = 0.95; p.hollow = q > 0.85 ? 1 : 0; } }));
   for (const p of out) { const site = p.site!; p.site = (u, a, s) => { site(u, a, s); s.f = 0; }; }
   return out;
 }
@@ -282,7 +285,7 @@ export function colony<T>(P: Genome['plan'], U: Grow['U'], parts: Part[], o: Set
   for (let i = 0; i < 420; i++) { const p = R.skin(i % 5 < 3 ? 0 : (i % 5) - 2, dirOf(U(12, i), U(13, i))); if (R.sd(p) < -0.02) continue; const v = R.normal(p); if (v.dot(R.face) < 0.66 || (roof && v.y > -0.1)) continue;
     // How well the ground there carries a foot: an edge or a crack does not.
     const [x, y] = basis(v); let off = 0; for (let k = 0; k < 6; k++) off += Math.abs(R.sd(ring.copy(p).addScaledVector(x, Math.cos(k * 1.047) * foot).addScaledVector(y, Math.sin(k * 1.047) * foot))) / 6; spots.push({ p, n: v.clone(), flat: off / foot }); }
-  const taken: { p: Vector3; r: number }[] = [];
+  const taken: { p: Vector3; r: number; foot: number }[] = [];
   let made: T | undefined;
   ages.forEach((age, k) => {
     const s = age * big, r = o.room * s;
@@ -295,7 +298,7 @@ export function colony<T>(P: Genome['plan'], U: Grow['U'], parts: Part[], o: Set
       if (q > top) { top = q; best = i; }
     });
     if (best < 0 || (k > 1 && top < -1.6)) return;
-    const seat = spots[best]; taken.push({ p: seat.p, r });
+    const seat = spots[best]; taken.push({ p: seat.p, r, foot: o.foot * s });
     const pull = roof ? V(0, -0.8, 0.45) : V(0, 1, 0.12), y = seat.n.clone().lerp(pull.normalize(), o.rise ?? 0.45).add(V(U(15, k) - 0.5, 0, U(16, k) - 0.5).multiplyScalar(0.35)).normalize();
     // The front of an animal looks at the lens; where it grows towards the lens, its front looks up.
     const front = V(0, y.z ** 2, 1 - y.z ** 2 * 0.9).applyAxisAngle(V(0, 1, 0), (U(17, k) - 0.5) * 1.5), z = front.addScaledVector(y, -front.dot(y)).normalize(), x = new Vector3().crossVectors(y, z);
@@ -314,17 +317,54 @@ export function colony<T>(P: Genome['plan'], U: Grow['U'], parts: Part[], o: Set
     made = grow({ P: { ...P, tall: vary('tall', 18), flare: vary('flare', 19), reach: vary('reach', 20) }, U: (i, j = 0) => U(i < 10 ? 100 + i : 120 + i, i < 10 ? j : j + i0), parts: own, D, ground }) ?? made;
     if (o.crust) {
       const f = o.foot, lobes = 3 + Math.floor(4 * U(21, k)), ph = U(22, k) * TAU, wish = (a: number) => f * (1.15 + 0.22 * Math.sin(lobes * a + ph) + 0.12 * Math.sin((2 * lobes + 1) * a - ph));
-      // Where the stone falls away the crust stops at the rim.
-      const rim = Array.from({ length: 30 }, (_v, i) => { const a = (i / 30) * TAU; let e = wish(a); for (; e > 0.05 * f; e *= 0.88) { const gx = Math.cos(a) * e, gz = -Math.sin(a) * e, h = ground(gx, gz); if (h > -0.5 * f && holds(gx, gz, h - 0.05 * f)) break; } return e; });
-      const edge = (a: number) => { const k = (a / TAU) * 30, i = Math.floor(k); return lerp(rim[i % 30], rim[(i + 1) % 30], k - i); };
-      own.push(skinPart({ rows: 9, sides: 30, free: 0, balls: [0, 0, 0, f * 0.7], thick: () => f * 0.3, core: (_u, _a, q) => { q[0] = 0; q[1] = -0.1; q[2] = 0; }, at: (u, a, q) => { const e = edge(a) * (1 - u), x0 = Math.cos(a) * e, z0 = -Math.sin(a) * e; q[0] = x0; q[2] = z0; q[1] = Math.max(ground(x0, z0), -0.6 * f) + f * (0.42 * ease(0.1, 1, u) ** 2 + 0.15 * ease(0, 0.16, u) - 0.09); }, paint: (u, a, _s, p) => { o.crust!(u, a, p); p.hollow = Math.max(p.hollow, 0.5 * bump(u, 0.12)); } }));
+      // It creeps outwards from the foot in small steps and stops where the stone rises or falls too steeply to follow, breaks off, or is not there:
+      // flesh spreads, it does not hang from a crest like a torn sheet.
+      const SPOKES = 36, RINGS = 12, middle = ground(0, 0), rim = Array.from({ length: SPOKES }, (_v, i) => {
+        const a = (i / SPOKES) * TAU, far = wish(a), step = 0.07 * f; let e = 0.05 * f, last = middle;
+        for (let d = step; d <= far; d += step) { const gx = Math.cos(a) * d, gz = -Math.sin(a) * d, h = ground(gx, gz); if (Math.abs(h - last) > 1.1 * step || h < -0.6 * f || !holds(gx, gz, h - 0.05 * f)) break; e = d; last = h; }
+        return e;
+      });
+      // A round outline: no spoke stands out from its neighbours.
+      const even = () => {
+        for (let pass = 0; pass < 6; pass++) for (let i = 0; i < SPOKES; i++) rim[i] = Math.min(rim[i], (rim[(i + SPOKES - 1) % SPOKES] + rim[(i + 1) % SPOKES]) / 2 + 0.035 * f);
+        for (let pass = 0; pass < 5; pass++) { const was = Array.from(rim); for (let i = 0; i < SPOKES; i++) rim[i] = 0.5 * was[i] + 0.25 * (was[(i + SPOKES - 1) % SPOKES] + was[(i + 1) % SPOKES]); }
+      };
+      // It is one saucer, the slope and the one bend that fit the stone best, and never steeper than flesh can lie: a crack or a crest does not fold it.
+      const fit = new Float64Array(6), drop = new Float64Array(SPOKES), arc = TAU / SPOKES;
+      const shape = (k: number, x: number, z: number) => (k === 0 ? 1 : k === 1 ? x : k === 2 ? z : k === 3 ? x * x + z * z : k === 4 ? x * x - z * z : 2 * x * z);
+      const flesh = (x: number, z: number) => { let h = 0; for (let k = 0; k < 6; k++) h += fit[k] * shape(k, x, z); return h; };
+      const settle = () => {
+        const at: [number, number, number][] = [], wide = Math.max(...rim);
+        for (let j = 0; j <= 5; j++) for (let i = 0; i < (j ? SPOKES : 1); i += 2) { const e = (rim[i] * j) / 5, x = Math.cos(i * arc) * e, z = -Math.sin(i * arc) * e; at.push([x, z, ground(x, z)]); }
+        fit.fill(0); fit[0] = middle;
+        for (let pass = 0; pass < 12; pass++) {
+          for (let k = 0; k < 6; k++) { let a = 0, b = 1e-9; for (const [x, z, h] of at) { const v = shape(k, x, z); a += (h - flesh(x, z)) * v; b += v * v; } fit[k] += a / b; }
+          fit[0] = Math.min(Math.max(fit[0], middle - 0.15 * f), middle + 0.1 * f);
+          const tilt = Math.hypot(fit[1], fit[2]), bend = 2 * wide * (Math.abs(fit[3]) + Math.hypot(fit[4], fit[5]));
+          if (tilt > 0.7) { fit[1] *= 0.7 / tilt; fit[2] *= 0.7 / tilt; }
+          if (bend > 0.5) for (let k = 3; k < 6; k++) fit[k] *= 0.5 / bend;
+        }
+        // How far the stone lies under the margin. The margin goes down to it, and with it its neighbours, gently.
+        for (let i = 0; i < SPOKES; i++) { const a = i * arc, x = Math.cos(a), z = -Math.sin(a); drop[i] = Math.max(0, flesh(x * rim[i], z * rim[i]) - Math.min(ground(x * rim[i], z * rim[i]), ground(x * rim[i] * 1.12, z * rim[i] * 1.12))); }
+        for (let pass = 0; pass < 2; pass++) for (let q = 0; q < 2 * SPOKES; q++) { const i = q % SPOKES, k = (i + SPOKES - 1) % SPOKES, w = SPOKES - 1 - i, n = (w + 1) % SPOKES; drop[i] = Math.max(drop[i], drop[k] - 0.7 * arc * rim[i]); drop[w] = Math.max(drop[w], drop[n] - 0.7 * arc * rim[w]); }
+      };
+      even(); settle();
+      // Where it would have to hang far it stays closer to the foot.
+      for (let pass = 0; pass < 5; pass++) { let far = false; for (let i = 0; i < SPOKES; i++) if (drop[i] > 0.45 * rim[i] && rim[i] > 0.1 * f) { rim[i] *= 0.84; far = true; } if (!far) break; even(); settle(); }
+      const round = (row: ArrayLike<number>, a: number) => { const q = (((a / TAU) % 1) + 1) % 1 * SPOKES, i = Math.floor(q); return lerp(row[i % SPOKES], row[(i + 1) % SPOKES], q - i); };
+      own.push(skinPart({ rows: RINGS, sides: SPOKES, free: 0, balls: [0, 0, 0, f * 0.7], thick: () => f * 0.3, core: (_u, _a, q) => { q[0] = 0; q[1] = -0.1; q[2] = 0; }, at: (u, a, q) => {
+        // The margin is a rolled lip that dives into the stone.
+        const e = round(rim, a) * (1 - u);
+        q[0] = Math.cos(a) * e; q[2] = -Math.sin(a) * e; q[1] = flesh(q[0], q[2]) - round(drop, a) * (1 - ease(0, 0.42, u)) + f * (0.42 * ease(0.1, 1, u) ** 2 + 0.2 * ease(0, 0.2, u) - 0.14);
+      }, paint: (u, a, _s, p) => { o.crust!(u, a, p); p.hollow = Math.max(p.hollow, 0.5 * bump(u, 0.12)); } }));
     }
     // Its share of the vertices of the picture, whatever the builder spent.
     const v = own.reduce((t, q) => t + (q.rows + 1) * (q.sides + 1), 0), share = (VERTICES * age ** 1.3) / sum;
     coarse(own, Math.min(lerp(0.5, 1, Math.sqrt(D)), Math.max(share / v, 0.35) ** 0.75));
     placed(own, turn); for (const q of own) q.who = k; parts.push(...own);
   });
-  parts.unshift(...R.parts);
+  // No weed under a foot: it would come out through the flesh.
+  parts.unshift(...R.parts, ...R.life((p) => taken.every((t) => t.p.distanceTo(p) > 1.25 * t.foot + 0.04)));
   return { made: made!, reef: R };
 }
 

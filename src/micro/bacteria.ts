@@ -1,6 +1,6 @@
 import type { Genome } from '../genome/genome';
 import { unitAt } from '../genome/hash';
-import { chainCells, chainKind, helixKind, helixTuft, helixTurns, rodKind, rodWhips, sporeCells } from '../genome/microKinds';
+import { chainCells, chainKind, helixForm, helixKind, helixTuft, rodKind, rodWhips, sporeCells } from '../genome/microKinds';
 import { Swimmer, TAU, atan2, clamp, cos, ease, exp, floor, hypot, ink, keyOf, lerp, max, min, PI, ramp, sin, sqrt, walk, wave, type Bench, type Life, type Point } from './life';
 import { dark, dim } from './lobata';
 import type { Ink } from './optics';
@@ -305,17 +305,16 @@ export function catena(g: Genome): Life {
 /** Spiral cells in dark field: rigid screws driven by tufts, a supple thread, and one that carries a compass. */
 export function spirilla(g: Genome): Life {
   const p = g.plan, kind = helixKind(g), key = keyOf(g), at = (i: number, k = 0) => unitAt(key, i, 800 + k), hue = g.palette.hue;
-  const supple = kind === 'spirochaete', turns = helixTurns(g), hand = p.rise > .5 ? 1 : -1, both = p.fringe > .5, tuft = supple ? 0 : helixTuft(g);
-  const half = supple ? 1.1 + .25 * p.tall : .66 + .2 * p.tall, amp = supple ? .045 + .035 * p.flare : .13 + .11 * p.flare, thick = supple ? .015 + .01 * p.flare : .05 + .034 * p.flare;
+  const supple = kind === 'spirochaete', { half, turns, swing: amp, thick } = helixForm(g), hand = p.rise > .5 ? 1 : -1, both = p.fringe > .5, tuft = supple ? 0 : helixTuft(g);
   const body = dim(ink(.72, .13, hue), .75), pale = dim(ink(.93, .06, hue + 40), 1), bright = dim(ink(.92, .1, 75 + 40 * p.lean), 1.2), store = ramp(8, t => dim(ink(.85, .12, hue + 90 + 60 * t), 1));
   const swimmer = new Swimmer(key, { speed: 0, roll: 0, wander: 0, graze: 0, startle: 0, hold: .7 });
   // One turn of the screw carries the cell half a pitch: the other half is lost to the water.
   const rate = supple ? 4.4 : 3.3, pitch = 2 * half / turns, gain = rate / TAU * pitch * .5; let t = 0, spin = 0, beat = 0, v = 0, way = 1, until = 3 + 3 * at(1), kink = 0;
   const random = walk(key ^ 0x611);
-  const point = (f: number, out: { x: number; y: number; z: number }, extra = 0, seedy = 0) => {
-    const x = half * (2 * f - 1), ph = hand * TAU * turns * f - spin + extra, env = min(1, min(f, 1 - f) * (supple ? 14 : 5) + .45);
+  const point = (f: number, out: { x: number; y: number; z: number }, extra = 0) => {
+    const x = half * (2 * f - 1), ph = hand * TAU * turns * f - spin + extra, env = .5 + .5 * ease(min(f, 1 - f) * (supple ? 9 : 2.6));
     const flex = supple ? .16 * sin(f * 5 - t * .9) + .12 * sin(f * 9 + t * .6 + 2) + kink * .5 * Math.abs(f - .45) : .02 * sin(f * 5 + t);
-    swimmer.place(x * (supple ? 1 - .18 * kink : 1), amp * env * cos(ph) + flex + seedy, out as Point); out.z = amp * env * sin(ph) * 1.3;
+    swimmer.place(x * (supple ? 1 - .18 * kink : 1), amp * env * cos(ph) + flex, out as Point); out.z = amp * env * sin(ph) * 1.3;
   };
   const q = { x: 0, y: 0, z: 0 };
   return {
@@ -331,13 +330,15 @@ export function spirilla(g: Genome): Life {
       swimmer.x += cos(swimmer.heading) * v * gain * dt; swimmer.y += sin(swimmer.heading) * v * gain * dt; swimmer.step(dt, drop);
     },
     draw(b) {
-      const n = supple ? 200 : 110;
+      // Stations stand closer at the ends, which close in a half circle.
+      const n = 260, line: number[][] = []; let long = 0;
+      for (let i = 0; i <= n; i++) { point(lerp(i / n, .5 - .5 * cos(PI * i / n), .8), q); if (i) long += hypot(q.x - line[i - 1][0], q.y - line[i - 1][1]); line.push([q.x, q.y, q.z, long]); }
       b.threads.start(supple ? .14 : .2, dim(body, supple ? .8 : .4));
-      for (let i = 0; i <= n; i++) { const f = i / n; point(f, q); b.threads.to(q.x, q.y, q.z, thick * sqrt(max(.02, 1 - Math.abs(2 * f - 1) ** (supple ? 30 : 16)))); }
-      b.threads.stop();
+      for (const [x, y, z, run] of line) b.threads.to(x, y, z, thick * sqrt(1 - (1 - min(1, min(run, long - run) / thick)) ** 2));
+      b.threads.stop(true);
       if (supple) {
         // The whips of a spirochaete run inside, between the cell and its sheath.
-        b.threads.start(0, pale); for (let i = 0; i <= n; i++) { point(.04 + .92 * i / n, q, .9); b.threads.to(q.x, q.y, q.z, .0035); } b.threads.stop();
+        b.threads.start(0, pale); for (let i = 0; i <= 200; i++) { point(.04 + .92 * i / 200, q, .9); b.threads.to(q.x, q.y, q.z, .0035); } b.threads.stop();
         for (const e of [0, 1]) { point(e, q); b.grains.put(q.x, q.y, q.z, thick * 1.1, .05, pale); }
         return;
       }
@@ -349,15 +350,16 @@ export function spirilla(g: Genome): Life {
       for (const e of both ? [0, 1] : [0]) {
         // The leading tuft folds back over the body like an umbrella; the trailing one streams behind.
         const leads = (e ? 1 : -1) * v, fold = ease(.5 + leads * .9), sign = e ? 1 : -1; point(e, q);
-        const x0 = q.x, y0 = q.y, z0 = q.z, len = .45 + .38 * p.reach;
+        // It is rooted just inside the pole.
+        const x0 = q.x - sign * cos(swimmer.heading) * thick * .35, y0 = q.y - sign * sin(swimmer.heading) * thick * .35, z0 = q.z, len = .45 + .38 * p.reach;
         for (let i = 0; i < tuft; i++) {
           const a0 = TAU * i / tuft + beat * 1.4 * hand, side = cos(a0);
           b.threads.start(0, dim(pale, .85));
-          for (let j = 0; j <= 22; j++) {
-            const f = j / 22, out = sign * len * (f - 1.5 * fold * f * f), w = side * (.05 + .13 * fold) * sin(min(1, f * 1.6) * PI / 2) + .026 * f * sin(f * 11 - beat * 2.2 + i * .5);
-            const h = swimmer.heading; b.threads.to(x0 + cos(h) * out - sin(h) * w, y0 + sin(h) * out + cos(h) * w, z0 + sin(a0) * (.05 + .1 * fold) * f, .0055 * (1 - .5 * f));
+          for (let j = 0; j <= 36; j++) {
+            const f = j / 36, out = sign * len * (f - 1.5 * fold * f * f), w = side * (.05 + .13 * fold) * sin(min(1, f * 1.6) * PI / 2) + .026 * f * sin(f * 11 - beat * 2.2 + i * .5);
+            const h = swimmer.heading; b.threads.to(x0 + cos(h) * out - sin(h) * w, y0 + sin(h) * out + cos(h) * w, z0 + sin(a0) * (.05 + .1 * fold) * f, .0055 * (1 - .5 * f), ease(f * 18) * ease((1 - f) * 5));
           }
-          b.threads.stop();
+          b.threads.stop(true);
         }
       }
     },

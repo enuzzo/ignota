@@ -495,7 +495,7 @@ export const ELEMENTS: Record<ElementKind, ElementDef> = {
 };
 
 /** Mesh of one variant of a kind (index into `variants`) at a level of detail. */
-export function elementGeometry(kind: ElementKind, variant: number, detail: Detail): BufferGeometry {
+export function elementGeometry(kind: ElementKind, variant: number, detail: Detail, eye = false): BufferGeometry {
   const aspect = ELEMENTS[kind].variants[variant];
   switch (kind) {
     case 'straw': return straw(detail);
@@ -505,7 +505,8 @@ export function elementGeometry(kind: ElementKind, variant: number, detail: Deta
     case 'spine': return spine(detail);
     case 'knob': return knob(aspect, detail);
     // Wholly a round end. Grains are many and small: a little fewer.
-    case 'bead': return detail === 'full' ? bead(32, 18) : bead(18, 10);
+    // An eye is the first thing one looks at, and there are two of them: its outline stays round in a macro shot.
+    case 'bead': return eye ? (detail === 'full' ? bead(72, 40) : bead(48, 27)) : detail === 'full' ? bead(32, 18) : bead(18, 10);
     case 'grain': return detail === 'full' ? bead(24, 13) : bead(14, 8);
     case 'drum': return drum(detail);
     case 'paddle': return paddle(detail);

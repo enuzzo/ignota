@@ -54,14 +54,14 @@ export function limb(o: LimbSpec): Sweep {
 /** A form turned about a straight axis: rings (radius, height) at u, each point of a ring free to move. */
 export function turned(o: Omit<SkinSpec, 'at' | 'core' | 'thick' | 'balls'> & {
   base: Vector3; axis: Vector3; dorsal?: Vector3;
-  /** Radius and height at (u, a), world units. */
+  /** Radius and height at (u, a), world units, and if wanted a turn (radians) that moves the point round its ring. */
   ring(u: number, a: number, out: number[]): void;
   thick?: number;
 }): Part {
   const y = o.axis.clone().normalize();
   const ref = o.dorsal ?? (Math.abs(y.y) < 0.9 ? new Vector3(0, 1, 0) : new Vector3(1, 0, 0));
   const x = ref.clone().addScaledVector(y, -ref.dot(y)).normalize(), z = new Vector3().crossVectors(y, x);
-  const q = [0, 0], b = o.base, balls: number[] = [];
+  const q = [0, 0, 0], b = o.base, balls: number[] = [];
   let thick = 0;
   for (let i = 0; i <= 10; i++) {
     let r = 0, h = 0;
@@ -75,7 +75,7 @@ export function turned(o: Omit<SkinSpec, 'at' | 'core' | 'thick' | 'balls'> & {
     ...o, balls, thick: () => o.thick ?? thick,
     at: (u, a, out) => {
       o.ring(u, a, q);
-      const c = Math.cos(a) * q[0], s = Math.sin(a) * q[0], h = q[1];
+      const w = a + q[2], c = Math.cos(w) * q[0], s = Math.sin(w) * q[0], h = q[1];
       out[0] = b.x + x.x * c + z.x * s + y.x * h; out[1] = b.y + x.y * c + z.y * s + y.y * h; out[2] = b.z + x.z * c + z.z * s + y.z * h;
     },
     core: (u, _a, out) => { o.ring(u, 0, q); const h = q[1]; out[0] = b.x + y.x * h; out[1] = b.y + y.y * h; out[2] = b.z + y.z * h; },
@@ -85,15 +85,17 @@ export function turned(o: Omit<SkinSpec, 'at' | 'core' | 'thick' | 'balls'> & {
 /** An eye set on a bulb of its own. The ring that draws it (a bead of tone 4) goes in `rings`. */
 export function eye(rings: Ring[], index: number, at: Vector3, out: Vector3, r: number, o: { g?: number; lid?: number; stalk?: number; /** The body it sits on: it draws in with that. */ on?: Part; paint?: PaintFn } = {}): Part {
   const n = out.clone().normalize(), stalk = o.stalk ?? 1;
+  // A cuff of skin rises to a thick round lid and turns in under the eyeball. The rim is a roll, a little uneven, whose
+  // inner side goes well into the globe: the line where they meet is a clean curve and not a row of teeth.
+  const high = 0.5 + 0.55 * stalk, C = 0.45, was = (u: number) => (u < C ? (0.6 * u) / C : u < 0.9 ? 0.6 + (0.6 * (u - C)) / 0.9 : 0.9 + (u - 0.9));
   const part = turned({
-    base: at.clone().addScaledVector(n, -r * 0.5), axis: n, rows: 14, sides: 16, g: o.g, thick: r,
-    ring: (u, _a, q) => {
-      // A cuff of skin that rises to a thick round lid and turns in under the eyeball.
-      const t = u * 1.15;
-      q[0] = r * (t < 1 ? lerp(1.32, 1.08, ease(0, 1, t)) - 0.12 * ease(0.8, 1, t) : lerp(0.96, 0.5, (t - 1) / 0.15));
-      q[1] = r * (t < 1 ? (0.5 + 0.55 * stalk) * Math.sin((t * Math.PI) / 2) : (0.5 + 0.55 * stalk) - 0.35 * ((t - 1) / 0.15));
+    base: at.clone().addScaledVector(n, -r * 0.5), axis: n, rows: 16, sides: 32, g: o.g, thick: r,
+    ring: (u, a, q) => {
+      const roll = 0.105 * (1 + 0.16 * Math.cos(a + 0.4) + 0.07 * Math.cos(3 * a + 1)), top = high + 0.02 * Math.cos(2 * a + 0.7) - roll, t = Math.min(u / C, 1), b = clamp01((u - C) / (0.9 - C)) * Math.PI * 1.12, under = clamp01((u - 0.9) / 0.1);
+      q[0] = r * (1 + roll * Math.cos(b) + 0.21 * (1 - t) ** 2 - 0.3 * under);
+      q[1] = r * (top * (1 - (1 - t) ** 1.7) + roll * Math.sin(b) - 0.24 * under);
     },
-    paint: (u, a, s, p) => { o.paint?.(u, a, s, p); p.deep = Math.max(p.deep, 0.7 * ease(0.62, 0.95, u)); p.hollow = ease(0.86, 1, u); },
+    paint: (u, a, s, p) => { const w = was(u); o.paint?.(w, a, s, p); p.deep = Math.max(p.deep, 0.7 * ease(0.62, 0.95, w)); p.hollow = ease(0.86, 1, w); },
   });
   const wide = r * 1.9;
   rings.push({ part: index, u: 1, count: 1, phase: 0, kind: 'bead', width: wide, length: wide, ragged: 0, slot: 0, tone: 4, axis: (_s, d) => { d[0] = n.x; d[1] = n.y; d[2] = n.z; } });
@@ -357,8 +359,9 @@ export function laid<P extends Part>(part: P, host: Part): P {
   return part;
 }
 
-/** `sink`: how far the edge of the fillet goes under the skin, as a share of its width; more where the skin bends as it moves. */
-export interface Foot { rings?: number; flare?: number; rise?: number; blend?: number; sink?: number }
+/** `sink`: how far the edge of the fillet goes under the skin, as a share of its width; more where the skin bends as it moves.
+ * `deep`: how far the root runs on inside, in radii of the neck. In clear flesh it is seen: a flat end there reads as a sawn pipe. */
+export interface Foot { rings?: number; flare?: number; rise?: number; blend?: number; sink?: number; deep?: number }
 /** One stem of a thicket: a bent line from its root to its tip. */
 export interface Stem {
   /** The skin it grows from. Its root is then that place, it leaves along the normal there, and its first rings are the fillet. */
@@ -416,7 +419,7 @@ export function thicket(stems: Stem[], o: {
     const x = s.dorsal ? s.dorsal.clone() : basis(root ? root.n : t.subVectors(via, s.from).normalize())[0].clone();
     for (let i = 0; i < m; i++) {
       const j = Math.max(i - B, 0), q = place(j), w = 1 - q, foot = i <= B;
-      if (root) { let l = q; if (o.profile) { o.profile(q, k, z); l = z[0]; } T.push(i === 0 ? 0 : q0 + (1 - q0) * l); along(s, i === 0 ? 0 : q0 + (1 - q0) * l, p, t); if (i === 0) p.addScaledVector(root.n, -0.2 * s.r * girth(0)); }
+      if (root) { let l = q; if (o.profile) { o.profile(q, k, z); l = z[0]; } T.push(i === 0 ? 0 : q0 + (1 - q0) * l); along(s, i === 0 ? 0 : q0 + (1 - q0) * l, p, t); if (i === 0) p.addScaledVector(root.n, -(o.foot?.deep ?? 0.2) * s.r * girth(0)); }
       else {
         let l = q, v = w; if (o.profile) { o.profile(q, k, z); l = z[0]; v = 1 - l; }
         T.push(l);
@@ -434,7 +437,7 @@ export function thicket(stems: Stem[], o: {
       if (o.solid && j > 1 && j % 2 === 0 && i < m - 1) balls.push(p.x, p.y, p.z, s.r * girth(q));
     }
     const first = run.length - m, end = run[first + m - 1] || 1, reach = blend * end + run[first + neck];
-    for (let i = 0; i < m; i++) share.push(root ? 1 - ease(0, reach, i <= B ? run[first + neck] * (Math.max(i - 1, 0) / Math.max(B, 1)) ** 2 : run[first + i]) : 0);
+    for (let i = 0; i < m; i++) share.push(root && !(i === 0 && o.foot?.deep) ? 1 - ease(0, reach, i <= B ? run[first + neck] * (Math.max(i - 1, 0) / Math.max(B, 1)) ** 2 : run[first + i]) : 0);
   });
   const row = (u: number) => Math.min(Math.max(Math.round(u * R), 0), R);
   const len = stems.map((s) => s.from.distanceTo(s.to)), side = stems.map((s) => basis(t.subVectors(s.to, s.from).normalize())[0].clone());
@@ -579,6 +582,83 @@ export function sprung<S extends Sweep>(part: S, host: Part, o: { rings?: number
   return part;
 }
 
+/** A round stem as its neighbours feel it: a line, the girth at each of its points, and whether it closes in a ring. */
+export interface Strand { points: Vector3[]; girth: number[]; ring?: boolean }
+
+/**
+ * Stems that grow into each other as flesh does. Where two come near, the skin of each is drawn out to the one soft
+ * surface that wraps them all: at a knot every skin lies on that same surface, and no seam or crease shows where they
+ * meet. `soft` is the reach of the softness (a fillet about 2.4 times as wide). The answer, for stem `own` at place `x`
+ * along its points and the direction (dx, dy, dz): how far from its line the skin stands, how much of it is the others'
+ * flesh, and which way the common surface looks there. It never stands further out than `most` of its own girths.
+ */
+export function woven(strands: Strand[], soft: number, most = 1.7) {
+  const BLOCK = 4, far = 5 * soft, blocks: { of: number; from: number; to: number; x: number; y: number; z: number; r: number; near: number[] }[] = [], first: number[] = [];
+  strands.forEach(({ points, girth }, of) => {
+    first.push(blocks.length);
+    for (let from = 0; from < points.length - 1; from += BLOCK) {
+      const to = Math.min(from + BLOCK, points.length - 1), a = points[from], b = points[to], x = (a.x + b.x) / 2, y = (a.y + b.y) / 2, z = (a.z + b.z) / 2;
+      let r = 0; for (let i = from; i <= to; i++) r = Math.max(r, Math.hypot(points[i].x - x, points[i].y - y, points[i].z - z) + most * girth[i]);
+      blocks.push({ of, from, to, x, y, z, r, near: [] });
+    }
+  });
+  blocks.forEach((a, i) => { for (let j = 0; j < i; j++) {
+    const b = blocks[j], reach = a.r + b.r + far;
+    if ((a.x - b.x) ** 2 + (a.y - b.y) ** 2 + (a.z - b.z) ** 2 > reach * reach) continue;
+    // A stem does not feel its own flesh, unless it comes round to itself.
+    if (a.of === b.of) { const s = strands[a.of], n = Math.ceil((s.points.length - 1) / BLOCK), d = i - j; if (Math.min(d, s.ring ? n - d : d) < 3) continue; }
+    a.near.push(j); b.near.push(i);
+  } });
+  for (const b of blocks) b.near.sort((x, y) => x - y);
+  // Every stretch of every line, eleven numbers in a row: where it starts, where it goes, its length squared, the girth, how it changes and its most, the stem.
+  const lines = new Float64Array(blocks.reduce((n, b) => n + b.to - b.from, 0) * 11), start: number[] = []; let N = 0;
+  for (const b of blocks) {
+    start.push(N); const { points, girth } = strands[b.of];
+    for (let i = b.from; i < b.to; i++) {
+      const a = points[i], ex = points[i + 1].x - a.x, ey = points[i + 1].y - a.y, ez = points[i + 1].z - a.z;
+      lines.set([a.x, a.y, a.z, ex, ey, ez, Math.max(ex * ex + ey * ey + ez * ez, 1e-12), girth[i], girth[i + 1] - girth[i], Math.max(girth[i], girth[i + 1]), b.of], N); N += 11;
+    }
+  }
+  start.push(N);
+  // The points of a ring are asked for one after the other: what is too far from its middle is left out for them all.
+  const close: number[] = [], mid = new Vector3(NaN), out3 = [0, 0, 0]; let room = 0, asked = -1;
+  const gather = (near: number[], p: Vector3): void => {
+    close.length = 0; mid.copy(p);
+    for (const b of near) for (let o = start[b]; o < start[b + 1]; o += 11) {
+      const px = p.x - lines[o], py = p.y - lines[o + 1], pz = p.z - lines[o + 2], ex = lines[o + 3], ey = lines[o + 4], ez = lines[o + 5], t = clamp01((px * ex + py * ey + pz * ez) / lines[o + 6]);
+      const qx = px - ex * t, qy = py - ey * t, qz = pz - ez * t, most = room + far + lines[o + 9]; if (qx * qx + qy * qy + qz * qz < most * most) close.push(o);
+    }
+  };
+  /** The sum over the neighbours of exp(-gap / soft) at a point, and the way out of them. */
+  const pull = (x: number, y: number, z: number): number => {
+    let sum = 0; out3[0] = out3[1] = out3[2] = 0;
+    for (let k = 0; k < close.length;) {
+      const of = lines[close[k] + 10]; let least = far, ox = 0, oy = 0, oz = 0;
+      for (; k < close.length && lines[close[k] + 10] === of; k++) {
+        const o = close[k], px = x - lines[o], py = y - lines[o + 1], pz = z - lines[o + 2], ex = lines[o + 3], ey = lines[o + 4], ez = lines[o + 5], t = clamp01((px * ex + py * ey + pz * ez) / lines[o + 6]);
+        const qx = px - ex * t, qy = py - ey * t, qz = pz - ez * t, l = Math.sqrt(qx * qx + qy * qy + qz * qz), d = l - lines[o + 7] - lines[o + 8] * t; if (d < least) { least = d; ox = qx / l; oy = qy / l; oz = qz / l; }
+      }
+      if (least < far) { const e = Math.exp(-least / soft) - Math.exp(-far / soft); sum += e; out3[0] += ox * e; out3[1] += oy * e; out3[2] += oz * e; }
+    }
+    return sum;
+  };
+  return (own: number, x: number, p: Vector3, dx: number, dy: number, dz: number, r: number, out: number[]): void => {
+    const near = blocks[first[own] + Math.min(Math.floor(x / BLOCK), Math.ceil((strands[own].points.length - 1) / BLOCK) - 1)].near, end = most * r;
+    out[0] = r; out[1] = 0; out[2] = dx; out[3] = dy; out[4] = dz; if (!near.length) return;
+    if (asked !== own || end > room || p.x !== mid.x || p.y !== mid.y || p.z !== mid.z) { asked = own; room = 1.1 * end; gather(near, p); }
+    if (!close.length) return;
+    for (let k = 0, t = r; k < 8; k++) {
+      const others = pull(p.x + dx * t, p.y + dy * t, p.z + dz * t), sum = Math.exp((r - t) / soft) + others;
+      if (k === 0) out[1] = others / sum;
+      const own1 = sum - others, nx = out3[0] + dx * own1, ny = out3[1] + dy * own1, nz = out3[2] + dz * own1, l = Math.hypot(nx, ny, nz) || 1; out[2] = nx / l; out[3] = ny / l; out[4] = nz / l;
+      // Halfway down the fillet the skin goes a hair under the neighbour's, which goes on from there.
+      const step = soft * Math.log(sum) - 0.16 * r * ease(0.45, 0.85, others / sum);
+      if (step < 0.01 * r) break;
+      t = out[0] = Math.min(t + 1.1 * step, end); if (t === end) break;
+    }
+  };
+}
+
 /** The line of a limb as it is drawn, from ring to ring: where it bends hard, what stands on the true curve stands beside it. */
 export function drawnLine(part: Sweep): (u: number, out: Vector3) => Vector3 {
   const at = Array.from({ length: part.rows + 1 }, (_v, i) => { const w = part.rowU ? part.rowU(i, part.rows) : i / part.rows, u = part.was?.(w) ?? w; return { u, p: part.frame(u).point.clone() }; });
@@ -587,7 +667,7 @@ export function drawnLine(part: Sweep): (u: number, out: Vector3) => Vector3 {
 /** Fewer rows and sides for animals that stand small in the picture. What is round enough to show corners (a bead has 8 sides or more) keeps 8. */
 export function coarse(parts: Part[], k: number): void {
   cuts++;
-  for (const p of parts) { if (!RUNS.has(p)) p.rows = Math.max(Math.round(p.rows * k), Math.min(p.rows, 8)); p.sides = Math.max(Math.round(p.sides * k), Math.min(p.sides, RUNS.has(p) ? (p.sides > 7 ? 8 : 4) : 7)); }
+  for (const p of parts) { if (!RUNS.has(p)) p.rows = Math.max(Math.round(p.rows * k), Math.min(p.rows, 8)); p.sides = Math.max(Math.round(p.sides * k), Math.min(p.sides, RUNS.has(p) ? (p.sides > 7 ? 8 : p.least ?? 4) : 7)); }
 }
 
 /** Sets finished parts down elsewhere: a place, three axes at right angles, a size. */
@@ -595,7 +675,7 @@ export function placed(parts: Part[], o: { p: Vector3; x: Vector3; y: Vector3; z
   const { p: c, x: X, y: Y, z: Z, s: k } = o, w = [0, 0, 0];
   const turn = (x: number, y: number, z: number, m: number) => { w[0] = (X.x * x + Y.x * y + Z.x * z) * m; w[1] = (X.y * x + Y.y * y + Z.y * z) * m; w[2] = (X.z * x + Y.z * y + Z.z * z) * m; };
   for (const part of parts) {
-    const { at, site, sample, sd, paint, furl, den, bound: b } = part, size = (s: SurfaceSample) => { turn(s.cx, s.cy, s.cz, k); s.cx = w[0] + c.x; s.cy = w[1] + c.y; s.cz = w[2] + c.z; s.r *= k; };
+    const { at, site, sample, sd, paint, furl, face, den, bound: b } = part, size = (s: SurfaceSample) => { turn(s.cx, s.cy, s.cz, k); s.cx = w[0] + c.x; s.cy = w[1] + c.y; s.cz = w[2] + c.z; s.r *= k; };
     if (at) part.at = (u, a, out) => { at(u, a, out); turn(out[0], out[1], out[2], k); out[0] = w[0] + c.x; out[1] = w[1] + c.y; out[2] = w[2] + c.z; };
     if (site) part.site = (u, a, s) => { site(u, a, s); size(s); };
     part.sample = (u, a, s) => {
@@ -609,6 +689,7 @@ export function placed(parts: Part[], o: { p: Vector3; x: Vector3; y: Vector3; z
     part.sd = (x, y, z) => { const dx = x - c.x, dy = y - c.y, dz = z - c.z; return k * sd((dx * X.x + dy * X.y + dz * X.z) / k, (dx * Y.x + dy * Y.y + dz * Y.z) / k, (dx * Z.x + dy * Z.y + dz * Z.z) / k); };
     if (paint) part.paint = (u, a, s, p) => { paint(u, a, s, p); if (p.fx || p.fy || p.fz) { turn(p.fx, p.fy, p.fz, k); p.fx = w[0]; p.fy = w[1]; p.fz = w[2]; } };
     if (den) { const moved = new Map<Den, Den>(); part.den = (u) => { const d = den(u); let m = moved.get(d); if (!m) { turn(d.at.x, d.at.y, d.at.z, k); m = { ...d, at: new Vector3(w[0] + c.x, w[1] + c.y, w[2] + c.z), dir: new Vector3(), bore: d.bore * k, deep: d.deep * k }; turn(d.dir.x, d.dir.y, d.dir.z, 1); m.dir.fromArray(w); moved.set(d, m); } return m; }; }
+    if (face) part.face = (u, a, o) => { face(u, a, o); turn(o[0], o[1], o[2], 1); o[0] = w[0]; o[1] = w[1]; o[2] = w[2]; };
     if (furl) part.furl = (u, a, o) => { furl(u, a, o); for (const [i, m] of [[0, k], [4, k], [9, 1]]) { turn(o[i], o[i + 1], o[i + 2], m); o[i] = w[0]; o[i + 1] = w[1]; o[i + 2] = w[2]; } o[0] += c.x; o[1] += c.y; o[2] += c.z; };
     turn(b.x, b.y, b.z, k); part.bound = { x: w[0] + c.x, y: w[1] + c.y, z: w[2] + c.z, r: b.r * k };
   }
@@ -649,15 +730,15 @@ export interface Seat { p: Vector3; n: Vector3; r: number; phase?: number; /** T
  * Open polyps or cups, one a seat: a stalk, a flare of `lobes` tentacles, a mouth. `lift` is the
  * height of the flare over its width. All in one part.
  */
-export function blooms(seats: Seat[], o: { /** Rings of the fillet of a polyp that has a skin to be born from. */ fillet?: number; lobes?: number; sides?: number; lift?: number; deep?: number; cut?: number; curl?: number; sway?: number; fold?: Vector3; paint(row: number, a: number, k: number, p: Paint): void; move?(k: number, p: Paint): void }): Part {
+export function blooms(seats: Seat[], o: { /** A thick cushion with a dimple, not a saucer with a thin edge. */ plump?: boolean; /** Rings of the fillet of a polyp that has a skin to be born from. */ fillet?: number; lobes?: number; sides?: number; lift?: number; deep?: number; cut?: number; curl?: number; sway?: number; fold?: Vector3; paint(row: number, a: number, k: number, p: Paint): void; move?(k: number, p: Paint): void }): Part {
   const lift = o.lift ?? 1, lobes = o.lobes ?? 8, cut = o.cut ?? 0.55, curl = o.curl ?? 0;
   // Rows: foot, neck, cup, rim, petals, back in over the lip to the mouth.
-  const R = [0.34, 0.26, 0.5, 1, 0.92, 0.4, 0.14], H = [-0.15, 0.45, 0.72, 0.98 + curl, 1.03 + curl, 0.86, 0.86 - (o.deep ?? 0.25)];
+  const top = 0.86 - (o.deep ?? 0.25), R = o.plump ? [0.34, 0.36, 0.78, 1, 0.84, 0.46, 0.14] : [0.34, 0.27, 0.64, 1, 0.9, 0.44, 0.14], H = o.plump ? [-0.15, 0.3, 0.46, 0.74, 0.99, 0.99, top] : [-0.15, 0.42, 0.72, 0.95 + curl, 1.03 + curl, 0.89, top];
   const stems = seats.map((s): Stem => ({ on: s.on, from: s.p, to: s.p.clone().addScaledVector(s.n, s.r * lift), r: s.r, phase: s.phase }));
   const m = R.length - 1, rowOf = (q: number) => { let b = 0; for (let i = 1; i <= m; i++) if (Math.abs(clamp01(H[i]) + i * 1e-4 - q) < Math.abs(clamp01(H[b]) + b * 1e-4 - q)) b = i; return b; };
   return thicket(stems, {
     rows: m, sides: Math.max(o.sides ?? lobes * 2, cut ? 0 : 12), sway: o.sway ?? 0, tip: 0, foot: { rings: o.fillet ?? 2, flare: 0.9, rise: 0.8, blend: 0.3 }, spread: (q) => { const i = Math.round(q * m); return clamp01(H[i]) + i * 1e-4; },
-    r: (q) => R[rowOf(q)], form: (q, a, k) => { const i = rowOf(q); return i === 3 || i === 4 ? 1 - cut * (0.5 - 0.5 * Math.cos(lobes * a + k)) : 1; },
+    r: (q) => R[rowOf(q)], form: (q, a, k) => { const i = rowOf(q); return i === 3 || i === 4 || (o.plump && i === 2) ? 1 - cut * (0.7 + 0.6 * unitAt(ODD, 61, k)) * (0.5 - 0.5 * Math.cos(lobes * a + k)) + 0.05 * Math.cos(a + 2.4 * k) : 1; },
     // The cup nods, its foot stays where it is set.
     paint: (q, a, k, p) => { const row = rowOf(q); if (o.move) { o.move(k, p); const w = ease(0.5, 3, row); p.fx *= w; p.fy *= w; p.fz *= w; } o.paint(row, a, k, p); },
   });
@@ -740,8 +821,9 @@ export function tilted(parts: Part[], angle: number, axis = new Vector3(1, 0, 0)
     for (const [x, y, z] of keys) { v.set(s[x] as number, s[y] as number, s[z] as number).applyAxisAngle(axis, angle); (s[x] as number) = v.x; (s[y] as number) = v.y; (s[z] as number) = v.z; }
   };
   for (const part of parts) {
-    const { at, site, sample, sd } = part;
+    const { at, site, sample, sd, face } = part;
     part.at = at && ((u, a, out) => { at(u, a, out); v.fromArray(out).applyAxisAngle(axis, angle).toArray(out); });
+    part.face = face && ((u, a, out) => { face(u, a, out); v.fromArray(out).applyAxisAngle(axis, angle).toArray(out); });
     part.site = site && ((u, a, s) => { site(u, a, s); turnBy(s, [['cx', 'cy', 'cz']]); });
     part.sample = (u, a, s) => { sample(u, a, s); turnBy(s, [['px', 'py', 'pz'], ['nx', 'ny', 'nz'], ['cx', 'cy', 'cz'], ['tx', 'ty', 'tz'], ['ax', 'ay', 'az']]); return s; };
     part.sd = (x, y, z) => { v.set(x, y, z).applyAxisAngle(axis, -angle); return sd(v.x, v.y, v.z); };

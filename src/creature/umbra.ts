@@ -34,6 +34,10 @@ const outline = (x: number, round: boolean) => round ? Math.max(0, 1 - x * x) **
 const MANTLE = 72, WEB = 34, ROWS = MANTLE + WEB;
 const STEPS = 40, ROUND = 12;
 const DISC = 7;
+/** Place between two arms, 0 to 1, of a column of the web: the columns gather at the arms, where the hem turns. */
+const between = (phi: number, t: number) => phi - 0.24 * smooth(0, 0.3, t) * Math.sin(TAU * phi) / TAU;
+/** How far the hem of the web hangs back between two arms: a sheet drawn tight bends evenly from arm to arm, with no straight stretch in the middle. */
+const hollow = (phi: number) => 1.45 * Math.max(0, 4 * phi * (1 - phi)) ** 0.94;
 /** Height of the eyes on the head (share of the mantle rows) and their angle above the side. */
 const EYE = 0.885, ORBIT = 0.68;
 
@@ -71,7 +75,7 @@ const SHAPES: Record<CephForm, Shape> = {
   // A blanket octopus: a small mantle, and a cape strung between some of its arms.
   cape: { mantle: 0.29, girth: 0.1, arms: 0.62, crown: 0.07, head: 0.09, full: 0.52, point: 0.6, depth: 0.94,
     fin: 0.022, spread: 0, finAt: 0.42, finLong: 0.3, sweep: 0, finWaves: 1, finRate: 0.3, finBeat: 0.4,
-    web: 0.93, sag: 0.13, flare: 0.92, hang: 0.62, curl: 1.7, thick: 0.0165, eye: 0.52, feeler: 1 },
+    web: 0.93, sag: 0.27, flare: 0.92, hang: 0.62, curl: 1.7, thick: 0.0165, eye: 0.52, feeler: 1 },
 };
 
 /** The identity every draw of the body hangs from. */
@@ -138,6 +142,15 @@ class Rig {
   get mantle() { return 0.78 * this.shape.mantle * this.L + this.skull; }
   get head() { return this.shape.head * this.L; }
 
+  /**
+   * Station of mantle row `i`. The rows stand closer where an outline turns: at the tip, which closes in a dome and
+   * not in a cut gem, and at both ends of an ear.
+   */
+  private station(i: number) {
+    const f = this.shape, t = i / MANTLE, u = t * (1 - 0.62 * Math.exp(-t / 0.075)), x = (u - f.finAt) / f.finLong;
+    return f.spread > 0 && Math.abs(x) < 1 ? u + (0.6 * f.finLong * Math.sin(Math.PI * x)) / Math.PI : u;
+  }
+
   /** Half-width of the mantle and head at station `u`, before breath and stroke. */
   private girth(u: number) {
     const s = this.shape, L = this.L;
@@ -166,7 +179,7 @@ class Rig {
     this.middle.fill(0);
     for (let k = 0; k < this.arms; k++) {
       const a = TAU * (k + 0.5) / this.arms, ca = Math.cos(a), sa = Math.sin(a);
-      const own = unitAt(this.key, 60 + k, 620), phase = TAU * unitAt(this.key, 80 + k, 620);
+      const own = unitAt(this.key, 60 + k, 620), phase = TAU * unitAt(this.key, 80 + k, 620), lax = 0.84 + 0.32 * unitAt(this.key, 100 + k, 620);
       const len = f.arms * L * this.long[k], ds = len / STEPS, feeler = this.long[k] > 1.4;
       const order = ((k * 3 + 1) % this.arms) / this.arms;
       for (let i = 0; i < 4; i++) {
@@ -190,7 +203,7 @@ class Rig {
         const open = hover * (1 - shut) * (1 + 0.24 * puff);
         const rise = smooth(0, 0.2, s), down = smooth(0.24, 0.92, s), tip = s * s * s;
         const curl = f.curl * (0.55 + 0.75 * own) * (feeler ? 0.35 : 1) * (1 - 0.86 * reach) * (0.82 + 0.18 * Math.sin(0.27 * slow * time + phase));
-        const theta = open * (f.flare * rise * (1 + 0.35 * reach) - f.hang * down * (1 - 0.5 * reach) + curl * tip * s)
+        const theta = open * (f.flare * lax * rise * (1 + 0.35 * reach) - f.hang * (0.6 + 0.4 * lax) * down * (1 - 0.5 * reach) + curl * tip * s)
           + 0.05 * shut + still * (0.2 * s * (1 - 0.6 * shut)) * Math.sin(TAU * 0.85 * s - wave + phase);
         const zeta = still * s * (0.24 * (1 - 0.65 * shut) * Math.sin(TAU * 0.6 * s - 0.77 * wave + 1.9 * phase)
           + reach * 0.62 * Math.sin(TAU * 0.13 * slow * time + phase - 1.6 * s));
@@ -262,7 +275,7 @@ class Rig {
     const nodZ = rest ? 0 : 0.05 * Math.sin(0.19 * time + 1 + field);
     let now: Stroke = jet(0);
     for (let i = 0; i < MANTLE; i++) {
-      const u = i / MANTLE, soft = 1 - smooth(0.6, 0.79, u);
+      const u = this.station(i), soft = 1 - smooth(0.6, 0.79, u);
       // The contraction runs from the collar to the tip.
       if (!rest && i % 3 === 0) now = jet(clock - 0.2 * (1 - u), fright - 0.2 * (1 - u));
       const swell = 1 + soft * (0.035 * breath + 0.13 * now.intake - 0.3 * now.squeeze) * smooth(0, 0.2, u);
@@ -272,7 +285,9 @@ class Rig {
       const reach = f.fin * L * outline((u - f.finAt) / f.finLong, f.spread > 0) * smooth(0, 0.05, u) * soft;
       const lay = 1 - 0.75 * Math.min(1, now.coast), held = effort * lay;
       const angle = fin - TAU * f.finWaves * (u - f.finAt) / (2.4 * f.finLong);
-      const near = smooth(1.5, 0.9, Math.abs(u - f.finAt) / f.finLong), presence = Math.min(1, reach / (0.35 * f.girth * L));
+      const place = Math.abs(u - f.finAt) / f.finLong;
+      // An ear stands on a shoulder of the flank that flattens well before and after it.
+      const presence = f.spread > 0 ? soft * smooth(1.55, 0.5, place) : Math.min(1, reach / (0.35 * f.girth * L));
       for (let j = 0; j <= sides; j++) {
         const c = this.cos[j], q = this.sin[j], side = c < 0 ? -1 : 1, lat = Math.abs(c);
         const wide = smooth(0.42, 1, lat), d = reach * wide;
@@ -284,7 +299,7 @@ class Rig {
           const brow = headW * smooth(0.76, 0.8, u) * (1 - smooth(0.95, 1, u)) * (0.24 * bell(e / 1.9) + 0.13 * bell((e - 1.0) / 0.42) - 0.2 * bell(e / 0.9));
           x += brow * c; z += brow * q;
         }
-        S[w++] = cx + x; S[w++] = y + (f.sweep + (f.spread > 0 ? 0.24 * held * Math.cos(angle - 1.5 * wide) : 0)) * d + (1 - lay) * 0.3 * d + f.spread * (u - f.finAt) * Lm * wide * soft * near; S[w++] = cz + z;
+        S[w++] = cx + x; S[w++] = y + (f.sweep + (f.spread > 0 ? 0.24 * held * Math.cos(angle - 1.5 * wide) : 0)) * d + (1 - lay) * 0.3 * d + f.spread * (u - f.finAt) * Lm * smooth(0, 0.8, d / (f.fin * L)); S[w++] = cz + z;
       }
     }
     // The web: a sheet hung between neighbouring ribs, full when it opens, pleated when it shuts.
@@ -294,9 +309,9 @@ class Rig {
     for (let i = 0; i <= WEB; i++) {
       const t = i / WEB;
       for (let j = 0; j <= sides; j++) {
-        const g = (j / this.cell - 0.5 + this.arms) % this.arms, k = Math.min(last, Math.floor(g)), phi = g - k, m = k === last ? 0 : k + 1;
-        const hang = 4 * phi * (1 - phi);
-        const s = t * (this.webs[k] + (this.webs[m] - this.webs[k]) * phi * phi * (3 - 2 * phi)) * (1 - f.sag * hang);
+        const g = (j / this.cell - 0.5 + this.arms) % this.arms, k = Math.min(last, Math.floor(g)), phi = between(g - k, t), m = k === last ? 0 : k + 1;
+        const hang = 4 * phi * (1 - phi), hem = hollow(phi) * (0.8 + 0.4 * unitAt(this.key, 120 + k, 620));
+        const s = t * (this.webs[k] + (this.webs[m] - this.webs[k]) * phi * phi * (3 - 2 * phi)) * (1 - Math.min(f.sag * hem, 0.8));
         const e = Math.min(STEPS - 1, Math.floor(s * STEPS)), h = s * STEPS - e;
         const a = 3 * (k * (STEPS + 1) + e), b = 3 * (m * (STEPS + 1) + e), lift = i === 0 ? 0.14 * crown : thick * 0.3 * (1 - s) + 0.14 * crown * (1 - smooth(0, 0.3, s));
         const ax = centre[a] + (centre[a + 3] - centre[a]) * h + outward[a] * lift, ay = centre[a + 1] + (centre[a + 4] - centre[a + 1]) * h + outward[a + 1] * lift, az = centre[a + 2] + (centre[a + 5] - centre[a + 2]) * h + outward[a + 2] * lift;
@@ -335,11 +350,11 @@ class Rig {
     for (let k = 0; k < this.arms; k++) for (let i = 0; i <= STEPS; i++) for (let j = 0; j <= ROUND; j++) put(3, this.long[k] > 1.4 ? 1 : 0, i / STEPS, 2 + j / ROUND);
     for (let i = 0; i <= DISC; i++) for (let j = 0; j <= this.sides; j++) put(-1, i / DISC, 0, 0);
     for (let i = 0; i <= ROWS; i++) for (let j = 0; j <= this.sides; j++) {
-      const u = i / MANTLE, g = (j / this.cell - 0.5 + this.arms) % 1;
+      const u = this.station(i), g = (j / this.cell - 0.5 + this.arms) % 1;
       if (i < MANTLE) {
         const reach = outline((u - this.shape.finAt) / this.shape.finLong, this.shape.spread > 0) * smooth(0, 0.05, u);
         put(u, smooth(0.42, 1, Math.abs(this.cos[j])) * reach, 0, g);
-      } else put(1 + (i - MANTLE) / WEB, 0, (i - MANTLE) / WEB, g);
+      } else put(1 + (i - MANTLE) / WEB, 0, (i - MANTLE) / WEB, between(g, (i - MANTLE) / WEB));
     }
     return out;
   }

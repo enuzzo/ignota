@@ -127,6 +127,10 @@ export class Blades {
       let y = -9;
       for (let j = -3; j <= 3; j++) for (const w of [-0.8, 0, 0.8]) y = max(y, rest((j / 6) * length * 0.94, w * width) - lift((j / 6) * length * 0.94, w * width));
       if (y - rest(0, 0) > 0.09) continue;
+      // It lies on something, not on the tip of a twig with the rest of it in the water.
+      let held = 0;
+      for (let j = -3; j <= 3; j++) for (const w of [-0.8, 0, 0.8]) if (y + lift((j / 6) * length * 0.94, w * width) - rest((j / 6) * length * 0.94, w * width) < 0.04 + 0.12 * length) held++;
+      if (held < 12) continue;
       y += 0.006 + 0.02 * r(6);
       const c = colours[Math.floor(r(7) * colours.length)], phase = r(8) * 6.283, root = new Vector3(at[0], y, at[1]), shade = 0.6 + 0.7 * r(9);
       this.body.grid(size < 0.3 ? 2 : 6, size < 0.3 ? 7 : 12, (s, t) => {

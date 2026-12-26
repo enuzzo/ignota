@@ -3,7 +3,7 @@ import type { Genome } from '../../genome/genome';
 import { unitAt } from '../../genome/hash';
 import { Body, type Paint, type Part, type SurfaceSample } from '../parts';
 import type { TissueSpec } from '../tissue';
-import { BARE, ODD, along, bare, bump, clamp01, curve, drawnLine, dyed, ease, flank, held, lerp, limb, loose, nearest, oared, slivers, sprung, thicket, tilted, turned, waver, type Dye, type Grip, type Hair, type Stem } from './kit';
+import { BARE, ODD, along, bare, bump, clamp01, curve, drawnLine, dyed, ease, flank, held, lerp, limb, loose, nearest, oared, slivers, sprung, thicket, tilted, turned, turnTo, waver, type Dye, type Grip, type Hair, type Stem } from './kit';
 import { TAU, V, walk } from './shared';
 import type { Plan } from './types';
 
@@ -231,15 +231,18 @@ function bud({ P, U, parts }: Make): Made {
     const petal = (u: number, a: number) => { const f = (((a / TAU) * 5) % 1 + 1.5) % 1 - 0.5, w = 0.16 * ease(0.2, 0.75, u) * (1 - 0.45 * ease(0.8, 1, u)); return { edge: bump(Math.abs(f) - w, 0.03) * ease(0.2, 0.3, u), in: Math.abs(f) < w ? 1 : 0, f, w }; };
     parts.push(turned({
       base: top.point.clone().addScaledVector(T, -0.02), axis: T, dorsal: top.dorsal, rows: 70, sides: 110, thick: R * 0.6,
-      ring: (u, a, q) => { const e = petal(u, a); q[0] = R * Math.sin(Math.PI * clamp01(0.04 + 0.93 * u) ** 0.88) ** 0.85 * (1 + corner * Math.cos(5 * a + (corner > 0.12 ? 0 : Math.PI)) * Math.sin(Math.PI * u) - 0.07 * e.in + 0.03 * e.edge + 0.012 * Math.sin(u * 150) * e.in); q[1] = H * u; },
+      ring: (u, a, q) => { const e = petal(u, a); q[0] = R * Math.sin(Math.PI * clamp01(0.04 + 0.93 * u) ** 0.88) ** 0.85 * (1 + corner * Math.cos(5 * a + (corner > 0.12 ? 0 : Math.PI)) * Math.sin(Math.PI * u) - 0.07 * ease(e.w + 0.035, e.w - 0.035, Math.abs(e.f)) * ease(0.2, 0.3, u) + 0.05 * e.edge + 0.05 * Math.cos(Math.PI * e.f) * Math.sin(Math.PI * u) + 0.012 * Math.sin(u * 150) * e.in); q[1] = H * u; },
       paint: (u, a, _s, p) => { const e = petal(u, a); p.shell = 1; p.pale = 0.8 * e.edge; p.tip = 0.75 * e.in * (0.55 + 0.45 * Math.sin(u * 150)); p.mark = 0.65 * (1 - e.in) * (0.4 + 0.6 * ease(-0.4, 0.8, Math.sin(u * 34))); p.hollow = 0.4 * e.in + 0.4 * bump(Math.abs(e.f) - 0.5, 0.02); p.deep = 0.7 * ease(0.96, 1, u); },
     }));
     const m = 34, l = (0.5 + 0.55 * P.reach) * s, body = parts[parts.length - 1];
-    for (let f = 0; f < 5; f++) for (const z of [-1, 1]) for (let j = 0; j < m; j++) { const u = 0.32 + 0.64 * (j / m), w = 0.16 * ease(0.2, 0.75, u) * (1 - 0.45 * ease(0.8, 1, u)), a = ((f + z * w) / 5) * TAU, on = { host: body, u, a }, q = body.sample(u, a, { ...EMPTY }), p = V(q.px, q.py, q.pz), nn = V(q.nx, q.ny, q.nz), ll = l * (0.7 + 0.45 * U(20 + f, j)); brush.push({ on, from: p, via: p.clone().addScaledVector(nn, ll * (0.25 + 0.4 * open)).addScaledVector(T, ll * (0.45 - 0.1 * open)), to: p.clone().addScaledVector(nn, ll * (0.2 + 0.85 * open)).addScaledVector(T, ll * (1 - 0.75 * open * open)), r: 0.0078 * s, dorsal: nn.clone().negate(), phase: turnOf(f) + u * 4, path: waver(brush.length, ll) }); }
+    for (let f = 0; f < 5; f++) for (const z of [-1, 1]) for (let j = 0; j < m; j++) { const u = 0.32 + 0.64 * (j / m), w = 0.16 * ease(0.2, 0.75, u) * (1 - 0.45 * ease(0.8, 1, u)), a = ((f + z * w) / 5) * TAU, on = { host: body, u, a }, q = body.sample(u, a, { ...EMPTY }), p = V(q.px, q.py, q.pz), nn = V(q.nx, q.ny, q.nz), across = new Vector3().crossVectors(T, nn).normalize().multiplyScalar(z), odd = (i: number) => unitAt(ODD + 2, (f * 2 + (z > 0 ? 1 : 0)) * m + j, i) - 0.5;
+      // Longest from the shoulder of the bud, shorter towards the summit and the foot, and the two rows of a petal part like the vane of a feather: a flame, not a brush cut level.
+      const ll = l * (0.7 + 0.45 * U(20 + f, j)) * (0.62 + 0.5 * Math.sin(Math.PI * clamp01((u - 0.2) / 0.85)) ** 0.8) * (1 + 0.3 * odd(0)), shut = 1 - open, fan = 0.36 + 0.36 * odd(1), out = 0.42 + 0.26 * open + 0.2 * odd(2);
+      brush.push({ on, from: p, via: p.clone().addScaledVector(nn, ll * out).addScaledVector(across, ll * fan).addScaledVector(T, ll * (0.44 - 0.1 * open)), to: p.clone().addScaledVector(nn, ll * (0.16 + 0.89 * open - 0.24 * shut * shut + 0.24 * odd(3))).addScaledVector(across, ll * (0.85 * fan + 0.25 * odd(4))).addScaledVector(T, ll * (0.98 - 0.7 * open * open)), r: 0.0078 * s, dorsal: nn.clone().negate(), phase: turnOf(f) + u * 4, path: waver(brush.length, ll) }); }
   }
   const sweep = brush.map((b) => { const t = b.to.clone().sub(b.from).normalize(); return V(1, 0, 0).addScaledVector(t, -t.x).normalize().multiplyScalar(0.09 * b.from.distanceTo(b.to)); }), q = [0, 0, 0, 0, 0];
   const blow = (k: number, q: number, p: Paint) => { const h = q * q, s = sweep[k]; p.fx = s.x * h; p.fy = s.y * h; p.fz = s.z * h; p.phase = brush[k].phase!; };
-  const arms = thicket(brush, { rows: 9, sides: 4, foot: { rings: 1, flare: 0.8, rise: 0.8, blend: 0.08 }, r: (q) => 1.25 - q, paint: (q, _a, k, p) => { p.shell = 1; p.pale = 0.35 * (1 - q); p.tip = 0.75 * q; p.thin = 0.4 + 0.4 * q; blow(k, q, p); } });
+  const arms = thicket(brush, { rows: 12, sides: 3, foot: { rings: 1, flare: 0.8, rise: 0.8, blend: 0.08 }, r: (q) => 1.25 - q, paint: (q, _a, k, p) => { p.shell = 1; p.pale = 0.35 * (1 - q); p.tip = 0.75 * q; p.thin = 0.4 + 0.4 * q; blow(k, q, p); } });
   const hairs = [arms, podia(brush, arms, { n: 12, long: 0.028 * 1.35, w: 0.0026 * 1.35, paint: (k, q, tip, p) => { p.thin = 1; p.tip = 0.35 + 0.4 * q; p.pale = 0.2 + 0.3 * tip; blow(k, q, p); } })];
   parts.push(...hairs);
   // A tube foot goes with the point of the arm it stands on: both say how far that is along the bent line, not along a straight one.
@@ -258,17 +261,27 @@ function fist({ P, U, parts }: Make): Made {
   {
     const s = 1.1 * (0.85 + 0.3 * P.size), b = V(0, 0, 0), T = V(0, 1, 0), R = 0.34 * s, H = (0.45 + 0.5 * P.tall) * s, grip = 0.2 + 0.8 * U(11);
     const x = V(1, 0, 0).addScaledVector(T, -T.x).normalize(), y = new Vector3().crossVectors(T, x);
+    // Warts in staggered rows, no two of a size, on a goblet with round buttresses and a rolled lip.
+    const wart = (t: number, a: number) => { const v = t * 6.5, c = Math.floor(v), g = (a / TAU) * 18 + 0.5 * (c % 2), n = Math.floor(g), big = 0.35 + 0.65 * unitAt(ODD + 3, ((n % 18) + 18) % 18 + 18 * c); return big * clamp01(1 - ((g - n - 0.5) ** 2 + (v - c - 0.5) ** 2) * 4.5) ** 1.5 * ease(0.06, 0.25, t) * ease(1, 0.86, t); };
+    // The wings are swellings of a round cup, each with its own breadth, height and lean: a ridge as sharp as the others made it a cut stone.
+    const fins = Array.from({ length: keel }, (_v, j) => ({ a: ((j + 0.16 * (unitAt(ODD, j, 50) - 0.5)) / keel) * TAU, far: wings * (0.34 + 0.26 * unitAt(ODD, j, 51)), wide: (keel > 5 ? 0.17 : 0.27) * (0.85 + 0.35 * unitAt(ODD, j, 52)), high: 1 + 0.5 * unitAt(ODD, j, 53), lean: 0.3 * (unitAt(ODD, j, 54) - 0.5) }));
+    const wing = (t: number, a: number) => { let w = 0; for (const f of fins) w += f.far * bump(turnTo(a, f.a + f.lean * t), f.wide) * Math.sin(Math.PI * Math.min(t, 1) ** f.high) ** 1.3; return w; };
+    const lip = 0.1 * R;
     const cup = turned({
-      base: b, axis: T, dorsal: x, rows: 44, sides: 80, thick: R * 0.6,
-      ring: (u, a, q) => { const t = Math.min(u / 0.85, 1), k = clamp01((u - 0.85) / 0.15), knob = Math.max(0, Math.sin(a * 7 + 2 * Math.sin(u * 9)) * Math.sin(u * 23)); q[0] = R * (0.06 + 0.98 * Math.sin((t * Math.PI) / 2) ** 0.8) * (1 + 0.07 * knob + 0.03 * Math.cos(10 * a) * t + wings * Math.abs(Math.cos((keel * a) / 2)) ** 14 * bump(t - 0.55, 0.3)) * (1 - 0.75 * k); q[1] = H * t - H * 0.35 * k; },
-      paint: (u, a, _s, p) => { const knob = Math.max(0, Math.sin(a * 7 + 2 * Math.sin(u * 9)) * Math.sin(u * 23)); p.shell = 1; p.pale = 0.75 * ease(0.4, 0.9, knob); p.mark = 0.6 * (1 - knob) * ease(0.1, 0.5, u); p.deep = 0.8 * ease(0.88, 1, u) + 0.3 * (1 - ease(0, 0.25, u)); p.hollow = 0.3 * (1 - knob); },
+      base: b, axis: T, dorsal: x, rows: 46, sides: 108, thick: R * 0.6,
+      ring: (u, a, q) => {
+        const t = Math.min(u / 0.68, 1), roll = clamp01((u - 0.68) / 0.16) * Math.PI, k = clamp01((u - 0.84) / 0.16), uneven = 1 + 0.035 * Math.sin(2 * a + 1) + 0.03 * Math.cos(5 * a) * t;
+        q[0] = (R * (0.06 + 0.94 * Math.sin((t * Math.PI) / 2) ** 0.5) * uneven * (1 + 0.16 * Math.sin(Math.PI * t ** 0.75) + 0.05 * wart(t, a) + wing(t, a)) - lip * (1 - Math.cos(roll))) * (1 - 0.8 * k);
+        q[1] = H * t + lip * Math.sin(roll) * (1 + 0.5 * Math.cos(5 * a)) - H * 0.3 * Math.sin((k * Math.PI) / 2);
+      },
+      paint: (u, a, _s, p) => { const knob = wart(Math.min(u / 0.68, 1), a); p.shell = 1; p.pale = 0.75 * ease(0.2, 0.7, knob); p.mark = 0.6 * (1 - knob) * ease(0.1, 0.5, u); p.deep = 0.8 * ease(0.84, 1, u) + 0.3 * (1 - ease(0, 0.25, u)); p.hollow = 0.3 * (1 - knob); },
     });
     parts.push(cup); hooked = cup;
     for (let j = 0; j < 10; j++) {
-      const a = ((j + 0.5) / 10) * TAU, o = x.clone().multiplyScalar(Math.cos(a)).addScaledVector(y, Math.sin(a)), l = s * (0.95 + 0.4 * P.reach) * (j % 2 ? 0.93 : 1.05), q = b.clone().addScaledVector(T, H * 0.92).addScaledVector(o, R * 0.76), pts: Vector3[] = [q], d = o.clone().multiplyScalar(0.9).addScaledVector(T, 0.8).normalize(), ax = new Vector3().crossVectors(o, T), p = q.clone();
-      for (let k = 1; k <= 26; k++) { const t = k / 26; d.applyAxisAngle(ax, (0.7 + grip * 4.4 * t ** 1.3) / 26); p.addScaledVector(d, (l / 26) * (1.25 - 0.6 * t)); pts.push(p.clone()); }
+      const a = ((j + 0.5) / 10) * TAU, o = x.clone().multiplyScalar(Math.cos(a)).addScaledVector(y, Math.sin(a)), l = s * (0.95 + 0.4 * P.reach) * (j % 2 ? 0.93 : 1.05) * (0.86 + 0.28 * U(14, j)), q = b.clone().addScaledVector(T, H * 0.94).addScaledVector(o, R * 0.84), pts: Vector3[] = [q], d = o.clone().multiplyScalar(0.9).addScaledVector(T, 0.8).normalize(), ax = new Vector3().crossVectors(o, T), p = q.clone();
+      for (let k = 1; k <= 26; k++) { const t = k / 26; d.applyAxisAngle(ax, (0.7 + grip * (3.9 + U(15, j)) * t ** 1.3) / 26); p.addScaledVector(d, (l / 26) * (1.25 - 0.6 * t)); pts.push(p.clone()); }
       const thick = R * 0.235, bones = 13;
-      const finger = limb({ points: pts, dorsal: o, rows: 60, sides: 14, r: (u) => thick * (1.05 - 0.7 * u), oval: [0.85, 1.1], form: (u, c) => 0.82 + 0.28 * Math.abs(Math.sin(u * bones * Math.PI)) ** 0.6 + 0.07 * Math.cos(3 * c) * Math.sin(u * bones * TAU), paint: (u, c, _s, w) => { const e = Math.abs(Math.sin(u * bones * Math.PI)); w.shell = 1; w.hollow = 0.6 * (1 - ease(0, 0.5, e)); w.mark = 0.6 * ease(0.2, 0.8, Math.cos(c)) * e; w.pale = 0.6 * ease(0.8, 1, e) * ease(0.4, 1, Math.cos(c)); const m = 0.09 * s * u * u; w.fx = -o.x * m; w.fy = m * 0.4; w.fz = -o.z * m; w.phase = turnOf(j); } });
+      const finger = limb({ points: pts, dorsal: o, rows: 60, sides: 14, r: (u) => thick * (1.05 - 0.84 * u ** 1.15), oval: [0.85, 1.1], form: (u, c) => 0.87 + 0.2 * Math.abs(Math.sin(u * bones * Math.PI)) ** 0.8 + 0.06 * Math.cos(3 * c) * Math.sin(u * bones * TAU), paint: (u, c, _s, w) => { const e = Math.abs(Math.sin(u * bones * Math.PI)); w.shell = 1; w.hollow = 0.6 * (1 - ease(0, 0.5, e)); w.mark = 0.6 * ease(0.2, 0.8, Math.cos(c)) * e; w.pale = 0.6 * ease(0.8, 1, e) * ease(0.4, 1, Math.cos(c)); const m = 0.09 * s * u * u; w.fx = -o.x * m; w.fy = m * 0.4; w.fz = -o.z * m; w.phase = turnOf(j); } });
       parts.push(sprung(finger, cup, { flare: 0.5, blend: 0.15 }));
       crown.grips.set(finger, (u, out) => held(pts[0], 1 + (j % 3), finger.was?.(u) ?? u, out));
       crown.arm(pts.map((v) => v.clone()), o.clone().multiplyScalar(-1), { r: thick * 0.5, pinnules: 30, long: 0.17 * s, phase: turnOf(j) + 1.6, move: o.clone().multiplyScalar(-0.09 * s), joints: 8, lift: 1.1, sides: 5 });

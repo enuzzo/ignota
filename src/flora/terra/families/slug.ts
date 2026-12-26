@@ -61,7 +61,8 @@ export const slug: Builder = (s) => {
       if (spots === 'bands') ink.colour.lerp(mark, 0.8 * ease(0.25, 0.1, Math.abs(a - 0.8)) + 0.8 * ease(0.12, 0.04, Math.abs(a - 1.25)));
       ink.colour.lerp(foot, hem).lerp(mark, 0.6 * hem * (1 - groove)).lerp(mantle, 0.35 * hem);
       // The pedal wave: it runs forward along the hem while the slug goes.
-      ink.swell = R * 0.05 * ease(1.2, 1.62, a); ink.along = v * waves * TAU; ink.pace = 1.5;
+      // The wave dies away before the ends: there the ring is small, and it opened the tip of the tail.
+      ink.swell = R * 0.05 * ease(1.2, 1.62, a) * ease(0, 0.05, v) * ease(1, 0.95, v); ink.along = v * waves * TAU; ink.pace = 1.5;
       ink.thick = lerp(R * 0.4, 0.02, hem);
     });
     const hide = woven(w);
@@ -104,9 +105,9 @@ export const slug: Builder = (s) => {
     const form = s.pick('finger', ['spikes', 'clubs', 'long'] as const), fingers = { spikes: 120, clubs: 62, long: 34 }[form], fat = { spikes: 0.055, clubs: 0.12, long: 0.085 }[form], reach = { spikes: 0.75, clubs: 0.8, long: 1.5 }[form];
     if (kind === 'fingers') for (let i = 0; i < fingers; i++) {
       if (w.due()) yield;
-      const side = i % 2 ? 1 : -1, t = 0.2 + 0.68 * (i / fingers), a = side * s.range('fa', 0.35, 1.15, i), l = R * s.range('fl', 0.7, 1.7, i) * reach * Math.sin(Math.PI * clamp01(0.12 + 0.85 * (i / fingers))); back(t, a, k, p, -R * 0.03); back(t, a, k, q, R); q.sub(p).normalize().add(V(-0.45, 0.35 * pose, 0)).normalize();
+      const side = i % 2 ? 1 : -1, t = 0.2 + 0.68 * (i / fingers), a = side * s.range('fa', 0.35, 1.15, i), l = R * s.range('fl', 0.7, 1.7, i) * reach * Math.sin(Math.PI * clamp01(0.12 + 0.85 * (i / fingers))); back(t, a, k, p, -R * 0.2); back(t, a, k, q, R); q.sub(p).normalize().add(V(-0.45, 0.35 * pose, 0)).normalize();
       w.set({ bone: t * B, colour: vein, layer: 'wax', repeat: 0.1, grain: 0.35, gloss: 0.9, thick: 0.012, sway: 0.006, phase: i * 0.4, breath: 0.8, glow: 0.05 });
-      w.tube([p, p.clone().addScaledVector(q, l * 0.5), p.clone().addScaledVector(q, l * (1 - 0.3 * pose)).add(V(-l * 0.25, l * 0.15, 0))], (v) => R * fat * (form === 'clubs' ? 0.5 + 0.9 * ease(0.3, 0.8, v) : form === 'spikes' ? 1.2 - 0.95 * v : 0.8 + 0.5 * Math.sin(Math.PI * v)) * Math.sqrt(clamp01((1.0005 - v) * 6)), { rows: 12, radial: 8, dye: (ink, _u, v) => { ink.colour.copy(mantle).lerp(vein, ease(0, 0.5, v)).lerp(mark, ease(0.7, 0.85, v)); } });
+      w.tube([p, p.clone().addScaledVector(q, l * 0.5 + R * 0.1), p.clone().addScaledVector(q, l * (1 - 0.3 * pose) + R * 0.1).add(V(-l * 0.25, l * 0.15, 0))], (v) => R * fat * (form === 'clubs' ? 0.5 + 0.9 * ease(0.3, 0.8, v) : form === 'spikes' ? 1.2 - 0.95 * v : 0.8 + 0.5 * Math.sin(Math.PI * v)) * Math.sqrt(clamp01((1.0005 - v) * 6)), { rows: 12, radial: 8, dye: (ink, _u, v) => { ink.colour.copy(mantle).lerp(vein, ease(0, 0.5, v)).lerp(mark, ease(0.7, 0.85, v)); } });
       born(w, hide, { wide: 2, reach: R * fat * 2.2, blush: 1.6 });
     }
     w.set({ sway: 0, phase: 0, glow: 0, breath: 0.4 });
@@ -172,7 +173,7 @@ export const slug: Builder = (s) => {
       w.tally++;
       const base = hornBase + (j * 2 + e) * (HORN + 1), l = h.l * (1 - 0.72 * pose);
       w.set({ colour: mantle.clone().lerp(foot, 0.35), layer: 'skin', repeat: 0.1, grain: 0.7, gloss: 0.9, thick: 0.014, bone: 0, shy: 1.6, breath: 0.12, phase: e * 2 + j });
-      w.tube([V(-R * 0.1, 0, 0), V(l * 0.5, 0, 0), V(l, 0, 0)], (t) => h.r * (lerp(1.35, 0.62, t) + 1.1 * Math.exp(-(t * l) / (h.r * 1.1))), { rows: 26, radial: 10, dye: (ink, _u, v) => { ink.bone = base + v * (HORN - 0.001); ink.colour.lerp(mark, 0.35 * v); } });
+      w.tube([V(-R * 0.32, 0, 0), V(l * 0.5, 0, 0), V(l, 0, 0)], (t) => h.r * (lerp(1.35, 0.62, t) + 1.1 * Math.exp(-(t * l) / (h.r * 1.1))), { rows: 26, radial: 10, dye: (ink, _u, v) => { ink.bone = base + v * (HORN - 0.001); ink.colour.lerp(mark, 0.35 * v); } });
       w.set({ bone: base + HORN - 0.001, colour: h.eye ? oklch(0.17, 0.02, 280) : foot, grain: h.eye ? 0 : 0.7 });
       w.ball(V(l, 0, 0), h.r * (h.eye ? 1.05 : 0.95), { detail: 9 });
     } });

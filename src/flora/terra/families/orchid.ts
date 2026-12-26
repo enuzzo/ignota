@@ -2,7 +2,7 @@ import { orchidCount } from '../../../genome/landCounts';
 import { Color, Quaternion, Vector3 } from 'three/webgpu';
 import { oklch } from '../../../creature/palette';
 import { blade, clamp01, dew, ease, lerp, TAU, V, wob } from '../props';
-import { born, woven, type Body } from '../born';
+import { born, spot, woven, type Body } from '../born';
 import { bough } from '../bough';
 import type { Builder } from '../specimen';
 import { along } from '../../shapes';
@@ -82,6 +82,8 @@ export const orchid: Builder = (s) => {
     ink.colour.lerp(blush, clamp01(0.85 * m + 0.6 * ease(0.6, 0, v) * s.range('throat', 0.2, 1) + 0.4 * ease(0.8, 1, a)));
   };
 
+  /** Where the claw of each slipper takes hold, round its pouch. */
+  const claws: number[] = [];
   function* bloom(w: Weave, b: Bloom, pose: number, ovary: Body): Slices<void> {
     const F = b.out.clone().normalize(), R = new Vector3().crossVectors(UP, F).normalize(), U = new Vector3().crossVectors(F, R);
     const z = b.size, at = (r: number, u: number, f: number) => b.at.clone().addScaledVector(R, r * z).addScaledVector(U, u * z).addScaledVector(F, f * z);
@@ -103,11 +105,11 @@ export const orchid: Builder = (s) => {
         margin: kind === 'thread' ? undefined : (e, v) => 1 + 0.12 * frill * Math.abs(e) * wob(v * 23 + e, v * 41, salt) * Math.sin(Math.PI * v),
         dye: (ink, u, v) => { if (!dead) marks(ink, u * 2 - 1, v, salt); ink.thick = lerp(0.008, 0.0035, ease(0.55, 1, Math.abs(u * 2 - 1))) + 0.012 * Math.exp(-(((u - 0.5) * 9) ** 2)); },
       });
+      return w.nets.length - 3;
     };
     const reflex = curl;
     petal(0.02, long * (1 + tail * 0.7), wide * 0.72, reflex - 0.6, 1, 'sepal');
-    petal(2.05, long * (0.95 + tail), wide * 0.78, reflex, 2, 'sepal');
-    petal(-2.05, long * (0.95 + tail), wide * 0.78, reflex, 3, 'sepal');
+    const lower = [petal(2.05, long * (0.95 + tail), wide * 0.78, reflex, 2, 'sepal'), petal(-2.05, long * (0.95 + tail), wide * 0.78, reflex, 3, 'sepal')];
     const hornL = petals === 'wings' ? 0.85 * long : petals === 'horns' ? 0.5 : 1.1, hornW = petals === 'wings' ? wide * 0.6 : petals === 'horns' ? 0.12 : 0.16;
     petal(1.12, hornL, hornW, -0.5, 4, petals === 'threads' ? 'thread' : 'horn');
     petal(-1.12, hornL, hornW, -0.5, 5, petals === 'threads' ? 'thread' : 'horn');
@@ -160,6 +162,7 @@ export const orchid: Builder = (s) => {
         const root = P0(x * h, v * len, Math.cos(a) * 0.62 * h * (Math.cos(a) > 0 ? 1.15 : 0.4) + 0.05 * Math.sin(v * 3));
         const d = R.clone().multiplyScalar(x).addScaledVector(lipUp, Math.cos(a) * 0.8).addScaledVector(lipAxis, 0.6);
         w.ink.colour.copy(fur).multiplyScalar(0.7 + 0.6 * s.u('furC', i));
+        root.addScaledVector(d, -0.014 * z);
         w.hair(root, d, z * (inside ? 0.0001 : s.range('furL', 0.05, 0.13, i)), 0.0016, lipAxis.clone().multiplyScalar(0.05 * z), 2);
       }
     } else if (lip === 'slipper') {
@@ -169,20 +172,29 @@ export const orchid: Builder = (s) => {
         rows: 34, radial: 36, lump: (u, v) => 0.05 * Math.cos(u * TAU) + 0.025 * wob(u * TAU, v * 8, 3),
         dye: (ink, u, v) => { ink.colour.lerp(blush, 0.8 * ease(0.8, 1, Math.cos(u * TAU * 9 + Math.sin(v * 7)) * 0.5 + 0.5) + 0.5 * ease(0.3, 0.1, v)); ink.colour.lerp(sepal, 0.4 * ease(0.6, 1, v)); },
       });
+      // A claw carries it: from within the column to the nearest place of its back, and into it.
+      const pouch = w.nets.length - 3, heel = at(0, 0.045, 0.13), wall = (k: number) => spot(w, k / 36, 0.32, pouch).at;
+      // The same place of it in both poses.
+      claws[b.i] ??= Array.from({ length: 36 }, (_, k) => k).reduce((a, k) => (wall(k).distanceToSquared(heel) < wall(a).distanceToSquared(heel) ? k : a));
+      const back = wall(claws[b.i]), within = back.clone().lerp(mouth.clone().addScaledVector(down, 0.2 * z), 0.4);
+      w.tube([heel, heel.clone().lerp(back, 0.6).addScaledVector(down, -0.03 * z), back, within], (t) => z * (0.05 + 0.05 * ease(0.2, 0.62, t) - 0.055 * ease(0.66, 0.95, t)), { rows: 14, radial: 12, flat: 0.6 });
     } else {
       // A combed lip: a tongue with a deep fringe.
       const len = 0.52;
       w.set({ colour: tone, layer: 'vein', repeat: z * 0.6, grain: 0.7, gloss: 0.5, fuzz: 0.3, thick: 0.012, glow: 0 });
       const half = (v: number) => 0.3 * Math.sin(Math.PI * clamp01(0.12 + 0.72 * v)) ** 0.8;
-      blade(w, [P0(0, 0, 0), P0(0, len * 0.4, 0.09), P0(0, len * 0.8, 0.02), P0(0, len, -0.1)], lipUp, (v) => half(v) * z, { columns: 16, rows: 22, cup: () => 0.3, ruffle: 0.2, waves: 9, dye: (ink, u, v) => { marks(ink, u * 2 - 1, v, 8); ink.colour.lerp(mirror, 0.6 * ease(0.3, 0, Math.abs(u - 0.5) * 2) * ease(0.1, 0.4, v)); } });
+      blade(w, [P0(0, -0.06, -0.03), P0(0, len * 0.4, 0.09), P0(0, len * 0.8, 0.02), P0(0, len, -0.1)], lipUp, (v) => half(v) * z, { columns: 16, rows: 22, cup: () => 0.3, ruffle: 0.2, waves: 9, dye: (ink, u, v) => { marks(ink, u * 2 - 1, v, 8); ink.colour.lerp(mirror, 0.6 * ease(0.3, 0, Math.abs(u - 0.5) * 2) * ease(0.1, 0.4, v)); } });
+      const tongue = w.nets.length - 3;
       for (let i = 0; i < 74; i++) {
         const v = 0.16 + 0.84 * (i / 73), e = i % 2 ? 1 : -1, x = v > 0.93 ? (s.u('endX', i) - 0.5) * 2 * half(1) : e * half(v);
-        const root = P0(x, len * v, v < 0.5 ? 0.12 : 0.05 - 0.12 * (v - 0.5));
-        const dir = R.clone().multiplyScalar(e * (1.1 - v)).addScaledVector(lipAxis, 0.35 + v).addScaledVector(lipUp, 0.15);
-        w.set({ colour: fur, layer: 'wax', grain: 0, thick: 0.004, gloss: 0.5 });
-        w.hair(root, dir, z * s.range('comb', 0.14, 0.34, i), 0.0055 * z * 2, lipUp.clone().multiplyScalar(-0.12 * z), 5);
+        const across = Math.max(-1, Math.min(1, x / half(v))), on = (u: number, v2: number) => spot(w, 0.5 - u * across, Math.min(0.985, v2), tongue, lipUp), hem = on(0.485, v);
+        const dir = R.clone().multiplyScalar(e * (1.1 - v)).addScaledVector(lipAxis, 0.35 + v).addScaledVector(lipUp, 0.15).normalize(), far = z * s.range('comb', 0.14, 0.34, i), end = hem.at.clone().addScaledVector(dir, far).addScaledVector(lipUp, -0.12 * z);
+        w.set({ colour: fur, layer: 'wax', grain: 0, thick: 0.004, gloss: 0.5, ...hem.moves });
+        // Threaded through the tongue: from over it, down through it a little way in, then out from under its edge.
+        const over = on(0.435, v - 0.02), under = on(0.45, v - 0.012), hair = 0.0055 * z * 2;
+        w.tube([over.at.addScaledVector(over.n, 0.014 * z), under.at.addScaledVector(under.n, -0.012 * z), hem.at.clone().addScaledVector(dir, far * 0.45).addScaledVector(lipUp, -0.02 * z), end], (t) => hair * (1 - 0.82 * t), { rows: 7, radial: 3 });
         w.set({ colour: mirror, gloss: 0.9 });
-        w.ball(root.clone().addScaledVector(dir.normalize(), z * s.range('comb', 0.14, 0.34, i)).addScaledVector(lipUp, -0.12 * z), 0.013 * z, { detail: 3 });
+        w.ball(end, 0.013 * z, { detail: 3 });
       }
     }
     if (w.due()) yield;
@@ -194,8 +206,10 @@ export const orchid: Builder = (s) => {
     w.set({ colour: oklch(0.85, 0.14, 95), gloss: 0.8, layer: 'wax' });
     for (const e of [-1, 1]) w.ball(at(e * 0.028, 0.035, 0.375), 0.028 * z, { detail: 5 });
     if (!dead && s.chance('dew', 0.7, b.i)) for (let i = 0; i < 4; i++) {
-      const e = i % 2 ? 1 : -1, t = s.range('dewT', 0.4, 0.85, i + b.i * 9);
-      dew(w, at(e * Math.sin(2.05) * long * t, Math.cos(2.05) * long * t, 0.1 - reflex * t * t * 0.42 * long + 0.03), F, z * s.range('dewR', 0.014, 0.034, i));
+      // On the sepal as it was woven, cupped and crimped, and it goes where the sepal goes.
+      const drop = spot(w, 0.5 + 0.14 * s.s('dewU', i + b.i * 9), s.range('dewT', 0.4, 0.85, i + b.i * 9), lower[i % 2 ? 0 : 1], F);
+      w.set({ ...drop.moves });
+      dew(w, drop.at, drop.n, z * s.range('dewR', 0.014, 0.034, i));
     }
   }
 

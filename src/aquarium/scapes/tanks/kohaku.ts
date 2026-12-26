@@ -56,7 +56,7 @@ export const scape: Scape = {
       stump, ...spray(stump, 3500, 1, 4),
     ] });
     // A tree of the bank leans over the water, where the light comes in: its bough dips under, comes out again, and lets its roots down.
-    const lean: Limb = [[5.8, 2.74, -1.75, 0.25], [5.35, 2.44, -1.6, 0.25], [4.75, 2.2, -1.4, 0.22], [4.1, 2.12, -1.25, 0.17], [3.5, 2.22, -1.1, 0.11], [3.05, 2.46, -1.0, 0.06], [2.8, 2.7, -0.95, 0.03]];
+    const lean: Limb = [[5.58, 2.98, -1.72, 0.26], [5.5, 2.72, -1.67, 0.255], [5.28, 2.46, -1.58, 0.25], [4.75, 2.2, -1.4, 0.22], [4.1, 2.12, -1.25, 0.17], [3.5, 2.22, -1.1, 0.11], [3.05, 2.46, -1.0, 0.06], [2.8, 2.7, -0.95, 0.03]];
     kit.wood({ twigs: 0, bark: 0.6, hanging: true, key: 3600, tone: brown, limbs: [lean] });
     kit.blades((b) => {
       for (let i = 0; i < 26; i++) {
@@ -78,7 +78,7 @@ export const scape: Scape = {
       for (const [x, z, a, l, c] of sown(60, 3090, (u, w) => 0.06 + 0.6 * drift(u, w))) {
         const way = 0.5 + 1.5 * (a - 0.5) ** 3 * 8, long = 0.3 + 0.9 * l * l, r = 0.008 + 0.014 * c;
         const line = Array.from({ length: 9 }, (_, k) => { const t = k / 8 - 0.5, u = x + long * t * cos(way), w = z + long * t * sin(way) + 0.05 * sin(t * 6 + c * 9); return new Vector3(u, kit.height(u, w) + r, w); });
-        if (max(...line.map((p) => p.y)) - line[4].y < 0.12 && line.every((p) => Math.abs(p.x) < 5.8 && p.z < 2.3 && p.z > -2.3)) b.cord(line, (t) => r * (1 - 0.5 * t), () => [0.13, 0.07, 0.035], 0, 5);
+        if (max(...line.map((p) => p.y)) + max(...line.map((p) => -p.y)) < 0.16 && line.every((p) => Math.abs(p.x) < 5.8 && p.z < 2.3 && p.z > -2.3)) b.cord(line, (t) => r * (1 - 0.5 * t), () => [0.13, 0.07, 0.035], 0, 5);
       }
     });
     // Seeds and a little gravel, where the drift thins out into sand.

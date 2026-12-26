@@ -38,6 +38,8 @@ export interface Sward {
   hangs?: boolean;
   /** Share of its height that stays in the ground. */
   sink?: number;
+  /** Share of the light that comes down to its foot: a thin stand is not dark between its stems. */
+  airy?: number;
   /** How much the water moves it. */
   soft?: number;
   /** The slow event of its tank: the light it brings, and whether the flowers wait for it to open. */
@@ -50,7 +52,7 @@ export interface Sward {
 
 /** One living carpet: many of one habit, each with its own turn, tone and time. */
 export function sward(spec: Sward, bed: Bed, relief: Pick<Relief, 'top' | 'access'>) {
-  const { habit, count, where, height, width = 0.3, low, high, other, patch, glow, day = 0.3, pulse, lean = 0.3, climb, soft = 1, key = 9300, moment, opens, hangs, sink = 0, light: under } = spec;
+  const { habit, count, where, height, width = 0.3, low, high, other, patch, glow, day = 0.3, pulse, lean = 0.3, climb, soft = 1, key = 9300, moment, opens, hangs, sink = 0, airy = 0, light: under } = spec;
   const records: number[] = [], flat = habit === 'bract' || habit === 'needles' || habit === 'bead';
   for (let i = 0; i < count; i++) {
     const r = (k: number) => unitAt(key, i, k), x = 11.94 * (r(0) - 0.5);
@@ -106,7 +108,7 @@ export function sward(spec: Sward, bed: Bed, relief: Pick<Relief, 'top' | 'acces
     colour = mix(colour, moment.tint ? vec3(...hues).mul(colour.r.max(colour.g).max(colour.b)) : colour.mul(vec3(...hues)), came.mul(moment.flush));
   }
   // Between the stems it is dark: that is what gives a lawn its depth.
-  const access = t.x.mul(h.max(0).pow(1.2).mul(flat ? 0.55 : 0.82).add(flat ? 0.45 : 0.18)).mul(mark.w);
+  const floor = max(airy, flat ? 0.45 : 0.18), access = t.x.mul(h.max(0).pow(1.2).mul(1 - floor).add(floor)).mul(airy ? mix(mark.w, float(1), airy) : mark.w);
   const sun = vec3(-0.27, 0.87, 0.41), eye = normalize((cameraPosition as N).sub(positionWorld)), side = n.dot(sun);
   // What faces the lamp is lit, what is thin lets it through, and wet skin gives a small mirror of it.
   const lit = side.max(0).mul(0.72).add(side.negate().max(0).mul(thin).mul(0.62)).add(0.3);
@@ -125,5 +127,6 @@ export function sward(spec: Sward, bed: Bed, relief: Pick<Relief, 'top' | 'acces
     if (moment) glimmer = glimmer.add((moment.tint ? vec3(...moment.tint).mul(Math.max(...glow)) : hue).mul(came).mul(moment.gain ?? 1.6).mul(dusk(moment.day ?? day)));
     mat.colorNode = (mat.colorNode as N).add(glimmer.mul(light).mul(depth).mul(own));
   }
-  return carpet('Sward ' + habit, records, mat, forms, 2 * max(width, 0.11));
+  // The hoops of a globe are thinner than a pixel from the room: there it keeps the few that hold.
+  return carpet('Sward ' + habit, records, mat, forms, 2 * max(width, 0.11), 0.6, habit !== 'globe');
 }

@@ -2,6 +2,8 @@ import { succulentCount } from '../../../genome/landCounts';
 import { Color, Vector3 } from 'three/webgpu';
 import { oklch } from '../../../creature/palette';
 import { blade, clamp01, ease, lerp, stone, TAU, V, wob } from '../props';
+import { spot } from '../born';
+import { along } from '../../shapes';
 import type { Builder } from '../specimen';
 import { UP, type Weave } from '../weave';
 
@@ -20,6 +22,8 @@ const LIVERIES = [
 ] as const;
 
 const STEM = new Color();
+/** Where along a leaf of a fan its blunt, clear end begins. */
+const FAN = 0.9;
 
 export const succulent: Builder = (s) => {
   const P = s.genome.plan, L = s.livery(LIVERIES), hue = 12 * s.s('hue');
@@ -30,15 +34,20 @@ export const succulent: Builder = (s) => {
   const pebbles = Array.from({ length: s.int('pebbles', 26, 60) }, (_, i) => ({ a: s.u('pa', i) * TAU, r: 0.16 + 1.25 * s.u('pr', i) ** 0.8, z: s.range('ps', 0.018, 0.075, i) * (s.chance('big', 0.04, i) ? 2.6 : 1), i }));
   const warm = s.chance('quartz', 0.5);
 
-  /** The clear pane: a dark depth, a net of pale lines, glints. */
-  const window = (w: Weave, at: Vector3, X: Vector3, Y: Vector3, Z: Vector3, rx: number, rz: number, h: number, salt: number, slit: number) => {
-    w.grid(34, 18, [TAU * rx * 0.8, rx], (u, v, out) => {
-      const a = u * TAU, r = v * (1 + 0.04 * Math.sin(a * 3 + salt)), x = Math.cos(a) * r, z = Math.sin(a) * r;
-      out.copy(at).addScaledVector(X, x * rx * (x * slit < 0 ? 0.3 : 1)).addScaledVector(Z, z * rz).addScaledVector(Y, h * (1 - r * r) + 0.004 * wob(x * 8, z * 8, salt));
+  /**
+   * The crown of a swollen leaf, from its widest line (r = 1, height 0) to its middle (height 1): one curve, nearly flat above
+   * and round at the shoulder. The flesh comes up over the shoulder as far as `RIM` and the clear pane goes on from there.
+   */
+  const RIM = 0.84, crown = (r: number) => Math.sqrt(Math.max(0, 1 - Math.max(0, r) ** 2.6)), dent = (a: number, salt: number) => 1 + 0.05 * Math.sin(a * 3 + salt) + 0.025 * Math.sin(a * 7 + salt * 2.3);
+  /** The clear pane: a dark depth, a net of pale lines, glints. `at` is the middle of the widest line, `h` the height of the crown. */
+  const window = (w: Weave, at: Vector3, X: Vector3, Y: Vector3, Z: Vector3, rx: number, rz: number, h: number, salt: number, slit: number, columns = 40, rows = 15) => {
+    w.grid(columns, rows, [TAU * rx * 0.8, rx], (u, v, out) => {
+      const a = u * TAU, r = v * RIM * lerp(1, dent(a, salt), v), x = Math.cos(a) * r, z = Math.sin(a) * r;
+      out.copy(at).addScaledVector(X, x * rx * (x * slit < 0 ? 0.3 : 1)).addScaledVector(Z, z * rz).addScaledVector(Y, h * crown(r) + 0.02 * rx * (1 - v ** 4) * wob(x * 8, z * 8, salt));
     }, true, (ink, u, v) => {
       const a = u * TAU, x = Math.cos(a) * v, z = Math.sin(a) * v;
       const l = Math.abs(Math.sin(x * net + 1.4 * Math.sin(z * net * 0.7 + salt)) * Math.sin(z * net * 0.85 + 1.2 * Math.sin(x * net * 0.6 - salt)));
-      const m = ease(0.2, 0.05, l) * (0.35 + 0.65 * ease(0.3, 1, v)), rimK = ease(0.86, 1, v);
+      const m = ease(0.2, 0.05, l) * (0.35 + 0.65 * ease(0.3, 1, v)), rimK = ease(0.8, 1, v + 0.07 * wob(a * 3, v * 3, salt));
       ink.colour.copy(pane).multiplyScalar(lerp(0.4, 1, v)).lerp(line, m * 0.85).lerp(skin, rimK);
       ink.gloss = lerp(0.97, 0.3, Math.max(rimK, m * 0.5)); ink.grain = lerp(0.1, 0.6, rimK); ink.thick = lerp(0.03, 0.05, v);
     });
@@ -82,14 +91,16 @@ export const succulent: Builder = (s) => {
     for (const e of [-1, 1]) {
       const k = 1 + e * uneven, open = gape * (1 - 0.6 * pose);
       const mid = at.clone().addScaledVector(X, e * (r * 0.17 + open * 0.5)), rx = r * 0.8 * k, rz = r * 0.86;
-      const Y = UP.clone().addScaledVector(X, e * (0.05 + open * 0.9)).normalize(), top = mid.clone().addScaledVector(Y, h * k);
+      const Y = UP.clone().addScaledVector(X, e * (0.05 + open * 0.9)).normalize(), cap = r * 0.5, wall = h * k - r * 0.2, top = mid.clone().addScaledVector(Y, wall);
       body(w, salt, r);
       const Xs = X.clone().addScaledVector(Y, -X.dot(Y)).normalize();
-      w.grid(40, 16, [TAU * r * 0.6, h], (u, v, out) => {
-        const a = u * TAU, full = Math.sin(Math.PI * (0.2 + 0.36 * v)) ** 0.7, flat = Math.cos(a) * e < 0 ? 0.3 : 1;
-        out.copy(at).lerp(mid, ease(0, 0.6, v)).addScaledVector(Y, h * k * v).addScaledVector(Xs, Math.cos(a) * rx * full * flat).addScaledVector(Z, Math.sin(a) * rz * full);
+      // The flank swells out of the ground, then turns over a round shoulder: nothing alive has the edge of a cut cheese.
+      w.grid(40, 20, [TAU * r * 0.6, h], (u, v, out) => {
+        const a = u * TAU, t = Math.min(1, v / 0.55), g = Math.max(0, (v - 0.55) / 0.45), flat = Math.cos(a) * e < 0 ? 0.3 : 1;
+        const full = g > 0 ? 1 - (1 - RIM * dent(a, salt + e)) * g * g : (Math.sin(Math.PI * (0.17 + 0.33 * t)) ** 0.7) * (1 + 0.03 * wob(a * 2, t * 3, salt) * t * (1 - t) * 4);
+        out.copy(at).lerp(mid, ease(0, 0.6, t)).addScaledVector(Y, wall * t + (g > 0 ? cap * crown(full) : 0)).addScaledVector(Xs, Math.cos(a) * rx * full * flat).addScaledVector(Z, Math.sin(a) * rz * full);
       }, true, (ink, u, v) => { ink.colour.multiplyScalar(lerp(0.6, 1.05, v)).lerp(line, 0.4 * ease(0.2, 0.6, wob(u * 9, v * 5, salt)) * ease(0.4, 1, v)); });
-      window(w, top, Xs, Y, Z, rx, rz, r * 0.24, salt + e, e);
+      window(w, top, Xs, Y, Z, rx, rz, cap, salt + e, e);
     }
     if (s.chance('sheath', 0.75, salt)) sheath(w, at, r * 0.98, salt);
     if (s.chance('flower', 0.3, salt)) flower(w, at.clone().addScaledVector(UP, h * 0.85), r * s.range('fr', 0.8, 1.25, salt), lerp(0.5, 1, s.u('fo', salt)) * (1 - 0.65 * pose), salt, at.clone().addScaledVector(UP, h * 0.35));
@@ -146,11 +157,13 @@ export const succulent: Builder = (s) => {
         stemColour(p.y, STEM); ink.colour.lerp(STEM, 1 - ease(0.04, birth * 1.5, v));
         ink.gloss = lerp(0.35, 0.95, glass); ink.grain = lerp(0.9, 0.2, glass); ink.breath = 0.7 * ease(0, birth, v);
       });
+      const blades = w.nets.length - 3;
       if (toothed && !bud) for (let t = 0; t < 6; t++) for (const e of [-1, 1]) {
-        const v = 0.42 + 0.5 * t / 6, id = i * 40 + t * 2 + (e + 1) / 2, at = section(e * Math.PI / 2, v, new Vector3()).addScaledVector(side, -e * wide * 0.03);
-        w.set({ colour: oklch(0.93, 0.03, 90), layer: 'wax', grain: 0.2, gloss: 0.5, thick: 0.004, breath: 0.7 });
+        const v = 0.42 + 0.5 * t / 6, id = i * 40 + t * 2 + (e + 1) / 2, gum = spot(w, 0.5 - e * 0.25, birth + (1 - birth) * (1 - (1 - (v - neck) / (1 - neck)) ** (1 / 1.45)), blades), at = gum.at.addScaledVector(side, -e * wide * 0.012);
+        w.set({ colour: oklch(0.93, 0.03, 90), layer: 'wax', grain: 0.2, gloss: 0.5, thick: 0.004, ...gum.moves });
         const tl = len * 0.045 * s.range('tooth', 0.7, 1.3, id);
-        w.hair(at, side.clone().multiplyScalar(e).addScaledVector(nrm, 0.7).addScaledVector(axis, 0.25), tl, tl * 0.14, nrm.clone().multiplyScalar(tl * 0.35), 4);
+        const way = side.clone().multiplyScalar(e).addScaledVector(nrm, 0.7).addScaledVector(axis, 0.25).normalize();
+        w.hair(at.addScaledVector(way, -tl * 0.08), way, tl, tl * 0.14, nrm.clone().multiplyScalar(tl * 0.35), 4);
       }
     }
     sheath(w, V(0, 0, 0), R * 0.3, 2);
@@ -174,9 +187,16 @@ export const succulent: Builder = (s) => {
         const h = s.range('ch', 0.16, 0.42, p.i) * lerp(0.8, 1.3, P.tall) * (1 - 0.16 * pose), lean = p.at.clone().multiplyScalar(0.55).add(V(0.04 * s.s('cx', p.i), 0, 0.04 * s.s('cz', p.i)));
         const top = p.at.clone().add(lean).setY(h), Y = top.clone().sub(p.at).normalize(), X = V(1, 0, 0).addScaledVector(Y, -Y.x).normalize(), Z = new Vector3().crossVectors(X, Y);
         body(w, p.i, p.r);
-        w.tube([p.at.clone().setY(-0.05), p.at.clone().lerp(top, 0.5).setY(h * 0.45), top], (t) => p.r * lerp(0.62, 1, ease(0.1, 0.95, t)), { rows: 16, radial: 18, dye: (ink, _u, v) => { ink.colour.multiplyScalar(lerp(0.6, 1.05, v)).lerp(line, 0.35 * ease(0.4, 0, v)); } });
-        window(w, top, X, Y, Z, p.r, p.r, p.r * 0.45, p.i, 0);
-        if (s.chance('flower', 0.07, p.i)) flower(w, top.clone().addScaledVector(Y, p.r * 0.3), p.r * 2.4, 1 - 0.6 * pose, p.i, top.clone().addScaledVector(Y, -p.r * 0.2));
+        // A club: thin at the grit, swollen above, its head a dome with the pane let into it.
+        const line3 = [p.at.clone().setY(-0.05), p.at.clone().lerp(top, 0.5).setY(h * 0.45), top], cap = p.r * 0.72, fat = s.range('fat', 0.96, 1.16, p.i), waist = s.range('waist', 0.5, 0.68, p.i);
+        w.grid(26, 19, [TAU * p.r, h], (u, v, out) => {
+          const a = u * TAU, t = Math.min(1, v / 0.68), g = Math.max(0, (v - 0.68) / 0.32), full = g > 0 ? 1 - (1 - RIM * dent(a, p.i)) * g * g : lerp(waist, 1, Math.sin(Math.PI / 2 * ease(-0.1, 1, t))) * (1 + 0.035 * wob(a, t * 5, p.i) * (1 - t));
+          along(line3, t, out);
+          if (g > 0) out.addScaledVector(Y, cap * crown(full));
+          out.addScaledVector(X, Math.cos(a) * p.r * fat * full).addScaledVector(Z, Math.sin(a) * p.r * fat * full);
+        }, true, (ink, _u, v) => { ink.colour.multiplyScalar(lerp(0.6, 1.05, v)).lerp(line, 0.35 * ease(0.4, 0, v)); });
+        window(w, top, X, Y, Z, p.r * fat, p.r * fat, cap, p.i, 0, 26, 11);
+        if (s.chance('flower', 0.07, p.i)) flower(w, top.clone().addScaledVector(Y, cap * 1.02), p.r * 2.4, 1 - 0.6 * pose, p.i, top.clone().addScaledVector(Y, -p.r * 0.2));
       } else if (habit === 'tower') tower(w, pose);
       else {
         // Jaws and rosettes: opposite or spiral leaves, thick, keeled, toothed or glassy.
@@ -192,30 +212,40 @@ export const succulent: Builder = (s) => {
         }
         for (let i = 0; i < n; i++) {
           w.tally++;
+          // The youngest leaves of a fan are born under the top of the stem, not over it.
           const inner = i / n, a = fan ? (i % 2) * Math.PI + 0.1 * s.s('la', i) + Math.floor(i / 2) % ranks * 0.12 : habit === 'rosette' ? i * 2.39996 : i * Math.PI + Math.floor(i / 2) * (Math.PI / 2) + 0.12 * s.s('la', i);
           const d = V(Math.cos(a), 0, Math.sin(a)), up = lerp(0.2, 1.25, inner ** 1.1) + (habit === 'rosette' ? shut * (1 - inner) : 0) + (fan ? 0.16 * (1 - inner) : 0) + 0.22 * pose, len = R * lerp(1, 0.5, inner) * (star ? 1.45 : fan ? 0.8 : 1);
-          const root = fan ? V(0.0042 * (n - i) * Math.cos(a), 0.004 * i, 0.15 * ((Math.floor(i / 2) % ranks) - (ranks - 1) / 2)) : V(0, 0.015 * i, 0), axis = d.clone().multiplyScalar(Math.cos(up)).addScaledVector(UP, Math.sin(up)), nrm = UP.clone().multiplyScalar(Math.cos(up)).addScaledVector(d, -Math.sin(up)), side = new Vector3().crossVectors(axis, nrm);
+          const root = fan ? V(0.0042 * (n - i) * Math.cos(a), Math.min(0.004 * i, 0.054), 0.15 * ((Math.floor(i / 2) % ranks) - (ranks - 1) / 2)) : V(0, 0.015 * i, 0), axis = d.clone().multiplyScalar(Math.cos(up)).addScaledVector(UP, Math.sin(up)), nrm = UP.clone().multiplyScalar(Math.cos(up)).addScaledVector(d, -Math.sin(up)), side = new Vector3().crossVectors(axis, nrm);
           const wide = len * (habit === 'jaws' ? 0.34 : tongue), deep = len * (habit === 'jaws' ? 0.3 : 0.22);
           body(w, i * 0.7, wide);
-          const prof = (v: number) => fan ? (0.8 + 0.3 * v) * lerp(0.6, 1, ease(0.02, 0.5, v)) : habit === 'rosette' ? Math.sin(Math.PI * clamp01(0.2 + 0.7 * v)) ** 0.6 * Math.sqrt(clamp01((1 - v) * 7)) : Math.sqrt(clamp01((1 - v) * 1.7)) * (0.75 + 0.3 * v);
+          const prof = (v: number) => fan ? (0.8 + 0.3 * v) * lerp(0.6, 1, ease(0.02, 0.5, v)) * (v > FAN ? Math.max(0, 1 - ((v - FAN) / (1 - FAN)) ** 2) ** (1 / 2.6) : 1) : habit === 'rosette' ? Math.sin(Math.PI * clamp01(0.2 + 0.62 * v)) ** 0.6 * Math.max(0, 1 - v ** 4.4) ** 0.74 : clamp01((1 - v) * 1.7) ** 0.62 * (0.75 + 0.3 * v);
           // Rings gather towards the tip, which closes: a leaf is never a cut tube.
-          const tip = (v: number) => fan ? v : 1 - (1 - v) ** 1.35;
-          w.grid(26, 20, [TAU * wide * 0.8, len], (u, v0, out) => {
+          const tip = (v: number) => fan ? (v < 0.4 ? v * FAN / 0.4 : FAN + (1 - FAN) * Math.sin(Math.PI / 2 * (v - 0.4) / 0.6)) : 1 - (1 - v) ** 1.35;
+          w.grid(26, fan ? 34 : 20, [TAU * wide * 0.8, len], (u, v0, out) => {
             const v = tip(v0), q = u * TAU, x = Math.sin(q), y = Math.cos(q), keel = y < 0 ? -(Math.abs(y) ** 1.3) * deep * (1 + 0.5 * v) : y * deep * 0.22;
-            out.copy(root).addScaledVector(axis, len * v).addScaledVector(side, x * wide * prof(v)).addScaledVector(nrm, keel * prof(v) + 0.1 * len * v * v * (star ? -3.2 : habit === 'rosette' ? 1 : 0.2));
+            out.copy(root).addScaledVector(axis, len * v).addScaledVector(side, x * wide * prof(v)).addScaledVector(nrm, (fan && v > FAN ? (keel + deep * 0.45) * prof(v) - deep * 0.45 * prof(FAN) : keel * prof(v)) + 0.1 * len * v * v * (star ? -3.2 : habit === 'rosette' ? 1 : 0.2));
           }, true, (ink, u, v0) => {
             const v = tip(v0), q = u * TAU, face = ease(-0.1, 0.5, Math.cos(q));
+            if (fan && v > FAN) {
+              // The whole blunt end is a window: dark, wet, crossed by pale lines, let into the flesh of the rim.
+              const r = prof(v) / prof(FAN), x = Math.sin(q) * r, z = Math.cos(q) * r, m = ease(0.22, 0.05, Math.abs(Math.sin(x * net + 1.4 * Math.sin(z * net * 0.4 + i)))) * 0.8, rim = ease(0.8, 0.97, r + 0.05 * wob(q * 2, r * 3, i));
+              ink.colour.lerp(STEM.copy(pane).multiplyScalar(lerp(0.5, 1, r)).lerp(line, m), 1 - rim); ink.gloss = lerp(0.95, 0.35, Math.max(rim, m * 0.5)); ink.grain = lerp(0.15, 0.9, rim);
+              return;
+            }
             const glass = (0.55 + 0.45 * face) * ease(0.45, 0.68, v + 0.05 * Math.sin(q * 7 + i)) * ease(1.02, 0.9, Math.abs(Math.sin(q))), stripe = ease(0.6, 0.95, Math.sin(Math.sin(q) * net * 1.3 + 0.5 * Math.sin(v * 9)) * 0.5 + 0.5), wart = ease(0.3, 0.6, wob(u * 26, v * 22, i));
             ink.colour.multiplyScalar(lerp(0.55, 1, v)).lerp(line, 0.4 * ease(0.8, 1, v) + 0.25 * wart).lerp(pale, glass * (1 - stripe * 0.75) * 0.85);
             ink.gloss = lerp(0.35, 0.95, glass); ink.grain = lerp(0.9, 0.2, glass);
           });
-          // Fans end in a flat cut: the whole tip is a window.
-          if (fan) window(w, root.clone().addScaledVector(axis, len * 0.985).addScaledVector(nrm, 0.1 * len - deep * 0.4), side, axis, nrm, wide * 1.08, deep * 0.66, len * 0.07, i, 0);
-          else for (let t = 0; t < (habit === 'rosette' ? 9 : 6); t++) for (const e of [-1, 1]) {
-            const v = 0.36 + 0.58 * t / (habit === 'rosette' ? 9 : 6), id = i * 40 + t * 2 + (e + 1) / 2, at = root.clone().addScaledVector(axis, len * v).addScaledVector(side, e * wide * prof(v) * 0.98).addScaledVector(nrm, 0.1 * len * v * v * (star ? -3.2 : habit === 'rosette' ? 1 : 0.2));
-            w.set({ colour: oklch(0.93, 0.03, 90), layer: 'wax', grain: 0.2, gloss: 0.5, thick: 0.004 });
+          const flesh = w.nets.length - 3;
+          if (!fan) for (let t = 0; t < (habit === 'rosette' ? 9 : 6); t++) for (const e of [-1, 1]) {
+            const v = 0.36 + 0.58 * t / (habit === 'rosette' ? 9 : 6), id = i * 40 + t * 2 + (e + 1) / 2, gum = spot(w, 0.5 - e * 0.25, 1 - (1 - v) ** (1 / 1.35), flesh), at = gum.at.addScaledVector(side, -e * wide * 0.012);
+            w.set({ colour: oklch(0.93, 0.03, 90), layer: 'wax', grain: 0.2, gloss: 0.5, thick: 0.004, ...gum.moves });
             const tl = len * (habit === 'jaws' ? s.range('tooth', 0.1, 0.19, id) : 0.045);
-            w.hair(at, side.clone().multiplyScalar(e).addScaledVector(nrm, 0.7).addScaledVector(axis, 0.25), tl, tl * 0.09, nrm.clone().multiplyScalar(tl * 0.35), 4);
+            const way = side.clone().multiplyScalar(e).addScaledVector(nrm, 0.7).addScaledVector(axis, 0.25).normalize(), tip3 = at.clone().addScaledVector(way, tl).addScaledVector(nrm, tl * 0.35);
+            // The teeth of a jaw are flesh drawn out to a point; on a rosette they are bristles.
+            // A margin is an edge, with no skin round it to lie a foot on: the tooth is rooted in the flesh and takes its colour there.
+            if (habit === 'jaws') w.tube([at.clone().addScaledVector(way, -tl * 0.2), at.clone().addScaledVector(way, tl * 0.4).addScaledVector(nrm, tl * 0.06), tip3], (q) => tl * 0.1 * (1.02 - q) ** 0.85, { rows: 6, radial: 6, dye: (ink, _u, q) => { ink.colour.lerp(skin, 0.9 * ease(0.42, 0.12, q)); } });
+            else w.hair(at.addScaledVector(way, -tl * 0.06), way, tl, tl * 0.09, nrm.clone().multiplyScalar(tl * 0.35), 4);
           }
         }
         if (habit === 'jaws') sheath(w, V(0, 0, 0), R * 0.3, 2);

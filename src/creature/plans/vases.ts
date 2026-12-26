@@ -3,7 +3,7 @@ import type { Genome } from '../../genome/genome';
 import { unitAt } from '../../genome/hash';
 import { Body, type Part } from '../parts';
 import type { TissueSpec } from '../tissue';
-import { BARE, bare, blooms, born, bump, clamp01, curve, dyed, ease, grafted, limb, nearest, rooted, spot, thicket, trails, turned, turnTo, type Dye, type Seat, type Stem } from './kit';
+import { BARE, bare, blooms, born, bump, clamp01, curve, dyed, ease, grafted, laid, lerp, limb, nearest, rooted, spot, sprung, thicket, trails, turned, turnTo, type Dye, type Seat, type Stem } from './kit';
 import { colony, standing, type Grow, type Settle } from './reef';
 import { TAU, V } from './shared';
 import type { Plan } from './types';
@@ -90,21 +90,26 @@ function trap(m: Make): Made {
   const inner: Part[] = [], outer: Part[] = [], whisk: Stem[] = [];
   for (let i = 0; i < n; i++) {
     const s = (n === 1 ? 1 : i ? 0.55 + 0.25 * U(10, i) : 0.85) * (0.85 + 0.3 * P.size), a = i * 2.3 + U(3) * 2, o = out(a).multiplyScalar(n === 1 ? 0 : 0.34), face = V(Math.sin(i * 1.1) * 0.5, 0, 1).normalize(), side = V(face.z, 0, -face.x), h = (0.5 + 0.9 * P.tall) * s, b = o.clone().setY(-0.03), c = o.clone().multiplyScalar(1.7).setY(0.05 + h), R = 0.55 * s * (0.85 + 0.35 * P.flare), gape = 0.45 + 0.5 * U(14, i);
-    inner.push(limb({ points: curve([b, b.clone().lerp(c, 0.5).addScaledVector(side, 0.08 * s), c]), rows: 34, sides: 16, close: 'none', r: (u) => s * (0.075 + 0.05 * bump(u, 0.12) + 0.07 * u ** 3), form: (u) => 1 + 0.05 * Math.sin(u * 50), paint: (_u, _a, _s, p) => { p.pale = 0.4; p.thin = 0.4; } }));
-    // The gut, folded in the body, and a woven gullet.
-    inner.push(limb({ points: curve([V(0, 0.05, 0), V(0.35, 0.3, 0.1), V(-0.3, 0.35, 0), V(-0.1, 0.62, -0.3)].map((v) => c.clone().addScaledVector(side, v.x * R).add(V(0, v.y * R, 0)).addScaledVector(face, v.z * R))), rows: 40, sides: 12, r: (u) => R * (0.12 + 0.05 * Math.sin(u * 20)), paint: (u, _a, _s, p) => { p.tip = 0.9; p.deep = 0.3 * Math.max(0, Math.sin(u * 20)); } }));
-    // A body like a goblet on its side: two lips, upper and lower, that open to the front.
+    // A body like a goblet on its side: two lips, upper and lower, that open to the front. Under its floor lies the flesh that holds the gut.
     const axis = face.clone().multiplyScalar(0.85).add(V(0, 0.52, 0)).normalize();
     outer.push(turned({
       base: c.clone().addScaledVector(axis, -R * 0.35).add(V(0, R * 0.18, 0)), axis, dorsal: V(0, 1, 0), rows: 70, sides: 96, thick: R * 0.4,
-      ring: (u, q, w) => { const inside = u > 0.56, t = inside ? 1 - (u - 0.56) / 0.44 : u / 0.56, lip = ease(0.55, 1, t), v = Math.cos(q), corner = 1 - Math.abs(v) ** 0.8; w[0] = R * (0.8 * Math.sin(Math.PI * 0.5 * clamp01(t * 1.7)) ** 0.7 + lip * (0.25 + 0.2 * Math.abs(v)) * gape * (1 - 0.5 * corner)) * (inside ? 0.93 : 1); w[1] = R * (1.35 * t + lip * (v > 0 ? 0.55 : 0.25) * Math.abs(v) - 0.35 * lip * corner) + (inside ? 0.1 * R * (1 - t) : 0) + 0.012 * R * Math.sin(40 * q) * lip; },
+      ring: (u, q, w) => { const inside = u > 0.56, t = inside ? 1 - (u - 0.56) / 0.44 : u / 0.56, lip = ease(0.55, 1, t), v = Math.cos(q), corner = 1 - Math.abs(v) ** 0.8; w[0] = R * (0.8 * Math.sin(Math.PI * 0.5 * clamp01(t * 1.7)) ** 0.7 + lip * (0.25 + 0.2 * Math.abs(v)) * gape * (1 - 0.5 * corner)) * (inside ? 0.93 : 1); w[1] = R * (1.35 * t + lip * (v > 0 ? 0.55 : 0.25) * Math.abs(v) - 0.35 * lip * corner) + (inside ? R * (0.46 * (1 - t) ** 2 - 0.07 * bump(t, 0.09)) : 0) + 0.012 * R * Math.sin(40 * q) * lip; },
       paint: (u, q, _s, p) => { const inside = u > 0.56, t = inside ? 1 - (u - 0.56) / 0.44 : u / 0.56; p.thin = 0.97; p.pale = 0.8 * ease(0.95, 1, t) + 0.35 * ease(0.86, 0.98, Math.cos(18 * q)) * ease(0.2, 0.4, t); p.tip = inside ? 0.45 * (1 - t) : 0; p.mark = 0.35 * ease(0.8, 0.95, Math.sin(18 * t + 2 * Math.sin(6 * q))) * (inside ? 1 : 0.3); p.fy = 0.05 * R * (Math.cos(q) > 0 ? 1 : 0.2) * t ** 4; p.phase = i * 2; },
     }));
-    outer[outer.length - 1].sd = () => 1e3;
+    const hood = outer[outer.length - 1]; hood.sd = () => 1e3;
+    // Folded in that flesh: down from the mouth in the floor, a stomach, one turn round, and up to the rear spout.
+    const pole = c.clone().addScaledVector(axis, -R * 0.35).add(V(0, R * 0.18, 0)), up = V(0, 1, 0).addScaledVector(axis, -axis.y).normalize(), across = new Vector3().crossVectors(axis, up), hand = U(23, i) < 0.5 ? -1 : 1;
+    const bed = (r: number, q: number, h: number) => pole.clone().addScaledVector(axis, h * R).addScaledVector(up, Math.cos(q) * r * R).addScaledVector(across, Math.sin(q) * r * R * hand);
+    const loop = [[0.03, 0.6, 0.37], [0.17, 1.2, 0.31], [0.31, 2.1, 0.3], [0.36, 3, 0.31], [0.33, 3.8, 0.32], [0.36, 4.6, 0.34], [0.41, 5.3, 0.37], [0.53, 6, 0.45], [0.63, TAU, 0.49]].map(([r, q, h], k) => bed(r * (0.92 + 0.16 * U(24, k)), q + 0.2 * (U(25, k) - 0.5), h));
+    inner.push(laid(limb({ points: curve(loop, 40), rows: 56, sides: 12, r: (u) => R * (0.042 + 0.022 * ease(0.12, 0, u) + 0.105 * bump(u - 0.3, 0.12) + 0.022 * bump(u - 0.58, 0.06) + 0.016 * bump(u - 0.74, 0.05)), paint: (u, _a, _s, p) => { p.tip = 0.95 - 0.35 * ease(0.5, 0.75, u); p.deep = 0.4 * bump(u - 0.3, 0.13); } }), hood));
+    // The stalk is the underside of the body drawn out to the stone.
+    const from = bed(0.12, Math.PI, 0.22), low = b.clone().lerp(from, 0.5).addScaledVector(side, 0.08 * s);
+    inner.push(sprung(limb({ points: curve([from, from.clone().lerp(low, 0.45).setX(lerp(from.x, low.x, 0.25)).setZ(lerp(from.z, low.z, 0.25)), low, b]), rows: 38, sides: 16, close: 'none', r: (u) => s * (0.075 + 0.05 * bump(1 - u, 0.12) + 0.05 * (1 - u) ** 3), form: (u) => 1 + 0.04 * Math.sin(u * 50) * ease(0.1, 0.4, u), paint: (u, _a, _s, p) => { p.pale = 0.4; p.thin = 0.9 - 0.5 * ease(0.08, 0.5, u); } }), hood, { rings: 6, flare: 1.7, blend: 0.75 }));
     // Short feelers inside the lips and the small rear spout.
-    for (let k = 0; k < 22; k++) { const q = (k / 22) * TAU, e = spot(outer[outer.length - 1], 0.64, q); whisk.push({ on: e.on, from: e.p, to: e.p.clone().addScaledVector(e.n, R * 0.16).addScaledVector(axis, R * 0.08), r: R * 0.018 }); }
-    const nape = spot(outer[outer.length - 1], 0.19, 0), way = V(0, 1, 0).addScaledVector(face, -0.5).normalize().lerp(nape.n, 0.4).normalize();
-    outer.push(grafted(turned({ base: nape.p.clone().addScaledVector(way, R * 0.14), axis: way, rows: 18, sides: 20, ring: (u, _q, w) => { const t = Math.min(u / 0.7, 1), k = clamp01((u - 0.7) / 0.3); w[0] = R * (0.3 - 0.12 * t) * (1 - 0.3 * k); w[1] = R * (0.55 * t - 0.25 * k); }, paint: (u, _q, _s, p) => { p.thin = 0.9; p.pale = 0.8 * bump(u - 0.7, 0.08); } }), nape.on, { flare: 0.5, blend: 0.35 }));
+    for (let k = 0; k < 22; k++) { const q = (k / 22) * TAU, e = spot(outer[outer.length - 1], 0.64, q); whisk.push({ on: e.on, from: e.p, to: e.p.clone().addScaledVector(e.n, R * (0.1 + 0.1 * U(17, k))).addScaledVector(axis, R * (0.02 + 0.12 * U(18, k))), r: R * 0.018 }); }
+    const wag = TAU * U(16, i), nape = spot(outer[outer.length - 1], 0.19, 0), way = V(0, 1, 0).addScaledVector(face, -0.5).normalize().lerp(nape.n, 0.4).normalize();
+    outer.push(grafted(turned({ base: nape.p.clone().addScaledVector(way, R * 0.14), axis: way, rows: 26, sides: 28, thick: R * 0.05, ring: (u, q, w) => { const t = Math.min(u / 0.6, 1), roll = clamp01((u - 0.6) / 0.22) * Math.PI, k = clamp01((u - 0.82) / 0.18), wave = Math.cos(2 * q + wag) + 0.6 * Math.cos(3 * q + 2 * wag); w[0] = R * ((0.3 - 0.135 * ease(0, 0.8, t) + 0.055 * ease(0.6, 1, t) ** 1.3) * (1 + 0.05 * wave * t) + 0.02 * (1 - Math.cos(roll)) * -1 + 0.012 * Math.sin(roll) - 0.03 * k); w[1] = R * ((0.5 + 0.12 * (wag / TAU)) * t + 0.03 * Math.sin(roll) + 0.022 * wave * ease(0.5, 1, t) - 0.3 * k); }, paint: (u, _q, _s, p) => { const k = clamp01((u - 0.82) / 0.18); p.thin = 0.9; p.pale = 0.8 * bump(u - 0.71, 0.1); p.deep = 0.5 * k; } }), nape.on, { flare: 0.5, blend: 0.35 }));
   }
   parts.push(...inner, thicket(whisk, { rows: 4, sides: 5, foot: { rings: 2 }, r: (q) => 1.1 - 0.6 * q, paint: (_q, _a, _k, p) => { p.pale = 0.8; } }), ...outer); rooted(parts, 0.15, 1.8, 0.7);
   return { soft: 'jelly', scale: 0.5, print: 0, stain: 0.08, clear: 1.25, relief: 0.4, rate: 0.5 };
@@ -141,10 +146,17 @@ function vase(m: Make): Made {
   const { P, U, parts } = m, n = 1, pleat = Math.floor(U(3) * 3), brittle: Seat[] = [];
   for (let i = 0; i < n; i++) {
     const s = i ? 0.45 + 0.3 * U(10, i) : 1, a = i * 2.5 + 1, o = n > 1 ? out(a).multiplyScalar(i ? 0.52 : 0.16) : V(0, 0, 0), H = s * (1.15 + 0.9 * P.tall), W = s * (0.42 + 0.35 * P.flare), ax = o.clone().multiplyScalar(0.6).add(V(0.12 * (U(11, i) - 0.5), 1, 0.12)).normalize(), folds = 9 + Math.floor(8 * P.ribs), oval = 0.1 + 0.2 * U(12, i);
-    const ridge = (u: number, q: number) => pleat === 0 ? 0.5 + 0.5 * Math.sin(folds * q + 2.4 * Math.sin(u * 6 + q) + i) : pleat === 1 ? 0.5 + 0.5 * Math.sin(u * 30 + 1.5 * Math.sin(3 * q + i) + 0.8 * Math.sin(7 * q)) : Math.abs(Math.sin(folds * 0.5 * q + u * 5) * Math.sin(-folds * 0.5 * q + u * 9));
+    const own = U(15, i) * TAU, sway = (q: number) => 0.55 * Math.sin(2 * q + own) + 0.4 * Math.sin(3 * q + 2 * own);
+    const ridge = (u: number, q: number) => pleat === 0 ? 0.5 + 0.5 * Math.sin(folds * q + sway(q) + 2.4 * Math.sin(u * 6 + q) + i) : pleat === 1 ? 0.5 + 0.5 * Math.sin(u * 30 + 1.5 * Math.sin(3 * q + i) + 0.8 * Math.sin(7 * q)) : Math.abs(Math.sin(folds * 0.5 * q + u * 5) * Math.sin(-folds * 0.5 * q + u * 9));
     parts.push(turned({
       base: o.clone().setY(-0.08), axis: ax, dorsal: V(1, 0, 0), rows: 110, sides: 150, thick: 0.1 * s,
-      ring: (u, q, w) => { const inside = u > 0.6, t = inside ? 1 - (u - 0.6) / 0.4 : u / 0.6, g = ridge(t, q), r = W * (0.34 + 0.75 * t ** 1.15 + 0.12 * bump(t, 0.08)) * (1 + oval * Math.cos(2 * q)); w[0] = inside ? Math.max(r * 0.8 - 0.05 * s, 0.02) * (t < 0.1 ? t / 0.1 : 1) : r * (1 + 0.17 * (g - 0.35) * ease(0, 0.15, t)); w[1] = H * (inside ? 0.12 + 0.88 * t : t) + 0.03 * H * (g - 0.5) * ease(0.8, 1, t) + 0.05 * H * Math.sin(2 * q + 1) * t; },
+      ring: (u, q, w) => {
+        // Outside to u = 0.57, over a round lip, and down the well: the pleats run over the lip and die out inside.
+        const roll = clamp01((u - 0.57) / 0.08), inside = u > 0.61, t = roll > 0 && roll < 1 ? 1 : inside ? 1 - (u - 0.65) / 0.35 : u / 0.57, g = ridge(t, q), top = ease(0.75, 1, t);
+        const r = W * (0.34 + 0.75 * t ** 1.15 + 0.12 * bump(t, 0.08)) * (1 + oval * Math.cos(2 * q) + 0.04 * top * Math.sin(3 * q + own)), wall = r * (1 + 0.17 * (g - 0.35) * ease(0, 0.15, t)), well = Math.max(r * (0.8 + 0.1 * (g - 0.35) * top) - 0.05 * s, 0.02) * (t < 0.1 ? t / 0.1 : 1), half = (wall - well) / 2;
+        w[0] = roll <= 0 ? wall : roll >= 1 ? well : (wall + well) / 2 + half * Math.cos(roll * Math.PI);
+        w[1] = H * (roll >= 1 ? 0.12 + 0.88 * t : t) + 0.055 * H * (g - 0.5) * ease(0.8, 1, t) + H * t * t * (0.05 * Math.sin(2 * q + 1) + 0.03 * Math.sin(3 * q + own)) + (roll > 0 && roll < 1 ? half * Math.sin(roll * Math.PI) : 0);
+      },
       paint: (u, q, _s, p) => { const inside = u > 0.6, t = inside ? 1 - (u - 0.6) / 0.4 : u / 0.6, g = ridge(t, q); if (inside) { p.deep = 0.55 * (1 - t); p.hollow = 0.9 * (1 - ease(0.5, 1, t)); p.mark = 0.6 * (1 - t); p.pale = 0.4 * ease(0.9, 1, t) + 0.35 * ease(0.8, 0.95, Math.sin(30 * q) * Math.sin(40 * t)); } else { p.pale = 0.55 * ease(0.6, 1, g); p.mark = 0.75 * (1 - ease(0.1, 0.5, g)); p.hollow = 0.75 * (1 - ease(0, 0.45, g)); p.tip = 0.6 * ease(0.93, 1, t); } p.thin = 0.35 * ease(0.85, 1, t); },
     }));
     // Small zoanthids that live in the valleys.

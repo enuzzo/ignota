@@ -21,16 +21,22 @@ export class Strings {
   constructor(private readonly silk: RGB, private readonly dew: RGB, private readonly light: RGB, private readonly moment: Moment, private readonly key = 9600) {}
   random = (i: number, k: number) => unitAt(this.key, i, k);
 
-  /** `at` gives the line from 0 to 1, `order` when the light gets to it, `slack` how far the water moves its middle. */
-  span(at: (s: number, out: Vector3) => Vector3, { radius = 0.004, rows = 40, drops = 8, size = 0.03, slack = 0.1, order = 0, bright = 1 } = {}) {
+  /**
+   * `at` gives the line from 0 to 1, `order` when the light gets to it, `slack` how far the water moves its middle. A bridge
+   * between two lines rides on them: `ride` is where on each it is tied and `order` that of both, so its ends move as they do.
+   * `knot` is the drop of glue that holds its first end to the stone.
+   */
+  span(at: (s: number, out: Vector3) => Vector3, { radius = 0.004, rows = 40, drops = 8, size = 0.03, slack = 0.1, order = 0, bright = 1, ride = [0, 1], knot = 0 }: { knot?: number; radius?: number; rows?: number; drops?: number; size?: number; slack?: number; order?: number | [number, number]; bright?: number; ride?: [number, number] } = {}) {
+    const [o0, o1] = typeof order === 'number' ? [order, order] : order, along = (t: number) => ride[0] + (ride[1] - ride[0]) * t, turn = (t: number) => o0 + (o1 - o0) * t;
     const id = this.serial++, phase = 6.283 * this.random(id, 0), p = new Vector3(), ahead = new Vector3(), u = new Vector3(), v = new Vector3(), length = at(0, p).distanceTo(at(1, ahead));
     this.body.grid(5, rows, (s, t) => {
       if (!s) { at(Math.min(1, t + 0.005), ahead).sub(at(max(0, t - 0.005), p)).normalize(); u.set(0, 0, 1).cross(ahead).normalize(); v.crossVectors(ahead, u); at(t, p); }
       const a = s * 2 * PI, r = radius * (0.7 + 0.6 * this.random(id * 41 + Math.round(t * rows), 1)) * (1 + 1.8 * (Math.exp(-t * length * 9) + Math.exp(-(1 - t) * length * 9)));
       this.body.position.push(u.x * cos(a) + v.x * sin(a), u.y * cos(a) + v.y * sin(a), u.z * cos(a) + v.z * sin(a));
-      this.body.traits.push(t, phase, order, bright);
+      this.body.traits.push(along(t), phase, turn(t), bright);
       this.core.push(p.x, p.y, p.z, r * 100 + Math.floor(slack * 100) * 10);
     }, true);
+    if (knot) at(0, p), this.drops.push(p.x, p.y, p.z, knot, along(0), 0, turn(0), phase, 0.2, 0.1, 0.6 * bright, 0);
     for (let k = 0; k < drops; k++) {
       const q = (j: number) => this.random(id * 131 + k, j + 7), s = 0.03 + 0.94 * q(0), w = size * (0.35 + 0.95 * q(1) ** 2.5);
       at(s, p);
@@ -38,7 +44,7 @@ export class Strings {
       for (const [d, k2] of q(2) > 0.55 ? [[0, 1], [1, 0.42], [-1, 0.3]] : [[0, 1]]) {
         const t = Math.min(0.995, max(0.005, s + (d * w * 1.9) / length));
         at(t, p);
-        this.drops.push(p.x, p.y - 0.14 * w * k2, p.z, w * k2, t, slack, order, phase, q(3), q(4), bright, 0);
+        this.drops.push(p.x, p.y - 0.14 * w * k2, p.z, w * k2, along(t), slack, turn(t), phase, q(3), q(4), bright, 0);
       }
     }
     return this;

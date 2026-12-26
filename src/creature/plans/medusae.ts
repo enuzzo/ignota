@@ -72,21 +72,40 @@ interface Made { R: number; tissue: Omit<TissueSpec, 'dye'>; flip?: boolean }
 
 /** The umbrella: one skin over the dome, round the lip and back up inside it. t runs from apex (0) to margin (1). */
 function umbrella(o: {
-  R: number; H: number; full?: number; hollow?: number; wall?: number; up?: boolean; rows?: number; sides: number;
+  R: number; H: number; full?: number; hollow?: number; wall?: number; up?: boolean; rows?: number; sides: number; /** How much the rings gather towards the margin (1 not at all). */ gather?: number;
   /** Factor on the radius, and a rise along the axis (world units, towards the margin). */
-  wide?(t: number, a: number): number; low?(t: number, a: number, inside: boolean): number;
+  wide?(t: number, a: number): number; low?(t: number, a: number, inside: boolean): number; lobes?: Lappets;
   paint(t: number, a: number, inside: boolean, p: Paint): void;
 }): Part {
-  const tm = (o.full ?? 0.98) * (Math.PI / 2), sm = Math.sin(tm), cm = 1 - Math.cos(tm), hollow = o.hollow ?? 0.3, wall = o.wall ?? 0.05;
+  const tm = (o.full ?? 0.98) * (Math.PI / 2), sm = Math.sin(tm), cm = 1 - Math.cos(tm), hollow = o.hollow ?? 0.3, wall = o.wall ?? 0.05, roll = o.R * wall * 0.5;
   const place = (u: number): [number, number] => u < 0.56 ? [u / 0.56, 0] : u < 0.6 ? [1, (u - 0.56) / 0.04] : [1 - (u - 0.6) / 0.4, 1];
   const part = turned({
-    base: V(0, 0, 0), axis: V(0, o.up ? 1 : -1, 0), dorsal: V(1, 0, 0), rows: o.rows ?? 60, sides: o.sides, thick: o.R * 0.3,
-    ring: (u, a, q) => { const [t, i] = place(u), th = t * tm, h = (o.H * (1 - Math.cos(th))) / cm; q[0] = ((o.R * Math.sin(th)) / sm) * (1 - wall * i) * (o.wide?.(t, a) ?? 1); q[1] = lerp(h, hollow * o.H + h * (1 - hollow), i) + (o.low?.(t, a, i > 0.5) ?? 0) + 0.012 * o.H * Math.sin(i * Math.PI); },
+    base: V(0, 0, 0), axis: V(0, o.up ? 1 : -1, 0), dorsal: V(1, 0, 0), rows: o.rows ?? 46, sides: o.sides, thick: o.R * 0.3,
+    ring: (u, a, q) => {
+      const [t, i] = place(u), th = t * tm, h = (o.H * (1 - Math.cos(th))) / cm, b = i * Math.PI, w = 0.5 - 0.5 * Math.cos(b);
+      // The edge of a bell is a roll as thick as its wall, not a cut.
+      q[0] = ((o.R * Math.sin(th)) / sm) * (1 - wall * w) * (o.wide?.(t, a) ?? 1); q[1] = lerp(h, hollow * o.H + h * (1 - hollow), w) + (o.low?.(t, a, i > 0.5) ?? 0) + roll * Math.sin(b);
+      q[2] = o.lobes ? o.lobes.turn(a) * ease(0.5, 1, t) : 0;
+    },
     paint: (u, a, _s, p) => { const [t, i] = place(u); p.thin = 0.95; p.grow = Math.max(u < 0.58 ? t : 2 - t, 2e-4); o.paint(t, a, i > 0.5, p); },
   });
+  // The rings gather towards the margin, where the outline turns, and eleven of them go round the lip.
+  const near = o.gather ?? 1.5;
+  part.rowU = (i, R) => { const n = Math.round((R - 11) / 2), m = R - 11 - n; return i <= n ? 0.56 * (1 - (1 - i / n) ** near) : i <= n + 11 ? 0.56 + (0.04 * (i - n)) / 11 : 0.6 + 0.4 * ((i - n - 11) / m) ** near; };
   // A clear shell, not a solid: it casts no shade on what hangs inside it.
   part.sd = () => 1e3;
   return part;
+}
+
+/** The lappets of a margin: how far each hangs down (0 in a cleft, about 1 at a tip), and how the sides move to give them unlike widths. */
+interface Lappets { low(a: number): number; turn(a: number): number }
+/** `n` round lappets with a narrow cleft between them, no two alike. A bell takes a whole number of sides for each, so that every cleft is on one. */
+function lappets(n: number): Lappets {
+  const odd = (k: number, j: number) => unitAt(0x1a99, 900 + (((k % n) + n) % n), j) - 0.5, at = (a: number): [number, number] => { const x = (a * n) / TAU, k = Math.floor(x + 1e-6); return [k, x - k]; };
+  return {
+    low: (a) => { const [k, f] = at(a); return (1 + 0.36 * odd(k, 1)) * Math.max(0, 1 - Math.abs(2 * f - 1) ** 2.4) ** 0.6; },
+    turn: (a) => { const [k, f] = at(a); return ((0.34 * TAU) / n) * lerp(odd(k, 2), odd(k + 1, 2), f); },
+  };
 }
 const line = (n: number, a: number, w: number) => ease(1 - w, 1, Math.cos(n * a));
 const out = (a: number) => V(Math.cos(a), 0, Math.sin(a));
@@ -106,15 +125,19 @@ function crown({ P, U, parts, H }: Make): Made {
   // Atolla, flat, with a deep ring groove and one tentacle far longer than the rest; Periphylla,
   // a tall helmet that carries its twelve stout tentacles arched over its back.
   const helmet = U(1) < 0.45, R = H / (helmet ? 1.25 + 0.4 * U(2) : 0.5 + 0.12 * U(2)), n = helmet ? 12 : 16 + 2 * Math.floor(4 * P.count), g = helmet ? 0.66 : 0.58;
-  const bell = umbrella({
-    R, H, sides: n * 6, full: helmet ? 0.86 : 0.98, hollow: 0.4,
-    wide: (t, a) => 1 - 0.13 * bump(t - g, 0.035) + 0.05 * ease(g, g + 0.1, t) * (1 - ease(0.93, 1, t)) * Math.cos(n * a),
-    low: (t, a) => H * (helmet ? 0.12 : 0.2) * ease(0.86, 1, t) * Math.abs(Math.cos((n * a) / 1)) ** 0.6 + (helmet ? -H * 0.1 * bump(t, 0.12) : 0),
-    paint: (t, a, i, p) => { p.hollow = 0.8 * bump(t - g, 0.03); p.mark = (i ? 0.9 : 0.55 * bump(t - g, 0.06) + 0.35 * (1 - ease(0, 0.5, t)) * (helmet ? 0.6 : 1)); p.pale = 0.45 * ease(0.9, 1, t); p.tip = 0.35 * ease(g, 0.8, t) * line(n, a, 0.5); },
+  const flaps = lappets(2 * n), bell = umbrella({
+    R, H, rows: 56, gather: 1.1, sides: n * 12, lobes: flaps, full: helmet ? 0.86 : 0.98, hollow: 0.4,
+    wide: (t, a) => 1 - 0.1 * bump(t - g, 0.06) + 0.05 * ease(g, g + 0.14, t) * (1 - ease(0.93, 1, t)) * Math.cos(n * a),
+    low: (t, a) => H * (helmet ? 0.12 : 0.2) * ease(0.86, 1, t) * flaps.low(a) + (helmet ? -H * 0.1 * bump(t, 0.12) : 0),
+    paint: (t, a, i, p) => { p.hollow = 0.16 * bump(t - g, 0.05); p.mark = (i ? 0.9 * (1 - 0.75 * bump(t - g, 0.09)) : 0.35 * (1 - ease(0, 0.5, t)) * (helmet ? 0.6 : 1)); p.pale = 0.45 * ease(0.9, 1, t); p.tip = 0.35 * ease(g, 0.8, t) * line(n, a, 0.5); },
   });
-  parts.push(turned({ base: V(0, -H * 0.05, 0), axis: V(0, -1, 0), rows: 40, sides: 48, ring: (u, a, q) => { q[0] = R * (helmet ? 0.55 : 0.52) * Math.sin(Math.PI * clamp01(0.03 + 0.94 * u)) ** (helmet ? 0.55 : 0.4) * (1 + 0.1 * Math.cos(4 * a) * u); q[1] = H * (helmet ? 0.9 : 0.75) * u; }, paint: (u, a, _s, p) => { p.mark = 0.95; p.deep = 0.35 * (0.5 + 0.5 * Math.sin(8 * a)) * u; p.glow = 0.12 * bump(u - 0.8, 0.12); } }));
-  // Frilled mouth, below the stomach.
-  parts.push(turned({ base: V(0, -H * 0.8, 0), axis: V(0, -1, 0), rows: 24, sides: 40, ring: (u, a, q) => { q[0] = R * (0.2 + 0.16 * u + 0.05 * u * Math.cos(4 * a) + 0.03 * u * Math.sin(13 * a)); q[1] = H * 0.38 * u; }, paint: (u, _a, _s, p) => { p.mark = 0.8 * (1 - u); p.tip = 0.6 * u; } }));
+  // Stomach, throat and lips are one skin: the sack narrows into the throat in one slow curve, the throat opens in four lips that hang unevenly and turn back in.
+  const deep = 1.12 - 0.05, sack = R * (helmet ? 0.55 : 0.52);
+  parts.push(turned({ base: V(0, -H * 0.05, 0), axis: V(0, -1, 0), rows: 56, sides: 72, ring: (u, a, q) => {
+    const k = Math.min(u / 0.9, 1), i = clamp01((u - 0.9) / 0.1), th = Math.min(k / 0.26, 1) * (Math.PI / 2), s = k < 0.26 ? 0.27 * (1 - Math.cos(th)) : lerp(0.27, 1, (k - 0.26) / 0.74);
+    const down = 0.5 - 0.5 * Math.cos(Math.PI * clamp01((s - 0.2) / 0.62)), open = ease(0.76, 1, s), four = Math.cos(4 * a + 0.4);
+    q[0] = (lerp(sack, R * 0.16, down) * Math.sin(th) + R * 0.2 * open * open) * (1 + 0.09 * down * (1 - open) * Math.cos(4 * a + 0.4) + (0.24 * four + 0.08 * Math.sin(3 * a) + 0.06 * Math.sin(9 * a + 1)) * open) * (1 - 0.35 * i); q[1] = H * (deep * s + 0.06 * open * four - 0.12 * i);
+  }, paint: (u, a, _s, p) => { const k = Math.min(u / 0.9, 1); p.mark = 0.95 - 0.55 * ease(0.6, 1, k); p.deep = 0.3 * (0.5 + 0.5 * Math.sin(8 * a)) * bump(k - 0.5, 0.22); p.tip = 0.5 * ease(0.72, 0.98, k); p.hollow = 0.5 * ease(0.93, 1, u); p.glow = 0.12 * bump(k - 0.5, 0.2); p.thin = 0.3; } }));
   const stems: Stem[] = [], giant = Math.floor(U(3) * n);
   for (let k = 0; k < n; k++) {
     const a = ((k + 0.5) / n) * TAU, o = out(a), big = !helmet && k === giant, L = R * (helmet ? 1.6 + 0.9 * P.reach : big ? 3.6 : 0.9 + 0.8 * P.reach) * (0.85 + 0.3 * U(20, k)), b = o.clone().multiplyScalar(R * 0.88).setY(-H * (helmet ? 0.8 : 0.72));
@@ -122,7 +145,7 @@ function crown({ P, U, parts, H }: Make): Made {
     stems.push(helmet ? { on, from: b, via: b.clone().addScaledVector(o, L * 0.62).add(V(0, L * 0.12, 0)), to: b.clone().addScaledVector(o, L * 0.42).add(V(0, L * 0.85, 0)), r: R * 0.05 }
       : { on, from: b, via: b.clone().addScaledVector(o, L * 0.5).add(V(0, big ? 0 : 0.1 * L, 0)), to: b.clone().addScaledVector(o, L * (big ? 0.55 : 0.72)).add(V(0, big ? -L * 0.75 : -L * (0.5 - 0.7 * U(21, k)), 0)), r: R * (big ? 0.05 : 0.026) });
   }
-  parts.push(trails(stems, { rows: 26, sides: 7, waves: 0.8, swing: 0.07, paint: (q, _a, _k, p) => { p.mark = 0.6 * (1 - q); p.tip = 0.5 * q; p.thin = 0.3; } }));
+  parts.push(trails(stems, { rows: 22, sides: 12, foot: { rings: 4, flare: 1, rise: 2, blend: 0.24, deep: 3, sink: 0.02 }, waves: 0.8, swing: 0.07, r: (q) => (1.15 - 0.85 * q) * (1 + 0.4 * (1 - ease(0, 0.12, q))), paint: (q, _a, _k, p) => { p.mark = 0.6 * (1 - q); p.tip = 0.5 * q; p.thin = 0.3; } }));
   parts.push(bell);
   return { R, tissue: { soft: 'jelly', scale: 0.6, print: 0.06, stain: 0.15, clear: 0.92, relief: 0.7, rate: 1 } };
 }
@@ -130,9 +153,9 @@ function crown({ P, U, parts, H }: Make): Made {
 function nettle({ P, U, parts, H }: Make): Made {
   // Chrysaora: sixteen chevrons on the bell, tentacles in threes, four mouth arms like lace.
   const R = H / (0.62 + 0.25 * U(1)), plain = U(2) < 0.25, n = 24, arms: Vector3[][] = [], long = R * (2.1 + 1.5 * P.reach);
-  const bell = umbrella({
-    R, H, sides: 160, full: 1.02, hollow: 0.28, wide: (t, a) => 1 + 0.014 * Math.cos(16 * a) * ease(0.4, 1, t),
-    low: (t, a) => H * 0.1 * ease(0.9, 1, t) * (0.5 + 0.5 * Math.cos(32 * a)),
+  const flaps = lappets(32), bell = umbrella({
+    R, H, sides: 256, lobes: flaps, full: 1.02, hollow: 0.28, wide: (t, a) => 1 + 0.014 * Math.cos(16 * a) * ease(0.4, 1, t),
+    low: (t, a) => H * 0.1 * ease(0.86, 1, t) * flaps.low(a),
     paint: (t, a, i, p) => {
       const d = Math.abs(turnTo((((a % (TAU / 16)) + TAU / 16) % (TAU / 16)) * 16, Math.PI)) / Math.PI, v = bump(d - 1.25 * (t - 0.28), 0.17) * ease(0.24, 0.36, t) * (1 - ease(0.9, 1, t));
       p.mark = plain ? 0.35 * ease(0.5, 1, t) : 1.2 * v + 0.75 * bump(t, 0.1); p.tip = (0.5 * ease(0.93, 1, t)); p.pale = 0.25 * (i ? 0 : 1) * (0.5 + 0.5 * Math.sin(40 * t + 9 * Math.sin(7 * a))) ** 6; p.thin = 0.85 * (1 - (plain ? 0 : Math.min(1, v)));
@@ -177,7 +200,7 @@ function crystal({ P, U, parts, H }: Make): Made {
   // Aequorea: a lens with scores of ribs that run from a wide mouth to a margin that lights up.
   const R = H / (0.36 + 0.14 * U(1)), n = 28 + 4 * Math.round(8 * P.ribs), m = Math.round(n * (0.6 + 0.7 * P.fringe)), stems: Stem[] = [], curls: Stem[] = [];
   const bell = umbrella({
-    R, H, sides: n * 5, rows: 56, full: 0.98, hollow: 0.5, wide: (t, a) => 1 + 0.004 * Math.cos(n * a) * ease(0.4, 0.8, t),
+    R, H, sides: n * 5, rows: 48, full: 0.98, hollow: 0.5, wide: (t, a) => 1 + 0.004 * Math.cos(n * a) * ease(0.4, 0.8, t),
     paint: (t, a, i, p) => { const l = line(n, a, 0.42) * ease(0.36, 0.42, t) * (1 - ease(0.96, 1, t)); p.pale = 0.25 * l; p.mark = i ? 0.1 : 0.2 * bump(t - 0.39, 0.03); p.tip = 0.6 * ease(0.965, 1, t); p.glow = 0.4 * ease(0.97, 1, t) * line(m, a, 1.2); p.thin = 1; },
   });
   parts.push(turned({ base: V(0, -H * 0.42, 0), axis: V(0, -1, 0), rows: 26, sides: 96, ring: (u, a, q) => { q[0] = R * (0.42 - 0.14 * ease(0, 0.6, u) + 0.05 * ease(0.6, 1, u) * (1 + Math.cos(24 * a))); q[1] = H * (0.12 + 0.42 * u); }, paint: (u, _a, _s, p) => { p.pale = 0.6; p.tip = 0.35 * u; p.thin = 0.8; } }));
@@ -191,9 +214,9 @@ function crystal({ P, U, parts, H }: Make): Made {
 function moon({ P, U, parts, H }: Make): Made {
   // Aurelia: horseshoes of gonads seen through a saucer, canals that fork on their way out, a
   // short fringe. Four horseshoes as a rule, five or six in one animal of five.
-  const R = H / (0.3 + 0.5 * U(1) ** 1.5), odd = U(2), g = odd < 0.8 ? 4 : odd < 0.92 ? 5 : 6, fringe: Stem[] = [], filaments: Stem[] = [];
+  const R = H / (0.3 + 0.5 * U(1) ** 1.5), odd = U(2), g = odd < 0.8 ? 4 : odd < 0.92 ? 5 : 6, fringe: Stem[] = [], filaments: Stem[] = [], notch = (a: number) => 1 - 0.034 * line(8, a + 0.2, 0.34);
   const bell = umbrella({
-    R, H, sides: 160, full: 0.98, hollow: 0.42, wide: (t, a) => 1 - 0.035 * ease(0.8, 1, t) * line(8, a + 0.2, 0.12), low: (t, a) => H * 0.03 * Math.cos(8 * a) * ease(0.85, 1, t),
+    R, H, sides: 184, full: 0.98, hollow: 0.42, wide: (t, a) => lerp(1, notch(a), ease(0.75, 1, t)), low: (t, a) => H * 0.03 * Math.cos(8 * a) * ease(0.85, 1, t),
     paint: (t, _a, _i, p) => { p.mark = 0.12 * ease(0.86, 1, t); p.thin = 1; },
   });
   for (let k = 0; k < g; k++) {
@@ -215,7 +238,7 @@ function moon({ P, U, parts, H }: Make): Made {
   for (let k = 0; k < n; k++) {
     const a = ((k + 0.7 * (U(22, k) - 0.5)) / n) * TAU, o = out(a), s = V(-o.z, 0, o.x), tuft = 0.65 + 0.35 * Math.sin(9 * a + 2 * Math.sin(4 * a)), L = full * tuft * (0.35 + 1.25 * U(20, k) ** 2.2), lean = (U(21, k) - 0.5) * 0.5 * L;
     // Rooted on the scalloped margin itself, in at the notches and down at the lobes.
-    const b = o.clone().multiplyScalar(R * 0.985 * (1 - 0.035 * line(8, a + 0.2, 0.12))).setY(-H * (0.995 + 0.03 * Math.cos(8 * a)));
+    const b = o.clone().multiplyScalar(R * 0.985 * notch(a)).setY(-H * (0.995 + 0.03 * Math.cos(8 * a)));
     fringe.push({ on: { host: bell, u: 0.57 + 0.02 * U(26, k), a }, from: b, via: b.clone().addScaledVector(o, L * (0.1 + 0.3 * U(23, k))).addScaledVector(s, -lean).add(V(0, -L * 0.5, 0)), to: b.clone().addScaledVector(o, L * 0.12).addScaledVector(s, lean).add(V(0, -L, 0)), r: R * (0.0026 + 0.0022 * U(24, k)), phase: a * 5 + U(25, k) });
   }
   parts.push(thicket(filaments, { rows: 4, sides: 4, foot: { rings: 1 }, r: (q) => 1.2 - 0.7 * q, paint: (_q, _a, _k, p) => { p.pale = 0.8; p.tip = 0.35; p.thin = 0.4; } }));
@@ -226,7 +249,7 @@ function moon({ P, U, parts, H }: Make): Made {
     for (const z of [-1, 1]) { const q = b.clone().addScaledVector(s, z * R * 0.022); flaps.push({ on: top(bell, 0.985, a + z * 0.023), from: q, to: q.clone().addScaledVector(o, R * 0.045).addScaledVector(s, -z * R * 0.006).add(V(0, -R * 0.006, 0)), r: R * 0.012, dorsal: V(0, 1, 0) }); }
   }
   parts.push(thicket(clubs, { rows: 8, sides: 8, foot: { rings: 2 }, r: (q) => (0.55 + 0.75 * ease(0.35, 0.7, q)) * Math.sqrt(1 - ease(0.72, 1, q) ** 2 * 0.98), paint: (q, _a, _k, p) => { p.tip = 0.7 * (1 - ease(0.5, 0.65, q)); p.pale = ease(0.5, 0.7, q); p.shell = ease(0.55, 0.75, q); p.glow = 0.22 * ease(0.55, 0.75, q); } }));
-  parts.push(thicket(flaps, { rows: 5, sides: 8, oval: [0.3, 1], foot: { rings: 2, flare: 0.4, rise: 0.4 }, r: (q) => Math.sqrt(1 - ease(0.4, 1, q) ** 2 * 0.98), paint: (_q, _a, _k, p) => { p.thin = 0.9; p.pale = 0.35; } }));
+  parts.push(thicket(flaps, { rows: 9, sides: 14, oval: [0.32, 1], foot: { rings: 2, flare: 0.4, rise: 0.4 }, r: (q) => 0.86 + 0.2 * Math.sin(Math.PI * q), paint: (_q, _a, _k, p) => { p.thin = 0.9; p.pale = 0.35; } }));
   parts.push(trails(fringe, { rows: 10, sides: 3, foot: { rings: 1 }, waves: 0.8, swing: 0.1, r: (q) => 1.5 - 1.1 * q, paint: (q, _a, _k, p) => { p.pale = 0.75; p.tip = 0.3 * (1 - q); p.thin = 0.6; } }));
   parts.push(bell);
   return { R, tissue: { soft: 'jelly', scale: 0.7, print: 0, stain: 0.06, clear: 1.6, relief: 0.35, rate: 1, turns: 5, canals: [16, 0.5, 0.74, 0.0032] } };
@@ -256,19 +279,20 @@ function egg({ P, U, parts, H }: Make): Made {
   // under it eight arms that branch like cauliflower, with clubs that end in coloured buttons.
   const R = H / (0.44 + 0.16 * U(1)), warts = U(2) < 0.5, seats: Seat[] = [], clubs: Stem[] = [], arms = 8;
   const lift = H * (warts ? 0.22 : 0.42);
+  const flaps = lappets(32), dome = (x: number) => { const k = Math.max(0, 1 - x * x); return k * (1.55 - 0.55 * k); };
   const bell = umbrella({
-    R, H, sides: 128, full: 1, hollow: 0.4, wide: (t, a) => 1 + 0.02 * Math.cos(16 * a) * ease(0.6, 1, t),
-    low: (t, a, i) => (i ? 0 : -lift * (1 - ease(0.1, warts ? 0.36 : 0.3, t))) + H * 0.16 * ease(0.9, 1, t) * (0.5 + 0.5 * Math.cos(32 * a)) + (i ? 0 : H * 0.05 * bump(t - 0.4, 0.05)),
+    R, H, rows: 56, gather: 1.1, sides: 224, lobes: flaps, full: 1, hollow: 0.4, wide: (t, a) => 1 + 0.02 * Math.cos(16 * a) * ease(0.6, 1, t),
+    low: (t, a, i) => (i ? 0 : -lift * dome(t / (warts ? 0.36 : 0.32))) + H * 0.16 * ease(0.86, 1, t) * flaps.low(a) + (i ? 0 : H * 0.05 * bump(t - 0.4, 0.05)),
     paint: (t, a, i, p) => { const yolk = 1 - ease(0.24, 0.36, t); p.tip = i ? 0 : 0.9 * yolk * (warts ? 0.5 : 1); p.thin = 0.8 * (1 - yolk); p.mark = 0.45 * line(32, a, 0.8) * ease(0.6, 0.9, t) + 0.35 * bump(t - 0.4, 0.04); p.pale = 0.8 * ease(0.95, 1, t) + 0.55 * ease(0.8, 0.95, Math.sin(23 * a + 4 * t) * Math.sin(29 * t)) * (1 - yolk); },
   });
   for (let k = 0; k < arms; k++) {
     const a = (k / arms) * TAU, o = out(a), s = V(-o.z, 0, o.x), L = R * (0.55 + 0.3 * P.reach), b = o.clone().multiplyScalar(R * 0.24).setY(-H * 0.55), mid = o.clone().multiplyScalar(R * 0.42).setY(-H * 0.8 - L * 0.3), e = o.clone().multiplyScalar(R * 0.52).setY(-H * 0.8 - L), root = o.clone().multiplyScalar(R * 0.19).setY(-H * 0.34);
     // Out of the roof of the bell, not from under it.
-    const part = limb({ points: curve([root, b, mid, e]), rows: 30, sides: 12, r: (u) => R * (0.12 - 0.05 * u), paint: (u, _a, _s, p) => { p.pale = 0.5; p.mark = 0.4 * u; } }); parts.push(sprung(part, bell, { most: 0.35 }));
+    const part = limb({ points: curve([root, b, mid, e]), rows: 30, sides: 18, r: (u) => R * (0.12 - 0.05 * u), paint: (u, _a, _s, p) => { p.pale = 0.5; p.mark = 0.4 * u; } }); parts.push(sprung(part, bell, { most: 0.35 }));
     for (let i = 0; i < 22; i++) { const u = 0.4 + 0.6 * U(20 + k, i), b2 = U(30 + k, i) * TAU, f = part.frame(u), n = f.dorsal.clone().multiplyScalar(Math.cos(b2)).addScaledVector(f.side, Math.sin(b2)).addScaledVector(f.tangent, 0.4).normalize(); seats.push({ on: flank(part, u, n), p: f.point.clone().addScaledVector(n, R * 0.075), n, r: R * (0.07 + 0.05 * U(40 + k, i)), phase: k + i * 0.3 }); }
     const nc = 5 + Math.round(7 * P.fringe); for (let i = 0; i < nc; i++) { const v = Math.min(0.4 + 0.6 * U(50 + k, i), 0.96), f = part.frame(v), l = R * (0.3 + 0.75 * U(60 + k, i) ** 2), d = o.clone().multiplyScalar(0.35).addScaledVector(s, (U(70 + k, i) - 0.5) * 1.1).add(V(0, -0.8, 0)).normalize(); clubs.push({ on: flank(part, v, d), from: f.point, via: f.point.clone().addScaledVector(d, l * 0.5).addScaledVector(o, l * 0.18), to: f.point.clone().addScaledVector(d, l), r: R * 0.02, phase: k + i }); }
   }
-  parts.push(blooms(seats, { lobes: 9, sides: 18, lift: 1, cut: 0.24, curl: 0.05, deep: -0.12, paint: (row, _a, _k, p) => { p.pale = row > 3 ? 0.6 : 0.3; p.tip = row > 2 ? 0.6 : 0.3; p.glow = row > 2 ? 0.14 : 0.04; } }));
+  parts.push(blooms(seats, { plump: true, lobes: 4, sides: 20, lift: 1, cut: 0.18, deep: 0, paint: (row, _a, _k, p) => { p.pale = row > 3 ? 0.6 : 0.3; p.tip = row > 2 ? 0.6 : 0.3; p.glow = row > 2 ? 0.14 : 0.04; } }));
   // The crowded heads are lit from all sides through one another.
   parts[parts.length - 1].sd = () => 1e3;
   apart(clubs, R * 0.16, R * 0.11);
@@ -284,13 +308,20 @@ function plate({ P, U, parts, H }: Make): Made {
   // Solmissus, Aegina: the tentacles spring from half way up the bell and are held forward.
   const few = U(1) < 0.4, n = few ? 4 + Math.floor(3 * U(2)) : 12 + Math.floor(14 * P.fringe), R = H / (few ? 0.75 + 0.2 * U(3) : 0.36 + 0.12 * U(3)), t0 = few ? 0.42 : 0.6, stems: Stem[] = [], tm = 0.98 * (Math.PI / 2);
   const bell = umbrella({
-    R, H, sides: n * 8, full: few ? 1 : 0.98, hollow: 0.5, wide: (t, a) => 1 - 0.09 * line(n, a, 0.3) * ease(t0, t0 + 0.12, t),
+    R, H, sides: n * (few ? 24 : 10), full: few ? 1 : 0.98, hollow: 0.5, wide: (t, a) => 1 - 0.09 * line(n, a, 0.3) * ease(t0, t0 + 0.12, t),
     low: (t, a) => H * 0.14 * (0.5 - 0.5 * Math.cos(n * a)) * ease(0.75, 1, t),
     paint: (t, a, _i, p) => { p.pale = 0.6 * line(n, a, 0.12) * ease(t0, t0 + 0.1, t) + 0.5 * ease(0.96, 1, t); p.mark = 0.12; p.thin = 1; },
   });
-  parts.push(turned({ base: V(0, -H * 0.42, 0), axis: V(0, -1, 0), rows: 26, sides: n * 8, ring: (u, a, q) => { q[0] = R * (few ? 0.5 : 0.6) * Math.sin(Math.PI * clamp01(0.03 + 0.94 * u)) ** 0.45 * (1 + 0.15 * Math.sqrt(Math.abs(Math.sin((n * a) / 2))) - 0.1); q[1] = H * 0.26 * u; }, paint: (u, a, _s, p) => { const c = Math.abs(Math.sin((n * a) / 2)); p.pale = 0.8 * c; p.tip = 0.55 * (1 - c) + 0.2 * u; p.thin = 0.2; } }));
+  // The stomach lies in the ceiling of the bell and follows its curve: a pouch goes out to the root of every tentacle, which runs in to meet it through the clear jelly, a short mouth hangs from the middle.
+  const roof = (r: number) => { const th = Math.asin(clamp01((r / (0.95 * R)) * Math.sin(few ? Math.PI / 2 : tm))); return H * (0.5 + 0.5 * (1 - Math.cos(th)) / (1 - Math.cos(few ? Math.PI / 2 : tm))); };
+  const pouch = (a: number) => (0.5 + 0.5 * Math.cos(n * a)) ** 0.6, reach = R * (few ? 0.58 : 0.74);
+  parts.push(turned({ base: V(0, 0, 0), axis: V(0, -1, 0), rows: 34, sides: n * (few ? 14 : 8), ring: (u, a, q) => {
+    const k = u < 0.4 ? u / 0.4 : u < 0.82 ? 1 - (u - 0.4) / 0.42 * 0.86 : 0.14, r = Math.sin((k * Math.PI) / 2) ** 0.85, m = clamp01((u - 0.82) / 0.18), c = pouch(a);
+    q[0] = reach * r * lerp(1, 0.66 + 0.34 * c, ease(0.25, 1, r)) * (m > 0 ? 1 - 0.42 * m + 0.5 * m ** 3 * (1 + 0.3 * Math.cos(4 * a)) : 1);
+    q[1] = roof(q[0]) + H * (u < 0.4 ? -0.17 * (1 - r * r) - 0.02 * r : 0.13 * Math.sqrt(Math.max(0, 1 - r ** 2.4)) * (0.8 + 0.2 * c) - 0.02 * r) + H * 0.24 * (m - 0.15 * m * m);
+  }, paint: (u, a, _s, p) => { const c = pouch(a); p.pale = 0.75 * (1 - c); p.tip = 0.5 * c * ease(0, 0.4, u) + 0.35 * ease(0.8, 1, u); p.mark = 0.35 * ease(0.8, 1, u); p.thin = 0.3; } }));
   for (let k = 0; k < n; k++) { const a = (k / n) * TAU, o = out(a), L = R * (few ? 2.1 : 1.15) * (0.75 + 0.5 * P.reach) * (0.85 + 0.3 * U(20, k)), b = o.clone().multiplyScalar(R * Math.sin(t0 * tm) * 0.97).setY(-H * (1 - Math.cos(t0 * tm))), up = 0.35 + 0.75 * P.lean; stems.push({ on: top(bell, t0, a), from: b.clone().addScaledVector(o, -R * 0.12), via: b.clone().addScaledVector(o, L * 0.55).add(V(0, L * up * 0.5, 0)), to: b.clone().addScaledVector(o, L * 0.85).add(V(0, L * (up * 0.5 - 0.35 + 0.35 * U(21, k)), 0)), r: R * (few ? 0.042 : 0.024) }); }
-  parts.push(trails(stems, { rows: 30, sides: 8, waves: 0.7, swing: 0.06, r: (q) => 1.2 - 0.95 * q, paint: (q, _a, _k, p) => { p.pale = 0.6 * (1 - q); p.tip = 0.75 * q; p.thin = 0.4; } }));
+  parts.push(trails(stems, { rows: 27, sides: few ? 14 : 9, foot: { rings: 5, flare: 1.1, rise: 2.2, blend: 0.24, deep: few ? 5 : 3, sink: 0.02 }, waves: 0.7, swing: 0.06, r: (q) => (1.2 - 0.95 * q) * (1 + 0.45 * (1 - ease(0, 0.12, q))), paint: (q, _a, _k, p) => { p.pale = 0.6 * (1 - q); p.tip = 0.75 * q; p.thin = 0.4; } }));
   parts.push(bell);
   return { R, tissue: { soft: 'jelly', scale: 0.8, print: 0, stain: 0.04, clear: 1.6, relief: 0.25, rate: 1, turns: 5, canals: [n, 2, 2, 0.005] } };
 }
@@ -316,7 +347,7 @@ function upside({ P, U, parts, H }: Make): Made {
   for (let k = 0; k < arms; k++) {
     const a = ((k + 0.5) / arms) * TAU, o = V(Math.cos(a), 0, Math.sin(a)), s = V(-o.z, 0, o.x), L = R * (0.62 + 0.3 * P.reach);
     const run = (from: Vector3, dir: Vector3, l: number, r: number, deep: number, id: number, on?: Place) => {
-      const end = from.clone().addScaledVector(dir, l).add(V(0, l * 0.22, 0)), part = limb({ points: curve([from, from.clone().addScaledVector(dir, l * 0.5).add(V(0, l * 0.3, 0)), end]), rows: 14, sides: 9, r: (u) => r * (1 - 0.45 * u), paint: (_u, _a, _s, p) => { p.pale = 0.45; p.mark = 0.4; } }); if (on) grafted(part, on, { rings: 3, flare: 0.5, blend: 0.3, from: clamp01(r / part.length) }); parts.push(part);
+      const end = from.clone().addScaledVector(dir, l).add(V(0, l * 0.22, 0)), part = limb({ points: curve([from, from.clone().addScaledVector(dir, l * 0.5).add(V(0, l * 0.3, 0)), end]), rows: 16, sides: 14, r: (u) => r * (1 - 0.45 * u), paint: (_u, _a, _s, p) => { p.pale = 0.45; p.mark = 0.4; } }); if (on) grafted(part, on, { rings: 3, flare: 0.5, blend: 0.3, from: clamp01(r / part.length) }); parts.push(part);
       const own = (u: number) => part.grown?.(u) ?? u;
       const n = deep ? 9 : 12; for (let i = 0; i < n; i++) { const v = 0.25 + (0.75 * (i + 0.5)) / n, f = part.frame(v), q = (U(20 + deep, id * 16 + i) - 0.5) * 2.4, N = V(0, 1, 0).multiplyScalar(Math.cos(q)).addScaledVector(f.side, Math.sin(q)).normalize(); seats.push({ on: { ...flank(part, v, N), u: own(v) }, p: f.point.clone().addScaledVector(N, r * 0.8), n: N, r: R * (0.045 + 0.035 * U(24, id * 16 + i)), phase: id }); }
       if (deep < 1) for (const z of [-1, 1]) run(part.frame(0.5 + 0.12 * z).point, dir.clone().addScaledVector(s, 0.85 * z).normalize(), l * 0.55, r * 0.7, deep + 1, id * 2 + (z > 0 ? 1 : 0) + 8, flank(part, 0.5 + 0.12 * z, dir.clone().addScaledVector(s, 0.85 * z)));
@@ -324,10 +355,11 @@ function upside({ P, U, parts, H }: Make): Made {
     };
     run(o.clone().multiplyScalar(R * 0.12).setY(rise), o, L, R * 0.075, 0, k);
   }
-  parts.push(blooms(seats, { lobes: 9, sides: 18, lift: 1, cut: 0.24, curl: 0.05, deep: -0.12, move: (k, p) => { p.fx = 0.02 * Math.cos(k); p.fz = 0.02 * Math.sin(k); p.phase = k; }, paint: (row, _a, _k, p) => { p.tip = row > 2 ? 0.75 : 0.3; p.pale = row > 4 ? 0.8 : 0.2; } }));
+  parts.push(blooms(seats, { plump: true, lobes: 4, sides: 20, lift: 1, cut: 0.18, deep: 0, move: (k, p) => { p.fx = 0.02 * Math.cos(k); p.fz = 0.02 * Math.sin(k); p.phase = k; }, paint: (row, _a, _k, p) => { p.tip = row > 2 ? 0.75 : 0.3; p.pale = row > 4 ? 0.8 : 0.2; } }));
   parts[parts.length - 1].sd = () => 1e3;
   parts.push(trails(leaves, { rows: 10, sides: 10, waves: 0.3, swing: 0.08, oval: [0.34, 1.25], r: (q) => (0.45 + 0.75 * Math.sin(Math.PI * 0.5 * clamp01(q * 1.25))) * (1 + 0.1 * Math.sin(q * 40)) * Math.sqrt(1 - 0.97 * ease(0.86, 1, q) ** 2), paint: (q, a, _k, p) => { p.tip = 0.75; p.pale = 0.65 * ease(0.8, 1, q) + 0.35 * bump(Math.cos(a), 0.2); p.thin = 0.6; } }));
-  parts.push(umbrella({ R, H, up: true, sides: 160, full: 1, hollow: 0.55, wide: (t, a) => 1 + 0.025 * Math.cos(32 * a) * ease(0.75, 1, t), low: (t, a) => H * 0.12 * ease(0.9, 1, t) * Math.cos(32 * a), paint: (t, a, i, p) => { const spoke = line(16, a, 0.35) * ease(0.55, 0.65, t); p.pale = 0.9 * Math.max(spoke * (1 - ease(0.93, 1, t)), bump(t - 0.55, 0.03) * 0.7); p.mark = 0.55 * (i ? 0.6 : 1) * (1 - spoke) * ease(0.35, 0.7, t); p.thin = 0.3; } }));
+  const flaps = lappets(32);
+  parts.push(umbrella({ R, H, up: true, sides: 224, lobes: flaps, full: 1, hollow: 0.55, wide: (t, a) => 1 + 0.03 * (flaps.low(a) - 0.6) * ease(0.75, 1, t), low: (t, a) => H * 0.2 * ease(0.86, 1, t) * (flaps.low(a) - 0.6), paint: (t, a, i, p) => { const spoke = line(16, a, 0.35) * ease(0.55, 0.65, t); p.pale = 0.9 * Math.max(spoke * (1 - ease(0.93, 1, t)), bump(t - 0.55, 0.03) * 0.7); p.mark = 0.55 * (i ? 0.6 : 1) * (1 - spoke) * ease(0.35, 0.7, t); p.thin = 0.3; } }));
   return { R, flip: true, tissue: { soft: 'mantle', scale: 0.35, print: 0.1, stain: 0.45, clear: 0.35, relief: 1, rate: 0.9 } };
 }
 

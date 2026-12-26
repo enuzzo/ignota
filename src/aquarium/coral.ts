@@ -422,18 +422,19 @@ function plates(bed: Colony, x: number, z: number, span: number, base: string, t
     bed.vertex(p, dark, 0.28, u, row * 0.33);
   });
   for (let i = 0; i < 5; i++) {
-    bed.rings(11, 78, (row, a, u) => {
-      const t = row / 11,
-        lobe = sin(a * 5 + 2 * t + 0.64 * i + x) + sin(7 * a + i * 0.7) * 0.5 + 0.41 * cos(a * 11 + t);
+    // The last rows go round the lip and back under it: a leaf of stone has a thickness, also where it is seen edge on.
+    bed.rings(14, 120, (row, a, u) => {
+      const t = [0, 0.09, 0.18, 0.28, 0.38, 0.48, 0.58, 0.68, 0.78, 0.88, 0.96, 1, 1.004, 0.985, 0.84][row], under = [0, 0.35, 0.8, 1][Math.max(0, row - 11)];
+      const lobe = sin(a * 5 + 2 * t + 0.64 * i + x) + sin(7 * a + i * 0.7) * 0.5 + 0.26 * cos(a * 11 + t);
       const r = span * (0.028 + 0.98 * t) * (0.98 - i * 0.046) * (1 + 0.069 * lobe);
-      const y = 0.022 * i * sin(a + i) + 0.047 * lobe + 0.02 * sin(18 * a + i) - 0.064 * sin(a);
+      const y = 0.022 * i * sin(a + i) + 0.047 * lobe + 0.014 * sin(18 * a + i) - 0.064 * sin(a);
       p.set(
         root.x + r * cos(a) + 0.059 * i * cos(i * 2 + x) * t,
-        root.y + span * (0.154 * i + 0.35 * t ** 1.26 + t * y),
+        root.y + span * (0.154 * i + 0.35 * t ** 1.26 + t * y - 0.026 * under),
         root.z + 0.82 * r * sin(a)
       );
-      tint.copy(dark).lerp(pale, 0.19 * t + 0.8 * t ** 24);
-      bed.vertex(p, tint, 0.34 + 0.77 * t + 0.16 * sin(26 * t + lobe * 0.26), u * 11, t * 3.6, 1.35);
+      tint.copy(dark).lerp(pale, (0.19 * t + 0.8 * t ** 24) * (1 - 0.7 * under));
+      bed.vertex(p, tint, (0.34 + 0.77 * t + 0.16 * sin(26 * t + lobe * 0.26)) * (1 - 0.55 * under), u * 11, t * 3.6 + 0.2 * under, 1.35);
     });
   }
 }
@@ -461,20 +462,40 @@ function brain(bed: Colony, x: number, z: number, radius: number, base: string, 
   });
 }
 
+const ahead = new Vector3(), way = new Vector3(), side = new Vector3(), across = new Vector3(), middle = new Vector3();
+/** A finger along a line of its own. Its rings stand square to the line however far it leans, and it ends in a dome, never in a cut. */
+function digit(bed: Colony, line: (t: number) => Vector3, girth: (t: number, b: number) => number, rows: number, sides: number, paint: (t: number) => number, stretch: number) {
+  const cap = 4;
+  bed.rings(rows + cap, sides, (row, b, u) => {
+    const t = Math.min(1, row / rows), dome = Math.max(0, row - rows) / cap;
+    if (b === 0) {
+      middle.copy(line(t));
+      way.copy(line(Math.min(1, t + 0.02))).sub(ahead.copy(line(Math.max(0, t - 0.02)))).normalize();
+      if (row) side.addScaledVector(way, -side.dot(way)).normalize();
+      else side.set(1, 0, 0).addScaledVector(way, -way.x).normalize();
+      across.crossVectors(side, way);
+    }
+    const r = girth(t, b), out = r * cos((dome * PI) / 2) + 0.0004;
+    placedAt.copy(middle).addScaledVector(side, out * cos(b)).addScaledVector(across, out * sin(b)).addScaledVector(way, 0.92 * r * sin((dome * PI) / 2));
+    bed.vertex(placedAt, tint, paint(t) * (1 + 0.08 * dome), u, stretch * t + 0.12 * dome);
+  });
+}
+const placedAt = new Vector3();
+
 // Fingers sprout along a recumbent trunk and bend upwards into the light.
-// Side shoots grow out from a point on the parent, even at steep angles.
+// Side shoots leave the parent sideways, swollen at their root, and turn up beside it.
 function fingers(bed: Colony, x: number, z: number, span: number, height: number, base: string, top: string, seed: number) {
   const root = foot(x, z),
     dark = new Color(base),
     pale = new Color(top);
-  const p = new Vector3();
+  const p = new Vector3(), young = new Color();
   for (let i = 0; i < 17; i++) {
     const r = (k: number) => unitAt(seed, i, k);
     const a = i * golden,
       d = sqrt((i + 0.4) / 17);
     const dx = span * d * cos(a),
       dz = span * d * sin(a) * 0.65;
-    const length = height * (1.14 - 0.41 * d * d) * (0.75 + 0.37 * r(0));
+    const length = height * (1.14 - 0.41 * d * d) * (0.75 + 0.37 * r(0)) - 0.02;
     const width = span * (0.063 + 0.047 * r(1));
     const axis = (t: number) =>
       p.set(
@@ -482,74 +503,104 @@ function fingers(bed: Colony, x: number, z: number, span: number, height: number
         root.y + length * t,
         root.z + dz * (1 - (1 - t) ** 2)
       );
-    bed.rings(6, 6, (row, b, u) => {
-      const t = [0, 0.17, 0.39, 0.63, 0.84, 0.96, 1][row];
-      const rad = width * [1.45, 1.34, 1.07, 0.89, 0.97, 0.71, 0.055][row];
-      axis(t);
-      p.x += rad * cos(b);
-      p.z += rad * sin(b);
-      tint.copy(dark).lerp(pale, t ** 4);
-      bed.vertex(p, tint, 0.27 + 0.73 * t, u, 2.1 * t);
-    });
+    // No finger is a cylinder: it swells where it stopped for a season, and narrows before the tip.
+    const swell = (t: number, b: number) => 1 + 0.06 * sin(3 * b + 4 * t + i) + 0.045 * cos(2 * b - 6 * t + 2 * i) + 0.07 * sin(t * (7 + 3 * r(2)) + 5 * r(3));
+    const full = (t: number, b: number) => width * (1.45 - 0.62 * Math.min(1, t * 1.7) ** 0.8 + 0.1 * bell((t - 0.86) / 0.13)) * swell(t, b);
+    young.copy(dark).lerp(pale, 0.16 * r(4));
+    digit(bed, axis, full, 9, 12, (t) => (tint.copy(young).lerp(pale, t ** 4), 0.27 + 0.73 * t), 2.1);
     for (let j = 0; j < 2; j++) {
-      const q = axis(0.42 + 0.16 * j).clone(),
-        theta = i + j * PI;
-      bed.rings(3, 5, (row, b, u) => {
-        const t = [0, 0.54, 0.92, 1][row],
-          rad = width * [0.68, 0.82, 0.55, 0.025][row];
-        p.set(
-          q.x + cos(theta) * t * span * 0.19 + rad * cos(b),
-          q.y + t * length * 0.32,
-          q.z + sin(theta) * t * span * 0.19 + rad * sin(b)
-        );
-        tint.copy(dark).lerp(pale, t * t * 0.57);
-        bed.vertex(p, tint, 0.36 + 0.54 * t, u, t);
-      });
+      const from = 0.36 + 0.2 * j + 0.08 * r(5 + j), q = axis(from).clone(),
+        theta = i + j * PI + 0.7 * (r(7 + j) - 0.5), long = 0.75 + 0.5 * r(9 + j);
+      const shoot = (t: number) => p.set(
+        q.x + cos(theta) * sin(1.35 * t) * span * 0.19 * long + dx * 0.16 * t,
+        q.y + (0.25 * t + 0.75 * t * t) * length * 0.34 * long,
+        q.z + sin(theta) * sin(1.35 * t) * span * 0.17 * long + dz * 0.16 * t
+      );
+      digit(bed, shoot, (t, b) => width * (0.66 + 0.42 * (1 - t) ** 4) * swell(t + j, b), 6, 10, (t) => (tint.copy(young).lerp(pale, t * t * 0.57), 0.27 + 0.73 * from + 0.2 * t), 1);
     }
   }
 }
 
 // The anemone has mobile muscular columns bent by the passing swell.
-// The shorter button polyps below other species share the same anatomy.
-function tuft(bed: Colony, x: number, z: number, span: number, base: string, top: string, seed: number, long = false) {
+function anemone(bed: Colony, x: number, z: number, span: number, base: string, top: string, seed: number) {
   const root = foot(x, z),
     dark = new Color(base),
     pale = new Color(top);
   const p = new Vector3();
-  const count = long ? 158 : span < 0.47 ? 27 : 51;
-  const profile = long ? [1, 0.77, 0.73, 0.82, 1.15, 1.3, 0.99, 0.56, 0.001] : [1.4, 1, 1.06, 1.4, 1.34, 0.56, 0.001];
+  const count = 158, profile = [1, 0.77, 0.73, 0.82, 1.15, 1.3, 0.99, 0.56, 0.001];
   for (let i = 0; i < count; i++) {
     const d = sqrt((i + 0.33) / count),
       a = golden * i + unitAt(seed, i) * 0.24;
     const dx = cos(a) * span * d,
       dz = sin(a) * span * d * 0.77;
-    const width = span * (long ? 0.052 : 0.086) * (0.76 + 0.43 * unitAt(seed, i, 1));
-    const h = span * (long ? 1.06 : 0.94) * (1 - 0.32 * d * d) * (0.75 + 0.31 * unitAt(seed, i, 2));
-    // Neighbouring polyps differ in age: some tan, some bleached, a few closed and dark.
-    const hue = pale.clone().lerp(dark, 0.55 * unitAt(seed, i, 3));
-    hue.lerp(tint.set(unitAt(seed, i, 5) < 0.4 ? '#8d7a55' : '#d9d2c0'), 0.3 * unitAt(seed, i, 6));
-    const start = point(root.x + dx * (long ? 0.58 : 0.16), root.y, root.z + dz * (long ? 0.58 : 0.16));
-    const phase = (long ? 1 : -1) * (0.137 + tau * unitAt(seed, i, 8));
-    bed.rings(profile.length - 1, long ? 11 : 8, (row, b, u) => {
-      const t = long ? [0, 0.24, 0.52, 0.72, 0.81, 0.88, 0.95, 0.984, 1][row] : [0, 0.49, 0.76, 0.91, 0.981, 1, 0.94][row];
-      const f = long ? 0.58 + 0.46 * t * t : 0.16 + 0.82 * t * (1.65 - 0.65 * t);
+    const width = span * 0.052 * (0.76 + 0.43 * unitAt(seed, i, 1));
+    const h = span * 1.06 * (1 - 0.32 * d * d) * (0.75 + 0.31 * unitAt(seed, i, 2));
+    const hue = aged(pale, dark, seed, i);
+    const start = point(root.x + dx * 0.58, root.y, root.z + dz * 0.58);
+    const phase = 0.137 + tau * unitAt(seed, i, 8);
+    bed.rings(profile.length - 1, 11, (row, b, u) => {
+      const t = [0, 0.24, 0.52, 0.72, 0.81, 0.88, 0.95, 0.984, 1][row];
+      const f = 0.58 + 0.46 * t * t;
       const w = width * profile[row] * (1 + 0.076 * cos(b * 4 + row));
       p.set(
         root.x + dx * f + w * cos(b) + 0.054 * t * sin(i + 5 * t),
         root.y + h * t - 0.54 * w * t * cos(b - a),
         root.z + dz * f + w * sin(b) + 0.039 * t * cos(i + 4 * t)
       );
-      tint.copy(dark).lerp(hue, t ** (long ? 2 : 4));
-      bed.vertex(
-        p,
-        tint,
-        !long && row === 6 ? 0.19 : 0.16 + 0.94 * t,
-        u * 2,
-        t * 0.64,
-        t * t * (long ? 0.143 : 0.027),
-        start,
-        phase
-      );
+      tint.copy(dark).lerp(hue, t ** 2);
+      bed.vertex(p, tint, 0.16 + 0.94 * t, u * 2, t * 0.64, t * t * 0.143, start, phase);
+    });
+  }
+}
+
+/** Neighbouring polyps differ in age: some tan, some bleached, a few closed and dark. */
+function aged(pale: Color, dark: Color, seed: number, i: number) {
+  const hue = pale.clone().lerp(dark, 0.55 * unitAt(seed, i, 3));
+  return hue.lerp(tint.set(unitAt(seed, i, 5) < 0.4 ? '#8d7a55' : '#d9d2c0'), 0.3 * unitAt(seed, i, 6));
+}
+
+// Button polyps: each a soft column of its own out of the stone under it, open in a disc with a rolled rim and a mouth.
+function tuft(bed: Colony, x: number, z: number, span: number, base: string, top: string, seed: number, long = false) {
+  if (long) return anemone(bed, x, z, span, base, top, seed);
+  const root = foot(x, z),
+    dark = new Color(base),
+    pale = new Color(top);
+  const p = new Vector3(), q = new Vector3(), count = span < 0.47 ? 24 : 42;
+  // How far along the column, how wide, how far under its top (in widths of the column), how much light. The head is a
+  // cushion with a dimple, not a slice: from the side it is as round as from above.
+  const rows = [[0, 1.55, 0, 0.16], [0.16, 1.12, 0, 0.3], [0.36, 0.9, 0, 0.45], [0.56, 0.84, 0, 0.6], [0.74, 0.9, 0, 0.76], [0.88, 1.08, 0, 0.9], [1, 1.3, 0, 1], [1, 1.41, -0.22, 1.08], [1, 1.4, -0.46, 1.14], [1, 1.27, -0.68, 1.16], [1, 1.04, -0.83, 1.12], [1, 0.76, -0.88, 1], [1, 0.46, -0.8, 0.82], [1, 0.25, -0.62, 0.56], [1, 0.13, -0.34, 0.2], [1, 0.001, -0.24, 0.1]];
+  for (let i = 0; i < count; i++) {
+    const r = (k: number) => unitAt(seed, i, k), d = sqrt((i + 0.33) / count),
+      a = golden * i + r(0) * 0.5;
+    const dx = cos(a) * span * d,
+      dz = sin(a) * span * d * 0.77;
+    const width = span * 0.066 * (0.62 + 0.68 * r(1) ** 1.4);
+    const h = span * 0.86 * (1 - 0.36 * d * d) * (0.62 + 0.46 * r(2));
+    const hue = aged(pale, dark, seed, i), stands = foot(root.x + dx * 0.66, root.z + dz * 0.66).y;
+    const start = point(root.x + dx * 0.66, root.y + Math.max(-0.5 * span, Math.min(0.3 * h, stands - root.y)), root.z + dz * 0.66);
+    const phase = -(0.137 + tau * r(8));
+    // It leaves the stone straight up and leans out for a place in the light.
+    const line = (t: number) => q.set(
+      start.x + dx * 0.4 * t * t + 0.05 * span * sin(3 * t + i) * t,
+      start.y + (root.y + h - start.y) * t * (1.12 - 0.12 * t),
+      start.z + dz * 0.4 * t * t + 0.05 * span * cos(2.6 * t + i) * t
+    );
+    bed.rings(rows.length - 1, 14, (row, b, u) => {
+      const [t, wide, under, light] = rows[row];
+      if (b === 0) {
+        way.copy(line(Math.min(1, t + 0.05))).sub(ahead.copy(line(Math.max(0, t - 0.05)))).normalize();
+        // The disc looks up more than its column does.
+        if (t === 1) way.y += 0.45, way.normalize();
+        if (row) side.addScaledVector(way, -side.dot(way)).normalize();
+        else side.set(1, 0, 0).addScaledVector(way, -way.x).normalize();
+        across.crossVectors(side, way);
+        middle.copy(line(t)).addScaledVector(way, -under * width);
+      }
+      const w = width * wide * (1 + 0.05 * cos(b * 3 + i) + 0.035 * cos(b * 5 + 2 * i + t));
+      p.copy(middle).addScaledVector(side, w * cos(b)).addScaledVector(across, w * sin(b)).addScaledVector(way, t === 1 && wide > 0.8 ? 0.07 * width * cos(b * 3 + i) : 0);
+      // The rim is the youngest and palest, the mouth is dark.
+      tint.copy(dark).lerp(hue, row < 6 ? 0.8 * t ** 3 : row < 12 ? 1 : 0.6);
+      bed.vertex(p, tint, light, u * 2, t * 0.64, t * t * 0.027, start, phase);
     });
   }
 }
@@ -560,23 +611,28 @@ function fan(bed: Colony, x: number, z: number, height: number, seed: number, oc
   const stem = new Color(ochre ? '#984525' : '#803042');
   const bud = new Color(ochre ? '#ff963e' : '#ff4355'),
     tip = new Color(ochre ? '#fff7ce' : '#ffc6ac');
-  function twig(origin: Vector3, angle: number, scale: number, level: number, key: number) {
+  const girth = (level: number) => height * ((ochre ? 0.0052 : 0.0038) + 0.0008 * level * level);
+  /** `from` is the way its parent runs where it leaves: a twig starts along it and bends to its own. */
+  function twig(origin: Vector3, angle: number, scale: number, level: number, key: number, from: Vector3) {
     const r = (i: number) => unitAt(seed, key, i);
     const length = height * scale * (0.74 + 0.46 * r(1));
     const spread = sin(angle) * length * (ochre ? 0.72 : 1);
     const axis = point(spread, length * cos(angle), length * (r(2) - 0.5) * 0.93);
     const end = origin.clone().add(axis);
-    const w = height * ((ochre ? 0.0052 : 0.0038) + 0.0008 * level * level);
+    const w = girth(level), last = level ? girth(level - 1) * 1.04 : w * 0.72;
     const arc = point(cos(angle), -sin(angle), 0).multiplyScalar(length * (r(3) - 0.5) * 0.29);
+    const lead = from.clone().multiplyScalar(length * 0.8).sub(axis).multiplyScalar(0.8);
     const center = (t: number) =>
       p
         .copy(origin)
         .addScaledVector(axis, t)
+        .addScaledVector(lead, t * (1 - t) ** 2)
         .addScaledVector(arc, sin(t * PI));
-    const segments = level > 1 ? 3 : 2;
-    bed.rings(segments, level > 1 ? 4 : 3, (row, a, u) => {
+    const heading = (t: number) => center(Math.min(1, t + 0.03)).clone().sub(center(t - 0.03)).normalize();
+    const segments = [3, 4, 6, 6, 7][level];
+    bed.rings(segments, [4, 5, 6, 7, 8][level], (row, a, u) => {
       const t = row / segments;
-      const rad = w * (1 - t * 0.47);
+      const rad = (w + (last - w) * t) * (1 + 0.35 * (1 - t) ** 5);
       center(t);
       p.x += rad * cos(a) * cos(angle);
       p.y -= rad * cos(a) * sin(angle);
@@ -585,21 +641,22 @@ function fan(bed: Colony, x: number, z: number, height: number, seed: number, oc
       bed.vertex(p, tint, 0.58 + 0.53 * r(4), u, t, 0.034 * (p.y - root.y));
     });
     if (level === 0) {
-      bed.rings(2, 4, (row, a, u) => {
-        const rad = w * [0.8, 1.41, 0.33][row];
-        p.set(end.x + rad * cos(a + angle), end.y + (row - 1) * 1.34 * w, end.z + rad * sin(a + angle));
-        bed.vertex(p, tip, 0.45 + 0.32 * row, u, row, 0.034 * (p.y - root.y));
+      bed.rings(4, 6, (row, a, u) => {
+        const rad = w * [0.7, 1.25, 1.46, 1.05, 0.02][row];
+        p.set(end.x + rad * cos(a + angle), end.y + [-1.3, -0.65, 0.1, 0.95, 1.4][row] * w, end.z + rad * sin(a + angle));
+        bed.vertex(p, tip, 0.45 + 0.16 * row, u, row, 0.034 * (p.y - root.y));
       });
       return;
     }
-    twig(end, angle * 0.86 + (r(5) - 0.5) * 0.82, scale * 0.83, level - 1, key * 3);
-    twig(center(0.65).clone(), angle * 0.61 + 0.25 + 0.78 * r(6), scale * 0.78, level - 1, key * 3 + 1);
+    twig(end, angle * 0.86 + (r(5) - 0.5) * 0.82, scale * 0.83, level - 1, key * 3, heading(0.97));
+    const along = heading(0.6);
+    twig(center(0.65).clone(), angle * 0.61 + 0.25 + 0.78 * r(6), scale * 0.78, level - 1, key * 3 + 1, along);
     if (level > 1 || r(7) > 0.26) {
-      twig(center(0.49).clone(), angle * 0.61 - 0.25 - 0.78 * r(8), scale * 0.74, level - 1, key * 3 + 2);
+      twig(center(0.49).clone(), angle * 0.61 - 0.25 - 0.78 * r(8), scale * 0.74, level - 1, key * 3 + 2, along);
     }
   }
   const stems = ochre ? 5 : 8;
-  for (let i = 0; i < stems; i++) twig(root, ((i - (stems - 1) / 2) * 2.88) / stems, 0.33, 4, i + 10);
+  for (let i = 0; i < stems; i++) twig(root, ((i - (stems - 1) / 2) * 2.88) / stems, 0.33, 4, i + 10, point(0, 1, 0));
 }
 
 /** The open polyps, drawn only under a close lens. Needed before the first colony. */

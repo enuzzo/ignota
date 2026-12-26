@@ -1,4 +1,4 @@
-import { BufferGeometry, Color, InterleavedBuffer, InterleavedBufferAttribute, Uint32BufferAttribute, Vector3 } from 'three/webgpu';
+import { BufferGeometry, Color, InterleavedBuffer, InterleavedBufferAttribute, Quaternion, Uint32BufferAttribute, Vector3 } from 'three/webgpu';
 import { along } from '../shapes';
 import { SLICE } from '../../slices';
 
@@ -15,6 +15,8 @@ import { SLICE } from '../../slices';
 /** Photographed tissues, in the order of their layers (tissue.ts). */
 export const LAYERS = ['vein', 'velvet', 'skin', 'bark', 'paper', 'thallus', 'stone', 'wax', 'shell'] as const;
 export type Layer = (typeof LAYERS)[number];
+/** A gloss above one: a wall of clear mineral. The one towards the lens is left out, those behind are seen through it. */
+export const CLEAR = 2;
 
 /** Floats per vertex: two positions, two normals, and five groups of four. */
 export const STRIDE = 32;
@@ -84,6 +86,10 @@ export class Weave {
   /** Every surface as a net of quads (first vertex, columns, rows), for `thrifty` and for what is born from it (born.ts). */
   readonly nets: number[] = [];
   count = 0;
+  /** Where each foot stands (born.ts): three vertices of the body and two weights for each vertex of its first ring, by its own first vertex. */
+  readonly feet = new Map<number, Float64Array>();
+  /** The same specimen in its other pose, if it is woven already. */
+  twin?: Weave;
   /** Parts the field note counts (genome/landCounts.ts), as drawn: tools/specimen-labels.mjs compares them. */
   tally = 0;
   /** The current ink: set it, then draw. */
@@ -95,6 +101,21 @@ export class Weave {
   /** Surfaces large enough to carry down and dew (`dress`). */
   private skins: { start: number; columns: number; rows: number; wrap: boolean; area: number }[] = [];
   private spots: Vector3[] = [];
+  /** How each round part was held when it was woven, by its first vertex: along itself, and towards its first column. */
+  private readonly held = new Map<number, [Vector3, Vector3]>();
+
+  /**
+   * A round part takes its first column from a fixed direction of the world. Where the trip to the drawn-in pose crosses
+   * that direction the column would jump to the other side, and half way the part would be flat as a leaf: there it is
+   * carried over from the first pose instead.
+   */
+  private hold(way: Vector3, x: Vector3): Vector3 {
+    const before = this.twin?.held.get(this.count);
+    if (!this.twin) this.held.set(this.count, [way.clone(), x.clone()]);
+    if (!before) return x;
+    const carried = before[1].clone().applyQuaternion(new Quaternion().setFromUnitVectors(before[0], way));
+    return carried.dot(x) < 0.25 ? carried.addScaledVector(way, -carried.dot(way)).normalize() : x;
+  }
 
   /** Sets part of the current ink. */
   set(change: Partial<Ink>): this {
@@ -133,6 +154,12 @@ export class Weave {
     while (this.spots.length < total) this.spots.push(new Vector3());
     const p = this.spots;
     for (let j = 0; j <= rows; j++) for (let i = 0; i <= columns; i++) at(i / columns, j / rows, p[j * w + i]);
+    // Lumps rarely come back to where they began: the last quarter of the turn is led home, or a slit runs down the side.
+    const home = (i: number) => { const x = Math.max(0, (i / columns - 0.75) * 4); return x * x * (3 - 2 * x); };
+    if (wrap) for (let j = 0; j <= rows; j++) {
+      a.subVectors(p[j * w], p[j * w + columns]);
+      if (a.lengthSq() > 1e-14) for (let i = Math.ceil(columns * 0.75); i <= columns; i++) p[j * w + i].addScaledVector(a, home(i));
+    }
     const aspect = [size[0] / this.ink.repeat, size[1] / this.ink.repeat];
     // A closed shape needs a whole number of repeats, or a seam shows.
     if (wrap) aspect[0] = Math.max(1, Math.round(aspect[0]));
@@ -161,6 +188,11 @@ export class Weave {
       }
       const own = lay?.(u, v);
       this.write(p[k], n, own ? own[0] / this.ink.repeat + shift : u * aspect[0] + shift, own ? own[1] / this.ink.repeat + shift * 3.1 : v * aspect[1] + shift * 3.1, pen);
+    }
+    // The same for its colour and its matter (`write`: worn to grain, but not the glow, which is a sign as much as a value).
+    if (wrap && dye) for (let j = 0; j <= rows; j++) for (const field of [15, 16, 17, 18, 19, 20, 22, 23]) {
+      const first = (start + j * w) * STRIDE + field, off = this.data[first] - this.data[first + columns * STRIDE];
+      if (Math.abs(off) > 1e-4) for (let i = Math.ceil(columns * 0.75); i <= columns; i++) this.data[first + i * STRIDE] += off * home(i);
     }
     this.nets.push(start, columns, rows);
     for (let j = 0; j < rows; j++) for (let i = 0; i < columns; i++) {
@@ -196,7 +228,9 @@ export class Weave {
       if (j) length += points[j].distanceTo(points[j - 1]);
       wide = Math.max(wide, radius(j / rows));
     }
-    let last = o.up ?? (Math.abs(t.subVectors(points[1], points[0]).normalize().y) < 0.9 ? new Vector3(0, 1, 0) : new Vector3(1, 0, 0));
+    t.subVectors(points[1], points[0]).normalize();
+    let last = o.up ?? (Math.abs(t.y) < 0.9 ? new Vector3(0, 1, 0) : new Vector3(1, 0, 0));
+    if (!o.up) last = this.hold(t, last.addScaledVector(t, -last.dot(t)).normalize());
     for (let j = 0; j <= rows; j++) {
       t.subVectors(points[Math.min(j + 1, rows)], points[Math.max(j - 1, 0)]).normalize();
       const m = last.clone().addScaledVector(t, -last.dot(t)).normalize();
@@ -231,12 +265,12 @@ export class Weave {
     }
   }
 
-  /** A turned shape about `axis` from `at`: profile of (radius, height) pairs. */
-  turn(at: Vector3, axis: Vector3, profile: [number, number][], o: { rows?: number; radial?: number; dye?: Dye; lump?: (u: number, v: number) => number; spin?: number; lift?: (u: number, v: number) => number } = {}) {
+  /** A turned shape about `axis` from `at`: profile of (radius, height) pairs. `mould` has the last word on where a vertex goes. */
+  turn(at: Vector3, axis: Vector3, profile: [number, number][], o: { rows?: number; radial?: number; dye?: Dye; lump?: (u: number, v: number) => number; spin?: number; lift?: (u: number, v: number) => number; mould?: (p: Vector3) => void } = {}) {
     const rows = o.rows ?? 14, radial = o.radial ?? 16;
     const y = axis.clone().normalize();
-    const x = new Vector3(Math.abs(y.y) > 0.9 ? 1 : 0, Math.abs(y.y) > 0.9 ? 0 : 1, 0);
-    x.addScaledVector(y, -x.dot(y)).normalize();
+    let x = new Vector3(Math.abs(y.y) > 0.9 ? 1 : 0, Math.abs(y.y) > 0.9 ? 0 : 1, 0);
+    x = this.hold(y, x.addScaledVector(y, -x.dot(y)).normalize());
     const z = new Vector3().crossVectors(x, y);
     const ctrl = profile.map(([r, h]) => new Vector3(r, h, 0));
     let wide = 0, tall = 0;
@@ -246,6 +280,7 @@ export class Weave {
       const q = line[Math.round(v * rows)];
       const angle = u * TAU + (o.spin ?? 0), r = Math.max(q.x, 1e-5) * (o.lump ? 1 + o.lump(u, v) : 1);
       out.copy(at).addScaledVector(x, Math.cos(angle) * r).addScaledVector(z, Math.sin(angle) * r).addScaledVector(y, q.y + (o.lift ? o.lift(u, v) : 0));
+      o.mould?.(out);
     }, true, o.dye);
   }
 
@@ -255,7 +290,7 @@ export class Weave {
     const axis = o.axis ?? UP;
     side.set(1, 0, 0);
     if (Math.abs(axis.x) > 0.9 * axis.length()) side.set(0, 0, 1);
-    const y = axis.clone().normalize(), x = side.clone().addScaledVector(y, -side.dot(y)).normalize(), z = new Vector3().crossVectors(x, y);
+    const y = axis.clone().normalize(), x = this.hold(y, side.clone().addScaledVector(y, -side.dot(y)).normalize()), z = new Vector3().crossVectors(x, y);
     this.grid(rows + 3, rows, [TAU * r, Math.PI * long], (u, v, out) => {
       const e = v * Math.PI, s = Math.sin(e) * r;
       out.copy(at).addScaledVector(x, Math.cos(u * TAU) * s).addScaledVector(z, Math.sin(u * TAU) * s).addScaledVector(y, -Math.cos(e) * long);
@@ -418,6 +453,8 @@ export class Weave {
     const full = this.index.length, less = thrift ? this.thrifty() : [], index = new Uint32Array(full + less.length);
     index.set(this.index); index.set(less, full);
     g.setIndex(new Uint32BufferAttribute(index, 1));
+    // How it was woven, for tools/joined.mjs: which rows are the two ends of a part.
+    g.userData.nets = this.nets; g.userData.woven = full;
     if (thrift) {
       g.userData.full = [0, full]; g.userData.thrifty = [full, less.length];
       g.setDrawRange(0, full);

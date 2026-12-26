@@ -223,11 +223,49 @@ function xylem() {
 }
 let bark: N;
 
+/**
+ * A limb that starts inside a thicker one leaves it as branches and roots do: it already runs along inside, comes out
+ * at the flank and is widest there. Drawn from its first point alone it would only lean on the other, cut off.
+ */
+function rooted(limb: Limb, stems: Limb[]): Limb {
+  const [first, next] = limb, p = new Vector3(first[0], first[1], first[2]), q = new Vector3(), along = new Vector3();
+  let best: { stem: Limb; k: number; f: number; thick: number; depth: number } | undefined;
+  for (const stem of stems) for (let k = 0; k + 1 < stem.length; k++) {
+    const a = stem[k], b = stem[k + 1];
+    along.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    const f = saturate(q.set(p.x - a[0], p.y - a[1], p.z - a[2]).dot(along) / along.lengthSq()), thick = a[3] + (b[3] - a[3]) * f, depth = q.addScaledVector(along, -f).length() / thick;
+    if (depth < 1.05 && thick > 0.9 * first[3] && (!best || depth < best.depth)) best = { stem, k, f, thick, depth };
+  }
+  if (!best) return limb;
+  const { stem, k, thick } = best, out = new Vector3(next[0] - first[0], next[1] - first[1], next[2] - first[2]).normalize();
+  const back = out.dot(along.set(stem[k + 1][0] - stem[k][0], stem[k + 1][1] - stem[k][1], stem[k + 1][2] - stem[k][2])) > 0 ? -1 : 1;
+  /** A ring inside the stem, `far` back along it from where the limb leaves. Its outer edge comes to `edge` of the way to the skin. */
+  const inner = (far: number, edge: number, share: number): Ring => {
+    let i = k, f = best!.f;
+    for (let left = far; left > 0; ) {
+      const whole = Math.hypot(stem[i + 1][0] - stem[i][0], stem[i + 1][1] - stem[i][1], stem[i + 1][2] - stem[i][2]), room = whole * (back > 0 ? 1 - f : f);
+      if (room >= left || (back > 0 ? i + 2 >= stem.length : i === 0)) { f = saturate(f + (back * min(room, left)) / whole); break; }
+      (left -= room), (i += back), (f = back > 0 ? 0 : 1);
+    }
+    const s = stem[i], e = stem[i + 1], at = (n: number) => s[n] + (e[n] - s[n]) * f, girth = at(3), r = min(share * girth, first[3]), side = edge * girth - r;
+    along.set(e[0] - s[0], e[1] - s[1], e[2] - s[2]).normalize();
+    q.copy(out).addScaledVector(along, -out.dot(along)).normalize();
+    return [at(0) + side * q.x, at(1) + side * q.y, at(2) + side * q.z, r];
+  };
+  // First under the skin, then a low ridge on it, then the limb itself: it swells out of the stem and has no beginning.
+  const gap = (u: Ring, v: Ring) => Math.hypot(u[0] - v[0], u[1] - v[1], u[2] - v[2]), start: Limb = [];
+  for (const [far, edge, share] of [[1.7, 0.6, 0.26], [0.85, 0.84, 0.36]]) {
+    const ring = inner(far * thick, edge, share);
+    if (gap(ring, first) > 0.3 * thick && (!start.length || gap(ring, start[start.length - 1]) > 0.3 * thick)) start.push(ring);
+  }
+  return [...start, [first[0], first[1], first[2], first[3] * 1.15], [next[0], next[1], next[2], next[3] * 1.06], ...limb.slice(2)];
+}
+
 /** `bark` cuts long fissures into living trunks, 0 to 1, and lets their colour run with the grain.
  * `own` replaces the limbs. `twigs` is how readily they fork, `shadow` keeps hanging wood out of the height map. */
 export function driftwood(relief: Relief, own?: { limbs: Limb[]; roots?: Limb[]; twigs?: number; hanging?: boolean; tone?: [number, number, number]; key?: number; bark?: number }) {
   const surface = new Surface();
-  const upper = own?.limbs ?? crown, lower = own ? own.roots ?? [] : feet, lush = own?.twigs ?? 1, wood0 = own?.key ?? 617, rind0 = own?.bark ?? 0;
+  const upper = own ? own.limbs.map((l, i) => rooted(l, own.limbs.slice(0, i))) : crown, lower = own ? (own.roots ?? []).map((l) => rooted(l, own.limbs)) : feet, lush = own?.twigs ?? 1, wood0 = own?.key ?? 617, rind0 = own?.bark ?? 0;
   const tau = 2 * PI;
   function limb(rings: Limb, id: number, twig = false) {
     const r = (k: number) => unitAt(wood0, id, k);
@@ -235,17 +273,22 @@ export function driftwood(relief: Relief, own?: { limbs: Limb[]; roots?: Limb[];
     const curve = new CatmullRomCurve3(points, false, 'centripetal');
     const length = curve.getLength();
     const steps = max(9, Math.round(length * (twig ? 22 : 38)));
-    const girth = max(...rings.map((r) => r[3])), sides = twig ? 7 : rind0 && girth > 0.1 ? Math.round(min(96, 26 + girth * 130)) : rings[0][3] > 0.22 ? 37 : 22;
-    const turns = twig ? 1 : rind0 ? max(1, Math.round(girth * 5.2)) : rings[0][3] > 0.25 ? 2 : 1;
+    // As it was drawn, before it was rooted in its trunk: the part inside asks for no finer mesh.
+    const drawn = own && !twig ? own.limbs[id] ?? own.roots![id - upper.length] : rings, inside = rings.length - drawn.length;
+    const girth = max(...drawn.map((r) => r[3])), sides = twig ? 7 : rind0 && girth > 0.1 ? Math.round(min(96, 26 + girth * 130)) : drawn[0][3] > 0.22 ? 37 : 22;
+    const turns = twig ? 1 : rind0 ? max(1, Math.round(girth * 5.2)) : drawn[0][3] > 0.25 ? 2 : 1;
+    const kept = Array.from({ length: steps + 1 }, (_, j) => j).filter((j) => j % 3 === 0 || j === steps || curve.getUtoTmapping(j / steps, 0) * (rings.length - 1) >= inside);
     const frame = curve.computeFrenetFrames(steps, false);
     const phase = r(0) * 31;
     const b = new Vector3();
-    const tear = twig || id >= upper.length ? 0.004 : 0.019 + 0.049 * r(51);
+    // Dead limbs end where they broke, unless they were drawn to a point.
+    const broke = 0.019 + 0.049 * r(51), tear = twig || id >= upper.length ? 0.004 : own ? min(broke, 0.006 + 0.9 * rings[rings.length - 1][3]) : broke;
+    const shut = own ? min(0.083, (0.7 * rings[0][3]) / length) : 0.083;
     let radius = 0;
     const axis = new Vector3(),
       lateral = new Vector3();
-    surface.grid(sides, steps, (s, t) => {
-      const j = Math.round(t * steps);
+    surface.grid(sides, kept.length - 1, (s, row) => {
+      const j = kept[Math.round(row * (kept.length - 1))], t = j / steps;
       if (s === 0) {
         const station = curve.getUtoTmapping(t, 0) * (rings.length - 1);
         const start = min(rings.length - 2, Math.floor(station));
@@ -275,7 +318,7 @@ export function driftwood(relief: Relief, own?: { limbs: Limb[]; roots?: Limb[];
         radius *
         (1 + strand * 1.16 + 0.135 * warp + 0.55 * (cleavage - 0.82) + open) *
         (1 - step(0.981, 1, t)) *
-        (0.015 + 0.985 * step(0, twig ? 0.133 : 0.083, t));
+        (0.015 + 0.985 * step(0, twig ? 0.133 : shut, t));
       axis
         .copy(frame.normals[j])
         .multiplyScalar(x)
@@ -315,7 +358,7 @@ export function driftwood(relief: Relief, own?: { limbs: Limb[]; roots?: Limb[];
         const pos = a
           .clone()
           .addScaledVector(tip, u * reach * 0.69)
-          .addScaledVector(dir, (u * 0.58 + sin(3.9 * u) * 0.166 + noise(i + id, u * 4) * 0.084) * reach);
+          .addScaledVector(dir, (u * 0.58 + sin(3.9 * u) * 0.166 + (noise(i + id, u * 4) - noise(i + id, 0)) * 0.084) * reach);
         pos.y += (down ? -0.51 : 0.24) * u * u * reach;
         if (abs(pos.x) > 5.92 || pos.y > 2.58 || pos.y < -2.53 || pos.z > 1.93) break;
         fork.push([pos.x, pos.y, pos.z, size * (1 - 0.93 * u)]);

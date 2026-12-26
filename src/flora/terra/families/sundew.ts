@@ -3,7 +3,7 @@ import { Vector3 } from 'three/webgpu';
 import { oklch } from '../../../creature/palette';
 import { along } from '../../shapes';
 import { blade, clamp01, ease, lerp, TAU, V } from '../props';
-import { born, woven, type Body } from '../born';
+import { born, spot, woven, type Body } from '../born';
 import type { Builder } from '../specimen';
 import { type Ink, UP, type Weave } from '../weave';
 import type { Slices } from '../../../slices';
@@ -96,7 +96,7 @@ export const sundew: Builder = (s) => {
     w.tally++;
     const face = l.face;
     blade(w, spine, face, (t) => l.width(t), { columns: 12, rows: 34, cup: () => 0.28 + 0.75 * pose, dye: (ink, u, v) => { const e = Math.abs(u * 2 - 1); green(ink, v); ink.colour.lerp(stalk, 0.55 * ease(0.5, 1, e) * ease(l.from - 0.08, l.from + 0.22, v)); ink.thick = 0.014 - 0.006 * e; void v; } });
-    const pad = woven(w);
+    const pad = woven(w), sheet = w.nets.length - 3;
     // The glands.
     const T = new Vector3(), at = new Vector3(), N = new Vector3(), S = new Vector3();
     const frame = (t: number) => { along(spine, Math.min(1, t + 0.02), T).sub(along(spine, Math.max(0, t - 0.02), at)).normalize(); along(spine, t, at); N.copy(face).addScaledVector(T, -face.dot(T)).normalize(); S.crossVectors(T, N); };
@@ -111,8 +111,7 @@ export const sundew: Builder = (s) => {
       const x = rim ? (s.u('gx', id) < 0.5 ? -1 : 1) : (s.u('gx', id) * 2 - 1) * 0.85;
       if (l.width(t) < area * 0.25) t = lerp(l.from, 1, 0.55 + 0.4 * s.u('gt2', id));
       frame(t);
-      const half = l.width(t), end = ease(0.86, 1, t);
-      const root = at.clone().addScaledVector(S, x * half).addScaledVector(N, (0.28 + 0.75 * pose) * x * x * half);
+      const end = ease(0.86, 1, t), root = spot(w, 0.5 + lerp(0.485, 0.44, ease(0.75, 1, t)) * x, Math.min(0.96, t), sheet).at;
       const len = (rim ? s.range('gl', 0.075, 0.125, id) : s.range('gl', 0.022, 0.055, id)) * reachOut * (old ? 0.6 : 1.2);
       const dir = N.clone().multiplyScalar(rim ? 0.55 : 1).addScaledVector(S, x * (rim ? 1.05 : 0.25)).addScaledVector(T, end * 0.8 + 0.25 * s.s('gd', id)).normalize();
       // Drawn in, the stalk bows over to the middle of the leaf.

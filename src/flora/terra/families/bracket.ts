@@ -22,8 +22,8 @@ const LIVERIES = [
   { a: [0.72, 0.1, 15], b: [0.55, 0.13, 350], c: [0.82, 0.06, 40], edge: [0.96, 0.02, 20], under: [0.93, 0.03, 30] },
 ] as const;
 
-/** How far a place is from the skin of the wood, the first thing drawn: below 0 it is inside. */
-function woodOf(w: Weave): (p: Vector3) => number {
+/** How far a place is from the skin of the wood, the first thing drawn: below 0 it is inside. `heart` gets the middle of the wood there. */
+function woodOf(w: Weave): (p: Vector3, heart?: Vector3) => number {
   const [start, columns, rows] = w.nets, at = (j: number, i: number) => new Vector3().fromArray(w.data, (start + j * (columns + 1) + i) * STRIDE);
   const lines = Array.from({ length: rows + 1 }, (_, j) => {
     const ring = Array.from({ length: columns + 1 }, (_, i) => at(j, i)), c = new Vector3();
@@ -33,11 +33,12 @@ function woodOf(w: Weave): (p: Vector3) => number {
   });
   const d = new Vector3();
   let j = rows >> 1;
-  return (p) => {
+  return (p, heart) => {
     const far = (k: number) => (k < 0 || k > rows ? Infinity : lines[k].c.distanceToSquared(p));
     while (far(j + 1) < far(j)) j++;
     while (far(j - 1) < far(j)) j--;
-    const { c, e1, e2, r } = lines[j], x = d.subVectors(p, c).dot(e1), y = d.dot(e2), u = (Math.atan2(y, x) / TAU + 1) % 1 * columns, i = Math.min(columns - 1, Math.floor(u));
+    const { c, e1, e2, r } = lines[j]; heart?.copy(c);
+    const x = d.subVectors(p, c).dot(e1), y = d.dot(e2), u = (Math.atan2(y, x) / TAU + 1) % 1 * columns, i = Math.min(columns - 1, Math.floor(u));
     return Math.hypot(x, y) - lerp(r[i], r[i + 1], u - i);
   };
 }
@@ -77,30 +78,40 @@ export const bracket: Builder = (s) => {
     const out = q.n.clone().setY(q.n.y * 0.25).normalize();
     shelves.push({ p: q.p, n: out, size: base * s.range('size', 0.55, 1.12, i), i, old: s.chance('old', 0.14, i), tip: s.range('tip', -0.12, 0.22, i) });
   }
-  const zones = s.range('zones', 4, 11), thickK = { shelf: 0.2, tails: 0.05, hoof: 0.5, oyster: 0.13, ear: 0.07 }[kind], wavy = s.range('wavy', 0.03, 0.12) * (kind === 'hoof' ? 0.3 : kind === 'oyster' ? 1.6 : 1);
+  const zones = s.range('zones', 4, 11), thickK = { shelf: 0.2, tails: 0.075, hoof: 0.5, oyster: 0.13, ear: 0.13 }[kind], wavy = s.range('wavy', 0.03, 0.12) * (kind === 'hoof' ? 0.3 : kind === 'oyster' ? 1.6 : 1);
 
-  function* shelf(w: Weave, q: Shelf, pose: number, wood: (p: Vector3) => number): Slices<void> {
+  function* shelf(w: Weave, q: Shelf, pose: number, wood: ReturnType<typeof woodOf>): Slices<void> {
     const X = new Vector3().crossVectors(V(0, 1, 0), q.n).normalize(), Y = V(0, 1, 0).addScaledVector(q.n, q.tip).normalize(), Z = new Vector3().crossVectors(X, Y).negate();
     if (Z.dot(q.n) < 0) Z.negate();
     const R = q.size, k = q.i * 2.7, fan = kind === 'oyster' ? 1.25 : 1.62, swell = 1 + 0.012 * pose;
-    // The margin turns in where the fan ends: no corner at either horn.
-    const horn = (a: number) => 0.5 + 0.5 * Math.sqrt(1 - clamp01((Math.abs(a) / fan - 0.7) / 0.3) ** 2);
-    const radius = (a: number) => R * swell * horn(a) * (kind === 'oyster' ? 0.75 + 0.35 * Math.cos(a) : 0.86 + 0.24 * Math.cos(a)) * (1 + wavy * Math.sin(a * 5 + k) + wavy * 0.6 * Math.sin(a * 11 - k));
+    // Seen from above a shelf is an oval grown forward from the wood, widest well in front of it: its margin comes round and
+    // back to the bark in one curve, with no corner at either horn. `far` is where the middle of the oval stands. A hoof is
+    // never broader than the trunk that carries it: its ends would hang in the air.
+    const [half, deep, far] = kind === 'oyster' ? [0.7, 0.55, 0.52] : kind === 'hoof' ? [stand === 'log' ? 0.8 : Math.min(0.8, 0.98 * r / R), 0.55, 0.47] : [0.88, 0.56, 0.5];
+    const oval = (a: number) => { const x = Math.sin(a) / half, z = Math.cos(a) / deep, h = far / deep, q = x * x + z * z; return (z * h + Math.sqrt(Math.max(0, z * z * h * h + q * (1 - h * h)))) / q; };
+    const radius = (a: number) => R * swell * oval(a) * (1 + wavy * 0.8 * Math.sin(a * 3.1 + k) + wavy * 0.35 * Math.sin(a * 6.7 - k));
     // Where it leaves the wood its flesh runs up the bark above, and down it below, in a fillet: nothing once away from it.
-    const high = R * (kind === 'hoof' ? 0.17 : 0.1);
-    const foot = (p: Vector3) => high * Math.exp(-Math.max(0, wood(p)) / (0.11 * R)) * (0.85 + 0.35 * wob(p.x / R * 2.2, p.z / R * 2.2, k));
+    const high = R * (kind === 'hoof' ? 0.17 : 0.14), near = R * (kind === 'hoof' ? 0.11 : 0.17);
+    const foot = (p: Vector3) => high * Math.exp(-Math.max(0, wood(p)) / near) * (0.85 + 0.35 * wob(p.x / R * 2.2, p.z / R * 2.2, k));
+    /** Its back goes into the wood, however the wood leans or turns away: an open back is the edge of a cut sheet. `z` is how far forward the place is. */
+    const heart = new Vector3(), home = (z: number, out: Vector3, much = 1) => {
+      const back = (1 - ease(0, 0.4 * R, z)) * much, gap = back > 0 ? wood(out, heart) + 0.05 * R : 0;
+      return gap > 0 ? out.addScaledVector(heart.sub(out).normalize(), gap * back) : out;
+    };
     const bare = (a: number, v: number, out: Vector3) => {
       const d = radius(a) * v, dome = kind === 'hoof' ? 0.62 * Math.sqrt(Math.max(0, 1 - v * v * 0.93)) : kind === 'ear' ? 0.42 * v * v : (kind === 'oyster' ? 0.1 : 0.17) * (1 - v * v);
-      const curl = wavy * 2.2 * v ** 3 * Math.sin(a * 5 + k + 1);
+      // Long shallow waves: a rim that goes up and down in short ones is folded paper.
+      const curl = wavy * v ** 3 * (Math.sin(a * 2.3 + k + 1) + 0.4 * Math.sin(a * 5.3 - k));
       // It wraps the wood it grows from: the horns bend back with the trunk.
       const x = Math.min(Math.abs(Math.sin(a) * d), r * 0.94), sag = stand === 'log' ? 0 : (r - Math.sqrt(r * r - x * x)) * ease(0.5, 1.5, Math.abs(a));
       out.copy(q.p).addScaledVector(Z, -sag);
-      return out.addScaledVector(X, Math.sin(a) * d).addScaledVector(Z, Math.cos(a) * d).addScaledVector(Y, R * (dome + curl + 0.012 * Math.sin(v * zones * TAU) * (kind === 'hoof' ? 1.4 : 1)) - 0.03 * R * pose * v);
+      out.addScaledVector(X, Math.sin(a) * d).addScaledVector(Z, Math.cos(a) * d).addScaledVector(Y, R * (dome + curl + 0.012 * Math.sin(v * zones * TAU) * (kind === 'hoof' ? 1.4 : 1)) - 0.03 * R * pose * v);
+      return home(Math.cos(a) * d, out);
     };
     const top = (a: number, v: number, out: Vector3) => { bare(a, v, out); return out.addScaledVector(Y, foot(out)); };
     const worn = q.old ? 0.62 : s.chance('eaten', 0.12, q.i) ? 0.42 : 0, dead = q.old ? 0.55 : 1;
     w.set({ colour: A, layer: kind === 'ear' ? 'skin' : 'velvet', repeat: R * (kind === 'ear' ? 0.9 : 0.62), grain: 0.9, gloss: kind === 'ear' ? 0.75 : kind === 'hoof' ? 0.4 : 0.2, fuzz: kind === 'hoof' || kind === 'oyster' ? 0.1 : 0.6, thick: Math.max(0.012, R * thickK * 0.25), worn, glow: 0, swell: 0, phase: k, sway: 0, breath: 0.6, shy: 0.7, pace: 0.45, bone: -1 });
-    const cols = kind === 'tails' || kind === 'ear' ? 34 : 60, rows = kind === 'tails' || kind === 'ear' ? 44 : 84;
+    const cols = kind === 'tails' || kind === 'ear' ? 44 : 60, rows = kind === 'tails' || kind === 'ear' ? 34 : 84;
     w.grid(cols, rows, [R * 3, R], (u, v, out) => { top((u - 0.5) * 2 * fan, 0.02 + 0.98 * v, out); }, false, (ink, u, v) => {
       const a = (u - 0.5) * 2 * fan, f = v + 0.045 * wob(a * 4, v * 3, k) + 0.012 * wob(a * 17, v * 11, k), z = f * zones;
       const band = 0.5 - 0.5 * Math.cos(z * TAU), fine = 0.5 - 0.5 * Math.cos(z * TAU * 2 + 1);
@@ -112,11 +123,11 @@ export const bracket: Builder = (s) => {
     });
     yield;
     // The rounded living edge and the underside, back to the wood.
-    const T = R * thickK, gills = kind === 'oyster', G = 64;
+    const T0 = R * thickK, gills = kind === 'oyster', G = 64;
     w.set({ colour: under, layer: gills ? 'paper' : 'wax', repeat: R * 0.3, grain: 0.5, gloss: 0.25, fuzz: 0.2, thick: 0.012 });
     const p0 = new Vector3();
     w.grid(gills ? G * 4 : cols, 18, [R * 3, R], (u, v, out) => {
-      const a = (u - 0.5) * 2 * fan, d = v < 0.22 ? 1 : 1 - (v - 0.22) / 0.78 * 0.985;
+      const a = (u - 0.5) * 2 * fan, d = v < 0.22 ? 1 : 1 - (v - 0.22) / 0.78 * 0.985, T = T0 * (1 - 0.5 * ease(0.55, 1, Math.abs(u * 2 - 1)));
       bare(a, d, p0);
       const under0 = v < 0.22 ? T * 0.5 * (1 - Math.cos(v / 0.22 * Math.PI)) * 0.4 : T * (0.4 + 0.6 * ease(0, 0.7, 1 - d)) ;
       const bulge = v < 0.22 ? Math.sin(v / 0.22 * Math.PI) * T * 0.35 : 0;
@@ -124,6 +135,7 @@ export const bracket: Builder = (s) => {
       out.copy(p0).addScaledVector(Y, -under0 - gill).addScaledVector(X, Math.sin(a) * bulge).addScaledVector(Z, Math.cos(a) * bulge);
       // At the rim it is still the skin of the top.
       out.addScaledVector(Y, foot(out) * lerp(1, -0.9, ease(0, 0.3, v)));
+      home(Math.cos(a) * radius(a) * d, out, ease(0, 0.12, v));
     }, false, (ink, u, v) => {
       ink.colour.copy(edge).lerp(under, ease(0.1, 0.35, v));
       // A hoof keeps the zones of its years down the side.
@@ -141,7 +153,7 @@ export const bracket: Builder = (s) => {
     }
     for (let i = 0; i < (kind === 'hoof' ? 26 : kind === 'shelf' ? 10 : 4); i++) {
       const id = q.i * 40 + i; top(1.2 * s.s('sa', id), 0.75, p0);
-      spore(w, p0.clone().addScaledVector(Y, -T - 0.01), V(0.45 + 0.4 * s.s('sx', id), -0.25 + 0.35 * s.s('sy', id), 0.35 + 0.3 * s.s('sz', id)), 0.0028, s.u('sp', id), edge.clone().lerp(new Color(1, 0.95, 0.85), 0.4), 0.12);
+      spore(w, p0.clone().addScaledVector(Y, -T0 - 0.01), V(0.45 + 0.4 * s.s('sx', id), -0.25 + 0.35 * s.s('sy', id), 0.35 + 0.3 * s.s('sz', id)), 0.0028, s.u('sp', id), edge.clone().lerp(new Color(1, 0.95, 0.85), 0.4), 0.12);
     }
   }
 
