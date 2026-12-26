@@ -106,12 +106,21 @@ export const lichen: Builder = (s) => {
     });
   };
   interface Cup { at: Vector3; root: Vector3; up: Vector3; wide: number; first: number; last: number }
+  /** One lobe as woven, and the ball round it: a shield asks only those it can touch. */
+  interface Leaf { first: number; last: number; columns: number; rows: number; at: Vector3; r: number }
+  const leafOf = (w: Weave): Leaf => {
+    const [first, columns, rows] = w.nets.slice(-3), last = w.count, d = w.data, at = new Vector3(), p = new Vector3();
+    for (let v = first; v < last; v++) at.add(p.fromArray(d, v * STRIDE));
+    at.divideScalar(last - first);
+    let r = 0;
+    for (let v = first; v < last; v++) r = Math.max(r, at.distanceTo(p.fromArray(d, v * STRIDE)));
+    return { first, last, columns, rows, at, r };
+  };
+  const near = (leaves: Leaf[], p: Vector3, far: number) => leaves.filter((l) => l.at.distanceTo(p) < l.r + far);
   /** The ends of lobes that would come up through the floor of a shield lie down under it. */
-  const tuck = (w: Weave, { root: at, up, wide }: Pick<Cup, 'root' | 'up' | 'wide'>, from: number, to: number, cups: Cup[]) => {
+  const tuck = (w: Weave, { root: at, up, wide }: Pick<Cup, 'root' | 'up' | 'wide'>, leaves: Leaf[]) => {
     const d = w.data;
-    for (let v = from; v < to; v++) {
-      const shield = cups.find((g) => v >= g.first && v < g.last);
-      if (shield) { v = shield.last - 1; continue; }
+    for (const l of near(leaves, at, 3 * wide)) for (let v = l.first; v < l.last; v++) {
       const o = v * STRIDE, dx = d[o] - at.x, dy = d[o + 1] - at.y, dz = d[o + 2] - at.z;
       if (dx * dx + dy * dy + dz * dz > 9 * wide * wide) continue;
       const h = dx * up.x + dy * up.y + dz * up.z, out = Math.sqrt(Math.max(0, dx * dx + dy * dy + dz * dz - h * h)) / wide, over = h - (0.05 + 0.1 * out * out) * wide;
@@ -165,22 +174,24 @@ export const lichen: Builder = (s) => {
       else { w.set({ colour: s.pick('rock', [oklch(0.5, 0.012, 250), oklch(0.44, 0.04, 45), oklch(0.62, 0.02, 80)]), layer: 'stone', repeat: 0.6, grain: 1, gloss: 0.15 }); stone(w, V(0, 0, 0), dome, rockSalt, 56); }
       w.framed = true;
       const leafy = habit === 'leafy' ? 3 : habit === 'discs' ? 2 : habit === 'garden' ? 2 : habit === 'goblets' ? 1 : 0;
-      const cups: Cup[] = [], laid = w.count;
+      const cups: Cup[] = [], laid: Leaf[] = [];
       for (let k = 0; k < leafy; k++) {
         if (habit === 'leafy') w.tally++;
         // A rosette: rings of lobes, the outer ones first, each ring lying over the last.
-        const bed = lay((k - (leafy - 1) / 2) * 0.62 + 0.15 * s.s('rx', k), s.range('ra', 0.35, 1.0, k)), R = s.range('rr', 0.24, 0.4, k) * lerp(0.85, 1.2, small), mat = w.count;
+        const bed = lay((k - (leafy - 1) / 2) * 0.62 + 0.15 * s.s('rx', k), s.range('ra', 0.35, 1.0, k)), R = s.range('rr', 0.24, 0.4, k) * lerp(0.85, 1.2, small), leaves: Leaf[] = [], mat = w.count;
         for (let ring = 0; ring < 3; ring++) {
           const m = Math.round([13, 9, 6][ring] * lobesPer);
           for (let i = 0; i < m; i++) {
             if (w.due()) yield;
             const id = k * 100 + ring * 30 + i, a = (i + 0.6 * s.u('la', id)) / m * TAU;
             lobe(w, bed, R * [0.45, 0.2, -0.06][ring], a, ring, R * s.range('ll', 0.42, 0.72, id), R * s.range('lw', 0.14, 0.24, id) / Math.sqrt(lobesPer), id, pose);
+            leaves.push(leafOf(w));
           }
         }
         // It creeps under the shields that stand there already.
-        for (const g of cups) tuck(w, g, mat, w.count, []);
-        const leaves: Body = [mat, w.count], nd = habit === 'discs' ? 15 : habit === 'leafy' ? s.int('nd', 0, 7, k) : 3;
+        for (const g of cups) tuck(w, g, leaves);
+        laid.push(...leaves);
+        const rosette: Body = [mat, w.count], nd = habit === 'discs' ? 15 : habit === 'leafy' ? s.int('nd', 0, 7, k) : 3;
         for (let i = 0; i < nd; i++) {
           if (w.due()) yield;
           if (habit === 'discs') w.tally++;
@@ -195,12 +206,15 @@ export const lichen: Builder = (s) => {
             // gaps. Where others stand already it looks for its place farther off.
             if (!known) {
               seat = -1; wide = full;
-              for (let top = 0, reach = 0.012; !top && reach < 0.5; reach *= 1.5) for (let q = 0; q < w.nets.length; q += 3) {
-                const [start, columns, rows] = [w.nets[q], w.nets[q + 1], w.nets[q + 2]];
-                if (start < leaves[0] || start >= leaves[1]) continue;
+              // The nearest ring of places where the crust offers one, and the highest of them there.
+              let top = 0, nearest = 10;
+              for (const { first: start, columns, rows } of near(leaves, on.p, 0.6)) {
                 for (let j = Math.ceil(rows * 0.2); j <= rows * 0.8; j++) for (let c = Math.ceil(columns * 0.3); c <= columns * 0.7; c++) {
                   const o = (start + j * (columns + 1) + c) * STRIDE, dx = d[o] - on.p.x, dy = d[o + 1] - on.p.y, dz = d[o + 2] - on.p.z, h = dx * on.n.x + dy * on.n.y + dz * on.n.z;
-                  if (h > top && h < 0.12 && dx * dx + dy * dy + dz * dz - h * h < reach * reach && cups.every((g) => (d[o] - g.at.x) ** 2 + (d[o + 1] - g.at.y) ** 2 + (d[o + 2] - g.at.z) ** 2 > (g.wide * (1.1 + 0.15 * turn) + R * 0.06) ** 2)) { top = h; seat = o; }
+                  if (h <= 0 || h >= 0.12) continue;
+                  const ring = Math.max(0, Math.floor(Math.log(Math.sqrt(Math.max(1e-12, dx * dx + dy * dy + dz * dz - h * h)) / 0.012) / Math.log(1.5)) + 1);
+                  if (ring > nearest || (ring === nearest && h <= top) || ring > 9) continue;
+                  if (cups.every((g) => (d[o] - g.at.x) ** 2 + (d[o + 1] - g.at.y) ** 2 + (d[o + 2] - g.at.z) ** 2 > (g.wide * (1.1 + 0.15 * turn) + R * 0.06) ** 2)) { nearest = ring; top = h; seat = o; }
                 }
               }
             }
@@ -210,7 +224,7 @@ export const lichen: Builder = (s) => {
             for (let again = 0; again < 4; again++) {
               // Nor does a lobe come up through its floor: it stands clear of those under it.
               clear = 0.2 * wide - 0.004;
-              for (let v = leaves[0]; v < leaves[1]; v++) {
+              for (const l of near(leaves, foot, 3 * wide)) for (let v = l.first; v < l.last; v++) {
                 const o = v * STRIDE, dx = d[o] - foot.x, dy = d[o + 1] - foot.y, dz = d[o + 2] - foot.z, h = dx * up.x + dy * up.y + dz * up.z, out = dx * dx + dy * dy + dz * dz - h * h;
                 if (h > 0 && out < (0.95 * wide) ** 2) clear = Math.max(clear, h - (0.06 + 0.1 * out / (wide * wide)) * wide);
               }
@@ -231,11 +245,11 @@ export const lichen: Builder = (s) => {
             if (known || wide >= least) break;
           }
           stood[i + k * 20] ??= { seat, wide };
-          tuck(w, { root: head, up, wide }, laid, w.count, cups);
+          tuck(w, { root: head, up, wide }, laid);
           const first = w.count;
           disc(w, head, up, wide, i, clear + 0.004, walls);
           cups.push({ at: head.clone().addScaledVector(up, 0.25 * wide), root: head, up, wide, first, last: w.count });
-          born(w, leaves, { wide: 0.4, reach: wide * 0.24, blush: 1.8 });
+          born(w, rosette, { wide: 0.4, reach: wide * 0.24, blush: 1.8 });
         }
       }
       crust = [0, w.count];
