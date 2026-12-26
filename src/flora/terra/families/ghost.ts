@@ -66,7 +66,7 @@ export const ghost: Builder = (s) => {
       const g = k / 5 * TAU, o = x.clone().multiplyScalar(Math.cos(g)).addScaledVector(y, Math.sin(g));
       w.set({ colour: wax, thick: 0.008, layer: 'vein', repeat: 0.22, grain: 0.4 });
       blade(w, [base.clone().addScaledVector(o, th * 0.5), base.clone().addScaledVector(mouth, l * 0.4).addScaledVector(o, l * 0.3), base.clone().addScaledVector(mouth, l * 0.8).addScaledVector(o, l * (0.31 + 0.05 * pose)), base.clone().addScaledVector(mouth, l).addScaledVector(o, l * (0.33 + flare))], o, (t) => l * 0.235 * Math.sin(Math.PI * clamp01(0.16 + 0.74 * t)) ** 0.55, { columns: 8, rows: 16, cup: () => -0.32, ruffle: 0.12, salt: k + q.i, dye: (ink, _u, v) => { ink.colour.lerp(blush, 0.5 * ease(0.7, 1, v)); } });
-      born(w, stem, { wide: 0.8, reach: l * 0.22, blush: 2 });
+      born(w, stem, { ring: true, reach: l * 0.22, blush: 2 });
     }
     if (w.due()) yield;
     for (let k = 0; k < 10; k++) {
@@ -128,7 +128,7 @@ export const ghost: Builder = (s) => {
         trumpet(w, [heel, f, f.clone().addScaledVector(out, R * 0.4 * m), f.clone().addScaledVector(out, R * 0.62 * m).addScaledVector(up, -R * 0.12 * m)], (v) => R * c * (0.09 + 0.04 * Math.sin(Math.PI * clamp01(v * 1.4 - 0.4)) + 0.075 * v * v), { rows: 10, columns: 12, deep: 0.22, salt: k, dye: (ink, _u, v, inside) => { ink.colour.lerp(blush, 0.6 * v); if (inside) ink.colour.multiplyScalar(0.7); } });
         const throat = spot(w, 0.5, 0.99);
         born(w, axis, { wide: 1.3, reach: l * 0.16, blush: 1.4 });
-        w.set({ ...throat.moves }); w.hair(throat.at, out, R * 0.55, 0.0035, up.clone().multiplyScalar(-R * 0.12));
+        w.set({ ...throat.moves }); w.hair(throat.at.addScaledVector(out, -0.008), out, R * 0.55 + 0.008, 0.0035, up.clone().multiplyScalar(-R * 0.12));
       }
     }
   }
@@ -259,6 +259,8 @@ export const ghost: Builder = (s) => {
     for (let i = 0, m = s.int('buds', 1, 4); i < m; i++) {
       if (w.due()) yield;
       const side = i % 2 ? 1 : -1, b = V(side * R * s.range('bx', 1.25, 1.6, i), 0.05, -0.12 + 0.5 * s.s('bz', i)), br = R * s.range('br', 0.13, 0.27, i);
+      // The heart its scales close round: without it each stood by itself.
+      live(w, i + 3, 0); w.set({ colour: age.clone().lerp(blush, 0.5), layer: 'paper', gloss: 0.3 }); w.ball(b.clone().add(V(0, br * 0.5, 0)), br * 0.82, { detail: 12 });
       for (let k = 0; k < 17; k++) { const y = 1 - 1.1 * k / 17, g = k * 2.4, q = Math.sqrt(Math.max(0.02, 1 - y * y)), o = V(Math.cos(g) * q, y * 0.4, Math.sin(g) * q).normalize(); live(w, i + 3, 0); w.set({ colour: age.clone().lerp(blush, 0.4 + 0.5 * (1 - k / 17)), layer: 'paper', gloss: 0.35 }); const p = b.clone().add(V(Math.cos(g) * q * br * 0.8, br * (0.1 + 0.2 * (1 - k / 17)), Math.sin(g) * q * br * 0.8)); blade(w, [p, p.clone().addScaledVector(UP, br * 0.9).addScaledVector(o, br * 0.24), p.clone().addScaledVector(UP, br * 1.6).addScaledVector(o, -br * 0.55 * q)], o, (t) => br * 0.62 * Math.sin(Math.PI * clamp01(0.2 + 0.75 * t)) ** 0.6, { columns: 8, rows: 10, cup: () => -0.4 }); }
     }
   }
