@@ -96,6 +96,34 @@ What to rebuild first on land:
 4. Window plants: round the rim, taper the body, melt the lens into the skin.
 5. The crystal cubes: grown into each other on a crust, each of its own size, instead of threaded.
 
+### Microscope (14 families, 168 seeds)
+
+The strongest world as a whole: straight edges belong here in phages, capsids and diatoms, and most subjects could be
+mistaken for a plate in a book. The faults are few and precise, and only show close up.
+
+| # | Family | Close to, in nature | Verdict | Breaks the belief |
+|---|---|---|---|---|
+| 1 | corona | Pediastrum, Trichodina, Actinosphaerium | The wheel and the sun live, the rosette falls apart | **F** the cells of the colony do not touch: each one hangs alone in the water, where Pediastrum is one plate of cells wall to wall. Worst in 2109296488, with one cell alone in the middle; also 2101204187, 2103503880, 2104399280. Eight of the twelve are rosettes |
+| 2 | helix | Spirillum, spirochaetes | Lives from afar, breaks close up | **A** at every tight bend the inner wall folds through itself and bursts into a white fan of needles: 2121794442, 2127617558, 2124754169, 2129120381, 2125063167. The long thin ones have none |
+| 3 | capsid | adenovirus, coated pits, influenza budding | Lives from afar, breaks close up | **A F** the membrane at the pit is made of three or four straight pieces with corners and ends in a square cut: 2127325254, 2127153685, 2129730161, 2129217008, 2120410376. **A** the grain of the cell stops at a ruled line that crosses the virus: 2122156084, 2120112692. The coil inside is a ring of polygons: 2122156084 |
+| 4 | spindle | archaeal spindle viruses (Acidianus) | Lives | **C** the particles round the vesicle are one drawing turned: 2121296051, 2128345014. Some never reach the vesicle, which is right |
+| 5 | stalk | Vorticella, Carchesium, Vaginicola | Lives | **F** 2136095415: the coiled stalk under the bell breaks into dashes, so the bell hangs alone. **A** flat rim and straight rungs on the lodges: 2136694825, 2136615700. Contracted colonies leave most of the frame empty: 2138869853, 2138623000 |
+| 6 | lobe | Acanthamoeba, foraminifera, choanoflagellates | Lives | **A** the collar is a flat triangle of straight lines: 2106106627, 2102603079. **C** pairs of the same cell one over the other |
+| 7 | horn | Stentor | Lives | Contracted ones are a small lump at the bottom of the frame: 2137420211, 2130558227, 2133809107 |
+| 8 | phage | T4, lambda, T7 | Lives | Straight by nature. Nothing found |
+| 9 | valve | centric and star diatoms, Bacillaria | Lives | Nothing found |
+| 10 | flow | Amoeba proteus, Arcella | Lives | Nothing found |
+| 11 | rod | E. coli, Bacillus | Lives | Nothing found |
+| 12 | rotor | bdelloid rotifers, Brachionus, Stephanoceros | Lives | Nothing found |
+| 13 | lance | Paramecium, Spirostomum, Lacrymaria | Lives | Nothing found |
+| 14 | mitosis | dividing cells, early embryo | Lives, the best of all fifty | Nothing found |
+
+What to rebuild first under the microscope:
+
+1. The rosette: walls that meet, with small gaps only where four cells come together.
+2. The bends of the spirilla: keep the radius of the tube smaller than the radius of the bend, or squeeze the inner wall.
+3. The membrane at the pits: one smooth curve, and the grain of the cell clipped by that same curve.
+
 ## Ranking
 
 Cost is for the frame, size is for the work. Only the costs in the table further down were measured, the others are
