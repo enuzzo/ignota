@@ -1,8 +1,8 @@
 /**
  * Builds every tank without a browser and looks for pieces that touch nothing: stones, wood, corals,
  * leaves, cords and threads that hang in the water. A piece is what its own triangles hold together. It is held when it
- * reaches the ground, the glass or the surface, or another piece that is held. What no visitor
- * can see, because stone or wood stands before it from every side, is left out.
+ * reaches the ground, the glass or the surface, or another piece that is held. What no visitor can see, because stone
+ * or wood stands before it from every side, is left out. Animals fixed to a stone must stand on it with their whole foot.
  *
  *   node tools/afloat.mjs [tank,tank...] [--near=0.05] [--jobs=6] [--all]
  *
@@ -52,7 +52,7 @@ async function work(job) {
         let kit;
         if (tank === 'reef' || tank === 'thalassa') {
           const { Group } = await import('three'), { makeRocks } = await vite.ssrLoadModule('/src/aquarium/rocks.ts'), { makeCoral } = await vite.ssrLoadModule('/src/aquarium/coral.ts');
-          kit = { group: new Group().add(makeRocks(), ...(tank === 'reef' ? [makeCoral()] : [])), bed: () => -2.6 };
+          kit = { group: new Group().add(makeRocks(), ...(tank === 'reef' ? [makeCoral()] : [])), bed: (await vite.ssrLoadModule('/src/aquarium/rocks.ts')).rockHeight };
         } else if (['iwagumi', 'ryuboku', 'sanzon'].includes(tank)) kit = (await vite.ssrLoadModule('/src/aquarium/nature/garden.ts')).garden(tank);
         else {
           const { scape } = await vite.ssrLoadModule(`/src/aquarium/scapes/tanks/${tank}.ts`);
@@ -65,11 +65,37 @@ async function work(job) {
           (await vite.ssrLoadModule('/src/aquarium/ignota/realm.ts')).enter('thalassa');
           life = await (await vite.ssrLoadModule('/src/aquarium/ignota/index.ts')).inhabit('thalassa', 4821, tank === 'thalassa' ? undefined : kit);
         }
-        process.send({ tank, ...look(kit, life?.shade.map((g, k) => [`animal ${life.colonies[k].cast.seed ?? k}`, g]) ?? []) });
+        const found = look(kit, life?.shade.map((g, k) => [`animal ${k}`, g]) ?? []);
+        if (life) found.loose.push(...(await feet(kit, life)));
+        process.send({ tank, ...found });
       } catch (e) { process.send({ tank, error: String(e.stack).split('\n').slice(0, 3).join(' ') }); }
     }
   } finally { await vite.close(); }
   process.exit(0);
+}
+
+/** Not every animal that touches its stone stands on it: this asks the whole rim of the foot. */
+async function feet(kit, life) {
+  const { DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3 } = await import('three/webgpu'), solids = [], skin = new MeshBasicMaterial({ side: DoubleSide }), ray = new Raycaster(), loose = [];
+  const add = (named) => kit.group.traverse((o) => { if (o.geometry?.index && (!named || ['stone', 'wood'].includes(o.name))) solids.push(new Mesh(o.geometry, skin)); });
+  add(true);
+  if (!solids.length) add(false);
+  life.colonies.forEach((a, k) => {
+    const p = life.shade[k].getAttribute('position'), up = new Vector3(0, 1, 0).applyQuaternion(a.group.quaternion), down = up.clone().negate(), all = Array.from({ length: p.count }, (_, i) => new Vector3().fromBufferAttribute(p, i));
+    const levels = all.map((v) => v.dot(up)), low = levels.reduce((m, v) => Math.min(m, v)), tall = levels.reduce((m, v) => Math.max(m, v)) - low, rim = all.filter((_, i) => levels[i] < low + 0.03 * tall), step = Math.max(1, Math.floor(rim.length / 60));
+    let open = 0, asked = 0, gap = 0;
+    for (let i = 0; i < rim.length; i += step) {
+      const v = rim[i], sand = up.y > 0.7 ? v.y - kit.bed(v.x, v.z) : 9;
+      asked++;
+      ray.set(v, up);
+      if (sand < 0.02 || ray.intersectObjects(solids, false)[0]?.face.normal.dot(up) > 0) continue;
+      ray.set(v, down);
+      const off = Math.min(sand, ray.intersectObjects(solids, false)[0]?.distance ?? 9);
+      if (off > 0.02) open++, (gap = Math.max(gap, off));
+    }
+    if (open > 0.06 * asked) loose.push({ mesh: `foot of ${k}, ${a.cast.plan.family}, ${Math.round((100 * open) / asked)}% open:`, gap, size: tall, at: rim[0].toArray() });
+  });
+  return loose;
 }
 
 function look(kit, animals) {

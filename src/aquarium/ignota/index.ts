@@ -1,4 +1,4 @@
-import { footing, type Hold } from '../scapes/hold';
+import { lie, soles, type Hold } from '../scapes/hold';
 import { BufferAttribute, BufferGeometry, Group, InstancedMesh, Matrix4, Quaternion, Raycaster, Vector2, Vector3, type Material, type PerspectiveCamera } from 'three/webgpu';
 import { unitAt } from '../../genome/hash';
 import type { Tier } from '../../render/pacer';
@@ -69,7 +69,7 @@ const drum: Swimmer[] = [
 /** Five builds of radiolarian: a star, a ball in a ring, a jointed tower, a shrub of spines, a ball in a ball. Two of them, repeated, looked like snow. */
 const plankton = [1002213, 1001431, 1005511, 1004202, 1000819];
 /** Who lives in a tank of the collection, and the solid ground they stand on. */
-export interface Company { settlers: Settler[]; swimmers: Swimmer[]; height: (x: number, z: number) => number; moment?: Moment; hold?: Hold }
+export interface Company { settlers: Settler[]; swimmers: Swimmer[]; height: (x: number, z: number) => number; bed?: (x: number, z: number) => number; moment?: Moment; hold?: Hold }
 
 /** On the reef the tubes call and the tree lets go of its eggs. In the drum a light goes from the great bell to all the others. */
 const events: Record<Realm, Moment> = {
@@ -105,25 +105,31 @@ export async function inhabit(realm: Realm, seed: number, company?: Company) {
   const skin = (c: Cast): Material => (c.clear > 0 ? glassy : solid);
   const garden = new Group(), water = new Group(), shade: BufferGeometry[] = [];
   const upright = new Vector3(0, 1, 0), up = new Vector3(), roll = new Quaternion();
-  const colonies: Living[] = seats.map(({ seed: id, x, y, z, size, turn = 0, sink = 0.08, glow = 0.6, up: way = [0, 1, 0] }, i) => {
+  const colonies: Living[] = [];
+  for (const [i, { seed: id, x, y, z, size, turn = 0, sink = 0.08, glow = 0.6, up: [ux, uy, uz] = [0, 1, 0] }] of seats.entries()) {
+    await pause();
     const c = library.get(id)!, a = living(c, size, 700 + i, skin(c), glow);
-    up.set(...way).normalize();
+    up.set(ux, uy, uz).normalize();
     a.group.quaternion.setFromUnitVectors(upright, up).multiply(roll.setFromAxisAngle(upright, turn));
-    // The foot asks what it stands on: hanging, it goes to the nearest stone that holds it; standing, it sinks until no side of it is in the water.
-    const tall = (c.height / c.size) * size, wide = (footing(c.levels[2].getAttribute('position').array, c.pivot, c.height) * size) / c.size;
-    let deep = sink;
-    a.group.position.set(x, y ?? height(x, z), z);
-    if (y !== undefined) {
-      const seat = company?.hold?.seat(a.group.position, up, wide);
-      if (seat) a.group.position.copy(seat.at), (deep = Math.min(0.4 * tall, Math.max(0.03, seat.gap + 0.03)));
-    } else {
-      let low = 0;
-      for (let k = 0; k < 8; k++) low = Math.max(low, height(x, z) - height(x + wide * Math.cos(k * 0.785), z + wide * Math.sin(k * 0.785)));
-      // On a slope too steep for its foot it moves to the nearest ledge, if there is one.
-      const ledge = low > sink + 0.03 ? company?.hold?.seat(a.group.position, up, wide, 0.5) : undefined;
-      if (ledge && ledge.gap < low - 0.03) a.group.position.copy(ledge.at), (low = ledge.gap);
-      deep = Math.max(sink, Math.min(0.4 * tall, low + 0.02));
+    // The foot asks what it stands on. Hanging, it goes to the nearest stone that holds it. Standing where the stone falls away, to a better place within a hand.
+    const scale = size / c.size, tall = c.height * scale, least = y === undefined ? Math.max(0.03, sink) : 0.03;
+    const sole = soles(c.levels[2].getAttribute('position').array, c.plan.mode === 'rooted' ? c.pivot : c.pivot.clone().setY(c.pivot.y - c.height / 2), c.height).map((q) => q.multiplyScalar(scale).applyQuaternion(a.group.quaternion));
+    const seat = y !== undefined ? company?.hold?.seat(new Vector3(x, y, z), up, Math.max(...sole.map((q) => q.length()))) : undefined, base = seat?.at ?? new Vector3(x, y ?? 0, z);
+    let foot = seat && lie(sole, up, tall, seat.rise);
+    if (y === undefined) {
+      const hold = company?.hold, ground = hold && company?.bed ? (x: number, z: number, from: number) => Math.max(company.bed!(x, z), hold.top(x, z, from + 0.7) ?? -9) : height;
+      const stand = (x: number, z: number) => { const at = new Vector3(x, ground(x, z, height(x, z)), z); return { at, ...lie(sole, up, tall, (q) => ground(x + q.x, z + q.z, at.y) - at.y - q.y + q.dot(up)) }; };
+      let best = stand(x, z);
+      if (best.deep > least + 0.05) for (let k = 0, first = best.deep; k < 16; k++) {
+        const r = k < 8 ? 0.13 : 0.27, other = stand(x + r * Math.cos(k * 0.785), z + r * Math.sin(k * 0.785));
+        if (other.deep + 0.2 * r < Math.min(first, best.deep)) best = other;
+      }
+      base.copy(best.at);
+      foot = best;
     }
+    if (foot) a.group.quaternion.premultiply(roll.setFromUnitVectors(up, foot.up)), up.copy(foot.up);
+    const deep = Math.max(least, Math.min(0.4 * tall, (foot?.deep ?? 0) + 0.015));
+    a.group.position.copy(base);
     a.group.position.addScaledVector(up, tall * 0.5 - deep);
     a.group.updateMatrixWorld(true);
     garden.add(a.group);
@@ -133,8 +139,8 @@ export async function inhabit(realm: Realm, seed: number, company?: Company) {
     g.setAttribute('position', new BufferAttribute(p, 3));
     g.setIndex(c.levels[2].index);
     shade.push(g);
-    return a;
-  });
+    colonies.push(a);
+  }
   const calm = realm === 'thalassa', moment = company ? company.moment : events[realm];
   /** What the front of the moment adds to an animal as it goes by. In the drum it climbs as it spreads. */
   const called = ({ x, y, z }: Vector3) => (moment ? passes(Math.hypot(x - moment.from[0], company || calm ? z - moment.from[1] : y - moment.from[1]), moment) : 0);

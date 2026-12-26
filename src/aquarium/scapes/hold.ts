@@ -85,6 +85,14 @@ export class Hold {
     return t < far ? p.y + t : undefined;
   }
 
+  /** The top of the stone at a place, looked for downwards from `y`, or nothing when there is only sand. */
+  top(x: number, z: number, y: number) {
+    const o = new Vector3(x, y, z), solids = this.solids();
+    if (!this.overhead || this.count !== solids.length) this.overhead = new Sheaf([...solids], new Vector3(0, 1, 0)), this.count = solids.length;
+    const t = this.overhead.along(o, true, 6);
+    return t < 6 ? y - t : undefined;
+  }
+
   /**
    * The place nearest to `p` where a foot `radius` wide holds on stone that looks along `up`. `gap` is how far its rim
    * would still stand off there: the body goes in by as much, so no edge of it is left in the water.
@@ -108,13 +116,43 @@ export class Hold {
       const cost = far + 2.2 * max(0, gap - 0.04);
       if (cost < price) (price = cost), (best = { at, gap });
     }
-    return best;
+    if (!best) return;
+    /** How far the stone rises above that place, along `up`, at a point beside it. */
+    const { at, gap } = best, rise = (q: Vector3) => 0.4 - sheaf.along(o.copy(at).addScaledVector(up, 0.4 - q.dot(up)).add(q), true, 1.6);
+    return { at, gap, rise };
   }
 }
 
-/** Half the width of a body at its foot, which is at x, lowest y, z of `foot`: what has to go into the stone. */
-export function footing(points: ArrayLike<number>, foot: Vector3, tall: number) {
-  let r = 0;
-  for (let i = 0; i < points.length; i += 3) if (points[i + 1] < foot.y + 0.06 * tall) r = max(r, (points[i] - foot.x) ** 2 + (points[i + 2] - foot.z) ** 2);
-  return min(sqrt(r), 0.5 * tall);
+/**
+ * How a foot lies on uneven ground. `points` are the ends of the body that should touch, measured from the middle of the
+ * foot, and `rise` says how high the stone is there. A crust or a low colony follows the slope, as everything that grows
+ * on a rock does, and a column stays upright. Whatever is still off the stone then says how `deep` the body goes in.
+ */
+export function lie(points: Vector3[], up: Vector3, tall: number, rise: (q: Vector3) => number) {
+  const u = new Vector3(0.31, 0.17, 1).cross(up).normalize(), v = new Vector3().crossVectors(up, u);
+  const spots = points.map((q) => ({ a: q.dot(u), b: q.dot(v), h: q.dot(up), s: rise(q) })), wide = max(...spots.map((p) => sqrt(p.a * p.a + p.b * p.b)), 1e-3);
+  // The plane that fits the ground best. A ledge that ends under one edge does not tip the whole body.
+  const near = spots.filter((p) => abs(p.s) < 0.12 + 0.8 * wide), sum = (f: (p: (typeof spots)[0]) => number) => near.reduce((t, p) => t + f(p), 0), n = max(1, near.length);
+  const ma = sum((p) => p.a) / n, mb = sum((p) => p.b) / n, ms = sum((p) => p.s) / n;
+  const aa = sum((p) => (p.a - ma) ** 2) + 1e-6, bb = sum((p) => (p.b - mb) ** 2) + 1e-6, ab = sum((p) => (p.a - ma) * (p.b - mb)), as = sum((p) => (p.a - ma) * (p.s - ms)), bs = sum((p) => (p.b - mb) * (p.s - ms)), det = aa * bb - ab * ab;
+  let x = (as * bb - bs * ab) / det, y = (bs * aa - as * ab) / det;
+  const lean = min(1, max(0, (wide / tall - 0.22) / 0.2)) * min(1, 0.8 / max(1e-3, sqrt(x * x + y * y)));
+  (x *= lean), (y *= lean);
+  let deep = 0;
+  for (const p of spots) deep = max(deep, p.h + x * p.a + y * p.b - max(p.s, -0.25 - 0.5 * wide));
+  return { up: up.clone().addScaledVector(u, -x).addScaledVector(v, -y).normalize(), deep, wide };
+}
+
+/** The ends of a body that should touch what it stands on, from the middle of its foot: about sixty of them, spread evenly. */
+export function soles(points: ArrayLike<number>, foot: Vector3, tall: number) {
+  const low: Vector3[] = [];
+  for (let i = 0; i < points.length; i += 3) if (points[i + 1] < foot.y + 0.035 * tall) low.push(new Vector3(points[i] - foot.x, points[i + 1] - foot.y, points[i + 2] - foot.z));
+  // Every fourth of the circle and the far ends first, or a fine crown would leave none for the rim.
+  const seen = new Map<number, Vector3>();
+  for (const q of low) {
+    const r = sqrt(q.x * q.x + q.z * q.z), key = Math.round((Math.atan2(q.z, q.x) * 12) / PI) * 8 + Math.round((5 * r) / tall);
+    const was = seen.get(key);
+    if (!was || r > sqrt(was.x * was.x + was.z * was.z)) seen.set(key, q);
+  }
+  return [...seen.values()];
 }
