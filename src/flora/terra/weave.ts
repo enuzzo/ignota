@@ -20,6 +20,8 @@ export const CLEAR = 2;
 
 /** Floats per vertex: two positions, two normals, and five groups of four. */
 export const STRIDE = 32;
+/** The pace of what is swept away once the dew has fallen (Weave.sweep). */
+export const SWEPT = -7;
 
 export interface Ink {
   colour: Color;
@@ -422,6 +424,20 @@ export class Weave {
       if (this.data[from + 15] > 0.1 || n0.y < 0.1) continue;
       bead(from, scale * (0.0045 + 0.018 * rand() ** 5), true);
     }
+    return this;
+  }
+
+  /**
+   * Takes away what was woven at the pace SWEPT, with the drops that fell on it. Dew and down are shared out among all
+   * that lies there: leaves that were simply left out would leave theirs to the plant, and it would no longer be the same.
+   */
+  sweep() {
+    const stays = (vertex: number) => this.data[vertex * STRIDE + 31] !== SWEPT, thin = (list: number[]) => {
+      let n = 0;
+      for (let q = 0; q < list.length; q += 3) if (stays(list[q])) { list[n] = list[q]; list[n + 1] = list[q + 1]; list[n + 2] = list[q + 2]; n += 3; }
+      list.length = n;
+    };
+    thin(this.index); thin(this.nets);
     return this;
   }
 

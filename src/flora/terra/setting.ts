@@ -11,7 +11,7 @@ import { UP, type Weave } from './weave';
 import type { Slices } from '../../slices';
 
 /**
- * The microhabitat round a land animal, at its own scale: to a beetle a dead leaf is a floor, a
+ * The microhabitat round a land animal, or a plant that stands on the open floor, at its own scale: to a beetle a dead leaf is a floor, a
  * twig a log and a mushroom a tree. (The carpet alone, however fine, is a lawn seen from a
  * window: nothing on it says how small the animal is.)
  *
@@ -24,7 +24,16 @@ import type { Slices } from '../../slices';
  * it; what stands is listed in `obstacles`. All draws are new names, starting with `e.`.
  */
 
-export interface Way { points: Vector3[]; wide: number; feel?: number }
+export interface Way {
+  points: Vector3[];
+  wide: number;
+  feel?: number;
+  /**
+   * A plant, and how high it stands. Nothing passes over its foot, so nothing lies on it either; and what
+   * grows round it stays lower, fewer and duller than itself, or a small sundew would be lost among its neighbours.
+   */
+  rooted?: number;
+}
 
 const BROWNS = [[0.42, 0.07, 58], [0.5, 0.085, 62], [0.35, 0.06, 45], [0.58, 0.08, 75], [0.4, 0.09, 40]] as const;
 const RUSTS = [[0.5, 0.105, 52], [0.64, 0.115, 76], [0.42, 0.09, 42], [0.36, 0.06, 45], [0.7, 0.1, 86], [0.55, 0.075, 65]] as const;
@@ -81,6 +90,18 @@ class Kit {
     return d - this.way.wide;
   }
 
+  get rooted(): boolean { return !!this.way?.rooted; }
+
+  /** True where a thing that lies on the floor, `r` round `at`, would lie on the foot of a plant. */
+  private taken(at: Vector3, r: number): boolean { return this.rooted && this.clear(at.x, at.z) < r; }
+
+  /** The same for a long one through `at`. */
+  private crosses(at: Vector3, dir: Vector3, L: number, r: number): boolean {
+    if (!this.rooted) return false;
+    for (let i = -10; i <= 10; i++) if (this.clear(at.x + dir.x * L * i / 20, at.z + dir.z * L * i / 20) < r) return true;
+    return false;
+  }
+
   /** How far beyond the way the feelers reach. */
   private get feel(): number { return Math.max(0, (this.way?.feel ?? 0) - (this.way?.wide ?? 0)); }
 
@@ -135,7 +156,7 @@ class Kit {
    */
   leaf(at: Vector3, yaw: number, L: number, o: { colour: Color; shape?: 'beech' | 'oak' | 'birch'; curl?: number; bow?: number; lace?: number; wet?: number; salt: number; tread?: boolean; stand?: number }) {
     // On a branch it is only ever seen from its edge: a bright broken line along the bark.
-    if (at.y > 0.17 || !this.level(at, L * 0.52, (o.curl ?? 0.05) > 0.02 ? 0.085 : 0.12)) return;
+    if (this.taken(at, L * 0.5) || at.y > 0.17 || !this.level(at, L * 0.52, (o.curl ?? 0.05) > 0.02 ? 0.085 : 0.12)) return;
     const { w } = this, from = w.index.length, first = w.count, k = o.salt, curl = o.curl ?? 0.05, bow = o.bow ?? 0.05, shape = o.shape ?? 'beech', veins = shape === 'oak' ? 7 : shape === 'birch' ? 8 : 12;
     const dir = V(Math.cos(yaw), 0, Math.sin(yaw)), across = V(-dir.z, 0, dir.x), broad = shape === 'oak' ? 0.27 : shape === 'birch' ? 0.36 : 0.3, stand = o.stand ?? 0;
     const half = (v: number) => {
@@ -187,6 +208,7 @@ class Kit {
   /** A twig resting on the ground's high points: knots, buds, a broken end, now and then a fork. */
   twig(at: Vector3, yaw: number, L: number, r: number, colour: Color, salt: number, tread = true) {
     const { w } = this, from = w.index.length, dir = V(Math.cos(yaw), 0, Math.sin(yaw)), side = V(-dir.z, 0, dir.x);
+    if (this.crosses(at, dir, L * 1.1, r + L * 0.05)) return;
     const line = (t: number, out: Vector3) => out.copy(at).addScaledVector(dir, (t - 0.5) * L).addScaledVector(side, L * 0.05 * wob(t * 3 + salt, salt, 2));
     const p = V(0, 0, 0), q = V(0, 0, 0);
     // A stick is stiff: it lies on the two highest places under it.
@@ -212,7 +234,7 @@ class Kit {
   /** A stone sunk by a third, lichened or wet. */
   rock(at: Vector3, size: number, colour: Color, salt: number, o: { flat?: number; wet?: number; long?: number; tread?: boolean; sink?: number } = {}) {
     // No stone stays on the flank of another, or on a branch.
-    if (at.y > 0.12) return;
+    if (at.y > 0.12 || this.taken(at, size * (o.long ?? 1.2))) return;
     const flat = o.flat ?? 0.6, long = o.long ?? 1.2, from = this.w.index.length, first = this.w.count;
     this.still({ colour, layer: 'stone', repeat: 0.28, grain: 0.95, gloss: 0.25 + 0.5 * (o.wet ?? 0), thick: 0.2 });
     const y = at.y + size * flat * (0.5 - (o.sink ?? 0.3));
@@ -297,7 +319,7 @@ class Kit {
   /** A plate of bark, dished as it dried, its papery underside towards the ground. */
   bark(at: Vector3, yaw: number, L: number, wide: number, colour: Color, salt: number, tread = true) {
     const { w } = this, from = w.index.length, first = w.count, dir = V(Math.cos(yaw), 0, Math.sin(yaw)), side = V(-dir.z, 0, dir.x);
-    if (!this.level(at, L * 0.5, 0.13)) return;
+    if (this.taken(at, L * 0.5) || !this.level(at, L * 0.5, 0.13)) return;
     this.still({ colour, layer: 'bark', repeat: 0.5, grain: 1.3, gloss: 0.15, thick: 0.1 });
     w.grid(40, 46, [wide * 4, L], (u, v, out) => {
       // Round the plate: the bark's face, then back under it.
@@ -329,6 +351,12 @@ class Kit {
 
   /** Bonnets from one place, of every age. */
   troop(at: Vector3, n: number, h: number, colour: Color, salt: number, glow = 0) {
+    const tall = this.way?.rooted;
+    if (tall) {
+      h = Math.min(h, 0.34 * tall); n = Math.min(n, 3);
+      // Where the bonnets are the lamps of the place, theirs is the light one would look at first.
+      colour = colour.clone().multiplyScalar(glow ? 0.34 : 0.72); glow *= 0.12;
+    }
     // On top of a branch only small ones stand, or the frame would cut their caps off.
     if (at.y > 0.15) h *= 0.62;
     for (let i = 0; i < n; i++) {
@@ -342,6 +370,7 @@ class Kit {
 
   /** Blades of grass from one tuft, arching over. */
   grass(at: Vector3, n: number, h: number, colour: Color, tip: Color, salt: number, spread = 0.35) {
+    if (this.way?.rooted) h = Math.min(h, 0.6 * this.way.rooted);
     for (let i = 0; i < n; i++) {
       const k = i + Math.round(salt * 100), a = this.s.u('e.grassA', k) * TAU, l = h * lerp(0.55, 1.1, this.s.u('e.grassL', k)), b = this.s.u('e.grassB', k) * TAU, d = V(Math.cos(a), 0, Math.sin(a)), p = at.clone().add(V(Math.cos(b), 0, Math.sin(b)).multiplyScalar(h * 0.3 * Math.sqrt(this.s.u('e.grassR', k)))), out = l * spread * lerp(0.5, 1.6, this.s.u('e.grassO', k));
       p.y = groundAt(p.x, p.z) - 0.01;
@@ -385,6 +414,8 @@ class Kit {
 
   /** A film of water in the lowest place near `at`: the ground itself draws its shore. */
   pool(at: Vector3, r: number, deep: number, bed: Color) {
+    // No plant of these stands in water.
+    if (this.rooted) { r = Math.min(r, 0.5); this.aside(at, r * 1.1); }
     let low = at.clone();
     for (let i = 0; i < 40; i++) { const a = i * 2.4, d = r * 0.6 * Math.sqrt(i / 40), x = at.x + Math.cos(a) * d, z = at.z + Math.sin(a) * d, y = groundAt(x, z); if (y < low.y) low = V(x, y, z); }
     const level = low.y + deep;
@@ -457,6 +488,8 @@ class Kit {
   /** A root that dives in and out of the soil. */
   root(at: Vector3, yaw: number, L: number, r: number, colour: Color, salt: number) {
     const { w } = this, from = w.index.length, dir = V(Math.cos(yaw), 0, Math.sin(yaw)), side = V(-dir.z, 0, dir.x);
+    // It winds: moved aside, whole, until it leaves the foot of a plant alone.
+    for (let i = 0; i < 40 && this.crosses(at, dir, L, L * 0.09 + r); i++) at = at.clone().addScaledVector(side, (at.x * side.x + at.z * side.z < 0 ? -1 : 1) * 0.05);
     this.still({ colour, layer: 'bark', repeat: 0.2, grain: 1, gloss: 0.3, thick: 0.05 });
     w.tube(Array.from({ length: 12 }, (_, i) => { const t = i / 11, p = at.clone().addScaledVector(dir, (t - 0.5) * L).addScaledVector(side, L * 0.09 * wob(t * 5, salt, salt)); p.y = groundAt(p.x, p.z) + r * (0.1 + 0.55 * Math.sin(t * 9 + salt)); return p; }), (t) => r * (1.05 - 0.75 * t), { rows: 70, radial: 10, up: UP, lump: (u, t) => 0.12 * wob(u * 6, t * 40, salt) });
     treadOn(w, from);
@@ -491,6 +524,8 @@ const GREY = [[0.5, 0.012, 250], [0.56, 0.025, 75], [0.4, 0.015, 220], [0.62, 0.
 
 /** The large thing behind the stage: a branch across the frame, higher on its own side. */
 function* fallenBranch(k: Kit, r: number, o: Omit<Parameters<Kit['branch']>[4], 'salt' | 'rise'>, d = 1.7): Slices<void> {
+  // Behind a plant, which does not move away from it, it lies farther off and softer.
+  if (k.rooted) d += 0.55;
   const { s, side } = k, yaw = k.heading(side * s.range('e.logY', 0.1, 0.42)), L = s.range('e.logL', 3.4, 4.6), x = side * s.range('e.logX', 0.15, 0.6);
   // The whole of it stands back from the way, not only its middle.
   let at = k.spot(x, d);
@@ -620,10 +655,24 @@ const SCENES: Record<PlaceName, (k: Kit) => Slices<void>> = {
   },
 };
 
-/** Weaves the place round the animal. Returns the moss that grows on its fallen branch, and which thing that is. */
+/** What a plant keeps free: its foot, with the leaves that lie round it, and the air its lower half takes up. `least` is what it has already laid there itself. */
+export function plot(outline: Vector3[], least: number): Way {
+  let wide = least, feel = 0, tall = 0;
+  for (const p of outline) {
+    const d = Math.hypot(p.x, p.z);
+    if (p.y < 0.16) wide = Math.max(wide, d);
+    if (p.y < 0.6) feel = Math.max(feel, d);
+    tall = Math.max(tall, p.y);
+  }
+  return { points: [V(0, 0, 0)], wide, feel, rooted: Math.max(0.3, tall) };
+}
+
+/** Weaves the place round the animal, or a plant. Returns the moss that grows on its fallen branch, and which thing that is. */
 export function* furnish(w: Weave, s: Seed, place: PlaceName, outline: Vector3[], way: Way | undefined, view: Vector3, meal = false): Slices<{ tufts: Tuft[]; ridden: number }> {
   let E = 0.5;
   for (const p of outline) E = Math.max(E, Math.hypot(p.x, p.z));
+  // What is tall is seen from farther off: its place is as wide as its frame.
+  E = Math.max(E, 0.42 * (way?.rooted ?? 0));
   const k = new Kit(w, s, E, way, view);
   w.framed = false;
   if (meal) for (let i = 0; i < 2; i++) {

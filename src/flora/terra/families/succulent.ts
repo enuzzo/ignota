@@ -264,6 +264,7 @@ export const succulent: Builder = (s) => {
     },
     skin, inner: pane,
     place: s.pick('place', ['desert', 'alp', 'desert', 'cave', 'dawn'] as const),
+    open: 0.4,
     roots: [],
     carpet: { shoots: 0 },
     view: V(0.3 * s.s('viewX'), s.range('view', 0.24, 0.7), 1),

@@ -267,6 +267,7 @@ export const orchid: Builder = (s) => {
     skin: sepal, inner: blush,
     place: habit === 'epiphyte' ? s.pick('place', ['rain', 'cave', 'glade'] as const) : s.pick('place', ['dawn', 'glade', 'overcast', 'birch', 'rain'] as const),
     tufts: wood ? () => wood.tufts() : undefined,
+    open: branch ? undefined : 0.26,
     roots: branch ? [] : [{ at: V(0, 0, 0), radius: 0.05, bed: 0.22 }],
     focus: blooms.reduce((a, b) => (b.dead || b.size * b.ripe < a.size * a.ripe ? a : b)).at.clone().add(V(0, 0, 0.08)),
     view: V(0.18 * s.s('viewX'), s.range('view', 0.05, 0.28), 1),

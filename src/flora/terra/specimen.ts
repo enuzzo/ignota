@@ -21,7 +21,7 @@ import { boneRows, living, livingMaterial } from './living';
 import { dress, lightOf, PLACES, type PlaceName } from './places';
 import { scatterLitter } from './props';
 import { Seed } from './seed';
-import { furnish } from './setting';
+import { furnish, plot, type Way } from './setting';
 import { Weave } from './weave';
 import { stopwatch, type Slices } from '../../slices';
 import type { gardenStage as Stage } from '../garden';
@@ -38,6 +38,8 @@ export interface Species {
   carpet?: Partial<CarpetOptions>;
   /** Moss on what it grows on (bough.ts), asked once the floor is laid. */
   tufts?(): Tuft[];
+  /** Plants that stand on the open floor, not on a log of their own: how far round the foot they lay it themselves. Their place is furnished too (setting.ts). */
+  open?: number;
   /** Where the lens looks (weave space). Animals move it. */
   focus?: Vector3;
   /** Animals: the body the lens goes along with (creature.ts), in weave space. */
@@ -96,20 +98,22 @@ export function* raiseSpecimen(genome: Genome, family: LandFamily, builder: Buil
     if (!options.shoots) options.setae = 0;
   }
   layGround(options, unitAt(seed.key, 0, 200) * 20);
-  const rest = new Weave(), closed = new Weave();
+  const open = species.open !== undefined && !cutout, rest = new Weave(), closed = new Weave();
   closed.twin = rest;
   for (const [w, pose] of [[rest, 0], [closed, 1]] as const) {
     const work = species.draw(w, pose);
     if (work) yield* watch.over(work);
     w.framed = false;
     if (species.animate && w === rest) treadOn(w, 0);
-    // An animal's place is furnished at its own scale (setting.ts).
-    if (place.litter && !species.animate && !cutout) scatterLitter(w, seed, place.litter.share, place.litter.colours, species.roots ?? []);
+    // The place of an animal, or of a plant in the open, is furnished at its own scale (setting.ts): this litter is swept from there.
+    if (place.litter && !species.animate && !cutout) scatterLitter(w, seed, place.litter.share, place.litter.colours, species.roots ?? [], open);
     yield* watch.pause();
   }
   // Sized against the specimen itself: a small sundew and a tall crozier carry the same fine down.
   const span = new Box3().setFromPoints(rest.outline).getSize(new Vector3()).length() / 2;
-  const geometry = rest.join(closed).dress(seed.u('dew'), (place.dew ?? 0) * (species.dew ?? 1), span / 1.2).geometry(!!species.animate);
+  rest.join(closed).dress(seed.u('dew'), (place.dew ?? 0) * (species.dew ?? 1), span / 1.2);
+  if (open) rest.sweep();
+  const geometry = rest.geometry(!!species.animate);
   const mesh = new Mesh(geometry, livingMaterial(species.animate ? 'animal' : 'plant'));
   // Only what walks presses the floor and leaves a track (shelter.ts).
   mesh.userData.tread = species.animate ? 1 : 0;
@@ -121,13 +125,15 @@ export function* raiseSpecimen(genome: Genome, family: LandFamily, builder: Buil
 
   const space = new Group();
   space.add(mesh);
-  // The things round an animal: a mesh of their own, that never moves.
+  // The things round it: a mesh of their own, that never moves.
   let set: Mesh | null = null, laid: Laid | undefined, ridden = 0;
   clearLane();
-  if (species.animate) {
+  let way: Way | undefined = species.way;
+  if (species.animate || open) {
     const w = new Weave();
     w.room(48000);
-    const grown = yield* watch.over(furnish(w, seed, species.place, rest.outline, species.way, view!, species.meal));
+    if (open) way = plot(rest.outline, species.open!);
+    const grown = yield* watch.over(furnish(w, seed, species.place, rest.outline, way, view ?? new Vector3(0.2, 0.25, 1), species.meal));
     yield* watch.pause();
     ridden = grown.ridden;
     w.dress(seed.u('e.dew'), (place.dew ?? 0) * 0.8, span / 1.2);
@@ -175,6 +181,8 @@ export function* raiseSpecimen(genome: Genome, family: LandFamily, builder: Buil
   const focus = species.focus ? species.focus.clone().sub(middle) : null;
   species.animate?.(0, 0);
   const subject = species.subject && { ...species.subject, at: species.subject.at.clone().sub(middle) };
+  // A plant stays where it is: what stands before its foot makes way all the same (lane.ts).
+  const foot: Subject = { at: new Vector3(), ahead: new Vector3(1, 0, 0), wide: 2 * (way?.wide ?? 0.3), tall: way?.rooted ?? 1 };
   const palette: Palette = {
     skin: species.skin.clone(), mark: species.inner.clone(), tip: species.inner.clone(), pale: species.skin.clone().lerp(new Color(1, 1, 1), 0.4), inner: species.inner.clone(),
     backdrop: new Color(place.floor), backdropEdge: new Color(place.floor).multiplyScalar(0.4), night: place.dark,
@@ -194,8 +202,9 @@ export function* raiseSpecimen(genome: Genome, family: LandFamily, builder: Buil
       }
       last = t;
     },
-    parting: species.subject && ((eye) => {
-      makeWay(species.subject!, space.worldToLocal(lens.copy(eye)), species.subject!.wide * (family === 'walker' ? 0.35 : 0.2));
+    parting: !species.subject && !open ? undefined : ((eye) => {
+      const body = species.subject ?? foot;
+      makeWay(body, space.worldToLocal(lens.copy(eye)), body.wide * (open ? 0.5 : family === 'walker' ? 0.35 : 0.2));
       if (riders) riders.userData.sunk = downOf(ridden);
     }),
     setDensity(share) {
@@ -205,6 +214,7 @@ export function* raiseSpecimen(genome: Genome, family: LandFamily, builder: Buil
         thrift(set.geometry, few);
         // The animal keeps every facet and hair in the picture, but no shadow map is large enough to hold them.
         for (const [m, thrifty] of [[mesh, false], [set, few]] as const) {
+          if (!m.geometry.userData.thrifty) continue;
           m.onBeforeShadow = () => thrift(m.geometry, true);
           m.onAfterShadow = () => thrift(m.geometry, thrifty);
         }

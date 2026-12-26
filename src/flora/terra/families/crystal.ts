@@ -256,6 +256,7 @@ export const crystal: Builder = (s) => {
     },
     skin: glass, inner: core,
     place: s.pick('place', ['cave', 'alp', 'night', 'dawn', 'desert', 'cave', 'overcast'] as const),
+    open: 0.74,
     carpet: { shoots: 600 },
     view: V(0.3 * s.s('viewX'), s.range('view', 0.08, 0.4), 1),
   };

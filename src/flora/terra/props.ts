@@ -2,7 +2,7 @@ import { Color, Quaternion, Vector3 } from 'three/webgpu';
 import type { Root } from '../carpet';
 import { along } from '../shapes';
 import type { Seed } from './seed';
-import { type Dye, type Ink, UP, type Weave } from './weave';
+import { type Dye, type Ink, SWEPT, UP, type Weave } from './weave';
 
 /** Shapes the families share: blades, dew, twigs, logs, stones, fallen leaves. */
 export const TAU = Math.PI * 2;
@@ -152,7 +152,7 @@ export function log(w: Weave, spine: Vector3[], radius: number, salt: number, o:
 }
 
 /** Fallen leaves lying about on the floor. */
-export function scatterLitter(w: Weave, seed: Seed, share: number, colours: string[], roots: Root[]) {
+export function scatterLitter(w: Weave, seed: Seed, share: number, colours: string[], roots: Root[], swept = false) {
   const n = Math.round(130 * share);
   for (let i = 0; i < n; i++) {
     const a = seed.u('litter', i) * TAU, r = 0.12 + 1.75 * seed.u('litterR', i) ** 0.7;
@@ -161,7 +161,7 @@ export function scatterLitter(w: Weave, seed: Seed, share: number, colours: stri
     const L = seed.range('litterL', 0.1, 0.24, i), yaw = seed.u('litterA', i) * TAU, curl = seed.range('litterC', 0.02, 0.35, i);
     const d = V(Math.cos(yaw), 0, Math.sin(yaw));
     const tone = new Color(colours[Math.floor(seed.u('litterK', i) * colours.length)]).multiplyScalar(seed.range('litterD', 0.55, 1.1, i));
-    w.set({ colour: tone, thick: 0.006, gloss: seed.u('litterW', i) * 0.6, glow: 0, fuzz: 0.1, grain: 1, layer: 'vein', repeat: 0.34, worn: seed.u('litterH', i) < 0.4 ? 0.55 : 0.1, sway: 0, breath: 0, shy: 0, swell: 0, bone: -1, phase: 0 });
+    w.set({ colour: tone, thick: 0.006, gloss: seed.u('litterW', i) * 0.6, glow: 0, fuzz: 0.1, grain: 1, layer: 'vein', repeat: 0.34, worn: seed.u('litterH', i) < 0.4 ? 0.55 : 0.1, sway: 0, breath: 0, shy: 0, swell: 0, bone: -1, phase: 0, ...(swept && { pace: SWEPT }) });
     const spine = [0, 0.33, 0.66, 1].map((t) => at.clone().addScaledVector(d, (t - 0.5) * L).add(V(0, curl * L * Math.sin(t * 2.6 + i) ** 2 + 0.012 * seed.s('litterT', i), 0)));
     blade(w, spine, V(seed.s('litterN', i) * 0.4, 1, seed.s('litterM', i) * 0.4), (t) => L * 0.32 * Math.sin(Math.PI * Math.min(1, t * 0.96 + 0.02)) ** 0.7, {
       columns: 6, rows: 9, cup: () => 0.35 * seed.s('litterU', i), ruffle: 0.22, waves: 5, salt: i,

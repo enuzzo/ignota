@@ -164,6 +164,7 @@ export const sundew: Builder = (s) => {
     skin: leaf, inner: stalk,
     place: s.pick('place', ['dawn', 'glade', 'rain', 'overcast', 'dawn', 'alp'] as const),
     carpet: { stones: 14, setae: 20 },
+    open: 0.14,
     roots: [{ at: V(0, 0, 0), radius: 0.04 }],
     focus: leaves.length ? along(leaves.reduce((a, b) => (b.from < 1 && b.spine[10].z > (a.from < 1 ? a.spine[a.spine.length - 1].z : -9) ? b : a)).spine, 0.8, new Vector3()) : undefined,
     view: V(0.3, habit === 'rosette' ? 0.62 : s.range('view', 0.14, 0.4), 1),

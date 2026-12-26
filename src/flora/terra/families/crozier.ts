@@ -176,6 +176,7 @@ export const crozier: Builder = (s) => {
   return {
     *draw(w, pose) { for (const [i, f] of fronds.entries()) { yield* frond(w, f, pose, i); w.tally++; } },
     skin: leaf, inner: edge, place: s.pick('place', ['glade', 'rain', 'birch', 'dawn', 'overcast', 'rain'] as const),
+    open: 0.16,
     roots: fronds.map((f) => ({ at: f.root.clone().setY(0), radius: f.thick * 1.3 })),
     focus: eye.points[Math.round(60 * Math.max(eye.start + 0.1, 0.55))].clone(),
     view: V(0.3, s.range('view', 0.06, 0.3), 1),

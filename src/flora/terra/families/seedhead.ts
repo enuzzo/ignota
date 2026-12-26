@@ -292,6 +292,7 @@ export const seedhead: Builder = (s) => {
     },
     skin: new Color(0.9, 0.86, 0.8), inner: seedTone,
     place: s.pick('place', ['dawn', 'glade', 'alp', 'birch', 'dawn', 'desert'] as const),
+    open: 0.16,
     roots: heads.map((h) => ({ at: h.root.clone().setY(0), radius: h.R * 0.06 })),
     focus: heads[0].at.clone().add(V(0, 0, heads[0].full > 0.3 ? heads[0].R * 0.7 : 0.05)),
     view: V(0.25 * s.s('viewX'), s.range('view', 0.04, 0.26), 1),

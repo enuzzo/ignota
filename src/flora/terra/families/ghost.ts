@@ -276,6 +276,7 @@ export const ghost: Builder = (s) => {
     },
     skin: wax, inner: blush,
     place: s.pick('place', rosy ? ['rain', 'glade', 'birch', 'overcast'] as const : ['birch', 'glade', 'night', 'rain', 'overcast', 'birch'] as const),
+    open: 0.2,
     roots: habit === 'star' ? [] : roots,
     carpet: { shoots: 3500 },
     view: V(0.3 * s.s('viewX'), habit === 'star' ? s.range('view', 0.45, 0.8) : s.range('view', 0.03, 0.28), 1),
