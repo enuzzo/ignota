@@ -25,7 +25,22 @@ export const coronaRays = (g: Genome) => coronaLobes(g) * (g.plan.gap > .5 ? 4 :
 export const rodWhips = (g: Genome) => 4 + floor(5 * g.plan.skirt);
 export const sporeCells = (g: Genome) => 4 + floor(5 * g.plan.count);
 export const chainCells = (g: Genome) => ({ beads: 26, stack: 52, coil: 130 })[chainKind(g)] + floor(22 * g.plan.count);
-export const helixTurns = (g: Genome) => helixKind(g) === 'spirochaete' ? 7 + 5 * g.plan.whorl : 1.8 + 2.2 * g.plan.whorl;
+/**
+ * The screw of a spiral cell: half its length, how thick it is, how far it swings and how often it turns. Seen from the
+ * side its axis is a wave whose tightest bend has the radius b * b / swing, with b the pitch over a full turn: that stays
+ * over one and a half times the thickness for every cell, or its inner side would close in a crease.
+ */
+export const helixForm = (g: Genome) => {
+  const { tall, flare, whorl } = g.plan;
+  if (helixKind(g) === 'spirochaete') {
+    // Tightly wound for good, so the thread is thin. It also shortens by a fifth when it flexes.
+    const half = 1.1 + .25 * tall, turns = 7 + 5 * whorl, b = .82 * half / turns / Math.PI, swing = Math.min(.045 + .035 * flare, b * b / .021);
+    return { half, turns, swing, thick: Math.min(.015 + .01 * flare, b * b / swing / 1.55) };
+  }
+  const half = .66 + .2 * tall, thick = .05 + .034 * flare, most = half / Math.PI / (1.5 * thick), turns = 1.4 + (most - 1.4) * whorl, b = half / turns / Math.PI;
+  return { half, turns, swing: Math.min(.13 + .11 * flare, b * b / thick / 1.55), thick };
+};
+export const helixTurns = (g: Genome) => helixForm(g).turns;
 export const helixTuft = (g: Genome) => 5 + floor(5 * g.plan.count);
 export const phageKind = (g: Genome) => g.plan.whorl < .5 ? 'spring' as const : g.plan.reach > .5 ? 'whip' as const : 'plug' as const;
 export const capsidKind = (g: Genome) => pick(['guest', 'puzzle', 'crown'], g.plan.whorl);

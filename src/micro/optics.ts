@@ -97,8 +97,9 @@ export class Grains {
     const wall = soft.mul(.62).add(.085);
     const ring = exp(r.sub(.92).div(wall).pow(2).negate()).mul(float(.13).div(wall));
     let body: N = mix(solid, ring, look.y);
-    // Rings of diffraction open round a drop that is well out of focus.
-    body = body.mul(cos(r.mul(7.5)).mul(min(soft, .55)).mul(.4).add(1));
+    // Rings of diffraction open round a drop that is well out of focus: two or three soft ones, however far it is.
+    const spreadOut = max(wide.div(2.2), 1);
+    body = body.mul(cos(r.mul(7.5).div(spreadOut)).mul(min(soft, .55)).mul(float(.4).div(spreadOut.sqrt())).add(1));
     if (rough) {
       const id = varying(vec2(a.w.mul(977), c.w)) as N;
       const n = (mx_noise_float as N)(vec3(at.mul(2.3), id.x)).add((mx_noise_float as N)(vec3(at.mul(6.1), id.x.add(9))).mul(.7));
@@ -197,6 +198,7 @@ export class Threads {
   private z: number[] = [];
   private w: number[] = [];
   private k: number[] = [];
+  private room: number[] = [];
   private path = 0;
   private ink: Ink = [0, 0, 0];
   constructor(private limit: number, private focus: Focus) {
@@ -228,16 +230,32 @@ export class Threads {
     }
     this.n++;
   }
-  stop() {
+  /**
+   * Ends the line. `winds`: it bends back on itself and in and out of focus. Its blur then changes without a kink where
+   * it crosses the plane of focus, and is never wider than the bend, or the inner side would fold into a fan.
+   */
+  stop(winds = false) {
     const { x, y, z, w } = this, last = x.length - 1;
     if (last < 1 || this.n + last + 3 > this.limit) return;
     this.write(0, 0, 0, 0, 0);
     const plane = this.focus.plane.value, spread = this.focus.spread.value, px = this.focus.pixel.value;
+    for (let i = 0; i <= last; i++) { const far = Math.abs(z[i] - plane); z[i] = w[i] + (winds ? Math.hypot(far, .15) - .15 : far) * spread + px * .75; }
+    if (winds) {
+      const step = (i: number) => Math.hypot(x[i] - x[i - 1], y[i] - y[i - 1]), room = this.room;
+      room.length = last + 1; room.fill(1);
+      for (let i = 1; i < last; i++) {
+        const turn = 2 * Math.abs((x[i] - x[i - 1]) * (y[i + 1] - y[i]) - (y[i] - y[i - 1]) * (x[i + 1] - x[i]));
+        if (turn) room[i] = Math.min(1, .9 * step(i) * step(i + 1) * Math.hypot(x[i + 1] - x[i - 1], y[i + 1] - y[i - 1]) / turn);
+      }
+      // It narrows towards the bend little by little: a coil is as soft on the open side of a turn as on the tight one.
+      for (let i = 1; i <= last; i++) room[i] = Math.min(room[i], room[i - 1] + .06 * step(i));
+      for (let i = last; i > 0; i--) room[i - 1] = Math.min(room[i - 1], room[i] + .06 * step(i));
+      for (let i = 0; i <= last; i++) z[i] = Math.min(z[i], Math.max(room[i], w[i] * .3 + px * .75));
+    }
     for (let i = 0; i <= last; i++) {
       const a = Math.max(0, i - 1), b = Math.min(last, i + 1);
       const dx = x[b] - x[a], dy = y[b] - y[a], d = Math.hypot(dx, dy) || 1;
-      const wide = w[i] + Math.abs(z[i] - plane) * spread + px * .75;
-      this.write(i, -dy / d, dx / d, wide, w[i] / wide * this.k[i]);
+      this.write(i, -dy / d, dx / d, z[i], Math.min(1, w[i] / z[i]) * this.k[i]);
     }
     this.write(last, 0, 0, 0, 0);
   }
