@@ -5,7 +5,7 @@ import { Rail } from '../bones';
 import { blade, clamp01, ease, lerp, TAU, V } from '../props';
 import { placeBody, type Builder } from '../specimen';
 import { UP, type Ink, type Weave } from '../weave';
-import { born, woven } from '../born';
+import { born, spot, woven } from '../born';
 import { crawl, FEELER, GAITS, LEG_BASE, LEG_BONES, longestStep, RINGS, sharpest, type Habit, type LegPlan } from './crawlerGait';
 import type { Slices } from '../../../slices';
 
@@ -130,7 +130,9 @@ export const crawler: Builder = (s) => {
       if (jointed) { ink.fuzz = 0; ink.colour.copy(dark).lerp(skin, 0.5).lerp(foot, 0.12 + 0.2 * ease(0.2, 0.9, Math.sin(v * TAU * segs))); return; }
       ink.colour.lerp(band, 0.85 * mark(v, a)).lerp(foot, 0.5 * ease(1.9, 2.8, Math.abs(a))).multiplyScalar((1 - 0.32 * ease(0.2, 0.9, Math.sin(v * TAU * segs + 1.2 + Math.PI) * 0.5 + 0.5)) * (1 - 0.12 * (0.5 - 0.5 * Math.sin(v * TAU * segs * 3))) * (1 - 0.4 * join * (1 - join) * 4 * 0.6));
     });
-    const hide = woven(w);
+    const hide = woven(w), hideNet = w.nets.length - 3;
+    /** Puts `p` on the hide as woven, `deep` under it: its folds are finer than its net, and on the formula of them small parts hovered. */
+    const plant = (t: number, a: number, p: Vector3, out: Vector3, deep: number) => p.copy(spot(w, ((a / TAU) % 1 + 1) % 1, t, hideNet).at).addScaledVector(out, -deep);
     yield;
     const p = new Vector3(), q = new Vector3();
     // Papillae in rings: the velvet of a velvet worm. Each is a little cone of scales with a sense hair at its tip.
@@ -143,14 +145,15 @@ export const crawler: Builder = (s) => {
         const main = i % 4 === 2, z = R * s.range('pap', 0.05, 0.088, id) * (main ? 1.35 : 1);
         at(t, a, p, -z * 0.35); at(t, a, q, z); q.sub(p).normalize();
         e1.set(-1, 0, 0).addScaledVector(q, q.x).normalize(); e2.crossVectors(q, e1);
-        const tall = z * (main ? 1.95 : 1.55), base = skin.clone().lerp(wart, main ? 0.7 : 0.35 * s.u('pt', id)).lerp(band, 0.85 * mark(t, a));
+        plant(t, a, p, q, z * 0.95);
+        const tall = z * (main ? 2.55 : 2.15), base = skin.clone().lerp(wart, main ? 0.7 : 0.35 * s.u('pt', id)).lerp(band, 0.85 * mark(t, a));
         w.set({ bone: on(t), colour: base, layer: 'velvet', repeat: 0.05, grain: 0.5, gloss: 0.28, fuzz: 0.55, thick: 0.01 });
         w.grid(7, 4, [TAU * z, tall], (u, v, out) => {
           // A cone with a wide foot and a blunt tip, bent a little to the tail.
           const r = z * (0.8 * (1 - v) ** 1.3 + 0.48 * Math.sqrt(Math.max(0, 1 - v ** 3))), b = u * TAU;
           out.copy(p).addScaledVector(q, tall * v).addScaledVector(e1, Math.cos(b) * r + 0.18 * tall * v * v).addScaledVector(e2, Math.sin(b) * r);
         }, true, (ink, _u, v) => { ink.colour.multiplyScalar(0.62 + 0.5 * v).lerp(wart, 0.35 * ease(0.55, 1, v)); });
-        if (main) { w.set({ colour: foot, grain: 0, gloss: 0.3, fuzz: 0, thick: 0.002 }); w.hair(p.clone().addScaledVector(q, tall * 0.95).addScaledVector(e1, 0.17 * tall), q.clone().addScaledVector(e1, 0.5), z * 1.0, z * 0.06); }
+        if (main) { w.set({ colour: foot, grain: 0, gloss: 0.3, fuzz: 0, thick: 0.002 }); w.hair(p.clone().addScaledVector(q, tall * 0.9).addScaledVector(e1, 0.15 * tall), q.clone().addScaledVector(e1, 0.5), z * 1.0, z * 0.06); }
       }
     }
     // Frills stand out over the legs, which never rise as high as their roots.
@@ -199,6 +202,7 @@ export const crawler: Builder = (s) => {
     if (kind === 'woolly') for (let i = 0; i < 2600; i++) {
       if (w.due()) yield;
       const t = 0.02 + 0.96 * s.u('ht', i), a = 1.62 * s.s('ha', i), low = ease(0.95, 1.6, Math.abs(a)); at(t, a, p, -R * 0.03); at(t, a, q, R); q.sub(p).normalize().add(V(-0.5 - 0.3 * s.u('hb', i), 0.35 * low, 0));
+      plant(t, a, p, q, R * 0.05);
       const tuft = Math.sin(t * TAU * segs) > 0.1;
       w.set({ bone: on(t), colour: tuft ? wart : band, layer: 'wax', grain: 0, gloss: 0.12, fuzz: 0.1, thick: 0.002, sway: 0.004 });
       w.hair(p, q, R * s.range('hl', 0.5, tuft ? 1.8 : 0.9, i) * (1 - 0.55 * low), R * 0.021, V(0, -R * 0.3 * (1 - 0.7 * low), 0), 4);
@@ -244,13 +248,13 @@ export const crawler: Builder = (s) => {
         w.set({ colour: foot.clone().lerp(dark, 0.45), grain: 0.13, gloss: 0.8, thick: 0.02 });
         // Jaws; on the hunters a pair of poison claws comes round from under the first legs.
         if (flat) w.ball(V(xAt(0.012) + h * 0.55, -h * 0.3, e * h * 0.3), h * 0.24, { detail: 7, axis: V(1, -0.5, 0), long: 1.3 });
-        else w.tube([V(xAt(0.012) - h * 0.35, -h * 0.42, e * h * 0.62), V(xAt(0.012) + h * 0.3, -h * 0.46, e * h * 0.8), V(xAt(0.012) + h * 0.92, -h * 0.4, e * h * 0.42), V(xAt(0.012) + h * 1.02, -h * 0.38, e * h * 0.12)], (t) => h * 0.17 * (1 - 0.94 * t ** 1.3), { rows: 18, radial: 10, dye: (ink, _u, v) => { ink.colour.lerp(eye, ease(0.5, 0.75, v)); } });
+        else w.tube([V(xAt(0.012) - h * 0.35, -h * 0.15, e * h * 0.35), V(xAt(0.012) + h * 0.3, -h * 0.46, e * h * 0.8), V(xAt(0.012) + h * 0.92, -h * 0.4, e * h * 0.42), V(xAt(0.012) + h * 1.02, -h * 0.38, e * h * 0.12)], (t) => h * 0.17 * (1 - 0.94 * t ** 1.3), { rows: 18, radial: 10, dye: (ink, _u, v) => { ink.colour.lerp(eye, ease(0.5, 0.75, v)); } });
       }
     } else for (const e of [-1, 1]) {
       w.set({ bone: here, colour: eye, layer: 'wax', grain: 0, gloss: 1, fuzz: 0, thick: 0.02 });
       at(0.035, e * 1.12, brow, -R * 0.035); w.ball(brow, R * 0.12, { detail: 10 });
       w.set({ colour: foot, layer: 'velvet', repeat: 0.08, grain: 0.7, gloss: 0.3, fuzz: 0.4 });
-      w.tube([V(xAt(0.045), -h * 0.2, e * h * 0.8), V(xAt(0.02), -h * 0.45, e * h * 1.2), V(xAt(-0.005), -h * 0.55, e * h * 1.3)], (t) => R * 0.16 * (1 - 0.45 * t) * (1 + 0.07 * Math.sin(t * 40)), { rows: 16, radial: 10 });
+      w.tube([V(xAt(0.055), -h * 0.1, e * h * 0.45), V(xAt(0.02), -h * 0.45, e * h * 1.2), V(xAt(-0.005), -h * 0.55, e * h * 1.3)], (t) => R * 0.16 * (1 - 0.45 * t) * (1 + 0.07 * Math.sin(t * 40)), { rows: 16, radial: 10 });
     }
     for (const e of [0, 1]) {
       const base = feelBase + e * (FEELER + 1), n = 20;
@@ -259,13 +263,13 @@ export const crawler: Builder = (s) => {
         for (let i = 0; i < FEELER; i++) {
           const l = feel / FEELER, r = feelR * (1 - 0.09 * i);
           w.set({ bone: base + i, colour: skin.clone().lerp(foot, 0.14 * i), layer: 'wax', repeat: 0.1, grain: 0.5, gloss: 0.35, fuzz: 0.35, thick: 0.012 });
-          w.tube([V(l * (i - 0.04), 0, 0), V(l * (i + 0.5), 0, 0), V(l * (i + 1.02), 0, 0)], (t) => r * (0.58 + 0.46 * Math.sin(Math.PI * clamp01(t * 0.86 + 0.03)) ** 0.8 * (0.7 + 0.5 * t)) * (t > 0.99 ? 0.35 : 1), { rows: 12, radial: 10, dye: (ink, _u, v) => { ink.colour.multiplyScalar(0.72 + 0.4 * ease(0.04, 0.3, v)).lerp(wart, 0.55 * ease(0.72, 0.95, v)); } });
+          w.tube([V(l * (i - (i ? 0.04 : 0.3)), 0, 0), V(l * (i + 0.5), 0, 0), V(l * (i + 1.02), 0, 0)], (t) => r * (0.58 + 0.46 * Math.sin(Math.PI * clamp01(t * 0.86 + 0.03)) ** 0.8 * (0.7 + 0.5 * t)) * (t > 0.99 ? 0.35 : 1), { rows: 12, radial: 10, dye: (ink, _u, v) => { ink.colour.multiplyScalar(0.72 + 0.4 * ease(0.04, 0.3, v)).lerp(wart, 0.55 * ease(0.72, 0.95, v)); } });
         }
         continue;
       }
       // Its root opens into the head on every side but the eye's.
       w.set({ colour: skin, layer: 'velvet', repeat: 0.1, grain: 0.7, gloss: 0.25, fuzz: 0.5, thick: 0.015 });
-      w.tube([V(0, 0, 0), V(feel * 0.5, 0, 0), V(feel, 0, 0)], (t) => feelR * (1 - 0.6 * t) * (1 + 0.16 * Math.sin(t * TAU * n) * ease(0, 0.12, t)) * Math.sqrt(clamp01((1.0002 - t) * 18)), { rows: 84, radial: 14, lump: (u, t) => 0.55 * Math.exp(-(t * feel) / (feelR * 1.4)) * ease(-0.75, 0.5, (e ? 1 : -1) * Math.sin(u * TAU)), dye: (ink, _u, v) => { ink.bone = base + v * (FEELER - 0.001); ink.colour.lerp(wart, 0.7 * ease(0.2, 0.8, Math.sin(v * TAU * n) * 0.5 + 0.5)).lerp(foot, ease(0.88, 0.95, v)); } });
+      w.tube([V(-feelR * 2, 0, 0), V(feel * 0.5, 0, 0), V(feel, 0, 0)], (t) => feelR * (1 - 0.6 * t) * (1 + 0.16 * Math.sin(t * TAU * n) * ease(0, 0.12, t)) * Math.sqrt(clamp01((1.0002 - t) * 18)), { rows: 84, radial: 14, lump: (u, t) => 0.55 * Math.exp(-(t * feel) / (feelR * 1.4)) * ease(-0.75, 0.5, (e ? 1 : -1) * Math.sin(u * TAU)), dye: (ink, _u, v) => { ink.bone = base + v * (FEELER - 0.001); ink.colour.lerp(wart, 0.7 * ease(0.2, 0.8, Math.sin(v * TAU * n) * 0.5 + 0.5)).lerp(foot, ease(0.88, 0.95, v)); } });
     }
   };
 
@@ -280,7 +284,7 @@ export const crawler: Builder = (s) => {
         const part = (from: Vector3, to: Vector3, wide: (t: number) => number, dye: (ink: Ink, v: number) => void, rows = 12) => w.tube([from, from.clone().lerp(to, 0.5), to], wide, { rows, radial: 8, dye: (ink, _u, v) => dye(ink, v) });
         // The socket and the coxa belong to the flank.
         w.set({ bone: on(t), colour: dark.clone().lerp(foot, 0.3), layer: 'wax', repeat: 0.1, grain: 0.6, gloss: 0.3, fuzz: 0.1, thick: r });
-        part(j0.clone().add(V(0, r * 0.4, -side * r * 2.4)), j0.clone().add(V(0, -r * 0.05, side * r * 0.35)), (q) => r * (1.75 - 0.75 * q) * Math.sqrt(clamp01((1.01 - q) * 9)), (ink, v) => { ink.colour.lerp(skin, 0.7 * ease(0.3, 0.6, v)); }, 10);
+        part(j0.clone().add(V(0, r * 1.2, -side * r * 6)), j0.clone().add(V(0, -r * 0.05, side * r * 0.35)), (q) => r * (1.75 - 0.7 * q) * Math.sqrt(clamp01((1.01 - q) * 21)), (ink, v) => { ink.colour.lerp(skin, 0.7 * ease(0.3, 0.6, v)); }, 10);
         w.set({ bone: b, colour: skin.clone().lerp(foot, 0.12), gloss: 0.36, grain: 0.6 });
         part(j0, j1, (q) => r * (0.66 + 0.42 * Math.sin(Math.PI * clamp01(0.12 + 0.72 * q)) ** 0.8) * Math.sqrt(clamp01((1.012 - q) * 22)), hard, 11);
         w.set({ bone: b + 1, colour: foot.clone().multiplyScalar(0.7), gloss: 0.25 });
@@ -288,7 +292,7 @@ export const crawler: Builder = (s) => {
         w.set({ colour: skin.clone().lerp(foot, 0.3), gloss: 0.36 });
         part(j1, j2, (q) => r * lerp(0.82, 0.52, q) * (1 + 0.16 * Math.sin(Math.PI * q)) * Math.sqrt(clamp01((1.012 - q) * 22)), hard, 11);
         w.set({ colour: foot, grain: 0, gloss: 0.2, thick: 0.002 });
-        for (let h = 0; h < 5; h++) { const f = 0.3 + 0.16 * h, a = h * 2.4 + i; w.hair(j1.clone().lerp(j2, f).add(V(Math.cos(a) * r * 0.5, 0, Math.sin(a) * r * 0.5)), V(0.4 * Math.cos(a), -1, Math.sin(a)), r * 1.1, r * 0.07); }
+        for (let h = 0; h < 5; h++) { const f = 0.3 + 0.16 * h, a = h * 2.4 + i; w.hair(j1.clone().lerp(j2, f).add(V(Math.cos(a) * r * 0.3, 0, Math.sin(a) * r * 0.3)), V(0.4 * Math.cos(a), -1, Math.sin(a)), r * 1.1, r * 0.07); }
         w.set({ bone: b + 2, colour: skin.clone().lerp(foot, 0.6), layer: 'wax', grain: 0.5, gloss: 0.36, thick: r * 0.6 });
         w.ball(j2, r * 0.52, { detail: 5 });
         part(j2, j3, (q) => r * (0.5 * (1 - q) ** 0.7 + 0.05) * (1 + 0.1 * Math.sin(q * 26) * (1 - q)), (ink, v) => { ink.colour.lerp(claw, ease(0.66, 0.8, v)); }, 18);
@@ -297,7 +301,11 @@ export const crawler: Builder = (s) => {
       const wide = fat * slim(i), pad = sole * slim(i), end = V(x, -H + pad * 0.5, j3.z);
       w.set({ colour: skin, layer: 'velvet', repeat: 0.12, grain: 0.8, gloss: 0.22, fuzz: 0.45, thick: wide });
       // Rings that gather when the leg is short; the root widens into the flank.
-      w.tube([j0, j1, end], (q) => (lerp(wide, pad * 0.82, q ** 0.92) + wide * 0.32 * Math.exp(-q * 6)) * (1 + 0.055 * Math.sin(q * TAU * 7) * ease(0.1, 0.3, q)), { rows: 32, radial: 11, dye: (ink, _u, v) => {
+      // It starts well inside the flank: a stump that began at the skin stood open beside it.
+      // From the skin on it is shaped and bends as if it began there (`past`).
+      const sunk = Math.min(wide * 1.5, 0.6 * Math.hypot(j0.y, j0.z)), skinAt = 0.5 * sunk / (sunk + j0.distanceTo(j1)), past = (q: number) => (q < 0.5 ? 0.5 * Math.max(0, (q - skinAt) / (0.5 - skinAt)) : q);
+      w.tube([j0.clone().add(V(0, -j0.y, -j0.z).setLength(sunk)), j1, end], (at) => { const q = past(at); return (lerp(wide, pad * 0.82, q ** 0.92) + wide * 0.32 * Math.exp(-q * 6)) * (1 + 0.055 * Math.sin(q * TAU * 7) * ease(0.1, 0.3, q)); }, { rows: 32, radial: 11, dye: (ink, _u, at) => {
+        const v = past(at);
         ink.bone = b + (v < 0.5 ? ease(0, 0.5, v) : 1 + ease(0.5, 1, v)) * 0.9995;
         ink.colour.lerp(foot, ease(0.5, 0.92, v)).lerp(wart, 0.35 * ease(0.6, 1, Math.sin(v * TAU * 7) * 0.5 + 0.5)).multiplyScalar((1 - 0.28 * ease(0.5, 0, Math.sin(v * TAU * 7) * 0.5 + 0.5)) * lerp(0.62, 1, ease(0.1, 0.34, v)));
       } });

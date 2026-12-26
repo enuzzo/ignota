@@ -84,6 +84,10 @@ export class Weave {
   /** Every surface as a net of quads (first vertex, columns, rows), for `thrifty` and for what is born from it (born.ts). */
   readonly nets: number[] = [];
   count = 0;
+  /** Where each foot stands (born.ts): three vertices of the body and two weights for each vertex of its first ring, by its own first vertex. */
+  readonly feet = new Map<number, Float64Array>();
+  /** The same specimen in its other pose, if it is woven already. */
+  twin?: Weave;
   /** Parts the field note counts (genome/landCounts.ts), as drawn: tools/specimen-labels.mjs compares them. */
   tally = 0;
   /** The current ink: set it, then draw. */
@@ -133,6 +137,12 @@ export class Weave {
     while (this.spots.length < total) this.spots.push(new Vector3());
     const p = this.spots;
     for (let j = 0; j <= rows; j++) for (let i = 0; i <= columns; i++) at(i / columns, j / rows, p[j * w + i]);
+    // Lumps rarely come back to where they began: the last quarter of the turn is led home, or a slit runs down the side.
+    const home = (i: number) => { const x = Math.max(0, (i / columns - 0.75) * 4); return x * x * (3 - 2 * x); };
+    if (wrap) for (let j = 0; j <= rows; j++) {
+      a.subVectors(p[j * w], p[j * w + columns]);
+      if (a.lengthSq() > 1e-14) for (let i = Math.ceil(columns * 0.75); i <= columns; i++) p[j * w + i].addScaledVector(a, home(i));
+    }
     const aspect = [size[0] / this.ink.repeat, size[1] / this.ink.repeat];
     // A closed shape needs a whole number of repeats, or a seam shows.
     if (wrap) aspect[0] = Math.max(1, Math.round(aspect[0]));
@@ -161,6 +171,11 @@ export class Weave {
       }
       const own = lay?.(u, v);
       this.write(p[k], n, own ? own[0] / this.ink.repeat + shift : u * aspect[0] + shift, own ? own[1] / this.ink.repeat + shift * 3.1 : v * aspect[1] + shift * 3.1, pen);
+    }
+    // The same for its colour and its matter (`write`: worn to grain, but not the glow, which is a sign as much as a value).
+    if (wrap && dye) for (let j = 0; j <= rows; j++) for (const field of [15, 16, 17, 18, 19, 20, 22, 23]) {
+      const first = (start + j * w) * STRIDE + field, off = this.data[first] - this.data[first + columns * STRIDE];
+      if (Math.abs(off) > 1e-4) for (let i = Math.ceil(columns * 0.75); i <= columns; i++) this.data[first + i * STRIDE] += off * home(i);
     }
     this.nets.push(start, columns, rows);
     for (let j = 0; j < rows; j++) for (let i = 0; i < columns; i++) {
@@ -231,8 +246,8 @@ export class Weave {
     }
   }
 
-  /** A turned shape about `axis` from `at`: profile of (radius, height) pairs. */
-  turn(at: Vector3, axis: Vector3, profile: [number, number][], o: { rows?: number; radial?: number; dye?: Dye; lump?: (u: number, v: number) => number; spin?: number; lift?: (u: number, v: number) => number } = {}) {
+  /** A turned shape about `axis` from `at`: profile of (radius, height) pairs. `mould` has the last word on where a vertex goes. */
+  turn(at: Vector3, axis: Vector3, profile: [number, number][], o: { rows?: number; radial?: number; dye?: Dye; lump?: (u: number, v: number) => number; spin?: number; lift?: (u: number, v: number) => number; mould?: (p: Vector3) => void } = {}) {
     const rows = o.rows ?? 14, radial = o.radial ?? 16;
     const y = axis.clone().normalize();
     const x = new Vector3(Math.abs(y.y) > 0.9 ? 1 : 0, Math.abs(y.y) > 0.9 ? 0 : 1, 0);
@@ -246,6 +261,7 @@ export class Weave {
       const q = line[Math.round(v * rows)];
       const angle = u * TAU + (o.spin ?? 0), r = Math.max(q.x, 1e-5) * (o.lump ? 1 + o.lump(u, v) : 1);
       out.copy(at).addScaledVector(x, Math.cos(angle) * r).addScaledVector(z, Math.sin(angle) * r).addScaledVector(y, q.y + (o.lift ? o.lift(u, v) : 0));
+      o.mould?.(out);
     }, true, o.dye);
   }
 
