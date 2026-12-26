@@ -193,7 +193,7 @@ export function buccina(g: Genome): Life {
     return wide * lerp(horn, (rover ? 1.15 : 1.1) * sqrt(max(.01, 1 - (u * .99) ** 2)) * (rover ? 1 : .35 + .65 * ease(f * 2.4)), c);
   };
   return {
-    light: relief(p.rise * .5 + .5 * g.palette.light), span: (choir ? 900 : 620) * (.8 + .4 * p.size), motus: rover ? ['Swims, spinning', 'Nuota girando'] : ['Sweeps the water, shuts in a flash', 'Vortica, poi si chiude di scatto'],
+    light: relief(p.rise * .5 + .5 * g.palette.light), reach: rover ? .94 * long : undefined, span: (choir ? 900 : 620) * (.8 + .4 * p.size), motus: rover ? ['Swims, spinning', 'Nuota girando'] : ['Sweeps the water, shuts in a flash', 'Vortica, poi si chiude di scatto'],
     company: { specks: 190, bacteria: 20, neighbours: 2, strength: .6 }, spread: .15,
     centre(out) { horns[floor(n / 2)].axis.at(.25, 0, out); },
     current(x, y, out) { for (const h of horns) if (h.s.c < .7) eddies(x, y, h.m.x, h.m.y, h.m.a, wide * 1.35, (rover ? .18 : .32) * (1 - h.s.c), out); },

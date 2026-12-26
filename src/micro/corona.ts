@@ -37,7 +37,7 @@ function sun(g: Genome): Life {
   const hunt = () => { const c = t / 19 + at(4), n = floor(c), f = c - n; return { f, a: TAU * at(n, 5) }; };
   const radius = (a: number) => R * (1 + .025 * sin(5 * a + t * .5) + .02 * sin(9 * a - t * .7));
   return {
-    light: phase(p.lean * .4 + .6 * g.palette.light), span: 90 + 60 * p.size, motus: ['Rays reel in prey', 'Raggi che trainano la preda'],
+    light: phase(p.lean * .4 + .6 * g.palette.light), reach: R + .65 * span, span: 90 + 60 * p.size, motus: ['Rays reel in prey', 'Raggi che trainano la preda'],
     company: { specks: 70, bacteria: 14, neighbours: 3, strength: .7 }, spread: .13,
     centre(out) { out.x = swimmer.x; out.y = swimmer.y; },
     step(dt, _b, drop) {
@@ -117,7 +117,7 @@ function wheel(g: Genome): Life {
   const lobes = coronaLobes(g), scallop = .012 + .05 * p.skirt;
   const rim = (a: number) => R * (1 + scallop * cos(lobes * (a - spin * .15)) + .012 * sin(3 * a + t));
   return {
-    light: phase(p.gap * .4 + .6 * g.palette.light), span: 55 + 45 * p.size, motus: ['Spins and skates', 'Ruota e pattina'],
+    light: phase(p.gap * .4 + .6 * g.palette.light), reach: R + .3 + .6 * (reach - .1), span: 55 + 45 * p.size, motus: ['Spins and skates', 'Ruota e pattina'],
     company: { specks: 70, bacteria: 22, neighbours: 1, strength: .7 },
     centre(out) { place(R * .55, .6, out); },
     current(x, y, out) {

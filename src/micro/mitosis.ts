@@ -209,7 +209,7 @@ export function mitotica(g: Genome): Life {
     }
   }
   return {
-    light: { technique: 'CLSM', gain: 1.1 }, reach: gland ? outer : undefined, span: egg ? 88 : close ? 24 : 64, motus: egg ? ['Cleaves in step', 'Si segmenta a tempo'] : ['Divides without hurry', 'Si divide senza fretta'], spread: .12,
+    light: { technique: 'CLSM', gain: 1.1 }, reach: gland ? max(1.257, outer) : undefined, span: egg ? 88 : close ? 24 : 64, motus: egg ? ['Cleaves in step', 'Si segmenta a tempo'] : ['Divides without hurry', 'Si divide senza fretta'], spread: .12,
     company: { specks: 0, bacteria: 0, neighbours: 0 },
     centre(out) { if (egg) { out.x = out.y = 0; return; } out.x = eye.x; out.y = eye.y; },
     step(dt) { live(dt); gather(); },

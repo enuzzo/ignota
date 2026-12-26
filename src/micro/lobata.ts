@@ -48,7 +48,7 @@ function star(g: Genome): Life {
   }
   const edge = (a: number, out: Point) => place(radius(a), a, out);
   return {
-    light: dark(g, p.rise), span: 80 + 50 * p.size, motus: ['Arms fill and empty', 'Bracci che si riempiono e si svuotano'],
+    light: dark(g, p.rise), reach: core + .9 * reach + long, span: 80 + 50 * p.size, motus: ['Arms fill and empty', 'Bracci che si riempiono e si svuotano'],
     company: { specks: 90, bacteria: 24, neighbours: 2, strength: .55, ink: [.02, .025, .03] }, spread: .13,
     centre(out) { out.x = swimmer.x; out.y = swimmer.y; },
     step(dt, _b, drop) {

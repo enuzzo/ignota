@@ -31,7 +31,7 @@ export const grit = (x: number) => { const i = floor(x), f = x - i; return lerp(
 
 export interface Life {
   light: Illumination;
-  /** Radius of a body to be seen whole, world units, where it is wider than the usual field. */
+  /** Half the field that holds the body as it wanders, stretches and pulls back, world units. The usual field where it says nothing. */
   reach?: number;
   /** Micrometres across two world units. */
   span: number;

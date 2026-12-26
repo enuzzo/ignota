@@ -60,6 +60,8 @@ Every creature comes from a deterministic genome and has a shareable link.
   its `mark()`), `touch.ts` keeps iOS from enlarging the page, `turn.ts` asks for a phone on its side.
 - `how/` and `src/story/`: the page that tells how a creature is made. It runs the real engine in a frame (`?cutout`, `presenter()` in
   `main.ts`) and the real rules of the fish (`aquarium/gaits.ts`, `nature/regard.ts`): change those and the page tells the new truth.
+- `src/micro/`: the microscope. `scope.ts` chooses the magnification: a form whose size varies tells its `reach` (`life.ts`), and
+  `tools/micro-size.mjs` measures how much of the field each one fills. Run it after a change to a form's size.
 - `tools/`: bench and other scripts. `docs/`: REFERENCE-NOTES.md, DECISIONS.md, `library/INDEX.md` (the studies behind each choice).
 - Checks of movement, without a browser: `gait-check.mjs` (walker, crawler), `feeler-check.mjs`, `crust-check.mjs` (armoured swimmers, shrimps, barnacles),
   `soft-check.mjs` (bells, tentacles, arms), `aquarium-contact.mjs` and `aquarium-habits.mjs` (fish). Run the one of the animal you

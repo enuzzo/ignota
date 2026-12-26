@@ -26,11 +26,11 @@ export function calibration(technique: string, span: number) {
 
 /** Half height of the field at zoom 1, and where its middle stands, in pixels from the middle of the window. */
 let known = { boxes: room.boxes, reach: 0, x: 0, y: 0, half: 1.48 };
-export function field(reach = 0) {
+export function field(reach = 1.257) {
   const { boxes } = room;
   if (known.boxes === boxes && known.reach === reach) return known;
-  // A body needs a tenth of air round it.
-  const wide = Math.max(2.64, reach * 2.1);
+  // A body needs a little air round it. A small one is looked at from nearer, up to where its grain gives out.
+  const wide = Math.max(1.6, reach * 2.1);
   const { x, y, scale } = placeInRoom(wide, wide, Math.min(innerWidth, innerHeight) / (wide * 1.12), 1);
   return known = { boxes, reach, x: x - innerWidth / 2, y: y - innerHeight / 2, half: innerHeight / (2 * scale) };
 }

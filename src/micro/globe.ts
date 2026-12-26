@@ -25,7 +25,7 @@ function world(g: Genome): Life {
   const kids = Array.from({ length: globeDaughters(g) }, (_, i) => { const m = globeDaughters(g), a = TAU * i / m + 1.5 * at(i, 2), d = .5 + .12 * at(i, 3); return { p: [(-.25 + .5 * (at(i, 4) - .3)) * long, d * cos(a), d * sin(a)] as P3, r: (.13 + .1 * at(i, 5)) * lerp(1.1, .75, m / 8), spin: 3 * at(i, 6), dots: spiral(80 + ((i * 23) % 50)) }; });
   const beat = (x: number) => t * 7 - x * 7;
   return {
-    light, span: 330 + 190 * p.size, motus: ['Rolls through the water', 'Rotola nell’acqua'], spread: .085,
+    light, reach: R + .2, span: 330 + 190 * p.size, motus: ['Rolls through the water', 'Rotola nell’acqua'], spread: .085,
     company: { specks: 90, bacteria: 6, neighbours: 0, ink: dim(pale, .5), strength: .25 }, centre(out) { out.x = swimmer.x; out.y = swimmer.y; },
     current(x, y, out) { const dx = x - swimmer.x, dy = y - swimmer.y, d = hypot(dx, dy) + .001, k = .2 * Math.exp(-(((d - R) / .3) ** 2)); out.x = -cos(swimmer.heading) * k; out.y = -sin(swimmer.heading) * k; },
     step(dt, _b, drop) { t += dt; swimmer.step(dt, drop); spin += dt * (.24 + .16 * p.curve); },
@@ -91,7 +91,7 @@ function colony(g: Genome): Life {
     });
   }
   return {
-    light, span: (plate ? 42 : 62) * (.8 + .4 * p.size), motus: plate ? ['Tumbles like a leaf', 'Volteggia come una foglia'] : ['Rolls, then every cell becomes a colony', 'Rotola, poi ogni cellula diventa colonia'], spread: .15,
+    light, reach: R + .27, span: (plate ? 42 : 62) * (.8 + .4 * p.size), motus: plate ? ['Tumbles like a leaf', 'Volteggia come una foglia'] : ['Rolls, then every cell becomes a colony', 'Rotola, poi ogni cellula diventa colonia'], spread: .15,
     company: { specks: 90, bacteria: 12, neighbours: 1, ink: dim(pale, .5), strength: .3 }, centre(out) { out.x = swimmer.x; out.y = swimmer.y; },
     step(dt, _b, drop) { t += dt; swimmer.step(dt, drop); spin += dt * (.5 + .3 * p.rise); },
     draw(b) {

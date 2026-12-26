@@ -94,6 +94,7 @@ export function lancea(g: Genome): Life {
 
   return {
     light: relief(p.rise * .55 + .45 * g.palette.light),
+    reach: barrel ? L + .27 : worm ? 1.4 : undefined,
     span: (worm ? 210 : swan ? 130 : barrel ? 62 : 150) * (.8 + .4 * p.size),
     motus: swan ? ['Hunting neck', 'Collo in caccia'] : worm ? ['Glides, then contracts', 'Scivola, poi si contrae'] : ['Ciliary beat', 'Battito ciliare'],
     spread: .16,
