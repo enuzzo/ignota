@@ -160,6 +160,7 @@ export const orchid: Builder = (s) => {
         const root = P0(x * h, v * len, Math.cos(a) * 0.62 * h * (Math.cos(a) > 0 ? 1.15 : 0.4) + 0.05 * Math.sin(v * 3));
         const d = R.clone().multiplyScalar(x).addScaledVector(lipUp, Math.cos(a) * 0.8).addScaledVector(lipAxis, 0.6);
         w.ink.colour.copy(fur).multiplyScalar(0.7 + 0.6 * s.u('furC', i));
+        root.addScaledVector(d, -0.014 * z);
         w.hair(root, d, z * (inside ? 0.0001 : s.range('furL', 0.05, 0.13, i)), 0.0016, lipAxis.clone().multiplyScalar(0.05 * z), 2);
       }
     } else if (lip === 'slipper') {
@@ -174,7 +175,7 @@ export const orchid: Builder = (s) => {
       const len = 0.52;
       w.set({ colour: tone, layer: 'vein', repeat: z * 0.6, grain: 0.7, gloss: 0.5, fuzz: 0.3, thick: 0.012, glow: 0 });
       const half = (v: number) => 0.3 * Math.sin(Math.PI * clamp01(0.12 + 0.72 * v)) ** 0.8;
-      blade(w, [P0(0, 0, 0), P0(0, len * 0.4, 0.09), P0(0, len * 0.8, 0.02), P0(0, len, -0.1)], lipUp, (v) => half(v) * z, { columns: 16, rows: 22, cup: () => 0.3, ruffle: 0.2, waves: 9, dye: (ink, u, v) => { marks(ink, u * 2 - 1, v, 8); ink.colour.lerp(mirror, 0.6 * ease(0.3, 0, Math.abs(u - 0.5) * 2) * ease(0.1, 0.4, v)); } });
+      blade(w, [P0(0, -0.06, -0.03), P0(0, len * 0.4, 0.09), P0(0, len * 0.8, 0.02), P0(0, len, -0.1)], lipUp, (v) => half(v) * z, { columns: 16, rows: 22, cup: () => 0.3, ruffle: 0.2, waves: 9, dye: (ink, u, v) => { marks(ink, u * 2 - 1, v, 8); ink.colour.lerp(mirror, 0.6 * ease(0.3, 0, Math.abs(u - 0.5) * 2) * ease(0.1, 0.4, v)); } });
       const tongue = w.nets.length - 3;
       for (let i = 0; i < 74; i++) {
         const v = 0.16 + 0.84 * (i / 73), e = i % 2 ? 1 : -1, x = v > 0.93 ? (s.u('endX', i) - 0.5) * 2 * half(1) : e * half(v);

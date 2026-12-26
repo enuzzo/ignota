@@ -172,7 +172,7 @@ export const slug: Builder = (s) => {
       w.tally++;
       const base = hornBase + (j * 2 + e) * (HORN + 1), l = h.l * (1 - 0.72 * pose);
       w.set({ colour: mantle.clone().lerp(foot, 0.35), layer: 'skin', repeat: 0.1, grain: 0.7, gloss: 0.9, thick: 0.014, bone: 0, shy: 1.6, breath: 0.12, phase: e * 2 + j });
-      w.tube([V(-R * 0.1, 0, 0), V(l * 0.5, 0, 0), V(l, 0, 0)], (t) => h.r * (lerp(1.35, 0.62, t) + 1.1 * Math.exp(-(t * l) / (h.r * 1.1))), { rows: 26, radial: 10, dye: (ink, _u, v) => { ink.bone = base + v * (HORN - 0.001); ink.colour.lerp(mark, 0.35 * v); } });
+      w.tube([V(-R * 0.32, 0, 0), V(l * 0.5, 0, 0), V(l, 0, 0)], (t) => h.r * (lerp(1.35, 0.62, t) + 1.1 * Math.exp(-(t * l) / (h.r * 1.1))), { rows: 26, radial: 10, dye: (ink, _u, v) => { ink.bone = base + v * (HORN - 0.001); ink.colour.lerp(mark, 0.35 * v); } });
       w.set({ bone: base + HORN - 0.001, colour: h.eye ? oklch(0.17, 0.02, 280) : foot, grain: h.eye ? 0 : 0.7 });
       w.ball(V(l, 0, 0), h.r * (h.eye ? 1.05 : 0.95), { detail: 9 });
     } });
