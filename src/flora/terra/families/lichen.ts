@@ -6,7 +6,7 @@ import { ease, lerp, stone, stoneSkin, TAU, V, wob } from '../props';
 import { born, spot, woven, type Body } from '../born';
 import { bough } from '../bough';
 import type { Builder } from '../specimen';
-import type { Weave } from '../weave';
+import { STRIDE, type Weave } from '../weave';
 import { spore } from './plasmodium';
 import type { Slices } from '../../../slices';
 
@@ -73,10 +73,11 @@ export const lichen: Builder = (s) => {
     const lines = [-1, 0, 1].map((e) => [0, 0.25, 0.5, 0.75, 1].map((q) => { const x = r0 + len * q * 1.1, y = e * wide; return bed.to(ca * x - sa * y, sa * x + ca * y, 0); }));
     const skins = lines.map((l) => l.map((q) => q.p)), ways = lines[1].map((q) => q.n), at = [new Vector3(), new Vector3(), new Vector3()], n = new Vector3();
     w.set({ colour: top, layer: 'thallus', repeat: 0.42, grain: 0.85, gloss: 0.16, fuzz: 0.25, thick: 0.02, worn: s.chance('bitten', 0.12, salt) ? 0.42 : 0, glow: 0, swell: 0, phase: salt, sway: 0.002, breath: 0.35, shy: 1, pace: 0.5, bone: -1 });
-    const scallop = (e: number) => 0.5 + 0.5 * Math.cos(2 * (e * forks + split));
+    // Always more than one knob across: with a single one, in the middle, the lobe came to a point like a kite.
+    const scallop = (e: number) => 0.5 + 0.5 * Math.cos(2 * (e * (forks + 0.4) + split));
     w.grid(20, 34, [2 * wide, len], (u, v, out) => {
-      const e = Math.sin((u - 0.5) * Math.PI) * 0.5 + (u - 0.5), front = 1 - Math.sqrt(1 - 0.985 * e * e), knob = scallop(e);
-      const t = v * (1 - v * v * (0.45 * front + 0.09 * (1 - knob))), half = (0.45 + 0.85 * ease(0, 0.75, t)) * (1 + 0.07 * Math.sin(t * 13 + salt + e) * t), x = e * half;
+      const e = Math.sin((u - 0.5) * Math.PI) * 0.5 + (u - 0.5), front = 1 - Math.sqrt(1 - 0.985 * Math.abs(e) ** 2.2), knob = scallop(e);
+      const t = v * (1 - v * v * (0.45 * front + 0.085 * (1 - knob) * (1 - 0.6 * e * e))), half = (0.45 + 0.85 * ease(0, 0.75, t)) * (1 + 0.07 * Math.sin(t * 13 + salt + e) * t), x = e * half;
       for (let q = 0; q < 3; q++) along(skins[q], t / 1.1, at[q]);
       along(ways, t / 1.1, n);
       out.copy(at[1]).addScaledVector(at[0], 0.5 * x * (x - 1)).addScaledVector(at[2], 0.5 * x * (x + 1)).addScaledVector(at[1], -x * x);
@@ -92,11 +93,15 @@ export const lichen: Builder = (s) => {
   };
   /** What is there already when a cup or a branch comes up: the seat, then the crust on it. */
   let crust: Body = [0, 0];
-  const disc = (w: Weave, at: Vector3, n: Vector3, r: number, i: number) => {
+  /** Where each shield stands, and how wide it is, for the other pose. */
+  const stood: { seat: number; wide: number }[] = [], lean = new Vector3();
+  const disc = (w: Weave, at: Vector3, n: Vector3, r: number, i: number, stalk: number, walls: { n: Vector3; far: number }[]) => {
     w.set({ colour: rim, layer: 'thallus', repeat: 0.2, grain: 0.6, gloss: 0.25, thick: 0.02, worn: 0, phase: i, breath: 0.35, shy: 0.6, sway: 0, fuzz: 0.1 });
     const cup = s.range('cup', 0.15, 0.6, i);
-    w.turn(at, n, [[r * 0.3, -r * 0.2], [r * 0.8, r * 0.12], [r * 1.04, r * (0.24 + cup * 0.3)], [r * 0.95, r * (0.3 + cup * 0.3)], [r * 0.8, r * 0.22], [r * 0.4, r * 0.15], [0.0005, r * 0.17]], {
+    w.turn(at, n, [[r * 0.16, -stalk], [r * 0.74, r * 0.1], [r * 1.04, r * (0.24 + cup * 0.3)], [r * 0.95, r * (0.3 + cup * 0.3)], [r * 0.8, r * 0.22], [r * 0.4, r * 0.15], [0.0005, r * 0.17]], {
       rows: 17, radial: 30, lump: (u, v) => 0.09 * Math.sin(u * TAU * 2 + i) * v * (1 - v) * 4 + 0.035 * Math.sin(u * TAU * 3 + i * 3) + 0.02 * Math.sin(u * TAU * 5 + i * 1.7),
+      // Against a neighbour it grows flat: the nearer the wall, the less it gets on.
+      mould: (p) => { for (const l of walls) { const x = lean.copy(p).sub(at).dot(l.n), from = 0.7 * l.far, room = 0.27 * l.far; if (x > from) p.addScaledVector(l.n, from + room * (1 - Math.exp((from - x) / room)) - x); } },
       dye: (ink, _u, v) => { const k = ease(0.62, 0.72, v); ink.colour.lerp(fruit, k); ink.gloss = lerp(0.2, 0.62, k); ink.layer = v > 0.67 ? 'velvet' : 'thallus'; ink.grain = lerp(0.6, 0.35, k); },
     });
   };
@@ -147,6 +152,7 @@ export const lichen: Builder = (s) => {
       else { w.set({ colour: s.pick('rock', [oklch(0.5, 0.012, 250), oklch(0.44, 0.04, 45), oklch(0.62, 0.02, 80)]), layer: 'stone', repeat: 0.6, grain: 1, gloss: 0.15 }); stone(w, V(0, 0, 0), dome, rockSalt, 56); }
       w.framed = true;
       const leafy = habit === 'leafy' ? 3 : habit === 'discs' ? 2 : habit === 'garden' ? 2 : habit === 'goblets' ? 1 : 0;
+      const cups: { at: Vector3; wide: number; first: number; last: number }[] = [];
       for (let k = 0; k < leafy; k++) {
         if (habit === 'leafy') w.tally++;
         // A rosette: rings of lobes, the outer ones first, each ring lying over the last.
@@ -160,18 +166,65 @@ export const lichen: Builder = (s) => {
           }
         }
         const leaves: Body = [mat, w.count], nd = habit === 'discs' ? 15 : habit === 'leafy' ? s.int('nd', 0, 7, k) : 3;
-        const cups: { x: number; y: number; wide: number }[] = [];
         for (let i = 0; i < nd; i++) {
           if (w.due()) yield;
           if (habit === 'discs') w.tally++;
           const a = i * 2.4 + k, r = R * 0.62 * Math.sqrt((i + 0.5) / nd), x = Math.cos(a) * r, y = Math.sin(a) * r;
-          // Where they crowd, the later one stays small: no rim comes up through its neighbour's floor.
-          let wide = R * s.range('dr', 0.075, 0.2, i + k * 20) * (habit === 'discs' ? 1.15 : 1);
-          for (const c of cups) wide = Math.min(wide, Math.max(R * 0.06, Math.hypot(x - c.x, y - c.y) * 1.02 - c.wide));
-          cups.push({ x, y, wide });
-          const on = bed.to(x, y, 0.036 + 0.02 * s.u('dh', i + k * 20) + 0.2 * wide);
-          disc(w, on.p, on.n.addScaledVector(bed.d, 0.35 * s.s('dx', i)).addScaledVector(bed.over, 0.35 * s.s('dy', i)).normalize(), wide, i);
-          born(w, leaves, { wide: 1.15, reach: wide * 0.45, blush: 1.5 });
+          const full = R * s.range('dr', 0.075, 0.2, i + k * 20) * (habit === 'discs' ? 1.15 : 1), least = R * 0.045, d = w.data;
+          const on = bed.to(x, y, 0), up = on.n.clone().addScaledVector(bed.d, 0.35 * s.s('dx', i)).addScaledVector(bed.over, 0.35 * s.s('dy', i)).normalize(), foot = new Vector3(), head = new Vector3();
+          // In the other pose it is the same shield on the same lobe.
+          const known = pose > 0 ? stood[i + k * 20] : undefined;
+          let wide = known?.wide ?? full, clear = 0, seat = known?.seat ?? -1, walls: { n: Vector3; far: number }[] = [];
+          for (let turn = 0; turn < 7; turn++) {
+            // It rises from the lobe that is on top there, from its middle and not from its margin: at a height of its own it hung over the
+            // gaps. Where others stand already it looks for its place farther off.
+            if (!known) {
+              seat = -1; wide = full;
+              for (let top = 0, reach = 0.012; !top && reach < 0.5; reach *= 1.5) for (let q = 0; q < w.nets.length; q += 3) {
+                const [start, columns, rows] = [w.nets[q], w.nets[q + 1], w.nets[q + 2]];
+                if (start < leaves[0] || start >= leaves[1]) continue;
+                for (let j = Math.ceil(rows * 0.2); j <= rows * 0.8; j++) for (let c = Math.ceil(columns * 0.3); c <= columns * 0.7; c++) {
+                  const o = (start + j * (columns + 1) + c) * STRIDE, dx = d[o] - on.p.x, dy = d[o + 1] - on.p.y, dz = d[o + 2] - on.p.z, h = dx * on.n.x + dy * on.n.y + dz * on.n.z;
+                  if (h > top && h < 0.12 && dx * dx + dy * dy + dz * dz - h * h < reach * reach && cups.every((g) => (d[o] - g.at.x) ** 2 + (d[o + 1] - g.at.y) ** 2 + (d[o + 2] - g.at.z) ** 2 > (g.wide * (1.1 + 0.15 * turn) + R * 0.06) ** 2)) { top = h; seat = o; }
+                }
+              }
+            }
+            if (seat < 0) foot.copy(on.p); else foot.fromArray(d, seat);
+            // Two shields may push each other out of round, but never cross: what is left of the way to the neighbour's own skin is a wall,
+            // and one that finds less than half its width there is a smaller one.
+            for (let again = 0; again < 4; again++) {
+              // Nor does a lobe come up through its floor: it stands clear of those under it.
+              clear = 0.2 * wide - 0.004;
+              for (let v = leaves[0]; v < leaves[1]; v++) {
+                const o = v * STRIDE, dx = d[o] - foot.x, dy = d[o + 1] - foot.y, dz = d[o + 2] - foot.z, h = dx * up.x + dy * up.y + dz * up.z, out = dx * dx + dy * dy + dz * dz - h * h;
+                if (h > 0 && out < (0.95 * wide) ** 2) clear = Math.max(clear, h - (0.06 + 0.1 * out / (wide * wide)) * wide);
+              }
+              clear = Math.min(clear, 0.7 * wide);
+              head.copy(foot).addScaledVector(up, clear);
+              walls = [];
+              let room = Infinity;
+              for (const g of cups) {
+                if (g.at.distanceTo(head) > (g.wide + wide) * 1.6) continue;
+                const n = g.at.clone().sub(head).normalize();
+                let far = Infinity;
+                for (let v = g.first; v < g.last; v++) far = Math.min(far, (d[v * STRIDE] - head.x) * n.x + (d[v * STRIDE + 1] - head.y) * n.y + (d[v * STRIDE + 2] - head.z) * n.z);
+                if (far < wide * 1.7) { walls.push({ n, far: Math.max(far, 0.002) }); room = Math.min(room, far); }
+              }
+              if (known || room > 0.55 * wide) break;
+              wide = Math.max(least * 0.5, room / 0.6);
+            }
+            if (known || wide >= least) break;
+          }
+          stood[i + k * 20] ??= { seat, wide };
+          // The ends that would still come through its floor lie down under it.
+          for (let v = leaves[0]; v < leaves[1]; v++) {
+            const o = v * STRIDE, dx = d[o] - head.x, dy = d[o + 1] - head.y, dz = d[o + 2] - head.z, h = dx * up.x + dy * up.y + dz * up.z, out = Math.sqrt(Math.max(0, dx * dx + dy * dy + dz * dz - h * h)) / wide, over = h - (0.05 + 0.1 * out * out) * wide;
+            if (over > 0 && over < wide * 2 && out < 1.35) for (let e = 0; e < 3; e++) d[o + e] = d[o + 3 + e] -= up.getComponent(e) * over * ease(1.35, 1.08, out);
+          }
+          const first = w.count;
+          disc(w, head, up, wide, i, clear + 0.004, walls);
+          cups.push({ at: head.clone().addScaledVector(up, 0.25 * wide), wide, first, last: w.count });
+          born(w, leaves, { wide: 0.4, reach: wide * 0.24, blush: 1.8 });
         }
       }
       crust = [0, w.count];

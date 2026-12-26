@@ -1719,3 +1719,4 @@ becomes a crest or a rubble bed, a wall a wall, a roof an overhang.
 - 2026-12-26: a crawler's legs, feelers and jaws begin well inside the body, its papillae and wool on the hide as woven. From the skin on, a leg is shaped and bends as it did.
 - 2026-12-26: the clear heads of an urchin crystal swell out of their needles, as a crystal with two ends does.
 - 2026-12-26: the bell of a ghost flower opens out of the end of its stalk, and the buds beside it close round a heart.
+- 2026-12-26: a lichen's shields rise from the lobe under them, one place for both poses. Two of them push each other flat and never pass through one another; one without room looks for it farther off, or stays small. None is left out, since the field note counts them. A lobe has more than one knob across its front: with a single one it came to a point like a kite.
