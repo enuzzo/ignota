@@ -105,9 +105,9 @@ export const slug: Builder = (s) => {
     const form = s.pick('finger', ['spikes', 'clubs', 'long'] as const), fingers = { spikes: 120, clubs: 62, long: 34 }[form], fat = { spikes: 0.055, clubs: 0.12, long: 0.085 }[form], reach = { spikes: 0.75, clubs: 0.8, long: 1.5 }[form];
     if (kind === 'fingers') for (let i = 0; i < fingers; i++) {
       if (w.due()) yield;
-      const side = i % 2 ? 1 : -1, t = 0.2 + 0.68 * (i / fingers), a = side * s.range('fa', 0.35, 1.15, i), l = R * s.range('fl', 0.7, 1.7, i) * reach * Math.sin(Math.PI * clamp01(0.12 + 0.85 * (i / fingers))); back(t, a, k, p, -R * 0.03); back(t, a, k, q, R); q.sub(p).normalize().add(V(-0.45, 0.35 * pose, 0)).normalize();
+      const side = i % 2 ? 1 : -1, t = 0.2 + 0.68 * (i / fingers), a = side * s.range('fa', 0.35, 1.15, i), l = R * s.range('fl', 0.7, 1.7, i) * reach * Math.sin(Math.PI * clamp01(0.12 + 0.85 * (i / fingers))); back(t, a, k, p, -R * 0.2); back(t, a, k, q, R); q.sub(p).normalize().add(V(-0.45, 0.35 * pose, 0)).normalize();
       w.set({ bone: t * B, colour: vein, layer: 'wax', repeat: 0.1, grain: 0.35, gloss: 0.9, thick: 0.012, sway: 0.006, phase: i * 0.4, breath: 0.8, glow: 0.05 });
-      w.tube([p, p.clone().addScaledVector(q, l * 0.5), p.clone().addScaledVector(q, l * (1 - 0.3 * pose)).add(V(-l * 0.25, l * 0.15, 0))], (v) => R * fat * (form === 'clubs' ? 0.5 + 0.9 * ease(0.3, 0.8, v) : form === 'spikes' ? 1.2 - 0.95 * v : 0.8 + 0.5 * Math.sin(Math.PI * v)) * Math.sqrt(clamp01((1.0005 - v) * 6)), { rows: 12, radial: 8, dye: (ink, _u, v) => { ink.colour.copy(mantle).lerp(vein, ease(0, 0.5, v)).lerp(mark, ease(0.7, 0.85, v)); } });
+      w.tube([p, p.clone().addScaledVector(q, l * 0.5 + R * 0.1), p.clone().addScaledVector(q, l * (1 - 0.3 * pose) + R * 0.1).add(V(-l * 0.25, l * 0.15, 0))], (v) => R * fat * (form === 'clubs' ? 0.5 + 0.9 * ease(0.3, 0.8, v) : form === 'spikes' ? 1.2 - 0.95 * v : 0.8 + 0.5 * Math.sin(Math.PI * v)) * Math.sqrt(clamp01((1.0005 - v) * 6)), { rows: 12, radial: 8, dye: (ink, _u, v) => { ink.colour.copy(mantle).lerp(vein, ease(0, 0.5, v)).lerp(mark, ease(0.7, 0.85, v)); } });
       born(w, hide, { wide: 2, reach: R * fat * 2.2, blush: 1.6 });
     }
     w.set({ sway: 0, phase: 0, glow: 0, breath: 0.4 });

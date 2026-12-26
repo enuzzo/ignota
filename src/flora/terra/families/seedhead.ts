@@ -40,12 +40,12 @@ export const seedhead: Builder = (s) => {
   else { add(0, 0, 0, tall * 1.05, 0.3, state); add(1, -0.44, -0.08, tall * 0.72, 0.25, 1); add(2, 0.42, 0.04, tall * 0.6, 0.22, 0.25); }
 
   /** One seed with its flight gear; `d` is outward. `open` 0 folded, 1 spread. Gives the place where a drop would hold. */
-  const seed = (w: Weave, foot: Vector3, d: Vector3, R: number, open: number, id: number): Vector3 => {
+  const seed = (w: Weave, foot: Vector3, d: Vector3, R: number, open: number, id: number, host?: { phase: number; sway: number }): Vector3 => {
     const x = V(d.y, d.z, d.x).cross(d).normalize(), y = new Vector3().crossVectors(d, x);
     const at = (r: number, a: number, h: number) => foot.clone().addScaledVector(d, h * R).addScaledVector(x, Math.cos(a) * r * R).addScaledVector(y, Math.sin(a) * r * R);
     w.set({ colour: seedTone.clone().multiplyScalar(s.range('sc', 0.75, 1.25, id)), layer: 'paper', repeat: 0.06, grain: 0.8, gloss: 0.3, fuzz: 0, thick: 0.01, glow: 0 });
-    // Its foot stands in the pit it grew in, and stays there when the head shuts.
-    w.tube([at(0, 0, -0.05), at(0, 0, 0.1), at(0, 0, 0.27)], (t) => R * 0.026 * Math.sin(Math.PI * clamp01(0.07 + 0.88 * t)), { rows: 6, radial: 6, lump: (u) => 0.16 * Math.cos(u * TAU * 3), dye: (ink, _u, v) => { ink.colour.lerp(silk, 0.8 * ease(0.6, 1, v)); } });
+    // Its foot stands in the pit it grew in, and stays there when the head shuts or sways: it keeps the beat of the head, its top has its own.
+    w.tube([at(0, 0, -0.05), at(0, 0, 0.1), at(0, 0, 0.27)], (t) => R * 0.026 * Math.sin(Math.PI * clamp01(0.07 + 0.88 * t)), { rows: 6, radial: 6, lump: (u) => 0.16 * Math.cos(u * TAU * 3), dye: (ink, _u, v) => { ink.colour.lerp(silk, 0.8 * ease(0.6, 1, v)); if (host) { const k = ease(0.2, 1, v); ink.phase = lerp(host.phase, ink.phase, k); ink.sway = lerp(host.sway, ink.sway, k); } } });
     w.set({ colour: silk, layer: 'wax', grain: 0, gloss: 0.55, fuzz: 0.2, thick: 0.0015 });
     if (kind === 'plume') {
       // A long tail, curled and feathered.
@@ -70,7 +70,9 @@ export const seedhead: Builder = (s) => {
       const dir = tip.clone().sub(hub), len = dir.length();
       w.hair(hub, dir, len, R * 0.0052, d.clone().multiplyScalar(-0.09 * R * open), 3);
       if (kind === 'feather' || kind === 'web') for (let k = 0; k < (kind === 'web' ? 4 : 5); k++) {
-        const t = 0.35 + 0.15 * k, p = hub.clone().addScaledVector(dir, t).addScaledVector(d, -0.09 * R * open * t * t);
+        const t = 0.35 + 0.15 * k, j = Math.min(2, Math.floor(t * 3)), sag = lerp(j * j, (j + 1) ** 2, t * 3 - j) / 9;
+        // On the ray as it is woven, in three straight stretches: on the curve they stand for it hung beside it.
+        const p = hub.clone().addScaledVector(dir, t).addScaledVector(d, -0.09 * R * open * sag);
         const across = x.clone().multiplyScalar(-Math.sin(a)).addScaledVector(y, Math.cos(a));
         for (const e of kind === 'web' ? [1] : [-1, 1]) w.hair(p, across.clone().multiplyScalar(e).addScaledVector(dir, kind === 'web' ? 0 : 0.9 / len * 0.6), kind === 'web' ? span * R * t * TAU / rays : R * 0.08, R * 0.003, undefined, 1);
       }
@@ -113,14 +115,14 @@ export const seedhead: Builder = (s) => {
     const n = Math.round(lerp(9, 20, P.count)), purse = s.pick('purse', ['moon', 'lance', 'heart'] as const);
     for (let k = 0; k < n; k++) {
       if (w.due()) yield;
-      const id = h.i * 40 + k, t = 0.34 + 0.66 * (k + 0.5) / n, last = k === n - 1, p = along(pts, last ? 1 : t, new Vector3()), a = k * 2.4 + h.blown, out = V(Math.cos(a), last ? 1.6 : 0.55, Math.sin(a) * 0.8).normalize(), R = h.R * s.range('coin', 0.24, 0.42, id) * (purse === 'lance' ? 0.6 : 1), j = p.clone().addScaledVector(out, h.R * 0.32), long = s.range('coinL', 1.05, 1.4, id) * (purse === 'lance' ? 1.95 : purse === 'heart' ? 0.92 : 1);
+      const id = h.i * 40 + k, t = 0.34 + 0.66 * (k + 0.5) / n, last = k === n - 1, p = along(pts, last ? 0.98 : t, new Vector3()), a = k * 2.4 + h.blown, out = V(Math.cos(a), last ? 1.6 : 0.55, Math.sin(a) * 0.8).normalize(), R = h.R * s.range('coin', 0.24, 0.42, id) * (purse === 'lance' ? 0.6 : 1), j = p.clone().addScaledVector(out, h.R * 0.32), long = s.range('coinL', 1.05, 1.4, id) * (purse === 'lance' ? 1.95 : purse === 'heart' ? 0.92 : 1);
       const down = V(out.x * 0.5, 0.8 - 1.2 * s.u('hang', id), 0.2).normalize(), face = V(0.5 * s.s('cf', id), 0.2 * s.s('cg', id), 1).normalize().applyAxisAngle(UP, 0.35 * pose);
       face.addScaledVector(down, -face.dot(down)).normalize();
       const thin = h.R * 0.012;
       w.set({ colour: stem.clone().lerp(bract, 0.5), layer: 'wax', repeat: 0.1, grain: 0.4, gloss: 0.3, fuzz: 0.1, thick: 0.01, glow: 0, sway: 0.03 * t, worn: 0, phase: id });
       const neck = R * s.range('neck', 0.16, 0.3, id), foot = j.clone().addScaledVector(down, R * 0.2);
       // It runs on into the neck of the pane, and thins out there.
-      w.tube([p, p.clone().lerp(j, 0.6).addScaledVector(UP, h.R * 0.03 * s.s('sag', id)), j, foot, foot.clone().addScaledVector(down, neck * 0.8)], (q) => thin * (1.3 - 0.4 * q) * (1 - 0.7 * ease(0.75, 1, q)), { rows: 12, radial: 5 });
+      w.tube([p, p.clone().lerp(j, 0.6).addScaledVector(UP, h.R * 0.03 * s.s('sag', id)), j, foot, foot.clone().addScaledVector(down, neck * 0.8)], (q) => thin * (1.3 - 0.4 * q) * (last ? lerp(0.4, 1, ease(0, 0.25, q)) : 1) * (1 - 0.7 * ease(0.75, 1, q)), { rows: 12, radial: 5 });
       const twig: Body = woven(w);
       // The last one is the stalk itself, going on.
       born(w, stalk, last ? { ring: true, reach: h.R * 0.14 } : { wide: 1.6, reach: h.R * 0.05 });
@@ -255,9 +257,9 @@ export const seedhead: Builder = (s) => {
       if (gone) continue;
       kept++;
       const foot = dome(e, a, r0 * 0.96), d = foot.clone().sub(at.clone().addScaledVector(axis, -r0 * 0.25)).normalize().addScaledVector(X, 0.07 * s.s('jx', i)).addScaledVector(Z, 0.07 * s.s('jz', i)).normalize();
-      w.set({ ...base, phase: h.i * 2.1 + i * 0.7, sway: 0.03 });
+      w.set({ ...base, phase: base.phase + (i * 0.7 + Math.PI) % TAU - Math.PI, sway: 0.03 });
       const spread = clamp01(s.range('spread', 0.8, 1, i) - 0.3 * pose);
-      const perch = seed(w, foot.addScaledVector(d, pose * R * 0.03), d.addScaledVector(axis, -0.07 * pose).normalize(), R, spread, i);
+      const perch = seed(w, foot.addScaledVector(d, pose * R * 0.03), d.addScaledVector(axis, -0.07 * pose).normalize(), R, spread, i, base);
       if (i % 11 === 0 && s.chance('dew', 0.5, i)) dew(w, perch, d, R * 0.022);
     }
     void kept;

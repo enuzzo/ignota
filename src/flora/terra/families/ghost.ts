@@ -128,7 +128,9 @@ export const ghost: Builder = (s) => {
         trumpet(w, [heel, f, f.clone().addScaledVector(out, R * 0.4 * m), f.clone().addScaledVector(out, R * 0.62 * m).addScaledVector(up, -R * 0.12 * m)], (v) => R * c * (0.09 + 0.04 * Math.sin(Math.PI * clamp01(v * 1.4 - 0.4)) + 0.075 * v * v), { rows: 10, columns: 12, deep: 0.22, salt: k, dye: (ink, _u, v, inside) => { ink.colour.lerp(blush, 0.6 * v); if (inside) ink.colour.multiplyScalar(0.7); } });
         const throat = spot(w, 0.5, 0.99);
         born(w, axis, { wide: 1.3, reach: l * 0.16, blush: 1.4 });
-        w.set({ ...throat.moves }); w.hair(throat.at.addScaledVector(out, -0.008), out, R * 0.55 + 0.008, 0.0035, up.clone().multiplyScalar(-R * 0.12));
+        w.set({ ...throat.moves }); 
+        // The style rises from the heart of the flower and goes out through the whole tube: begun in its throat it stood by itself.
+        w.tube([heel, f, f.clone().addScaledVector(out, R * 0.4 * m), f.clone().addScaledVector(out, R * (0.2 * m + 0.55)).addScaledVector(up, -R * 0.12)], (v) => 0.0035 * (1 - 0.8 * v), { rows: 6, radial: 4 });
       }
     }
   }
@@ -153,13 +155,13 @@ export const ghost: Builder = (s) => {
       born(w, stem, { wide: 1.5, reach: l * 0.2 });
       // The lobes go on from the lip in its own colour: a foot of theirs would be too small to see and there are a thousand of them.
       const mouth = wax.clone().lerp(blush, 0.7);
-      const lip = bud || q.old ? [] : Array.from({ length: 24 }, (_, a) => spot(w, a / 24, 0.68).at);
+      const lip = bud || q.old ? [] : Array.from({ length: 24 }, (_, a) => ({ edge: spot(w, a / 24, 0.7).at, wall: spot(w, a / 24, 0.6).at.lerp(spot(w, a / 24, 0.8).at, 0.5) }));
       if (!bud && !q.old) for (let e = 0; e < 5; e++) {
         const m = e / 5 * TAU, x = V(o.z, 0, -o.x).normalize(), y = new Vector3().crossVectors(o, x), r = x.multiplyScalar(Math.cos(m)).addScaledVector(y, Math.sin(m));
         w.set({ colour: e === 0 ? heart : blush });
-        // From inside the wall of the tube just under its lip, wherever the lip waves to; narrow there, for the wall is round.
-        const hold = lip.reduce((a, b) => (b.clone().sub(tip).normalize().dot(r) > a.clone().sub(tip).normalize().dot(r) ? b : a)).clone().addScaledVector(r, -l * 0.025);
-        blade(w, [hold, tip.clone().addScaledVector(r, l * 0.32).addScaledVector(o, l * 0.12), tip.clone().addScaledVector(r, l * (0.3 + 0.22 * gape * (1 - pose))).addScaledVector(o, l * 0.24)], o, (v) => l * 0.12 * s.range('lobeW', 0.85, 1.2, e + id * 5) * lerp(0.6, 1, ease(0, 0.4, v)) * Math.sqrt(clamp01((1 - v) * 1.8)), { columns: 4, rows: 6, cup: () => 0.3, dye: (ink, _u, v) => { ink.colour.lerp(mouth, 0.92 * ease(0.5, 0, v)); } });
+        // From between the two walls of the tube and out of its very edge, wherever that waves to; narrow there, for the wall is round.
+        const { edge: hem, wall: hold } = lip.reduce((a, b) => (b.edge.clone().sub(tip).normalize().dot(r) > a.edge.clone().sub(tip).normalize().dot(r) ? b : a));
+        blade(w, [hold.clone(), hem.clone().addScaledVector(r, l * 0.005), tip.clone().addScaledVector(r, l * 0.32).addScaledVector(o, l * 0.12), tip.clone().addScaledVector(r, l * (0.3 + 0.22 * gape * (1 - pose))).addScaledVector(o, l * 0.24)], r.clone().negate(), (v) => l * 0.12 * s.range('lobeW', 0.85, 1.2, e + id * 5) * lerp(0.16, 1, ease(0, 0.4, v)) * Math.sqrt(clamp01((1 - v) * 1.8)), { columns: 4, rows: 6, cup: () => 0.3, dye: (ink, _u, v) => { ink.colour.lerp(mouth, 0.92 * ease(0.5, 0, v)); } });
       }
       w.set({ colour: q.old ? age : blush }); scale(w, p, o, UP.clone().multiplyScalar(-1), l * 0.6, l * 0.12, 0.2); born(w, stem, { wide: 1.3, reach: l * 0.12, blush: 1.8 });
     }
@@ -222,9 +224,9 @@ export const ghost: Builder = (s) => {
       ink.colour.lerp(heart, 0.7 * ease(0.8, 0.88, v)); ink.gloss = 0.5 + 0.2 * room; ink.glow = 0.05 * (1 - room); } });
     const cup = woven(w), floor = w.nets.length - 3;
     for (let k = 0; k < 34; k++) {
-      const a = k * 2.4, g = spot(w, ((a / TAU) % 1 + 1) % 1, 1 - 0.1 * Math.sqrt((k + 0.5) / 34), floor), lean = V(Math.cos(a), 0, Math.sin(a)).multiplyScalar(r * 0.05 * Math.sqrt(k / 34)), l = r * s.range('sh', 0.3, 0.48, k) * 0.75;
+      const a = k * 2.4, g = spot(w, ((a / TAU) % 1 + 1) % 1, 1 - 0.1 * Math.sqrt((k + 0.5) / 34), floor, UP), lean = V(Math.cos(a), 0, Math.sin(a)).multiplyScalar(r * 0.05 * Math.sqrt(k / 34)), l = r * s.range('sh', 0.3, 0.48, k) * 0.75;
       w.set({ colour: heart, layer: 'wax', gloss: 0.6, thick: 0.012, ...g.moves });
-      w.tube([g.at.clone().addScaledVector(UP, -0.004), g.at.clone().addScaledVector(UP, l * 0.5).addScaledVector(lean, 0.5), g.at.clone().addScaledVector(UP, l).add(lean).add(V(0.02 * s.s('sp', k), 0, 0))], (t) => 0.0125 * (1.1 - 0.75 * t) * Math.sqrt(clamp01((1.02 - t) * 6)), { rows: 6, radial: 6 });
+      w.tube([g.at.clone().addScaledVector(g.n, -0.022), g.at.clone().addScaledVector(UP, l * 0.5).addScaledVector(lean, 0.5), g.at.clone().addScaledVector(UP, l).add(lean).add(V(0.02 * s.s('sp', k), 0, 0))], (t) => 0.0125 * (1.1 - 0.75 * t) * Math.sqrt(clamp01((1.02 - t) * 6)), { rows: 6, radial: 6 });
     }
     // The lobes: flesh as thick as a finger, blunt at the margin, blistered above, one edge over the next lobe and one under the last.
     for (let k = 0; k < n; k++) {
