@@ -2,6 +2,7 @@ import { Vector3 } from 'three/webgpu';
 import type { Genome } from '../../genome/genome';
 import { unitAt } from '../../genome/hash';
 import { JET } from '../../motion/organ';
+import { sweep } from '../anatomy';
 import { Body, type Paint, type Part, type SurfaceSample } from '../parts';
 import type { TissueSpec } from '../tissue';
 import { BARE, bare, born, bump, clamp01, curve, drawn, dyed, ease, lerp, limb, nearest, ODD, planted, spot, thicket, tilted, trails, turned, type Dye, type Stem } from './kit';
@@ -141,21 +142,31 @@ function war({ P, U, parts }: Make): Made {
 
 function sailor({ P, U, parts }: Make): Made {
   // Velella: an oval raft of nested air rings with a stiff sail set across it on the slant.
-  const L = 1 + 0.3 * P.size, W = L * (0.55 + 0.2 * P.flare), hand = U(1) < 0.5 ? 1 : -1, high = L * (0.7 + 0.5 * P.tall), rings = 9 + Math.floor(7 * P.ribs), fringe: Stem[] = [], under: Stem[] = [], mouth: Stem[] = [], ax = V(Math.cos(0.5 * hand), 0, Math.sin(0.5 * hand)), e = (a: number) => (L * W) / Math.hypot(W * Math.cos(a), L * Math.sin(a));
+  const L = 1 + 0.3 * P.size, W = L * (0.55 + 0.2 * P.flare), hem1 = TAU * U(30), hand = U(1) < 0.5 ? 1 : -1, high = L * (0.7 + 0.5 * P.tall), rings = 9 + Math.floor(7 * P.ribs), fringe: Stem[] = [], under: Stem[] = [], mouth: Stem[] = [], ax = V(Math.cos(0.5 * hand), 0, Math.sin(0.5 * hand)), e = (a: number) => (L * W) / Math.hypot(W * Math.cos(a), L * Math.sin(a));
   parts.push(turned({
     base: V(0, 0, 0), axis: V(0, 1, 0), dorsal: V(1, 0, 0), rows: 110, sides: 96, thick: 0.1,
-    ring: (u, a, q) => { const top = u > 0.5, t = top ? 2 - 2 * u : 2 * u, k = Math.sin((t * Math.PI) / 2); q[0] = e(a) * k * (1 + 0.012 * Math.sin(14 * a) * k); q[1] = (top ? 0.13 : -0.07) * L * Math.sqrt(1 - k * k * 0.98) + (top ? 0.012 * Math.cos(k * rings * TAU) * ease(0.95, 0.8, k) : 0) + 0.05 * L * k * k * Math.cos(2 * a); },
+    ring: (u, a, q) => { const top = u > 0.5, t = top ? 2 - 2 * u : 2 * u, k = Math.sin((t * Math.PI) / 2); // The hem is soft skin: it hangs over the edge of the raft and ripples, no two waves alike.
+      const hem = ease(0.84, 1, k), wave = Math.sin(7 * a + hem1) + 0.7 * Math.sin(11 * a + 2 * Math.sin(2 * a + hem1));
+      q[0] = e(a) * k * (1 + 0.02 * hem * wave + 0.025 * k * Math.cos(3 * a + hem1)); q[1] = (top ? 0.13 : -0.07) * L * Math.sqrt(Math.max(0, 1 - k * k)) + (top ? 0.009 * Math.cos(k * rings * TAU) * ease(0.93, 0.78, k) : 0) + 0.05 * L * k * k * Math.cos(2 * a) - L * hem * (0.05 + 0.014 * wave); },
     paint: (u, a, _s, p) => { const t = u > 0.5 ? 2 - 2 * u : 2 * u, k = Math.sin((t * Math.PI) / 2), ridge = 0.5 + 0.5 * Math.cos(k * rings * TAU); if (u > 0.5) { const inside = ease(0.86, 0.78, k); p.pale = 0.75 * inside * ridge; p.shell = 0.5 * inside; p.mark = 0.75 * (1 - inside) * ease(0.99, 0.9, k) + 0.3 * inside * (1 - ridge); p.tip = 0.6 * ease(0.95, 1, k) + 0.25 * inside * ease(0.9, 1, Math.cos(24 * a + k * 5)); } else p.mark = 0.6; },
   }));
+  const peak = 0.44 * (U(31) - 0.5), steep = 1.25 + 0.7 * U(32), full = 0.62 + 0.4 * U(33), bend = (0.07 + 0.08 * U(34)) * (U(35) < 0.5 ? 1 : -1), hem2 = TAU * U(36);
+  // The outline of the sail: a peak of its own, a slope on each side, a soft margin that is never quite even.
+  const cloth = (u: number) => { const x = 2 * u - 1, v = Math.min(Math.abs(x < peak ? (x - peak) / (1 + peak) : (x - peak) / (1 - peak)), 1); return Math.max(0, 1 - v ** steep) ** full * (1 + (0.035 * Math.sin(u * 19 + hem2) + 0.025 * Math.sin(u * 31 + 2 * hem2)) * (1 - v)); };
   // The sail grows out of the raft all along its foot: the line of the foot lies in the dome, not across it.
   const keel = Array.from({ length: 13 }, (_, i) => { const x = (i / 6 - 1) * 0.8, q = ax.clone().multiplyScalar(L * x).addScaledVector(V(-ax.z, 0, ax.x), 0.12 * L * hand * (1 - (x / 0.8) ** 2)), a = Math.atan2(q.z, q.x), k = Math.min(Math.hypot(q.x, q.z) / e(a), 1); return q.setY(0.13 * L * Math.sqrt(1 - k * k * 0.98) + 0.05 * L * k * k * Math.cos(2 * a) - 0.012 - 0.008 * L); });
-  parts.push(drawn(limb({
-    points: curve(keel), dorsal: V(0, 1, 0), rows: 90, sides: 40, spread: 'even', close: 'none', balls: 4,
-    r: () => 0.02 * L, form: (u, a) => { const c = Math.cos(a), up = Math.max(c, 0) ** 0.8, x = 2 * u - 1; return 1 + up * (high / (0.02 * L)) * Math.max(0, 1 - Math.abs(x) ** 1.5) * (1 + 0.05 * Math.sin(u * 30)) * (Math.abs(Math.sin(a)) < 0.6 ? 1 : 0.2); },
-    paint: (u, _a, s, p) => { const y = clamp01((s.py - 0.13 * L) / high), x = 2 * u - 1, edge = Math.max(0, 1 - Math.abs(x) ** 1.5); p.thin = 0.95; p.pale = 0.6 * ease(0.86, 0.97, Math.cos(38 * x * (1.2 - y))) + 0.3 * ease(0.8, 1, Math.cos(y * 60)); p.mark = 0.75 * ease(0.1, 0.02, edge - y) * ease(0.02, 0.1, y); p.tip = 0.4 * p.mark; p.fz = 0.03 * y * y; },
+  parts.push(drawn(sweep({
+    points: curve(keel), dorsal: V(0, 1, 0), rows: 90, sides: 40, balls: 4, radius: () => 0.02 * L,
+    // A thin sheet that thickens into its foot, bellied by the wind one way ahead and the other way behind.
+    section: (u, a, w) => {
+      const c = Math.cos(a), s = Math.sin(a), y = Math.max(c, 0), h = high * cloth(u);
+      w[0] = c > 0 ? h * y : 0.02 * L * c;
+      w[1] = L * (0.013 * Math.tanh(2.6 * s) + 0.03 * s * (1 - y) ** 3) * Math.min(1, 0.25 + 6 * cloth(u)) + (h / high) * L * y * y * (bend * Math.sin(5 * u - 1 + hem2 * 0.2) + 0.02 * Math.sin(u * 17 + hem2) * y);
+    },
+    paint: (u, _a, s, p) => { const y = clamp01((s.py - 0.13 * L) / high), edge = cloth(u); p.thin = 0.95; p.pale = 0.5 * ease(0.8, 0.98, Math.cos(34 * (u - 0.5 - 0.25 * peak) * (1.25 - y) * 2 + 0.6 * Math.sin(y * 9 + hem2))) + 0.25 * ease(0.75, 1, Math.cos(y * 48 + 2 * Math.sin(u * 7))); p.mark = 0.75 * ease(0.12, 0.02, edge - y) * ease(0.02, 0.1, y); p.tip = 0.4 * p.mark; p.fz = 0.03 * y * y; },
   }), V(0, 0, 0)));
   parts[0].sd = () => 1e3;
-  for (let i = 0; i < 120; i++) { const a = (i / 120) * TAU, o = out(a).multiplyScalar(e(a) * 0.95), d = out(a), l = L * (0.22 + 0.25 * P.reach) * (0.7 + 0.5 * U(20, i)); fringe.push({ from: o.clone().setY(0.03 * L * Math.cos(2 * a)), via: o.clone().addScaledVector(d, l * 0.45).setY(-l * 0.2), to: o.clone().addScaledVector(d, l * 0.5).setY(-l), r: 0.022 * L }); }
+  for (let i = 0; i < 120; i++) { const a = (i / 120) * TAU, o = out(a).multiplyScalar(e(a) * (0.86 + 0.09 * U(37, i))), d = out(a), l = L * (0.22 + 0.25 * P.reach) * (0.7 + 0.5 * U(20, i)); fringe.push({ from: o.clone().setY(0.04 * L * Math.cos(2 * a) - 0.09 * L), via: o.clone().addScaledVector(d, l * 0.32).setY(-0.09 * L - l * 0.25), to: o.clone().addScaledVector(d, l * (0.35 + 0.3 * U(38, i))).setY(-0.06 * L - l), r: 0.022 * L * (0.8 + 0.4 * U(39, i)) }); }
   // One great stomach in the middle, small ones round it.
   for (let i = 4; i < 150; i++) { const a = i * 2.4, k = 0.85 * Math.sqrt((i + 0.5) / 150), o = out(a).multiplyScalar(i > 4 ? e(a) * k : 0).setY(-0.05 * L), l = L * (0.12 + 0.18 * U(21, i)) * (i > 4 ? 1 : 2.4); (i > 4 ? under : mouth).push({ from: o, to: o.clone().add(V((U(22, i) - 0.5) * l * 0.6, -l, (U(23, i) - 0.5) * l * 0.6)), r: L * (i > 4 ? 0.024 : 0.075) }); }
   const raft = parts[0]; planted(raft, fringe); planted(raft, under); planted(raft, mouth);
