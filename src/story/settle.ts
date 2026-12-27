@@ -34,11 +34,12 @@ export function settle(stops: HTMLElement[]) {
     let at = from;
     aim = to;
     (function step() {
-      // Somebody else moved the page: it is theirs.
-      if (Math.abs(scrollY - at) > 3) { frame = 0; return; }
+      // Off the stretch covered so far: somebody else moved the page, and it is theirs. On that stretch it is an echo: Safari on an
+      // iPhone tells a position a frame or two after it was asked for.
+      if (scrollY < Math.min(from, at) - 3 || scrollY > Math.max(from, at) + 3) { frame = 0; return; }
       const t = Math.min(1, (performance.now() - t0) / GLIDE);
-      scrollTo(0, from + (to - from) * (1 - (1 - t) ** 3));
-      at = scrollY;
+      at = from + (to - from) * (1 - (1 - t) ** 3);
+      scrollTo(0, at);
       frame = t < 1 ? requestAnimationFrame(step) : 0;
     })();
   }

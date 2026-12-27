@@ -2,7 +2,8 @@
 //
 //   node tools/story-scroll.mjs dist [chrome|webkit] [desktop,ipad,ipad-lying,phone]
 //
-// Wheel, trackpad, finger and keys; what a chapter does when the page rests near it; links to a chapter; reduced motion.
+// Wheel, trackpad, finger and keys; what a chapter does when the page rests near it; links to a chapter; a tablet that is
+// turned; reduced motion.
 // The engine is kept out, so that nothing but the scrolling is measured. WebKit needs `npx playwright-core install webkit`.
 import { chromium, webkit } from 'playwright-core';
 import { chromiumPath, FLAGS, serve } from './story-kit.mjs';
@@ -37,6 +38,10 @@ async function act(size, width, height, touch) {
   await jump(swim - height * 0.5); await wheel(height * 0.35);
   for (let i = 0, a = await y(); i < 60; i++) { await page.waitForTimeout(16); const b = await y(); if (b > a + 4) break; }
   const held = await y(); await wheel(-90); const freed = await rest(); say(size, 'lets go while it settles', freed <= held + 30, `${held - swim} to ${freed - swim}`);
+  // Safari's bar shrinks and takes its share of the first small scroll: the page still ends on its chapter.
+  await jump(swim); await page.evaluate((h) => Object.defineProperty(window, 'innerHeight', { configurable: true, get: () => h }), height + 60);
+  await wheel(-14); say(size, 'settles after the bar has shrunk', near(await rest(), swim), `${await y() - swim}`);
+  await page.evaluate((h) => Object.defineProperty(window, 'innerHeight', { configurable: true, get: () => document.documentElement.clientHeight || h }), height);
   // Keys.
   await jump(0);
   for (const [key, least, most] of [['ArrowDown', 20, 190], ['PageDown', height * 0.6, height * 1.05], ['Space', height * 0.6, height * 1.1], ['End', 1e3, 1e6]]) {
@@ -54,6 +59,14 @@ async function act(size, width, height, touch) {
       const from = await top(id), dy = id === 'number' ? 90 : -90; await jump(from); await swipe(sel, dy); const at = await rest();
       say(size, `finger on ${sel}`, near(at, from + dy, 24), `${at - from}`);
     }
+  }
+  // A tablet is turned: the page stays in its chapter, and half way through a tall one.
+  for (const [id, part] of [['swim', 0], ['birth', 0.5]]) {
+    const through = () => page.evaluate((i) => { const b = document.getElementById(i).getBoundingClientRect(); return -b.top / b.height; }, id);
+    await jump(await top(id) + part * await page.evaluate((i) => document.getElementById(i).offsetHeight, id)); const was = await through();
+    await page.setViewportSize({ width: height, height: width }); await page.waitForTimeout(600); const is = await through();
+    await page.setViewportSize({ width, height }); await page.waitForTimeout(600); const again = await through();
+    say(size, `turned at #${id}`, near(is, was, 0.01) && near(again, was, 0.01), [was, is, again].map((v) => v.toFixed(3)).join(' '));
   }
   for (const id of ['shell', 'dials', 'swim', 'school', 'pulse', 'light']) {
     await page.goto('about:blank'); await page.goto(`${site.url}how/#${id}`); await page.waitForTimeout(700);
