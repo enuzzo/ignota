@@ -1796,3 +1796,26 @@ becomes a crest or a rubble bed, a wall a wall, a roof an overhang.
 - 2026-12-26: on a sundew each drop leaves room for those already on the leaf, down to half its size. The size is found with the leaf open and kept as it folds, so a drop does not swell while the leaf moves. Full size on every hair, a dense leaf (8243481) carried bunches of grapes.
 - 2026-12-26: all fifty still pictures of the wall and the strip are taken again: they showed the water, the feet and the forms of 2026-12-24. `tools/wall.mjs` now waits for the specimen it asked for (`show`): since a plant is built in slices the one before it stays on the screen until the new one is ready, and the tool was photographing that one under the wrong name.
 - 2026-12-26: measured old and new, all at 60 fps when paced; milliseconds per frame uncapped, WebGPU / WebGL2. High tier, 1280x800 at ratio 1.5: swimmer 1807816, in alternating seconds of the same minute, 3.9 / 4.8, now 3.9 / 4.9; colony on its rock 1042435 6.0 / 10.6, now 6.0 / 10.8; dense sundew 8243481 11.0 / 15.0, now 11.3 / 13.1. Medium tier, a phone of 390x844 at ratio 3, swimmer 1807816 in alternating seconds on a busy computer, medians: 12.9 / 12.1, now 10.7 / 10.9 (2.0 / 2.9 for the old one when the computer was calm). Neither the surface nor the drops cost anything that can be told from the noise.
+
+### 2026-12-27 | How it is made, on an iPad and like any page
+
+- 2026-12-27: why the story page never loaded on an iPad. It showed nothing until the engine was ready, and the engine's frame waited below the page. WebKit gives a frame
+  outside the window one animation frame every ten seconds, and the engine loads in steps of a frame: under WebKit with `?webgl` it was not ready after 50 s, and in Safari on the iPad
+  simulator (iOS 27.2) the page still had no animal after 40 s. Chrome does not do this, which is why nobody had seen it here. Not tried on a real iPad.
+- 2026-12-27: every chapter is whole before the engine is asked for: words, drawing and a still of the right animal, taken from the engine in the pose it is born in
+  (`tools/story-stills.mjs`). The living one takes over in the chapter on the screen only. If WebGPU, WebGL or the frame fail, nothing is missing. First whole chapter through 9 Mbit/s:
+  3.2 s and 1566 KB before, 0.3 s and 146 KB now; on WebGL2 with a processor four times slower 5.5 to 6.0 s
+  before, 0.4 s now. The living animal comes after 4.1 to 4.7 s, 5.8 to 8.3 s there: later than it used to, since it no longer holds anything back.
+- 2026-12-27: the stills weigh 4.7 MB in the repository. A visitor takes one size of each, and those below only when they come near.
+- 2026-12-27: the page scrolls by itself, and a script of ours only sets it down softly near the top of a chapter (`settle.ts`). `scroll-snap-type: y proximity` was measured first: Chrome
+  pulls back to the chapter one is leaving for any wheel step under a third of the screen, and WebKit does not snap at all under a wheel. `scrollTo` with `behavior: 'smooth'` goes on to
+  its end in Chrome whatever the wheel says. Never with reduced motion.
+- 2026-12-27: what only Safari on a device shows, each found in the simulator. It asks the page inside a frame for its `touch-action` though the frame takes no touches: with `none` in there a
+  finger that began on the animal did not scroll. It tells a scroll position a frame or two after a script asked for it: the glide took its own echo for a hand and stopped. Its bar
+  takes 84 points of the first small scroll. It keeps a page shrunk for good if anything was wider than the window for one instant: the styles came after the script now and then, so
+  they travel inside it (`story.css?inline`).
+- 2026-12-27: over a frame that does not listen to the wheel WebKit does not scroll the page outside. The frame hears it and does nothing with it.
+- 2026-12-27: the letters are asked for without holding the page back (`media="print"` until they are there). They still come from Google.
+- 2026-12-27: a tablet that is turned stays at the point of the chapter where it was.
+- 2026-12-27: how it is made has a door of its own in the top bar, the only outlined one: a coil that grows as the shell of the page does, 1.92 a turn, and the words; on a phone the coil in
+  the bar and the words in the menu; a line in the welcome. The main page grows by about 290 bytes, compressed. Which of three ways in stays is the owner's choice.
