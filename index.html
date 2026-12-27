@@ -44,6 +44,8 @@
     html { background: #04070b; }
     /* The animal alone, over the page that holds this one in a frame (render/cutout.ts). */
     html.cutout, html.cutout body { background: none !important; color-scheme: light !important; }
+    /* The hand belongs to the page outside: iOS asks this one too whether a finger may scroll, though the frame takes no touches. */
+    html.cutout body, html.cutout body * { touch-action: pan-y pinch-zoom !important; }
     html.cutout body > :not(#stage) { display: none !important; }
     /* The loader draws what is coming. The picture then takes the place of the drawing, line for line. */
     #genesis {

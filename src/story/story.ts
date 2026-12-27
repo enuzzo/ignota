@@ -1,4 +1,4 @@
-import './story.css';
+import css from './story.css?inline';
 import { gaitOf } from '../aquarium/gaits';
 import { italian, speak } from '../ui/tongue';
 import { birth } from './birth';
@@ -22,6 +22,11 @@ const query = new URLSearchParams(location.search), home = import.meta.env.BASE_
 const $ = <T extends HTMLElement>(q: string, e: ParentNode = document) => e.querySelector<T>(q)!;
 const small = matchMedia('(max-width: 760px)');
 const read = () => { const n = Number(/^#(\d{1,7})$/.exec(location.hash)?.[1]); return Number.isSafeInteger(n) && location.hash.length > 1 ? n : 0; };
+/**
+ * The styles travel with the script and are there before the first element. In a file of their own they came after it now and then:
+ * Safari measured the page without them, found a picture wider than the window and kept the whole page shrunk (iPad, December 2026).
+ */
+document.head.append(Object.assign(document.createElement('style'), { textContent: css }));
 document.documentElement.lang = italian ? 'it' : 'en';
 document.title = words.title;
 
