@@ -59,6 +59,19 @@
     #genesis p { position: relative; margin: 0; font: 700 26px/1.2 Anybody, system-ui, sans-serif; }
     #genesis button { position: relative; min-height: 44px; padding: 0 26px; font: 14px system-ui, sans-serif; color: inherit; background: none; border: 1px solid #eef0ea66; cursor: pointer; }
     #genesis.failed canvas { opacity: .3; }
+    /* Under the drawing of the tank, which is as wide as the screen. */
+    #genesis .turn { display: none; }
+    @media (pointer: coarse) and (orientation: portrait) and (max-width: 699px) {
+      #genesis:not(.failed) .turn:not([hidden]) {
+        position: absolute; top: calc(50% + 21.2vw + 34px); left: 16px; right: 16px; display: flex; flex-direction: column; align-items: center; gap: 16px;
+        font-size: 19px; text-align: center; text-wrap: balance; animation: ask .6s .35s both;
+      }
+    }
+    #genesis .turn svg { width: 54px; height: 54px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+    #genesis .turn g { transform-origin: 50% 50%; animation: tip 2.8s cubic-bezier(.6,0,.2,1) infinite; }
+    @keyframes ask { from { opacity: 0; } }
+    @keyframes tip { 0%, 22% { transform: none; } 52%, 86% { transform: rotate(-90deg); } 100% { transform: none; } }
+    @media (prefers-reduced-motion: reduce) { #genesis .turn g { animation: none; transform: rotate(-90deg); } }
     #genesis.ready { pointer-events: none; animation: settle 1.2s both; }
     #genesis.ready::before { opacity: 0; transition: opacity .7s .12s ease; }
     @keyframes settle { 45% { opacity: 1; } to { opacity: 0; } }
@@ -83,6 +96,7 @@
   <!-- Keep first paint independent of the renderer, network fonts and module downloads. -->
   <div id="genesis" role="status">
     <div role="progressbar" aria-label="Loading Vita Ignota" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+    <p class="turn" hidden><svg aria-hidden="true" viewBox="0 0 32 32"><g><rect x="10" y="4" width="12" height="24" rx="3"/><path d="M14.5 24.5h3"/></g></svg><span>Turn your phone, you will see more</span></p>
     <canvas aria-hidden="true"></canvas>
     <p hidden>Unable to start</p>
     <button hidden onclick="location.reload()">Retry</button>
@@ -94,7 +108,7 @@
       const reduce = matchMedia('(prefers-reduced-motion: reduce)');
       let canvas = loader.querySelector('canvas');
       const splash = document.documentElement.classList.contains('splash');
-      let progress = 6, look = 0, drawing, plate, worker, source, local, finished = false;
+      let progress = 6, drawing, plate, worker, source, local, finished = false;
       // The tanks are drawn beforehand (tools/etch-tanks.mjs), an animal as soon as its shape is known.
       const query = new URLSearchParams(location.search), tank = query.has('aquarium');
       if (tank) {
@@ -102,9 +116,15 @@
         const asked = query.get('scape'), layout = /^[a-z]+$/.test(asked ?? '') ? asked : old ? 'reef' : 'iwagumi';
         // Only the first tanks have another side.
         const alien = layout === 'galene' || query.has('alien') && ['iwagumi', 'ryuboku', 'sanzon', 'reef'].includes(layout);
-        // A tall screen opens on the side of these tanks (`look` in aquarium/scapes/tanks).
-        look = innerWidth < innerHeight && { izumi: -2.2, spelunca: 1.4, leuke: -1.2, gorgo: 2.1, urania: 1.7, amalthea: 0.3, antheia: -2.1, hyale: 1.0, themis: 1.1, nemus: 2.2, turres: -1.3, aurea: 2.7, tapete: -2.6 }[layout] || 0;
-        plate = new URL(`%BASE_URL%aquarium/line-${alien ? 'alien-' : ''}${layout}${look ? '-tall' : ''}.bin`, location.href).href;
+        plate = new URL(`%BASE_URL%aquarium/line-${alien ? 'alien-' : ''}${layout}.bin`, location.href).href;
+        // A tank is wide: on a phone held upright (the style shows it only there) it asks to be turned, while there is time.
+        const words = loader.querySelector('.turn');
+        words.hidden = false;
+        let tongue;
+        try { tongue = localStorage.getItem('ignota-tongue'); } catch { /* English, then. */ }
+        if ((query.get('lang') ?? tongue) === 'it') words.lastChild.textContent = 'Gira il telefono, si vede meglio';
+        // Read once, it is not asked again over the picture (ui/turn.ts).
+        setTimeout(() => { if (words.isConnected && words.offsetWidth) try { sessionStorage.setItem('ignota.turned', '1'); } catch { /* Asked again. */ } }, 1800);
       }
 
       // Lines of equal distance. Construction lines first, then the subject itself, drawn as the work gets done.
@@ -141,11 +161,11 @@
           c.fillRect(x - 10.5 * u, y - 36 * u, 21 * u, 72 * u);
           strands(true);
         }
-        // Height of the front pane's plane that the screen shows (aquarium/view.ts).
-        const pane = (w, h) => w < h ? 6.8 : max(6.36, 12.78 * h / w);
+        // Height of the front pane's plane that the screen shows, with the whole tank in it (aquarium/view.ts).
+        const pane = (w, h) => max(6.36, 12.78 * h / w);
         // What is known before anything is loaded: the front pane of a tank, the axes of a plate.
         function guide() {
-          const { w, h, tank, look } = state, long = tank ? 0 : min(w, h), x = w / 2 - (tank ? look * h / pane(w, h) : 0), y = h / 2;
+          const { w, h, tank } = state, long = tank ? 0 : min(w, h), x = w / 2, y = h / 2;
           const line = (...p) => {
             const x = [p[0]], y = [p[1]];
             for (let i = 2; i < p.length; i += 2) for (let s = 1; s <= 40; s++) { x.push(p[i - 2] + (p[i] - p[i - 2]) * s / 40); y.push(p[i - 1] + (p[i + 1] - p[i - 1]) * s / 40); }
@@ -246,7 +266,7 @@
 
       function view() {
         const scale = Math.min(devicePixelRatio, 2);
-        return { progress, tank, look, plate, splash, ready: finished, reduce: reduce.matches, w: Math.round(innerWidth * scale), h: Math.round(innerHeight * scale) };
+        return { progress, tank, plate, splash, ready: finished, reduce: reduce.matches, w: Math.round(innerWidth * scale), h: Math.round(innerHeight * scale) };
       }
       function sync() {
         bar.setAttribute('aria-valuenow', String(progress));
@@ -290,7 +310,7 @@
         if (finished || (event.target !== window && event.target?.tagName !== 'SCRIPT') || /^ResizeObserver/.test(event.message ?? '')) return;
         finished = true;
         stop();
-        for (const part of loader.querySelectorAll('[hidden]')) part.hidden = false;
+        for (const part of loader.querySelectorAll('[hidden]:not(.turn)')) part.hidden = false;
         bar.remove();
         loader.classList.add('failed');
       }

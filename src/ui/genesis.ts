@@ -15,16 +15,19 @@ export const draw = (lines: ArrayBuffer) => document.getElementById('genesis')?.
  * On a cold visit the first frames still compile pipelines and can freeze the GPU for a second,
  * which would swallow the handover. Wait for eight frames in a row on time, three seconds at most.
  */
-export function reveal() {
+export function reveal(then?: () => void) {
   const loader = document.getElementById('genesis');
-  if (!loader) return;
+  if (!loader) return then?.();
   const start = performance.now();
   let last = start, steady = 0;
   requestAnimationFrame(function settle(now) {
     steady = now - last < 40 ? steady + 1 : 0;
     last = now;
     if (steady < 8 && now - start < 3000) requestAnimationFrame(settle);
-    else loader.dispatchEvent(new Event('ready'));
+    else {
+      loader.dispatchEvent(new Event('ready'));
+      then?.();
+    }
   });
 }
 

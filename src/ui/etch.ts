@@ -118,11 +118,11 @@ export function etch(relief: Relief, given: Line[] = [], fit = 0) {
 }
 
 /** The glass box of a tank, for a lens at `distance` that sees `height` of the front pane. */
-export function vessel(w: number, h: number, distance: number, height: number, look = 0): Line[] {
+export function vessel(w: number, h: number, distance: number, height: number): Line[] {
   const X = 6, Y = 2.7, Z = 2.5;
   const run = (...corners: [number, number, number][]) => corners.flatMap(([x, y, z]) => {
     const s = h / height * (distance - Z) / (distance - z);
-    return [w / 2 + (x - look) * s, h / 2 - y * s];
+    return [w / 2 + x * s, h / 2 - y * s];
   });
   return [
     { p: run([-X, Y, Z], [X, Y, Z], [X, -Y, Z], [-X, -Y, Z], [-X, Y, Z]), width: 1.3, alpha: 0.9, away: 1 },

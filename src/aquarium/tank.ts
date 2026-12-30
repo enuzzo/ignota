@@ -508,5 +508,6 @@ export async function aquarium() {
     guests ??= await import('./residents');
   })();
   stage.classList.add('live');
-  reveal();
+  // Once the lines of the loader have left the picture.
+  reveal(() => setTimeout(() => view.enter(), 1050));
 }

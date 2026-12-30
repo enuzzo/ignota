@@ -5,9 +5,10 @@ import { tr } from './worlds';
 export function turn() {
   const upright = matchMedia('(pointer: coarse) and (orientation: portrait) and (max-width: 699px)');
   const KEY = 'ignota.turned', asked = new URLSearchParams(location.search).has('turn');
-  let known = navigator.webdriver || self !== top;
-  try { known ||= !!(localStorage.getItem(KEY) ?? sessionStorage.getItem(KEY)); } catch { /* Not remembered: asked again. */ }
-  if (!upright.matches || (known && !asked)) return;
+  const known = () => {
+    try { return navigator.webdriver || self !== top || !!(localStorage.getItem(KEY) ?? sessionStorage.getItem(KEY)); } catch { return false; }
+  };
+  if (!upright.matches || (known() && !asked)) return;
   const b = document.createElement('button');
   b.id = 'turn';
   b.className = 'chrome';
@@ -30,6 +31,8 @@ export function turn() {
   (function arrive() {
     if (!upright.matches) return;
     if (document.getElementById('genesis') || document.querySelector('dialog[open], .welcoming')) return void setTimeout(arrive, 400);
+    // The loader has said it already, when it was there long enough (index.html).
+    if (known() && !asked) return;
     document.body.append(b);
     try { sessionStorage.setItem(KEY, '1'); } catch { /* As above. */ }
     window.addEventListener('pointerdown', leave, true);

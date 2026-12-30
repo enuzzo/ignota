@@ -36,11 +36,13 @@ export function viewfinder(
   const pane = 2.5, front = distance - pane;
   const aspect = () => innerWidth / innerHeight;
   const height = () => Math.max(6.36, 12.78 / aspect());
-  const centre = new Vector2(aspect() < 1 ? look : 0),
+  const centre = new Vector2(),
     goal = centre.clone(),
     screen = new Vector3();
-  let zoom = aspect() < 1 ? height() / 6.8 : 1,
+  let zoom = 1,
     target = zoom;
+  /** Seconds since a tall screen began to come closer (`enter`), while it does. */
+  let entering: number | undefined;
   let seen: Animal | undefined;
   let tracking: Animal | undefined, subject: Plate | undefined, moving: Target | undefined;
   const maximum = () => height() / 0.365;
@@ -360,6 +362,7 @@ export function viewfinder(
     return Math.max(1, a.distanceTo(b));
   };
   canvas.onpointerdown = (e) => {
+    entering = undefined;
     panning = e.button !== 0 || e.shiftKey || e.altKey;
     canvas.setPointerCapture(e.pointerId);
     fingers.set(e.pointerId, new Vector2(e.clientX, e.clientY));
@@ -445,6 +448,7 @@ export function viewfinder(
     'wheel',
     (e) => {
       e.preventDefault();
+      entering = undefined;
       magnify(
         Math.exp(-clamp(e.deltaY * (e.deltaMode ? 16 : 1) * (e.ctrlKey ? 0.012 : 0.0028), -0.52, 0.52)),
         e.clientX,
@@ -483,6 +487,13 @@ export function viewfinder(
     magnify,
     inspect,
     stand,
+    /** A tall screen opens on the whole tank, small, as the loader drew it. Then it comes as near as its height allows. */
+    enter() {
+      if (aspect() >= 1 || !this.home) return;
+      target = height() / 6.8;
+      goal.set(look, 0);
+      entering = 0;
+    },
     /** The next tap only brings the controls back. A drag still moves the camera. */
     wake() {
       waking = true;
@@ -544,8 +555,10 @@ export function viewfinder(
         photo.shoot({ camera, span: orbit.span, tracking, moving }, dt);
         return;
       }
+      if (entering !== undefined && ((entering += dt) > 6 || Math.abs(zoom / target - 1) < 2e-3)) entering = undefined;
       const h = height(),
-        k = reduced.matches ? 1 : 1 - Math.exp(-dt * 9);
+        // It sets off slowly: nobody has asked it to move.
+        k = reduced.matches ? 1 : 1 - Math.exp(-dt * (entering === undefined ? 9 : 3.6 * Math.min(1, entering / 1.1)));
       if (lifted !== undefined) lifted += (lift - lifted) * k;
       if (lastAspect !== aspect()) {
         if (tracking) follow(tracking);
