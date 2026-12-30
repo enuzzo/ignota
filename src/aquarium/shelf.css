@@ -70,11 +70,12 @@ body.stocking { --strip: calc(var(--bar) + var(--shelf) + var(--low)); }
   #shelf .cap { flex-direction: column; align-items: flex-start; justify-content: space-evenly; gap: 0; height: var(--shelf); padding: 0 14px 0 var(--m); }
   #shelf .cap button { font-size: 14px; }
   #shelf ul { padding-left: 0; }
-  #shelf li { --side: 112px; width: 246px; }
-  #shelf .portrait { display: grid; grid-template-columns: 1fr var(--side); align-items: start; gap: 0; padding: 0; text-align: left; }
+  /* The side of the name is as wide as its longest word. */
+  #shelf li { --face: 134px; min-width: 0; }
+  #shelf .portrait { display: grid; grid-template-columns: var(--face) minmax(112px, min-content); align-items: start; gap: 0; padding: 0; text-align: left; }
   #shelf .portrait i { width: auto; height: calc(var(--shelf) - 10px); margin: 5px 3px 5px 9px; }
   #shelf .portrait em { padding: 10px 8px 0 7px; font-size: 13.5px; line-height: 1.15; white-space: normal; text-wrap: balance; }
-  #shelf li > div { position: absolute; right: 0; bottom: 0; width: var(--side); height: 48px; border-left: 2px solid var(--page); border-top-left-radius: 14px; }
+  #shelf li > div { position: absolute; left: var(--face); right: 0; bottom: 0; height: 48px; border-left: 2px solid var(--page); border-top-left-radius: 14px; }
   #shelf output { min-width: 28px; font-size: 18px; }
   #shelf .unknown { width: 122px; min-width: 0; }
   #shelf .unknown .portrait { display: flex; align-items: center; gap: 4px; }
