@@ -1820,3 +1820,5 @@ becomes a crest or a rubble bed, a wall a wall, a roof an overhang.
 - 2026-12-27: how it is made has a door of its own in the top bar, the only outlined one: a coil that grows as the shell of the page does, 1.92 a turn, and the words; on a phone the coil in
   the bar and the words in the menu; a line in the welcome. The main page grows by about 290 bytes, compressed. Which of three ways in stays is the owner's choice.
 - 2026-12-28: the owner chose the outlined door with the coil, over a plain word among the others and a line only inside the menu. It stays as it was published.
+- 2026-12-30: the picture of a shared link is the jellyfish of the Labs card on netmilk.ch (1000445, Ignota planovitrea) under the surface of her sea, before the name in her pink (owner's
+  request: the orange animal did not convince). `tools/share.mjs` takes it from the engine. The address carries `?v=`: raise it with every new picture, or the places that keep previews show the old one.

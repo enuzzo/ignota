@@ -1,6 +1,6 @@
 # Vita Ignota
 
-[![An orange creature with a coiled tail over the words Vita Ignota](public/share.jpg)](https://enuzzo.github.io/ignota/)
+[![A violet jellyfish under the surface of a dark sea, before the words Vita Ignota](public/share.jpg)](https://enuzzo.github.io/ignota/)
 
 *Unknown life.* A real-time generator of impossible creatures, photographed like macro
 subjects: sharp where the lens is focused, melting into bokeh everywhere else.
