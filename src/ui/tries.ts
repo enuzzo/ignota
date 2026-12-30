@@ -36,6 +36,7 @@ const tries = {
   photo: { worlds: creatures, control: '#still', panel: true, point: true },
   bare: { worlds: creatures, control: '#hide', panel: true },
   tank: { worlds: tanks },
+  others: { worlds: tanks, control: '#another' },
   feed: { worlds: tanks, control: '#feed' },
   dusk: { worlds: tanks, control: '#lamp [data-light="1"]', panel: true },
   night: { worlds: ['ignota'], control: '#lamp [data-light="2"]', panel: true },

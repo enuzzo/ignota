@@ -146,6 +146,7 @@ export function doors(go: (item: Item) => void, opening: () => void = () => {}) 
 
   return {
     open,
+    draw,
     /** Says what is on the screen now. */
     place(item: Item) {
       here = item;

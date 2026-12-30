@@ -29,7 +29,7 @@ const tr = (en: string, italian: string) => (it ? italian : en);
 const regret = 8000;
 
 /**
- * The animals themselves are the controls: a tap on a portrait adds a group, the count under it
+ * The animals themselves are the controls: a tap on a portrait adds a group, the count at the foot of its box
  * goes both ways. The shelf stands where the other tanks were, so the water stays in sight.
  */
 export function shelf(options: {
@@ -142,8 +142,8 @@ export function shelf(options: {
   function place(card: Card) {
     const item = document.createElement('li');
     item.dataset.id = card.id;
-    // Lengths are compressed: beside a discus an ember tetra would be a speck.
-    item.style.setProperty('--span', Math.min(1.1, card.size ** 0.45).toFixed(3));
+    // Lengths are compressed: beside a discus an ember tetra is smaller, and still a portrait.
+    item.style.setProperty('--span', Math.min(1, 0.7 + 0.3 * card.size ** 0.6).toFixed(3));
     const add = button('plus', tr('Add', 'Aggiungi') + ' ' + card.name, () => change(card, card.step));
     add.className = 'portrait';
     add.addEventListener('pointerdown', () => options.ready(card.id));
@@ -201,7 +201,7 @@ export function shelf(options: {
       present += n;
       item.classList.toggle('in', n > 0);
       if (n) expect(card, item);
-      tally.value = n ? String(n) : '';
+      tally.value = String(n);
       less.disabled = !n;
       for (const b of add) b.disabled = n >= card.most || room(card) < 1;
     }

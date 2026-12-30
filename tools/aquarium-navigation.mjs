@@ -155,11 +155,12 @@ async function exercise(backend, touch) {
       return all.length === 3 && all.every((c) => c.width > 99 && c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some((v) => v));
     });
     await legible('#doors', '#corner');
-    const cards = await page.locator('#menu .card').evaluateAll((all) => all.map((b) => {
+    // On a phone the way to the story is a card too: its words have no room in the bar.
+    const cards = await page.locator('#menu .card').evaluateAll((all) => all.filter((b) => b.offsetWidth).map((b) => {
       const r = b.getBoundingClientRect(), words = [...b.querySelectorAll('b, small')].every((e) => e.getBoundingClientRect().right < r.right && e.getBoundingClientRect().left > r.left);
       return words && r.left >= 0 && r.right <= innerWidth && r.height > 60;
     }));
-    assert.deepEqual(cards, [true, true, true, true]);
+    assert.deepEqual(cards, Array(touch ? 5 : 4).fill(true));
   };
   const wall = async (n) => {
     const dialog = page.locator('#wall');
@@ -316,6 +317,20 @@ async function exercise(backend, touch) {
       assert.equal(await page.locator('#strip .tile[aria-current]').getAttribute('data-id'), id);
       await legible('#doors', '#corner', '#strip', '#tank-name', '#acts');
     }
+    // The die beside the name: another of the same kind. Closed, the drawer shows a few of the others and counts them.
+    const kin = tanks.filter((t) => t.kind === 'fresh').length;
+    await travel('#another', 'tank');
+    const [next, scape] = await page.evaluate(() => [document.querySelector('#strip .tile[aria-current]').dataset.id, document.querySelectorAll('#strip .tile').length]);
+    assert.notEqual(next, round.at(-1));
+    assert.equal(scape, tanks.filter((t) => t.kind === tanks.find((t) => t.id === next).kind).length);
+    await pick('mori');
+    await click('#fold');
+    await page.waitForFunction(() => !document.body.classList.contains('sliding'));
+    assert.match(await page.locator('#fold').textContent(), new RegExp(`${kin - 1} more`));
+    assert.equal(await page.locator('#fold img').count(), 3);
+    await legible('#doors', '#corner', '#tank-name', '#acts');
+    await click('#fold');
+    await page.waitForFunction(() => !document.body.classList.contains('sliding'));
     await pick('ryuboku');
     // The wall: worlds, a filter within one, and a creature chosen there.
     await click('#all');

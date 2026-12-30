@@ -1822,6 +1822,14 @@ becomes a crest or a rubble bed, a wall a wall, a roof an overhang.
 - 2026-12-28: the owner chose the outlined door with the coil, over a plain word among the others and a line only inside the menu. It stays as it was published.
 - 2026-12-30: the picture of a shared link is the jellyfish of the Labs card on netmilk.ch (1000445, Ignota planovitrea) under the surface of her sea, before the name in her pink (owner's
   request: the orange animal did not convince). `tools/share.mjs` takes it from the engine. The address carries `?v=`: raise it with every new picture, or the places that keep previews show the old one.
+- 2026-12-30: the boxes of the animals. In the drawer of a tank the count floated between two fish and a visitor could not tell whose it was. Every animal now has its box: the portrait, larger, the name, and
+  along the foot of the same box `- 7 +`. The three places are always there, also at zero: before, the plus moved when the first animal came in. On a phone on its side the two buttons for the whole tank stand
+  at the left of the row instead of over it, which gives their line to the portraits.
+- 2026-12-30: an arrow says that something opens, not what. Closed, the button of the drawer shows three of the tanks it holds and says how many others there are; a die beside the name of the tank opens another
+  of the same kind, one never seen first. On a phone held upright the five big buttons are a sign over a word, a thumb wide each.
+- 2026-12-30: the panel of light, background and lens had a sign in the top right corner that nobody pressed. Its button is now one of the big ones, with a name (Light, Scene), next to the drawer whose place it takes.
+- 2026-12-30: a tank on an upright screen opens whole. The loader drew the framing it would open on, 6.8 units high, so the drawing ran off both sides of a phone. Now it draws the tank as wide as the screen and,
+  on a phone, asks to turn it while there is time to read; the picture takes its place line for line and then the camera comes closer (`enter` in `aquarium/view.ts`). The second drawings (`line-*-tall.bin`) are gone.
 - 2026-12-30: a phone climbs to the pixels of its screen. On an iPhone the passes drew two pixels to a point and the print enlarged them to three, 44% of what the screen has: sharp on a computer, soft in the hand.
   The pacer could only take pixels away. Now two is where a phone opens, and where the frames stay on time it goes to 2.5 and 3 (`pace` in `render/pixels.ts`), in about seven seconds; a step that does not hold is undone
   within half a second and tried half as long. A phone that struggled at two behaves as before. At 402 x 874 on an M-series Mac a frame of the heaviest creature (1000887) goes from 6.4 to 8.9 ms, of a light one from 2.5 to 3.6.

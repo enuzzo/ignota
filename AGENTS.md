@@ -50,8 +50,8 @@ Every creature comes from a deterministic genome and has a shareable link.
 - The loader is inline in `index.html`; `src/render/rehearse.ts` keeps the screen moving, `src/ui/etch.ts` makes its lines.
 - `src/ui/`: hand-written HTML and CSS controls. lil-gui only behind `?debug`. The interface is one flat sheet with a window on the
   picture (`#pane`), printed in the two inks of the animal or the tank (`inks.ts`; `--page` and `--ink` are the only colours, and nothing
-  else sets one). Everything stands on one margin, `--m`; sizes are the tokens at the head of `ui.css`. The big buttons live in `#acts`:
-  filled is what one comes for, outlined opens and closes. `doors.ts` is the menu at the top (its drawings:
+  else sets one). Everything stands on one margin, `--m`; sizes are the tokens at the head of `ui.css`. The big buttons live in `#acts`,
+  the one of the panel (`panel.ts`) too: filled is what one comes for, outlined opens and closes. `doors.ts` is the menu at the top (its drawings:
   `tools/etch-kinds.mjs`), `strip.ts` the drawer: tanks are photographs, families are drawings that change (`forms.ts`, reliefs by
   `tools/forms.mjs`: run it for a family whose looks change), `wall.ts` everything at once. `guide.ts` is the welcome and the
   guide, `vignettes.ts` its small scenes, `tries.ts` what "try it now" does. `tongue.ts` alone decides the language:

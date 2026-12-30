@@ -66,11 +66,12 @@ export function tongue(tools: HTMLElement) {
 }
 
 /**
- * The two round buttons at the top right and the one panel behind the first, which the page fills. It stands where the drawer
- * was, as high as it needs: what it sets is seen in the window while a finger is on it.
+ * The round buttons at the top right, and the panel of light, background and lens, which the page fills. It stands where the
+ * drawer was, as high as it needs: what it sets is seen in the window while a finger is on it. Its button is one of the big
+ * ones, with its name (`face`): as a sign in the corner nobody ever pressed it.
  * `refused` runs where the browser does not give the whole screen.
  */
-export function corner({ guest }: ReturnType<typeof strip>, refused: () => void = () => {}, opening: () => void = () => {}) {
+export function corner({ guest, acts }: ReturnType<typeof strip>, face: { icon: Icon; name: string; rest?: string; title: string }, refused: () => void = () => {}, opening: () => void = () => {}) {
   const box = document.createElement('nav'), panel = document.createElement('section');
   box.id = 'corner';
   box.className = 'chrome';
@@ -87,8 +88,13 @@ export function corner({ guest }: ReturnType<typeof strip>, refused: () => void 
     box.append(b);
     return b;
   };
-  const tune = button('tune', tr('Tune', 'Regola'), () => open(!!panel.hidden));
-  tune.innerHTML = glyph('tune');
+  const tune = button('tune', face.title, () => {
+    if (!tune.matches(':focus-visible')) tune.blur();
+    open(!!panel.hidden);
+  });
+  tune.className = 'act line';
+  tune.innerHTML = `${glyph(face.icon)}<span>${face.name}${face.rest ? `<b> ${face.rest}</b>` : ''}</span>`;
+  acts.append(tune);
   tune.setAttribute('aria-controls', panel.id);
   tune.setAttribute('aria-expanded', 'false');
   function open(on: boolean) {
@@ -128,7 +134,15 @@ export function corner({ guest }: ReturnType<typeof strip>, refused: () => void 
     high = panel.offsetHeight;
     if (high) requestAnimationFrame(fit);
   }).observe(panel);
-  return { box, panel, open, button, fullscreen: () => canFill() && fullscreen() };
+  const seat = document.createComment('tune');
+  /** Under water the big buttons are away with the rest of the sheet, and this one waits in the corner. */
+  const aside = (on: boolean) => {
+    if (on === (tune.parentElement === box)) return;
+    if (on) tune.before(seat), box.prepend(tune);
+    else seat.replaceWith(tune);
+    tune.className = on ? 'round' : 'act line';
+  };
+  return { box, panel, open, button, tune, aside, fullscreen: () => canFill() && fullscreen() };
 }
 
 /** Saves a picture under a name. */

@@ -87,8 +87,9 @@ export function controls(
     },
   });
   const panel = animals.root;
-  const { box: buttons, panel: tuning, open: tune, button, fullscreen } = corner(
+  const { box: buttons, panel: tuning, open: tune, button, fullscreen, tune: lamp, aside } = corner(
     around,
+    { icon: 'light', name: tr('Light', 'Luce'), rest: tr('and background', 'e sfondo'), title: tr('Light, background, views', 'Luce, sfondo, viste') },
     () => document.body.classList.add('immersed', 'alone'),
     () => {
       around.close();
@@ -279,7 +280,11 @@ export function controls(
   choose.id = 'choose';
   choose.className = 'act line';
   choose.innerHTML += '<span>' + tr('Animals', 'Animali') + '</span>';
-  pinch.before(choose);
+  // First who lives here, then in what light, last what one comes back for.
+  lamp.before(choose);
+  // Another tank of this kind, whichever: beside the name, where the eye looks for where it is.
+  const dice = action('dice', tr('Surprise me: another tank', 'Sorprendimi: un’altra vasca'), () => around.another(), sign);
+  dice.id = 'another';
   title(sign, words, around.acts);
   const tag = document.createElement('div');
   document.body.append(tag);
@@ -357,6 +362,7 @@ export function controls(
   const reflectHome = () => (whole.hidden = view.home);
   function select(a?: Animal, inside = false, manual = false, plate?: Plate) {
     document.body.classList.toggle('submerged', inside);
+    aside(inside);
     tag.hidden = !a && !plate && !inside;
     reflectMode();
     if (view.pilot.free) {

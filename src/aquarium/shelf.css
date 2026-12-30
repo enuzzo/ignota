@@ -1,14 +1,14 @@
 /* The animals stand where the drawer was, on the same sheet. */
-body { --bar: 46px; --shelf: 130px; }
+body { --bar: 46px; --shelf: 172px; }
 body.stocking { --strip: calc(var(--bar) + var(--shelf) + var(--low)); }
 @media (max-width: 699px) and (min-height: 561px) {
-  body { --shelf: 118px; }
+  body { --shelf: 166px; }
   /* A photograph asks for a little more than a drawing. */
   body.aquarium { --high: 82px; --tile: 108px; }
   body.aquarium:not(.stocking, .folded) { --strip: calc(var(--gap) + var(--high) + var(--low)); }
 }
-@media (max-height: 700px) and (min-width: 700px) { body { --shelf: 108px; } }
-#shelf { inset: auto 0 0; z-index: 2; height: var(--strip); display: flex; flex-direction: column; --band: calc(var(--shelf) - 64px); }
+@media (max-height: 700px) and (min-width: 700px) { body { --shelf: 142px; } }
+#shelf { inset: auto 0 0; z-index: 2; height: var(--strip); display: flex; flex-direction: column; }
 #shelf .cap { display: flex; flex: none; align-items: center; gap: 22px; height: var(--bar); padding: 0 var(--m); }
 #shelf .cap button { position: relative; display: flex; align-items: center; justify-content: center; gap: 9px; min-width: 44px; height: 44px; font-size: 16px; font-weight: 700; }
 #shelf .cap svg { width: 20px; height: 20px; }
@@ -18,52 +18,67 @@ body.stocking { --strip: calc(var(--bar) + var(--shelf) + var(--low)); }
 }
 @keyframes regret { to { transform: scaleX(0); } }
 #shelf ul {
-  display: flex; flex: 1; margin: 0; padding: 0 calc(var(--m) - 8px) var(--low); list-style: none; min-width: 0;
+  display: flex; flex: 1; gap: 8px; margin: 0; padding: 0 var(--m) var(--low); list-style: none; min-width: 0;
   overflow: auto hidden; overscroll-behavior: contain; touch-action: pan-x; scrollbar-width: none;
 }
 #shelf ul::-webkit-scrollbar { display: none; }
-#shelf li { flex: none; display: flex; flex-direction: column; min-width: 128px; }
+/* One animal, one box: its portrait, its name and, along the foot of the same box, how many of it there are. */
+#shelf li { --box: var(--faint); position: relative; flex: none; display: flex; flex-direction: column; min-width: 164px; border-radius: 16px; background: var(--box); overflow: hidden; }
+#shelf li.in { --box: color-mix(in srgb, var(--sheet-ink) 27%, var(--page)); }
 #shelf .portrait {
-  flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 5px;
-  padding: 0 8px; touch-action: pan-x;
+  flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px;
+  padding: 6px 12px 7px; touch-action: pan-x;
 }
-#shelf .portrait i { height: var(--band); display: flex; align-items: center; justify-content: center; }
+#shelf .portrait i { position: relative; flex: 1; min-height: 0; width: 100%; }
+/* Out of the flow: the box is as wide as its name asks, not as its picture. */
 #shelf .portrait :is(img, canvas) {
-  width: calc(var(--span) * 1.62 * var(--band)); max-height: var(--band); object-fit: contain;
-  opacity: .42; transition: opacity .3s, transform .25s;
+  position: absolute; inset: 0; margin: auto; width: calc(var(--span) * 100%); height: 100%; object-fit: contain;
+  opacity: .5; transition: opacity .3s, transform .25s;
 }
 #shelf .in :is(img, canvas), #shelf.vacant :is(img, canvas) { opacity: 1; }
-#shelf .portrait em { font-style: normal; font-size: 15px; font-weight: 700; line-height: 1.1; white-space: nowrap; }
+#shelf .portrait em { font-style: normal; font-size: 14px; font-weight: 700; line-height: 1.1; white-space: nowrap; }
 /* Its body is being made. */
 #shelf .coming :is(img, canvas) { animation: await 1s ease-in-out infinite alternate; }
 @keyframes await { from { opacity: .25; } to { opacity: .85; } }
-#shelf .portrait:active :is(img, canvas) { transform: scale(1.08); }
-#shelf li > div { flex: none; display: flex; align-items: center; justify-content: center; height: 44px; }
-#shelf li > div button { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%; }
-#shelf li > div svg { width: 18px; height: 18px; }
-#shelf output { min-width: 24px; text-align: center; font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; }
-#shelf li:not(.in) :is(.less, output) { display: none; }
+#shelf .portrait:active :is(img, canvas) { transform: scale(1.06); }
+/* The same three places whether there are none or many: what one touches twice stays under the finger. */
+#shelf li > div { flex: none; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; height: 44px; border-top: 2px solid var(--page); }
+#shelf li > div button { display: flex; align-items: center; justify-content: center; height: 100%; }
+#shelf li > div svg { width: 20px; height: 20px; stroke-width: 2.8; }
+#shelf output { min-width: 34px; text-align: center; font-size: 19px; font-weight: 800; font-variant-numeric: tabular-nums; }
+#shelf li:not(.in) output { opacity: .5; }
 #shelf button:disabled { opacity: .45; cursor: default; }
+#shelf li > div button:disabled { opacity: .28; }
 #shelf li:not(.unknown) .portrait:disabled { opacity: 1; }
 @media (hover: hover) {
-  #shelf li > div button:not(:disabled):hover { background: var(--faint); }
-  #shelf .portrait:not(:disabled):hover :is(img, canvas) { opacity: 1; transform: scale(1.05); }
+  #shelf li > div button:not(:disabled):hover { background: color-mix(in srgb, var(--sheet-ink) 22%, var(--box)); }
+  #shelf .portrait:not(:disabled):hover :is(img, canvas) { opacity: 1; transform: scale(1.04); }
 }
+#shelf button:focus-visible { outline-offset: -5px; border-radius: 16px; }
 
-#shelf .unknown i { width: 72px; }
-#shelf .unknown svg { width: 40px; height: 40px; padding: 9px; border: 1px dashed currentColor; border-radius: 50%; }
-#shelf .unknown::after { content: ''; flex: none; height: 44px; }
+#shelf .unknown { background: none; border: 2px dashed color-mix(in srgb, var(--sheet-ink) 55%, var(--page)); }
+#shelf .unknown .portrait { justify-content: center; }
+#shelf .unknown i { flex: none; width: auto; }
+#shelf .unknown svg { width: 40px; height: 40px; }
 
-
-@media (max-width: 699px) { #shelf li { min-width: 118px; } #shelf .portrait em { font-size: 14px; } }
-/* A phone on its side: the count stands beside the animal. */
+@media (max-width: 699px) { #shelf li { min-width: 158px; } }
+/* A phone on its side: the two buttons for the whole tank stand on the left, and the portrait beside its name and its count. */
 @media (max-height: 560px) {
-  body { --bar: 44px; --shelf: 62px; }
-  #shelf { --band: 42px; }
-  #shelf li { flex-direction: row; min-width: 0; margin-right: 10px; }
-  #shelf .portrait em { font-size: 13px; }
-  #shelf li > div { height: 100%; }
-  #shelf li > div button { width: 36px; }
-  #shelf .unknown::after { display: none; }
+  body { --bar: 0px; --shelf: 104px; }
+  body.stocking { --strip: calc(var(--gap) + var(--shelf) + var(--low)); }
+  #shelf { flex-direction: row; padding-top: var(--gap); }
+  #shelf .cap { flex-direction: column; align-items: flex-start; justify-content: space-evenly; gap: 0; height: var(--shelf); padding: 0 14px 0 var(--m); }
+  #shelf .cap button { font-size: 14px; }
+  #shelf ul { padding-left: 0; }
+  #shelf li { --side: 112px; width: 246px; }
+  #shelf .portrait { display: grid; grid-template-columns: 1fr var(--side); align-items: start; gap: 0; padding: 0; text-align: left; }
+  #shelf .portrait i { width: auto; height: calc(var(--shelf) - 10px); margin: 5px 3px 5px 9px; }
+  #shelf .portrait em { padding: 10px 8px 0 7px; font-size: 13.5px; line-height: 1.15; white-space: normal; text-wrap: balance; }
+  #shelf li > div { position: absolute; right: 0; bottom: 0; width: var(--side); height: 48px; border-left: 2px solid var(--page); border-top-left-radius: 14px; }
+  #shelf output { min-width: 28px; font-size: 18px; }
+  #shelf .unknown { width: 122px; min-width: 0; }
+  #shelf .unknown .portrait { display: flex; align-items: center; gap: 4px; }
+  #shelf .unknown .portrait i { height: auto; margin: 0; }
+  #shelf .unknown .portrait em { padding: 0; }
 }
 @media (prefers-reduced-motion: reduce) { #shelf .portrait :is(img, canvas) { transition: none; } }

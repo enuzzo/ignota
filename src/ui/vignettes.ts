@@ -168,6 +168,18 @@ export const scenes: Record<Trial | 'birth', Scene> = {
     at(x, mix(0, 150, p), 58 + 4 * wave(p), 34, 34, () => fish(x, page, p * TAU * 8, 'bars')); at(x, mix(160, -20, (p + 0.4) % 1), 76, -22, 22, () => fish(x, page, p * TAU * 10));
     x.restore();
   },
+  others(x, p, _ink, page) {
+    // Three tanks go by, one at a time, and the first comes round again.
+    const s = [0, 1, 2].reduce((sum, k) => sum + smooth(k / 3 + 0.12, k / 3 + 0.3, p), 0);
+    for (let i = -1; i < 5; i++) {
+      const a = 75 + (i - s) * 96, kind = (i + 3) % 3;
+      if (a < -50 || a > 200) continue;
+      glass(x, p, a - 40, 24, a + 40, 86);
+      if (kind === 0) { at(x, a - 6, 58 + 3 * wave(p, 3), 34, 34, () => fish(x, page, p * TAU * 12, 'bars')); weed(x, a + 26, 84, 26, p); }
+      if (kind === 1) { weed(x, a - 24, 84, 36, p); weed(x, a - 14, 84, 24, p, 0.3); at(x, a + 12, 62, -26, 26, () => fish(x, page, p * TAU * 12)); }
+      if (kind === 2) at(x, a, 56 - 3 * wave(p, 3), 34, 34, () => bell(x, p, 0.5 + 0.5 * wave(p, 3)));
+    }
+  },
   feed(x, p, _ink, page) {
     line(x, 3, [14, 14], [136, 14]);
     [[42, 0], [79, 0.14], [116, 0.07]].forEach(([a, late], i) => {
@@ -270,4 +282,4 @@ export const scenes: Record<Trial | 'birth', Scene> = {
   },
 };
 /** Where each one waits its turn: the moment that says most. */
-export const POSE: Partial<Record<Trial | 'birth', number>> = { carry: 0.12, kin: 0.15, turn: 0.02, near: 0.3, touch: 0.24, another: 0.13, cross: 0.12, lens: 0.36, record: 0.7, tank: 0.45, feed: 0.4, eyes: 0.1, dusk: 0.2, shelf: 0.55, sound: 0.1, tour: 0.62, night: 0.25, link: 0.42, bare: 0.02, photo: 0.36, stock: 0.34, birth: 0.4, micro: 0.05 };
+export const POSE: Partial<Record<Trial | 'birth', number>> = { carry: 0.12, kin: 0.15, turn: 0.02, near: 0.3, touch: 0.24, another: 0.13, cross: 0.12, lens: 0.36, record: 0.7, tank: 0.45, others: 0.2, feed: 0.4, eyes: 0.1, dusk: 0.2, shelf: 0.55, sound: 0.1, tour: 0.62, night: 0.25, link: 0.42, bare: 0.02, photo: 0.36, stock: 0.34, birth: 0.4, micro: 0.05 };

@@ -11,7 +11,7 @@ import { italian, photo as picture, tankItem, tr, type Item } from './worlds';
 
 /**
  * The controls over a creature: its name, one big button that draws another, the doors at the top, the drawer at the
- * bottom, and the two round buttons of the corner. What is used less lives in the panel behind the first. Plain DOM: the app passes in
+ * bottom, and the round button of the corner. What is used less lives in the panel behind the button of the scene. Plain DOM: the app passes in
  * what each control does and is told nothing about how it looks.
  */
 export interface Actions {
@@ -128,7 +128,7 @@ export function showReticle(x: number, y: number) {
 export function initUi(actions: Actions, waters: Record<string, string>) {
   const body = document.body;
   const chosen = strip(actions.go, () => { openRecord(false); open(false); });
-  const { panel, open, fullscreen } = corner(chosen, undefined, () => { openRecord(false); chosen.close(); });
+  const { panel, open, fullscreen } = corner(chosen, { icon: 'scene', name: tr('Scene', 'Scena'), title: tr('Background, lens, photo', 'Sfondo, obiettivo, foto') }, undefined, () => { openRecord(false); chosen.close(); });
   const dice = $('new');
   chosen.acts.append(dice);
   fit = title($('label'), $('name'), chosen.acts);

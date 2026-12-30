@@ -5,13 +5,14 @@ import { another, form } from './forms';
 import { watchGate } from '../render/gate';
 import { glyph } from './icons';
 import { dress } from './inks';
-import { itemOf, items, meet, tile, tr, worlds, type Item, type World } from './worlds';
+import { itemOf, items, meet, photo, tile, tr, worlds, type Item, type World } from './worlds';
 
 /**
  * The way around, the same on every screen: a sheet with a window on the picture, the doors at the top (doors.ts) and, along
  * the bottom, a drawer with the pictures of the present kind and nothing else. A picture goes there. The first of the big
- * buttons folds the drawer away and brings it back, and so does a pull; the second, or a pull upwards when the drawer is open,
- * opens the wall. The page puts its own big buttons after them, in `acts`.
+ * buttons folds the drawer away and brings it back, and so does a pull: closed, it shows a few of those it would bring and
+ * says how many there are. The second, or a pull upwards when the drawer is open, opens the wall. The page puts its own big
+ * buttons after them, in `acts`.
  */
 export function strip(go: (item: Item) => void, opening?: () => void) {
   const root = document.createElement('nav'), row = document.createElement('div');
@@ -58,9 +59,14 @@ export function strip(go: (item: Item) => void, opening?: () => void) {
   const reflect = () => {
     const on = guest.open || !drawer.shut;
     fold.setAttribute('aria-expanded', String(on));
-    // On a phone there is room for the first word only.
-    fold.innerHTML = `${glyph('up')}<span>${on ? tr('Close', 'Chiudi') : tr('Open', 'Apri')}<b> ${tr('drawer', 'cassetto')}</b></span>`;
-    fold.setAttribute('aria-label', fold.textContent!);
+    // An arrow alone tells nobody that there are others: the next few show themselves.
+    const kin = here ? items.filter((i) => i.world === here!.world) : [], at = kin.indexOf(here!);
+    const next = kin[0]?.tank ? [1, 2, 3].map((n) => kin[(at + n) % kin.length]) : [];
+    const fan = next.length ? `<i class="fan">${next.map((i) => `<img src="${photo(i)}" alt="" draggable="false">`).join('')}</i>` : '';
+    fold.classList.toggle('fanned', !on && !!fan);
+    fold.innerHTML = on ? `${glyph('up')}<span>${tr('Close', 'Chiudi')}</span>` : `${fan || glyph('up')}<span>${tr(`${kin.length - 1} more`, `Altre ${kin.length - 1}`)}</span>`;
+    fold.title = on ? tr('Close the drawer', 'Chiudi il cassetto') : here ? `${worlds[here.world]}: ${tr(`${kin.length - 1} more`, `altre ${kin.length - 1}`)}` : '';
+    fold.setAttribute('aria-label', fold.title);
     row.inert = drawer.shut;
   };
   window.addEventListener('drawer', reflect);
@@ -112,6 +118,8 @@ export function strip(go: (item: Item) => void, opening?: () => void) {
     guest,
     /** Closes the menu of the doors. */
     close: () => top.open(''),
+    /** Another of the present kind, one nobody has met yet while there is one. */
+    another: () => here && go(top.draw([here.world])),
     /** Says what is on the screen now. */
     place(id: string) {
       here = itemOf(id);
@@ -120,6 +128,7 @@ export function strip(go: (item: Item) => void, opening?: () => void) {
       top.place(here);
       void dress(here);
       open(here.world);
+      reflect();
     },
   };
 }

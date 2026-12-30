@@ -33,7 +33,7 @@
   color-scheme: dark;
 }
 :root.dyed { transition: --page .7s, --sheet-ink .7s; }
-@media (max-width: 699px) and (min-height: 561px) { :root { --m: 8px; --cut: 18px; --top: 50px; --foot: 56px; --gap: 2px; --tile: 96px; --high: 78px; } }
+@media (max-width: 699px) and (min-height: 561px) { :root { --m: 8px; --cut: 18px; --top: 50px; --foot: 66px; --gap: 2px; --tile: 96px; --high: 78px; } }
 /* A low window. */
 @media (max-height: 700px) and (min-width: 700px) { :root { --top: 50px; --gap: 8px; --tile: 118px; --high: 82px; } }
 /* A phone on its side. */
@@ -71,7 +71,7 @@ body > .version { right: calc(var(--m) - 5px); bottom: max(1px, calc(env(safe-ar
   min-height: calc(var(--big) + 10px); padding: 10px 18px 0 0; background: var(--page); border-radius: 0 var(--cut) 0 0; white-space: nowrap;
 }
 #label h1, #tank-name { margin: 0; font: 850 32px/1 var(--text); font-variation-settings: 'wdth' 74; }
-#tank-name { pointer-events: none; }
+#tank-name { flex-direction: row; justify-content: flex-start; align-items: center; pointer-events: none; }
 #kind { font-size: 14px; }
 #kind:empty { display: none; }
 #tag { display: flex; align-items: center; gap: 10px; width: max-content; height: var(--big); }
@@ -142,12 +142,21 @@ body > .version { right: calc(var(--m) - 5px); bottom: max(1px, calc(env(safe-ar
 #acts #all small { margin-left: 2px; font-size: 14px; font-weight: 600; }
 #acts #fold svg { width: 20px; height: 20px; stroke-width: 2.6; transition: transform .3s; }
 #fold[aria-expanded=true] svg { transform: rotate(180deg); }
-.act.line[aria-pressed=true] { color: var(--page); background: var(--ink); }
+.act.line:is([aria-pressed=true], #tune[aria-expanded=true]) { color: var(--page); background: var(--ink); }
+/* Closed, the drawer shows the next few of what it holds. */
+.fan { display: flex; flex: none; margin-left: -3px; }
+.fan img { display: block; width: 32px; height: 26px; border-radius: 8px; object-fit: cover; box-shadow: 0 0 0 2px var(--page); }
+.fan img + img { margin-left: -12px; }
+/* Another tank, whichever: a die beside the name. */
+#another { display: grid; place-items: center; flex: none; width: var(--big); height: var(--big); margin: -8px -7px -8px 5px; pointer-events: auto; }
+#another svg { width: 34px; height: 34px; padding: 6px; border-radius: 50%; color: var(--page); background: var(--ink); transition: transform .35s cubic-bezier(.3,.8,.2,1); }
+#another:active svg { transform: rotate(90deg); }
+@media (hover: hover) { #another:hover svg { transform: rotate(90deg); } }
 #new:active svg { transform: rotate(90deg); }
 #new svg { transition: transform .35s cubic-bezier(.3,.8,.2,1); }
 @media (hover: hover) {
   .act:hover { background: color-mix(in srgb, var(--ink) 84%, var(--page)); }
-  .act.line:not([aria-pressed=true]):hover { background: var(--faint); }
+  .act.line:not([aria-pressed=true], #tune[aria-expanded=true]):hover { background: var(--faint); }
 }
 /* The next one is being made: the button fills with it, evenly, whatever the steps it is told. */
 @property --share { syntax: '<number>'; inherits: false; initial-value: 0; }
@@ -158,6 +167,7 @@ body > .version { right: calc(var(--m) - 5px); bottom: max(1px, calc(env(safe-ar
 /* The corner, and the panel behind its first button. The drawings, not their buttons, end on the margin. */
 #corner { right: max(0px, calc(var(--m) - 10px)); top: env(safe-area-inset-top); z-index: 6; display: flex; align-items: center; gap: 2px; height: var(--top); }
 .round { position: relative; display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 50%; }
+.round > span { display: none; }
 .round[aria-expanded=true] { color: var(--page); background: var(--ink); }
 @media (hover: hover) { .round:not([aria-expanded=true]):hover { background: var(--faint); } }
 /* It stands in the drawer's place, as high as it needs (panel.ts), and never over the picture. */
@@ -226,7 +236,7 @@ body > .version { right: calc(var(--m) - 5px); bottom: max(1px, calc(env(safe-ar
 #strip .tile { width: var(--tile); height: var(--high); }
 
 /* A tablet held upright: the big buttons leave the name its size. */
-@media (max-width: 999px) { #fold b { display: none; } }
+@media (max-width: 1099px) { #tune b { display: none; } }
 /* A phone held upright: the big buttons have a line of their own, as wide as the window. */
 @media (max-width: 699px) and (min-height: 561px) {
   #label, #tank-name { min-height: 42px; padding: 5px 12px 0 4px; }
@@ -236,13 +246,17 @@ body > .version { right: calc(var(--m) - 5px); bottom: max(1px, calc(env(safe-ar
   #tag svg { width: 27px; height: 27px; }
   #acts { left: var(--m); height: var(--foot); align-items: center; padding: 0; border-radius: 0; }
   #acts::before, #acts::after { display: none; }
-  .act { flex: 1 1 auto; padding: 0 14px 0 11px; }
-  #fold { flex: 0 0 var(--big); padding: 0; }
-  #fold span { display: none; }
-  #acts #all { flex: 0 0 auto; gap: 7px; }
-  /* Four in a row: words are enough. */
-  .aquarium #acts .act:not(#fold) { flex: 1 1 auto; padding: 0 12px; }
-  .aquarium #acts :is(.act:not(#fold) > svg, small) { display: none; }
+  /* The sign over its word: five of them are a thumb wide each, and none is a riddle. */
+  #acts { gap: 5px; }
+  .act { flex: 1 1 0; min-width: 0; flex-direction: column; gap: 7px; height: 56px; padding: 0 2px; border-radius: 17px; font-size: 13px; font-variation-settings: 'wdth' 88; }
+  .act.line { box-shadow: inset 0 0 0 2px var(--ink); }
+  #acts .act > svg { width: 22px; height: 22px; }
+  #acts small { display: none; }
+  .fan { margin: 0; }
+  .fan img { width: 28px; height: 22px; border-radius: 7px; }
+  .fan img + img { margin-left: -10px; }
+  body:not(.aquarium) #new { flex-grow: 1.7; }
+  #another { margin-block: -6px; }
   #turn, #coming { bottom: calc(var(--strip) + var(--foot) + 58px); }
   .tile em { left: 8px; font-size: 13px; }
   .form canvas { height: calc(100% - 23px); }
@@ -258,13 +272,8 @@ body > .version { right: calc(var(--m) - 5px); bottom: max(1px, calc(env(safe-ar
   .hours button { aspect-ratio: 2; }
   .tools { grid-auto-columns: minmax(0, 1fr); }
 }
-/* The die keeps its word: the way to everything gives up its count first, then its sign. */
-@media (max-width: 399px) and (min-height: 561px) { :lang(it) #acts #all small { display: none; } }
-@media (max-width: 374px) and (min-height: 561px) { #acts #all small, :lang(it) #acts #all svg { display: none; } :lang(it) #acts #all { padding: 0 12px; } }
+@media (max-width: 374px) and (min-height: 561px) { .act { font-size: 12px; font-variation-settings: 'wdth' 78; } }
 @media (max-width: 359px) {
-  .act { padding: 0 12px 0 9px; gap: 7px; }
-  #acts #all svg { display: none; }
-  #acts #all, :lang(it) #acts #all { min-width: 48px; padding: 0 10px; }
   #record #record-tabs { gap: 12px; }
   #record #record-tabs button { font-size: 14px; }
   .tool { padding-inline: 0; font-size: 12px; letter-spacing: -.01em; }
@@ -277,8 +286,10 @@ body > .version { right: calc(var(--m) - 5px); bottom: max(1px, calc(env(safe-ar
   #label h1, #tank-name { font-size: 27px; }
   #tag svg { width: 27px; height: 27px; }
   #acts { padding: 8px 0 0 10px; }
-  #fold { width: var(--big); padding: 0; }
-  #fold span { display: none; }
+  .act { gap: 7px; padding: 0 13px 0 10px; font-size: 14px; }
+  #acts small { display: none; }
+  #fold[aria-expanded=true] { width: var(--big); padding: 0; }
+  #fold[aria-expanded=true] span { display: none; }
   #tuning { gap: 4px 20px; padding-top: 6px; padding-bottom: var(--low); max-height: 52dvh; }
   #tuning > :is(.glass, .slide) { flex-basis: 200px; }
   .hours { flex-basis: 230px; }
@@ -292,6 +303,11 @@ body > .version { right: calc(var(--m) - 5px); bottom: max(1px, calc(env(safe-ar
   .form em { left: 0; bottom: 4px; font-variation-settings: 'wdth' 80; }
   .form i { right: 3px; top: 3px; width: 24px; height: 24px; }
   .form i svg { width: 16px; height: 16px; }
+}
+/* The shortest of them: words are enough, and the name keeps its size. */
+@media (max-height: 560px) and (max-width: 759px) {
+  .act { padding: 0 11px; }
+  #acts .act:not(#new, #fold[aria-expanded=true]) > svg, .fan img:nth-child(3) { display: none; }
 }
 
 /* The record: a paper label. It lives in the finder, outside the exported plate. */
