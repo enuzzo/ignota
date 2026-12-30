@@ -162,7 +162,7 @@ export async function aquarium() {
     return stream(seed,'rummy',ground,front,chosen,[],people,warm,food,bubbles.tuft);
   }
   const residentGenes = readStock(query);
-  const school=life ? { group:life.water, fish:life.drifters as Animal[], update:() => {} } : community();
+  const school=life ? { group:life.water, fish:life.drifters as Animal[], swim:() => {}, show:() => {} } : community();
   // The skins arrive while the shaders are built: those need to know that there is a picture, not which.
   const skinned = life && !residentGenes.length ? undefined : skinsReady();
   skinned?.catch(() => {});
@@ -406,6 +406,11 @@ export async function aquarium() {
     if (!shoal.dismissed) shoal.fish.forEach((a, i) => (a.group.visible = i < count));
     shoal.update(dt, residents, pilot);
     grazers?.advance(dt);
+    food.update(dt);
+    bubbles.update(dt);
+    school.swim(dt, count - shoal.fish.length, large, pilot);
+    // The camera comes after the fish it may be riding. When it read where they had been the picture before, it was late by a
+    // frame, and as the frames of a phone are never of one length, late by a different way each time: it trembled.
     view.update(dt);
     grazers?.draw(camera);
     // How many times the height of the tank is larger than the picture. The zoom says it only on a wide screen seen from the front.
@@ -413,9 +418,7 @@ export async function aquarium() {
     nature?.focus(pilot.active ? 1 : view.zoom, pacer.state.tier, undefined, pilot.active ? 1 : close);
     if (reef) coralDetail(pilot.active ? 25 / camera.projectionMatrix.elements[5] : view.span);
     life?.update(dt, count, pacer.state.tier, camera, close, open ? undefined : habitat.gap, view.tracking?.group);
-    food.update(dt);
-    bubbles.update(dt);
-    school.update(dt, count - shoal.fish.length, pacer.state.tier, pilot.active ? 3.6 : view.zoom, camera, large, pilot);
+    school.show(pacer.state.tier, pilot.active ? 3.6 : view.zoom, camera, pilot);
     flow.update(dt, seconds.value, population);
     particles.update(dt, seconds.value, pacer.state.tier);
     shadows(population);

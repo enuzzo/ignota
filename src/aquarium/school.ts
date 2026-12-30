@@ -192,18 +192,11 @@ export function makeSchool(seed: number) {
     next = new Int16Array(capacity);
   let age = 0,
     previousLevel = 2;
-  function update(dt: number, count: number, tier: Tier, zoom: number, camera?: Camera, large: { group: Group }[] = [], pilot?:Pilot) {
+  let present = 0;
+  /** Everybody moves, wherever the camera is. */
+  function swim(dt: number, count: number, large: { group: Group }[] = [], pilot?:Pilot) {
     age += dt;
-    count = min(capacity, Math.max(0, floor(count)));
-
-    if (camera) {
-      clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-      frustum.setFromProjectionMatrix(clip, camera.coordinateSystem);
-    }
-    for (const b of batches) {
-      b.mesh.count = 0;
-      b.breath.value.x = age * 5.8;
-    }
+    present = count = min(capacity, Math.max(0, floor(count)));
     for (let i = count; i < capacity; i++) fish[i].group.visible = false;
     for (const school of schools) {
       const pulse = sin(age * 1.72 + school.offset);
@@ -340,6 +333,21 @@ export function makeSchool(seed: number) {
       f.scull += (min(1,.43+.38*abs(f.bend)+.36*(1-f.drive))-f.scull)*(1-exp(-dt*9));
       f.clock.advance(dt,f.cruise/f.length,f.drive,abs(f.bend),f.tempo);
       f.fin += dt*(10+3*f.speed+6*abs(f.bend));
+    }
+  }
+  /** Those the camera sees are handed to the renderer. */
+  function show(tier: Tier, zoom: number, camera?: Camera, pilot?: Pilot) {
+    if (camera) {
+      clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+      frustum.setFromProjectionMatrix(clip, camera.coordinateSystem);
+    }
+    for (const b of batches) {
+      b.mesh.count = 0;
+      b.breath.value.x = age * 5.8;
+    }
+    for (let i = 0; i < present; i++) {
+      const f = fish[i],
+        p = f.group.position;
       if (pilot?.target===f)continue;
       if (camera) {
         sphere.center.copy(p);
@@ -370,5 +378,9 @@ export function makeSchool(seed: number) {
       if (b.mesh.visible) { b.poses.needsUpdate = true; }
     }
   }
-  return { group, fish, update };
+  function update(dt: number, count: number, tier: Tier, zoom: number, camera?: Camera, large: { group: Group }[] = [], pilot?: Pilot) {
+    swim(dt, count, large, pilot);
+    show(tier, zoom, camera, pilot);
+  }
+  return { group, fish, update, swim, show };
 }

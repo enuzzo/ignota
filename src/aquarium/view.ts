@@ -2,6 +2,7 @@ import { night } from './nature/nocturne';
 import { Box3, Group, MathUtils, PerspectiveCamera, Ray, Vector2, Vector3 } from 'three/webgpu';
 import { Turntable } from './orbit';
 import { closeness, photographer, workingDistance } from './photographer';
+import { Glide } from './glide';
 import { Pilot, swimInput, type Habitat } from './pilot';
 import { plates, type Plate } from './plates';
 import type { Target } from './grazers/walk';
@@ -81,12 +82,16 @@ export function viewfinder(
   const mode = () => (pilot.free ? 'free' : pilot.active ? 'pov' : orbit.active ? 'orbit' : 'front');
   const forward = new Vector3(),
     eye = new Vector3();
+  /** What carries the lens inside the tank, along x, y and z. It takes the shoves a fish gets from its neighbours, and the edge off a wall. */
+  const mount = [new Glide(), new Glide(), new Glide()];
+  let mounted = false;
   const input = swimInput(canvas, pilot, (manual) => select(tracking, true, manual));
   function aboard() {
     photo.rest();
     hold = undefined;
     fingers.clear();
     start = undefined;
+    mounted = false;
     camera.near = 0.014;
     camera.far = 19;
     post.subjectDistance.value = 2.8;
@@ -191,6 +196,7 @@ export function viewfinder(
     select(tracking, true, pilot.manual);
   }
   function swimmingEye(dt: number) {
+    pilot.watch(dt, population());
     const g = pilot.target?.group;
     const aspectRatio = aspect();
     const yaw = pilot.heading,
@@ -207,6 +213,14 @@ export function viewfinder(
     eye.x = clamp(eye.x, -5.94, 5.94);
     eye.z = clamp(eye.z, -2.44, 2.44);
     eye.y = clamp(eye.y, -2.45, 2.61);
+    const pace = pilot.manual ? 40 : 18;
+    mount.forEach((m, i) => {
+      const goal = eye.getComponent(i);
+      if (mounted) m.step(goal, dt, pace);
+      else m.set(goal);
+      eye.setComponent(i, m.value);
+    });
+    mounted = true;
     camera.position.copy(eye);
     camera.lookAt(eye.add(forward));
     const field = clamp(73 - 16 * (aspectRatio - 1), 54, 84);

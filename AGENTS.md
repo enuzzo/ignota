@@ -68,7 +68,8 @@ Every creature comes from a deterministic genome and has a shareable link.
   `tools/micro-size.mjs` measures how much of the field each one fills. Run it after a change to a form's size.
 - `tools/`: bench and other scripts. `docs/`: REFERENCE-NOTES.md, DECISIONS.md, `library/INDEX.md` (the studies behind each choice).
 - Checks of movement, without a browser: `gait-check.mjs` (walker, crawler), `feeler-check.mjs`, `crust-check.mjs` (armoured swimmers, shrimps, barnacles),
-  `soft-check.mjs` (bells, tentacles, arms), `aquarium-contact.mjs` and `aquarium-habits.mjs` (fish). Run the one of the animal you
+  `soft-check.mjs` (bells, tentacles, arms), `aquarium-contact.mjs` and `aquarium-habits.mjs` (fish),
+  `ride-check.mjs` (the view through the eyes of a fish: `glide.ts` carries the lens). Run the one of the animal you
   touch before and after: no leg, tentacle or fish may pass through another body.
 
 ## Constraints (not negotiable)

@@ -744,13 +744,9 @@ export function stream(seed: number, kind:Tetra, bed:Bed, front:Bed, specimen?:S
     }
   }
 
-  function update(dt:number,count:number,tier:Tier,zoom:number,camera?:Camera,large:{group:Group}[]=[],pilot?:Pilot){
+  /** Everybody moves. Nothing here asks where the camera is: it may be on one of them, and has to see where they got to. */
+  function swimOn(dt:number,count:number,large:{group:Group}[]=[],pilot?:Pilot){
     count = max(0, min(capacity, floor(count)));
-    if(camera){
-      camera.getWorldDirection(viewing);
-      clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
-      frustum.setFromProjectionMatrix(clip,camera.coordinateSystem);
-    }
     if(wanted) reconcile(dt);
     else if(count!==roster.length) {
       enrol(fish.slice(0,count));
@@ -771,6 +767,15 @@ export function stream(seed: number, kind:Tetra, bed:Bed, front:Bed, specimen?:S
       if(f.gone>=fading) { f.group.visible=false; freed[f.id]=age; out=true; }
     }
     if(out) enrol(roster.filter(f=>f.group.visible));
+  }
+
+  /** Those the camera sees are handed to the renderer, from the furthest to the nearest. */
+  function show(tier:Tier,zoom:number,camera?:Camera,pilot?:Pilot){
+    if(camera){
+      camera.getWorldDirection(viewing);
+      clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+      frustum.setFromProjectionMatrix(clip,camera.coordinateSystem);
+    }
     for(const {batch} of strains) {
       batch.mesh.count=0;
       batch.breath.value.x=age*5.38;
@@ -813,8 +818,12 @@ export function stream(seed: number, kind:Tetra, bed:Bed, front:Bed, specimen?:S
       if(batch.mesh.visible) { batch.poses.needsUpdate=true; }
     }
   }
+  function update(dt:number,count:number,tier:Tier,zoom:number,camera?:Camera,large:{group:Group}[]=[],pilot?:Pilot){
+    swimOn(dt,count,large,pilot);
+    show(tier,zoom,camera,pilot);
+  }
   return {
-    group,fish,update,
+    group,fish,update,swim:swimOn,show,
     /** Who should be in the water from now on. `keep` is an animal that must not be the one to go. */
     stock,
     /** Who is in the water, without those already leaving. */

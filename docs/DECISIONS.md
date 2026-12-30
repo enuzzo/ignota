@@ -1835,3 +1835,13 @@ becomes a crest or a rubble bed, a wall a wall, a roof an overhang.
   within half a second and tried half as long. A phone that struggled at two behaves as before. At 402 x 874 on an M-series Mac a frame of the heaviest creature (1000887) goes from 6.4 to 8.9 ms, of a light one from 2.5 to 3.6.
   Not measured on a real iPhone: `?fps` now writes the pixels to a point it has reached. The crevice passes at half resolution would give back 5% and were left alone.
 - 2026-12-30: the widest disc of the blur is counted in points (`widest` in `render/pipeline.ts`). It was a number of pixels: with a finer picture the same number was a smaller disc, and the background came into focus.
+
+### 2026-12-30 | The view through the eyes of a fish glides
+
+- 2026-12-30: the owner found it jerky. Measured on 24 fish in seven rides of four tanks (`tools/ride-check.mjs`, no browser), there were four causes. The camera read its fish before the fish had moved, so it was
+  a frame late, and with uneven frames late by a different way each time: a shove in nearly every picture. The angle of its gaze was cut at a limit, so what passed right behind it changed sides in one picture. The filter of the
+  heading was of the first order with a hard limit, so each such jump became a turn from 70 degrees a second one way to 70 the other at once. And it followed every swing of the head, about one a second.
+- 2026-12-30: so the fish move first (`swim`), the camera looks, and then the poses are handed over for that camera (`show`). Heading, pitch and place are carried on damped springs (`glide.ts`) whose speed
+  never jumps, exact at any frame rate. The gaze fades to nothing behind the fish, and neighbours fade in and out of its attention.
+- 2026-12-30: the price is a delay: the eye is about 0.12 s behind the fish and the view turns about 0.5 s after it, instead of 0.03 and 0.26. A slower spring was only a little smoother, and further behind. By hand the springs are
+  much faster, and a drag answers as before, a push within 16 ms of it. The horizon stays level, as decided on 2026-12-20.
