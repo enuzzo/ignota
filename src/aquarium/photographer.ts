@@ -1,6 +1,6 @@
 import { MathUtils, Vector2, Vector3, type PerspectiveCamera } from 'three/webgpu';
 import { SENSOR_LONG, SENSOR_SHORT, lensUniforms } from '../render/lens';
-import { frameHeight, post } from '../render/pipeline';
+import { frameHeight, post, widest } from '../render/pipeline';
 import type { Target } from './grazers/walk';
 import type { Animal } from './view';
 
@@ -352,7 +352,7 @@ export function photographer(
       post.focusPoint.value.set((mark.x + 1) / 2, (1 - mark.y) / 2);
       post.macro.value = clamp((WHOLE / span - 1) / 4, 0, 1);
       post.stack.value = 0;
-      post.maxRadius.value = min(38, pixels * 0.034);
+      post.maxRadius.value = min(widest(38), pixels * 0.034);
       met = true;
     },
   };

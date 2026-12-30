@@ -18,7 +18,7 @@ import { Behaviour } from './motion/behaviour';
 import { setCurrent, sway } from './motion/sway';
 import { applyLens, depthOfField, framingDistance, lens, lensUniforms } from './render/lens';
 import { Pacer, TIERS, type Tier } from './render/pacer';
-import { FOCUS_RANGE, frameHeight, moteField, post, renderFrame, setRatio, shapeAperture } from './render/pipeline';
+import { FOCUS_RANGE, frameHeight, moteField, post, renderFrame, setRatio, shapeAperture, widest } from './render/pipeline';
 import { camera, fitShadow, initStage, isWebGPU, lightSubject, renderer, scene, setKeyTransmission, setStudio, stageLit } from './render/stage';
 import { offstage, rehearse } from './render/rehearse';
 import { charted, moor, settle, surface as rise } from './render/anchorage';
@@ -39,7 +39,7 @@ import { underLens, underScope } from './ui/observation';
 import { composePlate } from './ui/plate';
 import { measureRoom, placeInRoom, room } from './ui/room';
 import { gate } from './render/gate';
-import { creaturePixels, floors, handheld, phone, printPixels } from './render/pixels';
+import { creaturePixels, floors, handheld, pace, phone, printPixels } from './render/pixels';
 import { setFlesh } from './creature/flesh';
 
 const query = new URLSearchParams(location.search);
@@ -730,7 +730,7 @@ function step(frameDt: number) {
     post.focusBand.value = (0.2 * depthOfField(distance)) / FOCUS_RANGE;
     sway.pixel.value = (2 * distance * Math.tan((camera.fov * Math.PI) / 360)) / frameHeight();
     // Full-resolution pixels. A macro look, not a smear: the widest disc is 3% of the frame.
-    post.maxRadius.value = Math.min(QUALITY[tier].blur, Math.max(8, frameHeight() * 0.03));
+    post.maxRadius.value = Math.min(widest(QUALITY[tier].blur), Math.max(8, frameHeight() * 0.03));
     moteField.uniforms.maxBlur.value = post.maxRadius.value;
   }
   moteField.uniforms.time.value = time;
@@ -769,7 +769,7 @@ function showDebug() {
   debugBox.textContent = [
     `${s.fps.toFixed(0)} fps  ${s.frameMs.toFixed(1)} ms`,
     `${isWebGPU() ? 'webgpu' : 'webgl2'}  ${s.tier}  x${s.scale.toFixed(2)}`,
-    `${size.x}x${size.y}  miss ${(s.missRate * 100).toFixed(0)}%`,
+    `${size.x}x${size.y}  ${(baseRatio() * s.scale).toFixed(2)} px/pt of ${devicePixelRatio}  miss ${(s.missRate * 100).toFixed(0)}%`,
     `${lens.focal} mm  f/${lens.stop}  ${behaviour?.mood ?? ''}`,
   ].join('\n');
 }
@@ -840,7 +840,7 @@ export async function start() {
   pacer = new Pacer({
     setScale: setPixels,
     setTier: applyTier,
-  }, first, floors, handheld);
+  }, first, floors, handheld, pace);
   pacer.locked = forced !== null && TIERS.includes(forced);
   tier = first;
   resize();

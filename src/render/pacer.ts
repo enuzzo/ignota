@@ -17,6 +17,8 @@ const SLOT = 1000 / 60;
 const WINDOW = 400;
 /** The least share of the pixels a tier goes down to before the next one takes over. */
 export type Floors = Record<Tier, number>;
+/** The share of the pixels it starts from, and how much more it tries at a time. */
+export interface Pace { opening: number; climb: number }
 
 export class Pacer {
   readonly state = { tier: 'high' as Tier, scale: 1, missRate: 0, fps: 60, frameMs: SLOT };
@@ -31,6 +33,8 @@ export class Pacer {
   private strained = false;
   private clean = 0;
   private retryAfter = 3000;
+  /** The next step up: half as long after one that did not hold. */
+  private stride: number;
   private previous?: { tier: Tier; scale: number };
   private warmup = 0;
 
@@ -39,8 +43,10 @@ export class Pacer {
   /** Windows in a row at the very bottom with every frame on the second slot. */
   private stuck = 0;
 
-  constructor(private readonly host: PacerHost, private readonly ceiling: Tier, private readonly floors: Floors = { high: 0.6, medium: 0.6, low: 0.6 }, private readonly handheld = false) {
+  constructor(private readonly host: PacerHost, private readonly ceiling: Tier, private readonly floors: Floors = { high: 0.6, medium: 0.6, low: 0.6 }, private readonly handheld = false, private readonly pace: Pace = { opening: 1, climb: 0.1 }) {
     this.state.tier = ceiling;
+    this.state.scale = pace.opening;
+    this.stride = pace.climb;
   }
 
   private resetWindow() {
@@ -54,6 +60,7 @@ export class Pacer {
     this.previous = undefined;
     this.strained = false;
     this.retryAfter = 3000;
+    this.stride = this.pace.climb;
     this.warmup = ms;
     this.last = -1;
   }
@@ -101,6 +108,7 @@ export class Pacer {
         const { tier, scale } = this.previous;
         this.previous = undefined;
         this.retryAfter = Math.min(90000, this.retryAfter * 2);
+        this.stride = Math.max(0.1, this.stride / 2);
         this.apply(tier, scale);
       } else this.lighter(mean > slot * 1.35 ? 0.2 : 0.1);
       return;
@@ -110,10 +118,10 @@ export class Pacer {
     // Only try a more expensive tier after a long run at full scale.
     if (scale < 1 && this.clean >= this.retryAfter) {
       this.previous = { tier, scale };
-      this.apply(tier, Math.min(1, Math.round((scale + 0.1) * 100) / 100));
+      this.apply(tier, Math.min(1, Math.round((scale + this.stride) * 100) / 100));
     } else if (!this.locked && scale === 1 && tier !== this.ceiling && this.clean >= this.retryAfter * 3) {
       this.previous = { tier, scale };
-      this.apply(TIERS[TIERS.indexOf(tier) + 1], Math.max(this.floors[tier], 0.8));
+      this.apply(TIERS[TIERS.indexOf(tier) + 1], Math.max(this.floors[tier], 0.8 * this.pace.opening));
     }
   }
 
@@ -138,7 +146,7 @@ export class Pacer {
     this.previous = undefined;
     this.strained = false;
     this.resetWindow();
-    this.apply(this.locked ? tier : this.ceiling, 1);
+    this.apply(this.locked ? tier : this.ceiling, this.pace.opening);
     return true;
   }
 

@@ -7,7 +7,7 @@ import { plates, type Plate } from './plates';
 import type { Target } from './grazers/walk';
 import type { Genome } from '../genome/genome';
 import { lensUniforms } from '../render/lens';
-import { frameHeight, post } from '../render/pipeline';
+import { frameHeight, post, widest } from '../render/pipeline';
 
 export interface Animal {
   group: Group;
@@ -215,7 +215,7 @@ export function viewfinder(
     post.trackedDepth.value = pilot.free ? 0 : 1.1;
     post.macro.value = 0;
     lensUniforms.blur.value = frameHeight() * 0.00125;
-    post.maxRadius.value = Math.min(16, frameHeight() * 0.015);
+    post.maxRadius.value = Math.min(widest(16), frameHeight() * 0.015);
     zoom += (target - zoom) * (1 - Math.exp(-dt * 9));
   }
   let lastAspect = aspect(),

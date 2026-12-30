@@ -1822,3 +1822,8 @@ becomes a crest or a rubble bed, a wall a wall, a roof an overhang.
 - 2026-12-28: the owner chose the outlined door with the coil, over a plain word among the others and a line only inside the menu. It stays as it was published.
 - 2026-12-30: the picture of a shared link is the jellyfish of the Labs card on netmilk.ch (1000445, Ignota planovitrea) under the surface of her sea, before the name in her pink (owner's
   request: the orange animal did not convince). `tools/share.mjs` takes it from the engine. The address carries `?v=`: raise it with every new picture, or the places that keep previews show the old one.
+- 2026-12-30: a phone climbs to the pixels of its screen. On an iPhone the passes drew two pixels to a point and the print enlarged them to three, 44% of what the screen has: sharp on a computer, soft in the hand.
+  The pacer could only take pixels away. Now two is where a phone opens, and where the frames stay on time it goes to 2.5 and 3 (`pace` in `render/pixels.ts`), in about seven seconds; a step that does not hold is undone
+  within half a second and tried half as long. A phone that struggled at two behaves as before. At 402 x 874 on an M-series Mac a frame of the heaviest creature (1000887) goes from 6.4 to 8.9 ms, of a light one from 2.5 to 3.6.
+  Not measured on a real iPhone: `?fps` now writes the pixels to a point it has reached. The crevice passes at half resolution would give back 5% and were left alone.
+- 2026-12-30: the widest disc of the blur is counted in points (`widest` in `render/pipeline.ts`). It was a number of pixels: with a finer picture the same number was a smaller disc, and the background came into focus.

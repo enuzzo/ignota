@@ -614,7 +614,7 @@ const display = intermediate(edges as unknown as N) as N;
 // The passes draw a negative with as many pixels as the machine can afford; the last pass prints it with the screen's own.
 // Left to the browser, the enlargement was a plain blend of four pixels: on a phone, which has three pixels to a point,
 // every edge came out as a haze. Here it is done by a kernel that keeps edges, and the grain is as fine as the screen.
-const negative = { share: 1 };
+const negative = { share: 1, ratio: 1 };
 const fit = edges.setSize.bind(edges);
 edges.setSize = (w, h) => fit(Math.floor(w * negative.share), Math.floor(h * negative.share));
 
@@ -622,6 +622,7 @@ edges.setSize = (w, h) => fit(Math.floor(w * negative.share), Math.floor(h * neg
 export function setRatio(ratio: number, fine: number) {
   const print = Math.max(ratio, fine);
   renderer.setPixelRatio(print);
+  negative.ratio = ratio;
   const share = ratio / print;
   if (negative.share === share) return;
   negative.share = share;
@@ -629,6 +630,12 @@ export function setRatio(ratio: number, fine: number) {
   motesPass.setResolutionScale(share);
   for (const { pass, share: own } of passes) if (pass.width === null) pass.setResolutionScale(own * share);
 }
+
+/**
+ * The widest disc of a tier, in pixels of the negative. It is set for two pixels to a point, as the phones had: with more the same
+ * number of pixels would be a smaller disc, and the background would come into focus as the picture got finer. Never wider than the tiles reach.
+ */
+export const widest = (pixels: number) => Math.min(TILE * TILE_REACH, pixels * Math.max(1, negative.ratio / 2));
 
 /**
  * The negative enlarged at a point of the frame. A cubic through four pixels each way (nine readings folded into five by the

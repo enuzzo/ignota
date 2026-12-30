@@ -8,7 +8,7 @@ import { colony } from './grazers/colony';
 import { printFrom } from './sunprint';
 import { suspension } from './suspension';
 import { renderFrame, setRatio, shapeAperture, warm } from '../render/pipeline';
-import { floors, handheld, printPixels, tankPixels } from '../render/pixels';
+import { floors, handheld, pace, printPixels, tankPixels } from '../render/pixels';
 import { rehearse } from '../render/rehearse';
 import { Pacer, TIERS, type Tier } from '../render/pacer';
 import { pump } from './current';
@@ -236,10 +236,10 @@ export async function aquarium() {
     nature?.quality(tier);
     shapeAperture(tier === 'high' ? 32 : tier === 'medium' ? 20 : 12, 9, 0.72);
   }
-  let pacer = new Pacer({ setScale: resize, setTier: quality }, TIERS.includes(forced) ? forced : 'high', floors, handheld);
+  let pacer = new Pacer({ setScale: resize, setTier: quality }, TIERS.includes(forced) ? forced : 'high', floors, handheld, pace);
   pacer.locked = TIERS.includes(forced);
   function changeTier(value: Tier | 'auto') {
-    pacer = new Pacer({ setScale: resize, setTier: quality }, value === 'auto' ? 'high' : value, floors, handheld);
+    pacer = new Pacer({ setScale: resize, setTier: quality }, value === 'auto' ? 'high' : value, floors, handheld, pace);
     pacer.locked = value !== 'auto';
     quality(pacer.state.tier);
     pacer.grace();
@@ -429,7 +429,7 @@ export async function aquarium() {
     if (borrowed) borrowed.visible = false;
     renderFrame(dt, samples);
     if (borrowed) borrowed.visible = true;
-    if (!debug.hidden) debug.textContent = pacer.state.fps.toFixed(1) + ' fps ' + pacer.state.tier;
+    if (!debug.hidden) debug.textContent = `${pacer.state.fps.toFixed(1)} fps ${pacer.state.tier} ${(Math.min(devicePixelRatio, tankPixels[pacer.state.tier]) * pacer.state.scale).toFixed(2)} px/pt`;
     if (live) requestAnimationFrame(frame);
   }
   pour(layout, strange);

@@ -89,5 +89,28 @@ try {
   const slow = replay(false, 'medium', true);
   slow.run(25, (_, s) => s.tier === 'low' ? 2 * frame : 3 * frame);
   assert.equal(slow.pacer.state.tier, 'low');
+  // A phone opens on two of the three pixels its screen has to a point, and climbs where the frames stay on time.
+  const share = 2 / 3, sharp = (holds) => {
+    const changes = [], pacer = new Pacer({ setScale: (scale) => changes.push(scale), setTier: () => changes.push(pacer.state.tier) }, 'medium',
+      { high: .8 * share, medium: .8 * share, low: .67 * share }, true, { opening: share, climb: .17 });
+    pacer.grace();
+    let now = 0;
+    const run = (seconds, cost = holds) => { for (const until = now + seconds * 1000; now < until;) pacer.tick(now += pacer.state.scale > cost ? 2 * frame : frame); };
+    return { run, changes, pacer };
+  };
+  const strong = sharp(1);
+  assert.equal(strong.pacer.state.scale, share);
+  strong.run(9);
+  assert.deepEqual(strong.changes, [.84, 1], 'two steps to the whole screen');
+  // One that holds two and a half: it tries three less and less often, and never loses its effects for it.
+  const middling = sharp(.85);
+  middling.run(60);
+  assert.ok(Math.abs(middling.pacer.state.scale - .84) < 1e-6);
+  assert.ok(middling.changes.filter((x) => x > .85).length <= 4, 'a step that fails is tried less and less often');
+  assert.ok(!middling.changes.includes('low'));
+  // One that already struggled at two is where it was: pixels down to 1.6, then the effects.
+  const weak = sharp(.6);
+  weak.run(20);
+  assert.ok(weak.pacer.state.scale <= .6 && weak.pacer.state.scale * 3 >= 1.59 && weak.pacer.state.tier === 'medium');
   console.log('Fast displays, stalls, resume, tier lock, load feedback and recovery passed.');
 } finally { await vite.close(); }
